@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "cmbfq/grammardb_fst",
+  "renamed_at": "2026-12-20T14:13:45.614Z",
   "benchmarks": [],
   "sources": []
 }

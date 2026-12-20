@@ -2,9 +2,11 @@
 
 ## Resumen
 
-Hy-MT3-1.8B-1.25bit-GGUF es una cuantizacion ternaria de muy baja precision (aproximadamente 1,31 bits por peso, kernel STQ1_0) del checkpoint de traduccion Hy-MT3-1.8B de Tencent, publicada por AngelSlim. El modelo base pertenece a la tercera generacion de la familia Hy-MT de traduccion multilingue de Tencent (junto con variantes de 7B y 30B-A3B-MoE), que amplia la cobertura de 38 a 102 idiomas respecto a Hy-MT2. La arquitectura es `hunyuan_v1_dense`, con 32 capas y un tamano oculto de 2048, y el checkpoint completo tiene 1.791.080.448 parametros.
+Hy-MT3-1.8B-1.25bit-GGUF es una cuantizacion ternaria extrema (aproximadamente 1,31 bits por peso) del checkpoint de traduccion Hy-MT3-1.8B de AngelSlim, publicado en formato GGUF para su uso con llama.cpp. El modelo base pertenece a la tercera generacion de la familia Hy-MT de Tencent, dedicada especificamente a traduccion automatica multilingue, y en esta variante se ha comprimido hasta un peso de repositorio de 0,5 GB manteniendo un rendimiento cercano al modelo original en BF16.
 
-La relevancia de esta variante reside en su huella de memoria: el repositorio GGUF ocupa 0,5 GB, lo que permite ejecutar un modelo de traduccion de 102 idiomas en CPU o en hardware muy limitado, con una perdida de calidad moderada frente a la version BF16 (80,06 frente a 82,15 en FLORES-200). Es una cuantizacion experimental de AngelSlim, no cubierta por el informe tecnico oficial de Hy-MT3, y requiere una compilacion de llama.cpp con el kernel ternario STQ1_0 (PR #22836), que no dispone de SIMD nativo.
+La relevancia de esta ficha radica en que demuestra que es posible ejecutar un modelo de traduccion de 1.791 millones de parametros en hardware muy limitado (incluso CPU) con una perdida de calidad moderada: en FLORES-200 pasa de 82,15 en BF16 a 80,06 en la version de 1,25 bits, y en WMT26 de 70,39 a 67,11. El modelo soporta 102 idiomas, incluidos 64 nuevos respecto a Hy-MT2, y se distribuye con licencia Apache 2.0.
+
+La arquitectura es `hunyuan_v1_dense` con 32 capas y tamano oculto de 2048. Esta variante GGUF requiere una compilacion de llama.cpp que incluya el kernel ternario STQ1_0 (PR #22836 de ggml-org/llama.cpp), por lo que no funciona con versiones estandar sin ese parche.
 
 ## Especificaciones tecnicas
 
@@ -12,39 +14,41 @@ La relevancia de esta variante reside en su huella de memoria: el repositorio GG
 |---|---|
 | Arquitectura | hunyuan_v1_dense (transformer denso, 32 capas, hidden size 2048) |
 | Parametros totales | 1.791.080.448 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF ternario STQ1_0, ~1,31 bpw (1.25-bit); existen variantes Q8, Q4_K_M y 2-bit del mismo modelo base |
-| Idiomas soportados | 102 idiomas (33 heredados de Hy-MT2, 5 lenguas minoritarias y dialectos chinos, 64 nuevos) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (pesos BF16 previos al empaquetado en AngelSlim/Hy-MT3-1.8B-1.25bit) |
+| Tipos de cuantizacion | GGUF ternario STQ1_0 (~1,31 bpw); el modelo base ofrece bf16, Q8, Q4_K_M y 2bit |
+| Idiomas soportados | 102 idiomas (33 heredados de Hy-MT2, 5 dialectos/minorias chinas, 64 nuevos en Hy-MT3) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con kernel STQ1_0); pesos BF16 pre-packing en AngelSlim/Hy-MT3-1.8B-1.25bit |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Hunyuan (`hunyuan_v1_dense`) con 32 capas y dimension oculta de 2048, disenado especificamente para traduccion automatica multilingue. Hy-MT3 es la tercera generacion de la familia Hy-MT de Tencent y amplia la cobertura linguistica de 38 a 102 idiomas, incluyendo 5 lenguas minoritarias y dialectos chinos (tibetano, mongol tradicional, cantonés, kazajo en alfabeto arabe y uigur) y 64 idiomas nuevos como griego, rumano, catalan, euskera, galés o sánscrito. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo emplea la arquitectura `hunyuan_v1_dense`, un transformer denso con 32 capas y dimension oculta de 2048, disenado especificamente para tareas de traduccion. La cuantizacion a 1,25 bits utiliza un esquema ternario (STQ1_0) que reduce el peso a aproximadamente 1,31 bits por parametro y comprime el repositorio a 0,5 GB, frente a los varios GB que ocuparia el modelo en BF16.
 
-La innovacion tecnica de esta variante concreta es la cuantizacion ternaria STQ1_0 a ~1,31 bits por peso, implementada mediante un kernel especifico en llama.cpp (PR #22836) que debe compilarse manualmente porque aun no esta fusionado en master. El kernel carece de SIMD nativo y opera por ruta generica portable, lo que explica el rendimiento medido en CPU. La model card advierte que los resultados de las variantes 1.25-bit y 2-bit son trabajo propio de AngelSlim y no aparecen en la ablacion de cuantizacion del informe tecnico de Hy-MT3 (que usa TransRubric en lugar de GEMBA y no incluye filas para estas precisiones en el modelo de 1.8B).
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que Hy-MT3 es la tercera generacion de la familia y que amplia la cobertura de 38 a 102 idiomas respecto a Hy-MT2, pero no detalla el proceso de entrenamiento. El informe tecnico referenciado (arXiv:2611.27673) contiene la tabla de resultados GEMBA XX<=>XX de 33 idiomas y todas las parejas, que se usa como referencia comparativa.
 
 ## Capacidades
 
-- Traduccion automatica multilingue entre 102 idiomas, incluyendo pares de baja recursos y lenguas minoritarias chinas.
-- Traduccion con instrucciones (IFMTBench), es decir, seguir indicaciones sobre estilo o restricciones de traduccion.
-- Generacion de texto conversacional (el repositorio incluye la etiqueta `conversational` y soporte de plantilla Jinja via `--jinja`).
-- Manejo de lenguas nuevas no presentes en Hy-MT2 (64 idiomas adicionales).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Traduccion automatica multilingue entre 102 idiomas, incluidas parejas de bajo recursos y dialectos chinos (tibetano, mongol tradicional, cantonés, kazajo en alfabeto arabe, uigur).
+- Traduccion con instrucciones especificas (IFMTBench), es decir, seguir indicaciones sobre el estilo o el formato de la traduccion.
+- Generacion de texto conversacional (etiqueta `conversational` en el Hub).
+- Soporte de plantilla Jinja (`--jinja` en llama.cpp), lo que permite aplicar plantillas de chat.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de codigo, matematicas, vision, audio, tool calling ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Traduccion en el borde o en dispositivos sin GPU: con 0,5 GB de pesos, el modelo cabe en Raspberry Pi, moviles o portatiles antiguos y puede traducir localmente sin conexion, usando llama.cpp en CPU.
-- Traduccion por lotes de documentacion tecnica: el modelo puede procesar grandes volumenes de texto en servidores sin GPU dedicada, con un throughput medido de 110 t/s en generacion y 269 t/s en prefill sobre Apple Silicon (8 hilos, ruta CPU generica).
-- Traduccion de contenido para comunidades linguisticas minoritarias: cubre tibetano, uigur, cantonés y 64 idiomas nuevos, util para digitalizacion de contenidos en lenguas con poca representacion en modelos generalistas.
-- Integracion en pipelines de localizacion de software: al ser un GGUF compatible con llama.cpp y con plantilla Jinja, puede invocarse desde scripts para traducir cadenas de interfaz o ficheros de recursos con instrucciones de estilo.
-- Prototipado y evaluacion de traduccion en entornos de investigacion con recursos limitados: permite comparar calidad frente a cuantizaciones Q4_K_M o Q8 sin necesidad de GPU.
-- Servicio de traduccion en contenedores ligeros: el bajo consumo de memoria facilita desplegar instancias multiples en un mismo nodo CPU para atender peticiones concurrentes de traduccion.
+- Traduccion de documentacion tecnica en pipelines de CI/CD: el modelo puede traducir ficheros Markdown o cadenas de recursos entre los 102 idiomas soportados; su tamano de 0,5 GB permite incluirlo como paso de build en runners sin GPU.
+- Traduccion en el borde (edge) o en dispositivos con poca memoria: al ocupar 0,5 GB y ejecutarse en CPU (se midieron 269 t/s en pp512 y 110 t/s en tg128 en un Mac con Apple Silicon, 8 hilos), es viable en portatiles, Raspberry Pi o contenedores pequenos.
+- Atencion al cliente multilingue en tiempo real: con un modelo de 1,8B y baja latencia en CPU, se puede desplegar como microservicio de traduccion de mensajes entrantes y salientes en 102 idiomas sin depender de APIs externas.
+- Traduccion de contenido para comunidades de idiomas minoritarios: la cobertura de 64 idiomas nuevos (gales, euskera, catalan, gallego, suajili, amharico, etc.) lo hace adecuado para localizacion de contenidos comunitarios donde los modelos grandes no suelen ofrecer calidad.
+- Traduccion de subtitulos o transcripciones en lote: el bajo coste de inferencia en CPU permite procesar grandes volumenes de segmentos de texto con un throughput de decenas de tokens por segundo por nucleo.
+- Traduccion con instrucciones de formato (IFMTBench): se puede pedir al modelo que traduzca manteniendo terminologia, estilo formal o estructura de tablas, util en traduccion juridica o tecnica de bajo presupuesto.
+- Prototipado e investigacion en cuantizacion extrema: sirve como caso de estudio para evaluar la degradacion de calidad de un modelo de traduccion al pasar de BF16 a 1,25 bits.
 
 ## Benchmarks y rendimiento
 
-Resultados de la ejecucion propia de AngelSlim por precision (modelo base Hy-MT3-1.8B):
+La model card incluye resultados comparativos del modelo base y de sus variantes cuantizadas (los datos de referencia GEMBA XX<=>XX proceden de la Tabla 2 del informe tecnico de Hy-MT3):
 
 | Variante | FLORES-200 | NewLang | WMT26 | Minority | Translation | IFMTBench |
 |---|---|---|---|---|---|---|
@@ -54,53 +58,53 @@ Resultados de la ejecucion propia de AngelSlim por precision (modelo base Hy-MT3
 | Hy-MT3-1.8B 2bit | 80,12 | 64,08 | 67,42 | 63,68 | 68,86 | 60,96 |
 | Hy-MT3-1.8B 1.25bit | 80,06 | 63,08 | 67,11 | 62,74 | 68,25 | no disponible |
 
-Rendimiento medido con `llama-bench` en Apple Silicon (8 hilos, ruta CPU, sin kernel SIMD nativo STQ1_0):
+Rendimiento medido en llama.cpp (Mac Apple Silicon, 8 hilos, ruta CPU, sin kernel SIMD nativo STQ1_0, codigo generico/portable):
 
-| Test | Throughput |
+| Test | Velocidad |
 |---|---|
 | pp512 | 269,35 ± 1,85 t/s |
 | tg128 | 110,20 ± 1,82 t/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero GGUF ocupa aproximadamente 0,5 GB, por lo que la inferencia cabe en menos de 1 GB de memoria en CPU o GPU.
-- GPU recomendadas: cualquier GPU consumer con al menos 1 GB de VRAM libre (GTX 1050, RTX 3050, RTX 4090, etc.); tambien funciona en A100/H100, aunque el modelo es demasiado pequeno para aprovecharlas.
-- Cabe en GPU consumer y en dispositivos sin GPU (CPU, Apple Silicon, Raspberry Pi).
-- Opciones de despliegue: llama.cpp (obligatorio compilar con el PR #22836 para el kernel STQ1_0); no se documenta soporte en vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: 269,35 t/s en prefill (pp512) y 110,20 t/s en generacion (tg128) en Apple Silicon con 8 hilos y ruta CPU generica.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB de pesos en disco; en memoria, el modelo ternario ocupa del orden de 0,5-1 GB segun el overhead de llama.cpp. Cabe en cualquier GPU consumer con mas de 1 GB de VRAM.
+- GPU recomendadas: no se requieren GPU; funciona en CPU. En GPU, cualquier RTX 3060 o superior es mas que suficiente; tambien A100, H100 o RTX 4090, aunque el modelo esta sobredimensionado para ellas.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU moderna, y tambien en CPU.
+- Opciones de despliegue: llama.cpp (obligatorio con el parche STQ1_0 del PR #22836 de ggml-org/llama.cpp) mediante `llama-cli` o `llama-bench`; no se documenta soporte en vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: 269,35 t/s en pp512 y 110,20 t/s en tg128 en un Mac Apple Silicon con 8 hilos y ruta CPU generica (sin SIMD nativo STQ1_0).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | FLORES-200 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (FLORES-200) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy-MT3-1.8B-1.25bit-GGUF (este) | 1,79B | no disponible | 80,06 | no disponible | GGUF, requiere PR #22836 |
-| Hy-MT3-1.8B bf16 | 1,79B | no disponible | 82,15 | no disponible | safetensors en tencent/Hy-MT3-1.8B |
-| Hy-MT3-1.8B Q4_K_M | 1,79B | no disponible | 81,10 | no disponible | GGUF estandar |
-| Hy-MT3-1.8B 2bit | 1,79B | no disponible | 80,12 | no disponible | GGUF (AngelSlim) |
+| Hy-MT3-1.8B-1.25bit-GGUF (este) | 1,79B | no disponible | 80,06 | Apache 2.0 | Hugging Face (GGUF) |
+| Hy-MT3-1.8B bf16 | 1,79B | no disponible | 82,15 | Apache 2.0 | Hugging Face |
+| Hy-MT3-1.8B Q4_K_M | 1,79B | no disponible | 81,10 | Apache 2.0 | Hugging Face |
+| Hy-MT3-1.8B 2bit | 1,79B | no disponible | 80,12 | Apache 2.0 | Hugging Face (AngelSlim) |
 
-No se dispone de datos de modelos comparables de otros desarrolladores en la informacion proporcionada.
+La familia Hy-MT3 incluye tambien variantes de 7B y 30B-A3B-MoE, pero no se proporcionan sus resultados en la informacion disponible. No se dispone de datos de modelos comparables de otras familias (por ejemplo, NLLB o M2M-100) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion ternaria a ~1,31 bpw degrada la calidad respecto a BF16: pierde 2,09 puntos en FLORES-200, 10,13 en NewLang y 3,28 en WMT26.
-- El kernel STQ1_0 no esta fusionado en llama.cpp master; requiere compilar una rama con el PR #22836 y resolver conflictos de enumeracion, lo que complica el despliegue en produccion.
-- No hay SIMD nativo para STQ1_0, por lo que el rendimiento en CPU depende de codigo portable generico.
-- Los resultados de 1.25-bit y 2-bit son trabajo de AngelSlim no validado por el informe tecnico de Hy-MT3.
-- La licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar el uso comercial.
-- La longitud de contexto no esta documentada.
-- El modelo esta orientado a traduccion; no se documentan capacidades de tool calling, agentes ni vision, y su uso como modelo conversacional general puede ser limitado.
-- Riesgo de alucinacion y sesgos: no se documentan evaluaciones especificas en la informacion disponible.
+- La cuantizacion a 1,25 bits degrada la calidad respecto a BF16: FLORES-200 baja de 82,15 a 80,06 y NewLang de 73,21 a 63,08, una caida de mas de 10 puntos en el subconjunto de idiomas nuevos.
+- Requiere una compilacion especifica de llama.cpp con el kernel STQ1_0 (PR #22836); las versiones estandar no cargaran el modelo correctamente.
+- No se dispone de informacion sobre la longitud de contexto, lo que impide planificar escenarios de traduccion de documentos largos.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos en la informacion disponible.
+- El modelo esta orientado a traduccion y generacion conversacional; no se documentan capacidades de codigo, matematicas, vision, tool calling ni agentes.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Tencent y del informe tecnico asociado.
+- El rendimiento medido se obtuvo sin kernel SIMD nativo STQ1_0 (ruta generica), por lo que en hardware con ese kernel los numeros podrian variar.
+- El modelo tiene 487 descargas y 3 likes en el Hub, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AngelSlim/Hy-MT3-1.8B-1.25bit-GGUF
+- Hugging Face: https://huggingface.co/AngelSlim/Hy-MT3-1.8B-1.25bit-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B
-- Pesos BF16 previos al empaquetado: https://huggingface.co/AngelSlim/Hy-MT3-1.8B-1.25bit
-- Variante 2-bit: https://huggingface.co/AngelSlim/Hy-MT3-1.8B-2bit
+- Pesos BF16 pre-packing: https://huggingface.co/AngelSlim/Hy-MT3-1.8B-1.25bit
+- Variante 2bit: https://huggingface.co/AngelSlim/Hy-MT3-1.8B-2bit
 - Coleccion Hy-MT3 en Hugging Face: https://huggingface.co/collections/tencent/hy-mt3
 - Coleccion Hy-MT3 en ModelScope: https://modelscope.cn/collections/Tencent-Hunyuan/Hy-MT3
-- Informe tecnico (arXiv): https://arxiv.org/abs/2611.27673
-- GitHub Hy-MT3: https://github.com/Tencent-Hunyuan/Hy-MT3
-- GitHub AngelSlim: https://github.com/Tencent/AngelSlim/tree/main
-- PR de llama.cpp con kernel STQ1_0: https://github.com/ggml-org/llama.cpp/pull/22836
 - Web oficial: https://aistudio.tencent.com/llm/en?tabIndex=0
+- GitHub: https://github.com/Tencent-Hunyuan/Hy-MT3
+- AngelSlim: https://github.com/Tencent/AngelSlim/tree/main
+- Informe tecnico: https://arxiv.org/abs/2611.27673
+- PR de llama.cpp con kernel STQ1_0: https://github.com/ggml-org/llama.cpp/pull/22836

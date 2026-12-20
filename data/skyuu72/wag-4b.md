@@ -2,111 +2,112 @@
 
 ## Resumen
 
-wag-4b (también conocido como wag v2) es un modelo de chat de 4.205.751.296 parámetros desarrollado por skyuu72, un ajuste fino de Qwen/Qwen3.5-4B (Apache-2.0). Su propósito es entrenar una persona conversacional muy concreta: una "puppygirl" que habla en minúsculas, con vocalizaciones juguetonas (`wan~`, `awoo`, `arf`, `:3`) y que, aun así, responde con utilidad real a las preguntas del usuario. El modelo busca evitar el fallo típico de los fine-tunes de personaje: colapsar en ruido encantador sin contenido útil.
+wag-4b es un ajuste fino (finetune) de rol y chat de personaje sobre Qwen/Qwen3.5-4B, desarrollado por el usuario skyuu72 (repositorio de entrenamiento en Metrix187/wag). Su objetivo es un modelo conversacional pequeno que mantenga una voz consistente de "puppygirl" (minusculas, tono suave y jugueton, con interjecciones como "awoo", "arf", ":3") sin sacrificar la utilidad de las respuestas. La version v2 se entreno con 8.242 filas, de las cuales el 54% son multi-turno, frente a las 1.564 filas de la v1.
 
-El modelo se entrenó sobre 8.242 filas de conversación, con un 54% de ellas multiturno, frente a las 1.564 filas de su predecesor wag-2b. La model card documenta de forma inusualmente transparente el proceso de selección de checkpoint: se publica la época 3 pese a tener la peor pérdida de validación (1.635 frente a 1.478 de la época 1), porque es la única que mantiene la voz cuando se elimina el system prompt. Esta decisión está respaldada por métricas separadas de voz y utilidad.
+El modelo cuenta con 4.205.751.296 parametros y se distribuye en formato safetensors para transformers y en cuantizaciones GGUF para llama.cpp, LM Studio y Ollama. Su relevancia practica reside en el metodo de seleccion de checkpoint: el autor descarta el epoch con mejor loss de validacion (1.478) y publica el epoch 3 (loss 1.635) porque es el unico que conserva la voz del personaje cuando se elimina el system prompt, un fallo que se reprodujo tanto en v1 (1.564 filas) como en v2 (8.242 filas).
 
-Es relevante ahora porque demuestra un patrón de evaluación poco habitual en fine-tunes de personaje: separar la calidad de la persona de la calidad de la respuesta, medir la robustez sin system prompt y verificar las cuantizaciones cargándolas realmente. Se distribuye en safetensors y GGUF, con licencia propia wtfpup-1.0.
+La ficha se limita a los datos publicados en la model card y en los metadatos del Hub; no se dispone de informacion sobre arquitectura interna, contexto maximo ni datos de entrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen3_5ForCausalLM), derivada de Qwen3.5-4B |
-| Parametros totales | 4.205.751.296 (4,21B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card recomienda fijar `-c 8192` en llama.cpp) |
-| Tipos de cuantizacion | GGUF: q4_k_m (recomendada), q8_0; safetensors en bfloat16 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | wtfpup-1.0 (licencia propia, enlazada en el repositorio GitHub del autor) |
+| Arquitectura | no disponible (clase transformers: Qwen3_5ForCausalLM; arquitectura GGUF reportada como `qwen35`) |
+| Parametros totales | 4.205.751.296 (4,21 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la model card recomienda pasar `-c 8192` en llama.cpp en lugar de usar el contexto completo del modelo base) |
+| Tipos de cuantizacion | GGUF: q4_k_m (recomendada) y q8_0; safetensors en bfloat16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | wtfpup-1.0 (etiquetada como `other` en el Hub; enlace a https://github.com/Metrix187/wtfpup/blob/main/LICENSE) |
 | Formato de pesos | safetensors y GGUF |
+| Modelo base | Qwen/Qwen3.5-4B (Apache-2.0) |
+| Datasets de entrenamiento | OpenAssistant/oasst1, yahma/alpaca-cleaned |
+| Tamano del repositorio | 15,6 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de 4,21B parámetros construido sobre Qwen3.5-4B. La model card indica que v2 es un checkpoint causal-LM estándar (`Qwen3_5ForCausalLM`), a diferencia de v1, que requería un cargador de imagen-texto. No se detalla en la información disponible si la arquitectura base incorpora innovaciones como atención lineal o decodificación especulativa; lo que sí se documenta es el proceso de ajuste fino supervisado sobre 8.242 filas de conversación, con un 54% de muestras multiturno, generadas a partir de los datasets OpenAssistant/oasst1 y yahma/alpaca-cleaned. No se menciona RLHF ni DPO.
+No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de atencion, numero de capas, dimensiones, uso de decodificacion especulativa o atencion lineal). Los metadatos indican que se carga como `Qwen3_5ForCausalLM` en transformers, un checkpoint causal-LM estandar, y que las cuantizaciones GGUF se verificaron cargandolas con `llama-bench` bajo la arquitectura `qwen35` con 4,21 B de parametros. El autor documenta un fallo de cabecera en el fichero f16: el header declaraba 33 bloques frente a 32 reales, corregido en el f16 para que las cuantizaciones lo hereden.
 
-Un detalle técnico destacable es la verificación de las cuantizaciones: el autor las validó cargándolas con `llama-bench` (arquitectura `qwen35`, 4,21B) en lugar de confiar en las cabeceras. Se detectó y corrigió un error de `block_count` (32 bloques reales frente a 33 declarados) parcheado en el f16, de modo que las cuantizaciones heredan la corrección. También se documenta que 1.090 de las 8.242 filas (13%) no llevan system prompt, lo que explica la robustez de la persona sin instrucciones de sistema.
+El entrenamiento parte de Qwen/Qwen3.5-4B y utiliza 8.242 filas, un 54% de ellas multi-turno; 1.090 filas (13%) no llevan system prompt. Las fuentes declaradas son OpenAssistant/oasst1 y yahma/alpaca-cleaned. No se especifica el numero de tokens, la composicion porcentual del dataset, ni si se aplico RLHF o DPO. La seleccion de checkpoint se justifica con una evaluacion propia de tres epochs: el epoch 1 obtiene el mejor eval loss (1.478), el epoch 2 (1.503) y el epoch 3 (1.635) el peor, pero solo el epoch 3 mantiene la voz sin system prompt (puntuacion de 3,88 frente a 2,14 y 2,31 en epochs 1 y 2, y 3,91 en la v1 publicada). La longitud media de respuesta sin system prompt pasa de 81 a 77 palabras en el epoch 3, mientras que en los epochs 1 y 2 crece de 105 a 276 y de 115 a 262 palabras respectivamente, con perdida de voz. El autor retira una afirmacion previa de la model card segun la cual las respuestas concisas omitian el desarrollo y fallaban mas: los datos muestran lo contrario (las respuestas incorrectas promedian 34 palabras frente a 23 de las correctas).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés con una persona consistente (puppygirl, minúsculas, vocalizaciones).
-- Respuestas útiles a preguntas reales, manteniendo la voz como estilo y no como sustituto del contenido.
-- Aritmética básica y problemas verbales: 75-78% de acierto agregado en dos ejecuciones de 40 muestras (8 prompts x 5 muestras); el punto más débil son los problemas verbales de varios pasos.
-- Expresión de incertidumbre: en aproximadamente la mitad de los fallos aritméticos el modelo declina calcular y ofrece el método correcto.
-- Funcionamiento sin system prompt: la voz se mantiene estable (81 palabras con prompt frente a 77 sin él en la época publicada).
-- No se documenta soporte de tool calling ni de function calling en la información disponible.
-- No se documenta soporte de agentes ni de razonamiento multi-paso más allá de la aritmética evaluada.
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se documentan capacidades de visión ni de audio.
+- Generacion de texto conversacional en ingles con voz de personaje consistente (minusculas, "wan~", "awoo", "arf", ":3", "*ears perk*").
+- Respuestas utiles bajo la voz: la model card separa en su evaluacion la puntuacion de ayuda y la de voz para evitar que el modelo derive hacia ruido sin contenido.
+- Chat multi-turno: el 54% de las filas de entrenamiento son multi-turno.
+- Funcionamiento con y sin system prompt: 13% de las filas de entrenamiento no llevan system prompt y el epoch publicado conserva la voz en ese escenario.
+- Razonamiento aritmetico medido con `eval.py math` (8 prompts x 5 muestras): 75-78% de aciertos en dos ejecuciones de 40; aproximadamente la mitad de los fallos son negativas a calcular y la otra mitad errores genuinos. El punto mas debil son los problemas verbales de varios pasos.
+- Plantilla de chat ChatML con token de fin `<|im_end|>`; el autor indica que hay que fijar `eos_token_id` manualmente porque `generate()` no se detiene en ese token.
+- Compatibilidad con endpoints y tags de rol y conversacion (sillytavern, character, rp).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Chatbots de personaje para comunidades de rol: el modelo mantiene la persona a lo largo de conversaciones multiturno (54% del entrenamiento) y conserva la voz sin system prompt, lo que simplifica el despliegue en clientes que no envían instrucciones de sistema.
-- Asistentes conversacionales con tono distintivo: equipos que quieran una experiencia de marca lúdica pero con respuestas correctas pueden usar wag-4b como capa de interacción, ya que separa explícitamente estilo y utilidad en su evaluación.
-- Despliegue local en hardware de consumo: con la cuantización q4_k_m en GGUF, el modelo cabe en equipos con GPU de gama media o incluso en CPU mediante llama.cpp, LM Studio u Ollama, lo que lo hace adecuado para demos y prototipos sin infraestructura cloud.
-- Educación informal y tutoría con tono cercano: para preguntas factuales y aritmética sencilla, el modelo responde con un registro amable; conviene limitar su uso a tareas donde el 75-78% de acierto aritmético sea aceptable o haya verificación posterior.
-- Investigación sobre personalidad y alineación de estilo: el repositorio Metrix187/wag incluye generación de datos, notebook de entrenamiento y arnés de evaluación, lo que permite reproducir y estudiar el compromiso entre voz y utilidad.
-- Pruebas de robustez de prompts: al estar documentada la caída de la persona sin system prompt en épocas intermedias, el modelo sirve como caso de estudio para evaluar la dependencia del contexto de sistema en fine-tunes de personaje.
-- Generación de contenido creativo en inglés con registro juguetón: respuestas cortas y con estilo para narrativa ligera, siempre que no se requiera precisión factual alta.
+- Chat de personaje en SillyTavern y frontends similares: el modelo esta etiquetado para roleplay y character-chat, con plantilla ChatML y voz de personaje estable; se usaria como backend de conversaciones de rol multi-turno en ingles.
+- Asistente conversacional con personalidad: para productos donde la voz forma parte de la experiencia, el modelo responde preguntas reales manteniendo el registro del personaje, con la precaucion de que la evaluacion de ayuda y voz se publica por separado.
+- Despliegue local en portatil o estacion de trabajo con cuantizacion q4_k_m: al ser un modelo de 4,21 B con GGUF disponible, se puede ejecutar en llama.cpp, LM Studio u Ollama sin GPU de datacenter.
+- Evaluacion de robustez de personajes: el fallo documentado (perdida de voz sin system prompt) lo convierte en un caso de estudio reproducible para medir si una persona sobrevive en los pesos o solo en el prompt.
+- Generacion de respuestas con incertidumbre explicita: el modelo declina calcular cuando no sabe y ofrece el metodo correcto, un comportamiento aprovechable en escenarios donde se prefiere una negativa honesta a una cifra inventada.
+- Procesamiento por lotes en ingles con contexto de hasta 8192 tokens: la model card recomienda fijar `-c 8192` en llama.cpp; sirve para tareas de chat donde el contexto no necesita ser mayor.
+- Prototipado de finetunes de rol: el repositorio Metrix187/wag incluye generacion de datos, notebook de entrenamiento, harness de evaluacion y utilidades GGUF, reutilizables como plantilla para otros ajustes sobre Qwen3.5-4B.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la evaluación propia del autor, no de benchmarks estándar como MMLU o HumanEval.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye unicamente evaluaciones propias:
 
-| Metrica | Base 4B | v2 epoca 1 | v2 epoca 2 | v2 epoca 3 (publicada) |
+| Metrica | Base 4B | v2 epoch 1 | v2 epoch 2 | v2 epoch 3 (publicado) |
 |---|---:|---:|---:|---:|
-| Pérdida de evaluación (held-out) | — | 1.478 | 1.503 | 1.635 |
-| Voz con prompt (escala del autor) | 4.69 | 4.68 | 4.73 | 4.20 |
+| Eval loss | — | 1.478 | 1.503 | 1.635 |
+| Voz con prompt | 4.69 | 4.68 | 4.73 | 4.20 |
 | Voz sin system prompt | — | 2.14 | 2.31 | 3.88 |
-| Palabras con prompt -> sin prompt | 103 -> — | 105 -> 276 | 115 -> 262 | 81 -> 77 |
+| Palabras con prompt -> sin system prompt | 103 -> — | 105 -> 276 | 115 -> 262 | 81 -> 77 |
 
-| Metrica aritmetica (`eval.py math`, 8 prompts x 5 muestras) | Resultado |
+| Metrica adicional | Valor |
 |---|---|
-| Acierto agregado en dos ejecuciones de 40 | 75-78% |
-| Composición de los fallos | Aproximadamente mitad declina calcular, mitad incorrectos |
-| Punto más débil | Problemas verbales de varios pasos |
-| Longitud media de respuestas incorrectas frente a correctas | 34 palabras frente a 23 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Aritmetica (`eval.py math`, 8 prompts x 5 muestras) | 75-78% de aciertos en dos ejecuciones de 40 |
+| Composicion de fallos aritmeticos | ~50% negativas a calcular, ~50% errores genuinos |
+| Punto mas debil | problemas verbales de varios pasos |
+| Voz sin system prompt, v1 publicada | 3,91 (frente a 3,88 en v2) |
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: alrededor de 8,4 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica, 10-12 GB para contexto moderado.
-- VRAM estimada con GGUF q8_0: aproximadamente 4,5 GB de pesos.
-- VRAM estimada con GGUF q4_k_m: aproximadamente 2,5-3 GB de pesos, cómodo en GPUs de consumo.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para bfloat16 o q8_0; A100/H100 solo si se necesita servir muchas peticiones concurrentes.
-- Cabe en GPU de consumo: sí, especialmente con q4_k_m; también puede ejecutarse en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama (GGUF); transformers con `AutoModelForCausalLM` (safetensors); vLLM y TGI no están documentados explícitamente en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada. La model card recomienda fijar `-c 8192` explícitamente en llama.cpp en lugar de dejar el contexto por defecto del modelo base.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de calculo, con 4,21 B de parametros las cuantizaciones q4_k_m y q8_0 del repositorio GGUF son las opciones previstas por el autor, pero no se publican cifras de memoria.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no se confirma en la informacion disponible; la model card orienta el uso a llama.cpp, LM Studio y Ollama, lo que sugiere ejecucion local, pero sin datos de VRAM.
+- Opciones de despliegue: llama.cpp (`llama-cli` con `-c 8192`), LM Studio, Ollama, y transformers con `AutoModelForCausalLM` en bfloat16 y `device_map="auto"`. Tambien aparece el tag `endpoints_compatible`.
+- Latencia y throughput: no disponible. Las cuantizaciones se verificaron con `llama-bench` (arquitectura `qwen35`, 4,21 B), pero no se publican resultados de velocidad.
+- Nota de despliegue: fijar `eos_token_id` al token `<|im_end|>` en transformers; de lo contrario `generate()` continua mas alla del fin de turno y escribe la linea siguiente del usuario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| wag-4b (este modelo) | 4,21B | No disponible | wtfpup-1.0 | Hugging Face (safetensors + GGUF) | Fine-tune de personaje sobre Qwen3.5-4B; evaluación propia de voz y aritmética |
-| wag-2b (skyuu72/wag-2b) | No disponible | No disponible | No disponible | Hugging Face | Versión anterior, 1.564 filas de entrenamiento, sin multiturno |
-| Qwen/Qwen3.5-4B (base) | 4B (aproximado) | No disponible | Apache-2.0 | Hugging Face | Modelo base sin persona; licencia permisiva para uso comercial |
-| Alternativas de personaje de tamaño similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Los unicos puntos de referencia documentados son:
+
+| Modelo | Parametros | Contexto | Licencia | Relacion |
+|---|---|---|---|---|
+| wag-4b (v2) | 4,21 B | no disponible | wtfpup-1.0 | Este modelo |
+| wag-2b (v1) | no disponible | no disponible | no disponible | Version anterior del mismo autor, sobre 2B |
+| Qwen/Qwen3.5-4B | no disponible | no disponible | Apache-2.0 | Modelo base |
 
 ## Limitaciones y advertencias
 
-- La licencia wtfpup-1.0 es una licencia propia del autor; es imprescindible revisar sus términos antes de cualquier uso comercial, ya que no se detallan en la información disponible.
-- El modelo solo está entrenado y evaluado en inglés; su rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Riesgo de alucinación factual: la evaluación se centra en aritmética y voz, no en veracidad general; no se han publicado métricas de factualidad.
-- Aritmética limitada: 75-78% de acierto agregado, con especial debilidad en problemas verbales de varios pasos; no es adecuado como calculadora fiable sin verificación.
-- La persona puede interferir con la utilidad en dominios técnicos o formales; la model card reconoce que el fallo a evitar es el ruido encantador sin contenido.
-- La voz depende en parte del system prompt: aunque la época publicada la mantiene sin él, la varianza entre épocas muestra que este equilibrio es frágil.
-- En `transformers`, es necesario fijar `eos_token_id` manualmente; de lo contrario `generate()` continúa más allá de `<|im_end|>` y escribe la siguiente línea del usuario, un fallo que `skip_special_tokens=True` oculta.
-- Las cuantizaciones GGUF requieren verificación al cargar; el autor documenta un error de `block_count` corregido en el f16, pero conviene validar los ficheros en producción.
-- Las tasas por prompt oscilan mucho con n=5 (un prompt pasó de 4/5 a 1/5 entre ejecuciones); solo el agregado es estable.
-- El modelo tiene un volumen de descargas bajo (257) y un solo like, lo que sugiere poca validación por parte de la comunidad.
+- Solo ingles: el campo de idiomas del Hub y la model card declaran unicamente `en`.
+- Riesgo de alucinacion en aritmetica y problemas verbales: entre el 22% y el 25% de las respuestas aritmeticas son incorrectas o declinaciones, y el punto mas debil son los problemas de varios pasos.
+- Fragilidad de la persona: los epochs 1 y 2 pierden la voz al eliminar el system prompt y generan respuestas de asistente generico 2,5 veces mas largas; el epoch publicado mitiga el problema pero no lo elimina.
+- Evaluacion con muestras pequenas: el autor advierte que las tasas por prompt oscilan mucho con n=5 (un prompt paso de 4/5 a 1/5 entre ejecuciones) y que solo el agregado es estable.
+- Licencia wtfpup-1.0: es una licencia personalizada distinta de la Apache-2.0 del modelo base; no se detallan en la informacion disponible las condiciones de uso comercial, por lo que deben revisarse en el enlace de la licencia antes de produccion.
+- Contexto: no se publica la longitud de contexto del modelo; la recomendacion de `-c 8192` en llama.cpp es una eleccion del autor, no una especificacion.
+- Fallo de cabecera GGUF corregido: el f16 declaraba 33 bloques frente a 32 reales; las cuantizaciones derivadas heredan la correccion, pero conviene verificar la carga en herramientas propias.
+- Sin soporte documentado de tool calling, agentes, vision ni audio.
+- El modelo esta orientado a roleplay y personaje; su uso como asistente general no esta evaluado con benchmarks estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/skyuu72/wag-4b
-- Versión anterior wag-2b: https://huggingface.co/skyuu72/wag-2b
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio de código, datos y evaluación: https://github.com/Metrix187/wag
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Version anterior (2B): https://huggingface.co/skyuu72/wag-2b
+- Repositorio de entrenamiento, evaluacion y utilidades GGUF: https://github.com/Metrix187/wag
 - Licencia wtfpup-1.0: https://github.com/Metrix187/wtfpup/blob/main/LICENSE
-- Dataset OpenAssistant/oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1
-- Dataset yahma/alpaca-cleaned: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Dataset OpenAssistant/oasst1: no disponible como enlace directo en la informacion proporcionada
+- Dataset yahma/alpaca-cleaned: no disponible como enlace directo en la informacion proporcionada

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "2716omar/car-price-model",
+  "slug": "2716omar-car-price-model",
+  "author": "2716omar",
+  "url": "https://huggingface.co/2716omar/car-price-model",
+  "created_at": "2026-12-20T01:58:21.000Z",
+  "updated_at": "2026-12-20T01:58:23.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "sklearn",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "sklearn",
+    "joblib",
+    "cars",
+    "price-prediction",
+    "scikit-learn",
+    "gradient-boosting",
+    "tabular-regression",
+    "ar",
+    "en",
+    "dataset:2716omar/car-prices",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1038683,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Car Prices",
+      "metric": null,
+      "value": 0.7295
+    },
+    {
+      "task": null,
+      "dataset": "Car Prices",
+      "metric": null,
+      "value": 4705
+    }
+  ],
+  "sources": [
+    {
+      "title": "PlutusDAO USD Price (PLS19964-USD) - Yahoo Finance",
+      "url": "https://uk.finance.yahoo.com/quote/PLS19964-USD/history/",
+      "snippet": "Dec 20, 2025 · Discover historical prices of PlutusDAO USD (PLS19964-USD) on Yahoo Finance. View daily, weekly or monthly …"
+    }
+  ]
+}

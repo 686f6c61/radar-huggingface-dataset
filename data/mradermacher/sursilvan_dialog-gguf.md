@@ -2,91 +2,85 @@
 
 ## Resumen
 
-`sursilvan_dialog-GGUF` es una conversión a formato GGUF, realizada por el usuario mradermacher, del modelo `sursilvan_dialog` publicado originalmente por fhgr. Se trata de un modelo conversacional de aproximadamente 12.250 millones de parámetros (12,25 B), orientado a diálogo en romanche sursilvano, una de las variantes del romanche hablada en el cantón suizo de los Grisones. El modelo base está disponible en Hugging Face y esta ficha documenta únicamente la versión cuantizada en GGUF, que ocupa 7,1 GB en el repositorio.
+`sursilvan_dialog-GGUF` es la version cuantizada en formato GGUF del modelo `fhgr/sursilvan_dialog`, un modelo de lenguaje conversacional con 12.247.782.400 parametros (aproximadamente 12,2 mil millones) orientado a dialogos. La cuantizacion la ha realizado el usuario mradermacher, especializado en generar versiones GGUF de modelos open source para su uso con llama.cpp y herramientas compatibles.
 
-La relevancia de esta publicación es práctica: permite ejecutar un modelo conversacional de tamaño medio en hardware de consumo mediante llama.cpp, Ollama o cualquier runtime compatible con GGUF, sin necesidad de GPU de centro de datos. El repositorio incluye múltiples niveles de cuantización (desde Q2_K hasta F16, pasando por Q3, Q4, Q5, Q6, Q8 e IQ4_XS), lo que facilita ajustar el equilibrio entre calidad y requisitos de memoria.
+El modelo base lo publica la organizacion fhgr (Fachhochschule Graubunden), y el nombre sugiere un enfoque en sursilvan, una de las variantes del romanche hablado en el canton suizo de los Grisones. Sin embargo, la model card no proporciona informacion detallada sobre el dataset de entrenamiento, la arquitectura exacta ni la licencia, por lo que estos datos deben considerarse no disponibles.
 
-La información pública disponible es escasa: no se documentan la arquitectura exacta, la licencia, los idiomas soportados ni resultados de benchmarks. Los datos de parámetros y tamaño del repositorio provienen de los metadatos del Hub.
+Su relevancia radica en dos aspectos: por un lado, ofrece una alternativa cuantizada (entre 4,9 GB y 13,1 GB segun el nivel de cuantizacion) de un modelo de 12B que puede ejecutarse en hardware de consumo; por otro, representa un esfuerzo poco comun por cubrir una lengua minoritaria como el sursilvan, con mas de 1600 descargas registradas en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 12.247.782.400 (12,25 B) |
+| Arquitectura | no disponible (el modelo base usa transformers; arquitectura interna no especificada) |
+| Parametros totales | 12.247.782.400 (~12,2 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible (por el nombre del modelo, orientado a romanche sursilvano) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (segun metadatos de la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (conversión estática de un modelo en formato Hugging Face) |
+| Formato de pesos | GGUF (cuantizaciones estaticas) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. Los metadatos de la conversión indican `convert_type: hf`, lo que confirma que el GGUF se generó a partir de un checkpoint en formato Hugging Face (probablemente safetensors), pero no especifican si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida. El recuento de parámetros (12,25 B) es compatible con un transformer denso de tamaño medio, pero no hay confirmación.
+La informacion disponible no detalla la arquitectura interna del modelo base `fhgr/sursilvan_dialog`. Los metadatos indican que se trata de un modelo de la libreria `transformers` con 12.247.782.400 parametros, lo que sugiere una arquitectura transformer de escala 12B, pero no se confirma el tipo exacto (dense, MoE, hibrida, etc.), la longitud de contexto nativa ni los detalles de atencion.
 
-Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. El nombre del modelo (`sursilvan_dialog`) sugiere un ajuste orientado a diálogo conversacional en romanche sursilvano, pero se desconoce si parte de un modelo base multilingüe preentrenado o si se entrenó desde cero. No se han identificado innovaciones técnicas destacables en la información proporcionada.
+Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa. El proceso de cuantizacion realizado por mradermacher es estatico (sin imatrix ni cuantizaciones ponderadas, segun la propia model card), y ofrece 11 variantes GGUF con tamanos que van desde 4,9 GB (Q2_K) hasta 13,1 GB (Q8_0).
 
 ## Capacidades
 
-- Generación de texto conversacional, orientada a diálogo multi-turno según el nombre del modelo.
-- Capacidad multilingüe: no confirmada; el nombre indica foco en romanche sursilvano, pero no se documenta el resto de idiomas.
-- Soporte de tool calling / function calling: no disponible.
+- Generacion de texto conversacional: el nombre del modelo (`sursilvan_dialog`) y el tag `conversational` indican un enfoque en dialogos multi-turno.
+- Razonamiento y codigo: no disponible; no hay evidencia en la informacion proporcionada de capacidades especificas de codigo o matematicas.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles.
-- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`, lo que indica que puede servirse mediante la infraestructura de inferencia de Hugging Face.
+- Capacidades multilingues: los metadatos listan unicamente `en` como idioma, aunque el nombre sugiere uso en sursilvan; no se confirma cobertura multilingue.
+- Capacidades especiales (vision, audio, modo pensamiento): no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en romanche sursilvano: el modelo puede gestionar diálogos multi-turno en esta variante lingüística, un caso de uso poco cubierto por los modelos generalistas y relevante para preservación y digitalización de lenguas minoritarias.
-- Aplicaciones educativas para aprendizaje del romanche: integrado en una interfaz de chat, puede servir como tutor conversacional para estudiantes de sursilvano, aprovechando su ajuste específico a diálogo.
-- Despliegue local en hardware de consumo: al estar en GGUF con cuantizaciones Q4_K_M y Q5_K_M, puede ejecutarse en equipos con GPU de gama media o incluso en CPU, facilitando prototipos sin infraestructura cloud.
-- Investigación en PLN para lenguas minoritarias: sirve como punto de partida para evaluar el rendimiento de modelos de 12 B en una lengua de bajos recursos y comparar con modelos multilingües generales.
-- Generación de contenido y traducción asistida en contextos administrativos o culturales de los Grisones, donde el sursilvano tiene presencia oficial.
-- Integración en pipelines de inferencia compatibles con GGUF (llama.cpp, Ollama, text-generation-webui) para pruebas de concepto y demostraciones offline.
-- Servido mediante endpoints de Hugging Face para aplicaciones web ligeras que necesiten un chat en sursilvano sin gestionar infraestructura propia.
+- Dialogos en sursilvan: el proposito principal inferido del nombre es mantener conversaciones en esta variante del romanche, lo que resulta util para preservacion linguistica, educacion y herramientas de traduccion asistida en la region de Graubunden.
+- Investigacion en lenguas minoritarias: como base para experimentos de fine-tuning o evaluacion de modelos en idiomas de bajos recursos, dado el escaso numero de modelos publicos orientados a romanche.
+- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M (7,6 GB) y Q4_K_S (7,2 GB) permiten ejecutar un modelo de 12B en GPUs con 8-12 GB de VRAM mediante llama.cpp u Ollama.
+- Prototipos conversacionales offline: integracion en aplicaciones de escritorio o entornos sin conexion donde no se puede depender de APIs en la nube.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 variantes GGUF, lo que permite estudiar el impacto de la cuantizacion en calidad (perplejidad) y velocidad para un modelo de 12B.
+- Base para fine-tuning posterior: al estar disponible en GGUF y derivar de un modelo transformers, puede servir como punto de partida para adaptaciones a dominios especificos, siempre que la licencia del modelo base lo permita (dato no disponible).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según cuantización y overhead de contexto):
-  - F16: ~24,5 GB de pesos; requiere GPU de 32 GB o más (A100 40 GB, H100, RTX 6000 Ada).
-  - Q8_0: ~13 GB; cabe en RTX 4090 (24 GB) o A6000.
-  - Q6_K: ~10 GB; cabe en RTX 4090, RTX 3090 o A5000.
-  - Q5_K_M: ~8,5 GB; cabe en RTX 4080, RTX 3090 o GPUs de 12 GB con contexto moderado.
-  - Q4_K_M: ~7,3 GB; cabe en RTX 4070, RTX 3060 12 GB o similares.
-  - Q3_K_M: ~5,8 GB; cabe en GPUs de 8 GB.
-  - Q2_K: ~4,5 GB; opción para GPUs de 6-8 GB o CPU con RAM suficiente.
-  - IQ4_XS: ~6,5 GB; alternativa de baja pérdida para GPUs de 8 GB.
-- GPU recomendadas: A100/H100 para F16; RTX 4090 o A6000 para Q8_0/Q6_K; RTX 3090/4080 para Q5; RTX 3060 12 GB o RTX 4070 para Q4.
-- Cabe en GPU de consumo: sí, en cuantizaciones Q4_K_M y superiores en GPUs de 8-12 GB; en Q3/Q2 incluso en GPUs de 6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, text-generation-webui, LM Studio, vLLM (con soporte GGUF experimental), TGI (si se reconvierte a safetensors), endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la cuantización elegida.
+- VRAM estimada para inferencia (segun cuantizacion): aproximadamente 4,9 GB (Q2_K), 7,2-7,6 GB (Q4_K_S / Q4_K_M), 8,6-8,8 GB (Q5_K_S / Q5_K_M), 10,2 GB (Q6_K) y 13,1 GB (Q8_0), sin contar el overhead de contexto KV cache.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, un modelo de 12B en Q4_K_M encaja en GPUs consumer de 8-12 GB (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) con margen amplio.
+- Cabe en consumer GPU: si, en cuantizaciones Q2_K a Q5_K_M para GPUs de 8-12 GB; Q6_K y Q8_0 requieren 12-16 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio). El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría. El modelo es un ajuste conversacional para una lengua minoritaria (romanche sursilvano) de ~12 B de parámetros, una combinación para la que no se han identificado modelos comparables en la información proporcionada. Como referencia general de tamaño, podría compararse con modelos densos de 12-13 B como Llama 2 13B o Mistral NeMo 12B, pero no hay datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base que permitan una comparativa rigurosa con alternativas de la misma categoria (modelos conversacionales de ~12B). La comparativa se limita a caracteristicas estructurales:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| sursilvan_dialog (GGUF) | 12,25 B | no disponible | no disponible | Hugging Face (mradermacher) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| sursilvan_dialog-GGUF | ~12,2 B | no disponible | no disponible | GGUF | Cuantizacion de fhgr/sursilvan_dialog; orientado a sursilvan |
+| Alternativas de ~12B | no disponible | no disponible | no disponible | no disponible | No se identifican comparables directos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al estar entrenado o ajustado para una lengua minoritaria, es probable que herede sesgos de los datos disponibles, pero no hay información al respecto.
-- Riesgo de alucinación: no evaluado; no se han publicado benchmarks ni evaluaciones de fidelidad.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el foco en romanche sursilvano implica que el rendimiento en otros idiomas puede ser limitado o desconocido.
-- Restricciones de licencia: la licencia no está disponible, por lo que no se puede confirmar si el uso comercial está permitido. Es imprescindible consultar el repositorio del modelo base (`fhgr/sursilvan_dialog`) antes de cualquier uso en producción.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad; no hay información sobre la calidad de las cuantizaciones ni sobre el proceso de conversión.
-- La conversión GGUF es estática y realizada por un tercero (mradermacher); conviene verificar la fidelidad respecto al modelo original en formato Hugging Face.
+- Sesgos conocidos: no disponible; no hay informacion sobre el dataset ni evaluaciones de sesgo.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como todo modelo generativo, existe riesgo, especialmente en una lengua de bajos recursos donde los datos de entrenamiento pueden ser escasos.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; los metadatos listan solo `en` como idioma, lo que genera incertidumbre sobre el soporte real de sursilvan pese al nombre del modelo.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar si el uso comercial esta permitido; debe consultarse la model card del modelo base `fhgr/sursilvan_dialog` antes de cualquier despliegue en produccion.
+- Cuantizaciones estaticas sin imatrix: la model card indica que no hay cuantizaciones ponderadas/imatrix disponibles, lo que puede implicar menor calidad en niveles bajos (Q2_K, Q3_K) frente a cuantizaciones con imatrix.
+- Caveat de produccion: al tratarse de una cuantizacion de terceros, la responsabilidad sobre la calidad y fidelidad respecto al modelo original recae en el usuario; se recomienda validar con Q4_K_M o superior.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/sursilvan_dialog-GGUF
-- Modelo base original: https://huggingface.co/fhgr/sursilvan_dialog
-- Perfil del autor de la conversión: https://huggingface.co/mradermacher
-- Perfil del autor del modelo base: https://huggingface.co/fhgr
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/sursilvan_dialog-GGUF
+- Modelo base: https://huggingface.co/fhgr/sursilvan_dialog
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#sursilvan_dialog-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

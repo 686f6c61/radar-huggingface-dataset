@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Konto",
-      "url": "https://www.google.com/intl/da/account/about/",
-      "snippet": "På din Google-konto kan du se og administrere oplysninger, aktivitet, sikkerhedsindstillinger og præferencer for privatliv, så du kan …"
-    }
-  ]
+  "sources": []
 }

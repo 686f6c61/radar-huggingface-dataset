@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ZYT-AI/WorldWalker-1.5-122B-A10B_w8a8",
+  "slug": "zyt-ai-worldwalker-1-5-122b-a10b_w8a8",
+  "author": "ZYT-AI",
+  "url": "https://huggingface.co/ZYT-AI/WorldWalker-1.5-122B-A10B_w8a8",
+  "created_at": "2026-12-18T05:15:44.000Z",
+  "updated_at": "2026-12-20T14:06:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5_moe",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 101041352399,
+  "storage_human": "101.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

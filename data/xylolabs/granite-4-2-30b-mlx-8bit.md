@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Xylolabs/granite-4.2-30b-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo ibm-granite/granite-4.2-30b de IBM, publicada por Xylolabs para su ejecucion en Apple Silicon. El modelo base es un transformer de 29.276.770.304 parametros (aproximadamente 29,3 mil millones) orientado a generacion de texto y conversacion, distribuido bajo licencia Apache 2.0. La cuantizacion emplea cuantizacion afin de 8 bits con grupo de tamano 64 y normas, escalas y sesgos en BF16, lo que reduce el peso del repositorio a 31,1 GB frente a los aproximadamente 58 GB que ocuparia la version BF16.
+`Xylolabs/granite-4.2-30b-MLX-8bit` es una cuantización de 8 bits en formato MLX del modelo `ibm-granite/granite-4.2-30b` de IBM, publicada por Xylolabs para su ejecución en Apple Silicon mediante la librería `mlx` y `ml-explore/mlx-lm`. El modelo base pertenece a la familia Granite 4.2 de IBM, orientada a generación de texto y conversación, con un tamaño nominal de 30 000 millones de parámetros. Esta variante reduce el peso del modelo a 31,11 GB en disco mediante cuantización afín de 8 bits con grupo de 64 (`8-bit affine g=64`), manteniendo normas, escalas y sesgos en BF16.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de casi 30 mil millones de parametros en equipos de consumo con memoria unificada de 48 GB o superior, sin GPU dedicada. La model card reporta una divergencia KL media de 0,004315 y un acuerdo top-1 del 97,45 % frente a la referencia BF16 sobre WikiText-2, y de 0,002718 y 97,95 % respectivamente sobre prosa reservada, lo que indica una degradacion muy contenida respecto al modelo original.
-
-Xylolabs publica en paralelo una variante de 4 bits (granite-4.2-30b-MLX-4bit) calibrada con OBS basado en Hessiano, pensada para equipos con menos memoria. Esta ficha se centra en la variante de 8 bits, que es la que ofrece mayor fidelidad numerica al modelo base.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 30B en equipos Mac con memoria unificada de 48 GB o superior, algo inviable con los pesos originales en BF16. El autor reporta una divergencia KL media de 0,004315 en WikiText-2 y un 97,45 % de acuerdo top-1 frente a la referencia BF16, lo que indica una degradación muy baja respecto al modelo original. Se distribuye bajo licencia Apache 2.0 y está pensada para inferencia local en macOS con `mlx_lm`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base ibm-granite/granite-4.2-30b), cuantizado en MLX |
-| Parametros totales | 29.276.770.304 (aproximadamente 29,3 mil millones) |
-| Parametros activos | no disponible (no consta que el modelo base sea MoE) |
-| Longitud de contexto | 32K tokens (segun la tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8 bits afin, grupo de 64, normas/escalas/sesgos en BF16; existe variante de 4 bits OBS |
+| Arquitectura | no disponible (modelo base de la familia Granite 4.2; no se detalla en la información proporcionada) |
+| Parametros totales | 30 000 millones (según el nombre del modelo base; recuento sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32 000 tokens (según la tabla de hardware de la model card) |
+| Tipos de cuantizacion | 8 bits afín con grupo de 64 (normas, escalas y sesgos en BF16); existe también una variante MLX 4-bit OBS del mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Formato de pesos | MLX (safetensors), librería `mlx` |
+| Tamano del repositorio | 31,11 GB |
+| Modelo base | ibm-granite/granite-4.2-30b (relación: quantized) |
+| Pipeline | text-generation |
+| Librería | mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es ibm-granite/granite-4.2-30b, un transformer de aproximadamente 29,3 mil millones de parametros. Esta publicacion no entrena el modelo desde cero, sino que aplica cuantizacion post-entrenamiento: pesos en 8 bits con cuantizacion afin y grupo de 64, manteniendo en BF16 las normas, escalas y sesgos para preservar estabilidad numerica. El resultado se empaqueta en el formato nativo de MLX, lo que permite cargarlo directamente con la libreria mlx de Apple.
+No se ha publicado en la información disponible la arquitectura interna del modelo base `ibm-granite/granite-4.2-30b` (tipo de transformer, número de capas, dimensiones, uso de atención lineal o híbrida, ni si emplea mezcla de expertos). Tampoco se detallan el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada. La model card solo documenta el proceso de cuantizacion y su evaluacion: divergencia KL media y acuerdo top-1 frente a la referencia BF16 sobre WikiText-2 y sobre un conjunto de prosa reservado. La variante de 4 bits se calibro con OBS basado en Hessiano, tecnica que la model card menciona como parte del lanzamiento inicial.
+Lo que sí documenta esta ficha es el proceso de cuantización: Xylolabs aplica una cuantización afín de 8 bits con tamaño de grupo 64 sobre los pesos del modelo base (revisión `9e668ce1`), manteniendo las normas, escalas y sesgos en BF16 para preservar precisión. El autor publica métricas de fidelidad frente a la referencia BF16 en WikiText-2 y en prosa reservada (held-out), con divergencia KL media y acuerdo top-1. No se mencionan innovaciones adicionales como decodificación especulativa o modos de razonamiento en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation, conversational).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base granite-4.2-30b; no se detallan en la model card de la cuantizacion.
-- Tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion disponible.
-- Capacidades multilingues: no disponibles; la model card no lista idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generación de texto y conversación multi-turno, según el pipeline declarado (`text-generation`, etiqueta `conversational`).
+- Ejecución local en Apple Silicon mediante `mlx_lm` (comando `mlx_lm.generate`).
+- Contexto de hasta 32 000 tokens según la tabla de hardware del autor.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling, function calling, agentes, modo de razonamiento ni etiquetas think.
+- Cobertura multilingüe: no disponible.
 
 ## Casos de uso
 
-- Asistente local en Mac: ejecutar el modelo con `mlx_lm.generate` o `mlx_lm.server` en un MacBook Pro o Mac Studio con 48 GB o mas de memoria unificada, ofreciendo un asistente conversacional privado sin conexion a servicios externos.
-- Generacion de codigo en el flujo de trabajo del desarrollador: integrar el modelo en editores o scripts locales para autocompletado y explicacion de codigo, aprovechando la ventana de 32K tokens para incluir varios ficheros de contexto.
-- Procesamiento de documentos largos: resumir o extraer informacion de contratos, informes o articulos de hasta 32K tokens en una sola pasada, manteniendo los datos en el equipo.
-- Prototipado de agentes conversacionales: usar el modelo como backend local de un chatbot multi-turno durante el desarrollo, antes de migrar a infraestructura de produccion, gracias a la fidelidad del 8 bits respecto a BF16.
-- Evaluacion comparativa de cuantizaciones: emplear esta variante de 8 bits como referencia practica frente a la de 4 bits para medir el impacto de la cuantizacion en tareas propias, usando las metricas KL y top-1 publicadas como linea base.
-- Investigacion en privacidad: desplegar el modelo en entornos air-gapped para experimentos con datos sensibles donde no se permite enviar informacion a APIs externas.
-- Educacion y demostraciones: ejecutar demostraciones de LLM en portatiles Apple Silicon sin necesidad de GPU dedicada, con un coste de memoria de aproximadamente 31 GB de pesos.
+- Asistente conversacional local en macOS: el modelo puede gestionar diálogos multi-turno con hasta 32 000 tokens de contexto en un Mac con 48 GB o más de memoria unificada, sin depender de servicios en la nube.
+- Generación de texto en portátiles Apple Silicon: con 31,11 GB de pesos en 8 bits, cabe en un MacBook Pro de 48 GB, lo que permite prototipar aplicaciones de generación de texto en local.
+- Evaluación de cuantizaciones: investigadores pueden comparar esta variante 8-bit con la 4-bit OBS del mismo autor usando las métricas de KL y acuerdo top-1 publicadas, para decidir el equilibrio entre tamaño y fidelidad.
+- Procesamiento de documentos largos: el contexto de 32K tokens permite resumir o extraer información de documentos extensos en un flujo local.
+- Desarrollo y depuración de pipelines MLX: sirve como referencia para validar integraciones con `ml-explore/mlx-lm` antes de desplegar en producción.
+- Investigación reproducible: al estar bajo Apache 2.0 y publicarse las métricas de fidelidad frente a BF16, es adecuado para experimentos que requieren comparar resultados con el modelo original.
+- Generación de contenido en entornos con requisitos de privacidad: al ejecutarse íntegramente en local, los datos no salen del equipo.
 
 ## Benchmarks y rendimiento
 
-| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
-|---|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 31,11 GB | 0,004315 | 97,45 % | 0,002718 | 97,95 % |
-| Xylolabs MLX 4-bit (OBS) | 21,52 GB | 0,053661 | 90,90 % | 0,031955 | 93,08 % |
+El autor publica métricas de fidelidad de la cuantización frente a la referencia BF16 (no benchmarks de tareas como MMLU o HumanEval):
 
-Las metricas comparan cada cuantizacion contra la referencia BF16 del modelo base. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs MLX 8-bit (8-bit affine g=64, BF16 norms/scales/biases) | 31,11 GB | 0,004315 | 97,45 % | 0,002718 | 97,95 % |
+| Xylolabs MLX 4-bit (OBS) | 21,52 GB | 0,05366083515804003 | 90,8970588235294 % | 0,03195471504384349 | 93,07843137254902 % |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: los pesos de 8 bits ocupan 31,11 GB; con cache KV y overhead de ejecucion conviene disponer de al menos 48 GB de memoria unificada.
-- Equipos recomendados segun la model card: MacBook Pro o Mac mini con 48 GB (contexto 32K), MacBook Pro o Mac Studio con 64 GB (32K), Mac Studio con 128 GB (32K) y Mac Studio Ultra con 256 GB (32K).
-- GPU dedicadas (A100, H100, RTX 4090): no aplica de forma nativa, ya que el formato es MLX para Apple Silicon; para NVIDIA habria que recurrir al modelo base en otro formato.
-- Cabe en GPU de consumo: no en el sentido tradicional; requiere Apple Silicon con memoria unificada de 48 GB o mas.
-- Opciones de despliegue: libreria mlx (`mlx_lm.generate`, `mlx_lm.server`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: 31,11 GB de pesos en 8 bits; el autor indica que cabe en equipos con 48 GB de memoria unificada o más.
+- Hardware recomendado según el autor: MacBook Pro o Mac mini con 48 GB; MacBook Pro o Mac Studio con 64 GB; Mac Studio con 128 GB; Mac Studio Ultra con 256 GB. En todos los casos con contexto de 32K.
+- GPU consumer: no aplica directamente, ya que el formato MLX está orientado a Apple Silicon; no se documenta soporte en GPUs NVIDIA o AMD en la información disponible.
+- Opciones de despliegue: `mlx_lm` (comando `mlx_lm.generate --model Xylolabs/granite-4.2-30b-MLX-8bit --prompt "Hello"`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---:|---|---|---|---|
-| Xylolabs/granite-4.2-30b-MLX-8bit | 29,3 B | 32K | MLX 8-bit | Apache 2.0 | KL 0,004315 en WikiText-2; 31,11 GB |
-| Xylolabs/granite-4.2-30b-MLX-4bit | 29,3 B | 32K | MLX 4-bit | Apache 2.0 | KL 0,053661 en WikiText-2; 21,52 GB |
-| ibm-granite/granite-4.2-30b (BF16) | 29,3 B | no disponible | safetensors BF16 | Apache 2.0 | Referencia de fidelidad; aproximadamente 58 GB |
+| Modelo | Parametros | Contexto | Formato | Licencia | Tamano en disco |
+|---|---|---|---|---|---|
+| Xylolabs/granite-4.2-30b-MLX-8bit | 30B (nominal) | 32K | MLX 8-bit | Apache 2.0 | 31,11 GB |
+| Xylolabs/granite-4.2-30b-MLX-4bit (OBS) | 30B (nominal) | 32K (según tabla del autor) | MLX 4-bit | Apache 2.0 | 21,52 GB |
+| ibm-granite/granite-4.2-30b (base) | 30B (nominal) | no disponible | safetensors (BF16) | Apache 2.0 | no disponible |
 
-No se dispone de datos de benchmarks de tareas para comparar con otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (mismo tamaño o misma tarea) con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion respecto a BF16: la divergencia KL de 0,004315 y el acuerdo top-1 del 97,45 % en WikiText-2 implican que aproximadamente 1 de cada 40 tokens predichos difiere del modelo de referencia.
-- No hay informacion sobre sesgos del modelo base ni sobre su comportamiento en dominios sensibles en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se documenta una evaluacion especifica en la model card.
-- Idiomas soportados no disponibles; no se puede garantizar un rendimiento adecuado fuera de los idiomas del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base ibm-granite/granite-4.2-30b.
-- El formato MLX limita el despliegue a Apple Silicon; no es portable a CUDA sin reconversion.
-- El contexto maximo documentado es de 32K tokens en la tabla de hardware; no se especifica si el modelo base soporta ventanas mayores.
-- La model card no detalla el proceso de calibracion de la variante de 8 bits mas alla de la cuantizacion afin con grupo de 64.
+- La cuantización introduce una degradación medible: 0,004315 de KL media en WikiText-2 y un 97,45 % de acuerdo top-1 frente a BF16; no es idéntico al modelo original.
+- El recuento de parámetros de 30B procede del nombre del modelo y está marcado como no verificado en la información de Hugging Face.
+- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse también la licencia y condiciones del modelo base `ibm-granite/granite-4.2-30b`.
+- El formato MLX está orientado a Apple Silicon; no se documenta compatibilidad con otros aceleradores.
+- El contexto máximo documentado es de 32 000 tokens; superarlo puede degradar la calidad.
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento, por lo que no deben asumirse en producción.
+- El modelo tiene 344 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/granite-4.2-30b-MLX-8bit
-- Variante de 4 bits: https://huggingface.co/Xylolabs/granite-4.2-30b-MLX-4bit
+- Hugging Face: https://huggingface.co/Xylolabs/granite-4.2-30b-MLX-8bit
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-30b
-- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/granite-4.2-30b-MLX-8bit/blob/main/BENCHMARKS.md
+- Variante MLX 4-bit OBS: https://huggingface.co/Xylolabs/granite-4.2-30b-MLX-4bit
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/granite-4.2-30b-mlx-8bit/
+- Repositorio ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

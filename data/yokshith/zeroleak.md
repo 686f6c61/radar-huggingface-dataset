@@ -1,101 +1,97 @@
 # YOKSHITH/zeroleak
 
 ## Resumen
+ZeroLeak es un modelo de detección de información personal y secretos en texto, desarrollado por el usuario YOKSHITH y publicado en Hugging Face. Se trata de un fine-tune mediante LoRA del modelo Qwen/Qwen3.5-2B (arquitectura transformer, licencia Apache-2.0), entrenado para identificar y tipificar fragmentos sensibles (PII, credenciales, identificadores fiscales, datos médicos, etc.) dentro de una taxonomía de 15 categorías, devolviendo la salida en formato JSON con spans tipificados.
 
-ZeroLeak es un adaptador LoRA de deteccion de informacion personal y secretos, afinado sobre el modelo base Qwen/Qwen3.5-2B y publicado por el usuario YOKSHITH. Su proposito es identificar spans sensibles (datos personales, credenciales, identificadores) en texto libre y devolverlos tipados segun una taxonomia de 15 categorias, para que una capa determinista en Python pueda enmascararlos con marcadores reversibles antes de enviar el texto a un servicio de IA en la nube.
+El modelo no funciona de forma aislada: es la etapa 2 de un pipeline determinista en Python que combina regex, validaciones de checksum, filtros de política y enmascarado por offsets. Su propósito es permitir que un usuario enmascare datos sensibles con marcadores reversibles antes de enviar texto a una herramienta de IA en la nube, y restaurar los valores reales en la respuesta. Se distribuye en dos builds GGUF cuantizados (Q4_K_M de 1,32 GB e IQ3_M-imatrix de 938 MB) más el adaptador LoRA original.
 
-El modelo no se distribuye como clasificador autonomo: forma parte de una pipeline que combina regex con validacion de checksums, un filtro de politicas y enmascarado por offsets. La deteccion se apoya en un modelo de 2B parametros afinado con LoRA (r=16, alpha=32, modulos all-linear, 3 epocas) y se publica como GGUF cuantizado Q4_K_M de aproximadamente 1,3 GB para inferencia en CPU con llama.cpp.
-
-Es relevante porque aborda un problema practico de privacidad en flujos de trabajo con LLM en la nube, con un enfoque de defensa en profundidad (modelo + reglas + filtros) y con datos de entrenamiento enteramente sinteticos, lo que evita exponer informacion personal real durante el desarrollo. El soporte declarado cubre ingles, hindi y telugu.
+Es relevante ahora porque aborda un problema creciente de privacidad en flujos de trabajo con LLM en la nube, ofrece ejecución local en portátiles convencionales y soporta inglés, hindi y telugu, incluyendo texto con code-switching.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen/Qwen3.5-2B) con adaptador LoRA fusionado |
-| Parametros totales | No disponible (modelo base de 2B; el adaptador LoRA usa r=16, alpha=32) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF, ~1,3 GB) |
-| Idiomas soportados | Ingles, hindi, telugu |
-| Licencia | Apache-2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors y GGUF |
+| Arquitectura | Transformer (fine-tune LoRA de Qwen/Qwen3.5-2B) |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M, GGUF IQ3_M (imatrix) |
+| Idiomas soportados | en, hi, te |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador LoRA), GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
+ZeroLeak se construye sobre Qwen/Qwen3.5-2B mediante un fine-tune LoRA con rango 16, alfa 32 y módulos all-linear, durante 3 épocas, usando la plataforma Adaption AutoScientist. La tarea es de extracción de spans: dada una porción de texto, el modelo devuelve un JSON con la forma `{"spans":[{"text":..., "type":...}]}`, tipificando cada fragmento contra una taxonomía de 15 tipos.
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer decoder-only de 2.000 millones de parametros, y se afina mediante LoRA con rango 16, alpha 32 y modulos all-linear durante 3 epocas usando Adaption AutoScientist. El adaptador se fusiona en el modelo base y se cuantiza a GGUF Q4_K_M para ejecucion en CPU con llama.cpp. La tarea formulada es de extraccion de spans: dado un fragmento de texto, el modelo devuelve un JSON con la estructura `{"spans":[{"text":..., "type":...}]}` tipado contra una taxonomia de 15 categorias.
-
-El conjunto de entrenamiento consta de 5.000 filas sinteticas generadas por plantillas y combinaciones de personas ficticias (nombres indios, empresas, direcciones e identificadores con formato valido pero inexistentes, como Aadhaar y PAN con checksums correctos), mas 1.390 filas procedentes de la pipeline Adaptive Data de Adaption con traducciones y localizaciones a hindi, telugu e ingles indio, tras descartar 1.811 filas que no superaron los controles de calidad. Se incluyen negativos dificiles deliberados (valores de relleno como `YOUR_API_KEY_HERE`, figuras publicas, nombres de variables de entorno, direcciones localhost y frases cuasi-identificativas) etiquetados como no privados, para ensenar al modelo que no debe enmascarar. No se empleo ningun dato personal real.
+El conjunto de entrenamiento combina 5.000 filas sintéticas generadas por plantillas y personas ficticias (nombres, empresas y direcciones indias, identificadores con checksums válidos como Aadhaar con dígito Verhoeff y tarjetas con Luhn, pero pertenecientes a nadie) más 1.390 filas del pipeline Adaptive Data de Adaption con traducciones y localizaciones a hindi, telugu e indio-inglés (se descartaron 1.811 filas que no pasaron controles de calidad). Se incluyeron negativos difíciles (valores de relleno como `YOUR_API_KEY_HERE`, figuras públicas, nombres de variables de entorno, direcciones localhost, frases cuasi-identificadoras) etiquetados como no privados para enseñar al modelo qué no enmascarar. No se usó ningún dato personal real. El conjunto de test congelado (300 filas en 4 splits) y un conjunto manual de 198 filas no se emplearon en entrenamiento ni en ajuste de prompts.
 
 ## Capacidades
-
-- Deteccion de spans de informacion personal y secretos en texto libre, con tipado segun una taxonomia de 15 categorias.
-- Salida estructurada en JSON con offsets y tipo por span.
-- Discriminacion de negativos dificiles: valores de relleno, figuras publicas, variables de entorno y direcciones locales no se marcan como privados.
-- Cobertura multilingue en ingles, hindi y telugu, incluyendo texto con cambio de codigo (code-switching) indio-ingles.
-- Integracion con una capa determinista de regex y checksums (Verhoeff para Aadhaar, Luhn para tarjetas) que se fusiona con la salida del modelo.
-- Enmascarado reversible mediante marcadores como `«PERSON_1»` y restauracion posterior de los valores reales en la respuesta del modelo remoto.
-- No dispone de tool calling, modo de razonamiento explicito ni capacidades de vision o audio segun la informacion disponible.
+- Detección de entidades personales y secretos en texto con tipificación contra una taxonomía de 15 categorías.
+- Salida estructurada en JSON con spans y tipos, apta para consumo programático.
+- Integración con pipeline determinista (regex + checksums + filtros de política) para enmascarado reversible con marcadores tipo `«PERSON_1»`.
+- Capacidad multilingüe en inglés, hindi y telugu, incluyendo texto con code-switching.
+- Manejo de negativos difíciles: distingue valores ficticios o públicos de datos privados reales.
+- Soporte de tool calling y agentes: no disponible explícitamente en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
+- Modo thinking: no disponible.
 
 ## Casos de uso
-
-- Saneamiento previo de prompts hacia servicios de IA en la nube: el usuario ejecuta ZeroLeak en local antes de pegar registros de chat, correos o notas, de modo que el texto enviado al proveedor contiene marcadores en lugar de valores reales y la respuesta se restaura despues. Es adecuado porque la pipeline combina modelo y regex para reducir fugas.
-- Proteccion de ficheros `.env` y logs en flujos de depuracion asistida: el modelo detecta claves de API, tokens y contrasenas en cadenas de conexion antes de compartirlas con un asistente, y la capa de checksums y patrones cubre credenciales con formatos conocidos.
-- Anonimizacion de notas medicas o facturas para consulta a un LLM: el modelo identifica nombres, direcciones e identificadores fiscales en textos administrativos y los sustituye por marcadores, permitiendo resumir o clasificar documentos sin exponer datos del paciente o cliente.
-- Procesamiento de conversaciones de atencion al cliente con PII: los historiales de chat se filtran antes de pasarlos a un modelo mayor para analisis de sentimiento o generacion de respuestas, evitando que telefonos, correos o numeros de tarjeta salgan del entorno local.
-- Cobertura de mercados indios con texto code-switched: el soporte de hindi, telugu e ingles indio permite filtrar comunicaciones reales de usuarios de esas regiones, incluyendo identificadores como Aadhaar o PAN con validacion de checksum.
-- Auditoria de conjuntos de datos antes de publicarlos o compartirlos: el modelo puede ejecutarse sobre lotes de texto para localizar spans sensibles y revisarlos manualmente antes de liberar el dataset, con la salvedad de que no sustituye la revision humana en documentos regulados.
-- Filtrado en pipelines de CI/CD o herramientas internas: al ejecutarse en CPU con llama.cpp sobre un GGUF de ~1,3 GB, puede integrarse como paso previo en scripts de exportacion de logs o de generacion de informes sin requerir GPU.
+- Enmascarado previo a envío a herramientas de IA en la nube: el modelo detecta PII y secretos en correos, chats o notas antes de que el texto salga del dispositivo, permitiendo que el pipeline sustituya los valores por marcadores reversibles y los restaure en la respuesta.
+- Saneado de archivos `.env` y logs: al ejecutarse junto a la capa de regex y checksums, identifica claves de API, tokens y credenciales antes de compartir logs con herramientas externas o en tickets de soporte.
+- Procesamiento de notas médicas e informes: detecta nombres, identificadores y datos de salud en textos clínicos para permitir su análisis agregado sin exponer información identificable.
+- Gestión de facturas y documentos financieros: identifica importes, números de cuenta, identificadores fiscales (PAN, Aadhaar) y datos del titular, útil en flujos de digitalización documental con requisitos de privacidad.
+- Atención al cliente con datos de usuarios: enmascara nombres, direcciones y teléfonos en conversaciones multi-turno antes de pasarlas a un LLM en la nube, manteniendo la coherencia mediante marcadores reversibles.
+- Cumplimiento normativo en pipelines de datos: como etapa de preprocesado en procesos ETL o de anonimización, con auditoría de spans detectados y política configurable.
+- Soporte multilingüe en India: procesamiento de chats y correos en hindi, telugu e indio-inglés con code-switching, donde los detectores basados solo en regex suelen fallar.
 
 ## Benchmarks y rendimiento
+Los resultados publicados corresponden al pipeline completo (modelo + regex + filtros) en modo STRICT y con coincidencia por contención.
 
-Las metricas publicadas corresponden a la pipeline completa (modelo + regex + filtros), no al modelo aislado, y se midieron en modo de politica estricta con coincidencia por contencion. El conjunto sintetico congelado tiene 300 casos y el conjunto manuscrito de comprobacion real tiene 198 casos.
+Conjunto de test sintético congelado (300 casos + 60 casos limpios):
 
-| Conjunto | Metrica | Valor |
-|---|---|---|
-| Test sintetico congelado (300 casos) | macro-F1 | 0,994 |
-| Test sintetico congelado | Elementos criticos filtrados | 0 de 251 (cota superior del 95% ~1,2%) |
-| Test sintetico congelado | Textos limpios enmascarados por error | 0 de 120 |
-| Test sintetico congelado, por split | test_id / test_ood / test_adversarial | 1,000 / 0,982 / 0,971 |
-| Conjunto manuscrito real (198 casos) | macro-F1 | 0,717 |
-| Conjunto manuscrito real | Elementos criticos filtrados | 3 de 75 (4,0%) |
-| Conjunto manuscrito real | Textos limpios enmascarados por error | 0 de 59 |
+| Variante | Tamano | macro-F1 | Criticos filtrados | Textos limpios mal enmascarados |
+|---|---|---|---|---|
+| `zeroleak-run3-Q4_K_M.gguf` | 1,32 GB (1.261,7 MiB) | 0,994 | 0 de 251 | 0 de 120 |
+| `zeroleak-run3-IQ3_M-imatrix.gguf` | 938 MB (894,9 MiB) | 0,960 | 0 de 251 | 0 de 120 |
 
-Las cifras del conjunto sintetico son posteriores a una correccion informada por el test (una regla regex para etiquetas PAN escritas con espacios). Las del conjunto manuscrito son posteriores a dos correcciones de errores reales (truncado de contrasenas con `@` literal y ausencia de patron para secretos `whsec_`); la tasa de fuga critica paso del 6,67% (5/75) al 4,0% (3/75), y los tres fallos restantes no se consideran fugas reales segun la model card. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Desglose por split de Q4_K_M: `test_id 1,000 · test_ood 0,982 · test_adversarial 0,971` (actualizado a `0,993 / 1,000 / 0,960` tras el fix de GOV_ID del 17 de diciembre). Para IQ3_M: `test_id 0,973 · test_ood 0,929 · test_adversarial 0,991`. La caída de macro-F1 en IQ3_M proviene de etiquetados cruzados entre EMAIL, FINANCIAL_AMT y FINANCIAL_ID, que no afectan al enmascarado.
+
+Conjunto manual del mundo real (198 casos, escrito por un humano sin ver la salida del modelo):
+
+| Variante | macro-F1 | Criticos filtrados | Textos limpios mal enmascarados |
+|---|---|---|---|
+| `zeroleak-run3-Q4_K_M.gguf` | 0,726 | 3 de 75 (4,0%) | 0 de 59 |
+| `zeroleak-run3-IQ3_M-imatrix.gguf` | 0,692 | 3 de 75 (4,0%) | 0 de 59 |
+
+Los 3 casos críticos marcados como filtrados no son fugas reales según la model card.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no aplica en el formato publicado; el GGUF Q4_K_M ocupa aproximadamente 1,3 GB y esta pensado para inferencia en CPU con llama.cpp.
-- GPU recomendadas: no disponible. El autor indica ejecucion offline en un portatil convencional.
-- Cabe en GPU consumer: si, en principio cualquier GPU con al menos ~2 GB de VRAM libres para el GGUF Q4_K_M, aunque no se especifican modelos concretos.
-- Opciones de despliegue: llama.cpp con el GGUF Q4_K_M; el repositorio incluye pesos safetensors para uso con frameworks compatibles con Qwen3, aunque no se detallan otros servidores como vLLM, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el build Q4_K_M ocupa 1,32 GB en disco y el IQ3_M 938 MB; la VRAM de inferencia será del orden de esos pesos más el overhead de contexto y KV cache, aunque no se publican cifras exactas.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño de pesos, cualquier GPU consumer moderna con 4 GB o más debería poder ejecutarlo en cuantización Q4_K_M.
+- Cabe en GPU consumer: sí, en tarjetas con al menos 4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050 o superiores), aunque no se confirma explícitamente.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo); también es compatible con endpoints de Hugging Face según los tags del repo. vLLM, Ollama y TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se han encontrado modelos comparables en la información proporcionada. Como referencia estructural, el modelo base Qwen/Qwen3.5-2B (Apache-2.0, 2B parámetros) comparte licencia y familia, pero no es un detector de PII. Existen alternativas comerciales y open source de detección de PII (por ejemplo, Presidio de Microsoft o modelos tipo Piiranha), pero no se dispone de datos comparativos en la información de esta ficha.
 
-No se dispone de datos de rendimiento de alternativas en la informacion proporcionada para establecer una comparativa cuantitativa. A nivel estructural, la comparacion cualitativa es la siguiente:
-
-| Aspecto | ZeroLeak | Clasificadores PII basados en regex | Modelos generales tipo Qwen3.5-2B sin afinar |
-|---|---|---|---|
-| Enfoque | LoRA sobre Qwen3.5-2B + pipeline regex/checksums | Solo reglas y diccionarios | Generacion general |
-| Parametros | Base 2B, adaptador LoRA fusionado | No aplica | 2B |
-| Contexto | No disponible | No aplica | No disponible |
-| Idiomas | Ingles, hindi, telugu | Depende de las reglas | Multilingue |
-| Licencia | Apache-2.0 | Variable | Apache-2.0 |
-| Disponibilidad | GGUF Q4_K_M y safetensors en Hugging Face | Variable | Hugging Face |
+| Modelo | Parametros | Contexto | Tarea | Licencia |
+|---|---|---|---|---|
+| ZeroLeak (Qwen3.5-2B + LoRA) | no disponible | no disponible | Deteccion de PII y secretos | Apache-2.0 |
+| Qwen/Qwen3.5-2B | 2B (base) | no disponible | Generacion de texto | Apache-2.0 |
+| Alternativas de deteccion de PII | no disponible | no disponible | Deteccion de PII | no disponible |
 
 ## Limitaciones y advertencias
-
-- El modelo no debe usarse como clasificador autonomo fuera de la pipeline ZeroLeak; su salida pasa siempre por filtros de politica y por el escaneo independiente de regex y checksums.
-- No sustituye la revision humana en documentos regulados o legales.
-- El conjunto manuscrito real muestra una caida notable de rendimiento frente al sintetico (macro-F1 de 0,717 frente a 0,994), lo que indica riesgo de generalizacion a textos reales fuera de la distribucion de entrenamiento.
-- Los datos de entrenamiento son enteramente sinteticos y estan centrados en formatos indios (Aadhaar, PAN) y en ingles, hindi y telugu; la cobertura de otros paises e idiomas no esta garantizada.
-- Los identificadores con checksum se generan con formato valido pero ficticio, por lo que el comportamiento ante identificadores reales de otros formatos no esta documentado.
-- La licencia Apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones del mismo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo figura como 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o estar en proceso de subida; conviene comprobarlo antes de integrarlo.
-- No hay informacion sobre sesgos linguisticos, tasas de alucinacion en la salida JSON ni comportamiento con entradas muy largas.
+- No está diseñado para usarse como clasificador independiente fuera del pipeline; su salida debe pasar siempre por los filtros y el escáner regex+checksum.
+- No sustituye la revisión humana de documentos legales o regulados.
+- Riesgo de alucinación: el modelo puede emitir spans con tipos incorrectos o pasar por alto entidades; el pipeline mitiga fugas críticas, pero no las elimina por completo (3 de 75 casos críticos en el conjunto manual, aunque no son fugas reales según el autor).
+- Sesgos conocidos: el entrenamiento usó datos sintéticos con sesgo geográfico indio (nombres, identificadores Aadhaar/PAN, direcciones), lo que puede reducir la cobertura en otros países o formatos.
+- Limitaciones de idioma: solo inglés, hindi y telugu; otros idiomas no están cubiertos.
+- Restricciones de licencia: Apache-2.0, uso comercial permitido con atribución y avisos correspondientes.
+- El conjunto de test sintético fue ajustado tras detectar una fuga crítica (PAN con etiqueta espaciada `P A N`), corregida con una regla regex informada en el CHANGELOG; los resultados publicados son posteriores a ese ajuste.
+- La cuantización IQ3_M reduce el macro-F1 (0,994 a 0,960 en el set sintético) por confusión de etiquetas entre EMAIL, FINANCIAL_AMT y FINANCIAL_ID, aunque el enmascarado resultante es equivalente en la mayoría de casos.
+- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/YOKSHITH/zeroleak
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

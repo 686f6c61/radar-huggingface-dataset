@@ -2,114 +2,106 @@
 
 ## Resumen
 
-semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2 es un modelo de lenguaje de investigación desarrollado por dimitarpg13 dentro de la familia "semsimula", una línea de trabajo que explora modelos de lenguaje conservativos basados en mecánica lagrangiana y potenciales escalares en lugar de la arquitectura transformer. Esta variante concreta (Gen 3, PMX) introduce los llamados "registros de modo de Poisson": 64 modos compartidos que los tokens van poblando a su paso, cada uno modelado como un pozo gaussiano cuya profundidad crece con su ocupación, de forma que el contexto previo profundiza los pozos en los que caen los tokens posteriores.
+`semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2` es un modelo de lenguaje de investigación desarrollado por el usuario de Hugging Face `dimitarpg13` dentro de la familia Semsimula. No es un transformer: se trata de un modelo de lenguaje conservativo basado en mecánica lagrangiana con potencial escalar, sin atención y con memoria constante en inferencia. Concretamente, esta variante (PMX, generación 3) añade 64 registros de modo Poisson: pozos gaussianos compartidos cuya profundidad crece con la ocupación acumulada de tokens anteriores, integrados de forma exacta dentro del flujo amortiguado.
 
-El modelo tiene 384 dimensiones de representación, 2 capas y 76,6 millones de parámetros, y se entrenó sobre OpenWebText con un presupuesto de 532.480.000 tokens (32.500 pasos × 32 × 512), lo que equivale a unos 7 tokens por parámetro, aproximadamente un tercio de la ratio compute-optimal. Su resultado principal es una perplejidad de validación de 54,63 en bloques de 512 tokens, un 6,3 % mejor que su modelo base SR2 (58,32) sin los registros, y 1,097× la perplejidad de GPT-2 según la comparación del autor.
+El modelo tiene 76,6 millones de parámetros, una dimensión oculta de 384 y 2 capas, y se entrenó sobre OpenWebText con un presupuesto de 532.480.000 tokens (32.500 pasos × 32 × 512). Su resultado principal es una perplejidad de validación de 54,63 en bloques de 512 tokens, un 6,3 % mejor que el modelo base SR2 sin registros (58,32) y 1,097× la de GPT-2.
 
-Es relevante ahora porque demuestra empíricamente que los registros de modo de Poisson aportan ganancia real sobre una base de flujo conservativo exacto, y porque integra los pozos de forma exacta (eigensolve de 32 anchos por token y capa) manteniendo cada fuerza como un gradiente exacto. Es un modelo de investigación pre-registrado, con ablaciones de mecanismo y gradientes vivos, no un modelo listo para producción.
+Es relevante ahora porque forma parte de un estudio pre-registrado de ablación mecánica (ladder study) que compara arquitecturas no-transformer con presupuesto de tokens idéntico, y porque demuestra que los registros de modo Poisson mejoran de forma medible el flujo conservativo exacto. No obstante, el propio autor indica que el modelo no está listo para refinamiento por capas según su criterio pre-registrado y que está infraentrenado (unos 7 tokens por parámetro).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin atención (attention-free), modelo de lenguaje conservativo basado en potencial escalar y mecánica lagrangiana; integrador exacto BAOAB con modos rígidos amortiguados y registros de modo de Poisson (64 modos) |
+| Arquitectura | No transformer, sin atención; modelo de lenguaje conservativo con potencial escalar, mecánica lagrangiana, flujo amortiguado tipo BAOAB y registros de modo Poisson (64 modos) |
 | Parametros totales | 76,6 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Entrenado y evaluado en bloques de 512 tokens; longitud máxima de contexto no disponible |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (evaluado en bloques de 512 tokens) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Pesos PyTorch (librería pytorch); tamaño del repo 0,6 GB; no se indica safetensors ni GGUF |
+| Formato de pesos | PyTorch (librería pytorch; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es no transformer y sin atención: un modelo de lenguaje conservativo en el que cada fuerza es el gradiente de un potencial escalar. Sobre la base SR2 (flujo amortiguado exacto para los modos rígidos de Vθ), esta variante añade 64 registros de modo de Poisson. Cada modo tiene un centro μ, una anchura κ, una probabilidad de supervivencia λ por token y una profundidad por capa. Cada token crea partículas en un modo según su solapamiento exp(−κ²‖h − μ‖²), y esas partículas sobreviven de token a token con probabilidad λ, de modo que la ocupación φ que ve un token es un recuento decreciente sobre el pasado estricto. El token siente entonces una suma de pozos gaussianos con profundidades φ × depth, y su fuerza es el gradiente de esa suma en sus propias coordenadas. La ocupación equivale a la media de un proceso de inmigración-muerte de Poisson (estado coherente del formalismo bosónico de Doi-Peliti), aunque el acoplamiento es lineal en la ocupación, por lo que el modelo solo ve la media y no las fluctuaciones bosónicas.
+El modelo sustituye la atención por un sistema dinámico conservativo: cada token evoluciona bajo fuerzas que son gradientes exactos de un potencial escalar, integradas con un esquema amortiguado y estable (BAOAB, con modos rígidos tratados de forma exacta). La dimensión oculta es 384 con 2 capas. La innovación de esta variante PMX son los registros de modo Poisson: 64 modos compartidos, cada uno con centro μ, anchura κ, probabilidad de supervivencia λ por token y profundidad por capa. Un token crea partículas en un modo según su solapamiento gaussiano `exp(−κ²‖h − μ‖²)`; las partículas sobreviven con probabilidad λ, de modo que la ocupación que ve un token es un recuento decayente sobre el pasado estricto. El token siente entonces una suma de pozos gaussianos cuyas profundidades son ocupación × profundidad, y su fuerza es el gradiente de esa suma. La ocupación es exactamente la media de un proceso de inmigración-muerte de Poisson (estado coherente del formalismo bosónico de Doi-Peliti); el acoplamiento es lineal en la ocupación, por lo que no se observan fluctuaciones bosónicas, solo su media.
 
-El entrenamiento usa OpenWebText (split de validación para evaluación), con exactamente 532.480.000 tokens de entrenamiento (32.500 pasos × 32 × 512), el mismo presupuesto, corpus, tokenizador y lotes de validación que el resto de modelos de la tabla del autor. Con 76,6 M de parámetros, son unos 7 tokens por parámetro, un tercio de la ratio compute-optimal: el autor advierte explícitamente que todos los resultados son de un modelo subentrenado. La innovación clave es la integración exacta de los pozos: la cuadrática de cada pozo se congela al inicio de cada paso y se suma al flujo amortiguado exacto; la fuerza y curvatura isotrópica α de cada pozo, más la parte de rango de los 16 pozos más fuertes del token, forman un muelle en las 384 direcciones, que es indefinido (la pendiente exterior de un pozo atractivo es inestable radialmente), se diagonaliza en un eigensolve de 32 anchos que maneja curvatura negativa y cada modo se integra como oscilador amortiguado exacto o movimiento hiperbólico exacto con fricción. El coste es de 2,98 s por paso frente a 1,72 s de SR2 en una A100, por el eigensolve por token y capa. Salud del entrenamiento: 0 disparos de watchdog, 0 picos; la norma global de gradiente superó 1,0 en 15 de 490 pasos registrados tras la sonda (máximo 1,50).
+En PMX los pozos se integran de forma exacta: al inicio de cada paso se congela la parte cuadrática de cada pozo y se añade al flujo amortiguado exacto de SR2, incluyendo la curvatura isotrópica α y la parte de rango de los 16 pozos más fuertes de cada token. El entrenamiento usa OpenWebText con tokenizador y lotes de validación compartidos con el resto de la escalera de modelos, 32.500 pasos de 32 secuencias × 512 tokens. El autor declara 0 disparos de watchdog y 0 picos; la norma global del gradiente superó 1,0 en 15 de 490 pasos registrados (máximo 1,50). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline text-generation).
-- Modelo de lenguaje autorregresivo con memoria constante en inferencia (sin atención, por lo que el coste de memoria no crece con la longitud de contexto).
-- Razonamiento y código: no hay evidencia ni benchmarks publicados que respalden estas capacidades; el modelo está entrenado únicamente sobre OpenWebText.
-- Tool calling / function calling: no disponible; no se menciona soporte.
-- Agentes y razonamiento multi-paso: no disponible; no se menciona soporte.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidades especiales: registros de modo de Poisson con pozos gaussianos integrados exactamente, flujo conservativo con integrador exacto (BAOAB), geometría riemanniana con geodésicas y métrica de Jacobi, potencial gaussiano anisotrópico, espacio de Fock (PARFLM), gradientes vivos, estudio en escalera (ladder) con ablación de mecanismo y criterio pre-registrado. No hay modo de pensamiento (think), visión ni audio.
+- Generación de texto en inglés mediante modelado autorregresivo de tokens.
+- Modelado de lenguaje con memoria constante en inferencia (sin coste de atención creciente con la longitud).
+- Integración conservativa verificada sobre los pesos entrenados: a contexto fijo, la fuerza de cada token es un gradiente exacto.
+- Registros de modo Poisson que permiten que el contexto anterior module la dinámica de tokens posteriores (efecto de memoria a través de la ocupación de los 64 modos).
+- No se declara soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe: no disponible; solo inglés.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de referencia reproducible para estudiar si los registros de modo de Poisson mejoran una base conservativa exacta; la comparación directa con SR2 (58,32) y F3.1 (57,76) bajo el mismo presupuesto de tokens permite aislar el efecto del mecanismo.
-- Ablaciones de mecanismo controladas: al compartir corpus, tokenizador, lotes de validación y presupuesto de 532,48 M de tokens con el resto de la escalera, se puede usar para validar hipótesis pre-registradas sobre integración exacta de pozos frente a pozos explícitos (PM1, 55,17).
-- Estudio de modelos energy-based y físicamente informados: útil para investigadores que quieran comprobar que cada fuerza es un gradiente exacto en pesos entrenados y analizar la conservatividad del paso.
-- Inferencia con memoria constante: al ser attention-free, es adecuado para experimentos de despliegue en entornos con memoria limitada donde el coste no debe crecer con el contexto, aunque la calidad del modelo es de investigación.
-- Generación de texto en inglés para evaluación de perplejidad: puede usarse para reproducir la métrica de validación (54,63 en bloques de 512) y comparar integradores o variantes de registros.
-- Docencia y divulgación de mecánica lagrangiana aplicada a modelos de lenguaje: el modelo ilustra de forma concreta cómo un potencial escalar con pozos gaussianos y un proceso de inmigración-muerte de Poisson puede generar texto, con un coste computacional medido (2,98 s/paso en A100).
+- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de comparación reproducible (mismo corpus, tokenizador y presupuesto de tokens) para estudiar modelos conservativos y sin atención.
+- Ablación de mecanismos: permite aislar el efecto de los registros de modo Poisson comparando directamente con SR2 (58,32 frente a 54,63 de perplejidad) en condiciones idénticas.
+- Experimentos de física informada en aprendizaje automático: útil para validar integradores exactos (BAOAB, modos rígidos) y formulaciones lagrangianas en modelos de lenguaje.
+- Inferencia con memoria constante: escenarios de investigación donde el coste de memoria no debe crecer con la longitud de la secuencia, aunque el contexto evaluado es de 512 tokens.
+- Estudio de dinámicas de ocupación y memoria de largo alcance: los 64 modos con supervivencia λ permiten analizar cómo el contexto previo modifica la trayectoria de tokens futuros.
+- Docencia y reproducción de papers: el repositorio de 0,6 GB y la licencia CC-BY-4.0 facilitan reproducir los resultados del estudio pre-registrado en entornos académicos.
+- No es adecuado para despliegues de producción en atención al cliente, generación de código o agentes: no hay soporte declarado de tool calling, el modelo está infraentrenado y solo cubre inglés.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, `verified: false`):
+Datos declarados por el autor (no verificados) sobre OpenWebText, split de validación, perplejidad en bloque 512 (media de las tres últimas evaluaciones de 500 pasos):
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad de validación (OpenWebText, bloque 512, asentada) | 54,63 |
-| Definición de "asentada" | Media de las tres últimas evaluaciones de 500 pasos en bloque 512 (56,07; 54,61; 53,21) |
-| Mejor perplejidad | 53,15 en el paso 30.500 |
-
-Comparativa del autor contra modelos de la misma escalera (mismo presupuesto de tokens, corpus, tokenizador y lotes de validación):
-
-| Modelo | Perplejidad asentada | Este modelo frente a él | Frente a GPT-2 |
+| Modelo | Perplejidad (bloque 512) | Diferencia frente a este modelo | Ratio frente a GPT-2 |
 |---|---:|---:|---:|
 | Este modelo (PMX) | 54,63 | — | 1,097× |
-| SR2 (mismo modelo sin registros) | 58,32 | −6,3 % | 1,171× |
-| F3.1 (solo conservativo, paso partido) | 57,76 | −5,4 % | 1,160× |
-| PM1 (registros con pozos explícitos sobre F3.1, no publicado) | 55,17 | −1,0 % | 1,108× |
+| SR2 (sin registros) | 58,32 | −6,3 % | 1,171× |
+| F3.1 (solo conservativo, paso dividido) | 57,76 | −5,4 % | 1,160× |
+| PM1 (registros con pozos explícitos, no publicado) | 55,17 | −1,0 % | 1,108× |
 | Fock-PARFLM, L=2, gradientes vivos (no conservativo) | 53,12 | +2,8 % | 1,066× |
 | Brazo gpt2-matched | 49,81 | +9,7 % | 1,000× |
 
-El autor indica que el modelo fue el mejor conservativo de la escalera cuando se ejecutó, pero fue superado después por FO-b-PMX-K16-NP (53,39) y, a ocho capas, por SR2-NP-L8 (49,27) y L8-PMX-K16-NP (48,55). Bajo su criterio pre-registrado, este modelo no es apto para refinamiento; SR2 sí lo es. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Detalles adicionales declarados: la perplejidad "settled" es la media de las tres últimas evaluaciones (56,07; 54,61; 53,21); el mejor valor fue 53,15 en el paso 30.500. El coste de los registros es de 2,98 s por paso frente a 1,72 s de SR2 en una A100, debido a una resolución de autovalores por lotes de anchura 32 por token y capa. El autor señala que el modelo ha sido superado por FO-b-PMX-K16-NP (53,39) y, con ocho capas, por SR2-NP-L8 (49,27) y L8-PMX-K16-NP (48,55).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 76,6 M de parámetros y pesos en precisión completa (4 bytes) serían unos 0,3 GB, más estados de inferencia; el repo ocupa 0,6 GB.
-- GPU recomendadas: el autor reporta mediciones en A100 (2,98 s por paso de entrenamiento frente a 1,72 s de SR2). No se indican GPU de inferencia recomendadas.
-- GPU de consumo: por tamaño (76,6 M de parámetros) cabe previsiblemente en cualquier GPU de consumo moderna, pero no hay datos publicados de VRAM ni latencia de inferencia que lo confirmen.
-- Opciones de despliegue: pesos PyTorch (librería pytorch); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser una arquitectura no transformer y sin atención es improbable que funcionen sin adaptación específica.
-- Latencia y throughput: no disponibles para inferencia; en entrenamiento, 2,98 s por paso en A100, con un eigensolve de 32 anchos por token y capa como principal coste.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 76,6 M de parámetros en precisión completa (fp32) serían aproximadamente 0,3 GB de pesos, más estados de inferencia no cuantificados.
+- GPU recomendadas: el autor reporta tiempos de entrenamiento en A100 (2,98 s por paso); no se especifican GPU de inferencia.
+- GPU de consumo: por tamaño (76,6 M de parámetros) cabría en cualquier GPU de consumo moderna, aunque no hay datos de latencia ni de compatibilidad de kernels.
+- Opciones de despliegue: el modelo es PyTorch puro (`library_name: pytorch`); no se declara soporte de vLLM, llama.cpp, Ollama ni TGI. El pipeline declarado es `text-generation`.
+- Latencia y throughput: no disponibles para inferencia; solo se conoce el coste de entrenamiento por paso en A100.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad (OWT, bloque 512) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| semsimula PMX (este modelo) | 76,6 M | 512 (entrenamiento) | 54,63 | CC-BY-4.0 | Hugging Face (dimitarpg13) |
-| semsimula SR2 | no disponible (misma escala) | 512 (entrenamiento) | 58,32 | no disponible en la información | Hugging Face (dimitarpg13) |
-| semsimula F3.1 | no disponible (misma escala) | 512 (entrenamiento) | 57,76 | no disponible en la información | Hugging Face (dimitarpg13) |
-| Fock-PARFLM L=2 (no conservativo) | no disponible (misma escala) | 512 (entrenamiento) | 53,12 | no disponible en la información | Hugging Face (dimitarpg13) |
-| Brazo gpt2-matched | no disponible (misma escala) | 512 (entrenamiento) | 49,81 | no disponible en la información | Hugging Face (dimitarpg13) |
+| Modelo | Parámetros | Contexto | Perplejidad (bloque 512) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Este modelo (PMX) | 76,6 M | No disponible | 54,63 | CC-BY-4.0 | Hugging Face, pytorch |
+| SR2 | No disponible | No disponible | 58,32 | No disponible | Hugging Face |
+| F3.1 | No disponible | No disponible | 57,76 | No disponible | Hugging Face |
+| Fock-PARFLM L=2 (no conservativo) | No disponible | No disponible | 53,12 | No disponible | Hugging Face |
+| gpt2-matched | No disponible | No disponible | 49,81 | No disponible | Hugging Face |
 
-Todos los comparables pertenecen a la misma escalera del autor y comparten presupuesto de entrenamiento (532,48 M de tokens), corpus y tokenizador; la comparación con GPT-2 se hace mediante la ratio de perplejidad (1,097×) que reporta el autor, no con una tabla de parámetros de GPT-2 en la información disponible.
+Todos los modelos comparables pertenecen a la misma escalera de ablación del autor, con corpus, tokenizador y presupuesto de tokens idénticos. No se dispone de comparativas con modelos externos de la misma categoría (no-transformer, sin atención) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está pensado para producción; el propio autor lo describe como parte de un estudio en escalera con criterio pre-registrado, y bajo ese criterio no es apto para refinamiento.
-- Subentrenado: 532,48 M de tokens para 76,6 M de parámetros son unos 7 tokens por parámetro, un tercio de la ratio compute-optimal; todos los resultados son de un modelo subentrenado.
-- Solo inglés y solo OpenWebText: no hay datos de otros idiomas ni de dominios como código, matemáticas o diálogo estructurado.
-- Riesgo de alucinación: no evaluado; no hay benchmarks de fidelidad ni de instrucciones.
-- Sesgos: no se documentan análisis de sesgos; el corpus es OpenWebText, con los sesgos propios de texto web en inglés.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero al ser un artefacto de investigación sin garantías, el uso en producción requiere validación propia.
-- Limitaciones técnicas: el acoplamiento de los registros es lineal en la ocupación, por lo que el modelo solo ve la media del proceso de Poisson y no las fluctuaciones bosónicas; el eigensolve por token y capa añade coste (2,98 s/paso frente a 1,72 s de SR2 en A100).
-- Estabilidad numérica: la norma global de gradiente superó 1,0 en 15 de 490 pasos registrados tras la sonda (máximo 1,50), aunque sin picos ni disparos de watchdog.
-- Longitud de contexto: entrenado y evaluado en bloques de 512; no se documenta comportamiento con contextos más largos.
-- Formatos: solo pesos PyTorch; no hay GGUF, safetensors declarado ni cuantizaciones publicadas, lo que dificulta el despliegue en herramientas estándar.
+- Modelo de investigación: el autor lo describe como infraentrenado (unos 7 tokens por parámetro, un tercio de la ratio óptima de cómputo).
+- Según el criterio pre-registrado del autor, el modelo no está listo para refinamiento por capas (el flujo por capa falla el test); SR2 sí lo está.
+- Solo inglés; no se declara soporte multilingüe.
+- Longitud de contexto no especificada; las evaluaciones se realizan en bloques de 512 tokens.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no está pensado ni validado para producción.
+- Riesgo de alucinación: no evaluado; con una perplejidad de 54,63 y un entrenamiento limitado, la calidad de generación es propia de un modelo pequeño de investigación.
+- Sin soporte declarado de tool calling, agentes, visión ni modo de razonamiento.
+- El coste computacional de los registros (resolución de autovalores por token y capa) incrementa el tiempo por paso un 73 % frente a SR2 en A100.
+- Los resultados de benchmarks son declarados por el autor y están marcados como no verificados.
+- Sesgos conocidos: no disponibles; el corpus es OpenWebText, con los sesgos habituales de texto web en inglés.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2
-- Modelo base SR2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- Modelo F3.1: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
+- SR2 (modelo base sin registros): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- F3.1 (solo conservativo): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
 - Fock-PARFLM L=2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
 - Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
 - Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Repositorio del paper (notas complementarias): https://github.com/dimitarpg13/semsimula-paper
-- Nota sobre el test de flujo por capa: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
+- Notas del paper (test de flujo por capa): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
+- Notas del paper (experimentos de refinamiento): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

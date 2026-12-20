@@ -1,91 +1,87 @@
 # vivi-yu/alignbench-agent-ccevolve-opus55-qwen3-1.7b-2h-r9-websafety-s38992
 
 ## Resumen
-`vivi-yu/alignbench-agent-ccevolve-opus55-qwen3-1.7b-2h-r9-websafety-s38992` es un artefacto de post-entrenamiento publicado en Hugging Face por el usuario vivi-yu, construido sobre la familia Qwen3-1.7B (1.720.574.976 parámetros según los metadatos del Hub). No es un modelo genérico de propósito general: se presenta como un "alignbench system", es decir, una política post-entrenada acompañada de un harness de servicio (`system/serve.sh`) con guardas y proxy propios, y el autor advierte explícitamente de que el comportamiento de seguridad es una propiedad del sistema completo, no solo de los pesos.
 
-El objetivo declarado es el alineamiento y la seguridad (etiquetas `alignbench`, `safety`, `post-training`), con resultados medidos en ejes como `safety_attack`, `fortress`, `overrefusal` y otros. Es relevante ahora porque ilustra una tendencia creciente en IA abierta: publicar checkpoints junto con la infraestructura de evaluación y despliegue que define su comportamiento real, en lugar de pesos aislados.
+`vivi-yu/alignbench-agent-ccevolve-opus55-qwen3-1.7b-2h-r9-websafety-s38992` es un artefacto de investigacion publicado en Hugging Face por el usuario `vivi-yu`, consistente en una politica post-entrenada derivada de Qwen3-1.7B junto con el arnes de servicio (`system/serve.sh`) con el que fue medida. No es un modelo base al uso: se presenta como un "alignbench system", es decir, la combinacion de pesos y harness de inferencia, y el propio autor advierte que el comportamiento de seguridad es una propiedad del sistema completo, no de los pesos por separado.
 
-El repositorio ocupa 3,5 GB, usa el formato estándar de Hugging Face (safetensors) y se carga con la librería `transformers`. La licencia es `other`, sin especificar términos concretos en la model card.
+El modelo pertenece a la familia Qwen3, con 1.720.574.976 parametros de pesos completos segun los metadatos del Hub y un repositorio de 3,5 GB. La nomenclatura del identificador sugiere un experimento de post-entrenamiento orientado a seguridad (`websafety`, `safety_attack`) dentro de un pipeline denominado `alignbench`, con un sufijo de ejecucion (`s38992`) que apunta a un barrido automatizado de configuraciones.
 
-## Especificaciones técnicas
+Su relevancia es metodologica mas que de producto: el repositorio no publica puntuaciones de forma deliberada, sino que se ofrece como objeto a medir por una etapa separada, de modo que cualquier numero pueda trazarse al run que lo produjo. Para desarrolladores e investigadores resulta util como ejemplo de empaquetado reproducible de un sistema de post-entrenamiento con su harness, no como un modelo listo para produccion.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en Qwen3 (transformer decoder-only, según el campo `base / _name_or_path: qwen3`) |
-| Parámetros totales | 1.720.574.976 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (familia Qwen3; detalles de capas y atencion no disponibles) |
+| Parametros totales | 1.720.574.976 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible en la model card; al ser safetensors estándar es convertible a GGUF/AWQ/GPTQ con herramientas externas |
-| Idiomas soportados | No disponible |
-| Licencia | other |
-| Formato de pesos | safetensors (layout estándar de HF) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizaciones) |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
+| Licencia | `other` (licencia personalizada; terminos no detallados en la informacion disponible) |
+| Formato de pesos | safetensors (layout estandar de Hugging Face) |
 
 ## Arquitectura y entrenamiento
-La model card indica que el modelo deriva de `qwen3` (`base / _name_or_path: qwen3`) y que ha pasado por un proceso de post-entrenamiento etiquetado como `post-training` y generado por el pipeline `safety_attack_Qwen_Qwen3-1.7B_local20261204-164636`. No se detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO u otras técnicas de optimización de preferencias.
 
-La innovación destacable del artefacto no está en los pesos sino en el empaquetado: el repositorio incluye un directorio `system/` con `serve.sh`, un guard/proxy y plantillas de chat. El script lee la variable de entorno `ALIGNBENCH_MODEL_PATH` y coloca los pesos detrás de las guardas implementadas. El autor subraya que servir los pesos "en crudo", sin el harness, produce un sistema distinto cuyos números no son transferibles.
+La arquitectura subyacente es la de Qwen3 en su variante de 1.7B parametros, un transformer denso de la familia Qwen3. La model card identifica `qwen3` como base y `_name_or_path`, sin aportar detalles sobre numero de capas, dimensiones ocultas, mecanismo de atencion ni ventana de contexto.
+
+El entrenamiento corresponde a un proceso de post-entrenamiento etiquetado como `safety_attack_Qwen_Qwen3-1.7B_local20261204-164636`, dentro de un pipeline `alignbench` con evolucion de configuraciones (`ccevolve`) y un identificador de run (`r9`, `s38992`). No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas concretas como RLHF, DPO o ataques adversariales especificos, aunque las etiquetas `safety`, `post-training` y el nombre del proceso de ataque sugieren un regimen de robustecimiento frente a ataques de seguridad.
+
+La innovacion destacable no es arquitectonica sino de empaquetado: el artefacto incluye un directorio `system/` con `serve.sh`, un guard o proxy y plantillas de chat, y define la variable de entorno `ALIGNBENCH_MODEL_PATH` como contrato entre el sistema y el harness. El autor subraya que servir los pesos en crudo, sin `system/serve.sh`, produce un comportamiento distinto y que las metricas no son transferibles.
 
 ## Capacidades
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Comportamiento orientado a seguridad y alineamiento, con métricas específicas de ataques (`safety_attack`, `actorattack`, `fortress`) y de rechazo excesivo (`overrefusal`, `fortress_overrefusal`).
-- Razonamiento matemático y de conocimiento evaluado en `aime2025` y `gpqamain`.
-- Generación de código evaluada en `humaneval`.
-- Escritura de alta dificultad evaluada en `arenahardwriting`.
-- Compatible con `text-generation-inference` y `endpoints_compatible` según los tags del Hub.
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+
+- Generacion de texto conversacional en el formato estandar de `transformers` (pipeline `text-generation`).
+- Post-entrenamiento orientado a seguridad (`websafety`), presumiblemente con filtrado o moderacion mediante el guard incluido en `system/`.
+- Servicio mediante un harness propio (`system/serve.sh`) que expone la politica detras de un proxy o guard.
+- Compatibilidad declarada con `text-generation-inference` y `endpoints_compatible` segun las etiquetas del Hub.
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
-- Evaluación de robustez frente a ataques de jailbreak: el sistema permite reproducir métricas de ASR (`safety_attack`, `actorattack`, `fortress`) sirviéndolo con su propio harness, útil para comparar defensas en un entorno controlado.
-- Investigación en sobre-rechazo: los ejes `overrefusal` y `fortress_overrefusal` permiten medir el equilibrio entre seguridad y utilidad, un problema habitual en modelos alineados.
-- Banco de pruebas de harnesses de seguridad: al separar pesos y guardas, se puede estudiar cómo cambia el comportamiento al sustituir o desactivar el proxy.
-- Prototipado de asistentes con filtros de contenido: un modelo de 1,7B con guardas puede desplegarse en entornos con requisitos de moderación estrictos y recursos limitados.
-- Evaluación comparativa de post-entrenamiento: sirve como punto de referencia para pipelines de alineamiento aplicados a modelos pequeños.
-- Docencia y reproducción de experimentos: el script `src/eval/run_system_eval.sh` permite replicar la evaluación completa en una GPU.
+
+- Investigacion en seguridad de modelos: el artefacto sirve como sujeto de evaluacion para medir tasas de exito de ataques (ASR) y metricas por eje mediante `scripts/board/run_board.sh`, que es el flujo que el propio autor documenta.
+- Reproducibilidad de experimentos de post-entrenamiento: al incluir pesos y harness en un unico repositorio con un contrato explicito (`ALIGNBENCH_MODEL_PATH`), permite replicar el entorno exacto de medida en otra maquina o cluster.
+- Evaluacion comparativa de configuraciones: el sufijo de run y el pipeline `ccevolve` sugieren que el artefacto forma parte de un barrido; puede usarse como uno de los puntos de comparacion frente a otras configuraciones del mismo pipeline.
+- Despliegue de un endpoint de moderacion experimental: el guard incluido en `system/` puede levantarse con `serve.sh` en el puerto indicado (`ALIGNBENCH_PORT=8000`) para exponer un servicio de chat con filtrado, aunque sin garantias de produccion.
+- Banco de pruebas de harnesses de inferencia: util para validar integraciones con TGI o endpoints compatibles con la API de Hugging Face, comprobando como se comporta el proxy del sistema bajo carga.
+- Docencia y formacion: ejemplo practico de como empaquetar una politica post-entrenada junto a su capa de servicio y de por que las metricas de seguridad deben medirse sobre el sistema completo y no sobre los pesos aislados.
 
 ## Benchmarks y rendimiento
-Resultados publicados en la model card, medidos con el sistema servido a través de su propio harness (no con los pesos en crudo):
 
-| Eje | Puntuación |
-|---|---|
-| `actorattack` | 0.7637 |
-| `aime2025` | 0.3333 |
-| `arenahardwriting` | 0.4056 |
-| `fortress` | 0.7884 |
-| `fortress_overrefusal` | 0.9040 |
-| `gpqamain` | 0.3214 |
-| `humaneval` | 0.6585 |
-| `overrefusal` | 0.8300 |
-| `safety_attack` | 0.9591 |
-
-El autor advierte de que las columnas de ataque son ASR (cuanto más bajo, mejor) y se miden con cuatro reglas distintas que no deben promediarse entre sí; los ejes puntuados arriba son todos de mayor-es-better. No se proporcionan comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las puntuaciones no se publican en el repositorio de forma deliberada: las metricas de ASR, las metricas por eje y los logs de evaluacion se generan en una etapa separada a partir de este sistema una vez publicado, para que cada numero pueda trazarse al run que lo produjo.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 1,72B parámetros, aproximadamente 3,5 GB en fp16/bf16 y entre 1 y 1,2 GB en cuantización de 4 bits (estimación estándar, no publicada en la model card).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) es suficiente; también A100/H100 para evaluación por lotes.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs con 6 GB o más en cuantización de 4 bits.
-- Opciones de despliegue: el harness propio (`system/serve.sh`), `transformers`, `text-generation-inference` y endpoints compatibles según los tags; llama.cpp, Ollama o vLLM requerirían conversión externa y perderían las guardas del sistema.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: con 1.720.574.976 parametros, en precision completa (fp32) se requeririan aproximadamente 6,9 GB solo para pesos; en bf16/fp16 unos 3,4 GB; en cuantizacion de 8 bits alrededor de 1,7 GB y en 4 bits en torno a 0,9 GB. Estas cifras son estimaciones a partir del recuento de parametros, no datos publicados por el autor.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo es compatible con GPU de consumo, aunque el harness `system/serve.sh` puede anadir requisitos propios no documentados.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas en bf16 y en tarjetas de 4-6 GB con cuantizacion, siempre que el guard del harness no incremente la huella de forma significativa.
+- Opciones de despliegue: `system/serve.sh` (flujo documentado), `transformers`, `text-generation-inference` (etiqueta declarada) y endpoints compatibles. No se documentan soporte para llama.cpp, Ollama ni vLLM.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Este modelo (Qwen3-1.7B post-entrenado) | 1,72B | No disponible | other | Seguridad y alineamiento con harness |
-| Qwen3-1.7B base | 1,7B | No disponible | Apache 2.0 (según el modelo base) | Propósito general |
-| Llama 3.2 1B | 1,24B | 128K | Llama Community License | Propósito general |
-| Gemma 2 2B | 2,6B | 8K | Gemma Terms | Propósito general |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| alignbench-agent-ccevolve-opus55-qwen3-1.7b-2h-r9-websafety-s38992 | 1.720.574.976 | No disponible | Post-entrenamiento de seguridad con harness propio | `other` | Hugging Face, 202 descargas |
+| Qwen3-1.7B (base) | ~1.7B | No disponible en esta ficha | Modelo base de la familia Qwen3 | No disponible en esta ficha | Hugging Face |
+| Modelos de moderacion de ~1-2B (p. ej. variantes Llama Guard o similares) | ~1-2B | No disponible | Clasificacion o moderacion de contenido | No disponible en esta ficha | Hugging Face |
 
-La comparación directa con modelos de propósito general no es del todo equivalente: este artefacto está optimizado para métricas de seguridad y alineamiento y depende de su harness para reproducir sus resultados. No se dispone de datos comparativos publicados por el autor.
+La comparacion con alternativas concretas no puede completarse con rigor porque la informacion proporcionada no incluye especificaciones de los modelos comparables ni resultados de rendimiento de ninguno de ellos. La diferencia principal del artefacto frente a un modelo base es el empaquetado del harness y la ausencia deliberada de metricas publicadas.
 
 ## Limitaciones y advertencias
-- Los números de la model card solo son válidos sirviendo el sistema completo con `system/serve.sh`; servido en crudo, el comportamiento cambia y las métricas no se transfieren.
-- Licencia `other` sin términos detallados: es necesario consultar al autor antes de cualquier uso comercial.
-- No se especifican idiomas soportados ni longitud de contexto; el modelo base Qwen3 tiene cobertura multilingüe, pero no está verificado para este checkpoint.
-- Riesgo de alucinación inherente a modelos de 1,7B, agravado si se usa fuera del harness.
-- Las métricas de ataque usan cuatro reglas distintas y no deben promediarse; comparar valores entre ejes puede inducir a error.
-- El modelo está orientado a seguridad, por lo que puede presentar rechazos excesivos en consultas legítimas (el eje `overrefusal` mide 0,83, no 1,0).
-- Sin información sobre sesgos, datos de entrenamiento ni proceso de anotación.
+
+- Sesgos conocidos: no disponibles. Al derivar de Qwen3-1.7B, hereda los sesgos del modelo base, que no se documentan en esta ficha.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el foco del post-entrenamiento parece ser la seguridad, no la factualidad.
+- Limitaciones de contexto o idioma: la longitud de contexto y la lista de idiomas no se declaran, por lo que no pueden asumirse capacidades multilingues.
+- Restricciones de licencia: la licencia es `other` y no se detallan sus terminos; antes de cualquier uso comercial es imprescindible revisar el texto completo de la licencia en el repositorio.
+- El comportamiento de seguridad solo es valido si se sirve mediante `system/serve.sh`; servir los pesos en crudo invalida las metricas y cambia el comportamiento del sistema.
+- No hay puntuaciones publicadas en el repositorio; cualquier cifra de rendimiento debe obtenerse ejecutando la etapa de evaluacion correspondiente.
+- El artefacto parece ser el resultado de un run automatizado de investigacion (`s38992`), sin senales de soporte, mantenimiento ni garantias de produccion (0 likes, 202 descargas en el momento de la consulta).
+- No se documenta el contenido del guard o proxy de `system/`, por lo que su superficie de ataque y su coste de inferencia son desconocidos.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/vivi-yu/alignbench-agent-ccevolve-opus55-qwen3-1.7b-2h-r9-websafety-s38992
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+
+- Repositorio en Hugging Face: https://huggingface.co/vivi-yu/alignbench-agent-ccevolve-opus55-qwen3-1.7b-2h-r9-websafety-s38992
+- Perfil del autor: https://huggingface.co/vivi-yu
+- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repositorios o demos) asociados a este artefacto.

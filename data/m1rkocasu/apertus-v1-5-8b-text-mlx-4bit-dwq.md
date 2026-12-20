@@ -2,95 +2,94 @@
 
 ## Resumen
 
-Apertus v1.5 8B es una familia de modelos de lenguaje de 8.000 millones de parámetros desarrollada por la Swiss AI Initiative (EPFL, ETH Zúrich y el Centro Nacional de Supercomputación de Suiza) sobre datos completamente abiertos. Esta versión concreta, `m1rkocasu/Apertus-v1.5-8B-text-MLX-4bit-DWQ`, es la rama de solo texto del modelo base, convertida al formato MLX y cuantizada a 4 bits mediante *distilled weight quantization* (DWQ). Está pensada para ejecutarse en Apple Silicon a través de la librería `mlx-lm`, ofreciendo un tamaño en disco de 4,53 GB y una ventana de contexto de 262.144 tokens.
+Apertus v1.5 8B text — MLX 4-bit DWQ es una conversión cuantizada del modelo base `swiss-ai/Apertus-v1.5-8B`, el modelo abierto multilingüe de la Swiss AI Initiative (EPFL, ETH Zurich y CSCS). La conversión la mantiene el usuario independiente `m1rkocasu` y está pensada para ejecución local en Apple silicon mediante MLX, usando cuantización de 4 bits con la técnica DWQ (distilled weight quantization). El repositorio contiene únicamente la rama de texto del modelo: no incluye torres de visión ni audio.
 
-El modelo base Apertus 1.5 es un *continued pretraining* de Apertus 1.0, al que se añadieron 4 billones de tokens de entrenamiento adicionales. La cuantización DWQ entrena las escalas y los sesgos de cada grupo de 64 pesos usando como profesor la versión de 8 bits del mismo modelo, logrando una perplejidad de 10,97 en wikitext-2, solo un 5,4 % superior a la referencia de 8 bits. Es una opción interesante para desarrolladores que necesitan un modelo multilingüe, de contexto muy largo y con licencia Apache 2.0, ejecutable en hardware de Apple.
+El modelo tiene 8.053.338.240 parámetros (8,05B) en formato original, con arquitectura `ApertusForCausalLM` de 32 capas, tamaño oculto de 4096, 32 cabezas de atención y 8 cabezas clave-valor, función de activación xIELU y vocabulario de 131.072 tokens. En esta versión cuantizada, los pesos ocupan aproximadamente 4,2 GiB en memoria unificada y el repositorio pesa 4,6 GB, lo que permite ejecutarlo con comodidad en Macs de 16 GB y, con contextos cortos, en equipos de 8 GB.
 
-## Especificaciones tecnicas
+Su relevancia radica en que ofrece una alternativa abierta (licencia Apache 2.0) y ejecutable en hardware de consumo para tareas de generación de texto multilingüe, con un modo de deliberación ("thinking") habilitado por defecto y una ventana de contexto declarada de hasta 262.144 tokens.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ApertusForCausalLM (transformer decoder, 32 capas, hidden size 4096, 32 cabezas de atencion, 8 cabezas key-value) |
-| Parametros totales | 1.258.565.632 (segun safetensors; el modelo base es de 8B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | 4-bit DWQ (4,500 bits por peso) |
-| Idiomas soportados | multilingue (lista especifica no disponible) |
-| Licencia | Apache 2.0 con politica de uso aceptable de Apertus 1.5 |
-| Formato de pesos | MLX safetensors |
+| Arquitectura | `ApertusForCausalLM` (transformer decoder-only), 32 capas, hidden size 4096, 32 cabezas de atención, 8 cabezas KV, activación xIELU |
+| Parámetros totales | 8.053.338.240 (8,05B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 262.144 tokens (se recomienda usar 16K–32K en LM Studio para reducir la memoria de la caché KV) |
+| Tipos de cuantización | 4-bit DWQ (distilled weight quantization) |
+| Idiomas soportados | Multilingüe (el repositorio no detalla la lista de idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (safetensors), librería `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Apertus v1.5 8B es un transformer decoder con 32 capas, dimension oculta de 4096, 32 cabezas de atencion y 8 cabezas key-value, con activacion xIELU y un vocabulario de 131.072 tokens de texto. Se trata de un *continued pretraining* de Apertus 1.0, al que se anadieron 4 billones de tokens de datos de texto y multimodales (aunque esta rama es solo texto). El entrenamiento se realizo con datos abiertos y el modelo se publica con pesos, datos y detalles de entrenamiento completamente abiertos.
+El modelo base es un transformer decoder-only de tipo `ApertusForCausalLM` con 32 capas, dimensión oculta de 4096, 32 cabezas de atención y 8 cabezas clave-valor (atención con GQA). La función de activación es xIELU, una variante paramétrica de ELU utilizada en lugar de las activaciones habituales. El vocabulario comprende 131.072 tokens de texto, lo que facilita la cobertura multilingüe.
 
-La version MLX 4-bit DWQ parte de una conversion estandar a 4 bits con grupo de 64, y luego entrena las escalas y los sesgos de cada grupo mediante destilacion desde la version de 8 bits del mismo modelo. El corpus de destilacion fue una muestra de 10.000 documentos de The Pile (512 ventanas de 1025 tokens), con una pasada, learning rate de 1e-6 y batch de 2. La perdida de validacion de la destilacion bajo de 0,099 a 0,051. El resultado es una cuantizacion que mantiene el mismo tamano de archivo que una cuantizacion 4-bit plana, pero con mejor perplejidad (10,97 frente a 11,59).
+Esta ficha corresponde a una conversión cuantizada en 4 bits mediante DWQ (distilled weight quantization) a formato MLX, realizada de forma independiente a la publicación oficial de Apertus. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo incorpora un modo de deliberación con etiquetas think (`enable_thinking`), habilitado por defecto en la plantilla de chat (`chat_template.jinja`) y que se desactiva automáticamente cuando se pasan herramientas (tools), siguiendo la recomendación del modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de larga forma, con soporte de contexto de hasta 262.144 tokens.
-- Razonamiento y resolucion de problemas en multiples idiomas (el modelo es multilingue, aunque no se detalla la lista exacta).
-- Generacion de codigo y soporte de *function calling* (segun la documentacion de LLMTR).
-- Capacidad de procesar documentos largos completos en una sola pasada gracias a su amplia ventana de contexto.
-- Soporte de salida en formato JSON y flujos de transformacion de datos.
-- Esta rama es exclusivamente de texto (text in, text out); no incluye capacidades de vision.
+- Generación de texto conversacional y de propósito general en modo chat.
+- Razonamiento con modo de deliberación (etiquetas think), activado por defecto y desactivable mediante `enable_thinking=False` o modificando la plantilla Jinja.
+- Soporte multilingüe (el modelo base está etiquetado como multilingüe; la lista concreta de idiomas no está disponible).
+- Soporte de herramientas (tool calling): la deliberación se desactiva automáticamente cuando se pasan herramientas, según la recomendación del modelo original.
+- Capacidad de contexto largo, con soporte declarado de hasta 262.144 tokens.
+- Esta versión es solo texto: no procesa imágenes ni audio (existe una build multimodal separada).
+- Integración con LM Studio, `mlx-lm` (incluido `mlx_lm.server` con API compatible con OpenAI) y oMLX.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo, manteniendo el historial completo de la interaccion gracias a sus 262.144 tokens de ventana.
-- Analisis y resumen de documentos extensos: contratos, informes anuales o articulos cientificos pueden procesarse en una sola llamada, sin necesidad de dividir el texto.
-- Generacion de codigo en produccion: con soporte de *function calling*, puede integrarse en pipelines de CI/CD para autocompletar, revisar o documentar codigo.
-- Clasificacion y extraccion de informacion: adecuado para tareas de etiquetado, extraccion de entidades o transformacion de datos estructurados, con salida en JSON.
-- Asistentes virtuales multilingues: al ser multilingue, puede servir de base para chatbots en varios idiomas sin necesidad de modelos separados.
-- Prototipado rapido en Apple Silicon: al ser un modelo MLX de 4,53 GB, se puede ejecutar localmente en un Mac con suficiente RAM, ideal para desarrollo y pruebas sin depender de la nube.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con contexto de 16K–32K tokens en LM Studio sobre Apple silicon, con un consumo de memoria de unos 4,2 GiB, lo que lo hace viable en equipos de 16 GB sin GPU dedicada.
+- Procesamiento de documentos largos: gracias a la ventana declarada de hasta 262.144 tokens, puede emplearse para resumir o responder preguntas sobre contratos, informes o expedientes extensos, siempre que la memoria unificada disponible permita sostener la caché KV.
+- Generación de código y asistencia técnica en local: puede integrarse en editores o flujos de trabajo mediante `mlx_lm.server`, que expone un endpoint compatible con OpenAI, permitiendo sustituir llamadas a la nube por inferencia local en tareas de autocompletado y explicación de código.
+- Atención al cliente automatizada en escenarios con requisitos de privacidad: al ejecutarse íntegramente en el dispositivo, es adecuado para entornos donde los datos no pueden salir del equipo, gestionando diálogos multi-turno con plantilla de chat.
+- Prototipado de agentes y flujos con herramientas: el soporte de tool calling y la desactivación automática del modo de deliberación al pasar herramientas permiten construir agentes sencillos que encadenen llamadas a funciones en local.
+- Traducción y redacción multilingüe en equipos de desarrollo: su vocabulario de 131.072 tokens y su etiquetado multilingüe lo hacen útil para tareas de traducción y generación de textos en varios idiomas, aunque la lista exacta de idiomas no está documentada.
+- Evaluación e investigación en Apple silicon: sirve como banco de pruebas para estudiar el efecto de la cuantización DWQ de 4 bits frente al modelo base en tareas de razonamiento con y sin deliberación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica reportada es la perplejidad en el conjunto de test de `Salesforce/wikitext` (configuracion `wikitext-2-raw-v1`), medida sobre 200 ventanas no solapadas de 512 tokens (102.400 tokens puntuados). La tabla siguiente compara esta cuantizacion con otras variantes del mismo modelo:
-
-| Variante | Bits por peso | Tamano | Perplejidad | Diferencia frente a 8-bit |
-|---|---|---|---|---|
-| 8-bit | 8,500 | 8,54 GB | 10,41 | referencia |
-| 6-bit | 6,500 | 6,54 GB | 10,46 | +0,5 % |
-| 5-bit | 5,500 | 5,54 GB | 10,53 | +1,1 % |
-| 4-bit DWQ (este repo) | 4,500 | 4,53 GB | 10,97 | +5,4 % |
-| MXFP4 | 4,250 | 4,28 GB | 11,71 | +12,5 % |
-
-La perplejidad compara cuantizaciones del mismo modelo sobre un mismo corpus; no indica como se comporta el modelo frente a otros modelos ni su capacidad para seguir instrucciones.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Disenado para Apple Silicon (M1, M2, M3, M4 y posteriores) con macOS 26.5 o superior (segun la version de mlx-lm usada).
-- Tamano en disco: 4,53 GB, por lo que cabe en Macs con 8 GB de RAM o mas, aunque se recomienda al menos 16 GB para una experiencia fluida.
-- No requiere GPU dedicada; utiliza la memoria unificada del chip de Apple.
-- Ejecucion mediante `mlx-lm` (CLI o Python) o servidor OpenAI-compatible con `mlx_lm.server`.
-- No hay datos de latencia o throughput publicados para esta cuantizacion.
+- VRAM/memoria unificada estimada: aproximadamente 4,2 GiB para los pesos en 4 bits DWQ (repositorio de 4,6 GB), más la memoria de la caché KV según la longitud de contexto.
+- Compatibilidad: funciona con comodidad en Macs Apple silicon de 16 GB; cabe en Macs de 8 GB con contextos cortos.
+- GPU recomendadas: hardware Apple silicon (unified memory); no está pensado para GPUs NVIDIA/AMD, ya que el formato es MLX.
+- Despliegue: LM Studio (runtime MLX), `mlx-lm` (CLI, Python y `mlx_lm.server` con API compatible con OpenAI) y oMLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Recomendación de contexto: fijar 16K–32K tokens en LM Studio para mantener baja la memoria de la caché KV en uso diario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Apertus v1.5 8B (base) | 8B | 262.144 | Apache 2.0 | safetensors (bfloat16) | Modelo original, multimodal, requiere mas recursos |
-| Apertus v1.5 8B MLX 4-bit DWQ (este) | 1,26B en safetensors | 262.144 | Apache 2.0 | MLX safetensors | Cuantizado para Apple Silicon, solo texto |
-| Llama 3.1 8B | 8B | 128.000 | Llama 3.1 Community License | safetensors, GGUF | Alternativa popular, no multilingue de forma nativa |
-| Mistral 7B | 7B | 32.000 | Apache 2.0 | safetensors, GGUF | Menor contexto, menos parametros |
+| Apertus v1.5 8B text MLX 4-bit DWQ (este) | 8,05B | Hasta 262.144 tokens | 4-bit DWQ (MLX) | Apache 2.0 | Hugging Face, LM Studio, mlx-lm, oMLX |
+| swiss-ai/Apertus-v1.5-8B (base) | 8,05B | Hasta 262.144 tokens | Pesos originales (no cuantizado) | Apache 2.0 | Hugging Face |
+| m1rkocasu/Apertus-v1.5-8B-MLX-4bit-DWQ (multimodal) | No disponible | No disponible | 4-bit DWQ (MLX) | Apache 2.0 | Hugging Face |
 
-La comparativa se basa en caracteristicas generales; no se dispone de resultados de benchmarks comunes para establecer una comparacion de rendimiento directa.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion 4-bit, por lo que puede presentar una ligera perdida de calidad frente al modelo en bfloat16 o 8 bits (perplejidad +5,4 % respecto a 8-bit).
-- Esta rama es solo de texto; no incluye las capacidades multimodales del modelo base.
-- La lista exacta de idiomas soportados no esta documentada en la informacion disponible.
-- La licencia Apache 2.0 incluye una politica de uso aceptable de Apertus 1.5; es necesario revisarla antes de un despliegue comercial.
-- No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, etc.), por lo que su rendimiento en tareas especificas no esta validado.
-- El modelo puede alucinar o generar informacion incorrecta, como cualquier LLM; se recomienda validacion humana en aplicaciones criticas.
-- Al estar disenado para Apple Silicon, no es directamente utilizable en entornos CUDA sin una conversion adicional.
+- Es una conversión no oficial, realizada de forma independiente a la publicación de Apertus; no está respaldada por la Swiss AI Initiative.
+- Solo texto: no incluye visión ni audio; para esas modalidades existe una build multimodal separada.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de esta cuantización.
+- La cuantización a 4 bits puede degradar la calidad respecto al modelo base; no hay benchmarks publicados que cuantifiquen la pérdida.
+- El modo de deliberación está activado por defecto y aumenta la latencia y el consumo de tokens; LM Studio no expone un interruptor nativo para la arquitectura `apertus`, por lo que hay que editar la plantilla Jinja para desactivarlo.
+- La lista concreta de idiomas soportados no está documentada en el repositorio.
+- El formato MLX limita su uso a Apple silicon; no es directamente desplegable en GPUs NVIDIA con vLLM o TGI.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de la conversión.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-text-MLX-4bit-DWQ
+- Repositorio Hugging Face: https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-text-MLX-4bit-DWQ
 - Modelo base: https://huggingface.co/swiss-ai/Apertus-v1.5-8B
-- Sitio oficial de Apertus AI: https://apertus-ai.org/
-- Documentacion de Apertus: https://apertus-ai.org/pages/documentation/
-- Articulo de Apertus 1.5: https://apertus-ai.org/articles/2026-07-apertus-1-5/
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Informe técnico (arXiv): https://arxiv.org/abs/2610.15542
+- Sitio de Apertus: https://apertus-ai.org/
+- Guía de LM Studio para Apertus: https://apertus-ai.org/docs/user/lmstudio/#installation
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- oMLX: https://github.com/jundot/omlx
+- LM Studio: https://lmstudio.ai/
+- Build multimodal MLX 4-bit DWQ: https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-MLX-4bit-DWQ
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

@@ -5,7 +5,7 @@
   "author": "saitejabandaru",
   "url": "https://huggingface.co/saitejabandaru/grandmaster-stacking-meta-learner",
   "created_at": "2026-12-19T11:30:49.000Z",
-  "updated_at": "2026-12-19T11:54:32.000Z",
+  "updated_at": "2026-12-19T12:10:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "tabular-regression",
@@ -22,7 +22,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

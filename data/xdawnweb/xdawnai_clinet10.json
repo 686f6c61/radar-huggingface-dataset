@@ -5,7 +5,7 @@
   "author": "xdawnweb",
   "url": "https://huggingface.co/xdawnweb/xdawnai_clinet10",
   "created_at": "2026-12-17T20:17:46.000Z",
-  "updated_at": "2026-12-18T09:34:27.000Z",
+  "updated_at": "2026-12-19T18:45:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -18,15 +18,6 @@
     "de"
   ],
   "tags": [
-    "text-classification",
-    "en",
-    "fr",
-    "fa",
-    "ar",
-    "de",
-    "base_model:diablomike20/Claude-Haiku-5.5",
-    "base_model:finetune:diablomike20/Claude-Haiku-5.5",
-    "license:apache-2.0",
     "region:us"
   ],
   "likes": 1,

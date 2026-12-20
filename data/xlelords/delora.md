@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Delora 9B es un modelo de lenguaje de 9.000 millones de parametros, de arquitectura densa, publicado por xlelords bajo la marca Delora AI / Zentra Development. Se distribuye como un unico archivo GGUF cuantizado en Q4_K_M (5,3 GiB) y esta pensado para ejecucion local en hardware de consumo, con una ventana de contexto declarada de 262.144 tokens. El modelo se presenta orientado a ingenieria de software, razonamiento analitico, matematicas y asistencia general, y su unica modalidad es texto.
+Delora es una familia de modelos de lenguaje de despliegue local desarrollada por Delora AI, orientada a programación, resolución de problemas y asistencia general. La familia incluye dos variantes: Delora 9B, basada en Qwen3.5-9B, y Delora 14B, ajustada a partir de Qwen3-14B mediante QLoRA de rango 64 durante 3.000 pasos de entrenamiento. Los modelos son solo de texto y están pensados para ejecutarse en hardware propio sin depender de una API de inferencia alojada.
 
-Segun la propia model card, Delora 9B esta construido sobre Qwen3.5-9B, por lo que hereda la arquitectura y la investigacion del modelo base de Qwen. Es la primera release publica del proyecto (v0.1) y no incluye todavia resultados de benchmarks comparativos; el unico dato de rendimiento publicado es una velocidad de generacion observada de 60,01 tokens/s en una RTX 5060 con 8 GB de VRAM y llama.cpp. Su relevancia actual es limitada: el repositorio registra cero descargas y cero likes, la licencia no esta declarada y el autor no publica pesos en safetensors ni informacion sobre el proceso de entrenamiento.
+La relevancia de esta ficha reside en que el repositorio de Hugging Face (`xlelords/Delora`) publica pesos en formato GGUF (Q4_K_M, Q8_0 y BF16) listos para su uso con Ollama y llama.cpp, con un tamaño de repositorio de 33,1 GB y 8.953.803.264 parámetros totales en los metadatos del Hub. La variante 9B reporta una velocidad de 60,01 tokens/s en Q4_K_M sobre una RTX 5060 de 8 GB, mientras que la 14B declara una ventana de contexto de 40.960 tokens.
+
+El modelo se distribuye bajo los términos de licencia de los modelos base (Qwen3-14B y Qwen3.5-9B), sin que la model card especifique una licencia propia adicional. No se han publicado benchmarks comparativos de calidad para la variante 14B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dense (transformer, segun la model card; basado en Qwen3.5-9B) |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens declarados (65.536 en la prueba de rendimiento) |
-| Tipos de cuantizacion | Q4_K_M (unica publicada) |
+| Arquitectura | Transformer (derivada de Qwen3-14B / Qwen3.5-9B; no se detalla en la model card) |
+| Parametros totales | 8.953.803.264 (metadatos del Hub); 14B: 14,77B; 9B: 9B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 14B: 40.960 tokens; 9B: hasta 256K reportados (contexto práctico dependiente de hardware y runtime) |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (GGUF) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | No disponible (la model card indica que aplican los requisitos de licencia upstream de Qwen) |
-| Formato de pesos | GGUF |
+| Licencia | No disponible (aplican los terminos de licencia upstream de Qwen3-14B y Qwen3.5-9B) |
+| Formato de pesos | GGUF (Q4_K_M, Q8_0) y BF16 |
 
 ## Arquitectura y entrenamiento
 
-La model card describe la arquitectura como densa, sin mezcla de expertos, y reconoce explicitamente que Delora 9B se construye sobre Qwen3.5-9B, manteniendo vigentes las obligaciones de licencia del modelo original. No se publica informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de ajuste supervisado, RLHF o DPO. Tampoco se documentan innovaciones tecnicas propias: no hay menciones a decodificacion especulativa, atencion lineal ni mecanismos hibricos.
+Delora 14B es un ajuste fino de Qwen3-14B mediante QLoRA de rango 64 durante 3.000 pasos de entrenamiento. Delora 9B está basada en Qwen3.5-9B. La model card no detalla la composición del dataset de ajuste, el número de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifican innovaciones técnicas propias más allá del procedimiento de ajuste QLoRA.
 
-El unico artefacto distribuido es un GGUF cuantizado en Q4_K_M de 5,3 GiB, lo que sugiere que el autor no ha publicado pesos completos en safetensors ni una version sin cuantizar. El tamano del repositorio (33,1 GB) es muy superior al del archivo cuantizado citado, pero no se detalla que contiene el resto del repositorio. La etiqueta `endpoints_compatible` del Hub indica compatibilidad con la API de inferencia de Hugging Face, y la model card documenta integracion mediante la API local de Ollama.
+Los formatos publicados son BF16 (27,51 GiB para la 14B), Q8_0 (14,62 GiB) y Q4_K_M (8,38 GiB). La variante 9B ocupa 5,3 GiB en Q4_K_M. Ambos modelos son solo de texto.
 
 ## Capacidades
 
-- Generacion de texto en ingles, con enfasis declarado en ingenieria de software, razonamiento analitico y matematicas.
-- Generacion y revision de codigo: la model card incluye ejemplos de prompts para construir dashboards HTML, APIs REST en Go con PostgreSQL y revision de codigo con identificacion de vulnerabilidades.
-- Razonamiento multi-paso sobre problemas tecnicos, con ejemplos de calculo de carga en sistemas distribuidos.
-- Comprension de contexto largo: ventana nativa declarada de hasta 256K tokens para conversaciones, documentos y bases de codigo extensas.
-- Escritura creativa y conceptualizacion de producto.
-- Conversacion multi-turno mediante la API de chat de Ollama.
-- No soporta vision: la model card indica explicitamente que la release actual no acepta imagenes y anuncia Delora-V:9B como version multimodal futura.
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico.
+- Generación de texto conversacional en inglés.
+- Programación: construcción, depuración y revisión de código.
+- Razonamiento matemático y analítico.
+- Creación de contenido: escritura y diseño de ideas.
+- Asistencia general de uso diario.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- Soporte de ejecución local mediante Ollama y llama.cpp.
+- No dispone de visión, audio ni otras modalidades (modelos solo de texto).
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede generar y revisar codigo en un entorno sin conexion a APIs externas, ejecutandose con Ollama sobre una GPU de 8 GB, lo que lo hace adecuado para equipos con requisitos de privacidad o sin presupuesto de inferencia en la nube.
-- Revision de codigo en pipelines internos: los ejemplos de la model card apuntan a revisiones con identificacion de vulnerabilidades y cuellos de botella, aprovechables como paso previo a la revision humana en un flujo de integracion continua.
-- Analisis de bases de codigo extensas: con 256K tokens de contexto declarados, puede cargar varios archivos o un repositorio mediano en una sola ventana para tareas de comprension y refactorizacion, siempre que la memoria disponible lo permita.
-- Resolucion de problemas de dimensionamiento y capacidad: el ejemplo de calculo de carga sobre seis servidores muestra un uso realista para estimaciones de infraestructura y analisis de escenarios.
-- Generacion de prototipos frontend: la model card propone construir dashboards SaaS en un unico archivo HTML, un caso util para prototipado rapido de interfaces.
-- Asistencia conversacional general en ingles: mediante la API de chat de Ollama, puede integrarse en aplicaciones locales con llamadas HTTP desde JavaScript o Python, tal como documenta la model card.
-- Redaccion tecnica y conceptualizacion de producto: el ejemplo de identidad y lanzamiento de un sistema operativo ilustra su uso para borradores de documentacion y material de marketing.
+- Asistente de programación local: el modelo puede generar, depurar y revisar código en un entorno sin conexión, aprovechando el ajuste orientado a tareas de software y su ejecución con Ollama mediante `ollama run relational/Delora:14b`.
+- Autocompletado y revisión en IDE: la variante 9B, con 5,3 GiB en Q4_K_M y 60,01 tokens/s reportados en una RTX 5060, es adecuada para asistencia rápida en tiempo real dentro de editores.
+- Resolución de problemas matemáticos y analíticos: el ajuste sobre Qwen3-14B está orientado a razonamiento, por lo que puede emplearse en cuadernos de análisis o scripts de cálculo asistido.
+- Generación de documentación técnica: el modelo puede redactar y estructurar documentación de proyectos a partir de fragmentos de código y descripciones.
+- Prototipado conversacional en entornos aislados: al no requerir API alojada, encaja en escenarios con requisitos de privacidad o sin acceso a internet.
+- Integración en pipelines de desarrollo: los pesos GGUF permiten desplegar el modelo con llama.cpp o Ollama dentro de flujos de CI/CD para tareas de revisión automática de código.
+- Escritura y generación de ideas: la model card incluye la creación de contenido como uso previsto, aplicable a borradores y exploración de ideas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card afirma explicitamente que "comparative intelligence benchmarks have not yet been established". El unico dato de rendimiento es una medicion de velocidad de generacion:
+No se han publicado resultados de benchmarks de calidad en la información disponible. La model card indica que los benchmarks comparativos de Delora 14B están pendientes.
 
-| Metrica | Valor | Configuracion |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| Velocidad de generacion | 60,01 tokens/s | RTX 5060 (8 GB VRAM), Ryzen 5 5600, 32 GB DDR4, llama.cpp, Q4_K_M, contexto de 65.536 tokens |
-| Huella del modelo | 5,3 GiB | GGUF Q4_K_M |
+| Throughput (Delora 9B) | 60,01 tokens/s | Q4_K_M, RTX 5060 8 GB, Ryzen 5 5600, 32 GB RAM, llama.cpp |
+| Throughput (Delora 14B) | No disponible | Pendiente de publicación |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,3 GiB solo para los pesos en Q4_K_M; con cache KV para contexto largo la cifra crece de forma significativa. La prueba publicada uso 8 GB de VRAM con 65.536 tokens de contexto, por lo que contextos cercanos a 256K requeriran bastante mas memoria o tecnicas de cuantizacion de la cache KV.
-- GPU recomendadas: el autor reporta funcionamiento en NVIDIA GeForce RTX 5060 de 8 GB. Por tamano, deberia caber en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100, aunque no hay mediciones publicadas para estas tarjetas.
-- Cabe en GPU de consumo: si, segun la propia prueba del autor en una GPU de 8 GB con cuantizacion Q4_K_M.
-- Opciones de despliegue: llama.cpp (usado en la prueba de rendimiento), Ollama (`ollama run relational/Delora:9b`) y, por la etiqueta `endpoints_compatible`, la API de inferencia de Hugging Face. No se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: 60,01 tokens/s en la configuracion citada; no hay datos de latencia ni de throughput para otras configuraciones.
+- VRAM estimada (Delora 14B): Q4_K_M 8,38 GiB; Q8_0 14,62 GiB; BF16 27,51 GiB.
+- VRAM estimada (Delora 9B): Q4_K_M 5,3 GiB.
+- La model card advierte que Q4_K_M en una GPU de 8 GB requiere descarga parcial a CPU o una cuantización menor.
+- GPU recomendadas: no se especifican modelos concretos; se menciona una RTX 5060 de 8 GB para la prueba de la 9B.
+- Cabe en GPU de consumo: la 9B en Q4_K_M (5,3 GiB) y la 14B en Q4_K_M (8,38 GiB) caben en GPUs de 8 GB con las salvedades indicadas.
+- Opciones de despliegue: Ollama (`ollama run relational/Delora:14b` y `ollama run relational/Delora:9b`) y llama.cpp.
+- Latencia y throughput: 60,01 tokens/s reportados para la 9B en Q4_K_M sobre RTX 5060; sin datos para la 14B.
 
 ## Comparativa con modelos similares
 
-La model card no ofrece comparativas con otros modelos y no hay benchmarks publicados, por lo que la comparacion se limita a caracteristicas declaradas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Delora 14B | 14,77B | 40.960 | Terminos upstream de Qwen3-14B | GGUF (Q4_K_M, Q8_0, BF16), Ollama |
+| Delora 9B | 9B | Hasta 256K reportados | Terminos upstream de Qwen3.5-9B | GGUF (Q4_K_M), Ollama |
+| Qwen3-14B | 14B | No disponible en esta ficha | No disponible en esta ficha | Modelo base upstream |
+| Qwen3.5-9B | 9B | No disponible en esta ficha | No disponible en esta ficha | Modelo base upstream |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Delora 9B | ~9B denso | 262.144 tokens | No disponible (upstream Qwen) | GGUF Q4_K_M | v0.1, sin benchmarks, 0 descargas |
-| Qwen3.5-9B | ~9B | No disponible en la informacion | Licencia upstream de Qwen | No disponible | Modelo base declarado por el autor |
-| Alternativas de ~9B en GGUF | ~7-9B | Variable | Variable | GGUF | No se dispone de datos verificados en la informacion proporcionada |
+No se dispone de datos de benchmarks comparativos publicados para Delora, por lo que no es posible establecer una comparación de rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada en el repositorio: la model card indica que "applicable upstream licensing requirements remain in effect", por lo que el uso comercial depende de la licencia de Qwen3.5-9B, que no se detalla. Es un riesgo legal a verificar antes de cualquier despliegue en produccion.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni otras tareas, y la propia model card advierte de que los benchmarks comparativos no se han establecido.
-- Riesgo de alucinacion: la model card reconoce que el modelo "may produce inaccurate information or imperfect code" y recomienda verificar de forma independiente las salidas importantes.
-- Solo ingles: el campo de idiomas del Hub y la model card limitan el soporte a `en`; no se garantiza calidad en castellano ni en otros idiomas.
-- Contexto maximo dependiente de recursos: los 262.144 tokens son un limite nativo, pero la model card advierte de que el contexto usable depende de la memoria del sistema; la prueba publicada solo cubrio 65.536 tokens.
-- Sin soporte multimodal: no acepta imagenes; Delora-V:9B esta anunciado como "coming soon" sin fecha.
-- Sin documentacion de tool calling ni de comportamiento agentico, lo que limita su uso en pipelines que requieran llamadas a funciones.
-- Modelo muy reciente y sin traccion: cero descargas y cero likes en el Hub, primera release v0.1, sin historial de mantenimiento ni comunidad que permita validar su calidad.
-- El repositorio ocupa 33,1 GB frente a los 5,3 GiB del archivo cuantizado citado; no se documenta que contiene el resto, lo que dificulta auditar los artefactos publicados.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: la model card advierte explícitamente de que los modelos pueden generar salidas incorrectas y recomienda verificar los resultados importantes.
+- Limitaciones de idioma: solo inglés (`en`); no se declara soporte multilingüe.
+- Limitaciones de contexto: la 14B declara 40.960 tokens; la 9B reporta hasta 256K, pero el contexto práctico depende del hardware y del runtime.
+- Restricciones de licencia: la licencia propia no está disponible; aplican los términos upstream de Qwen3-14B y Qwen3.5-9B, que deben revisarse antes de uso comercial.
+- Ejecución en 8 GB: Q4_K_M de la 14B requiere descarga parcial a CPU o cuantización menor.
+- Benchmarks: los benchmarks comparativos de la 14B están pendientes, lo que limita la evaluación objetiva de calidad.
+- Modalidad: modelos solo de texto; no hay soporte de visión ni audio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xlelords/Delora
+- Web oficial: https://deloracode.app
 - Ollama: https://ollama.com/relational/Delora
-- Web del proyecto: https://deloracode.app

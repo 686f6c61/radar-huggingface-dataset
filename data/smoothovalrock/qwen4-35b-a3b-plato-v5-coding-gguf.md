@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Plato-v5-Coding-GGUF es una cuantización GGUF publicada por el usuario smoothovalrock a partir de un fine-tune del modelo base Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 56.376.690.560 parámetros totales (etiquetado comercialmente como 35B-A3B, es decir, aproximadamente 3B parámetros activos por token). El fine-tune, denominado Plato v5, destila capacidades de coding y tool calling paralelo desde DeepSeek-V4.1-Flash-1214 sobre el modelo base, con el objetivo declarado de reducir el exceso de tokens dentro de las etiquetas think y acelerar las respuestas entre 1,4× y 2,1×.
+Qwen4-35B-A3B-Plato-v5-Coding-GGUF es una cuantizacion GGUF de un ajuste fino (finetune) del modelo MoE Qwen4-35B-A3B, publicado por el usuario smoothovalrock (Clifford Swartz). El ajuste Plato v5 destila capacidades de codigo y tool calling en paralelo de DeepSeek-V4.1-Flash-1214 sobre la base Qwen4-35B-A3B, con el objetivo declarado de reducir el "bloat" de las etiquetas think entre un 28 % y un 53 % y acelerar las respuestas entre 1,4x y 2,1x en GPU y CPU.
 
-El modelo está orientado a agentes locales de programación (OpenCode, Cline, Roo Code, LM Studio) y prioriza la eficiencia en tokens: según el autor, reduce entre un 28 % y un 53 % el gasto de tokens en tareas de razonamiento y tool calling respecto al modelo base. El repositorio contiene múltiples niveles de cuantización (UD-Q4_K_M, UD-IQ4_XS, GSQ-RCO-Q3_K, UD-IQ2_XXS) con shards raíz pensados para carga directa en llama.cpp y LM Studio, más un segundo shard de 10,73 GiB correspondiente a una tabla PLE (n-gram) en IQ4_NL que se delega a RAM del sistema.
+El modelo esta pensado para agentes de programacion locales (OpenCode, Cline, Roo Code, LM Studio) que necesitan llamadas a herramientas en paralelo, razonamiento token-efficient y salidas con formato estricto. La arquitectura es MoE con 35B parametros totales y 3B activos, lo que permite ejecutarlo en GPUs de consumo de 24 GB o incluso en configuraciones hibridas GPU+CPU.
 
-La relevancia práctica reside en que permite ejecutar un MoE de ~56B parámetros totales con ~3B activos en GPUs de consumo (desde 24 GB hasta configuraciones híbridas GPU/CPU de 8 GB de VRAM) manteniendo tool calling paralelo y formato estricto, con licencia Apache 2.0.
+El repositorio contiene los pesos ya cuantizados en multiples niveles (UD-Q4_K_M, UD-IQ4_XS, GSQ-RCO-Q3_K, UD-IQ2_XXS) listos para llama.cpp y LM Studio, con un shard adicional de 10,73 GiB correspondiente a la tabla PLE que se recomienda mantener en RAM del sistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con tabla PLE (per-layer token embedding) |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | ~3B (denominación 35B-A3B) |
-| Longitud de contexto | 65.536 tokens (configuración de ejemplo con `-c 65536`; no se especifica el máximo nativo) |
-| Tipos de cuantizacion | UD-Q4_K_M, UD-IQ4_XS, GSQ-RCO-Q3_K, UD-IQ2_XXS, IQ4_NL (shard PLE); matrices troncales en Q8_0/Q6_K y routers MoE en FP32 |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (shards `00001-of-00002` + `00002-of-00002`) |
+| Arquitectura | MoE transformer (base Qwen4-35B-A3B) |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub; el nombre comercial indica 35B) |
+| Parametros activos | 3B (segun nombre del modelo y model card) |
+| Longitud de contexto | No disponible de forma explicita; la configuracion de ejemplo usa 65536 tokens |
+| Tipos de cuantizacion | UD-Q4_K_M, UD-IQ4_XS, GSQ-RCO-Q3_K, UD-IQ2_XXS, shard PLE en IQ4_NL |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MITNC-1.0 (MIT + No Claude) para deltas, cuantizacion y model card; pesos base Qwen4-35B-A3B en Apache-2.0 |
+| Formato de pesos | GGUF (dividido en dos shards: 00001 y 00002) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE derivado de Qwen/Qwen4-35B-A3B mediante fine-tune. La cuantización GGUF modifica únicamente 410 matrices densas del tronco (en Q8_0/Q6_K) y 40 routers MoE (en FP32), sin tocar los expertos enrutados cuantizados, lo que según el autor evita pérdida por re-cuantización de expertos. Incluye una tabla PLE (per-layer token embedding) de 10,73 GiB en IQ4_NL que se carga en RAM del sistema mediante `-ot per_layer_token_embd=CPU`.
+El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos por token. Sobre esa base, el autor aplica un ajuste fino denominado Plato v5 que destila comportamiento de codigo y tool calling en paralelo desde DeepSeek-V4.1-Flash-1214. Segun la model card, la modificacion afecta solo a 410 matrices densas del tronco (en Q8_0/Q6_K) y a 40 routers MoE en FP32, sin tocar los expertos enrutados cuantizados, lo que evita perdida por re-cuantizacion de expertos.
 
-El entrenamiento del fine-tune Plato v5 se describe como una destilación de capacidades de coding y tool calling paralelo desde DeepSeek-V4.1-Flash-1214 hacia el modelo base. El autor reporta una reducción del 28 %–53 % en tokens de razonamiento (etiquetas think) y una mejora de 1,4×–2,1× en velocidad de respuesta. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La cuantización GSQ-RCO-Q3_K se atribuye a ISTA-DASLab como esquema de precisión mixta.
+La cuantizacion emplea tecnicas mixtas (imatrix, GSQ-RCO, ISTA-DASLab mixed-precision) y separa la tabla PLE (per-layer token embedding) en un shard IQ4_NL de 10,73 GiB que se recomienda cargar en RAM del sistema mediante `-ot per_layer_token_embd=CPU`. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con modo de pensamiento (etiquetas think), optimizado para reducir el gasto de tokens en dicho modo.
-- Generación de código en múltiples lenguajes, incluyendo Python y Verilog (evaluado en VerilogEval para spec-to-RTL).
-- Tool calling y function calling, con soporte específico de tool calling paralelo (evaluado en BFCL).
-- Cumplimiento estricto de formato e instrucciones (evaluado en IFEval).
-- Flujos agénticos multi-paso orientados a entornos de programación (OpenCode, Cline, Roo Code).
-- Razonamiento eficiente en tokens ("efficient-thinking", "token-efficient").
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se mencionan capacidades de visión, audio ni otras modalidades.
+- Generacion de texto y razonamiento en ingles.
+- Generacion de codigo en Python y Verilog (evaluado en BigCodeBench-Hard y VerilogEval).
+- Tool calling y function calling, con enfasis en llamadas a herramientas en paralelo (BFCL Parallel Tool Calling).
+- Comportamiento agentico multi-paso orientado a entornos como OpenCode, Cline y Roo Code.
+- Salidas con formato estricto (IFEval Strict Formatting).
+- Modo de razonamiento eficiente en tokens ("efficient-thinking"): reduce el consumo de etiquetas think respecto al modelo base.
+- No se declaran capacidades de vision, audio ni multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Asistente de programación local en IDE: el modelo se integra en OpenCode, Cline o Roo Code mediante `llama-server` con `--jinja`, gestionando tool calling paralelo y cumplimiento de formato para editar ficheros y ejecutar comandos.
-- Generación de código Python con tests unitarios: en tareas tipo BigCodeBench-Hard, el modelo completa soluciones verificadas con menos tokens que el base (329 frente a 1.636 en el ejemplo del autor), lo que reduce el tiempo de espera en bucles de iteración.
-- Diseño de hardware (spec-to-RTL): generación de Verilog a partir de especificaciones, evaluada en VerilogEval con 85,9 % de éxito y un 39 % menos de tokens que el base.
-- Agentes autónomos de múltiples pasos: el soporte de tool calling paralelo (89,1 % en BFCL) permite orquestar varias llamadas a herramientas por turno en pipelines de automatización.
-- Despliegue en estaciones de trabajo con 24 GB de VRAM: usando UD-Q4_K_M (22,0 GiB) en RTX 3090/4090/5090 o RX 7900 XTX, con contexto de 64K y KV cache en q8_0.
-- Despliegue híbrido en portátiles de 8 GB de VRAM: con GSQ-RCO-Q3_K y `--n-cpu-moe 99`, la atención reside en GPU y los expertos en RAM del sistema, permitiendo uso en equipos con 32–48 GB de RAM.
-- Evaluación comparativa de eficiencia de razonamiento: el conjunto de 384 tareas held-out del autor permite medir el impacto de la destilación en tokens y precisión.
+- Agentes de programacion locales en IDE: el modelo puede actuar como backend de OpenCode, Cline o Roo Code mediante `llama-server` con `--jinja`, gestionando tool calling en paralelo y contexto de hasta 64K tokens, lo que permite mantener el historial del proyecto en una sola sesion.
+- Generacion de codigo en pipelines de CI/CD: con salidas de formato estricto (IFEval 100 %) y menor consumo de tokens, encaja en tareas automatizadas de generacion de tests o parches donde el coste por token importa.
+- Sintesis de RTL en Verilog: la evaluacion en VerilogEval (85,9 %) lo hace adecuado para flujos de diseno de hardware asistido por LLM donde se parte de una especificacion en lenguaje natural.
+- Asistentes de refactorizacion sobre repositorios medianos: la ventana de 64K y el modo de razonamiento token-efficient reducen el tiempo de respuesta en tareas de edicion multi-archivo.
+- Despliegue en estaciones de trabajo con una sola GPU de 24 GB: la cuantizacion UD-Q4_K_M (22 GiB) permite ejecutar el modelo completo en una RTX 3090/4090/5090 con llama.cpp o LM Studio.
+- Ejecucion hibrida en portatiles de 8 GB de VRAM: con GSQ-RCO-Q3_K y `--n-cpu-moe 99` se mantiene la atencion en GPU y los expertos en RAM, habilitando agentes de codigo en equipos modestos.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repo incluye varios niveles (Q4, IQ4, Q3, IQ2) y un shard PLE separado, util para investigar el impacto de la cuantizacion en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modelo base (stock) | Plato v5 | Variación |
-|---|---:|---:|---|
-| BFCL Parallel Tool Calling | 76,6 % | 89,1 % | -16 % tokens |
-| IFEval Strict Formatting | 95,3 % | 100,0 % | -47 % tokens (1,9× más rápido) |
-| BigCodeBench-Hard | 20,3 % | 21,9 % | -53 % tokens en solves emparejados (2,1× más rápido, 0 truncamientos) |
-| VerilogEval Spec-to-RTL | 82,8 % | 85,9 % | -39 % tokens (1,6× más rápido) |
-| LiveCodeBench v6 | 10,9 % | 18,8 % | +71 % relativo |
-| Overall (384 tareas held-out) | 62,24 % | 67,19 % | +19 solves netos, McNemar p = 0,00794, -27,5 % tokens |
+La model card reporta comparativas entre el modelo base Qwen4-35B-A3B y Plato v5 en tareas held-out:
 
-Ejemplo de latencia del autor (BigCodeBench-Hard #53, mismo hardware a 30 tok/s): el modelo base consume 1.636 tokens (54,5 s) y Plato v5 consume 329 tokens (11,0 s), una mejora de 5,0× en tiempo de finalización. No se especifica la GPU utilizada en dichas mediciones.
+| Benchmark | Base | Plato v5 | Cambio |
+|---|---|---|---|
+| BFCL Parallel Tool Calling | 76,6 % | 89,1 % | +12,5 pp, -16 % tokens |
+| IFEval Strict Formatting | 95,3 % | 100,0 % | +4,7 pp, -47 % tokens |
+| BigCodeBench-Hard | 20,3 % | 21,9 % | +1,6 pp, -53 % tokens |
+| VerilogEval Spec-to-RTL | 82,8 % | 85,9 % | +3,1 pp, -39 % tokens |
+| LiveCodeBench v6 | 10,9 % | 18,8 % | +7,9 pp (+71 % relativo) |
+| Overall (384 tareas) | 62,24 % | 67,19 % | +4,95 pp, -27,5 % tokens, McNemar p = 0,00794 |
+
+En el ejemplo de la model card sobre BigCodeBench-Hard #53, el modelo base consume 1.636 tokens (54,5 s a 30 tok/s) frente a 329 tokens de Plato v5 (11,0 s), una mejora de 5,0x en tiempo.
 
 ## Requisitos de hardware
 
-- VRAM por cuantización (shard principal, según la tabla del autor): UD-Q4_K_M 22,0 GiB; UD-IQ4_XS 19,1 GiB; GSQ-RCO-Q3_K 15,5 GiB; UD-IQ2_XXS 11,1 GiB.
-- Shard adicional obligatorio: 10,73 GiB de tabla PLE en IQ4_NL, que puede cargarse en RAM del sistema con `-ot per_layer_token_embd=CPU` o reutilizarse de otra cuantización Unsloth con `--ple`.
-- GPU recomendadas: RTX 3090, RTX 4090, RTX 5090, RX 7900 XTX para UD-Q4_K_M; RTX 4080, 4070 Ti Super, 5070 Ti para GSQ-RCO-Q3_K; Mac con 36 GB o más para UD-Q4_K_M.
-- Configuración híbrida: GSQ-RCO-Q3_K con `--n-cpu-moe 99` ocupa ~3,5 GiB de VRAM y requiere 32–48 GB de RAM del sistema, apta para portátiles con 8 GB de VRAM.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio (detección automática de los GGUF en raíz), endpoints compatibles con la API de OpenAI.
-- Ejemplo de servidor: `llama-server -m <shard 00001> -ot per_layer_token_embd=CPU -c 65536 -ngl 999 --jinja --cache-type-k q8_0 --cache-type-v q8_0`.
-- Throughput de referencia: 30 tok/s en el hardware del autor para la comparativa de latencia; el bundle `.q4iq` del repositorio canónico se anuncia a 525 tok/s (no se detalla hardware ni cuantización).
+- VRAM estimada segun cuantizacion (shard 00001; el shard PLE de 10,73 GiB va en RAM):
+  - UD-Q4_K_M: 22,0 GiB (recomendado para 24-32 GB VRAM).
+  - UD-IQ4_XS: 19,1 GiB (20-24 GB VRAM, con margen para KV cache de 64K+).
+  - GSQ-RCO-Q3_K: 15,5 GiB (16-20 GB VRAM).
+  - UD-IQ2_XXS: 11,1 GiB (12-16 GB VRAM o solo CPU).
+- GPU recomendadas: RTX 3090, 4090, 5090, RX 7900 XTX para Q4; RTX 4080, 4070 Ti Super, 5070 Ti para Q3; Mac con 36 GB o mas para Q4.
+- Configuracion hibrida para portatiles de 8 GB VRAM con 32-48 GB de RAM: GSQ-RCO-Q3_K con `--n-cpu-moe 99` (unos 3,5 GiB en GPU).
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio (auto-deteccion por ficheros en raiz), y en general cualquier runtime compatible con GGUF.
+- Latencia y throughput: la model card cita 30 tok/s en el hardware de la demo y un bundle `.q4iq` de 525 tok/s; no se especifica la GPU usada para esa cifra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base, stock) | 56,4B | ~3B | no disponible | apache-2.0 | Referencia de comparación; 62,24 % overall en las 384 tareas del autor |
-| Qwen4-35B-A3B-Plato-v5 (este) | 56,4B | ~3B | 65.536 (config. ejemplo) | apache-2.0 | 67,19 % overall, -27,5 % tokens |
-| Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored | 56,4B | ~3B | no disponible | apache-2.0 | Variante sin censura del mismo autor |
-| Cuantizaciones Unsloth (Q8_0, UD-Q6_K, UD-Q4_K_XL) | 56,4B | ~3B | no disponible | apache-2.0 | Compatibles con el parche de 1,61 GiB del autor |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | BFCL 76,6 %, IFEval 95,3 %, BigCodeBench-Hard 20,3 % | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Plato-v5 (este) | 35B totales / 3B activos | 64K en configuracion de ejemplo | BFCL 89,1 %, IFEval 100 %, BigCodeBench-Hard 21,9 % | MITNC-1.0 (deltas) + Apache-2.0 (base) | Hugging Face (GGUF) |
+| Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored | 35B totales / 3B activos | No disponible | No disponible | No disponible | Hugging Face (GGUF) |
 
-No se dispone de comparaciones con modelos de terceros (por ejemplo, otras familias MoE de tamaño similar) en la información proporcionada.
+No se dispone de datos de benchmarks frente a otros modelos MoE de tamano similar (por ejemplo, variantes de DeepSeek o Mixtral) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card declara únicamente inglés; no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- Riesgo de alucinación: no se reportan tasas de alucinación ni evaluaciones de factualidad; el modelo es un fine-tune para código y agentes, no un modelo de conocimiento general validado.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad.
-- El fine-tune se basa en destilación de un modelo de terceros (DeepSeek-V4.1-Flash-1214); las condiciones de uso de los datos destilados no se detallan, aunque la licencia publicada es Apache 2.0.
-- La cuantización GGUF introduce pérdida de precisión respecto al modelo en punto flotante; el autor afirma que los expertos enrutados no se re-cuantizan, pero no se publican evaluaciones por nivel de cuantización.
-- La tabla PLE de 10,73 GiB debe residir en RAM o GPU; ignorarla o no pasar `--ple`/`-ot` puede impedir la carga o degradar el rendimiento.
-- El contexto máximo nativo no está documentado; el valor de 65.536 tokens corresponde a la configuración de ejemplo, no a un límite verificado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados reportados por el autor.
-- Las métricas de benchmarks provienen exclusivamente del autor del modelo y no han sido replicadas por terceros.
+- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Al ser un finetune sobre una base MoE, los sesgos heredados de Qwen4-35B-A3B no se documentan en la model card.
+- Riesgo de alucinacion no cuantificado; las tareas de codigo pueden producir APIs o funciones inexistentes si no se validan con tests.
+- La licencia MITNC-1.0 (MIT + No Claude) restringe el uso con productos de Anthropic; para uso comercial hay que revisar el texto completo de la licencia en el repositorio.
+- Los pesos base siguen bajo Apache-2.0, pero los deltas y la cuantizacion bajo MITNC-1.0, lo que obliga a cumplir ambas condiciones.
+- El shard PLE (10,73 GiB) debe residir en RAM del sistema; no cargarlo correctamente degrada el rendimiento o impide la carga.
+- La model card no documenta el dataset de entrenamiento ni si hubo RLHF/DPO, lo que dificulta auditar el comportamiento del ajuste.
+- La cifra de parametros totales en metadatos del Hub (56,38B) no coincide con el nombre comercial (35B); conviene verificar el conteo real antes de planificar despliegues.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF
-- Repositorio canónico (deltas y reportes): https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5
-- Variante sin censura: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
-- Colección Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
-- Código en GitHub: https://github.com/Clifford-Swartz/platos-key
+- Repositorio Hugging Face: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF
+- Repo canonico con deltas y evaluaciones: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5
+- Version Heretic Uncensored: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
+- Coleccion Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
+- Codigo: https://github.com/Clifford-Swartz/platos-key
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

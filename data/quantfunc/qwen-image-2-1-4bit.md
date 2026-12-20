@@ -2,93 +2,105 @@
 
 ## Resumen
 
-Qwen-Image-2.1-4bit es una versión cuantizada a 4 bits (INT4) del modelo de generación de imágenes texto-a-imagen Qwen-Image-2.1, desarrollado originalmente por el equipo Qwen. La cuantización ha sido realizada por QuantFunc mediante su propia técnica de cuantización SVD, comprimiendo los pesos de 16 bits a aproximadamente una cuarta parte de su tamaño original. El objetivo es hacer viable la ejecución de un modelo de difusión de gran calidad en GPUs de consumo, reduciendo el coste de ancho de banda de memoria asociado a la carga e inferencia de los pesos.
+Qwen-Image-2.1-4bit es una versión cuantizada a 4 bits (INT4) del modelo de generación de imágenes Qwen-Image-2.1, desarrollado por QuantFunc a partir de los pesos originales publicados por el equipo Qwen. El modelo resuelve el problema del alto coste de memoria y ancho de banda de los modelos de difusión de gran tamaño, comprimiendo los pesos a aproximadamente una cuarta parte de su tamaño en 16 bits (unos 4,0-4,3 GB frente a los 16 bits originales) con el objetivo declarado de mantener la calidad visual.
 
-El modelo mantiene el pipeline de generación texto-a-imagen del original y, según el autor, preserva composición, renderizado de texto, detalle y estilo cercanos al baseline de 16 bits en comparaciones visuales. Se distribuye en dos variantes (r128, orientada a calidad, y r32, orientada a menor tamaño y VRAM) con ficheros de aproximadamente 4,3 GB y 4,0 GB respectivamente, lo que supone un tamaño de repositorio total de 9,0 GB.
+Según la model card, la cuantización preserva composición, renderizado de texto, detalle y estilo cercanos al modelo base de 16 bits, y está pensada para ejecutarse en GPUs NVIDIA de consumo de las series RTX 20/30/40/50, además de T4, A10/A40, L4/L40 y RTX 6000 Ada / PRO 6000 Blackwell. El modelo se distribuye en dos variantes (r128, orientada a calidad, y r32, orientada a tamaño/VRAM) y requiere el motor de inferencia propio de QuantFunc o la extensión ComfyUI-QuantFunc, no siendo un checkpoint cargable directamente con el paquete `diffusers`.
 
-Su relevancia actual radica en que permite desplegar un modelo de generación de imágenes de la familia Qwen en hardware tan variado como las RTX 20/30/40/50, T4, A10/A40, L4/L40 y RTX 6000 Ada, mediante la extensión ComfyUI-QuantFunc. No obstante, no es un checkpoint compatible directamente con Diffusers: requiere el motor de inferencia propio de QuantFunc.
+Por su relevancia práctica, se trata de una alternativa de despliegue local para generación texto-a-imagen en hardware consumer, con licencia heredada Qwen Research License que restringe el uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión texto-a-imagen (derivado de Qwen-Image-2.1); detalles de arquitectura interna no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | INT4 (4 bits), con variantes r128 y r32 |
+| Arquitectura | no disponible (modelo de difusión texto-a-imagen; se desconoce el detalle interno) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no aplica a un modelo texto-a-imagen en el sentido de ventana de tokens) |
+| Tipos de cuantizacion | INT4 (4 bits), variantes r128 y r32 |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-research (Qwen Research License) |
-| Formato de pesos | safetensors en formato propio de QuantFunc (no compatible como checkpoint Diffusers directo) |
+| Licencia | Qwen Research License (etiquetada como "other" / qwen-research) |
+| Formato de pesos | safetensors (formato propio de QuantFunc, archivos planos) |
+| Pipeline | text-to-image |
+| Libreria declarada | diffusers (solo para contabilizar descargas; no cargable con el paquete diffusers) |
+| Tamano del repo | 9.0 GB |
+| Tamano de pesos por variante | r128: ~4.3 GB; r32: ~4.0 GB |
+| Modelo base | Qwen/Qwen-Image-2.1 |
+| Descargas / likes | 1861 descargas, 7 likes |
+| Fecha de creacion / actualizacion | 2026-09-28 / 2026-12-19 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización post-entrenamiento del modelo de difusión Qwen-Image-2.1. La técnica empleada es SVDQuant, que descompone los pesos y aplica cuantización INT4 a la componente de bajo rango, reduciendo el tamaño de los pesos a aproximadamente un cuarto del original en 16 bits. Se ofrecen dos configuraciones de rango: r128 (mayor rango, prioriza calidad) y r32 (menor rango, prioriza tamaño y VRAM).
+No se dispone de información detallada sobre la arquitectura interna del modelo base Qwen-Image-2.1 ni sobre su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas). La model card de esta versión cuantizada no describe la arquitectura del modelo original.
 
-No se dispone de información sobre el proceso de entrenamiento original de Qwen-Image-2.1 (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada. Tampoco se detalla si la cuantización incluye calibración con datos específicos ni qué capas se cuantizan. El autor indica que el motor de QuantFunc soporta GPUs NVIDIA con arquitecturas SM75, SM86, SM89 y SM120.
+Lo que sí se documenta es el proceso de cuantización: QuantFunc aplica cuantización INT4 a los pesos de Qwen-Image-2.1, logrando una compresión de aproximadamente 4x respecto a los pesos en 16 bits. Se ofrecen dos configuraciones de cuantización, r128 (prioridad a calidad, recomendada) y r32 (prioridad a tamaño y VRAM). No se detallan el esquema exacto de cuantización (por ejemplo, granularidad de grupo, calibración o método de escalado) ni las métricas objetivas de degradación frente al modelo de 16 bits; la afirmación de que la calidad se mantiene se basa en comparaciones visuales del autor.
+
+Los pesos se empaquetan en un formato safetensors propio de QuantFunc y requieren su motor de inferencia o la extensión ComfyUI-QuantFunc. La model card aclara explícitamente que la etiqueta `library_name: diffusers` se declara únicamente para que Hugging Face contabilice las descargas reales de los archivos `.safetensors`, no porque los archivos se puedan cargar con el paquete `diffusers`.
 
 ## Capacidades
 
-- Generación de imágenes a partir de descripciones textuales (text-to-image).
-- Renderizado de texto dentro de la imagen, con calidad cercana al baseline de 16 bits según el autor.
-- Composición y detalle fotorrealista (retratos, escenas cotidianas).
-- Diseño gráfico aplicado: carteles publicitarios, pósters de comida, anuncios florales.
-- Fidelidad de estilo y composición preservada tras la cuantización INT4.
+- Generación de imágenes a partir de texto (text-to-image), pipeline principal del modelo.
+- Renderizado de texto en imagen, destacado por el autor en sus comparativas visuales.
+- Generación de composiciones complejas y detalle fino, según las comparativas del autor.
+- Reproducción de estilos variados (fotografía de retrato, diseño publicitario, escenas ilustradas).
+- Ejecución en GPUs NVIDIA de consumo y profesionales con soporte SM75, SM86, SM89 y SM120.
 - Integración en flujos de trabajo de ComfyUI mediante el nodo cargador de QuantFunc.
-- No se documentan capacidades de tool calling, agentes, visión de entrada ni audio.
+- No se documentan capacidades de edición de imagen, image-to-image, inpainting, control de estructura ni otras tareas más allá de text-to-image.
+- No se documenta soporte multilingüe de prompts ni idiomas concretos.
 
 ## Casos de uso
 
-- Generación de imágenes en equipos de consumo: con pesos de 4,0-4,3 GB, el modelo puede ejecutarse en GPUs de gama media como RTX 3060 o RTX 4060, reduciendo el coste de ancho de banda de memoria frente al modelo de 16 bits.
-- Diseño de carteles y material publicitario: el modelo muestra buen rendimiento en pósters de comida y anuncios florales, útil para generar borradores de piezas gráficas con texto integrado.
-- Producción de retratos y fotografía sintética: adecuado para generar retratos con detalle realista en pipelines de creación de contenido.
-- Prototipado rápido en ComfyUI: al sustituir únicamente el nodo cargador, los flujos existentes de Qwen-Image-2.1 pueden migrarse a la versión cuantizada sin reconfigurar el resto de nodos y parámetros.
-- Despliegue en servidores con GPUs de inferencia económica: soporta T4, L4, L40, A10 y A40, lo que permite servir generación de imágenes en infraestructura cloud de coste moderado.
-- Iteración creativa en local: la variante r32, de menor tamaño, permite experimentar en GPUs con VRAM limitada priorizando el ajuste en memoria sobre la calidad máxima.
-- Generación de ilustraciones y escenas whimsicales: útil para contenido editorial o de entretenimiento que requiera escenas imaginativas y estilizadas.
+- Generación de imágenes en local en GPUs de consumo: el modelo ocupa ~4,0-4,3 GB de pesos, por lo que puede cargarse en tarjetas RTX 20/30/40/50 con VRAM limitada, algo inviable con el modelo base en 16 bits en muchos de esos equipos.
+- Prototipado rápido de creatividades publicitarias: la capacidad de renderizado de texto y composición permite generar borradores de carteles y anuncios (la model card muestra ejemplos de diseño floral y cartel gastronómico) sin depender de servicios en la nube.
+- Flujos de trabajo en ComfyUI: al sustituir únicamente el nodo cargador por el de QuantFunc, se puede integrar en pipelines existentes de generación de imágenes sin rediseñar el grafo.
+- Generación de retratos y fotografía sintética: útil para pruebas de concepto de retrato y escenas ilustradas en entornos con presupuesto de VRAM ajustado.
+- Evaluación de cuantización en investigación: permite comparar visualmente las variantes r128 y r32 frente al modelo base de 16 bits para estudiar el impacto de la cuantización INT4 en calidad de imagen.
+- Despliegue en estaciones de trabajo con GPUs profesionales (T4, A10/A40, L4/L40, RTX 6000 Ada, PRO 6000 Blackwell): el soporte SM75/SM86/SM89/SM120 cubre estas tarjetas para inferencia en servidor o escritorio.
+- Generación de imágenes sin conexión en entornos con requisitos de privacidad, siempre que se cumpla la licencia Qwen Research.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card únicamente incluye comparativas visuales cualitativas frente al modelo base de 16 bits, sin métricas objetivas (FID, CLIP score, etc.) ni datos de latencia o throughput.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos: aproximadamente 4,3 GB (r128) y 4,0 GB (r32); el repositorio completo ocupa 9,0 GB.
-- VRAM estimada: no disponible de forma explícita; el autor indica que la VRAM real depende de la resolución, el tamaño de lote y el resto del flujo de trabajo. Los pesos de 4 bits reducen significativamente el coste de ancho de banda de memoria.
-- GPUs soportadas por el motor QuantFunc: NVIDIA SM75 (RTX 20-series, T4), SM86 (RTX 30-series, A10/A40), SM89 (RTX 40-series, L4/L40, RTX 6000 Ada) y SM120 (RTX 50-series, PRO 6000 Blackwell).
-- Cabe en GPU de consumo: sí, en la familia RTX 20/30/40/50 según el autor; la viabilidad concreta depende de resolución y lote.
-- Opciones de despliegue: ComfyUI mediante la extensión ComfyUI-QuantFunc, o el motor de inferencia propio de QuantFunc. No es cargable directamente con el paquete `diffusers` pese a declarar `library_name: diffusers`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma exacta. Los pesos ocupan ~4,3 GB (r128) y ~4,0 GB (r32); la VRAM total dependerá de la resolución, el tamaño de lote y el resto del flujo de trabajo, según indica la model card.
+- GPUs soportadas oficialmente: NVIDIA SM75, SM86, SM89 y SM120; es decir, RTX 20/30/40/50-series, T4, A10/A40, L4/L40 y RTX 6000 Ada / PRO 6000 Blackwell.
+- Cabe en GPU de consumo: sí, en tarjetas RTX 20/30/40/50-series; el autor destaca que la cuantización a 4 bits reduce significativamente el coste de ancho de banda de carga e inferencia.
+- Opciones de despliegue: motor de inferencia de QuantFunc y la extensión ComfyUI-QuantFunc. No es cargable directamente con el paquete `diffusers`, ni se mencionan vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusión de este tipo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen-Image-2.1-4bit (QuantFunc) | no disponible | no disponible | INT4 (r128/r32) | qwen-research | safetensors propio, ComfyUI-QuantFunc |
-| Qwen-Image-2.1 (original) | no disponible | no disponible | 16 bits | qwen-research | Diffusers / ComfyUI |
-| Otros modelos texto-a-imagen cuantizados | no disponible | no disponible | variable | variable | variable |
+| Qwen-Image-2.1-4bit (este) | no disponible (pesos ~4,0-4,3 GB en INT4) | no aplica | comparativas visuales cualitativas; sin benchmarks | Qwen Research License | Hugging Face, requiere ComfyUI-QuantFunc o motor QuantFunc |
+| Qwen/Qwen-Image-2.1 (base) | no disponible (16 bits) | no aplica | referencia de calidad del autor | Qwen Research License | Hugging Face |
+| Otras cuantizaciones INT4/INT8 de modelos de difusión | no disponible | no aplica | no disponible | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo con alternativas en la información proporcionada.
+No se dispone de información sobre otros modelos comparables en la documentación proporcionada; la única comparación explícita es frente al modelo base Qwen-Image-2.1 en 16 bits, del que esta versión es una derivada cuantizada.
 
 ## Limitaciones y advertencias
 
-- La licencia es la Qwen Research License, que puede restringir el uso comercial; es imprescindible revisar los términos del modelo original antes de usarlo en producción.
-- No es un checkpoint compatible con Diffusers: requiere ComfyUI-QuantFunc o el motor de QuantFunc. La etiqueta `library_name: diffusers` responde únicamente al recuento de descargas de Hugging Face, según aclara el propio autor.
-- La cuantización INT4 puede introducir degradaciones sutiles de calidad frente al baseline de 16 bits; el autor solo aporta comparaciones visuales, sin métricas cuantitativas.
-- No se documentan sesgos conocidos, tasas de alucinación visual ni idiomas soportados; esta información no está disponible.
-- El consumo de VRAM depende de la resolución, el tamaño de lote y el flujo de trabajo, por lo que las estimaciones de 4,0-4,3 GB de pesos no equivalen a la VRAM total necesaria.
-- Si el modelo no se reconoce o falla al cargar, el autor recomienda actualizar ComfyUI-QuantFunc a la última versión y reiniciar ComfyUI.
-- No se ofrecen garantías de soporte en GPUs no listadas (por ejemplo, AMD o Intel).
+- Licencia Qwen Research License: restringe el uso comercial; es imprescindible revisar los términos antes de cualquier despliegue en producción.
+- La cuantización INT4 puede introducir degradaciones en calidad de imagen no cuantificadas objetivamente; las afirmaciones de calidad se basan en comparativas visuales del autor.
+- Formato propietario: los pesos no se cargan con `diffusers` pese a la etiqueta `library_name: diffusers`; requieren ComfyUI-QuantFunc o el motor QuantFunc.
+- Posibles problemas de carga si la extensión ComfyUI-QuantFunc no está actualizada; la model card recomienda actualizarla y reiniciar ComfyUI.
+- No se documentan idiomas soportados para los prompts ni sesgos conocidos del modelo base.
+- No se documentan capacidades más allá de text-to-image (sin edición, inpainting ni control estructural).
+- Al ser un modelo derivado, los sesgos y riesgos del modelo base Qwen-Image-2.1 se heredan, pero no se detallan en la información disponible.
+- La VRAM real necesaria no está cuantificada y depende de la resolución, el lote y el flujo de trabajo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/QuantFunc/Qwen-Image-2.1-4bit
+- Repositorio Hugging Face: https://huggingface.co/QuantFunc/Qwen-Image-2.1-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE
-- Repositorio ComfyUI-QuantFunc: https://github.com/QuantFunc/ComfyUI-QuantFunc
-- Sitio web de QuantFunc: https://www.quantfunc.com/
+- GitHub de ComfyUI-QuantFunc: https://github.com/QuantFunc/ComfyUI-QuantFunc
+- Web de QuantFunc: https://www.quantfunc.com/
 - Perfil de QuantFunc en Hugging Face: https://huggingface.co/QuantFunc
 - Perfil de QuantFunc en ModelScope: https://www.modelscope.cn/profile/QuantFunc
 - Perfil de QuantFunc en Civitai: https://civitai.com/user/quantfunc
 - Discord de QuantFunc: https://discord.gg/jCp9TpFWcn
-- Documentación de estadísticas de descargas de Hugging Face: https://huggingface.co/docs/hub/models-download-stats
+- Documentación de Hugging Face sobre estadísticas de descargas: https://huggingface.co/docs/hub/models-download-stats

@@ -2,111 +2,110 @@
 
 ## Resumen
 
-Wähler-4B es un modelo de decisión de 4 000 millones de parámetros desarrollado por Eschatia Labs (Mert Kaya), un laboratorio internacional sin ánimo de lucro de código abierto. Está ajustado a partir de `internlm/Intern-Decision-4B` y especializado en clasificación de texto, enrutado (routing) y toma de decisiones con probabilidades calibradas, con foco en alemán e inglés. No es un modelo generativo generalista: su propósito es recibir un estado textual, una pregunta y un conjunto de opciones etiquetadas, y devolver la opción más probable junto con una distribución de probabilidad.
+Wähler-4B es un modelo de 4.000 millones de parámetros desarrollado por Eschatia Labs (laboratorio de investigación open source independiente y sin ánimo de lucro), especializado en clasificación de texto, enrutamiento y toma de decisiones con probabilidades calibradas en alemán. Deriva por fine-tuning de `internlm/Intern-Decision-4B` y forma parte de la familia JevAlt, que incluye variantes para inglés (Deem-4B) y turco (Karar-4B).
 
-El modelo se enmarca en el proyecto JevAlt, que agrupa modelos de decisión pequeños para inglés (Deem-4B), turco (Karar-4B) y alemán (Wähler-4B), y en el servidor local `localdive`, una alternativa local a OpenAI Skydive. La propuesta técnica central es combinar razonamiento opcional con predicción conforme (conformal prediction) y calibración, de modo que las probabilidades devueltas sean utilizables en sistemas de triaje y enrutado en producción, no solo como etiquetas duras.
+El modelo no está pensado como un asistente conversacional generalista, sino como un "modelo de decisión": recibe un estado (texto de situación), una pregunta y un conjunto de opciones etiquetadas, y devuelve una elección junto con probabilidades calibradas. Incorpora mecanismos de conformal prediction y abstención (`abstain`) para señalizar incertidumbre, lo que lo hace adecuado para triaje y enrutamiento en pipelines automatizados donde la fiabilidad de la confianza importa tanto como la etiqueta elegida.
 
-Su relevancia actual radica en que ocupa un nicho poco cubierto: modelos pequeños, ejecutables en hardware de consumo (3,03 GB de RAM en Q4_K_M con contexto de 4k), con licencia Apache-2.0 y con una API pensada para integrarse en pipelines de decisión locales sin depender de servicios en la nube.
+Su relevancia actual radica en que ofrece una alternativa local y de bajo coste computacional (3,03 GB de RAM en cuantización Q4_K_M con contexto de 4k) para tareas de decisión estructurada, con licencia Apache 2.0 y despliegue compatible con llama.cpp, Ollama, LM Studio y Docker. El autor reporta un 92,0 % de exactitud en un conjunto de prueba alemán retenido, frente al 81,1 % de Kev-4B.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de `internlm/Intern-Decision-4B`, tag `qwen3_5` en Hugging Face) |
-| Parámetros totales | 4B (según la model card; recuento no verificado) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (la model card cita pruebas con contexto de 4k) |
-| Tipos de cuantización | Q4_K_M (GGUF); pesos full-precision en safetensors |
+| Arquitectura | Transformer (fine-tuning de `internlm/Intern-Decision-4B`; tag `qwen3_5` en metadatos) |
+| Parametros totales | 4B (según model card; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (se menciona configuración de prueba a 4k) |
+| Tipos de cuantizacion | Q4_K_M (GGUF, 2,71 GB); pesos full-precision en safetensors |
 | Idiomas soportados | Alemán (de), inglés (en) |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (repo principal), GGUF (repo `Wahler-4B-GGUF`) |
 
 ## Arquitectura y entrenamiento
 
-Wähler-4B es un fine-tune de `internlm/Intern-Decision-4B`, un modelo de decisión de 4B parámetros. La model card lo etiqueta como `qwen3_5` en los tags de Hugging Face, lo que sugiere una arquitectura derivada de la familia Qwen 3.5, aunque no se detalla la arquitectura interna del modelo base. El pipeline declarado es `text-classification` y el formato de salida esperado son etiquetas de decisión con probabilidades, no texto libre.
+El modelo es un fine-tuning de `internlm/Intern-Decision-4B`, un modelo de decisión de 4B parámetros. La model card no detalla la arquitectura interna del backbone (si es transformer denso convencional o híbrido), ni el número de tokens de entrenamiento, ni la composición exacta del dataset. Los metadatos incluyen la etiqueta `qwen3_5`, lo que sugiere una arquitectura de la familia Qwen 3.5 en la base, aunque no se explicita.
 
-El ajuste se realizó sobre el dataset `mertkayacs/jevalt-data` (también referenciado como `eschatialabs/jevalt-data`), con datos de decisiones en alemán. La model card indica que el conjunto de test procede del mismo pipeline de datos que el entrenamiento, lo que es un caveat metodológico importante. El modelo soporta un modo de razonamiento opcional (`reasoning: "off"` en el ejemplo de la API) y una opción de abstención (`abstain: true`) que añade una opción `unknown`. La innovación destacada es la integración de predicción conforme y calibración de probabilidades: el servidor JevAlt carga una calibración específica para leer las probabilidades de decisión del modelo en formato GGUF vía llama.cpp.
+El entrenamiento se realizó sobre el dataset `mertkayacs/jevalt-data` (también referenciado como `eschatialabs/jevalt-data`). El modelo preserva un "formato de token de decisión" específico y una calibración asociada que el backend de JevAlt para Transformers mantiene. Entre las innovaciones destacables están el uso de conformal prediction para probabilidades calibradas, el soporte de abstención explícita (`abstain: true` con opción `unknown`) y la capacidad de responder a preguntas de tipo choice, yes/no y puntuaciones ordenadas. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Clasificación de texto con probabilidades calibradas (no solo etiqueta argmax).
-- Enrutado y triaje: asignación de tickets, correos o incidencias a equipos o categorías etiquetadas.
-- Preguntas de opción múltiple (`choice`) con criterios definidos por el usuario.
-- Preguntas sí/no (`yes/no`) y puntuaciones ordenadas (`ordered scores`).
-- Opción de abstención (`unknown`) mediante `abstain: true`, útil para derivar casos ambiguos a revisión humana.
-- Modo de razonamiento opcional (`reasoning: "off"` o activado).
-- Predicción conforme y calibración de probabilidades (Brier score de 0,119 en el conjunto de evaluación alemán).
-- Soporte multilingüe limitado a alemán e inglés.
-- Integración con el servidor JevAlt (`/v1/systemone`) y con `localdive` como modelo de decisión paso a paso.
-- No se documentan capacidades de visión, audio, generación de código ni tool calling en la información disponible.
+- Clasificación de texto y enrutamiento (routing) con probabilidades calibradas.
+- Toma de decisiones de elección múltiple: recibe estado, pregunta y opciones etiquetadas con criterios, y devuelve la opción elegida con score.
+- Preguntas sí/no y puntuaciones ordenadas (ordered scores).
+- Abstención explícita mediante opción `unknown` y flag `abstain`.
+- Modo de razonamiento configurable (`reasoning: "off"` en los ejemplos; el modelo soporta activarlo).
+- Conformal prediction para cuantificar incertidumbre.
+- Soporte multilingüe limitado a alemán e inglés (los ejemplos de uso están en alemán).
+- Integración con el servidor JevAlt (API `/v1/systemone`) y con llama.cpp para lectura de probabilidades de decisión.
+- Compatible con endpoints y con el ecosistema localdive como modelo de decisión por paso.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el texto del ticket, una pregunta de asignación y un conjunto de equipos con criterios (facturación, soporte técnico, ventas, cuenta) y devuelve la probabilidad de cada equipo. El ejemplo de la model card muestra una asignación a "Abrechnung" con 0,9176 de confianza, lo que permite umbralizar y derivar a revisión humana los casos por debajo de un umbral.
-- Enrutado de correo entrante: clasificación de mensajes en categorías operativas con probabilidades calibradas, integrable en un MTA o en un sistema de ticketing para asignar colas automáticamente.
-- Control de calidad y auditoría de decisiones: el Brier score de 0,119 y la calibración permiten usar las probabilidades como señal de confianza en sistemas donde la decisión final la toma un humano.
-- Agentes locales paso a paso (`localdive`): el modelo actúa como decisor que elige la siguiente acción etiquetada de una lista corta en cada paso, sustituyendo a un LLM generativo en bucles de agente locales.
-- Filtrado previo en pipelines de datos: clasificación de documentos o registros en alemán antes de pasarlos a un modelo mayor, reduciendo coste y latencia.
-- Detección de casos ambiguos: con `abstain: true`, el modelo marca como `unknown` las entradas que no encajan en ninguna categoría, lo que sirve para construir colas de revisión manual.
-- Despliegue en dispositivo (on-device): con Q4_K_M (2,71 GB de archivo, 3,03 GB de RAM pico a 4k de contexto), cabe en portátiles y equipos sin GPU dedicada para clasificación local con requisitos de privacidad.
+- Triaje de tickets de soporte: el modelo recibe el texto del ticket y un conjunto de equipos etiquetados (facturación, soporte técnico, ventas, cuenta) y devuelve el equipo asignado con probabilidades. El ejemplo de la model card muestra un ticket de facturación clasificado como "Abrechnung" con score 0,9176, lo que permite automatizar el enrutamiento con umbral de confianza.
+- Enrutamiento en agentes locales (localdive): en cada paso del agente, el modelo elige la siguiente acción de una lista corta de acciones etiquetadas en una sola pasada, sustituyendo a un LLM generalista en la capa de decisión.
+- Clasificación con abstención en producción: gracias a `abstain: true` y a las probabilidades calibradas, el modelo puede derivar a revisión humana los casos con baja confianza, reduciendo errores en pipelines automatizados.
+- Moderación y categorización de contenido en alemán: clasificación de textos en categorías predefinidas con scores utilizables como umbrales de decisión.
+- Preguntas sí/no en flujos de validación: verificación de condiciones (por ejemplo, si un texto cumple un criterio) con probabilidad asociada, integrable en formularios o sistemas de compliance.
+- Despliegue on-device en entornos con recursos limitados: con Q4_K_M (2,71 GB) y 3,03 GB de RAM pico a 4k de contexto, puede ejecutarse en portátiles y dispositivos locales sin GPU dedicada, usando Ollama o llama.cpp.
+- Evaluación de incertidumbre en sistemas de decisión: el uso de conformal prediction permite construir intervalos de confianza sobre las decisiones, útil en aplicaciones donde se requiere garantía estadística.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Wähler-4B | Kev-4B (referencia de la model card) |
+| Metrica | Wähler-4B | Kev-4B |
 |---|---|---|
-| Precisión en decisiones alemanas held-out | 92,0 % | 81,1 % |
+| Exactitud en alemán (held-out) | 92,0 % | 81,1 % |
 | Brier score | 0,119 | 0,298 |
 | Planted instruction flips | 17,5 % | 36,0 % |
 | Live test (4 oct 2026) | 122/130 | no disponible |
 
-Los resultados provienen de la model card. El conjunto de test se genera con el mismo pipeline de datos que el entrenamiento, por lo que la precisión held-out debe interpretarse con cautela. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota: el conjunto de prueba proviene del mismo pipeline de datos que el entrenamiento, según indica la model card. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: 3,03 GB de RAM pico con Q4_K_M y contexto de 4k; el archivo Q4_K_M ocupa 2,71 GB. Los pesos full-precision en safetensors ocupan 9,4 GB de repositorio.
-- GPU recomendadas: no se especifican en la model card. Por tamaño, el modelo en Q4_K_M cabe en GPU de consumo con 4 GB o más de VRAM; en full precision requiere del orden de 8-10 GB de VRAM.
-- Cabe en GPU de consumo: sí, en cuantización Q4_K_M (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en CPU con 4 GB de RAM libre.
-- Opciones de despliegue: llama.cpp vía servidor JevAlt (`jevalt serve --model mertkayacs/Wahler-4B-GGUF --file Wahler-4B-Q4_K_M.gguf`), Ollama (`ollama run mertkayacs/wahler-4b`), LM Studio, Docker Hub y backend Transformers (`jevalt serve --backend hf --model mertkayacs/Wahler-4B`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM para inferencia: Q4_K_M ocupa 2,71 GB en disco y requiere 3,03 GB de RAM pico con contexto de 4k. Los pesos full-precision en safetensors ocupan 9,4 GB en el repo.
+- GPU recomendadas: no disponible (no se especifican GPU concretas en la información proporcionada).
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~4 GB de VRAM para Q4_K_M; también funciona en CPU.
+- Opciones de despliegue: llama.cpp (vía servidor JevAlt), Ollama (`ollama run mertkayacs/wahler-4b`), LM Studio, Docker Hub, ModelScope, Kaggle, y backend Transformers con `jevalt[hf]`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (held-out alemán) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wähler-4B | 4B | no disponible (pruebas a 4k) | Decisión/clasificación calibrada en alemán | Apache-2.0 | Hugging Face, Ollama, LM Studio, Docker Hub, ModelScope, Kaggle |
-| Deem-4B | 4B (según la model card) | no disponible | Decisión/clasificación calibrada en inglés | Apache-2.0 (proyecto JevAlt) | Hugging Face, Ollama |
-| Karar-4B | 4B (según la model card) | no disponible | Decisión/clasificación calibrada en turco | Apache-2.0 (proyecto JevAlt) | Hugging Face, Ollama |
-| Kev-4B | no disponible | no disponible | Referencia comparativa en la model card (81,1 % de precisión, Brier 0,298) | no disponible | no disponible |
+| Wähler-4B | 4B | no disponible | 92,0 % exactitud; Brier 0,119 | Apache 2.0 | HF, Ollama, LM Studio, Docker, ModelScope, Kaggle |
+| Kev-4B | no disponible | no disponible | 81,1 % exactitud; Brier 0,298 | no disponible | mencionado como comparador en la model card |
+| Deem-4B | 4B (familia JevAlt) | no disponible | no disponible | Apache 2.0 (familia) | HF (familia JevAlt) |
+| Karar-4B | 4B (familia JevAlt) | no disponible | no disponible | Apache 2.0 (familia) | HF (familia JevAlt) |
 
-No se dispone de comparativas con modelos generalistas de 4B (Qwen, Llama, Gemma) en la información proporcionada, ya que Wähler-4B no es un modelo generativo sino de clasificación con probabilidades.
+Deem-4B (inglés) y Karar-4B (turco) son las variantes de la misma familia para otros idiomas; no se detallan sus métricas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El conjunto de test procede del mismo pipeline de datos que el entrenamiento, por lo que la precisión held-out del 92,0 % puede sobreestimar el rendimiento en dominios reales.
-- El 17,5 % de "planted instruction flips" indica que el modelo es vulnerable a instrucciones inyectadas en el texto de entrada; no debe usarse en escenarios donde el texto del usuario pueda contener instrucciones adversariales sin validación adicional.
-- Soporte lingüístico limitado a alemán e inglés; no se garantiza rendimiento en otros idiomas.
-- No es un modelo generativo: no produce texto libre, código ni respuestas abiertas; su salida es una distribución sobre opciones predefinidas.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base (`internlm/Intern-Decision-4B`) tiene sus propias condiciones que deben verificarse antes de producción.
-- El recuento de parámetros de 4B no está verificado según la propia ficha de Hugging Face; no debe inferirse VRAM a partir de él sin comprobar los pesos reales.
-- El modo de razonamiento y la abstención dependen del servidor JevAlt para la calibración; usar el modelo fuera de ese servidor puede degradar la calidad de las probabilidades.
-- La model card incluye un aviso de que el widget muestra una respuesta grabada del modelo full-precision, no una inferencia en vivo.
+- El conjunto de evaluación proviene del mismo pipeline de datos que el entrenamiento, lo que puede inflar las métricas reportadas respecto a datos reales de producción.
+- El modelo está orientado a alemán e inglés; su uso en otros idiomas no está soportado ni evaluado.
+- No es un modelo conversacional generalista: está diseñado para clasificación y decisión estructurada, no para generación abierta de texto.
+- El recuento de parámetros (4B) no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Riesgo de alucinación en la selección de opciones cuando las opciones o criterios son ambiguos; el mecanismo de abstención mitiga pero no elimina este riesgo.
+- La calibración de probabilidades depende de usar el backend JevAlt que preserva el formato de token de decisión y la calibración; usar el modelo con otros backends puede degradar la fiabilidad de los scores.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base (`internlm/Intern-Decision-4B`) por si impone restricciones adicionales.
+- No se han publicado datos sobre sesgos conocidos, latencia ni throughput.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eschatialabs/Wahler-4B
-- Builds GGUF: https://huggingface.co/eschatialabs/Wahler-4B-GGUF
-- Página del proyecto Wähler-4B: https://jevalt.mertkayacs.com/models/wahler-4b/
-- Repositorio JevAlt: https://github.com/mertkayacs/jevalt
+- Hugging Face (pesos full-precision): https://huggingface.co/eschatialabs/Wahler-4B
+- GGUF builds: https://huggingface.co/eschatialabs/Wahler-4B-GGUF
+- Página del proyecto: https://jevalt.mertkayacs.com/models/wahler-4b/
+- Repositorio GitHub JevAlt: https://github.com/mertkayacs/jevalt
 - Dataset de entrenamiento: https://huggingface.co/datasets/eschatialabs/jevalt-data
 - Resultados de benchmark: https://huggingface.co/datasets/eschatialabs/jevalt-bench
 - Evaluador JevOss: https://github.com/mertkayacs/jevoss
 - Página de benchmarks: https://eschatialabs.com/benchmarks/jevalt-bench/
-- localdive: https://github.com/EschatiaLabs/localdive
-- Sitio de localdive: https://localdive.mertkayacs.com
-- Demo Emberwick: https://emberwick.mertkayacs.com
 - Ollama: https://ollama.com/mertkayacs/wahler-4b
 - LM Studio: https://lmstudio.ai/mertkayaai/wahler-4b
 - Docker Hub: https://hub.docker.com/r/mertkayacs/wahler-4b
 - ModelScope: https://www.modelscope.ai/models/mertkayaai/Wahler-4B
 - Kaggle: https://www.kaggle.com/models/mertilovski/jevalt
+- localdive (proyecto integrado): https://github.com/EschatiaLabs/localdive
+- Sitio de localdive: https://localdive.info
+- Demo Emberwick: https://emberwick.mertkayacs.com
 - Guía de ejecución local: https://github.com/mertkayacs/jevalt/blob/main/docs/local.md

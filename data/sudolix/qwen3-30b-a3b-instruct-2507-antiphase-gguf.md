@@ -2,101 +2,111 @@
 
 ## Resumen
 
-Qwen3-30B-A3B-Instruct-2507-Antiphase-GGUF es una cuantización del modelo Qwen3-30B-A3B-Instruct-2507 de Alibaba Qwen, publicada por el usuario sudolix. Se trata de una arquitectura Mixture-of-Experts (MoE) con 30.532.122.624 parámetros totales, de los cuales solo unos 3B se activan por token, lo que permite ejecutar un modelo de 30B en hardware de gama media. El archivo GGUF resultante ocupa 10,25 GB frente a los 32,5 GB del modelo original en precisión completa.
+Qwen3-30B-A3B-Instruct-2507-Antiphase-GGUF es una cuantizacion GGUF del modelo Qwen/Qwen3-30B-A3B-Instruct-2507, publicada por Sudolix mediante su metodo de compresion propietario llamado Antiphase. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 30.532.122.624 parametros totales, de los que solo unos 3B se activan por token, lo que permite inferencia rapida incluso cuando parte de los pesos reside en memoria del sistema.
 
-La relevancia de esta ficha radica en la técnica de compresión aplicada: Antiphase, un método desarrollado por Sudolix que, según las mediciones del autor, reduce la deriva (KL divergence) respecto al modelo original a 0,099, frente a 0,161 de la cuantización UD-IQ2_XXS de Unsloth o 0,214 de IQ2_M estándar de llama.cpp. El modelo conserva la plantilla de chat, el comportamiento y la licencia Apache 2.0 del original, y es compatible con el ecosistema llama.cpp (LM Studio, Ollama, llama-server).
+La relevancia de esta ficha concreta reside en el tamano: el archivo GGUF ocupa 10,25 GB frente a los 32,5 GB del original en Q8_0, lo que permite ejecutar un modelo de 30B en tarjetas graficas de 8 GB de VRAM delegando los expertos no residentes en RAM del sistema. El autor reporta que el archivo mantiene una divergencia KL de 0,079 frente al original en WikiText-2, inferior a la de cuantizaciones comparables de Unsloth (0,114) o ByteShape (0,246).
+
+La licencia es Apache 2.0, heredada del modelo original, y el repo se distribuye como un unico archivo GGUF compatible con llama.cpp, LM Studio y Ollama. No es un fine-tune: conserva el comportamiento, la plantilla de chat y la licencia del Qwen3-30B-A3B-Instruct-2507 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer (según modelo base Qwen3) |
-| Parametros totales | 30.532.122.624 (~30,5B) |
-| Parametros activos | ~3B por token (según model card) |
-| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de llama-server usa `-c 8192`) |
-| Tipos de cuantizacion | GGUF cuantizado con método Antiphase (10,25 GB, ~2,69 bpw equivalentes según comparativa del autor) |
-| Idiomas soportados | Inglés (`en`, según metadatos del Hub) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun el modelo base Qwen3-30B-A3B-Instruct-2507 |
+| Parametros totales | 30.532.122.624 (30,5B) |
+| Parametros activos | Aproximadamente 3B por token (segun el autor y la nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de llama-server usa `-c 8192`) |
+| Tipos de cuantizacion | GGUF comprimido con Antiphase, archivo unico de 10,25 GB; no se detallan otros niveles en la model card |
+| Idiomas soportados | Ingles (`en`) segun los metadatos del Hub |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un único archivo de 10,25 GB) |
+| Formato de pesos | GGUF (un unico archivo de 10,25 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-30B-A3B-Instruct-2507, un transformer con arquitectura Mixture-of-Experts de 30,5B parámetros totales y aproximadamente 3B activos por token. Esta dispersión permite que, aunque el modelo completo no quepa en una GPU de 8 GB, la inferencia sea rápida manteniendo los expertos en memoria del sistema mediante la opción `--cpu-moe` de llama.cpp. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo hereda la arquitectura del Qwen3-30B-A3B-Instruct-2507: un transformer de tipo Mixture-of-Experts con 30,5B parametros totales y aproximadamente 3B activos por token. Esta relacion de activacion explica el rendimiento observado: el autor reporta 45-48 tokens/s en una RTX 5060 Ti de 8 GB con un Ryzen 7 7800X3D y 32 GB de RAM, y unos 26 tokens/s en builds antiguos de llama.cpp que fuerzan todos los expertos a memoria del sistema con `-ngl 99 --cpu-moe`.
 
-La innovación técnica de esta publicación es la compresión Antiphase, que reduce el modelo de 32,5 GB a 10,25 GB. Según las mediciones del autor en una RTX 5060 Ti (16 de diciembre de 2026), el archivo mantiene una deriva de 0,099 (KL divergence) frente al original, con un 90,2% de coincidencia en la siguiente palabra y un 95,0% en GSM8K (primeras 200 preguntas). No es un fine-tune: conserva el comportamiento, la plantilla de chat y la licencia del modelo original.
+El entrenamiento del modelo base no se detalla en la informacion disponible; esta ficha se centra en la cuantizacion. Antiphase es un metodo de compresion desarrollado por Sudolix que reduce el archivo de 32,5 GB (Q8_0) a 10,25 GB sin cambiar la plantilla de chat ni el comportamiento del modelo. El autor afirma haber verificado que ninguna de las preguntas de evaluacion (GSM8K, ARC, MMLU, WikiText-2) ni los chats del examen aparecen en el texto de practica usado durante la compresion.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat compatible con el modelo base.
-- Razonamiento y matemáticas: 95,0% en GSM8K (200 preguntas) según el autor.
-- Conocimiento general: 81,5% en MMLU y 93,9% en ARC (opción múltiple) según el autor.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada (heredado del modelo base, pero no confirmado en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según los metadatos (`language: en`).
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles, con plantilla de chat heredada del modelo original.
+- Razonamiento y matematicas: el autor reporta 93,6% en GSM8K completo (1.319 preguntas), practicamente a la par que la cuantizacion de Unsloth (93,9%).
+- Conocimiento general: 81,5% en MMLU y 93,9% en ARC en el examen del autor, frente a 83,7% y 95,0% del original.
+- Ejecucion en hardware de gama media: disenado para correr en GPUs de 8 GB con parte de los expertos en RAM del sistema.
+- Compatibilidad con llama.cpp, LM Studio y Ollama mediante un unico archivo GGUF.
+- Soporte de tool calling / function calling y modo agente: no disponible en la informacion proporcionada para esta cuantizacion concreta; depende del modelo base.
+- Capacidades multilingues: limitadas al ingles segun los metadatos del Hub.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de 8 GB: el modelo puede ejecutarse en una RTX 5060 Ti con 8 GB de VRAM y 32 GB de RAM del sistema usando `--cpu-moe`, respondiendo a unos 21 tokens por segundo. Adecuado para prototipos de chatbots privados sin depender de la nube.
-- Razonamiento matemático y resolución de problemas: con un 95,0% en GSM8K (200 preguntas), es apto para asistentes de resolución de problemas aritméticos y explicación paso a paso en entornos educativos o de validación interna.
-- Generación de texto en pipelines de CI/CD: al ser un GGUF estándar compatible con llama.cpp, puede integrarse en scripts de generación de documentación, resúmenes de commits o mensajes de release sin requerir GPUs de datacenter.
-- Evaluación comparativa de cuantizaciones: útil para investigadores que quieran medir el impacto de distintas técnicas de compresión (Antiphase, Unsloth UD-IQ2_XXS, IQ2_M) sobre el mismo modelo base en tareas de matemáticas y opción múltiple.
-- Despliegue en estaciones de trabajo con RAM abundante: con 32 GB de memoria del sistema, el modelo completo cabe en RAM y puede servirse vía `llama-server` para uso personal o de equipo pequeño.
-- Chat multi-turno en inglés: la plantilla de chat del modelo base y la naturaleza conversacional del pipeline (`text-generation`, tag `conversational`) lo hacen adecuado para asistentes en inglés con contexto moderado (el ejemplo usa 8192 tokens).
+- Asistente conversacional local en equipos de gama media: con un archivo de 10,25 GB y llama-server, un usuario con una GPU de 8 GB puede desplegar un modelo de 30B en local para chat multi-turno en ingles, con la ventaja de que solo ~3B parametros se activan por token.
+- Prototipado de agentes en estaciones de trabajo sin GPU de datacenter: la combinacion de MoE disperso y cuantizacion Antiphase permite ejecutar el modelo en un portatil o torre con 32 GB de RAM y una GPU consumer, manteniendo velocidades de 45-48 tokens/s.
+- Evaluacion de cuantizaciones en pipelines de investigacion: el repo incluye metodologia reproducible con `llama-perplexity --kl-divergence` frente al Q8_0 original, util para comparar tecnicas de compresion en WikiText-2 y GSM8K.
+- Generacion de codigo y matematicas en entornos con restricciones de VRAM: el rendimiento en GSM8K (93,6%) lo hace adecuado para tareas de razonamiento aritmetico en local, aunque sin garantias de tool calling documentadas en esta cuantizacion.
+- Despliegue via Ollama o LM Studio para usuarios finales: el autor documenta `ollama run hf.co/sudolix/...` y la busqueda directa en LM Studio, lo que simplifica la distribucion a equipos no tecnicos.
+- Servidor HTTP local con llama-server: el ejemplo `llama-server -hf sudolix/... -c 8192` expone una API en `http://127.0.0.1:8080`, adecuada para integrar el modelo en aplicaciones internas con contexto de 8K.
+- Comparativa de metodos de cuantizacion: util como referencia para equipos que evaluan Antiphase frente a Unsloth UD-IQ2_XXS, ByteShape IQ3_S o las cuantizaciones estandar de llama.cpp en tareas de chat y conocimiento general.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (Sudolix, 16 de diciembre de 2026, RTX 5060 Ti) comparando archivos de ~10,2-10,3 GB:
+Datos reportados por el autor (Sudolix) el 17 de diciembre de 2026, medidos con las herramientas de llama.cpp en una RTX 5060 Ti:
 
-| Archivo | Tamano | Drift (KL, menor es mejor) | Misma siguiente palabra | GSM8K (200) |
+| Archivo | Tamano | KL divergencia WikiText-2 (menor es mejor) | Perplejidad WikiText-2 | GSM8K (1.319) |
 |---|---|---|---|---|
-| Antiphase (este archivo) | 10,25 GB | 0,099 | 90,2% | 95,0% |
-| Unsloth UD-IQ2_XXS | 10,34 GB | 0,161 | 87,9% | 93,0% |
-| llama.cpp IQ2_M | 10,17 GB | 0,214 | 86,0% | 93,5% |
-| ByteShape IQ3_S (2,69 bpw) | 10,26 GB | 0,246 | 84,5% | 93,0% |
-| llama.cpp automatic | 10,25 GB | 0,308 | 82,7% | 91,0% |
+| Original (Q8_0) | 32,5 GB | 0 | 7,49 | no ejecutado |
+| Antiphase (este archivo) | 10,25 GB | 0,079 | 7,92 | 93,6% |
+| Unsloth UD-IQ2_XXS | 10,34 GB | 0,114 | 8,04 | 93,9% |
 
-Resultados en opción múltiple (según el autor):
+Examen de chat propio del autor (62 chats no vistos durante la compresion, 16 de diciembre de 2026):
 
-| Prueba | Antiphase | Original |
-|---|---|---|
-| ARC | 93,9% | 95,0% |
-| MMLU | 81,5% | 83,7% |
+| Archivo | Tamano | KL divergencia en chats (menor es mejor) | Misma siguiente palabra |
+|---|---|---|---|
+| Antiphase (este archivo) | 10,25 GB | 0,099 | 90,2% |
+| Unsloth UD-IQ2_XXS | 10,34 GB | 0,161 | 87,9% |
+| llama.cpp IQ2_M estandar | 10,17 GB | 0,214 | 86,0% |
+| ByteShape IQ3_S 2,69 bpw | 10,26 GB | 0,246 | 84,5% |
+| llama.cpp automatic | 10,25 GB | 0,308 | 82,7% |
 
-El propio autor advierte que una ventaja de 1,5 a 4 puntos en 200 preguntas de GSM8K es demasiado pequeña para declararla una victoria. No se han publicado resultados de benchmarks adicionales en la información disponible.
+Resultados en opcion multiple: 93,9% en ARC y 81,5% en MMLU para esta cuantizacion, frente a 95,0% y 83,7% del original. El autor indica que en el conjunto completo de GSM8K la diferencia de 0,3 puntos con Unsloth esta dentro del ruido.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~8 GB para el archivo GGUF de 10,25 GB con expertos en memoria del sistema (`--cpu-moe`); el archivo completo en VRAM requeriría ~10-11 GB.
-- GPU recomendadas: RTX 5060 Ti de 8 GB (probada por el autor, ~21 tokens/s con 32 GB de RAM del sistema); GPUs con 12 GB o más pueden cargar el archivo completo en VRAM.
-- Cabe en GPU de consumo: sí, en RTX 5060 Ti 8 GB y superiores con la configuración `--cpu-moe`; en GPUs de 12 GB o más, carga completa.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama (`ollama run hf.co/sudolix/Qwen3-30B-A3B-Instruct-2507-Antiphase-GGUF`), y cualquier aplicación basada en llama.cpp.
-- Latencia y throughput estimados: ~21 tokens/s en RTX 5060 Ti 8 GB + 32 GB RAM del sistema (dato del autor).
+- VRAM estimada: el autor demuestra ejecucion en una GPU de 8 GB (RTX 5060 Ti) con `llama-server -c 8192`, dejando que llama.cpp coloque en GPU lo que quepa y el resto de expertos en RAM del sistema.
+- GPU recomendadas: RTX 5060 Ti 8 GB (configuracion medida por el autor); cualquier GPU consumer con 8 GB o mas deberia funcionar con colocacion automatica. No se reportan mediciones en A100, H100 ni RTX 4090.
+- RAM del sistema: 32 GB recomendados segun la configuracion del autor; con builds antiguos de llama.cpp y `-ngl 99 --cpu-moe`, todos los expertos van a memoria del sistema.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB con colocacion automatica de llama.cpp.
+- Opciones de despliegue: llama.cpp (build del 16 de diciembre de 2026 probado por el autor), LM Studio (busqueda en el catalogo), Ollama (`ollama run hf.co/sudolix/Qwen3-30B-A3B-Instruct-2507-Antiphase-GGUF`). vLLM y TGI no se mencionan en la informacion disponible.
+- Rendimiento: 45-48 tokens/s en RTX 5060 Ti 8 GB + Ryzen 7 7800X3D + 32 GB RAM con colocacion automatica; ~26 tokens/s con `-ngl 99 --cpu-moe` en builds antiguos de llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (GSM8K 200) | Licencia | Disponibilidad |
+| Modelo / archivo | Parametros | Contexto | Licencia | Tamano | Rendimiento relativo |
 |---|---|---|---|---|---|
-| Antiphase (este archivo) | 30,5B totales / ~3B activos | No disponible | 95,0% | Apache 2.0 | GGUF 10,25 GB |
-| Unsloth UD-IQ2_XXS | 30,5B totales / ~3B activos | No disponible | 93,0% | Apache 2.0 | GGUF 10,34 GB |
-| llama.cpp IQ2_M | 30,5B totales / ~3B activos | No disponible | 93,5% | Apache 2.0 | GGUF 10,17 GB |
-| ByteShape IQ3_S (2,69 bpw) | 30,5B totales / ~3B activos | No disponible | 93,0% | Apache 2.0 | GGUF 10,26 GB |
+| Antiphase (este archivo) | 30,5B totales, ~3B activos | no disponible | Apache 2.0 | 10,25 GB | KL 0,079 (WikiText-2), GSM8K 93,6% |
+| Unsloth UD-IQ2_XXS | 30,5B totales, ~3B activos | no disponible | Apache 2.0 | 10,34 GB | KL 0,114, GSM8K 93,9% |
+| llama.cpp IQ2_M estandar | 30,5B totales, ~3B activos | no disponible | Apache 2.0 | 10,17 GB | KL 0,214 en chats |
+| ByteShape IQ3_S 2,69 bpw | 30,5B totales, ~3B activos | no disponible | Apache 2.0 | 10,26 GB | KL 0,246 en chats |
+| Qwen3-30B-A3B-Instruct-2507 original (Q8_0) | 30,5B totales, ~3B activos | no disponible | Apache 2.0 | 32,5 GB | Referencia (KL 0) |
 
-Todas las alternativas son cuantizaciones del mismo modelo base Qwen3-30B-A3B-Instruct-2507; la diferencia principal es la técnica de compresión y la deriva resultante respecto al original.
+Todas las alternativas comparadas son cuantizaciones del mismo modelo base Qwen3-30B-A3B-Instruct-2507, por lo que comparten arquitectura, licencia y capacidades; la diferencia esta en el metodo de compresion y en la fidelidad relativa al original.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; heredados del modelo base Qwen3.
-- Riesgo de alucinación: no cuantificado en la model card; el drift de 0,099 indica desviación respecto al original, no ausencia de alucinaciones.
-- Limitaciones de idioma: los metadatos del Hub indican solo inglés (`en`); no se confirma soporte multilingüe.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial; el autor indica que la única modificación es la compresión de pesos.
-- Caveats para producción: la cuantización a ~2,69 bpw puede degradar tareas sensibles a precisión numérica; las mediciones del autor son en una sola GPU (RTX 5060 Ti) y con 200 preguntas de GSM8K, muestra pequeña. No hay datos de contexto máximo, tool calling ni rendimiento en agentes.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de las cifras del autor.
+- La cuantizacion introduce perdida de fidelidad: KL 0,079 en WikiText-2 y 0,099 en chats frente al original, con 90,2% de coincidencia en la siguiente palabra.
+- El modelo base esta orientado a ingles segun los metadatos del Hub; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- No se documentan capacidades de tool calling, function calling ni modo agente especificas de esta cuantizacion; conviene verificar el comportamiento en el modelo base antes de usarlo en produccion.
+- El metodo Antiphase es propietario de Sudolix y los benchmarks son auto-reportados por el autor; no se han publicado evaluaciones independientes en la informacion disponible.
+- La longitud de contexto del modelo base no se detalla en la ficha; el ejemplo de llama-server usa `-c 8192`, pero no se confirma cual es el maximo soportado.
+- Requiere builds recientes de llama.cpp (16 de diciembre de 2026) para la colocacion automatica; en builds antiguos hay que usar `-ngl 99 --cpu-moe` con penalizacion de velocidad (~26 tokens/s frente a 45-48).
+- Riesgo de alucinacion inherente a modelos de 30B en tareas de conocimiento general: MMLU 81,5% frente a 83,7% del original.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3-30B-A3B-Instruct-2507 y sus terminos asociados antes de desplegar en produccion.
+- El repositorio tiene muy poca traccion (662 descargas, 1 like) y fue creado en diciembre de 2026; no hay historial de mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sudolix/Qwen3-30B-A3B-Instruct-2507-Antiphase-GGUF
+- Repositorio Hugging Face: https://huggingface.co/sudolix/Qwen3-30B-A3B-Instruct-2507-Antiphase-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507/blob/main/LICENSE
 - Discord de Sudolix: https://discord.gg/sudolix
-- Contacto de Sudolix: contact@sudolix.com
+- Contacto comercial de Sudolix: contact@sudolix.com

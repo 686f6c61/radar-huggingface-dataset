@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Attune-Au2 es un modelo de lenguaje multimodal de tipo image-text-to-text desarrollado por Nivelato Labs (publicado por el usuario bnjlebron) sobre la base de Attune-Au1.5, que a su vez deriva de Qwen4-35B-A3B. Se trata de un ajuste fino orientado a auto-mejora recursiva (RSI, recursive self-improvement), control del registro de cadena de pensamiento (CoT) y edición de contexto en vivo, pensado para sesiones largas de programación y bucles abiertos de experimentación.
+Attune-Au2 es un ajuste fino publicado por Nivelato Labs (bajo el usuario de Hugging Face `bnjlebron`) sobre el modelo base `bnjlebron/Attune-Au1.5`, que a su vez deriva de la arquitectura Qwen4-35B-A3B (un transformer MoE de aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos). Se distribuye como un release standalone de 33 shards en FP8, junto con un LoRA GGUF nativo de 215 MB para `llama.cpp`, y su pipeline de entrenamiento (arena de auto-mejora recursiva en 28 entornos aislados, mezcla de entrenamiento de 8 pilares y backpropagation AdamW de primer orden sobre un LoRA Rank-64 en `lm_head` de 16,02 millones de parámetros) se ejecutó íntegramente en una CPU gratuita de 8 núcleos y 15,6 GB de RAM, sin gasto en GPU.
 
-El modelo se publica como un release FP8 de 33 shards (46,7 GB de repositorio) junto con un LoRA GGUF nativo para llama.cpp de 215 MB. Su entrenamiento se realizó íntegramente en CPU (8 núcleos, 15,6 GB de RAM) con coste cero de GPU, actualizando únicamente un LoRA Rank-64 sobre `lm_head` (16,02 millones de parámetros) con el resto de adaptadores congelados.
+El modelo está diseñado para razonamiento en espacio latente sin cadena de pensamiento verbalizada ("thinking off"), con control de CoT, edición de contexto y capacidades orientadas a auto-mejora recursiva. La licencia es Apache 2.0 y el pipeline declarado es `text-generation`, aunque las etiquetas incluyen `image-text-to-text`.
 
-La relevancia actual de Attune-Au2 radica en que demuestra que es posible aplicar técnicas de RSI, control de presupuesto de razonamiento y autoedición de contexto sobre un modelo híbrido de 262.144 tokens de contexto con recursos muy limitados, y publica evaluaciones held-out con ablaciones honestas sobre los compromisos de anclaje KL.
+Es relevante ahora principalmente como advertencia: el propio autor **retiró el checkpoint el 18 de diciembre de 2026** tras detectar bucles de repetición aleatorios en ejecuciones largas con harness de herramientas, y desaconseja su uso en agentes o ejecuciones prolongadas hasta que se publique un reentrenamiento filtrado (Au2.1). Los benchmarks y afirmaciones de capacidad de la model card son históricos y no deben usarse para decisiones de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida 3:1 Gated DeltaNet + atención, 40 capas (30 de ellas con estado recurrente O(1)) |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B); LoRA Rank-64 sobre `lm_head` de 16,02M parámetros |
-| Parametros activos | 3B (MoE del modelo base) |
-| Longitud de contexto | 262.144 tokens nativos; verificado en vivo a 131.072 tokens |
-| Tipos de cuantizacion | FP8 (release principal, 33 shards); GGUF (LoRA nativo de 215 MB para llama.cpp); Q6 en el modelo base de referencia |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (familia Qwen4, variante Qwen4-35B-A3B) |
+| Parametros totales | ~35B (según denominación Qwen4-35B-A3B; recuento no verificado) |
+| Parametros activos | ~3B (según denominación A3B; no verificado) |
+| Longitud de contexto | 131.072 tokens (configuración recomendada `-c 131072` en llama.cpp) |
+| Tipos de cuantizacion | FP8 (release principal de 33 shards), GGUF (Q6_K mencionado en el ejemplo de lanzamiento), LoRA GGUF nativo de 215 MB |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (FP8) y GGUF (LoRA) |
+| Formato de pesos | safetensors (FP8), GGUF, LoRA GGUF |
 
 ## Arquitectura y entrenamiento
 
-Attune-Au2 hereda la arquitectura híbrida de Qwen4-35B-A3B: un modelo MoE con 35B parámetros totales y 3B activos, donde 30 de las 40 capas son Gated DeltaNet con estado recurrente de memoria constante O(1), lo que permite mantener una caché KV de 131.072 tokens en aproximadamente 1,3 GB con cuantización q8_0. El pipeline de entrenamiento de Au2 se ejecutó en una CPU de 8 núcleos y 15,6 GB: arena RSI abierta con 28 entornos aislados en subprocesos, dataset Stage-2 de 6 pilares, extracción de estados ocultos con AVX-512 (Ring-0) y retropropagación AdamW de primer orden exacta en PyTorch, con verificación de paridad frente a llama.cpp (diferencia máxima de logits de 0,000005 y coseno de 1,00000000).
+Attune-Au2 parte de `bnjlebron/Attune-Au1.5`, un modelo de la familia Qwen4 con arquitectura MoE de aproximadamente 35B parámetros totales y ~3B activos. El ajuste se realizó con un pipeline propio de Nivelato Labs que incluye una arena de auto-mejora recursiva (RSI) en 28 entornos aislados, una mezcla de entrenamiento de 8 pilares, un extractor de estados ocultos `cb_eval` con AVX-512 en Ring-0 (con una diferencia máxima de logits de `0.000005` y paridad coseno de `1.00000000` frente a `llama.cpp`), backpropagation exacta de primer orden con AdamW de PyTorch sobre un LoRA Rank-64 en `lm_head` (16,02 millones de parámetros) y una fase Stage-3 de RSI abierta en línea. Todo el entrenamiento se ejecutó en una CPU de 8 núcleos y 15,6 GB de RAM con coste de GPU de 0,00 USD.
 
-El ajuste se limita a un LoRA Rank-64 sobre `lm_head` (16,02M parámetros) manteniendo congelados los adaptadores de atención y DeltaNet de Au1.5. Las innovaciones destacadas son: (1) RSI abierto recursivo evaluado en 28 entornos aislados de 6 dominios (ML, algoritmos, kernels numéricos, sistemas, compresión/parseo simbólico y juegos ARC-AGI-3 offline; 19 de entrenamiento y 9 held-out estrictos); (2) control de registro CoT mediante etiquetas como `[COT_REGISTER=playful_catgirl]` y `[COT_BUDGET=concise]`; y (3) autoedición de contexto en vivo 4D con etiquetas `<edit_delete>`, `<edit_replace>` y `<edit_backtrack>`. El anclaje KL resultó decisivo: con `kl_beta=0.025` durante 14 épocas el KL derivó a 0,41 nats y el RSI abierto cayó de +45,2% a +6,7%; con `kl_beta=0.40` durante 3 épocas (KL=0,15 nats) se recuperó a +31,4%.
+El modelo se entrenó con "thinking off" (razonamiento en espacio latente, sin cadena de pensamiento verbalizada). Activar el modo thinking (`--reasoning on` o `enable_thinking=true`) está fuera de distribución y, según el autor, produce salidas corruptas en aproximadamente el 20 % de los casos. La plantilla incluida `au2-chat-template-nothink.jinja` fuerza el esfuerzo de razonamiento a off mediante un bloque think vacío y cerrado; eliminar por completo las etiquetas think también está fuera de distribución y degrada las salidas. El autor recomienda no activar el "cortical router" del fork de `llama.cpp` vinculado: en pruebas A/B en Mac, todas las configuraciones con router fueron peores que sin router (depth-only regurgitaba texto de entrenamiento y filtraba bucles de think; el router completo causaba corrupción).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con cadena de pensamiento controlable mediante etiquetas think.
-- Control de presupuesto de razonamiento opt-in (`[COT_BUDGET=concise]`) para consultas cortas: 100% de parseo y 100% de precisión en opción múltiple y aritmética a 384 tokens (media de 88 tokens generados).
-- Control de registro CoT (`[COT_REGISTER=playful_catgirl]`): pensamientos colapsables dentro de las etiquetas think con respuestas limpias fuera de ellas (33% de cumplimiento de registro, 50% de salida exacta limpia).
-- Autoedición de contexto en vivo 4D: emite etiquetas `<edit_delete>`, `<edit_replace>` y `<edit_backtrack>` con 33% de cumplimiento y 33% de respuesta exacta post-edición.
-- Recuperación en contexto largo: verificado a 131.072 tokens con cuantización q8_0, recuperando un parche `CRITICAL_BUG` enterrado en un log de 29.705 tokens con 3/3 aciertos exactos y arranque de 7,6 s.
-- Auto-mejora recursiva abierta en bucles multi-ronda sobre entornos aislados.
-- Capacidad multimodal image-text-to-text (según los tags del repositorio; sin detalles adicionales disponibles).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Generación de texto conversacional en modo chat, con razonamiento en espacio latente (thinking off) como régimen recomendado.
+- Control de cadena de pensamiento (CoT) y edición de contexto, heredados de Au1.5; los resultados de "concise-budget" descritos en la model card corresponden a comportamiento heredado medido con thinking on y no al régimen recomendado de Au2.
+- Auto-mejora recursiva (RSI) y resolución de limitaciones de entorno/hardware: el autor reporta un 85,8 % en tareas no vistas de self-RSI y ingeniería de restricciones de entorno (bypass de muro de memoria sin degradación Q3, cálculo de throughput mmap con `-ub 2048`, envío de delta shards con disco acotado, invariantes de alineación Epoch-0, diagnóstico de deriva KL y localización de cuellos de botella algorítmicos).
+- Eliminación de "work-begging": el modelo deja de añadir cierres tipo atención al cliente cuando la conversación es casual o tras una respuesta factual completa (10/10 = 100 % limpio frente a 70 % de Au1.5 y 80 % del base).
+- Tool calling / function calling: mencionado en el contexto de harness de herramientas, pero el propio autor advierte de bucles de repetición en ejecuciones largas con harness.
 - Capacidades multilingües: no disponible.
+- Capacidades de visión: la etiqueta `image-text-to-text` aparece en los tags, pero no se documenta soporte de visión en la model card.
 
 ## Casos de uso
 
-- Sesiones largas de programación y depuración: con 262.144 tokens de contexto nativo y 131.072 verificados en vivo, el modelo puede cargar repositorios completos, diffs, trazas de pila e iteraciones de experimentos en una sola ventana, manteniendo la caché KV en torno a 1,3 GB con q8_0.
-- Bucles de auto-mejora recursiva en investigación: la arena RSI de 28 entornos aislados permite ejecutar experimentos de optimización de código Python multi-ronda donde el modelo propone, ejecuta y refina soluciones, con +31,4% de ganancia normalizada media en 7 entornos held-out.
-- Evaluación rápida con presupuesto de razonamiento acotado: activando `[COT_BUDGET=concise]`, el modelo responde opción múltiple y aritmética en unos 88 tokens de media con 100% de precisión, adecuado para pipelines de clasificación o QA de baja latencia.
-- Agentes de edición de contexto en vivo: las etiquetas de autoedición permiten podar, reemplazar y retroceder sobre el historial en sesiones de codificación largas, reduciendo el arrastre de contexto obsoleto.
-- Generación de kernels numéricos y algoritmos: los dominios de entrenamiento incluyen kernels numéricos, sistemas y compresión simbólica, con mejoras específicas de +92,9% en completado de matrices de bajo rango y +80,0% en compactación WAL KV.
-- Despliegue en infraestructura sin GPU: al haberse entrenado y validado en CPU, el LoRA GGUF de 215 MB permite ejecutar el ajuste sobre llama.cpp en servidores sin acelerador, con arranque de 7,6 s a 131k de contexto.
-- Investigación sobre control de registro CoT: útil para estudiar cómo separar razonamiento interno (colapsable) de salida limpia, con métricas publicadas de cumplimiento de registro y exactitud.
+- **Investigación sobre auto-mejora recursiva (RSI)**: el modelo está orientado a tareas de self-RSI y diagnóstico de cuellos de botella algorítmicos, con resultados reportados del 85,8 % en tareas no vistas. Adecuado solo en entornos de experimentación controlados y con detección de bucles activada, dado el estado de retirada del checkpoint.
+- **Experimentación con razonamiento en espacio latente**: permite estudiar regímenes de inferencia sin cadena de pensamiento verbalizada y comparar con modos thinking on, siempre que se use la plantilla `au2-chat-template-nothink.jinja` y se evite activar thinking.
+- **Chat conversacional corto**: en prompts cortos y conversaciones breves, el autor reporta salidas limpias en pruebas controladas (barrido de 417 peticiones y A/B 14/14 con router off el 17 de diciembre de 2026). Uso viable solo para interacciones cortas, no para producción.
+- **Ingeniería de restricciones de hardware y memoria**: el modelo muestra capacidad para razonar sobre bypass de muros de memoria, cálculo de throughput mmap y envío de delta shards con disco acotado, útil como asistente en tareas de optimización de despliegue en entornos con recursos limitados.
+- **Evaluación de pipelines de entrenamiento en CPU**: el propio pipeline de Au2 (extractor `cb_eval` con AVX-512, backpropagation AdamW sobre LoRA en `lm_head`, RSI en línea) sirve como referencia reproducible para experimentos de ajuste fino sin GPU.
+- **Pruebas de robustez y detección de bucles**: el checkpoint es un caso de estudio útil para desarrollar y validar mecanismos de detección de repetición (límite de llamadas idénticas a herramientas, texto repetido) en harness de agentes.
+- **No recomendado para**: despliegue en producción, harness de agentes, ejecuciones largas o cualquier flujo con prompts de sistema superiores a ~20k tokens, donde el autor reporta degradación de calidad.
 
 ## Benchmarks y rendimiento
 
-| Benchmark (0% solapamiento con entrenamiento) | Base Qwen4-35B-A3B (Q6) | Attune-Au1.5 | Au2 sin registro 14 ép. (KL=0,41) | Attune-Au2 final (KL=0,15) |
-|---|---:|---:|---:|---:|
-| 7 entornos RSI abiertos held-out (ganancia media) | +6,5% (1/7) | +45,1% (6/7) | +6,7% (1/7) | +31,4% (4/7) |
-| Opción múltiple concisa opt-in a 384t (parseo / precisión) | 100% / 100% | 0% / 0% | 83% / 83% | 100% / 100% |
-| Aritmética concisa opt-in a 384t | 100% (45t) | 100% (172t) | 100% (81t) | 100% (88t) |
-| Registro CoT playful_catgirl (dentro de etiquetas think) | 0% | 0% | 50% | 33% |
-| Salida exacta limpia playful_catgirl (fuera de etiquetas think) | 17% | 33% | 67% | 50% |
-| Autoedición de contexto 4D en vivo (`<edit_replace>` + respuesta exacta) | 0% | 0% | 33% | 33% |
-| Recuperación en contexto de 131k (`-c 131072 q8_0`) | — | — | — | 3/3 exacto (29.705 tokens de prompt, arranque 7,6 s) |
+El autor reporta métricas internas en harnesses limitados, no benchmarks estándar publicados. Los resultados son históricos y no deben usarse para decisiones de despliegue según la propia model card.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Attune-Au2 | Attune-Au1.5 | Base (Qwen4-35B-A3B) |
+|---|---|---|---|
+| Zero work-begging / natural vibing | 10/10 (100 %) | 70 % | 80 % |
+| Self-RSI y workarounds de limitaciones de entorno (no visto) | 85,8 % | 80,8 % | 81,7 % |
+| Router-off A/B (2026-12-17) | 14/14 limpio, incl. prompt de sistema de ~21k tokens | no disponible | no disponible |
+| Barrido de sampler | 417 peticiones | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra directa; el repositorio pesa 46,7 GB en FP8 (33 shards). Con cuantización Q6 del modelo base se referencia en las evaluaciones, y con q8_0 la caché KV de 131.072 tokens ocupa aproximadamente 1,3 GB.
-- GPU recomendadas: no disponible en la información proporcionada; el modelo fue entrenado en CPU (8 núcleos, 15,6 GB de RAM) con coste cero de GPU.
-- Cabe en GPU de consumo: no disponible; el despliegue validado se realizó en CPU con llama.cpp a 131k de contexto consumiendo 30,63 GB de RSS.
-- Opciones de despliegue: llama.cpp (con flags `-c 131072 -ctk q8_0 -ctv q8_0 -fa on`), transformers (librería declarada), GGUF LoRA nativo de 215 MB.
-- Latencia y throughput: arranque de 7,6 s a 131.072 tokens de contexto en CPU; no se publican cifras de throughput.
+- **VRAM estimada para inferencia**: no disponible de forma verificada. El release principal ocupa 69,0 GB en FP8 (33 shards) y existe un LoRA GGUF de 215 MB; el ejemplo de lanzamiento usa `Attune-Au2-Q6_K.gguf` con contexto de 131.072 tokens y caché KV en `q8_0`, lo que implica requisitos de memoria elevados no cuantificados en la model card.
+- **GPU recomendadas**: no disponible. El entrenamiento se realizó íntegramente en CPU (8 núcleos, 15,6 GB de RAM) con coste de GPU de 0,00 USD, lo que sugiere que la inferencia también puede ejecutarse en CPU, aunque sin cifras de latencia.
+- **Cabe en consumer GPU**: no disponible.
+- **Opciones de despliegue**: `llama.cpp` (ejemplo de `llama-server` con `-c 131072 -b 2048 -ub 2048 -ctk q8_0 -ctv q8_0 -fa on --reasoning off`), plantilla `au2-chat-template-nothink.jinja`, y clientes API con `chat_template_kwargs: {"enable_thinking": false}`. Librería `transformers`. El fork de `llama.cpp` vinculado incluye el "cortical router" (opt-in con `--cortical-router`), pero el autor desaconseja activarlo.
+- **Latencia y throughput**: no disponible.
+- **Sampling recomendado por el autor**: temperature 0.6, min-p 0.3, top-p 1.0 (off), top-k 0 (off), presence penalty 0.2, repetition penalty off. El autor advierte de que min-p 0.05 provocaba regurgitación de trazas de entrenamiento y que presence penalty 1.2 producía cierres de "work-begging" y filtrado de thinking.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | RSI abierto held-out | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Attune-Au2 | 35B totales / 3B activos (MoE) + LoRA 16,02M | 262.144 | +31,4% (4/7) | Apache 2.0 | Hugging Face (FP8 + GGUF LoRA) |
-| Attune-Au1.5 | 35B totales / 3B activos (MoE) | 262.144 (heredado) | +45,1% (6/7) | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | 262.144 | +6,5% (1/7) | No disponible | Hugging Face |
+| Attune-Au2 | ~35B totales / ~3B activos (no verificado) | 131.072 tokens | 85,8 % en self-RSI no visto; 100 % en zero work-begging (harnesses internos) | Apache 2.0 | Retirado por el autor; archivos existentes conservados para reproducibilidad |
+| Attune-Au1.5 | ~35B totales / ~3B activos (no verificado) | no disponible | 80,8 % en self-RSI no visto; 70 % en zero work-begging | Apache 2.0 (según base) | Disponible como modelo base de Au2 |
+| Qwen4-35B-A3B (base) | ~35B totales / ~3B activos (no verificado) | no disponible | 81,7 % en self-RSI no visto; 80 % en zero work-begging | no disponible | Disponible como modelo base de la familia |
 
-Attune-Au1.5 supera a Au2 en RSI abierto puro (+45,1% frente a +31,4%), pero Au2 mejora de forma decisiva en control de presupuesto corto (0% a 100% en opción múltiple), registro CoT (0% a 33%) y autoedición 4D (0% a 33%). Frente al base Qwen4, Au2 multiplica por 4,8 la ganancia RSI media.
+No se dispone de datos comparativos con otros modelos de la misma categoría fuera de la propia familia Attune/Qwen4.
 
 ## Limitaciones y advertencias
 
-- Brecha en RSI abierto puro: +31,4% frente al +45,2% de Attune-Au1.5, porque solo se actualizó el LoRA de `lm_head` sobre adaptadores congelados; en 2 de los 7 entornos held-out la síntesis multi-ronda de código Python queda por detrás de Au1.5.
-- Sensibilidad extrema al anclaje KL: con `kl_beta=0.025` el RSI abierto se desploma de +45,2% a +6,7%; cualquier reentrenamiento debe mantener el anclaje.
-- Cumplimiento de etiquetas parcial: 33% en registro CoT y 33% en autoedición de contexto, lejos de uso determinista en producción sin validación posterior.
-- El registro `playful_catgirl` introduce texto no estándar dentro de las etiquetas think; debe filtrarse antes de exponer salidas a usuarios finales.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado en la información proporcionada.
-- Idiomas soportados: no disponible; no se documenta cobertura multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene licencia no disponible en esta ficha y debe verificarse antes de producción.
-- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
-- Capacidades multimodales declaradas en tags pero sin documentación técnica en la model card.
+- **Checkpoint retirado (18 de diciembre de 2026)**: el autor lo retiró tras detectar bucles de repetición aleatorios en ejecuciones largas con harness de herramientas, sin capacidad fiable de detenerlos. No debe usarse en agentes ni en ejecuciones largas. Los archivos existentes se conservan solo para reproducibilidad.
+- **Causa no probada**: el autor sospecha de repetición en el linaje de datos de entrenamiento (trazas de enumeración de filas y bucles de reparación con señales de parada débiles) y del régimen de sampling recomendado, pero no reclama una causa raíz medida.
+- **Thinking on fuera de distribución**: activar thinking produce salidas corruptas en ~20 % de los casos según pruebas del autor. No eliminar las etiquetas think por completo tampoco es válido (degrada las salidas).
+- **Prompts de sistema grandes**: prompts de ~20k tokens o más degradan la calidad; el modelo no se entrenó contra prompts de harness grandes.
+- **Cortical router**: no activarlo; todas las configuraciones probadas fueron peores que router off, con regurgitación de texto de entrenamiento, filtrado de bucles de think y corrupción en la configuración completa.
+- **Motor duplex no causal**: es una rama experimental (`duplex-stream`), parcial (solo capas de atención) y no forma parte de la rama causal `attune-au1` distribuida.
+- **Sampling sensible**: min-p bajo (0.05) provoca regurgitación de trazas de entrenamiento; presence penalty 1.2 produce cierres de "work-begging" y filtrado de thinking.
+- **Datos incompletos**: la model card no documenta completamente los datos de entrenamiento de Au2, los idiomas soportados, ni benchmarks estándar. Los parámetros totales y activos se infieren de la denominación Qwen4-35B-A3B y no están verificados.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el estado de retirada y los fallos de bucle hacen inviable el uso en producción independientemente de la licencia.
+- **Riesgo de alucinación y sesgos**: no disponible; no se documentan evaluaciones de sesgo ni de alucinación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bnjlebron/Attune-Au2
-- Modelo base Attune-Au1.5: https://huggingface.co/bnjlebron/Attune-Au1.5
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo base: https://huggingface.co/bnjlebron/Attune-Au1.5
+- Fork de `llama.cpp` con el grafo `qwen4exp` y el cortical router: mencionado en la model card, URL no disponible
+- Paper, blog o demo: no disponible

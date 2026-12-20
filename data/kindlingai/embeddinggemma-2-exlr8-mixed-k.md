@@ -2,53 +2,54 @@
 
 ## Resumen
 
-EmbeddingGemma 2 (exlr8) es una versión cuantizada mediante la técnica exlr8-v4 (codebook de pares exacto en fp16) del modelo `google/embeddinggemma-2`, publicada por el usuario kindlingai. Se trata de un modelo de extracción de características (feature-extraction) orientado a la generación de embeddings, con cuatro torres (texto, visión, audio y global) que cubren 467 matrices cuantizadas más embeddings de vocabulario con escalado por fila en FP8. La cuantización permite reducir el tamaño del repositorio a 2,7 GB manteniendo el comportamiento del modelo original en BF16.
+EmbeddingGemma 2 (exlr8) es una versión cuantizada del modelo de embeddings `google/embeddinggemma-2` publicada por kindlingai. Se trata de un modelo multimodal de extracción de características (feature-extraction) que cubre cuatro torres (texto, visión, audio y global) y que ha sido comprimido mediante el esquema de cuantización propietario `exlr8` (versión `exlr8-v4`), que combina matrices trellis de baja precisión con embeddings de vocabulario escalados por fila en FP8.
 
-La relevancia de esta ficha radica en que ofrece tres niveles de compresión (K4, K3 y K2) con métricas de recuperación publicadas frente a la versión BF16, lo que permite evaluar el compromiso entre tamaño y precisión. El modelo base, EmbeddingGemma 2, está diseñado para tareas de retrieval, similitud semántica y búsqueda multimodal, y esta variante cuantizada facilita su despliegue en entornos con restricciones de memoria.
+El modelo ofrece tres anchos de bits seleccionables mediante manifiestos (`bit400`, `bit300` y `bit200`), con tamaños de descarga que van de 500,7 MB a 648,1 MB. La propuesta es relevante porque permite desplegar un modelo de embeddings multimodal de alta calidad en entornos con restricciones de memoria, manteniendo una similitud coseno frente a BF16 de 0,9946 en el modo por defecto (`bit400`) y un delta medio de recuperación de +0,0015.
 
-La información disponible no incluye el número de parámetros del modelo base ni la longitud de contexto, por lo que esos datos se indican como no disponibles.
+La publicación está orientada al servidor `Tessera` de kindlingai, que descarga únicamente el vocabulario compartido y el directorio `dense/kN/` seleccionado por el manifiesto, reduciendo el ancho de banda y el almacenamiento necesarios en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (cuatro torres: texto, visión, audio y global), cuantizado con exlr8-v4 |
+| Arquitectura | no disponible (modelo de embeddings multimodal derivado de google/embeddinggemma-2; torres de texto, visión, audio y global) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | exlr8-v4 con codebook de pares fp16 (variantes K4, K3 y K2); embeddings de vocabulario en FP8 con escalado por fila |
-| Idiomas soportados | no disponible (los benchmarks incluyen árabe, chino, hindi y alemán, además de inglés) |
+| Tipos de cuantizacion | exlr8-v4: matrices trellis en k4, k3 y k2 (`pmul1x-f16`) más embeddings de vocabulario en FP8 con escalado por fila |
+| Idiomas soportados | no disponible (los benchmarks cubren árabe, chino, hindi, alemán e inglés) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (repositorio de 2,7 GB con checksums SHA-256 por archivo) |
+| Formato de pesos | safetensors (`dense/exlr8-vocab.safetensors` y shards `dense/k4/`, `dense/k3/`, `dense/k2/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una versión cuantizada de `google/embeddinggemma-2` (revisión fuente `f9972ac22e696a105c482202646979e33e4b5a1e`), que conserva las cuatro torres del modelo original: texto, visión, audio y global. La cuantización afecta a 467 matrices mediante la técnica exlr8-v4, que emplea un codebook de pares en fp16 exacto (`pmul1x-f16`), y a los embeddings de vocabulario, que se almacenan en FP8 con escalado por fila.
+El modelo base es `google/embeddinggemma-2` (revisión `f9972ac22e696a105c482202646979e33e4b5a1e`), un modelo de embeddings multimodal con cuatro torres: texto, visión, audio y global. La versión publicada por kindlingai no modifica la arquitectura sino la representación de los pesos: se reemplazan las matrices densas por matrices trellis cuantizadas (`pmul1x-f16`) en tres anchos de bits (k4, k3 y k2) y se mantienen los embeddings de vocabulario en FP8 con escalado por fila.
 
-El proceso de calibración utilizó 60 conjuntos de datos multimodales con 3,70 millones de tokens de texto, 4,00 millones de parches de visión y 321 000 fotogramas de audio, verificando 323 de 323 sitios Hessian. La integridad se comprueba mediante checksums `xxhash64` por bloque en las 467 matrices y checksums SHA-256 por archivo en el directorio `hashes/`. El codificador utilizado fue `exlr8enc` v0.1.36 con el perfil `embedding_gemma2`, codebook `pmul1x-f16`, refinamiento `64,32,96`, damping 0.025 y ancho GSS 3. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+El proceso de cuantización se realizó con el codificador `exlr8enc` v0.1.36 usando el perfil `embedding_gemma2`, códec `pmul1x-f16`, refinamiento `64,32,96`, damping 0.025 y `gss-width` 3. La calibración empleó 60 conjuntos de datos multimodales con 3,70M de tokens de texto, 4,00M de parches de visión y 321k fotogramas de audio, verificando 323 de 323 sitios de Hessian. Se comprobaron las 467 matrices con checksums `xxhash64` por bloque y paridad de decodificación con el cargador de `exlr8`, además de checksums SHA-256 por archivo en `hashes/`.
 
 ## Capacidades
 
-- Generación de embeddings para tareas de recuperación (retrieval) y similitud semántica, con ramas K4, K3 y K2 que ofrecen distintos niveles de compresión.
-- Procesamiento multimodal: las cuatro torres cubren texto, visión, audio y una representación global.
-- Soporte multilingüe evaluado en árabe, chino, hindi y alemán, además de inglés.
-- Recuperación de código evaluada en Python, Java y Go (conjuntos CSN).
-- Evaluación de similitud semántica mediante STS-B (correlación Spearman).
-- No se indica soporte de tool calling, agentes, modo de razonamiento ni otras capacidades generativas, dado que la tarea declarada es feature-extraction.
+- Extracción de embeddings multimodales: cubre texto, visión y audio a través de las cuatro torres del modelo base.
+- Generación de representaciones de 768 dimensiones (los benchmarks de similitud coseno se reportan en 768-d).
+- Recuperación de información (retrieval) multilingüe: los benchmarks cubren árabe, chino, hindi y alemán además de inglés.
+- Búsqueda semántica en código: evaluado en CSN para Python, Java y Go.
+- Similitud semántica de frases: evaluado en STS-B con correlación de Spearman.
+- Soporte de selección de ancho de bits en tiempo de carga mediante manifiestos (`bit400`, `bit300`, `bit200`).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni modo de razonamiento; el pipeline declarado es `feature-extraction`.
 
 ## Casos de uso
 
-- Búsqueda semántica en producción: el modelo genera embeddings para indexar y recuperar documentos; la rama K4 mantiene un solapamiento top-10 del 89,7 % con BF16, lo que la hace adecuada cuando se busca reducir memoria sin perder precisión.
-- Recuperación de código fuente: los resultados en CSN Python (0,9539 en K4), Java (0,9167) y Go (0,9674) permiten usarlo en sistemas de búsqueda de fragmentos de código en repositorios.
-- Búsqueda multimodal: al incluir torres de visión y audio, puede indexar imágenes y audio junto con texto para recuperación cruzada.
-- Sistemas de recomendación basados en similitud: los embeddings de 768 dimensiones (según la métrica de coseno multimodal retenida) permiten calcular similitud entre ítems.
-- Clasificación y agrupamiento de documentos: los embeddings sirven como entrada para clustering o clasificación downstream en pipelines de análisis.
-- Recuperación multilingüe: los resultados en XPQA (árabe, chino, hindi, alemán) lo hacen apto para búsqueda en corpus multilingües.
-- Despliegue con restricciones de memoria: la variante K2 reduce el tamaño a costa de precisión (caída media de 0,0383), útil en entornos muy limitados donde prima el ahorro de memoria.
+- Búsqueda semántica multilingüe en producción: el modelo genera embeddings comparables entre consultas y documentos en árabe, chino, hindi, alemán e inglés, con un delta medio de recuperación de +0,0015 en `bit400` frente a BF16, lo que permite desplegarlo sin pérdida apreciable de calidad.
+- Recuperación de código en repositorios: los resultados en CSN (Python 0,9539, Java 0,9167, Go 0,9674 en `bit400`) lo hacen adecuado para indexar código y localizar fragmentos relevantes en herramientas de desarrollo.
+- Sistemas de recomendación y deduplicación de contenido multimodal: al cubrir texto, visión y audio, permite calcular similitud entre elementos de distinta modalidad en un mismo espacio vectorial.
+- Indexación en dispositivos con memoria limitada: el modo `bit200` ocupa 500,7 MB de descarga, lo que facilita el despliegue en entornos con restricciones de almacenamiento o ancho de banda, a costa de un delta medio de recuperación de -0,0383.
+- Clasificación y agrupamiento de documentos: los embeddings de 768 dimensiones sirven como entrada para clustering, clasificación zero-shot o detección de temas sin necesidad de un modelo generativo.
+- Filtrado y moderación de contenido: la similitud coseno frente a prototipos permite marcar contenido cercano a categorías definidas, con la ventaja de un modelo compacto y de bajo coste de inferencia.
+- Servido gestionado con Tessera: el comando `tesserax serve kindlingai/embeddinggemma-2-exlr8-mixed-k --task embed --manifest bit300` descarga solo el vocabulario compartido y el directorio `dense/kN/` seleccionado, simplificando el despliegue en producción.
 
 ## Benchmarks y rendimiento
 
-| Tarea | BF16 | K4 (main) | Δ K4 | K3 (k3) | Δ K3 | K2 (k2) | Δ K2 |
+| Tarea | BF16 | bit400 (K4) | Delta | bit300 (K3) | Delta | bit200 (K2) | Delta |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | SciFact | 0,8514 | 0,8544 | +0,0030 | 0,8489 | -0,0025 | 0,7460 | -0,1054 |
 | NFCorpus | 0,3691 | 0,3639 | -0,0052 | 0,3653 | -0,0038 | 0,3272 | -0,0419 |
@@ -61,39 +62,47 @@ El proceso de calibración utilizó 60 conjuntos de datos multimodales con 3,70 
 | CSN Java | 0,9163 | 0,9167 | +0,0004 | 0,9146 | -0,0017 | 0,8971 | -0,0191 |
 | CSN Go | 0,9667 | 0,9674 | +0,0007 | 0,9651 | -0,0015 | 0,9504 | -0,0163 |
 | STS-B (Spearman) | 0,8750 | 0,8740 | -0,0009 | 0,8705 | -0,0044 | 0,8563 | -0,0186 |
-| Media Δ | | | +0,0015 | | -0,0006 | | -0,0383 |
-| Solapamiento top-10 con BF16 (media retrieval) | | 89,7 % | | 81,3 % | | 62,7 % | |
-| Coseno multimodal retenido (1 188 filas, 768-d) | | 0,9946 | | 0,9801 | | 0,9302 | |
+| Delta medio | — | — | +0,0015 | — | -0,0006 | — | -0,0383 |
+
+| Metrica adicional | bit400 | bit300 | bit200 |
+|---|---:|---:|---:|
+| Solapamiento Top-10 con BF16 (media de retrieval) | 89,7% | 81,3% | 62,7% |
+| Coseno multimodal en held-out (1.188 filas, 768-d) | 0,9946 | 0,9801 | 0,9302 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 2,7 GB en disco, por lo que la inferencia requiere al menos esa cantidad de memoria más el overhead del runtime; no se dispone de cifras oficiales de VRAM.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño de descarga del vocabulario más el directorio denso es de 648,1 MB (`bit400`), 579,2 MB (`bit300`) y 500,7 MB (`bit200`), lo que sugiere una huella en memoria del orden de 1-2 GB incluyendo buffers de activaciones y runtime.
 - GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño de 2,7 GB sugiere que podría caber en GPUs de consumo con 8 GB o más, pero no hay datos oficiales.
-- Opciones de despliegue: no se especifican en la model card; el codificador `exlr8` incluye un loader propio con paridad de decodificación, por lo que se requiere soporte de exlr8 para cargar los pesos.
+- Compatibilidad con GPU de consumo: el tamaño reducido de los pesos sugiere que cabe en GPUs de consumo con al menos 2-4 GB de VRAM, aunque no se especifican modelos concretos.
+- Opciones de despliegue: servidor `Tessera` de kindlingai (`tesserax serve ... --task embed --manifest bit300`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 2,7 GB, aunque Tessera descarga solo el vocabulario compartido (135,5 MB) y el directorio `dense/kN/` seleccionado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| EmbeddingGemma 2 (exlr8) K4 | no disponible | no disponible | Media Δ +0,0015 vs BF16 | no disponible | Hugging Face (kindlingai) |
-| EmbeddingGemma 2 (BF16) | no disponible | no disponible | Referencia (base) | no disponible | Hugging Face (google) |
-| EmbeddingGemma 2 (exlr8) K2 | no disponible | no disponible | Media Δ -0,0383 vs BF16 | no disponible | Hugging Face (kindlingai) |
+| kindlingai/embeddinggemma-2-exlr8-mixed-k | no disponible | no disponible | no disponible | safetensors (exlr8) | Cuantización exlr8 en k4/k3/k2; multimodal (texto, visión, audio); 500-648 MB |
+| google/embeddinggemma-2 (BF16) | no disponible | no disponible | no disponible | safetensors | Modelo base sin cuantizar; referencia de calidad en los benchmarks |
+| Otras cuantizaciones de embeddinggemma-2 | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+No se han publicado en la información disponible datos de benchmarks frente a modelos de embeddings alternativos (por ejemplo, de la familia E5, BGE o GTE); la única comparación documentada es frente al modelo base en BF16.
 
 ## Limitaciones y advertencias
 
-- La licencia no está indicada, por lo que no se puede confirmar si permite uso comercial; es necesario consultar el modelo base `google/embeddinggemma-2` para conocer las restricciones.
-- La variante K2 presenta una caída media de precisión de 0,0383 frente a BF16 y un solapamiento top-10 del 62,7 %, lo que la hace poco adecuada para tareas sensibles a la precisión.
-- SciFact en K2 cae 0,1054 puntos, lo que indica degradación notable en algunos dominios.
-- No se dispone de información sobre sesgos, riesgo de alucinación ni limitaciones de contexto o idioma más allá de los idiomas evaluados.
-- El uso requiere compatibilidad con el formato exlr8 y su loader específico; no se garantiza compatibilidad con herramientas estándar de inferencia.
-- La verificación de integridad depende de los checksums incluidos en el repositorio; se recomienda validarlos antes del despliegue.
+- La licencia no está especificada en la información disponible; antes de un uso comercial es necesario consultar la licencia del modelo base `google/embeddinggemma-2` y confirmar la del repositorio publicado.
+- El modo `bit200` degrada de forma notable la calidad en SciFact (-0,1054), XPQA Arabic (-0,0816) y XPQA German (-0,0748), con un solapamiento Top-10 con BF16 del 62,7%; no es recomendable para tareas de recuperación sensibles a la precisión.
+- El modo `bit300` mantiene un delta medio de -0,0006, pero pierde hasta -0,0116 en XPQA German y reduce el solapamiento Top-10 al 81,3%.
+- El modelo está orientado exclusivamente a extracción de características; no genera texto ni soporta tool calling o razonamiento multi-paso.
+- La longitud de contexto no está documentada, lo que impide planificar el truncado de documentos largos sin consultar la model card del modelo base.
+- El despliegue está documentado únicamente con el servidor Tessera de kindlingai; no se garantiza compatibilidad con otros runtimes de inferencia.
+- El proceso de cuantización depende de un esquema propietario (`exlr8-v4`) y de un cargador específico, lo que puede dificultar la portabilidad a otros ecosistemas.
+- No se documentan sesgos conocidos ni tasas de alucinación; al tratarse de un modelo de embeddings, el riesgo principal es la pérdida de calidad en recuperación, no la generación de texto.
+- Los idiomas soportados no están listados explícitamente; los benchmarks cubren árabe, chino, hindi, alemán e inglés, pero no se garantiza cobertura de otros idiomas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kindlingai/embeddinggemma-2-exlr8-mixed-k
+- Repositorio en Hugging Face: https://huggingface.co/kindlingai/embeddinggemma-2-exlr8-mixed-k
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Repositorio exlr8: https://github.com/kindlingai/exlr8
+- Repositorio del codificador exlr8: https://github.com/kindlingai/exlr8
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, demos o repositorios del servidor Tessera.

@@ -42,31 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Top 10 Best Local produce delivery Near Los Angeles, California",
-      "url": "https://www.yelp.com/search?find_desc=produce+delivery&find_loc=Los+Angeles%2C+CA&msockid=3fa2bae355c860a72646a2d154a261f2",
-      "snippet": "Top 10 Best Produce Delivery in Los Angeles, CA - Last Updated November 2026 - Yelp - Good Box Organics, Sasoun Produce, …Read more"
-    },
-    {
-      "title": "Local Food Near You - LocalHarvest",
-      "url": "https://www.localharvest.org/locations/",
-      "snippet": "Find locally grown produce anywhere in the country! choose your town to locate local food, farmers markets, family farms, CSAs, …Read more"
-    },
-    {
-      "title": "Midwest Farmers Market & Farm Fresh Food Delivery",
-      "url": "https://thefarmtaste.com/",
-      "snippet": "WHY CHOOSE OUR Farm fresh grocery delivery service Support Local Producers We work with local farmers and producers to …Read more"
-    },
-    {
-      "title": "Fresh Local Produce Delivery | Triangle United Growers",
-      "url": "https://www.triangleunitedgrowers.com/",
-      "snippet": "Get farm-fresh produce, meat, and more delivered from local North Carolina farms. Triangle United Growers connects you directly …Read more"
-    },
-    {
-      "title": "Fresh Produce Products Near Me - Delivery or Pickup | Instacart",
-      "url": "https://www.instacart.com/categories/316-food/317-fresh-produce.?msockid=3fa2bae355c860a72646a2d154a261f2",
-      "snippet": "Fresh Produce Near Me Buy your favorite Fresh Produce online with Instacart. Order Fresh Fruit, Fresh Vegetables, Fresh Fruit …Read more"
-    }
-  ]
+  "sources": []
 }

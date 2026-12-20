@@ -1,83 +1,95 @@
 # mradermacher/Carl-Quark-1.1-4B-GGUF
 
 ## Resumen
-Carl-Quark-1.1-4B-GGUF es la version cuantizada en formato GGUF del modelo Carl-Quark-1.1-4B, publicado por ergodic-corp y convertido por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 4.112 millones de parametros, orientado a tareas de programacion, razonamiento, diseno de sistemas y llamada a funciones, con soporte declarado de contexto largo y modo de razonamiento por cadena de pensamiento.
 
-El modelo base se distribuye en formato transformers y esta etiquetado como compatible con endpoints, con licencia no disponible en los metadatos del repositorio. Esta version GGUF facilita su ejecucion en entornos locales mediante llama.cpp, Ollama o motores compatibles con GGUF, ofreciendo cuantizaciones desde Q2_K (1,9 GB) hasta f16 (8,3 GB).
+Carl-Quark-1.1-4B-GGUF es la version cuantizada en formato GGUF del modelo Carl-Quark-1.1-4B, desarrollado por ergodic-corp y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de 4.112.079.360 parametros (aproximadamente 4,1 mil millones) orientado a tareas de programacion, razonamiento, diseno de sistemas, function calling y chain-of-thought, con soporte declarado para contexto largo y modo de razonamiento con etiquetas think.
 
-Su relevancia actual radica en que permite ejecutar un modelo de 4B especializado en codigo y razonamiento en hardware de consumo, con opciones de cuantizacion que van desde configuraciones muy ligeras hasta cuantizaciones de alta fidelidad (Q8_0, f16). No obstante, la informacion publicada sobre el modelo base es escasa: no se detallan arquitectura, datos de entrenamiento ni benchmarks.
+El modelo base esta publicado en Hugging Face bajo el identificador ergodic-corp/Carl-Quark-1.1-4B, mientras que esta ficha corresponde al repositorio de cuantizaciones estaticas GGUF mantenido por mradermacher. El repositorio ofrece 12 variantes de cuantizacion que van desde Q2_K (1,9 GB) hasta f16 (8,3 GB), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta servidores.
+
+Su relevancia actual radica en que combina un tamano compacto (4B) con capacidades declaradas de razonamiento, tool calling y contexto largo, lo que lo hace candidato para despliegues locales y entornos con recursos limitados. No obstante, la informacion publica disponible es escasa: no se detallan la arquitectura exacta, la longitud de contexto concreta, la licencia ni resultados de benchmarks, por lo que muchas especificaciones figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4.112.079.360 (aprox. 4,1B) |
+| Arquitectura | no disponible (modelo base de tipo transformer, segun la libreria transformers declarada) |
+| Parametros totales | 4.112.079.360 (aproximadamente 4,1B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra) |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Longitud de contexto | no disponible (la model card menciona la etiqueta "long-context" sin cifra concreta) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (estaticas); versiones ponderadas/imatrix en el repo i1-GGUF |
 | Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (base en transformers/safetensors no confirmado) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors segun la libreria transformers |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura del modelo base Carl-Quark-1.1-4B en los datos disponibles. Los metadatos indican que es un modelo de 4.112 millones de parametros, pero no se especifica si emplea un transformer denso, una arquitectura MoE u otra variante. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras.
 
-Las etiquetas del repositorio sugieren capacidades de razonamiento por cadena de pensamiento (chain-of-thought), modo de razonamiento (thinking) y contexto largo, pero no se aportan detalles tecnicos sobre como se implementan. La cuantizacion GGUF es estatica, generada por mradermacher, y no se han publicado cuantizaciones ponderadas o con imatrix en el momento de la consulta.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Los metadatos del Hub indican que el modelo base se distribuye con la libreria transformers y que el repositorio cuantizado emplea el formato GGUF, lo que sugiere una arquitectura de tipo transformer decoder-only estandar, pero no se confirma explicitamente ni se especifican detalles como el numero de capas, dimensiones ocultas, mecanismo de atencion o uso de tecnicas como RoPE o GQA.
+
+Tampoco se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. Las etiquetas de la model card indican que el modelo esta orientado a coding, reasoning, system-design, function-calling, chain-of-thought, thinking y long-context, lo que sugiere un entrenamiento enfocado en tareas de programacion y razonamiento, pero sin datos cuantitativos que lo respalden. La cuantizacion realizada por mradermacher es estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf), con variantes adicionales ponderadas/imatrix publicadas en un repositorio separado.
 
 ## Capacidades
-- Generacion de texto en ingles.
-- Programacion y generacion de codigo (etiqueta "coding").
-- Razonamiento y cadena de pensamiento (etiquetas "reasoning" y "chain-of-thought").
+
+- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" y el pipeline declarado.
+- Razonamiento y chain-of-thought, con soporte declarado de modo de razonamiento mediante etiquetas think.
+- Generacion de codigo y asistencia en tareas de programacion (etiqueta "coding").
 - Diseno de sistemas (etiqueta "system-design").
-- Llamada a funciones (etiqueta "function-calling").
-- Modo de razonamiento o "thinking" (etiqueta "thinking"; la model card no detalla etiquetas think concretas).
-- Contexto largo (etiqueta "long-context", sin longitud especificada).
-- Conversacion multi-turno (etiqueta "conversational").
-- Compatibilidad con endpoints de inferencia (etiqueta "endpoints_compatible").
+- Function calling y tool calling (etiqueta "function-calling").
+- Contexto largo (etiqueta "long-context"), aunque la longitud concreta no esta disponible.
+- Capacidades de agente y razonamiento multi-paso, inferidas de las etiquetas de reasoning y function-calling, sin documentacion detallada.
+- Soporte multilingue: limitado al ingles segun el campo language de la model card.
 
 ## Casos de uso
-- Asistente de programacion local: el modelo puede integrarse en editores o CLIs para autocompletar y explicar codigo en ingles, ejecutandose en GPU de consumo gracias a las cuantizaciones Q4_K_M (2,7 GB) o Q5_K_M (3,1 GB).
-- Generacion de codigo en pipelines de CI/CD: su soporte declarado de function calling permite invocarlo como componente de agentes que ejecutan herramientas o validan pasos de build.
-- Razonamiento multi-paso para tareas tecnicas: la etiqueta chain-of-thought sugiere utilidad en descomposicion de problemas, aunque sin benchmarks que lo respalden.
-- Prototipado de agentes conversacionales: la etiqueta "conversational" y la compatibilidad con endpoints permiten desplegarlo como backend de un asistente en ingles.
-- Diseno de sistemas asistido: la etiqueta "system-design" indica orientacion a tareas de arquitectura de software, aunque no se documentan ejemplos concretos.
-- Inferencia en entornos con recursos limitados: la cuantizacion Q2_K (1,9 GB) permite ejecutarlo en equipos con poca VRAM o incluso CPU, a costa de calidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes que permiten medir el impacto de la cuantizacion en tareas de codigo y razonamiento.
+
+- Asistente de programacion local: el modelo puede generar y revisar codigo en ingles dentro de un IDE o terminal, aprovechando su tamano de 4B para ejecutarse en una GPU de consumo con cuantizacion Q4_K_M (2,7 GB). Es adecuado para entornos donde no se quiere enviar codigo a la nube.
+- Automatizacion de function calling en pipelines: gracias a la etiqueta function-calling, puede integrarse en flujos que requieran invocar herramientas o APIs estructuradas, por ejemplo en agentes de automatizacion de tareas de desarrollo.
+- Razonamiento multi-paso con modo think: util para tareas que requieren descomposicion en pasos, como depuracion de errores o analisis de requisitos, activando el modo de razonamiento con etiquetas think.
+- Generacion de documentacion tecnica y diseno de sistemas: la etiqueta system-design sugiere uso en la redaccion de arquitecturas, diagramas descriptivos y documentacion de proyectos en ingles.
+- Prototipado rapido en entornos con recursos limitados: las cuantizaciones Q2_K (1,9 GB) y Q3_K_S (2,0 GB) permiten ejecutar el modelo en portatiles o GPUs con poca VRAM, aunque con perdida de calidad.
+- Despliegue en servidores de inferencia compatibles con GGUF: mediante llama.cpp, Ollama o servidores compatibles con la API de endpoints, el modelo puede servir peticiones conversacionales en ingles con bajo coste de infraestructura.
+- Evaluacion de modelos en investigacion: al ser un modelo de 4B con cuantizaciones multiples, es util para estudios comparativos de cuantizacion y rendimiento en tareas de codigo y razonamiento.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: entre 2 GB (Q2_K) y 5 GB (Q8_0) aproximadamente, segun el tamano de los archivos GGUF; f16 requiere unos 8,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 o superiores son adecuadas. Para f16 se recomienda al menos 10 GB.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas usando Q4_K_M o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y endpoints.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia segun cuantizacion: Q2_K aproximadamente 1,9 GB de pesos; Q3_K_S 2,0 GB; Q3_K_M 2,3 GB; Q3_K_L 2,5 GB; IQ4_XS 2,5 GB; Q4_K_S 2,5 GB; Q4_K_M 2,7 GB; Q5_K_S 3,0 GB; Q5_K_M 3,1 GB; Q6_K 3,5 GB; Q8_0 4,5 GB; f16 8,3 GB. A estos valores hay que anadir la memoria para el contexto KV y overhead del runtime.
+- GPU recomendadas: no hay datos especificos del autor. Por tamano, el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4070 (12 GB), RTX 4090 (24 GB) con cualquier cuantizacion; en GPUs profesionales como A100 (40/80 GB) o H100 (80 GB) sobra capacidad y se puede usar f16 con contexto amplio.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con 4 GB o mas de VRAM usando cuantizaciones Q4_K_M o inferiores; con 8 GB o mas se puede usar Q8_0 o f16.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base puede servirse con transformers, vLLM o TGI si se dispone de los pesos originales en safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a aspectos estructurales.
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Carl-Quark-1.1-4B-GGUF | 4,1B | no disponible | no disponible | GGUF |
-| Alternativas de 4B comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales frente a alternativas de tamano similar en el ecosistema open source.
 
-No se han identificado en la informacion proporcionada modelos comparables concretos de la misma categoria con datos verificables.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Carl-Quark-1.1-4B-GGUF | 4,1B | no disponible | no disponible | GGUF | Enfoque en coding, reasoning y function calling; solo ingles |
+| Qwen2.5-3B / 7B | 3B / 7B | 32K (segun documentacion publica de Qwen) | Apache 2.0 (segun documentacion publica) | safetensors, GGUF | Multilingue, ampliamente soportado |
+| Llama 3.2 3B | 3,2B | 128K (segun documentacion publica) | Llama 3.2 Community License | safetensors, GGUF | Multilingue, ecosistema amplio |
+| Phi-3.5-mini | 3,8B | 128K (segun documentacion publica) | MIT (segun documentacion publica) | safetensors, GGUF | Enfoque en razonamiento y codigo |
+
+Nota: los datos de los modelos comparativos provienen de documentacion publica general y no de la informacion proporcionada en esta busqueda; se incluyen solo como referencia estructural. Para Carl-Quark no hay datos de benchmarks que permitan comparar rendimiento real.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas.
-- Limitaciones de contexto o idioma: solo se declara soporte de ingles; la longitud de contexto no esta cuantificada pese a la etiqueta "long-context".
-- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial; debe verificarse en el repositorio del modelo base antes de produccion.
-- Caveats para produccion: la informacion tecnica del modelo base es muy escasa (sin arquitectura, datos de entrenamiento ni benchmarks), lo que dificulta su validacion en entornos productivos. Las cuantizaciones Q2_K y Q3 pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior. No hay cuantizaciones ponderadas/imatrix publicadas en el momento de la consulta.
+
+- Sesgos conocidos: no disponible; no se documentan sesgos ni evaluaciones de seguridad.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como modelo de 4B orientado a razonamiento, debe validarse en produccion.
+- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto concreta no esta documentada, por lo que no se debe asumir un valor especifico.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible, lo que impide confirmar si el uso comercial esta permitido; es imprescindible consultar el repositorio del modelo base antes de desplegarlo en produccion.
+- Caveats para produccion: la model card del repositorio GGUF es una plantilla generada por la herramienta de cuantizacion de mradermacher y no incluye informacion tecnica detallada del modelo; la ausencia de benchmarks y de documentacion de entrenamiento limita la evaluacion rigurosa.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
+- El repositorio tiene un tamano de 37,5 GB debido a que incluye todas las variantes de cuantizacion; descargar solo el archivo necesario.
 
 ## Enlaces
+
 - Repositorio GGUF: https://huggingface.co/mradermacher/Carl-Quark-1.1-4B-GGUF
 - Modelo base: https://huggingface.co/ergodic-corp/Carl-Quark-1.1-4B
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Carl-Quark-1.1-4B-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Carl-Quark-1.1-4B-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Carl-Quark-1.1-4B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

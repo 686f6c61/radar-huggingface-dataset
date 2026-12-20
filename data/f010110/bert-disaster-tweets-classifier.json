@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "F010110/bert-disaster-tweets-classifier",
+  "slug": "f010110-bert-disaster-tweets-classifier",
+  "author": "F010110",
+  "url": "https://huggingface.co/F010110/bert-disaster-tweets-classifier",
+  "created_at": "2026-12-20T15:29:09.000Z",
+  "updated_at": "2026-12-20T15:33:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "disaster-tweets",
+    "en",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:quantized:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109483778,
+  "parameters_human": "109.5M",
+  "storage_bytes": 619772657,
+  "storage_human": "620 MB",
+  "context_length": null,
+  "base_model": "google-bert/bert-base-uncased",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

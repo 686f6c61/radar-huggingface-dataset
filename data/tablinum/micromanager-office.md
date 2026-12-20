@@ -2,103 +2,102 @@
 
 ## Resumen
 
-MicroManager-Office es un paquete experimental de Tablinum (versión 0.2.0rc1) que implementa un clasificador tabular para revisión de políticas de aprobación entre cuatro aplicaciones de Office: Excel, Word, PowerPoint y Outlook. No es un modelo de lenguaje generativo, sino un clasificador ridge (regresión logística regularizada) sobre indicadores de palabras y frases, con un vector de características de 206 dimensiones que produce cuatro puntuaciones de estado (una por aplicación) según el orden definido en `Router.json`.
+MicroManager-Office es un modelo experimental de clasificación tabular desarrollado por Tablinum, publicado como preview de la versión 0.2.0rc3 del proyecto MicroManager. Su propósito es resolver un problema muy concreto de automatización de oficina: determinar, a partir de los estados registrados en Excel, Word, PowerPoint y Outlook, qué copias de un pedido están desactualizadas respecto a una regla de negocio vigente y proponer las correcciones oportunas.
 
-El modelo se entrenó con 104 ejemplos sintéticos en inglés de comparadores y se distribuye en múltiples formatos de inferencia local (ONNX, LiteRT/TFLite y GGUF personalizado) junto con un perfil de política que restringe qué estados y fuentes de reglas son admisibles. Su relevancia radica en que permite ejecutar una revisión determinista y offline de una orden de compra o solicitud a través de las cuatro aplicaciones, con validación de hashes y sin dependencia de APIs externas, integrándose mediante Model Context Protocol (MCP).
+Con solo 824 parámetros según los metadatos del Hub, no es un modelo generativo de lenguaje, sino un clasificador muy pequeño pensado para ejecutarse en local mediante LiteRT (TensorFlow Lite), ONNX o GGUF, y para integrarse en flujos de automatización a través del Model Context Protocol (MCP). El repositorio tiene un tamaño de 0,0 GB, lo que confirma que los pesos son de escala diminuta y el despliegue está orientado a CPU local, no a GPU.
 
-El metadato del Hub indica 824 parámetros en los pesos completos y un tamaño de repositorio de 0,0 GB, lo que confirma que se trata de un artefacto muy ligero orientado a inferencia en CPU y dispositivos de borde.
+Su relevancia actual reside en la tendencia de "small language models" y modelos tabulares ultraligeros que se integran como herramientas deterministas dentro de agentes: en lugar de pedir a un LLM que razone sobre datos estructurados, se delega la decisión en un clasificador especializado, rápido y verificable. El modelo está publicado bajo licencia MIT y solo declara soporte de inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador ridge sobre indicadores de palabras y frases (vector de 206 características, 4 salidas) |
+| Arquitectura | No disponible (clasificador tabular; framework LiteRT, con exportaciones ONNX y GGUF) |
 | Parametros totales | 824 (según metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada estructurada, no secuencial) |
-| Tipos de cuantizacion | FP32 (classifier.onnx); el resto de formatos no especifica cuantización |
-| Idiomas soportados | Inglés (en); idioma desconocido requiere interpretación externa |
-| Licencia | MIT (código y parámetros); arte y marca de Tablinum con licencia separada |
-| Formato de pesos | ONNX, TFLite/LiteRT, GGUF personalizado (sin soporte para chat ni llama.cpp), más Router.json obligatorio |
+| Longitud de contexto | No disponible (modelo tabular, no de secuencia de texto) |
+| Tipos de cuantizacion | No disponible explícitamente; el repo ofrece artefactos ONNX, GGUF y TFLite/LiteRT |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | LiteRT/TFLite, ONNX, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador ridge lineal entrenado sobre un vector de 206 características construido a partir de indicadores de palabras y frases. Cada perfil de aplicación (Excel, Word, PowerPoint, Outlook) comparte el mismo clasificador subyacente pero impone restricciones sobre qué estados de aplicación y fuentes de reglas están permitidos. El vector produce cuatro puntuaciones en el orden especificado en `Router.json`, y el host valida vocabulario cerrado, unidades, fechas, conflictos de revisión y alcance de aprobación.
+No se ha publicado información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la información disponible. Los metadatos indican que el modelo se distribuye a través de la librería LiteRT y que existen exportaciones en ONNX y GGUF, lo que sugiere un modelo tabular muy pequeño (824 parámetros) entrenado para una tarea de clasificación de estados entre aplicaciones de Office.
 
-El entrenamiento se realizó sobre 104 ejemplos sintéticos en inglés de comparadores. No se reporta uso de RLHF, DPO ni datos reales de empresa. La innovación técnica principal no está en la arquitectura (lineal y sencilla) sino en el flujo de trabajo: en lugar de interpretar cada frase de una orden con un LLM, se interpretan 13 frases una sola vez y se aplican comprobaciones locales. En una comparación controlada de cuatro aplicaciones, 128 órdenes generadas consumieron 65 858 tokens con revisión directa por lotes frente a 13 887 tokens con interpretación única de 13 frases y comprobaciones locales, con 127 y 128 decisiones coincidentes con la referencia respectivamente. El paquete incluye además un árbol de diapositivas de PowerPoint separado (`slides.json` y `slides.onnx`) activable con `MICROMANAGER_SUITE_SLIDES=1`.
+La documentación del autor describe el comportamiento esperado sobre un conjunto sintético de 96 pedidos que cubren las 16 combinaciones de los estados "Clear" y "Hold" en cuatro aplicaciones (Excel, Word, PowerPoint y Outlook). En esa prueba, el modelo identificó correctamente las 192 copias incorrectas de un total de 384 estados y dejó intactas las otras 192, comparando además la lista exacta de aplicaciones afectadas. No se especifican datos sobre el dataset de entrenamiento, número de tokens, composición ni si hubo técnicas de ajuste como RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación tabular binaria de políticas Clear/Hold por aplicación (Excel, Word, PowerPoint, Outlook).
-- Comparación de una orden única a través de las cuatro aplicaciones y devolución de las aplicaciones afectadas cuando hay discrepancia.
-- Detención de la revisión cuando falta evidencia (política de "missing evidence stops the review").
-- Validación en el host de vocabulario cerrado, unidades, fechas, conflictos de revisión y alcance de aprobación.
-- Integración con Model Context Protocol mediante la herramienta `review_policy` con parámetro `pack` = `Office`.
-- Ejecución local offline con verificación de hashes SHA-256 antes de cargar datos.
-- Selección automática de backend: un acelerador detectado debe ejecutar el grafo, devolver las respuestas de referencia y superar la búsqueda local para calificar.
-- Soporte de árbol de diapositivas de PowerPoint como conjunto separado.
-- No dispone de generación de texto, razonamiento abierto, código, matemáticas, visión, tool calling genérico ni capacidades multilingües más allá del inglés.
+- Clasificación tabular de estados de pedidos a partir de entradas estructuradas de cuatro aplicaciones de Office (Excel, Word, PowerPoint y Outlook).
+- Detección de copias desactualizadas y propuesta de correcciones concretas (por ejemplo, proponer "Hold" cuando la regla vigente lo exige).
+- Integración con el Model Context Protocol (MCP) mediante la herramienta `review_policy`, con paquetes como `Office`.
+- Ejecución local en CPU mediante LiteRT, ONNX o GGUF, sin depender de servicios en la nube.
+- Soporte de procesamiento por lotes: en la grabación publicada, 96 llamadas individuales tardaron 481,0 ms frente a 18,9 ms en una sola llamada por lotes, con las 96 decisiones coincidiendo.
+- Capacidad de restauración de gráficos en presentaciones: el MCP de Office puede reconstruir un gráfico faltante a partir de un PDF aprobado coincidente, con coincidencia píxel a píxel.
+- No dispone de generación de texto libre, razonamiento general, código ni matemáticas, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Revisión de órdenes de compra entre aplicaciones: el modelo compara una orden en Excel, Word, PowerPoint y Outlook y devuelve las aplicaciones con estado discrepante, permitiendo bloquear la orden (Hold) o liberarla (Clear) de forma determinista.
-- Automatización de aprobaciones con umbral económico: en el ejemplo incluido, las dos primeras entradas proponen Hold y la tercera queda Clear porque está un céntimo por encima del límite, lo que ilustra el uso para validar importes frente a topes definidos en la política.
-- Integración en flujos MCP: un cliente MCP invoca `review_policy` con `pack` = `Office` y `example.json`, obteniendo decisiones auditables sin salir del entorno local.
-- Despliegue offline en entornos sin red: extrayendo el ZIP en un directorio propio, apuntando `MICROMANAGER_HOME` y fijando `HF_HUB_OFFLINE=1`, el modelo funciona sin conexión con verificación de integridad por hash.
-- Inferencia en dispositivos de borde y CPU: los formatos LiteRT y ONNX permiten ejecutar el grafo en hosts sin GPU; en un host Windows Snapdragon, DirectML ejecutó la matriz de comparación ONNX y coincidió en las 156 frases soportadas.
-- Validación previa de documentos antes de edición: el modelo actúa como preflight de archivos y comprobación de política, aunque no infiere significado de negocio ni autoriza ediciones automáticas.
-- Revisión de diapositivas de PowerPoint: con `MICROMANAGER_SUITE_SLIDES=1` se activa el árbol de diapositivas incluido, siempre que las entradas medidas sean compatibles.
+- Revisión de coherencia de pedidos entre aplicaciones: el modelo compara los estados de un pedido en Excel, Word, PowerPoint y Outlook frente a una regla vigente y señala qué copias deben corregirse. Es adecuado porque la tarea es estrictamente de clasificación sobre datos estructurados y el modelo está entrenado para las 16 combinaciones posibles.
+- Automatización de flujos de oficina vía MCP: se integra en un cliente MCP (por ejemplo, Codex o ZCode) para que un agente pueda invocar `review_policy` con un `example.json` y el paquete `Office`, obteniendo decisiones deterministas sin consumir tokens de un LLM.
+- Auditoría de documentos antes de envío: antes de distribuir un pedido, el modelo verifica si la presentación, el correo y el documento de despacho coinciden con la hoja de cálculo y propone los cambios necesarios.
+- Restauración de gráficos en presentaciones offline: el MCP de Office recupera un gráfico ausente a partir de un PDF aprobado, útil en entornos sin conexión donde los recursos enlazados se han perdido.
+- Procesamiento por lotes en servidores CPU locales: con 96 decisiones en 18,9 ms en modo batch, es apto para revisiones masivas de pedidos en pipelines internos sin GPU.
+- Validación en pipelines de CI/CD documental: puede ejecutarse como paso de verificación en la generación automatizada de informes de oficina, comprobando que los estados exportados cumplen las reglas antes de publicar.
+- Despliegue en entornos air-gapped: al soportar `HF_HUB_OFFLINE=1` y ejecución con LiteRT/ONNX/GGUF, encaja en organizaciones que no permiten salida a internet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de evaluación reportados por el autor son:
+| Prueba | Resultado | Contexto |
+|---|---|---|
+| 96 llamadas individuales | 481,0 ms | Servidor CPU local en caliente, MicroManager v0.2.0rc3 |
+| 1 llamada por lotes (96 decisiones) | 18,9 ms | Mismo entorno; ahorro de 95 llamadas MCP |
+| Conjunto sintético de 96 pedidos (16 combinaciones x 6) | 192 copias incorrectas identificadas de 384 estados; 192 correctas sin tocar | 90 pedidos requerían al menos una corrección |
+| Reparación de gráfico desde PDF aprobado | Coincidencia píxel a píxel en la página renderizada | Grabación Repair |
 
-| Prueba | Resultado |
-|---|---|
-| Lote sintético de 96 órdenes en modo frontera | Coincidencia con la referencia en JSON, ONNX, LiteRT, GGUF y modo automático |
-| Frases soportadas en host Windows Snapdragon con DirectML (ONNX) | 156/156 coincidencias |
-| Comparación de flujo con 128 órdenes generadas (revisión directa por lotes) | 65 858 tokens, 127/128 decisiones coincidentes |
-| Comparación de flujo con 128 órdenes generadas (13 frases interpretadas una vez + comprobaciones locales) | 13 887 tokens, 128/128 decisiones coincidentes |
-| Búsqueda local con ejemplos de revisor simulados | 128/128 coincidencias |
-| NPU o TPU | No se reclama ningún resultado |
+El autor advierte que las cifras de latencia cubren solo comprobaciones locales y que el uso de tokens del modelo y el tiempo extremo a extremo de la aplicación quedaron fuera de la medición. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo cual es coherente con la naturaleza tabular del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo es un clasificador de 824 parámetros que cabe en memoria de CPU (el repositorio ocupa 0,0 GB).
-- GPU recomendadas: no se especifican; el autor reporta ejecución en CPU y en un host Windows Snapdragon con DirectML para ONNX.
-- Cabe en cualquier GPU consumer y en CPU sin requisitos relevantes.
-- Opciones de despliegue: ONNX Runtime (classifier.onnx), LiteRT/TFLite (classifier.tflite), lector GGUF propio (classifier.gguf, sin soporte de llama.cpp ni chat), y cliente MCP mediante el wheel `micromanager_pptx-0.2.0rc1`.
-- Latencia y throughput: no disponibles. El autor indica que la selección automática prefirió la búsqueda local en CPU por ser más rápida en el host probado.
+- VRAM estimada para inferencia: no disponible; con 824 parámetros y formatos LiteRT, ONNX y GGUF, la inferencia se plantea en CPU.
+- GPU recomendadas: no disponibles; el caso de uso documentado emplea servidores CPU locales en caliente.
+- ¿Cabe en GPU de consumo? No aplica; el modelo está diseñado para ejecución en CPU.
+- Opciones de despliegue: LiteRT (librería declarada), ONNX Runtime, llama.cpp/GGUF, y el servidor MCP de MicroManager (rueda `micromanager_pptx-0.2.0rc3-py3-none-any.whl`).
+- Latencia y throughput estimados: 481,0 ms para 96 llamadas individuales y 18,9 ms para una llamada por lotes de 96 decisiones en CPU local en caliente.
 
 ## Comparativa con modelos similares
 
-No disponible. El modelo pertenece a una categoría muy específica (clasificador tabular de políticas de Office empaquetado para MCP) y no se han identificado alternativas comparables en la información proporcionada.
+No disponible. No se han encontrado en la información proporcionada modelos comparables de clasificación tabular con integración MCP y soporte multi-aplicación de Office. Los clasificadores tabulares convencionales (por ejemplo, árboles de decisión o modelos lineales exportados a ONNX) comparten la escala de parámetros, pero no se dispone de datos de rendimiento comparables publicados junto a este modelo.
 
 ## Limitaciones y advertencias
 
-- Uso restringido a políticas binarias Clear o Hold donde una condición falsa implica el estado opuesto.
-- La entrada debe ser datos estructurados; el preflight de archivos no puede inferir significado de negocio.
-- Las aprobaciones aportadas por el llamador deben verificarse de forma independiente.
-- El conjunto de entrenamiento es sintético (104 ejemplos); no se hace ninguna afirmación de precisión no asistida en empresas reales.
-- No se autorizan ediciones automáticas.
-- El paquete por sí solo no tiene una reducción de coste de API medida.
-- El modelo de política no puede proporcionar las señales medidas que requieren los votos de diapositivas.
-- Un idioma desconocido requiere interpretación externa; solo se declara inglés.
-- La licencia MIT cubre código y parámetros, pero el arte y la marca de Tablinum quedan bajo licencia separada.
-- El formato GGUF incluido es un tensor personalizado para el lector suministrado; no funciona con llama.cpp ni con interfaces de chat.
-- La release estable solo de PowerPoint no ofrece revisión de políticas; esta capacidad es exclusiva de la versión 0.2.0rc1.
-- El modelo está marcado como experimental y en estado de prelanzamiento (rc1).
+- Modelo experimental en preview (0.2.0rc3): la API y el comportamiento pueden cambiar sin aviso.
+- No es un modelo de lenguaje: no genera texto, no razona y no debe usarse para tareas fuera de la clasificación tabular de estados.
+- Solo soporta inglés en los metadatos; no hay evidencia de manejo de otros idiomas.
+- Las métricas de acierto provienen de un conjunto sintético diseñado (96 pedidos, 16 combinaciones); el propio autor advierte que sus proporciones no estiman la frecuencia real de estos casos en una empresa.
+- Las cifras de rendimiento cubren solo comprobaciones locales; no incluyen el uso de tokens del modelo ni el tiempo extremo a extremo de la aplicación.
+- Las comprobaciones de archivos no pueden aportar las señales visuales del árbol de diapositivas; para cambios medidos en presentaciones se requiere el árbol incluido con `MICROMANAGER_SUITE_SLIDES=1` y `slides.json` (y opcionalmente `slides.onnx`).
+- La release estable solo de PowerPoint no ofrece revisión de políticas; es necesario el paquete preview.
+- Riesgo de alucinación: no aplica en el sentido habitual, pero sí existe riesgo de clasificación errónea si las entradas no siguen el esquema esperado; los estados ausentes requieren inspección manual.
+- Licencia MIT: permite uso comercial, modificación y redistribución con atribución y sin garantía.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tablinum/MicroManager-Office
-- Descarga ZIP: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/MicroManager-Office.zip?download=true
-- SHA-256: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/SHA256SUMS
-- Router.json: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/Router.json?download=true
-- classifier.onnx: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/classifier.onnx?download=true
-- classifier.tflite: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/classifier.tflite?download=true
-- classifier.gguf: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/classifier.gguf?download=true
-- example.json: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/example.json
-- Release MCP v0.2.0rc1: https://github.com/chadstthomas-svg/MicroManager/releases/tag/v0.2.0rc1
+- Modelo en Hugging Face: https://huggingface.co/tablinum/MicroManager-Office
+- ZIP de inicio: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/MicroManager-Office.zip?download=true
+- Instalación del MCP (release v0.2.0rc3): https://github.com/chadstthomas-svg/MicroManager/releases/tag/v0.2.0rc3
 - Cookbook de Office: https://github.com/chadstthomas-svg/MicroManager/blob/main/docs/cookbook.md
-- Página de las cinco fichas: https://chadstthomas-svg.github.io/MicroManager/office.html
+- Gráficos de Office: https://chadstthomas-svg.github.io/MicroManager/office.html#charts
+- Grabaciones y comparativas: https://chadstthomas-svg.github.io/MicroManager/watch.html
+- Grabación Office (vídeo): https://huggingface.co/tablinum/MicroManager-Office/resolve/main/recordings/Office.mp4?download=true
+- Mediciones Office: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/recordings/Office.json
+- Grabación Repair (vídeo): https://huggingface.co/tablinum/MicroManager-Office/resolve/main/recordings/Repair.mp4?download=true
+- Mediciones Repair: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/recordings/Repair.json
+- Reproducción de la comparativa: https://github.com/chadstthomas-svg/MicroManager/tree/main/benchmarks/recordings
+- Resultados brutos: https://huggingface.co/tablinum/MicroManager-Office/blob/main/Results.json
+- Reproducción del test de políticas: https://github.com/chadstthomas-svg/MicroManager/blob/v0.2.0rc3/benchmarks/policy_cards.py
+- Ejemplo JSON: https://huggingface.co/tablinum/MicroManager-Office/resolve/main/example.json
+- Configuración de Codex: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.toml
+- Configuración de cliente JSON y ZCode: https://github.com/chadstthomas-svg/MicroManager/blob/main/configs/preview.json

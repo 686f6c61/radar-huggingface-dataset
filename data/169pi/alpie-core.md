@@ -1,99 +1,114 @@
 # 169Pi/Alpie-Core
 
 ## Resumen
-Alpie-Core es un modelo de lenguaje de 32.000 millones de parámetros desarrollado por 169Pi AI (India), construido mediante ajuste fino supervisado (SFT) con LoRA/QLoRA en 4 bits sobre el modelo base deepseek-ai/DeepSeek-R1-Distill-Qwen-32B. El modelo se distribuye como adaptador LoRA (repo de 0,6 GB) que requiere cargar el modelo base por separado, y está orientado a tareas de razonamiento, código y matemáticas, con un contexto declarado de 65.000 tokens y una longitud máxima de salida de 16.384 tokens.
 
-El modelo se presenta como uno de los primeros modelos de razonamiento cuantizados a 4 bits entrenados en India y, según el autor, entre los primeros a esta escala a nivel mundial. El entrenamiento se realizó con solo 8 GPU Hopper, utilizando datasets sintéticos con abundancia de contenido STEM, junto con datos curados sobre derecho, contexto indio, exámenes y contenido multilingüe. La cuantización empleada es NF4 de 4 bits con doble cuantización.
+Alpie Core es un modelo de razonamiento de 32.000 millones de parametros derivado de DeepSeek-R1-Distill-Qwen-32B, publicado por 169Pi y distribuido en cuantizacion de 4 bits NF4 con doble cuantizacion. Su propuesta principal es ofrecer capacidades de razonamiento de un modelo de 32B en un espacio de memoria de aproximadamente 20 GB de RAM o VRAM, lo que permite ejecutarlo en GPUs de gama alta para consumo en lugar de requerir hardware de centro de datos. La arquitectura subyacente es Qwen2 (transformer denso) y mantiene la ventana de contexto de 65.000 tokens del modelo base, con una longitud maxima de salida de 16.384 tokens.
 
-Su relevancia radica en la reducción drástica de la huella de memoria (aproximadamente 20 GB según las instrucciones de Ollama del autor) manteniendo, según la model card, un rendimiento competitivo con modelos propietarios de frontera en benchmarks de razonamiento y código. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+El modelo se ha ajustado mediante SFT con LoRA y QLoRA (rango 16, alpha 16, dropout 0,05) sobre 8 GPU NVIDIA H100-80GB durante 408 horas, combinando datos sinteticos ricos en STEM, razonamiento y codigo con datos curados de derecho, contexto indio y examenes competitivos. El autor reporta resultados destacados en GSM8K (92,75%), MMLU (81,28%) y SWE-Bench Verified (57,8%), presentandose como uno de los primeros modelos de razonamiento ajustados en 4 bits desarrollados en India. Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), basada en DeepSeek-R1-Distill-Qwen-32B |
+| Arquitectura | Transformer denso Qwen2 (base: DeepSeek-R1-Distill-Qwen-32B) |
 | Parametros totales | 32.000 millones (cuantizados a 4 bits) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 65.000 tokens |
-| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion (QLoRA); pesos distribuidos como adaptador LoRA |
-| Idiomas soportados | Ingles (en), hindi (hi) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 65.000 tokens (maximo de salida: 16.384 tokens) |
+| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion (bitsandbytes); FP16 como base de computo |
+| Idiomas soportados | Ingles e hindi (incluye hinglish) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA/PEFT); el modelo base se carga por separado en float16 |
-| Longitud maxima de salida | 16.384 tokens |
-| Metodo de entrenamiento | SFT con LoRA/QLoRA sobre datos sinteticos y curados |
-| Tamano del repositorio | 0,6 GB (adaptador) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
-Alpie-Core hereda la arquitectura transformer decoder-only de la familia Qwen2 a través del modelo destilado DeepSeek-R1-Distill-Qwen-32B. No se introduce una arquitectura nueva: el trabajo consiste en un ajuste fino supervisado (SFT) con LoRA y QLoRA en precisión de 4 bits (NF4 con doble cuantización), realizado sobre 8 GPU Hopper. El repositorio contiene únicamente el adaptador LoRA (0,6 GB), por lo que la inferencia requiere descargar y cargar el modelo base de 32B por separado, tal como muestra el ejemplo con `PeftModel` de la model card.
 
-Los datos de entrenamiento combinan datasets sintéticos con alta proporción de contenido STEM (razonamiento, matemáticas, código) y datos curados adicionales sobre derecho, contexto indio, exámenes y contenido multilingüe. El autor declara énfasis en claridad de las respuestas, filtrado de contenido inseguro, comunicación transparente de incertidumbre, manejo de temas sensibles, sensibilidad cultural y prevención de filtrado de datos privados o trazas internas de razonamiento. No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO; la model card solo menciona SFT.
+Alpie Core parte de DeepSeek-R1-Distill-Qwen-32B, un transformer denso de la familia Qwen2 con 32.000 millones de parametros. Sobre esa base se aplico un ajuste supervisado (SFT) con LoRA y QLoRA de rango 16 y alpha 16, manteniendo los pesos en 4 bits NF4 con doble cuantizacion y computo en FP16. El proceso se estructuro en tres fases: destilacion multietapa, SFT y alineamiento de seguridad. El entrenamiento se ejecuto en 8 GPU NVIDIA H100-80GB durante 408 horas, y el autor estima una eficiencia de entrenamiento entre 2 y 3 veces superior a la de un ajuste equivalente en FP16.
+
+Los datos de entrenamiento combinan conjuntos abiertos curados con datos sinteticos propietarios generados por LLM, con dominios que cubren matematicas, programacion, razonamiento, ciencia, examenes competitivos indios (JEE, NEET, UPSC), derecho y contenido multilingue en hindi e hinglish. El autor atribuye a los datos sinteticos una mejora del 15-20% en STEM y programacion. El ajuste hizo enfasis en seis areas: comprension del usuario y claridad, seguridad y guias eticas, comunicacion transparente de limites de conocimiento, manejo de temas complejos y sensibles, y calidad pedagogica de las respuestas.
 
 ## Capacidades
-- Generación de texto conversacional con soporte de streaming token a token.
-- Razonamiento multi-paso y resolución de problemas complejos, heredado del linaje DeepSeek-R1.
-- Generación y razonamiento sobre código, incluyendo tareas de reparación de software (el autor reporta resultados en SWE-Bench Verified).
-- Matemáticas: resolución de problemas aritméticos y de razonamiento cuantitativo (resultados reportados en GSM8K).
-- Razonamiento sobre documentos largos gracias a la ventana de contexto de 65.000 tokens.
-- Capacidades multilingües limitadas a inglés e hindi según los metadatos del modelo.
-- Compatibilidad con la API de OpenAI a través del servicio alojado de 169Pi (streaming, async, contexto largo).
-- SDK oficial en Python (`pi169`) con interfaz tipada, soporte async/await y streaming.
-- No se documenta soporte explícito de tool calling, function calling ni visión en la información disponible.
+
+- Generacion de texto y razonamiento de multiples pasos, con soporte de modo de pensamiento (etiquetas think) heredado del modelo base.
+- Razonamiento matematico avanzado: el autor reporta 92,75% en GSM8K, 70,00% en MATH-500 y 47,34% en AIME.
+- Generacion y resolucion de codigo, incluyendo tareas de ingenieria de software del mundo real (SWE-Bench Verified 57,8%).
+- Conocimiento general y cientifico: MMLU 81,28%, MMLU-Pro 64,78%, GPQA Diamond 40,91%, ARC Challenge 67,58%.
+- Razonamiento de sentido comun: HellaSwag 84,66%, CommonSenseQA 87,06%, Winogrande 79,53%, PIQA 83,24%.
+- Contexto largo de hasta 65.000 tokens para razonamiento sobre documentos extensos y multiples fuentes.
+- Capacidades multilingues limitadas a ingles e hindi (con soporte de hinglish).
+- Contexto indio especializado: examenes competitivos, derecho y terminologia local.
+- Soporte de conversacion multi-turno y formato compatible con text-generation-inference y endpoints.
+- No se menciona soporte explicito de tool calling, function calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
-- Razonamiento matemático asistido: el modelo puede resolver problemas de varios pasos y explicar el procedimiento, adecuado para herramientas educativas o de tutoría en STEM gracias a su entrenamiento con datos sintéticos ricos en matemáticas.
-- Generación y revisión de código: puede integrarse en pipelines de desarrollo para explicar fragmentos, proponer correcciones o resolver incidencias acotadas, apoyándose en su especialización en código y en el contexto de 65K tokens para manejar repositorios de tamaño medio.
-- Reparación de bugs en flujos de CI/CD: el autor reporta resultados en SWE-Bench Verified, lo que lo hace candidato para asistentes de mantenimiento de software que analizan trazas de error y proponen parches.
-- Procesamiento de documentos largos: contratos, informes técnicos o expedientes de hasta 65.000 tokens pueden analizarse en una sola pasada sin fragmentación, útil en entornos legales o de auditoría.
-- Atención al cliente en inglés e hindi: conversaciones multi-turno con contexto extenso y respuestas en streaming de baja latencia a través de la API compatible con OpenAI o del despliegue local con Ollama.
-- Asistencia en preparación de exámenes: el entrenamiento incluye datos de exámenes y contexto indio, lo que lo hace adecuado para plataformas de estudio orientadas a ese mercado.
-- Despliegue en infraestructura modesta: con aproximadamente 20 GB de RAM/VRAM según el autor, puede ejecutarse en una sola GPU consumer de gama alta o en servidores sin aceleradores de gran formato, reduciendo costes frente a modelos de 32B en precisión completa.
+
+- Resolucion de problemas matematicos y cientificos: el modelo puede abordar problemas de competicion (AIME, MATH-500) y ejercicios de nivel universitario gracias a su modo de razonamiento multi-paso y su entrenamiento especifico en STEM, con una ventana de 65.000 tokens que permite incluir enunciados largos y contexto adicional.
+- Asistencia en ingenieria de software: con un 57,8% en SWE-Bench Verified, puede utilizarse para resolver issues reales de repositorios, generar parches y explicar cambios en codigo, integrándose en flujos de revision o en pipelines de CI/CD como asistente de correccion.
+- Preparacion de examenes competitivos indios: su entrenamiento en JEE, NEET y UPSC lo hace adecuado para plataformas de tutorizacion que generan explicaciones pedagogicas paso a paso en ingles o hindi.
+- Razonamiento sobre documentos largos: los 65.000 tokens de contexto permiten analizar articulos de investigacion, contratos o expedientes legales completos y responder preguntas que requieren sintetizar informacion de varias secciones.
+- Atencion al cliente en hindi e ingles: puede gestionar conversaciones multi-turno en ambos idiomas, incluyendo hinglish, con respuestas directas y alineadas con guias de seguridad, lo que resulta util para mercados del sur de Asia.
+- Analisis legal asistido: el entrenamiento con datos de derecho indio permite resumir normativa, explicar conceptos juridicos y responder consultas preliminares, siempre con supervision humana por el riesgo de alucinacion.
+- Despliegue en hardware de gama alta para consumo: al requerir aproximadamente 20 GB de RAM o VRAM en 4 bits, puede ejecutarse en una unica RTX 4090 o A6000 para prototipos, demos internas o entornos de desarrollo sin acceso a infraestructura de centro de datos.
 
 ## Benchmarks y rendimiento
-Los datos provienen exclusivamente de la model card del autor; no se han verificado de forma independiente.
 
-| Benchmark | Resultado reportado | Configuracion |
-|---|---|---|
-| MMLU | 81,28 % | 5-shot |
-| GSM8K | 92,75 % | 8-shot |
-| SWE-Bench Verified | 57,8 % | no especificada |
+| Benchmark | Alpie Core (4-bit) | Categoria |
+|---|---:|---|
+| MMLU (5-shot) | 81,28% | Conocimiento general |
+| MMLU-Pro | 64,78% | Conocimiento general |
+| GSM8K (8-shot) | 92,75% | Matematicas |
+| MATH-500 | 70,00% | Matematicas avanzadas |
+| AIME | 47,34% | Matematicas avanzadas |
+| GPQA Diamond | 40,91% | QA de nivel de posgrado |
+| BBH | 85,12% | Razonamiento |
+| AGIEval | 64,98% | Inteligencia general |
+| SWE-Bench Verified | 57,8% | Ingenieria de software |
+| MBPP | 75,20% | Programacion |
+| HumanEval | 57,23% | Programacion |
+| TruthfulQA (MC2) | 60,05% | Veracidad |
+| ARC Challenge | 67,58% | Ciencia |
+| HellaSwag | 84,66% | Sentido comun |
+| CommonSenseQA | 87,06% | Sentido comun |
+| Winogrande | 79,53% | Razonamiento de sentido comun |
+| PIQA | 83,24% | Razonamiento fisico |
 
-El autor afirma que estos resultados son competitivos con GPT-4o y Claude 3.5 Sonnet en razonamiento y código, pero no se aportan en la información disponible las puntuaciones de esos modelos comparados ni la metodología exacta de evaluación.
+El autor publica graficas comparativas frente a DeepSeek-V2, Qwen2.5 72B, Llama 3.1 405B, Gemma-3 27B-PT y Mistral-Small-24B, y afirma que Alpie Core ocupa la primera posicion en SWE-Bench Verified y la tercera en Humanity's Last Exam dentro de esa comparativa. Los valores numericos de esos modelos no se detallan en la informacion disponible, por lo que no se reproducen aqui. No se han publicado resultados de benchmarks independientes en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: aproximadamente 20 GB mínimos según las instrucciones de Ollama del autor para la variante empaquetada; el adaptador LoRA en sí ocupa 0,6 GB, pero requiere cargar el modelo base de 32B.
-- GPU recomendadas: el entrenamiento se realizó en 8 GPU Hopper (H100). Para inferencia, una GPU con 24 GB o más (RTX 3090, RTX 4090, A6000, L40S) es suficiente para la variante cuantizada a 4 bits; para precisión float16 del modelo base se necesitan aproximadamente 64 GB (A100 80GB, H100).
-- Cabe en GPU consumer: sí, en RTX 3090/4090 (24 GB) con la variante de 4 bits; no en GPUs de 8-16 GB.
-- Opciones de despliegue: Ollama (`ollama pull 169pi/alpie-core`), transformers con PEFT (`PeftModel`), API alojada de 169Pi compatible con OpenAI, SDK `pi169`. No se documenta soporte explícito para vLLM o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+
+- VRAM/RAM minima estimada: 20 GB para inferencia en 4 bits NF4, segun el autor.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX A6000 (48 GB), L40S (48 GB), A100 (40/80 GB), H100 (80 GB). El modelo cabe en una unica RTX 4090 en 4 bits, aunque con margen ajustado para contexto largo.
+- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 (24 GB) siempre que se limite la longitud de contexto o se use descarga de capas a CPU.
+- Opciones de despliegue: transformers (libreria nativa), text-generation-inference (TGI), Ollama (el autor publica una variante en ollama.com/169pi/alpie-core) y el SDK pi169 en PyPI. No se menciona soporte de vLLM ni llama.cpp en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Entrenamiento: 8 GPU NVIDIA H100-80GB durante 408 horas (dato del autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alpie-Core | 32B (4-bit) | 65K | Apache 2.0 | Adaptador LoRA safetensors | Fine-tune de DeepSeek-R1-Distill-Qwen-32B; benchmarks reportados por el autor |
-| DeepSeek-R1-Distill-Qwen-32B | 32B | 128K (según modelo original) | MIT (modelo base) | Safetensors | Modelo base sin cuantizar; referencia directa de comparación |
-| Qwen2.5-32B-Instruct | 32B | 128K | Apache 2.0 | Safetensors, GGUF | Alternativa generalista de mismo tamaño con amplio ecosistema |
-| Gemma-2-27B-IT | 27B | 8K | Gemma license | Safetensors | Menor contexto; licencia con restricciones de uso |
+| Alpie Core | 32B | 65K | 4-bit NF4 | Apache 2.0 | Hugging Face, Ollama, PyPI |
+| DeepSeek-R1-Distill-Qwen-32B | 32B | 65K (heredado) | FP16/BF16 | MIT (modelo base) | Hugging Face |
+| Qwen2.5 72B | 72B | 128K | FP16/BF16 | Apache 2.0 (segun variante) | Hugging Face |
+| Gemma-3 27B-PT | 27B | no disponible | FP16/BF16 | Gemma Terms | Hugging Face |
+| Mistral-Small-24B | 24B | no disponible | FP16/BF16 | Apache 2.0 | Hugging Face |
 
-La comparación de rendimiento con estas alternativas no está disponible en la información proporcionada; solo se dispone de los resultados del propio Alpie-Core.
+Alpie Core se posiciona como una alternativa cuantizada a 4 bits del modelo base, con menor huella de memoria que las versiones FP16 de DeepSeek-R1-Distill-Qwen-32B, Qwen2.5 72B o Llama 3.1 405B. Frente a Gemma-3 27B-PT y Mistral-Small-24B, el modelo de 169Pi compite en tamano similar pero con enfasis declarado en contexto indio y cuantizacion agresiva. Las comparativas de rendimiento publicadas por el autor no incluyen todos los valores numericos de los modelos alternativos en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Los benchmarks (MMLU, GSM8K, SWE-Bench) son reportados por el autor y no se han verificado de forma independiente; la afirmación de competitividad con GPT-4o y Claude 3.5 Sonnet carece de datos comparativos en la información disponible.
-- El repositorio contiene solo el adaptador LoRA (0,6 GB); es imprescindible descargar el modelo base de 32B, lo que incrementa sustancialmente los requisitos de almacenamiento y memoria respecto a lo que sugiere el tamaño del repo.
-- Idiomas limitados a inglés e hindi; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- Riesgo de alucinación inherente a los modelos destilados de razonamiento, especialmente en dominios fuera de STEM (derecho, medicina, finanzas) donde los datos de entrenamiento son sintéticos o curados de forma limitada.
-- El entrenamiento con datos sintéticos puede introducir sesgos y errores propagados del generador de datos; no se documenta ninguna evaluación de sesgos.
-- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines de automatización que dependan de function calling.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base DeepSeek-R1-Distill-Qwen-32B tiene su propia licencia que debe verificarse por separado antes de un despliegue comercial.
-- La fecha de actualización del repositorio (2026-11-06) es posterior a la de creación (2025-07-02) y el número de descargas es bajo (192), lo que sugiere una adopción limitada y poca validación por parte de la comunidad.
-- No hay información sobre latencia, throughput ni estabilidad en producción.
+
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar respuestas plausibles pero incorrectas, especialmente en derecho, medicina y examenes competitivos; el autor indica que el modelo comunica incertidumbre, pero no hay evaluacion independiente de esa afirmacion.
+- Sesgos conocidos: el entrenamiento con datos sinteticos y curados por el autor puede introducir sesgos de dominio (contexto indio, STEM) y sesgos de generacion del LLM que produjo los datos sinteticos; no se detallan evaluaciones de sesgo.
+- Cobertura idiomatica limitada: solo ingles e hindi; no se garantiza un rendimiento adecuado en castellano ni en otras lenguas, por lo que no es recomendable para despliegues multilingues amplios.
+- Cuantizacion de 4 bits: aunque el autor reporta resultados competitivos, la cuantizacion NF4 puede degradar tareas de razonamiento fino o generacion de codigo en comparacion con el modelo base en FP16; no se publican comparativas directas 4-bit frente a FP16.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base DeepSeek-R1-Distill-Qwen-32B tiene su propia licencia (MIT) y conviene verificar el cumplimiento de ambas al redistribuir.
+- Dependencia de bitsandbytes: el formato de cuantizacion esta ligado a la libreria bitsandbytes, lo que puede limitar la portabilidad a otros runtimes (por ejemplo, llama.cpp o motores que no soporten NF4).
+- Validacion limitada: el modelo tiene 628 descargas y 18 likes en Hugging Face en el momento de la consulta, y no se han localizado evaluaciones independientes; los benchmarks son autoinformados por el autor.
+- Fecha de actualizacion del repositorio: 2026-12-19, posterior a la fecha de creacion (2025-07-02); conviene revisar la model card vigente antes de desplegar.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/169Pi/Alpie-Core
-- Repositorio GitHub: https://github.com/169Pi/Alpie-Core
-- Web oficial de 169Pi AI: https://169pi.ai/
-- Perfil de Hugging Face del autor: https://huggingface.co/169Pi
-- SDK en PyPI: https://pypi.org/project/pi169/0.1/
-- LinkedIn: https://www.linkedin.com/company/169pi/
-- X (Twitter): https://x.com/169Pi_ai
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
+- Modelo hermano (Alpie Seed 9B): https://huggingface.co/169Pi/Alpie_seed
+- Sitio web del autor: https://169pi.ai
+- Ollama: https://ollama.com/169pi/alpie-core
+- PyPI (SDK pi169): https://pypi.org/project/pi169/

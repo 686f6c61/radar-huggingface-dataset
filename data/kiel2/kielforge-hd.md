@@ -2,91 +2,87 @@
 
 ## Resumen
 
-KielForge-HD (denominado Kiel-2-Image-HD en la model card) es un LoRA de Stable Diffusion XL entrenado por KielTech para la generación de personajes con acabado cinematográfico y alto nivel de detalle. Se distribuye como adaptador PEFT sobre `stabilityai/stable-diffusion-xl-base-1.0` y soporta tanto text-to-image como image-to-image, con resolución nativa de 1024×1024.
+KielForge-HD (denominado Kiel-2-Image-HD en la model card) es un modelo LoRA de Stable Diffusion XL (SDXL) orientado a la generacion de imagenes de personajes con acabado cinematografico y texturas de piel detalladas. Lo desarrolla KielTech (usuario kiel2 en Hugging Face) y se distribuye como adaptador LoRA sobre la base oficial `stabilityai/stable-diffusion-xl-base-1.0`, con soporte tanto de text-to-image como de image-to-image.
 
-El modelo está orientado a la producción de retratos y personajes consistentes: texturas de piel realistas, iluminación dramática y coherencia estilística entre generaciones. No es un modelo de lenguaje, sino un modelo de difusión, por lo que no dispone de ventana de contexto, capacidades de razonamiento simbólico ni tool calling.
+El modelo no es un LLM ni un modelo de lenguaje: es un adaptador de difusion para SDXL entrenado a resolucion estandar de 1024x1024. Su relevancia practica radica en que permite obtener un estilo consistente de personaje (marca "kiel-branded") sin necesidad de reentrenar la base, y en que el repositorio ofrece tres formatos de pesos: LoRA PEFT en safetensors, un checkpoint fusionado en fp16 y una cuantizacion GGUF Q4_K_M para inferencia local con poca memoria.
 
-Su relevancia práctica reside en que se publica en tres formatos utilizables: pesos LoRA en safetensors para carga dinámica, un checkpoint fusionado en fp16 y una cuantización GGUF Q4_K_M pensada para inferencia local con memoria reducida en ComfyUI. La licencia CreativeML OpenRAIL-M permite uso comercial con restricciones de uso.
+El repositorio ocupa 31,4 GB e incluye los pesos en los tres formatos mencionados. La licencia es CreativeML OpenRAIL-M, heredada de SDXL, lo que impone restricciones de uso aceptable adicionales a las puramente comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión latente (UNet + doble codificador de texto CLIP) sobre Stable Diffusion XL Base 1.0, adaptada mediante LoRA |
-| Parametros totales | No disponible (el recuento de parámetros del Hub no está verificado; no se infiere tamaño de pesos a partir de él) |
+| Arquitectura | Difusion latente (Stable Diffusion XL base 1.0) con adaptador LoRA |
+| Parametros totales | No disponible (el recuento de parametros del repositorio no esta verificado; no se infiere de los pesos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de difusión; la entrada es un prompt de texto y, opcionalmente, una imagen inicial) |
-| Tipos de cuantizacion | FP16 (checkpoint fusionado) y Q4_K_M (GGUF); los pesos LoRA se distribuyen en safetensors |
-| Idiomas soportados | No disponible (los prompts se procesan con los codificadores CLIP de SDXL, orientados principalmente a inglés) |
+| Longitud de contexto | No aplica (modelo de difusion; no hay ventana de contexto textual) |
+| Tipos de cuantizacion | FP16 (checkpoint fusionado) y GGUF Q4_K_M (4 bits) |
+| Idiomas soportados | No disponible (los prompts se procesan con el text encoder de SDXL) |
 | Licencia | CreativeML OpenRAIL-M |
-| Formato de pesos | safetensors (LoRA PEFT y checkpoint fusionado fp16) y GGUF (Q4_K_M) |
+| Formato de pesos | safetensors (LoRA PEFT y checkpoint fusionado fp16) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de bajo rango entrenado sobre SDXL Base 1.0. La arquitectura subyacente es la de SDXL: un UNet de difusión latente con bloques de atención, dos codificadores de texto CLIP (uno para el prompt y otro para el prompt negativo) y un VAE para codificar y decodificar el espacio latente. El LoRA modifica las matrices de proyección de los bloques de atención y de las capas lineales del UNet, sin alterar la arquitectura base.
+KielForge-HD es un LoRA de SDXL. La arquitectura subyacente es la de SDXL Base 1.0: un UNet de difusion latente con text encoders CLIP (CLIP-L y OpenCLIP ViT-bigG) y un VAE, operando a resolucion nativa de 1024x1024. El adaptador LoRA se aplica sobre las capas de atencion cruzada y proyecciones del UNet, y se carga en Diffusers mediante `load_lora_weights` con `cross_attention_kwargs={"scale": 0.75}` como valor recomendado en los ejemplos de la model card.
 
-La model card indica entrenamiento a resolución estándar de SDXL (1024×1024) y describe el objetivo como generación de personajes con texturas de piel ricas, iluminación dramática y consistencia estilística. No se publican detalles sobre el número de imágenes de entrenamiento, la composición del dataset, el rango del LoRA, la tasa de aprendizaje, el número de pasos ni si hubo etapas de ajuste adicionales. Tampoco se documenta ningún método de alineación o refinamiento posterior.
-
-Los parámetros de inferencia recomendados en la model card son 35 pasos de muestreo, guidance scale de 7.5 y una escala de LoRA de 0.75 mediante `cross_attention_kwargs`. Para image-to-image se recomienda una fuerza de 0.75.
+No se han publicado en la informacion disponible detalles sobre el dataset de entrenamiento (numero de imagenes, composicion, resolucion de las muestras, uso de captions sinteticos), ni sobre si hubo etapas de refinamiento, regularizacion o tecnicas como DreamBooth o LoRA con rank especifico. Tampoco se documenta el rango (rank) del adaptador ni la tasa de aprendizaje. La model card solo indica que el entrenamiento se realizo a resolucion SDXL estandar (1024x1024) y que el objetivo es la generacion de personajes con iluminacion dramatica y texturas de piel ricas.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) a 1024×1024.
-- Transformación de imágenes existentes (image-to-image) con control de la intensidad de edición mediante el parámetro `strength`.
-- Generación de retratos y personajes con texturas de piel detalladas e iluminación cinematográfica.
-- Consistencia estilística entre generaciones, orientada a personajes personalizados.
-- Soporte de prompt negativo para excluir artefactos (por ejemplo, "blurry", "deformed face", "plastic skin").
-- Carga dinámica y mezcla de pesos LoRA mediante PEFT y la librería diffusers.
-- Compatibilidad con flujos de trabajo de ComfyUI a través de la cuantización GGUF Q4_K_M.
-- No soporta tool calling, razonamiento multi-paso, agentes, visión por comprensión de imagen ni modo de razonamiento explícito.
+- Generacion text-to-image a 1024x1024 con SDXL Base 1.0 como modelo de partida.
+- Generacion image-to-image con control de fuerza de transformacion (`strength`, por ejemplo 0.75 en los ejemplos).
+- Estilizacion de personajes con identidad visual consistente ("custom-character", "kiel-branded").
+- Prompt negativo para suprimir artefactos tipicos (piel plastica, rostros deformes, baja calidad).
+- Carga dinamica y mezcla de LoRA mediante PEFT/Diffusers (`cross_attention_kwargs` con escala ajustable).
+- Inferencia local con cuantizacion GGUF Q4_K_M (pensada para ComfyUI y entornos con VRAM limitada).
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente: no es un modelo de lenguaje.
+- No se documentan capacidades multilingues especificas; dependen del text encoder de SDXL.
 
 ## Casos de uso
 
-- Generación de retratos para proyectos editoriales: el LoRA permite producir retratos de personajes con iluminación cinematográfica y texturas de piel realistas a 1024×1024, con un ajuste de escala de LoRA de 0.75 que mantiene el estilo sin saturar la estética base de SDXL.
-- Creación de hojas de personaje consistentes: al cargarse como LoRA sobre SDXL, puede combinarse con otros adaptadores y con prompts fijos de personaje para mantener coherencia visual entre distintas poses y encuadres.
-- Iteración sobre bocetos o fotografías de referencia: el pipeline image-to-image con `strength` de 0.75 permite reestilizar una imagen inicial hacia el look cinematográfico del modelo sin perder la composición de partida.
-- Previsualización rápida en estudios de diseño: la cuantización GGUF Q4_K_M reduce los requisitos de memoria y permite ejecutar el modelo en equipos con GPU de gama media dentro de ComfyUI para explorar variantes antes de renderizar en fp16.
-- Integración en pipelines de generación por lotes con diffusers: la carga del LoRA mediante `load_lora_weights` permite incorporar el estilo a un servicio de generación de imágenes existente sin sustituir el checkpoint base.
-- Prototipado de arte conceptual para videojuegos o animación: la combinación de text-to-image para exploración inicial e image-to-image para refinar diseños aprobados encaja en un flujo de preproducción con revisiones iterativas.
-- Personalización de avatares y retratos de marca: el modelo está etiquetado para personajes personalizados, por lo que puede emplearse en la generación de avatares estilizados siempre que se respete la licencia OpenRAIL-M.
+- Generacion de retratos de personaje para videojuegos o narrativa visual: el LoRA produce retratos cinematograficos con texturas de piel detalladas a 1024x1024, adecuados como avatares o fichas de personaje consistentes entre iteraciones.
+- Ilustracion editorial y concept art: con prompts descriptivos y un prompt negativo agresivo se obtienen imagenes de calidad de portada sin reentrenar la base, gracias a la escala de LoRA ajustable (0.75 recomendado).
+- Flujos de image-to-image para retoque estilistico: partiendo de una foto o render base, el pipeline `StableDiffusionXLImg2ImgPipeline` con `strength=0.75` reestiliza la imagen manteniendo la composicion.
+- Prototipado rapido de personajes en pipelines de diseno: la carga dinamica del LoRA en Diffusers permite intercambiar estilos sin recargar el modelo base, util en entornos de iteracion creativa.
+- Despliegue local en equipos con VRAM limitada: la version GGUF Q4_K_M permite ejecutar el modelo en ComfyUI o backends compatibles con GGUF, reduciendo el consumo de memoria frente al checkpoint fp16.
+- Integracion en herramientas de generacion por lotes: el checkpoint fusionado `model_merged_fp16.safetensors` simplifica el despliegue en servicios que no soportan carga de LoRA dinamica, a costa de perder la mezcla de adaptadores.
+- Generacion de material de marca o fan art bajo la marca Kiel: el tag "kiel-branded" indica que el estilo esta orientado a una identidad visual concreta, util para contenido coherente de una misma franquicia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, comparativas humanas) ni comparaciones con otros LoRA de SDXL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia general de SDXL Base 1.0 en fp16, la inferencia completa requiere del orden de 8-10 GB de VRAM, y puede reducirse con `enable_model_cpu_offload` o con la cuantización GGUF Q4_K_M.
-- GPU recomendadas: no disponibles en la documentación del modelo. La model card únicamente menciona `enable_model_cpu_offload()` para aliviar la carga de memoria.
-- Cabe en GPU de consumo: no confirmado por el autor. La existencia de una cuantización Q4_K_M en GGUF sugiere que el autor contempla inferencia local con memoria limitada, pero no se especifican modelos de GPU concretos.
-- Opciones de despliegue: diffusers (`StableDiffusionXLPipeline` y `StableDiffusionXLImg2ImgPipeline`) con carga de LoRA PEFT; ComfyUI mediante el archivo GGUF Q4_K_M; checkpoint fusionado fp16 para pipelines que no soporten LoRA.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia general de SDXL Base 1.0 en fp16, la inferencia completa suele requerir del orden de 8-12 GB de VRAM, y el LoRA anade una sobrecarga pequena; el ejemplo de la model card usa `enable_model_cpu_offload()` para reducir el pico de memoria.
+- La version GGUF Q4_K_M esta pensada para reducir el consumo de memoria en inferencia local (ComfyUI y backends GGUF), aunque no se especifica el ahorro exacto.
+- GPU recomendadas: no se documentan GPU concretas en la informacion disponible. Por el tamano de SDXL, GPUs consumer de gama alta (por ejemplo RTX 3090/4090 con 24 GB) son el escenario tipico; con offload de CPU es posible ejecutar en GPUs con menos VRAM.
+- Cabe en GPU consumer: si, en el rango de 8-12 GB o superior segun el modo de carga y el uso de offload; no se da una cifra oficial.
+- Opciones de despliegue: Diffusers (Python) con `StableDiffusionXLPipeline` y `StableDiffusionXLImg2ImgPipeline`; ComfyUI mediante el GGUF Q4_K_M; cualquier backend compatible con SDXL y LoRA PEFT.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| KielForge-HD (Kiel-2-Image-HD) | LoRA sobre SDXL Base 1.0 | 1024×1024 | CreativeML OpenRAIL-M | Hugging Face, safetensors y GGUF |
-| stabilityai/stable-diffusion-xl-base-1.0 | Checkpoint SDXL completo | 1024×1024 | CreativeML OpenRAIL-M | Hugging Face, diffusers |
-| stabilityai/stable-diffusion-xl-refiner-1.0 | Checkpoint SDXL refiner | 1024×1024 | CreativeML OpenRAIL-M | Hugging Face, diffusers |
-| Adaptadores LoRA de terceros sobre SDXL | LoRA | 1024×1024 | Variable según autor | Hugging Face |
+| Modelo | Tipo | Base | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KielForge-HD (kiel2) | LoRA SDXL | stabilityai/stable-diffusion-xl-base-1.0 | 1024x1024 | CreativeML OpenRAIL-M | Hugging Face (1659 descargas, 1 like) |
+| SDXL Base 1.0 (Stability AI) | Modelo base | — | 1024x1024 | CreativeML OpenRAIL-M | Hugging Face, oficial |
+| LoRA de personaje SDXL genericos | LoRA SDXL | SDXL Base 1.0 | 1024x1024 | Variable (a menudo OpenRAIL-M) | Hugging Face / Civitai |
 
-La comparación con otros LoRA de terceros no está disponible con datos verificables: no se han publicado métricas de calidad ni comparativas en la información proporcionada. Frente al checkpoint base de SDXL, KielForge-HD no cambia la arquitectura ni la resolución, sino que añade un ajuste de estilo y de generación de personajes; frente al refiner, cumple una función distinta (estilización frente a refinamiento de detalle).
+No se dispone de datos de rendimiento comparativo (benchmarks, FID, evaluaciones humanas) en la informacion proporcionada, por lo que la comparativa se limita a tipo, base, resolucion, licencia y disponibilidad. KielForge-HD se diferencia de SDXL Base 1.0 en que es un adaptador de estilo/personaje, no un modelo base; frente a otros LoRA de SDXL, su rasgo distintivo documentado es la marca Kiel y los tres formatos de pesos publicados (LoRA PEFT, fusionado fp16 y GGUF Q4_K_M).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor. Al derivar de SDXL Base 1.0, hereda los sesgos del modelo base en la representación de personas y culturas.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de artefactos visuales (anatomía incorrecta, manos deformadas, texto ilegible), mitigable parcialmente con prompt negativo.
-- Limitaciones de contexto o idioma: el modelo no tiene ventana de contexto; los prompts se procesan con los codificadores CLIP de SDXL, orientados principalmente a inglés, por lo que la calidad con prompts en castellano puede degradarse.
-- Restricciones de licencia: CreativeML OpenRAIL-M permite uso comercial pero impone restricciones de uso (prohibición de usos dañinos, de vigilancia masiva, de generación de contenido ilegal o de desinformación). Es necesario revisar los términos completos antes de desplegar en producción.
-- Caveats para producción: los parámetros de inferencia recomendados (35 pasos, guidance 7.5, escala LoRA 0.75) son específicos del autor y no han sido validados con métricas públicas; la cuantización Q4_K_M introduce pérdida de calidad frente a fp16; el tamaño del repositorio es de 31,4 GB, lo que implica un coste de almacenamiento y descarga considerable.
-- El recuento de parámetros del Hub no está verificado y no debe usarse para estimar tamaño de pesos ni requisitos de VRAM.
+- Sesgos conocidos: no se documentan en la model card; al heredar SDXL Base 1.0, el modelo arrastra los sesgos del dataset de entrenamiento de la base (representacion demografica, estilos dominantes).
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomia incorrecta (manos, rostros) y artefactos; la model card recomienda prompt negativo para mitigarlo.
+- Limitaciones de contexto o idioma: no aplica ventana de contexto; la calidad del prompt depende del text encoder de SDXL y no se documenta soporte multilingue especifico.
+- Restricciones de licencia: CreativeML OpenRAIL-M impone restricciones de uso aceptable (no uso ilegal, danino o de vigilancia no consentida, entre otras) y obligaciones de redistribucion de la licencia; no es una licencia permisiva sin condiciones.
+- Caveat de produccion: el recuento de parametros del repositorio no esta verificado y no debe usarse para estimar VRAM; el tamano del repo (31,4 GB) refleja los tres formatos de pesos, no el peso de inferencia de un solo formato.
+- La model card menciona el modelo como "LoRA / Checkpoint" y ofrece un checkpoint fusionado; hay que elegir el formato adecuado (LoRA para mezcla dinamica, fusionado para despliegue simple, GGUF para memoria limitada).
+- No hay informacion sobre el dataset de entrenamiento, lo que dificulta evaluar riesgos de sobreajuste o de reproduccion de estilos protegidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kiel2/KielForge-HD
-- Modelo base SDXL: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Hugging Face: https://huggingface.co/kiel2/KielForge-HD
+- Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
 - Referencia de la model card a Kiel-2-Image-HD: https://huggingface.co/kiel2/Kiel-2-Image-HD
-- Documentación de diffusers: no disponible en la información proporcionada
-- Paper de SDXL: no disponible en la información proporcionada
-- Repositorio o demo adicionales: no disponibles en la información proporcionada

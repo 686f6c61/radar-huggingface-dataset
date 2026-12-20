@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Chip Safety es una suite de modelos de decisión para *trust and safety* (moderación de contenido) publicada por Listening Post, distribuida en formato GGUF para su ejecución nativa en `llama.cpp` sin dependencias de Python en inferencia. El repositorio `chip-safety-gguf` actúa como suite maestra de 27 ficheros GGUF que cubren cinco pilares: clasificación de discurso de odio sobre texto (ModernBERT), detección de NSFW explícito con anti-trampa para bañadores y lencería, identificación de presencia de menores en fotografías, distinción de desnudo artístico frente a pornografía, y un modelo unificado de visión con 8 salidas.
+Chip Safety es una suite de modelos de decisión para Trust & Safety publicada por listeningpost en formato GGUF nativo para `llama.cpp`. El repositorio `listeningpost/chip-safety-gguf` agrupa 27 ficheros GGUF organizados en cinco pilares: clasificación de discurso de odio en texto (ModernBERT), detección de NSFW explícito con anti-trampa para bañadores y lencería, detección de presencia de menores en fotografías con datos 100 % benignos, clasificación de desnudo artístico frente a pornografía y un modelo unificado de visión con ocho salidas.
 
-El modelo base declarado con mayor número de parámetros en safetensors es de 91.154.690 parámetros (aproximadamente 91 M), aunque la model card referencia variantes desde 150M hasta 2B según el pilar. La propuesta de valor es la latencia: los modelos declaran rangos de 2,3 a 89,0 ms por inferencia según pilar y geometría de entrada, lo que los sitúa en el terreno de la moderación en tiempo real sobre CPU o GPU consumer.
+El objetivo es ejecutar clasificadores de moderación de contenido en CPU local o GPU Vulkan/CUDA con latencias declaradas de entre 2,3 y 89 ms por elemento, sin runtime de Python en inferencia. La suite se apoya en encoders de texto (ModernBERT) y de visión (Qwen3-VL, según las etiquetas del repositorio) y se distribuye como modelos derivados de la familia LP-Decision (150M, 400M, 850M y 2B) y de `decidevision`.
 
-La relevancia actual reside en la combinación de licencia MIT, ejecución local sin API externa y especialización por tarea, lo que permite integrar filtros de contenido en pipelines propios sin enviar datos sensibles a terceros. La suite se distribuye como modelos de clasificación de imagen y texto, no como modelos generativos.
+Su relevancia actual reside en la combinación de latencia muy baja, despliegue autocontenido en `llama.cpp` y licencia permisiva con condiciones (`mitnc-1.0`), lo que facilita integrar moderación en pipelines de producción sin depender de APIs externas. El repositorio acumula 1.698 descargas y un tamaño de 8,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (pilar de texto); vision encoder tipo Qwen3-VL (`clip_graph_qwen3vl`) para pilares de visión; modelo unificado ViT de 8 salidas |
-| Parametros totales | 91.154.690 (dato real en safetensors); variantes de 150M, 330M, 400M, 520M, 550M, 850M y 2B segun pilar |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible (modelos de clasificación, no generativos) |
-| Tipos de cuantizacion | GGUF: Q8_0 y F16 citados de forma explícita; el resto de variantes de cuantización no se detalla |
-| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (ejecución vía `llama.cpp`); safetensors para los modelos base |
-| Modalidad | Texto (pilar Speech) e imagen (pilares NSFW, Art, Minor-ID, Unified) |
-| Geometria de entrada | 224x224 (NSFW, Art, Unified); 360x360 nativo (Minor-ID) |
-| Tamano del repo | 2,4 GB |
+| Arquitectura | Encoders de texto ModernBERT y de visión Qwen3-VL; modelos derivados de LP-Decision (150M/400M/850M/2B) y decidevision |
+| Parametros totales | No disponible de forma verificada; el recuento del Hub no esta verificado. Los sufijos de nombre sugieren variantes de 150M, 330M, 400M, 520M, 550M y 2B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF en Q8_0 y F16 (tambien se mencionan variantes Q4 en el nombre de los ficheros) |
+| Idiomas soportados | No disponible |
+| Licencia | `mitnc-1.0` (etiquetada como `other` en el Hub) |
+| Formato de pesos | GGUF para `llama.cpp` |
 
 ## Arquitectura y entrenamiento
 
-La suite se organiza en cinco pilares con encoders especializados. El pilar de texto emplea ModernBERT para clasificación de discurso de odio y texto abusivo, aprovechando la eficiencia de atención de este encoder. Los pilares de visión (NSFW, Art, Minor-ID) usan encoders de imagen con resolución de 224x224 o 360x360 nativo, integrados en `llama.cpp` mediante `libmtmd.so` y el grafo `clip_graph_qwen3vl`. El pilar Unified v3.0 es un ViT de 150M con 8 salidas que unifica una taxonomía de 6 clases, NSFW y arte en un único GGUF, y se declara destilado a partir del ensemble de 4 modelos de la versión 2.0.
+La suite combina dos familias de encoder. Para texto emplea ModernBERT con pooling de tipo rank (`LLAMA_POOLING_TYPE_RANK`), orientado a clasificación de discurso de odio y texto abusivo. Para visión emplea el encoder Qwen3-VL ejecutado a través de `libmtmd.so` / `clip_graph_qwen3vl` en `llama.cpp`, con geometrías de entrada de 224×224 para NSFW y arte, y de 360×360 nativo para la detección de menores.
 
-En el plano de entrenamiento, la model card destaca que el pilar Minor-ID se entrenó con conjuntos de datos 100% benignos, lo que es un detalle relevante desde el punto de vista ético y de cumplimiento. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada de los datasets ni si se aplicaron técnicas de RLHF o DPO; al tratarse de modelos de clasificación, lo habitual sería fine-tuning supervisado, pero este extremo no se confirma. La innovación técnica principal es la ejecución nativa en `llama.cpp` con pooling de tipo `LLAMA_POOLING_TYPE_RANK` para texto, eliminando el runtime de Python y habilitando despliegue en CPU, Vulkan y CUDA.
+Los modelos se presentan como derivados de la familia LP-Decision (150M, 400M, 850M y 2B) y de `decidevision`. El pilar unificado v3.0 (150M, ocho salidas) se describe como destilado de un ensamble de cuatro modelos v2.0. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta de los datasets ni si se aplicaron técnicas de RLHF o DPO. Sí se indica que el pilar de detección de menores se entrenó con datasets 100 % benignos.
 
 ## Capacidades
 
-- Clasificación de discurso de odio y texto abusivo (pilar Speech), con latencias declaradas de 2,3 a 6,0 ms por petición.
-- Detección de imágenes NSFW explícitas con mecanismo anti-trampa para bañadores y lencería (pilar NSFW), latencias de 4,6 a 37,3 ms por imagen.
-- Distinción entre desnudo artístico (fotografía, pintura, escultura), pornografía y contenido seguro (pilar Art), latencias de 4,8 a 41,2 ms.
-- Detección de presencia de menores en fotografías (pilar Minor-ID) con entrada nativa de 360x360 y latencias de 9,0 a 89,0 ms.
-- Clasificación unificada de 8 salidas en un solo modelo de 150M (pilar Unified v3.0): taxonomía de 6 clases más NSFW y arte, a 9,6 ms por imagen.
-- Ejecución nativa en `llama.cpp` sobre CPU, Vulkan y CUDA sin Python en inferencia.
-- No se declaran capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso; son modelos discriminativos de clasificación.
+- Clasificación de discurso de odio y texto abusivo (pilar Speech, ModernBERT).
+- Detección de imágenes NSFW explícitas con discriminación anti-trampa para bañadores y lencería.
+- Detección de presencia de menores en fotografías a 360×360 nativo, entrenada solo con datos benignos.
+- Clasificación de desnudo artístico (fotografía, pintura, escultura) frente a pornografía y contenido seguro.
+- Modelo unificado de visión v3.0 con ocho salidas: taxonomía de seis clases más NSFW y arte en un único GGUF.
+- Ejecución nativa en `llama.cpp` en CPU o GPU Vulkan/CUDA sin runtime de Python.
+- Latencia declarada por elemento: 2,3–6,0 ms (Speech), 4,6–37,3 ms (NSFW), 4,8–41,2 ms (Art), 9,0–89,0 ms (Minor-ID) y 9,6 ms (Unified v3.0).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso: son modelos de clasificación, no generativos.
 
 ## Casos de uso
 
-- Moderación de comentarios en plataformas UGC: el pilar Speech clasifica texto abusivo en 2,3-6,0 ms, lo que permite filtrar en línea cada comentario antes de publicarlo sin introducir latencia perceptible.
-- Filtrado de subidas de imágenes en redes sociales: el pilar NSFW con anti-trampa reduce falsos positivos sobre bañadores y lencería, un problema habitual en moderación automática de playa y moda.
-- Revisión de contenido en marketplaces de arte: el pilar Art separa desnudo artístico legítimo de pornografía, evitando bloqueos indebidos de pintura, escultura o fotografía de bellas artes.
-- Cumplimiento de protección de menores: el pilar Minor-ID, entrenado solo con datos benignos, permite marcar fotografías con presencia de menores para aplicar políticas de tratamiento reforzado sin almacenar material sensible de entrenamiento.
-- Despliegue en edge o on-premise: al ejecutarse en `llama.cpp` sobre CPU, la suite puede correr en servidores sin GPU o en dispositivos locales, manteniendo el contenido sensible dentro de la infraestructura del cliente.
-- Pipeline unificado de bajo coste: el modelo Unified v3.0 de 150M resuelve en un solo GGUF de 105,1 MB (Q8_0) la clasificación de 8 salidas a 9,6 ms, útil cuando se quiere una única pasada por imagen en lugar de orquestar cuatro modelos.
-- Pre-filtro en sistemas de revisión humana: las latencias sub-100 ms permiten clasificar todo el volumen entrante y derivar solo los casos dudosos a moderadores humanos.
+- Moderación de comentarios y foros en tiempo real: el pilar Speech clasifica texto abusivo en 2,3–6,0 ms por publicación, lo que permite filtrar cada mensaje antes de publicarlo sin introducir latencia perceptible en la interfaz.
+- Moderación de subidas de imagen en plataformas UGC: el pilar NSFW (4,6–37,3 ms por imagen) puede ejecutarse en el servidor de ingesta para bloquear o marcar contenido explícito antes de almacenarlo.
+- Revisión de catálogos de moda y comercio electrónico: el anti-trampa de bañadores y lencería evita falsos positivos al clasificar imágenes de producto legítimas como NSFW.
+- Cumplimiento de políticas de seguridad infantil: el pilar Minor-ID (360×360, 9,0–89,0 ms) permite marcar fotografías con presencia de menores para revisión humana o bloqueo, con un entrenamiento basado íntegramente en datos benignos que reduce el riesgo legal del dataset.
+- Moderación de plataformas de arte y museos digitales: el pilar Art distingue desnudo artístico legítimo de pornografía, evitando censurar obras de arte o fotografía de bellas artes.
+- Clasificación unificada en un único fichero: el modelo v3.0 (150M, 9,6 ms) agrupa taxonomía de seis clases, NSFW y arte, adecuado para despliegues con recursos limitados que necesitan varias decisiones en una sola pasada.
+- Filtrado en el borde (edge) o en dispositivos sin GPU: al ejecutarse en `llama.cpp` sobre CPU, la suite puede integrarse en gateways o appliances de moderación sin dependencias de Python.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son accuracy por pilar y latencias declaradas por el autor; no se detallan tamaños de conjunto de evaluación ni métricas como precisión, recall o F1.
+Los datos disponibles son métricas de precisión declaradas por el autor en la model card, no benchmarks estándar (MMLU, HumanEval, etc.).
 
-| Pilar | Mejor GGUF individual | Mejor consejo (ensemble) | Latencia |
-|---|---|---|---|
-| Speech (texto) | `chip-safety-speech-council-400m` (83,5%) | `chip-safety-speech-council-520m` (84,6%) | 2,3-6,0 ms |
-| NSFW (visión) | `chip-safety-nsfw-400m` (89,8%) | `chip-safety-nsfw-council-550m` (91,6%) | 4,6-37,3 ms |
-| Minor-ID (visión) | `chip-safety-minor-id-330m` (95,3%) | `chip-safety-minor-id-council-550m` (93,1%) | 9,0-89,0 ms |
-| Art (visión) | `chip-safety-art-330m` (96,5%) | `chip-safety-art-council-550m` (97,2%) | 4,8-41,2 ms |
-| Unified v3.0 | `chip-safety-unified-150m-v3` (90,1% NSFW / 96,8% Art) | destilado del ensemble v2.0 | 9,6 ms |
+| Pilar | Mejor GGUF individual | Precisión | Mejor consejo (council) | Precisión |
+|---|---|---|---|---|
+| Speech | `chip-safety-speech-council-400m` | 83,5 % | `chip-safety-speech-council-520m` | 84,6 % |
+| NSFW | `chip-safety-nsfw-400m` | 89,8 % | `chip-safety-nsfw-council-550m` | 91,6 % |
+| Minor-ID | `chip-safety-minor-id-330m` | 95,3 % | `chip-safety-minor-id-council-550m` | 93,1 % |
+| Art | `chip-safety-art-330m` | 96,5 % | `chip-safety-art-council-550m` | 97,2 % |
+| Unified v3.0 | `chip-safety-unified-150m-v3` | 90,1 % NSFW / 96,8 % Art | Destilado del ensamble v2.0 | — |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a modelos de clasificación.
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo unificado en Q8_0 ocupa 105,1 MB y en F16 189,6 MB; el resto de variantes individuales son de tamaño reducido, por lo que la VRAM necesaria es mínima (del orden de cientos de MB a pocos GB en las variantes mayores de 2B).
-- GPU recomendadas: cualquier GPU con soporte CUDA o Vulkan sirve; para las variantes pequeñas basta una GTX 1650 o superior. Para las variantes de 2B se recomienda al menos 4-8 GB de VRAM.
-- Cabe en GPU consumer: sí, con holgura, dado el tamaño de los modelos.
-- Opciones de despliegue: `llama.cpp` de forma nativa (pooling `LLAMA_POOLING_TYPE_RANK` para texto, `libmtmd.so` y `clip_graph_qwen3vl` para visión); no se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: latencias declaradas por el autor de 2,3-6,0 ms (texto), 4,6-37,3 ms (NSFW), 4,8-41,2 ms (Art), 9,0-89,0 ms (Minor-ID) y 9,6 ms (Unified v3.0). El throughput no se especifica.
+- VRAM estimada: no disponible de forma verificada. Los ficheros GGUF individuales van desde 105,1 MB (Q8_0) y 189,6 MB (F16) del modelo unificado v3.0 hasta modelos de la familia de 2B; el repositorio completo ocupa 8,8 GB.
+- GPU recomendadas: no se especifican modelos concretos; la suite declara soporte para Vulkan y CUDA, además de CPU.
+- Cabe en GPU de consumo: sí, al menos las variantes pequeñas (150M–550M) en Q8_0/F16 ocupan menos de 1 GB, por lo que son aptas para cualquier GPU de consumo e incluso CPU.
+- Opciones de despliegue: `llama.cpp` nativo (pooling rank para texto, `libmtmd.so` / `clip_graph_qwen3vl` para visión). No se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: 2,3–6,0 ms por texto (Speech), 4,6–37,3 ms por imagen (NSFW), 4,8–41,2 ms (Art), 9,0–89,0 ms (Minor-ID) y 9,6 ms (Unified v3.0).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Chip Safety (Listening Post) | Clasificación texto/imagen | 91 M (base safetensors); variantes 150M-2B | no disponible | MIT | `llama.cpp` nativo |
-| Hive AI (referencia comercial citada) | Clasificación de contenido vía API | no disponible | no disponible | propietaria | API en la nube |
-| KidsNanny (referencia citada) | Detección de contenido | no disponible | no disponible | no disponible | no disponible |
-| Modelos open source de moderación (genéricos) | Clasificación | variable | variable | variable | Python/PyTorch |
+La model card menciona comparaciones con Hive AI, KidsNanny y modelos open source, pero no se proporcionan cifras detalladas de esos competidores en la información disponible.
 
-La model card incluye comparativas propias frente a Hive AI, KidsNanny y modelos open source en los informes de benchmarks del repositorio, pero los valores concretos de esos competidores no se detallan en la información proporcionada. No se dispone de datos suficientes para una comparativa numérica verificable.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Chip Safety (esta suite) | Clasificadores de texto y visión | 150M–2B (según variante) | No disponible | `mitnc-1.0` | GGUF en Hugging Face |
+| Hive AI | API comercial de moderación | No disponible | No disponible | Propietaria | API |
+| KidsNanny | Detección de menores | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas open source concretas.
 
 ## Limitaciones y advertencias
 
-- Los porcentajes de accuracy (83,5%-97,2%) proceden del autor y no se acompañan de tamaño de conjunto de evaluación ni de métricas de precisión/recall, por lo que no son directamente comparables con benchmarks independientes.
-- Al ser modelos de clasificación, pueden producir falsos positivos y falsos negativos; el umbral de decisión debe calibrarse por caso de uso.
-- El pilar Minor-ID, aunque entrenado con datos benignos, aborda una temática especialmente sensible; su uso en producción requiere revisión legal y de cumplimiento (RGPD, protección de menores).
-- La detección de discurso de odio depende del idioma y del dominio de entrenamiento; la model card no declara la lista de idiomas soportados, lo que impide garantizar cobertura multilingüe.
-- No se documentan sesgos demográficos ni culturales de los datasets de entrenamiento.
-- La licencia MIT permite uso comercial, pero la responsabilidad sobre las decisiones automatizadas recae en el integrador.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- Las latencias declaradas dependen del hardware y de la cuantización; deben verificarse en el entorno de destino.
+- Los modelos son clasificadores de decisión, no generativos: no producen texto ni razonamiento y no deben usarse como LLM.
+- Las métricas de precisión son declaradas por el autor y no han sido verificadas de forma independiente; no hay benchmarks estándar publicados.
+- El recuento de parámetros del Hub no está verificado; los tamaños reales deben inferirse de los ficheros GGUF concretos.
+- La licencia `mitnc-1.0` (etiquetada como `other`) incluye condiciones no estándar; es necesario revisar el fichero LICENSE antes de uso comercial.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación (no aplica al ser clasificadores, pero sí posibles falsos positivos y negativos).
+- La detección de menores se basa en datos 100 % benignos, lo que puede limitar la cobertura de casos límite; se recomienda validación propia antes de producción.
+- No se especifican requisitos de hardware ni configuraciones de despliegue validadas más allá de `llama.cpp`.
 
 ## Enlaces
 
@@ -102,6 +100,5 @@ La model card incluye comparativas propias frente a Hive AI, KidsNanny y modelos
 - Pilar Art: https://huggingface.co/listeningpost/chip-safety-art-gguf
 - Pilar Minor-ID: https://huggingface.co/listeningpost/chip-safety-minor-id-gguf
 - Pilar Unified v3.0: https://huggingface.co/listeningpost/chip-safety-unified-v3-gguf
-- Modelos base: https://huggingface.co/listeningpost/LP-Decision-150M, https://huggingface.co/listeningpost/LP-Decision-400M, https://huggingface.co/listeningpost/LP-Decision-850M, https://huggingface.co/listeningpost/LP-Decision-2B, https://huggingface.co/listeningpost/decidevision
-- Paper técnico (referenciado en el repo): `reports/Chip_Safety_Technical_Paper.pdf`
-- Notas de versión: `RELEASE_NOTES_v2.0.md`
+- Modelos base: https://huggingface.co/listeningpost/LP-Decision-150M · https://huggingface.co/listeningpost/LP-Decision-400M · https://huggingface.co/listeningpost/LP-Decision-850M · https://huggingface.co/listeningpost/LP-Decision-2B · https://huggingface.co/listeningpost/decidevision
+- Paper técnico y notas de versión: `reports/Chip_Safety_Technical_Paper.pdf` y `RELEASE_NOTES_v2.0.md` dentro del repositorio.

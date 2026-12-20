@@ -2,49 +2,52 @@
 
 ## Resumen
 
-Huatuo-Ostrich-27B-i1-GGUF es un repositorio de cuantizaciones en formato GGUF generado por mradermacher a partir del modelo base DanMurdoch/Huatuo-Ostrich-27B. Se trata, por tanto, de una distribucion derivada orientada a inferencia local y eficiente en memoria, no de un modelo entrenado desde cero por este autor. El nombre indica un modelo de aproximadamente 27.000 millones de parametros, aunque los metadatos del Hub solo reportan 5.924.024 parametros de pesos completos, dato que no concuerda con la nomenclatura del repositorio y que debe tratarse con cautela.
+Huatuo-Ostrich-27B-i1-GGUF es la version cuantizada en formato GGUF del modelo DanMurdoch/Huatuo-Ostrich-27B, un merge de modelos de la familia Qwen (etiquetados en la model card como qwen3_5 y qwen3.8) realizado con mergekit mediante el metodo SLERP. El modelo combina capacidades de razonamiento, conocimiento medico, salud y nutricion, vision multimodal y contexto largo, y ha sido sometido a un proceso de abliteration que elimina los mecanismos de rechazo, produciendo una variante sin censura orientada a dominios cientificos y sanitarios.
 
-La relevancia de este repositorio radica en que ofrece un amplio abanico de niveles de cuantizacion GGUF (desde IQ1_S hasta Q6_K) generados con tecnicas de imatrix/weighted quantization, lo que permite desplegar el modelo en hardware muy diverso, desde GPU de consumo hasta servidores. La ficha no dispone de informacion sobre arquitectura, entrenamiento, idiomas o licencia del modelo base, por lo que esos apartados se marcan como no disponibles.
+El repositorio, publicado por mradermacher, ofrece cuantizaciones con imatrix e importance matrix (prefijo i1) en un rango que va desde IQ1_S (7,9 GB) hasta Q6_K (22,6 GB), lo que permite ejecutar un modelo de 27.320.697.856 parametros en hardware de consumo mediante llama.cpp u Ollama. La licencia Apache 2.0 y la disponibilidad de ficheros mmproj en el repositorio estatico complementario facilitan su integracion en pipelines de inferencia local.
+
+La relevancia actual del modelo radica en su combinacion poco habitual de razonamiento medico, multimodalidad y ausencia de filtros de rechazo, lo que lo hace atractivo para investigacion clinica asistida, analisis de literatura cientifica y despliegues privados donde no se desea que el modelo decline consultas legitimas por motivos de politica de contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre del repo indica 27B; los metadatos del Hub reportan 5.924.024, dato inconsistente) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors/HF del modelo base) |
+| Arquitectura | No disponible (modelo base derivado de Qwen, segun tags qwen3_5 y qwen3.8; merge SLERP con mergekit) |
+| Parametros totales | 27.320.697.856 (27,3 B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (la model card incluye el tag long-context, sin cifra) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | Ingles (tag language: en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado desde safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Huatuo-Ostrich-27B ni sobre su proceso de entrenamiento (datos, tokens, tecnicas de alineacion como RLHF o DPO). La model card del repositorio de cuantizaciones solo indica que se trata de cuantizaciones ponderadas con imatrix ("weighted/imatrix quants") del modelo DanMurdoch/Huatuo-Ostrich-27B, con convert_type hf y quantize_version 2.
+El modelo es un merge de tipo SLERP generado con mergekit a partir de dos modelos de la familia Qwen, identificados en los tags como qwen3_5 y qwen3.8. No se proporcionan en la informacion disponible detalles sobre la arquitectura interna (numero de capas, dimensiones, tipo de atencion, uso de MTP o atencion lineal), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Los tags indican soporte multimodal (vision), MTP, razonamiento y contexto largo, lo que sugiere una arquitectura transformer con cabezales de vision y posible prediccion multi-token, pero estos extremos no estan confirmados en la documentacion.
 
-La innovacion tecnica destacable de este repositorio es precisamente el proceso de cuantizacion: el uso de matrices de importancia (imatrix) permite asignar mayor precision a los pesos mas relevantes, lo que habitualmente reduce la degradacion de calidad en niveles bajos como IQ2 o Q3 en comparacion con cuantizaciones estandar. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras tecnicas en la documentacion disponible.
+El proceso de cuantizacion realizado por mradermacher emplea importance matrix (imatrix) generada a partir del modelo base, con el prefijo i1 en los ficheros. La model card menciona tambien que el modelo ha sido abliterated (sin censura) y que existe un repositorio estatico complementario con cuantizaciones sin imatrix y los ficheros mmproj necesarios para la torre de vision. No se documenta el dataset de calibracion del imatrix ni el metodo exacto de abliteration aplicado al modelo base.
 
 ## Capacidades
 
-No se han documentado capacidades especificas del modelo en la informacion disponible. Al tratarse de un modelo de la familia Huatuo (denominacion asociada historicamente a modelos medicos en la comunidad open source) y con el sufijo Ostrich, es plausible que incluya capacidades de razonamiento y dominio biomedico, pero esto no puede confirmarse con los datos proporcionados. No hay informacion sobre:
-
-- Generacion de texto, razonamiento, codigo o matematicas
-- Soporte de tool calling o function calling
-- Soporte de agentes y razonamiento multi-paso
-- Capacidades multilingues
-- Modo de pensamiento, vision o audio
+- Generacion de texto conversacional en ingles con soporte declarado de razonamiento.
+- Razonamiento medico, sanitario, nutricional y cientifico, segun los tags medical, health, nutrition y science.
+- Capacidades multimodales de vision: el modelo es descrito como vision model y requiere ficheros mmproj para procesar imagenes.
+- Contexto largo, segun el tag long-context (longitud exacta no disponible).
+- Modo sin censura (abliterated/uncensored): el modelo no aplica rechazos por politica de contenido.
+- Soporte de prediccion multi-token (tag mtp), aunque no se detalla su implementacion.
+- Capacidades de razonamiento multi-paso implicitamente asociadas al tag reasoning.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que no se dispone de informacion sobre las capacidades del modelo base, los casos de uso se plantean de forma generica para un modelo de ~27B cuantizado en GGUF:
-
-- Inferencia local en estacion de trabajo: desplegar la cuantizacion Q4_K_M o Q5_K_M con llama.cpp u Ollama para tareas de generacion de texto y asistencia en desarrollo sin depender de la nube.
-- Prototipado rapido en GPU de consumo: usar variantes IQ3 o Q3_K para probar el modelo en tarjetas con 12-16 GB de VRAM antes de escalar a cuantizaciones mayores.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye mas de 20 niveles, lo que permite medir el impacto de la cuantizacion en calidad y latencia sobre el mismo modelo base.
-- Servicio de inferencia en servidor con vLLM o TGI: emplear Q6_K o Q5_K_M para maximizar fidelidad respecto al modelo original en entornos con GPU de datacenter.
-- Integracion en pipelines de generacion aumentada por recuperacion (RAG): usar el modelo como generador en aplicaciones de preguntas y respuestas sobre documentacion propia, siempre que se valide su calidad en el dominio concreto.
-- Despliegue en entornos con memoria limitada: las variantes IQ1_S, IQ2_S o Q2_K permiten ejecutar el modelo en hardware muy restringido, a costa de una perdida de calidad que debe evaluarse.
+- Asistencia en investigacion clinica y revision de literatura: el modelo puede resumir articulos, extraer datos de estudios y responder preguntas sobre fisiopatologia o farmacologia gracias a su entrenamiento orientado a dominios medicos y su contexto largo, sin rechazar consultas tecnicas legitimas.
+- Analisis de imagenes medicas en entornos de investigacion: la torre de vision (mmproj) permite procesar radiografias, histologias o graficos de resultados y generar descripciones textuales para triaje o documentacion.
+- Nutricion y planificacion dietetica asistida: el tag nutrition sugiere capacidad para razonar sobre composicion de alimentos, requerimientos caloricos y ajustes dieteticos, util en herramientas de salud personal.
+- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (17,1 GB) e IQ4_XS (15,7 GB) permiten ejecutar el modelo en GPUs de 24 GB (RTX 4090, RTX 3090) mediante llama.cpp u Ollama, con privacidad total de los datos del paciente.
+- Chat conversacional sin filtros para entornos de investigacion: la variante abliterated evita rechazos en consultas sobre temas sensibles de salud, toxicologia o sexualidad, adecuada para equipos que necesitan respuestas sin sesgo de politica de contenido.
+- Generacion de documentacion cientifica y educativa: el modelo puede redactar explicaciones tecnicas, resumenes de protocolos y material formativo en ingles con terminologia especializada.
+- Prototipado de asistentes multimodales en local: combinando el GGUF con el mmproj del repositorio estatico se puede construir un asistente que describa imagenes y responda preguntas sobre ellas sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
@@ -52,26 +55,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~27B en GGUF, las cuantizaciones Q4_K_M suelen requerir del orden de 16-18 GB de VRAM, Q6_K en torno a 22-24 GB, y las variantes IQ2/IQ3 entre 10 y 14 GB. Estas cifras son estimaciones generales y no estan confirmadas en la documentacion del repositorio.
-- GPU recomendadas: no disponible. Por tamano, encajaria en A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para cuantizaciones medias-altas.
-- GPU de consumo: previsiblemente viable en RTX 4090 (24 GB) con Q4_K_M o Q5_K_M, y en tarjetas de 12-16 GB con cuantizaciones IQ2/IQ3, sujeto a verificacion.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF (llama-cpp-python, text-generation-webui). vLLM y TGI requieren habitualmente formatos safetensors o AWQ/GPTQ, no GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion: IQ1_S ~8 GB, IQ2_M ~11 GB, IQ3_M ~13 GB, IQ4_XS ~16 GB, Q4_K_M ~17 GB, Q5_K_M ~20 GB, Q6_K ~23 GB (mas overhead de contexto y KV cache).
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para cuantizaciones Q4_K_M o IQ4_XS con contexto moderado; A100 40/80 GB o H100 para cuantizaciones Q6_K con contexto largo o para servir en produccion.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones IQ4_XS o Q4_K_M; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo con cuantizaciones IQ3_M o inferiores y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; para el modelo base en safetensors, vLLM o TGI (no confirmado para esta variante cuantizada).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Nota: los ficheros mmproj para vision residen en el repositorio estatico https://huggingface.co/mradermacher/Huatuo-Ostrich-27B-GGUF, no en este repositorio i1.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Huatuo-Ostrich-27B-i1-GGUF | 27,3 B | No disponible (tag long-context) | Apache 2.0 | GGUF (i1, imatrix) | Merge SLERP de Qwen, abliterated, vision, medico |
+| Huatuo-Ostrich-27B (base) | 27,3 B | No disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
+| Huatuo-Ostrich-27B-GGUF (estatico) | 27,3 B | No disponible | Apache 2.0 | GGUF (estatico) + mmproj | Cuantizaciones sin imatrix, incluye vision |
+| Qwen3 32B (referencia de familia) | ~32 B | No disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo base de la familia Qwen; no es el mismo merge |
+
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de este modelo con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible, por lo que no puede confirmarse si se permite uso comercial. Es imprescindible consultar la licencia del modelo base DanMurdoch/Huatuo-Ostrich-27B antes de cualquier despliegue en produccion.
-- Los metadatos del Hub reportan 5.924.024 parametros de pesos completos, en contradiccion con el nombre del repositorio (27B); debe verificarse el tamano real del modelo.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ2_S, Q2_K) degradan notablemente la calidad; no se recomiendan para tareas sensibles a la fidelidad.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto, lo que impide evaluar su idoneidad para dominios regulados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion comunitaria.
-- El modelo podria estar orientado a dominio medico por la denominacion Huatuo; en ese caso, cualquier uso clinico exigiria validacion profesional independiente.
+- El modelo esta abliterated (sin censura): puede generar contenido sensible o inapropiado en dominios medicos, legales o sexuales; requiere moderacion en produccion.
+- Riesgo de alucinacion en dominios medicos: al estar orientado a salud y nutricion sin garantia de verificacion factual, no debe usarse como sustituto de diagnostico o consejo medico profesional.
+- Idioma: la model card solo declara ingles; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto no especificada: el tag long-context no viene acompanado de cifra, por lo que no se puede planificar el uso con contextos extensos sin pruebas empiricas.
+- Calidad variable en cuantizaciones muy bajas: IQ1_S, IQ1_M, IQ2_XXS y Q2_K_S degradan notablemente la calidad segun la propia model card (etiquetas "for the desperate", "very low quality").
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los modelos Qwen de origen pueden tener condiciones adicionales no detalladas en esta ficha; conviene revisar la licencia del modelo base DanMurdoch/Huatuo-Ostrich-27B.
+- Vision: los ficheros mmproj no estan en este repositorio i1; hay que descargarlos del repositorio estatico para usar capacidades multimodales.
+- Fecha de creacion del repositorio (2026-12-17): el modelo es reciente y no hay validacion comunitaria (0 likes, 3.674 descargas) que permita evaluar su calidad en produccion.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos sin trabajo adicional.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Huatuo-Ostrich-27B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Huatuo-Ostrich-27B-i1-GGUF
 - Modelo base: https://huggingface.co/DanMurdoch/Huatuo-Ostrich-27B
+- Repositorio estatico (cuantizaciones sin imatrix y mmproj): https://huggingface.co/mradermacher/Huatuo-Ostrich-27B-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Huatuo-Ostrich-27B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion (mradermacher): https://huggingface.co/mradermacher/model_requests

@@ -2,96 +2,107 @@
 
 ## Resumen
 
-DongLao-TTS-v1-f16-gguf es un modelo de síntesis de voz (text-to-speech) en formato GGUF con cuantización f16, publicado por el autor DongLao. Se trata de la conversión a GGUF del modelo base DongLao-TTS-v1, orientada a ejecución en CPU mediante un runtime en C++ sin dependencias de Python ni PyTorch en tiempo de inferencia. El modelo realiza clonación de voz zero-shot a partir de una muestra de audio de hasta 5 segundos, sin necesidad de reentrenamiento.
+DongLao-TTS v1 (variante GGUF f16) es un modelo de síntesis de voz (text-to-speech) con clonación de voz zero-shot desarrollado por DongLao. A partir de un fragmento de audio de referencia de unos 5 segundos, reproduce texto con la voz de cualquier hablante sin necesidad de reentrenamiento. Soporta vietnamita, inglés y frases con cambio de idioma (code-switching) dentro de la misma oración.
 
-El modelo soporta vietnamita, inglés y code-switching entre ambos idiomas (frases mixtas), y está pensado para despliegues ligeros: la variante student tiene 28,6 millones de parámetros y el archivo GGUF f16 ocupa aproximadamente 77 MiB. Según la model card, alcanza una latencia inferior a 50 ms hasta el primer audio en modo streaming y una velocidad entre 15 y 25 veces el tiempo real sobre 4 hilos de CPU, con un consumo de RAM de entre 87 y 178 MiB.
+El modelo emplea una arquitectura de tipo student-teacher: la variante student, con 28,6 millones de parámetros activos, prioriza velocidad y ligereza, mientras que la teacher ofrece la máxima calidad. Esta ficha corresponde a la cuantización f16 en formato GGUF (77 MiB), pensada para ejecutarse en CPU mediante un runtime en C++ sin dependencias de Python ni PyTorch en tiempo de inferencia.
 
-La relevancia actual del modelo radica en su enfoque de despliegue en el borde (edge): permite TTS de calidad con clonación de voz en hardware sin GPU, con licencia MIT y código fuente completo disponible en GitHub.
+Su relevancia actual radica en combinar clonación de voz zero-shot, soporte de code-switching vi-en y un despliegue extremadamente ligero (menos de 200 MiB de RAM en GGUF), lo que permite síntesis de voz en tiempo real en hardware sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo TTS con variantes student y teacher; la model card no detalla la arquitectura interna) |
-| Parametros totales | 39.750.594 (metadatos del Hub); la variante student declara 28,6M |
+| Arquitectura | Student-teacher TTS (arquitectura base no detallada en la informacion disponible) |
+| Parametros totales | 39.750.594 (metadatos del Hub); student: 28,6 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el prompt de voz se limita a 5 segundos de audio) |
-| Tipos de cuantizacion | f16 (este repositorio); el modelo base dispone de otras variantes (ONNX, PyTorch) |
-| Idiomas soportados | Vietnamita (vi), ingles (en) y code-switching vi-en |
+| Longitud de contexto | No disponible (la referencia de voz se limita a ~5 s de audio) |
+| Tipos de cuantizacion | f16 (GGUF); el modelo base dispone tambien de versiones f32 y ONNX |
+| Idiomas soportados | Vietnamita (vi), ingles (en), y mezcla vi-en |
 | Licencia | MIT |
-| Formato de pesos | GGUF (student-f16.gguf); encoder de voz en ONNX (repositorio separado) |
-| Frecuencia de muestreo de salida | 24 kHz |
-| Tamano del repositorio | 0,1 GB (aproximadamente 77 MiB el archivo GGUF f16) |
+| Formato de pesos | GGUF (f16); tambien ONNX y PyTorch en el modelo base |
+| Frecuencia de salida | 24 kHz por defecto; 48 kHz opcional con DongLao-AudioSR |
+| Tamano del repo | 0,1 GB (77 MiB el fichero GGUF) |
 | Libreria | donglaotts |
+| Pipeline | text-to-speech |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna del modelo (tipo de transformer, mecanismo de atención o diseño del decoder acústico). Lo que sí se indica es que el sistema se compone de dos variantes: un modelo student ligero (28,6M de parámetros, usado por defecto) y un modelo teacher de mayor calidad. El pipeline incluye un encoder de voz independiente (VoiceEncoder) que convierte una muestra de audio de referencia en un prompt de voz codificado como matriz numpy de dimensiones [número de frames, 64].
+El modelo sigue un esquema student-teacher: el student (28,6 M de parametros) es la variante por defecto, optimizada para inferencia rapida en CPU, mientras que el teacher se reserva para la maxima calidad. La model card no detalla la arquitectura interna (transformer, codec de audio, etc.), por lo que este dato figura como no disponible. La clonacion de voz se realiza mediante un encoder de voz independiente (VoiceEncoder, en ONNX, ~312 MiB) que codifica un audio de referencia de hasta 5 segundos en una matriz de embeddings de forma [num_frames, 64].
 
-El entrenamiento se realizó sobre dos datasets propios: DongLaoAudio-Vi-5000h (5.000 horas de vietnamita) y DongLaoAudio-Vi-En-2000h (2.000 horas de vietnamita-inglés). No se especifican en la información disponible el número total de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La model card referencia varios papers de arXiv (2509.06926, 2306.06546, 2505.18825, 2406.11838, 2104.09864, 2505.16932, 2506.04152), pero no se detalla qué innovación técnica concreta aporta cada uno. La innovación principal destacada es el runtime C++ para CPU con soporte de streaming y la conversión a GGUF/ONNX sin dependencia de PyTorch.
+El entrenamiento se realizo sobre dos datasets publicados por el autor: DongLaoAudio-Vi-5000h (5000 horas de vietnamita) y DongLaoAudio-Vi-En-2000h (2000 horas de vietnamita-ingles). No se especifica en la informacion disponible el numero total de tokens, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card referencia varios articulos de arXiv (2509.06926, 2306.06546, 2505.18825, 2406.11838, 2104.09864, 2505.16932, 2506.04152) que probablemente documentan los componentes tecnicos, aunque no se detalla su correspondencia con cada modulo.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en vietnamita, inglés y frases mixtas vi-en (code-switching).
-- Clonación de voz zero-shot a partir de una muestra de audio de 3 a 10 segundos (se usa un máximo de 5 segundos, cortada en el punto de pausa más cercano).
-- Voces predefinidas (presets) sintéticas, seleccionables por identificador (por ejemplo, `hoang-nam`), sin necesidad de grabación.
-- Streaming de audio con latencia inferior a 50 ms hasta el primer audio.
-- Ejecución en CPU mediante runtime C++ (biblioteca `libdtts_c.so`) sin Python ni PyTorch en inferencia.
-- Soporte de múltiples formatos de entrada para la muestra de voz: wav, flac, ogg y mp3.
-- Generación determinista mediante semilla (`seed`).
-- No se mencionan capacidades de tool calling, agentes, visión ni audio de entrada más allá del prompt de voz.
+- Sintesis de texto a voz en vietnamita, ingles y frases mixtas vi-en (code-switching).
+- Clonacion de voz zero-shot a partir de un audio de referencia de 3-10 segundos (se usa hasta 5 s, cortado en el ultimo silencio).
+- Streaming con tiempo hasta el primer audio (TTFA) inferior a 50 ms.
+- Inferencia en CPU sin GPU, con runtime C++ nativo (sin Python en ejecucion).
+- 655 voces sinteticas predefinidas incluidas en el paquete `donglaotts`, sin necesidad de grabar muestras.
+- Salida a 24 kHz por defecto y 48 kHz opcional mediante DongLao-AudioSR.
+- Soporte de formatos de entrada de audio wav, flac, ogg y mp3 para la referencia de voz.
+- API Python (`CppTTS`), CLI (`dtts_cli`), REST API y interfaz web en el repositorio del proyecto.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de vision o audio de entrada mas alla de la referencia de voz.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en vietnamita e inglés: el modelo puede generar respuestas habladas con una voz concreta (clonada o preset) en entornos sin GPU, con latencia inferior a 50 ms en streaming, adecuado para IVR y chatbots de voz.
-- Lectura de notificaciones y avisos en aplicaciones móviles o dispositivos embebidos: el archivo GGUF de 77 MiB y el consumo de 87-178 MiB de RAM permiten integrarlo en dispositivos con recursos limitados.
-- Audiolibros y contenido educativo en vietnamita: la clonación zero-shot permite mantener una voz consistente a lo largo de horas de texto con una única muestra de 5 segundos.
-- Doblaje y localización de contenido vi-en: el soporte de code-switching permite leer frases que mezclan vietnamita e inglés de forma natural, útil en tutoriales y material técnico bilingüe.
-- Sistemas de accesibilidad (lectura de pantalla): la ejecución en CPU sin GPU facilita el despliegue en equipos de escritorio y portátiles modestos.
-- Generación de voces sintéticas para prototipado: los presets incluidos permiten generar audio sin grabar muestras, útil en pruebas y demos.
-- Integración en pipelines de CI/CD o servidores REST: el proyecto incluye API REST y interfaz web en el repositorio de GitHub, lo que facilita su exposición como servicio.
+- Atencion al cliente automatizada en vietnamita e ingles: el modelo puede generar respuestas habladas con una voz corporativa clonada a partir de una muestra de 5 segundos, manteniendo coherencia de timbre en conversaciones multi-turno y gestionando frases mixtas vi-en frecuentes en entornos bilingues.
+- Audiolibros y narracion de contenidos: con 655 voces predefinidas y clonacion zero-shot, permite narrar textos largos con una voz consistente sin entrenamiento adicional, y el modo streaming con TTFA < 50 ms facilita la reproduccion progresiva.
+- Asistentes de voz embebidos en dispositivos sin GPU: al ejecutarse en CPU con 87-178 MiB de RAM en GGUF, es adecuado para raspberry pi, routers o dispositivos IoT que necesiten TTS local sin conexion.
+- Generacion de locuciones para videojuegos y aplicaciones: la clonacion de voz permite asignar timbres distintos a personajes a partir de muestras cortas, y el code-switching vi-en cubre dialogos con prestamos del ingles.
+- Accesibilidad y lectura de pantalla: integrado en aplicaciones de lectura para personas con discapacidad visual, con latencia baja y consumo de memoria reducido que no compite con el resto de procesos del sistema.
+- Prototipado rapido de interfaces de voz: la API REST y la interfaz web del repositorio permiten montar un servicio TTS en local en minutos, util para validar productos de voz antes de invertir en infraestructura GPU.
+- Doblaje y localizacion de contenido vi-en: la capacidad de mantener la voz del hablante original mientras se cambia el idioma de la frase resulta util en material formativo o corporativo bilingue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye mediciones de velocidad y consumo, resumidas a continuacion:
 
-La model card incluye mediciones de rendimiento (no benchmarks de calidad): latencia inferior a 50 ms hasta el primer audio en streaming, velocidad de 15 a 25 veces el tiempo real sobre 4 hilos de CPU, y consumo de RAM de 87-178 MiB en GGUF (aproximadamente 430 MiB en ONNX). La model card afirma que la calidad del formato f16 es equivalente a f32 según sus propias mediciones, pero no se proporcionan métricas objetivas (MOS, WER, etc.) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Parametros del student | 28,6 M |
+| TTFA en streaming | < 50 ms |
+| Velocidad en CPU (4 hilos) | ~18-28x tiempo real |
+| RAM en GGUF | 87-178 MiB |
+| RAM en ONNX | ~430 MiB |
+| Tamano del fichero GGUF f16 | 77 MiB |
+| Tiempo de codificacion de voz | ~0,55 s |
+
+No se aportan metricas de calidad subjetiva (MOS) ni comparativas numericas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; en CPU consume 87-178 MiB de RAM (GGUF) o aproximadamente 430 MiB (ONNX).
-- GPU recomendadas: no disponibles; el modelo está optimizado para CPU. Puede ejecutarse en GPU según la model card, pero no se especifican modelos concretos.
-- Cabe en cualquier GPU consumer y en CPU de gama baja; el runtime C++ requiere cmake y un compilador C++17 para compilarse una sola vez.
-- Opciones de despliegue: runtime C++ propio (`libdtts_c.so`), librería Python `donglaotts` (con extra `[onnx]`), CLI `dtts_cli`, API REST y interfaz web incluidas en el repositorio de GitHub. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: menos de 50 ms hasta el primer audio en streaming; 15-25 veces el tiempo real en 4 hilos de CPU.
-- El encoder de voz (VoiceEncoder) se descarga aparte: 3 archivos ONNX de aproximadamente 312 MiB en total, sin necesidad de PyTorch.
+- VRAM: no requiere GPU; en CPU consume 87-178 MiB de RAM con GGUF y ~430 MiB con ONNX.
+- GPU recomendadas: no aplica para la variante GGUF; el modelo base admite ejecucion en GPU, pero no se especifican modelos concretos.
+- Cabe en cualquier GPU consumer y en CPU de gama baja; el cuello de botella es el numero de hilos de CPU (las mediciones usan 4 hilos).
+- Opciones de despliegue: runtime C++ nativo `libdtts_c.so` (compilado con cmake y C++17), paquete `donglaotts[onnx]`, CLI `dtts_cli`, API REST y interfaz web del repositorio.
+- Latencia y throughput: TTFA < 50 ms en streaming y 18-28x tiempo real en CPU con 4 hilos, segun las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, se puede comparar con otros sistemas TTS de código abierto, pero sin datos objetivos de rendimiento:
+No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. La siguiente tabla recoge solo los datos conocidos de este modelo; el resto de celdas figura como no disponible.
 
-| Modelo | Parametros | Idiomas | Licencia | Ejecucion en CPU |
-|---|---|---|---|---|
-| DongLao-TTS-v1-f16-gguf | 39,75M (student 28,6M) | vi, en | MIT | Si (runtime C++ GGUF) |
-| Alternativas TTS open source | No disponible en la informacion | No disponible | No disponible | No disponible |
-
-No se han identificado en la información proporcionada modelos comparables concretos con datos verificables.
+| Modelo | Parametros | Contexto/referencia | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DongLao-TTS v1 (GGUF f16) | 28,6 M (student) / 39,75 M totales | ~5 s de audio de referencia | vi, en, vi-en | MIT | Hugging Face + GitHub |
+| Alternativas TTS zero-shot | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al entrenarse con datasets propios de vietnamita e inglés, la cobertura de acentos y variedades dialectales puede ser limitada.
-- Riesgo de alucinación: en TTS, el riesgo se manifiesta como pronunciación incorrecta o artefactos en textos fuera de dominio; la model card advierte que el ruido en la muestra de voz de referencia se propaga a la voz generada.
-- Limitaciones de contexto o idioma: solo vietnamita e inglés (incluido code-switching); no se soportan otros idiomas. El prompt de voz se limita a 5 segundos.
-- Restricciones de licencia: licencia MIT, permite uso comercial con atribución; la model card exige usar únicamente voces de personas que hayan dado su consentimiento.
-- Caveats para producción: el runtime C++ debe compilarse (cmake y C++17); el encoder de voz se descarga por separado (aproximadamente 312 MiB); la calidad del formato f16 se declara equivalente a f32 solo según mediciones propias del autor, sin benchmarks públicos; el número de descargas (68) y likes (0) indica un modelo reciente y poco validado por la comunidad.
-- La model card está redactada principalmente en vietnamita, con una versión en inglés enlazada (README.en.md).
+- La model card no documenta sesgos conocidos; al entrenarse sobre 7000 horas de audio vi-en, es probable que el rendimiento fuera de esos idiomas sea deficiente, aunque no se cuantifica.
+- Riesgo de alucinacion en TTS: no se aportan metricas de fidelidad textual ni de inteligibilidad; la calidad depende en gran medida de la muestra de referencia.
+- La muestra de referencia debe ser limpia (un solo hablante, sin ruido ni reverb); el ruido de la muestra se transfiere a la voz generada.
+- La referencia se limita a unos 5 segundos; no se especifica comportamiento con voces muy distintas a las del entrenamiento.
+- La licencia MIT permite uso comercial, pero el autor advierte de usar unicamente voces de personas que hayan dado su consentimiento; no se detallan restricciones adicionales de uso responsable.
+- El encoder de voz no esta incluido en el fichero GGUF: para clonar voces propias hay que descargar los 3 ficheros ONNX del encoder (~312 MiB) y usar `donglaotts[onnx]`.
+- La variante GGUF f16 requiere compilar el runtime C++ antes de usarla; no es un simple `pip install` para inferencia nativa.
+- El modelo no dispone de tool calling, agentes ni capacidades multimodales; es exclusivamente TTS.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DongLao/DongLao-TTS-v1-f16-gguf
 - Modelo base: https://huggingface.co/DongLao/DongLao-TTS-v1
-- Repositorio de código (entrenamiento, inferencia, REST API, interfaz web): https://github.com/DongLaoAI/donglao-tts
-- Repositorio ONNX (encoder de voz): https://huggingface.co/DongLao/DongLao-TTS-v1-onnx
+- Variante ONNX: https://huggingface.co/DongLao/DongLao-TTS-v1-onnx
+- Repositorio GitHub: https://github.com/DongLaoAI/donglao-tts
 - Dataset vietnamita: https://huggingface.co/datasets/DongLao/DongLaoAudio-Vi-5000h
-- Dataset vietnamita-inglés: https://huggingface.co/datasets/DongLao/DongLaoAudio-Vi-En-2000h
-- Papers referenciados en la model card (arXiv): 2509.06926, 2306.06546, 2505.18825, 2406.11838, 2104.09864, 2505.16932, 2506.04152
+- Dataset vi-en: https://huggingface.co/datasets/DongLao/DongLaoAudio-Vi-En-2000h
+- Articulos referenciados: arXiv 2509.06926, 2306.06546, 2505.18825, 2406.11838, 2104.09864, 2505.16932, 2506.04152

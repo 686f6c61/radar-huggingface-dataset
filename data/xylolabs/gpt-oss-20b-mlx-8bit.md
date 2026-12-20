@@ -2,101 +2,98 @@
 
 ## Resumen
 
-gpt-oss-20b-MLX-8bit es una cuantización en 8 bits del modelo openai/gpt-oss-20b, publicada por Xylolabs y empaquetada en formato MLX para su ejecución en hardware de Apple silicon mediante la librería mlx-lm. El modelo original es un transformer de 20.914.755.648 parámetros (aproximadamente 20,9 mil millones) desarrollado por OpenAI, y esta versión preserva la arquitectura y los pesos del modelo base, sustituyendo la representación numérica de los mismos por una cuantización de 8 bits.
+`Xylolabs/gpt-oss-20b-MLX-8bit` es una cuantizacion a 8 bits del modelo `openai/gpt-oss-20b`, publicada por Xylolabs y empaquetada en el formato de MLX para su ejecucion en Apple Silicon mediante la libreria `mlx-lm`. El modelo base es un transformer de 20.000 millones de parametros de OpenAI, orientado a generacion de texto y conversacion, con pesos originales en BF16 para la mayoria de las capas y expertos cuantizados en MXFP4.
 
-El problema que resuelve esta ficha es el de la eficiencia de despliegue: el repositorio ocupa 12,1 GB, lo que permite ejecutar un modelo de casi 21 mil millones de parámetros en equipos Apple silicon con memoria unificada de 128 GB o superior, sin necesidad de GPUs dedicadas. La model card declara una ventana de contexto de 32K tokens para esta variante y ofrece métricas de fidelidad frente a los pesos originales (divergencia KL y top-1 agreement) sobre WikiText-2, un conjunto de chat y un conjunto held-out.
+El repositorio ocupa 12,1 GB y esta pensado para equipos con memoria unificada de Apple (128 GB, 256 GB o 512 GB en la tabla de recomendaciones del autor), ofreciendo una ventana de contexto de 32K segun la model card. La cuantizacion 8-bit se presenta como la variante de mayor fidelidad de la familia MLX de Xylolabs, con una divergencia KL de 0,050752 en WikiText-2 y un 86,03 % de coincidencia top-1 frente a los pesos de referencia.
 
-La relevancia actual radica en que es una de las pocas alternativas cuantizadas en 8 bits disponibles en formato MLX para el ecosistema gpt-oss, con licencia Apache 2.0 y una tabla comparativa explícita frente a su variante de 4 bits. No obstante, la información pública proporcionada es escasa: no hay datos de benchmarks de tareas (MMLU, HumanEval, GSM8K), no se detallan los idiomas soportados y la model card no describe el proceso de entrenamiento del modelo base.
+Su relevancia radica en que permite ejecutar localmente en Mac un modelo de 20B con calidad cercana al original, sin depender de GPUs NVIDIA ni de servicios en la nube, bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura del modelo base openai/gpt-oss-20b; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 20.914.755.648 (aproximadamente 20,9 mil millones) |
+| Arquitectura | Transformer (modelo base `openai/gpt-oss-20b`) |
+| Parametros totales | 20.000 millones (segun el nombre del modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32K tokens (segun la model card) |
-| Tipos de cuantizacion | 8 bits (esta variante); existe una variante de 4 bits del mismo autor |
+| Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
+| Tipos de cuantizacion | 8-bit (variante principal); la familia incluye 6-bit, 4-bit y 3-bit |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria MLX) |
+| Formato de pesos | safetensors (formato MLX, libreria `mlx-lm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del openai/gpt-oss-20b. La model card indica que los pesos originales emplean expertos en formato MXFP4 y el resto de pesos en BF16, y que esta version los reemplaza por una cuantizacion uniforme de 8 bits ejecutable con mlx-lm 0.32.2 sobre MLX. No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO; esos datos corresponden a la model card del modelo original, que no forma parte de la informacion suministrada.
+El modelo deriva de `openai/gpt-oss-20b`, un transformer de 20B parametros. La model card de esta cuantizacion no detalla la arquitectura interna del modelo base ni sus datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO); esa informacion no esta disponible en la documentacion proporcionada.
 
-La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion y su evaluacion de fidelidad. El autor reporta metricas de divergencia KL y de acuerdo top-1 frente a los pesos originales en tres conjuntos: WikiText-2, un conjunto de chat y un conjunto held-out. Para esta variante de 8 bits, la tabla de la model card muestra KL de 0,069925 en WikiText-2 con top-1 del 85,13%, KL de 0,103656 en chat con top-1 del 89,75% y KL de 0,074301 en held-out con top-1 del 83,04%. La variante de 4 bits del mismo autor obtiene valores peores (KL de 0,114787, 0,145192 y 0,115458 respectivamente), lo que sugiere que el salto de 4 a 8 bits mejora la fidelidad de forma medible a costa de un mayor tamano de archivo.
+La innovacion tecnica de esta publicacion es el proceso de cuantizacion: los pesos de referencia tienen los expertos en MXFP4 y el resto de capas en BF16, y Xylolabs genera variantes MLX de 8, 6, 4 y 3 bits. La model card reporta metricas de fidelidad frente a los pesos originales: divergencia KL en WikiText-2, KL en chat, KL en held-out y porcentaje de coincidencia top-1, ademas de una comprobacion de respuestas ("Answer check") de 7/7. Para la variante 8-bit, los valores son 0,050752 (WikiText-2 KL, 86,03 % top-1), 0,070100 (Chat KL, 85,93 % top-1) y 0,051645 (Held-out KL, 88,58 % top-1).
 
 ## Capacidades
 
-- Generacion de texto y conversacion: el pipeline declarado es text-generation y la etiqueta conversational indica uso en dialogos multi-turno.
-- Razonamiento y codigo: no hay evidencia especifica en la informacion proporcionada sobre rendimiento en tareas de codigo o matematicas; las capacidades heredadas del modelo base no estan documentadas en esta ficha.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; la model card no enumera idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Ejecucion local en Apple silicon: capacidad operativa confirmada mediante mlx-lm y el comando `mlx_lm.generate`.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y respuesta a preguntas, segun la evaluacion de "Answer check" (7/7) reportada por el autor.
+- Ejecucion local en Apple Silicon mediante MLX y `mlx-lm`.
+- Compatibilidad con el ecosistema de cuantizacion de Xylolabs (variantes 8/6/4/3 bits para distintos presupuestos de memoria).
+- Soporte de tool calling, agentes, vision, audio o modo de razonamiento extendido: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado local en Mac: un desarrollador con un Mac de 128 GB de memoria unificada puede descargar el repositorio de 12,1 GB y ejecutar generacion de texto con `mlx_lm.generate`, sin GPU dedicada ni servicios en la nube, lo que acelera la iteracion sobre prompts y plantillas.
-- Asistentes conversacionales de escritorio: la etiqueta conversational y la ventana de 32K permiten mantener dialogos multi-turno con historial extenso en una aplicacion nativa de macOS que integre mlx-lm.
-- Evaluacion de fidelidad de cuantizaciones: los datos de KL y top-1 de la model card sirven como referencia para comparar pipelines de cuantizacion propios frente a los pesos originales en WikiText-2 y conjuntos de chat.
-- Procesamiento de documentos largos en local: con 32K tokens de contexto, el modelo puede resumir o extraer informacion de documentos de decenas de paginas sin salir del equipo del usuario, util en entornos con requisitos de privacidad.
-- Experimentacion academica con modelos de ~20B en hardware de consumo: investigadores sin acceso a clústeres pueden reproducir experimentos de prompting y analisis de comportamiento sobre una variante de 8 bits con licencia Apache 2.0.
-- Integracion en herramientas de desarrollo para macOS: al estar empaquetado para MLX, encaja en scripts y aplicaciones Swift o Python que ya usan el stack de Apple para inferencia local, evitando dependencias de CUDA.
-- Base para ajuste fino ligero: al ser pesos safetensors con licencia permisiva, puede servir como punto de partida para experimentos de adaptacion, aunque no se documenta soporte oficial de fine-tuning en la model card.
+- Inferencia local en Mac: ejecutar un modelo de 20B en un Apple Silicon con 128 GB o mas de memoria unificada usando `mlx_lm.generate`, sin GPU dedicada ni conexion a la nube.
+- Prototipado de asistentes conversacionales: aprovechar la ventana de 32K para mantener conversaciones largas con historial extenso en un entorno de desarrollo local.
+- Evaluacion de calidad de cuantizacion: usar las metricas KL y top-1 publicadas para comparar el impacto de 8-bit frente a 6/4/3 bits antes de decidir el despliegue.
+- Procesamiento de documentos largos: resumen y extraccion de informacion sobre textos de hasta 32K tokens en local, con la privacidad que implica no enviar datos a terceros.
+- Investigacion reproducible: servir como referencia cuantizada de `openai/gpt-oss-20b` para experimentos que requieran pesos ligeros y licencia permisiva.
+- Despliegue en entornos con memoria limitada: elegir la variante 4-bit o 3-bit de la misma familia cuando el presupuesto de memoria no permita los 12,1 GB de la 8-bit.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de cuantizacion, no benchmarks de tareas estandar. Se reproducen a continuacion:
+Metricas de fidelidad frente a los pesos originales (MXFP4 en expertos, BF16 en el resto), segun la model card:
 
-| Metrica | Xylolabs MLX 8-bit | Xylolabs MLX 4-bit |
-|---|---:|---:|
-| Tamano | 12,08 GB | 11,468136 GB |
-| WikiText-2 KL | 0,069925 | 0,114787 |
-| WikiText-2 top-1 | 85,13% | 78,069% |
-| Chat KL | 0,103656 | 0,145192 |
-| Chat top-1 | 89,75% | 77,137% |
-| Held-out KL | 0,074301 | 0,115458 |
-| Held-out top-1 | 83,04% | 77,765% |
+| Variante | Tamano (GB) | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs MLX 8-bit | 12,076 | 0,050752 | 86,03 % | 0,070100 | 85,93 % | 0,051645 | 88,58 % | 7/7 |
+| Xylolabs MLX 6-bit | 11,772 | 0,063642 | 83,55 % | 0,086693 | 84,29 % | 0,065725 | 86,83 % | 7/7 |
+| Xylolabs MLX 4-bit | 11,468 | 0,090175 | 78,58 % | 0,140215 | 77,64 % | 0,098732 | 82,03 % | 7/7 |
+| Xylolabs MLX 3-bit | 9,981 | 0,096789 | 77,58 % | 0,173936 | 74,75 % | 0,102711 | 80,40 % | 7/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio pesa 12,1 GB; la model card recomienda Apple silicon con 128 GB de memoria unificada (y lista tambien 256 GB y 512 GB como compatibles).
-- GPU recomendadas: no se documentan GPU NVIDIA ni AMD; el formato MLX esta orientado a chips de Apple (series M).
-- Cabe en GPU de consumo: no hay informacion sobre ejecucion en GPUs de consumo tipo RTX 4090; el soporte declarado es Apple silicon.
-- Opciones de despliegue: mlx-lm 0.32.2 (comando `mlx_lm.generate`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria: la model card recomienda Apple Silicon con 128 GB, 256 GB o 512 GB de memoria unificada para la variante 8-bit (12,1 GB de pesos), con contexto de 32K.
+- GPU recomendadas: Apple Silicon con memoria unificada; no se mencionan GPUs NVIDIA en la documentacion.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente; no hay datos para GPUs de consumo NVIDIA.
+- Opciones de despliegue: `mlx-lm` (version 0.32.2 segun la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Xylolabs/gpt-oss-20b-MLX-8bit | ~20,9B | 32K | 8 bits | Apache 2.0 | safetensors MLX | Hugging Face |
-| Xylolabs/gpt-oss-20b-MLX-4bit | ~20,9B (base) | no disponible | 4 bits | Apache 2.0 | safetensors MLX | Hugging Face |
-| openai/gpt-oss-20b (original) | ~20,9B | no disponible en esta ficha | MXFP4 en expertos, BF16 en el resto | Apache 2.0 | safetensors | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/gpt-oss-20b-MLX-8bit | 20B (base) | 32K | MLX safetensors | Apache 2.0 | 12,1 GB, KL 0,050752 |
+| Xylolabs/gpt-oss-20b-MLX-6bit | 20B (base) | no disponible | MLX safetensors | Apache 2.0 | 11,8 GB, KL 0,063642 |
+| Xylolabs/gpt-oss-20b-MLX-4bit | 20B (base) | no disponible | MLX safetensors | Apache 2.0 | 11,5 GB, KL 0,090175 |
+| Xylolabs/gpt-oss-20b-MLX-3bit | 20B (base) | no disponible | MLX safetensors | Apache 2.0 | 10,0 GB, KL 0,096789 |
 
-La comparativa se limita a las variantes del mismo modelo base porque la informacion proporcionada no incluye datos de modelos alternativos de otros autores. No se dispone de comparaciones de rendimiento en tareas frente a modelos de tamano similar.
+No se dispone de datos de otros modelos comparables fuera de la familia Xylolabs en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos del modelo base ni de esta cuantizacion; se desconoce su comportamiento en dominios sensibles.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; como todo modelo generativo, puede producir contenido incorrecto con apariencia de veracidad.
-- La cuantizacion de 8 bits introduce una divergencia medible frente a los pesos originales (KL de 0,069925 en WikiText-2, top-1 del 85,13%), por lo que no es equivalente bit a bit al modelo base.
-- Idiomas soportados no documentados; no se puede garantizar un rendimiento adecuado fuera del ingles sin evaluacion previa.
-- La licencia Apache 2.0 es permisiva para uso comercial, pero la model card remite a los archivos `LICENSE`, `USAGE_POLICY` y `NOTICE`, que deben revisarse antes de desplegar en produccion.
-- El formato MLX limita el despliegue a hardware Apple; no es portable a servidores con GPU NVIDIA sin conversion adicional.
-- No hay informacion sobre tool calling, modo thinking ni soporte de agentes, lo que impide asumir estas capacidades en produccion.
-- No se publican datos de latencia ni throughput, por lo que el dimensionamiento de un servicio requiere pruebas propias.
+- La model card no documenta sesgos conocidos ni tasas de alucinacion del modelo base.
+- Los idiomas soportados no estan disponibles; no se puede confirmar el rendimiento multilingue.
+- La cuantizacion introduce perdida de fidelidad medible: la 8-bit presenta KL de 0,050752 y top-1 del 86,03 % frente a los pesos originales, por lo que no es identica al modelo base.
+- La licencia Apache 2.0 es permisiva, pero la model card remite a los archivos `LICENSE`, `USAGE_POLICY` y `NOTICE`, que deben revisarse antes de uso comercial.
+- El despliegue esta limitado al ecosistema MLX/Apple Silicon; no hay soporte documentado para vLLM, llama.cpp u otros motores.
+- La etiqueta del repositorio incluye `4-bit` ademas de la denominacion 8-bit del nombre, lo que puede generar confusion sobre la cuantizacion real de algunos tensores.
+- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-8bit
+- Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-8bit
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Variante de 4 bits del mismo autor: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-4bit
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Repositorio del proceso de cuantizacion del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Tabla completa de benchmarks: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-8bit/blob/main/BENCHMARKS.md
+- Variante 6-bit: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-6bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-4bit
+- Variante 3-bit: https://huggingface.co/Xylolabs/gpt-oss-20b-MLX-3bit
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/gpt-oss-20b-mlx-8bit/
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- MLX: https://github.com/ml-explore/mlx
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

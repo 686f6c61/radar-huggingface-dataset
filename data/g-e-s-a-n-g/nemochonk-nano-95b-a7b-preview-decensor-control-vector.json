@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "g-e-s-a-n-g/NemoChonk-Nano-95B-A7B-Preview-decensor-control-vector",
+  "slug": "g-e-s-a-n-g-nemochonk-nano-95b-a7b-preview-decensor-control-vector",
+  "author": "g-e-s-a-n-g",
+  "url": "https://huggingface.co/g-e-s-a-n-g/NemoChonk-Nano-95B-A7B-Preview-decensor-control-vector",
+  "created_at": "2026-12-20T14:27:30.000Z",
+  "updated_at": "2026-12-20T14:28:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 202752,
+  "parameters_human": "202752",
+  "storage_bytes": 812672,
+  "storage_human": "812672 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

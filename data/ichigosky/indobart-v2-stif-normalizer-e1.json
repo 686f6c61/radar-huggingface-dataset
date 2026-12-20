@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "IchigoSky/indobart-v2-stif-normalizer-e1",
+  "slug": "ichigosky-indobart-v2-stif-normalizer-e1",
+  "author": "IchigoSky",
+  "url": "https://huggingface.co/IchigoSky/indobart-v2-stif-normalizer-e1",
+  "created_at": "2026-12-20T13:18:58.000Z",
+  "updated_at": "2026-12-20T13:19:22.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "safetensors",
+    "mbart",
+    "text2text-generation",
+    "text-normalization",
+    "indonesian",
+    "id",
+    "dataset:haryoaw/stif-indonesia",
+    "base_model:indobenchmark/indobart-v2",
+    "base_model:finetune:indobenchmark/indobart-v2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 131583044,
+  "parameters_human": "131.6M",
+  "storage_bytes": 526362464,
+  "storage_human": "526 MB",
+  "context_length": null,
+  "base_model": "indobenchmark/indobart-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

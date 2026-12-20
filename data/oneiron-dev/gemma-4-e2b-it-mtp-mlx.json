@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "oneiron-dev/gemma-4-E2B-it-MTP-MLX",
+  "slug": "oneiron-dev-gemma-4-e2b-it-mtp-mlx",
+  "author": "oneiron-dev",
+  "url": "https://huggingface.co/oneiron-dev/gemma-4-E2B-it-MTP-MLX",
+  "created_at": "2026-12-20T14:04:53.000Z",
+  "updated_at": "2026-12-20T14:05:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "gemma4_assistant",
+    "mtp",
+    "drafter",
+    "gemma4",
+    "speculative-decoding",
+    "apple-silicon",
+    "oneiron-dev",
+    "text-generation",
+    "en",
+    "base_model:google/gemma-4-E2B-it",
+    "base_model:drafter:google/gemma-4-E2B-it",
+    "license:apache-2.0",
+    "model-index",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 77993476,
+  "parameters_human": "78.0M",
+  "storage_bytes": 44791016,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E2B-it",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 32-prompt panel",
+      "metric": "Decode speed (tok/s)",
+      "value": 185.918
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 32-prompt panel",
+      "metric": "Speed-up vs plain decoding",
+      "value": 1.8634
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 32-prompt panel",
+      "metric": "Speed-up vs mlx-community 4-bit assistant",
+      "value": 1.0278
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (Apple M4 Max, MLX)",
+      "dataset": "Held-out 32-prompt panel",
+      "metric": "Mean accepted tokens per round",
+      "value": 2.593
+    }
+  ],
+  "sources": []
+}

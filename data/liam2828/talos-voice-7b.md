@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Talos Voice 7B es un modelo conversacional de voz a voz en modo full-duplex (audio de entrada, audio de salida, sin cascada de reconocimiento de voz ni síntesis de voz) desarrollado por Liam como fine-tune de NVIDIA PersonaPlex 7B, que a su vez se construye sobre la arquitectura Moshi de Kyutai y el códec de audio Mimi. El modelo procesa y genera audio de forma simultánea, lo que permite conversaciones naturales con interrupciones y solapamiento de turnos, un patrón que los sistemas tradicionales basados en STT + LLM + TTS no pueden ofrecer con la misma latencia.
+Talos Voice 7B es un modelo conversacional de voz a voz en modo full-duplex, es decir, audio de entrada y audio de salida sin cascada intermedia de reconocimiento de voz y síntesis. Es un fine-tune de NVIDIA PersonaPlex 7B, que a su vez se construye sobre la arquitectura Moshi de Kyutai y el códec de audio Mimi. El modelo lo ha creado Liam como derivado, y no cuenta con respaldo, patrocinio ni revisión de NVIDIA ni de Kyutai.
 
-La modificación respecto al modelo base es exclusivamente de identidad: se entrenó un LoRA sobre 220 pares cortos de preguntas y respuestas habladas que cubren tres hechos (que el modelo se llama Talos Voice, que su modelo de texto compañero es Talos o1 y que ambos fueron creados por Liam), y se fusionó en los pesos base en el checkpoint `checkpoint_000150`. No se añadió conocimiento general ni se modificó ninguna otra capacidad. El modelo tiene 7B parámetros, soporta únicamente inglés y se distribuye bajo la NVIDIA Open Model License.
+La modificación respecto al modelo base es exclusivamente de identidad: se entrenó un LoRA sobre 220 pares breves de preguntas y respuestas habladas que cubren tres hechos (que el modelo se llama Talos Voice, que su modelo de texto compañero es Talos o1 y que ambos fueron creados por Liam), y después se fusionó en los pesos base en el checkpoint `checkpoint_000150`. No se añadió conocimiento general ni se alteró ninguna otra capacidad.
 
-Su relevancia es acotada: se trata de un derivado de identidad sobre un modelo base de NVIDIA, útil como ejemplo de personalización ligera de un modelo de voz full-duplex mediante LoRA, pero no aporta mejoras de capacidad respecto a PersonaPlex.
+Su relevancia es limitada pero concreta: sirve como ejemplo de personalización de identidad sobre un modelo de voz full-duplex de 7B, y permite desplegar una variante con nombre propio manteniendo la compatibilidad con el código de inferencia de PersonaPlex cambiando únicamente el identificador del repositorio. El repositorio ocupa 17,1 GB y tiene 182 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Moshi (Kyutai) con codec de audio Mimi; modelo base PersonaPlex 7B de NVIDIA |
-| Parametros totales | 7B (según denominación del modelo base; recuento sin verificar) |
+| Arquitectura | Moshi (Kyutai) con codec de audio Mimi; fine-tune LoRA fusionado sobre NVIDIA PersonaPlex 7B |
+| Parametros totales | 7B (según el nombre del modelo y el modelo base; recuento sin verificar) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
 | Idiomas soportados | inglés (en) |
-| Licencia | NVIDIA Open Model License (license: other) |
+| Licencia | NVIDIA Open Model License (etiqueta `other`, `license_name: nvidia-open-model-license`) |
 | Formato de pesos | safetensors (`model.safetensors`, `tokenizer-e351c8d8-checkpoint125.safetensors`, `tokenizer_spm_32k_3.model`, `voices.tgz`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Moshi de Kyutai, un modelo de diálogo full-duplex que opera directamente sobre tokens de audio del códec Mimi, sin pasar por texto intermedio. PersonaPlex 7B de NVIDIA añade sobre esa base la capacidad de condicionamiento por rol y voz mediante prompts de texto y prompts de voz (archivo `voices.tgz`, con la voz `NATM3` como recomendada). El pipeline declarado es `audio-to-audio` y la librería de inferencia es `moshi`.
+El modelo hereda la arquitectura Moshi de Kyutai, un modelo de diálogo por voz full-duplex que opera directamente sobre tokens de audio del codec Mimi, sin pasar por texto intermedio. Sobre esa base, NVIDIA PersonaPlex 7B añade la capacidad de condicionamiento por rol y voz; Talos Voice 7B mantiene esa pila sin cambios estructurales y solo sustituye la identidad aprendida.
 
-El entrenamiento del fine-tune consistió en un LoRA sobre 220 pares de preguntas y respuestas habladas en inglés, centrados en tres hechos de identidad. El audio de entrenamiento se sintetizó a partir del texto con Chatterbox TTS y el lado del asistente utiliza un clon de la voz `NATM3` de PersonaPlex. El adaptador se fusionó en los pesos base (checkpoint `checkpoint_000150`), de modo que el resultado es un único `model.safetensors` con el mismo layout que el modelo base. Los datos de entrenamiento están publicados en `training_data/identity_train.jsonl`. No se documenta número de tokens de entrenamiento, composición del dataset del modelo base ni si PersonaPlex empleó RLHF o DPO.
+El entrenamiento del fine-tune consistió en un LoRA entrenado sobre 220 pares cortos de preguntas y respuestas habladas, con audio sintetizado mediante Chatterbox TTS a partir de texto y con la voz del asistente clonada de la voz `NATM3` de PersonaPlex. Los pares están en `training_data/identity_train.jsonl`. El adaptador se fusionó en los pesos base en el checkpoint `checkpoint_000150`. No se documenta número de tokens de entrenamiento, composición del dataset más allá de esos 220 pares, ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Conversación de voz a voz full-duplex: entrada y salida de audio simultáneas, sin cascada STT/TTS.
-- Condicionamiento por rol mediante prompt de texto (por ejemplo, un prompt de sistema que refuerce la identidad).
-- Condicionamiento por voz mediante prompts de voz incluidos en `voices.tgz` (voz recomendada `NATM3`).
-- Identidad propia: se presenta como Talos Voice, indica que su modelo de texto compañero es Talos o1 y que fue creado por Liam.
-- Capacidades conversacionales generales heredadas del modelo base PersonaPlex 7B.
-- Sin soporte documentado de tool calling, function calling, agentes multi-paso, visión, matemáticas avanzadas ni razonamiento explícito.
-- Multilingüe: no; únicamente inglés.
+- Diálogo por voz full-duplex: entrada de audio y salida de audio simultáneas, sin cascada de ASR y TTS.
+- Condicionamiento por rol mediante prompt de texto, por ejemplo un prompt de sistema que refuerza la identidad de Talos Voice.
+- Personalización de voz mediante prompts de voz incluidos en `voices.tgz`, con `NATM3` como voz recomendada.
+- Identidad propia: se presenta como Talos Voice y menciona a Talos o1 como modelo de texto compañero y a Liam como creador.
+- Compatibilidad directa con el código de inferencia de PersonaPlex (`moshi`), cambiando solo `--hf-repo`.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, matemáticas ni código; el modelo es exclusivamente conversacional por voz.
 
 ## Casos de uso
 
-- Asistentes de voz en tiempo real con interrupciones: el modo full-duplex permite que el usuario interrumpa al modelo a mitad de respuesta sin esperar a que termine el turno, algo que las cascadas STT + LLM + TTS no consiguen con la misma naturalidad.
-- Evaluación de personalización ligera de modelos de voz: sirve como referencia reproducible de cómo un LoRA de identidad de 220 pares se fusiona en un modelo full-duplex sin alterar el resto de capacidades, con los datos de entrenamiento publicados.
-- Integración en pipelines existentes de PersonaPlex: al mantener el mismo layout de archivos, el modelo se carga cambiando únicamente el repo id (`--hf-repo liam2828/Talos-Voice-7B`) en el código de inferencia de PersonaPlex.
-- Prototipos de agentes de voz con identidad de marca: el condicionamiento por prompt de texto y por voz permite fijar nombre y timbre del asistente en demos internas.
-- Investigación sobre deriva de identidad en fine-tunes: el autor documenta que el checkpoint respondió 11 de 14 preguntas de identidad retenidas y que menciona "Talos" sin venir al caso en 2 de 6 prompts casuales, lo que lo convierte en un caso de estudio sobre olvido y sobreajuste de identidad.
-- Base para experimentos de diálogo hablado en inglés: útil en laboratorios que necesiten un modelo de voz full-duplex con licencia permisiva para uso comercial bajo la NVIDIA Open Model License.
+- Asistente de voz en tiempo real: el modelo mantiene una conversación hablada full-duplex, por lo que es adecuado para interfaces donde el usuario espera respuestas solapadas y naturales en lugar de turnos rígidos de petición y respuesta.
+- Demo de personalización de identidad: sirve para mostrar cómo un LoRA pequeño (220 pares) puede cambiar el nombre y la atribución de un modelo de voz sin tocar el resto de la pila, útil en tutoriales y talleres.
+- Evaluación de pipelines de voz full-duplex: al ser compatible con el código de PersonaPlex, permite probar infraestructura de streaming de audio con un checkpoint distinto sin reescribir el cliente.
+- Integración en prototipos de atención al cliente en inglés: con un prompt de sistema adecuado, puede gestionar conversaciones habladas multi-turno, aunque su conocimiento es el del modelo base y no se ha reforzado.
+- Investigación sobre identidad y persona en modelos de voz: el caso documenta un efecto lateral interesante (menciona "Talos" sin que se le pregunte en 2 de 6 prompts casuales), lo que lo convierte en un objeto de estudio para medir deriva de persona.
+- Banco de pruebas de licencias derivadas: útil para estudiar cómo se propaga la NVIDIA Open Model License en un derivado con adaptador fusionado y qué atribuciones exige.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de evaluación que aparece en la model card es cualitativo y específico de identidad: 11 de 14 preguntas de identidad retenidas respondidas correctamente y 2 de 6 prompts casuales en los que el modelo menciona "Talos" de forma no solicitada.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de evaluación que aparece en la model card es interno y de identidad: el checkpoint respondió correctamente 11 de 14 preguntas de identidad reservadas, y mencionó "Talos" de forma no solicitada en 2 de 6 prompts casuales de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 17,1 GB, lo que da una cota superior del espacio en disco de los pesos en safetensors; no se documentan requisitos de VRAM ni cuantizaciones alternativas.
-- GPU recomendadas: no disponible. No se especifican modelos de GPU en la model card ni en los metadatos.
-- Cabe en GPU de consumo: no disponible; no hay datos de cuantización ni de VRAM para confirmarlo.
-- Opciones de despliegue: código de PersonaPlex (paquete `moshi` de NVIDIA) con `--hf-repo liam2828/Talos-Voice-7B`; el modelo también declara la librería `moshi` en Hugging Face. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 17,1 GB en safetensors, por lo que la inferencia en precisión nativa requiere un entorno con memoria suficiente para esos pesos más el estado de streaming de audio; no se documentan cuantizaciones que reduzcan el requisito.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño de pesos (7B en safetensors, repo de 17,1 GB), el despliegue en GPU de datacenter (A100, H100) es el escenario natural, pero no hay confirmación del autor.
+- ¿Cabe en GPU de consumo? No disponible. No se documentan pruebas en RTX 4090 ni en GPUs de menor memoria.
+- Opciones de despliegue: código de PersonaPlex (`moshi` package) con `--hf-repo liam2828/Talos-Voice-7B`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; la librería declarada en Hugging Face es `moshi`.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Talos Voice 7B | 7B (sin verificar) | no disponible | audio-to-audio full-duplex | NVIDIA Open Model License | Hugging Face (`liam2828/Talos-Voice-7B`) |
-| NVIDIA PersonaPlex 7B | 7B | no disponible | audio-to-audio full-duplex | NVIDIA Open Model License | Hugging Face (`nvidia/personaplex-7b-v1`) |
-| Moshi (Kyutai) | no disponible en la información | no disponible | audio-to-audio full-duplex | CC-BY 4.0 (pesos Moshi/Mimi según la model card) | GitHub de Kyutai y Hugging Face |
+| Talos Voice 7B | 7B (sin verificar) | no disponible | audio a audio full-duplex | NVIDIA Open Model License | Hugging Face, 182 descargas |
+| NVIDIA PersonaPlex 7B (`nvidia/personaplex-7b-v1`) | 7B | no disponible | audio a audio full-duplex | NVIDIA Open Model License | Hugging Face, modelo base |
+| Moshi de Kyutai | no disponible | no disponible | audio a audio full-duplex | CC-BY 4.0 (pesos Moshi/Mimi) | GitHub y Hugging Face de Kyutai |
 
-Talos Voice 7B es funcionalmente idéntico a PersonaPlex 7B salvo por la identidad declarada; no aporta mejoras de rendimiento ni de contexto. Frente a Moshi, comparte arquitectura y códec, pero añade el condicionamiento por rol y voz de PersonaPlex.
+La diferencia entre Talos Voice 7B y PersonaPlex 7B es únicamente la identidad aprendida; el resto de pesos y el formato de ficheros son idénticos. Frente a Moshi original, Talos Voice añade la capa de PersonaPlex (condicionamiento de rol y voz) más el LoRA de identidad.
 
 ## Limitaciones y advertencias
 
-- Solo habla inglés; no hay soporte multilingüe.
-- El conocimiento del modelo es exactamente el del modelo base PersonaPlex 7B; el fine-tune de identidad no añade capacidades.
-- Riesgo de alucinación y de respuestas incorrectas inherente a un modelo conversacional de 7B; la model card lo advierte explícitamente.
-- Deriva de identidad: en pruebas del autor menciona "Talos" sin venir al caso en 2 de 6 prompts casuales, y falló 3 de 14 preguntas de identidad retenidas.
-- Licencia: NVIDIA Open Model License, con texto completo en `LICENSE` y aviso requerido en `NOTICE`; es necesario revisar sus términos antes de uso comercial.
-- El modelo es un derivado no oficial: NVIDIA y Kyutai no lo crearon, revisaron, respaldaron ni patrocinaron.
-- El recuento de parámetros de Hugging Face está sin verificar; no debe inferirse VRAM ni tamaño de pesos a partir de él.
-- No se documentan cuantizaciones, longitud de contexto ni requisitos de hardware, lo que dificulta planificar un despliegue en producción.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, sin evidencia de uso en producción.
+- Solo habla inglés; no hay soporte multilingüe documentado.
+- El conocimiento es exactamente el del modelo base: el fine-tune de identidad no añade capacidades ni hechos generales.
+- Puede equivocarse y alucinar, como cualquier modelo conversacional de 7B.
+- Deriva de persona: en pruebas del autor mencionó "Talos" sin que se le preguntara en 2 de 6 prompts casuales, lo que puede resultar intrusivo en producción.
+- La identidad no es perfecta: falló 3 de 14 preguntas de identidad reservadas.
+- Licencia: NVIDIA Open Model License, con texto completo en `LICENSE` y aviso obligatorio en `NOTICE`; es necesario revisar las condiciones antes de uso comercial.
+- Atribución obligatoria a NVIDIA (PersonaPlex) y a Kyutai (Moshi y Mimi); el modelo no está respaldado ni revisado por ninguno de los dos.
+- No se documentan cuantizaciones ni requisitos de hardware, lo que dificulta planificar el despliegue.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/liam2828/Talos-Voice-7B
+- Hugging Face: https://huggingface.co/liam2828/Talos-Voice-7B
 - Modelo base NVIDIA PersonaPlex 7B: https://huggingface.co/nvidia/personaplex-7b-v1
-- Código de inferencia PersonaPlex (NVIDIA): https://github.com/NVIDIA/personaplex
-- Arquitectura y códec Moshi (Kyutai): https://github.com/kyutai-labs/moshi
+- Código de inferencia PersonaPlex: https://github.com/NVIDIA/personaplex
+- Arquitectura Moshi (Kyutai): https://github.com/kyutai-labs/moshi
+- Web de Talos: https://officialtalos.vercel.app/
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

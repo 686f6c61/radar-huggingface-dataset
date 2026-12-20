@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Ling-3.0-tiny-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo inclusionAI/Ling-3.0-tiny, publicada por Xylolabs para su ejecución en Apple Silicon. El modelo base emplea la arquitectura bailing_hybrid (un diseño híbrido propio de InclusionAI) y cuenta con 7.893.355.648 parámetros totales, según los pesos en safetensors del repositorio. Esta versión reduce el peso a 5,52 GB mediante cuantización mixta affine de 4, 6 y 8 bits con calibración Hessiana OBS y grupos de 64, manteniendo normas, escalas y sesgos en BF16.
+Ling-3.0-tiny-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo inclusionAI/Ling-3.0-tiny, una arquitectura híbrida denominada bailing_hybrid. La publicación corre a cargo de Xylolabs, que ofrece un paquete de cuantizaciones en 3, 4, 6 y 8 bits orientadas a ejecución local en Apple Silicon mediante la librería ml-explore/mlx-lm.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de casi 8.000 millones de parámetros en equipos Apple con memoria unificada desde 16 GB, con una ventana de contexto de 32K según la model card. La licencia MIT del modelo base facilita su uso comercial, y la librería MLX está optimizada para el hardware de Apple, lo que la convierte en una opción práctica para desarrollo local, prototipado y despliegue en estaciones de trabajo Mac.
+El modelo resuelve el problema de desplegar un modelo conversacional de texto en equipos con memoria unificada limitada (MacBook Air, Mac mini), reduciendo el tamaño del repositorio a 5,5 GB y permitiendo un contexto de 32K tokens en configuraciones de 16 GB o superiores. La cuantización se ha calibrado con Hessian OBS en 4 bits y se evalúa frente a la referencia BF16 mediante divergencia KL y acuerdo top-1.
 
-No obstante, la información pública disponible es limitada: la model card no detalla la composición del dataset de entrenamiento, los idiomas soportados ni resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K). Los únicos datos cuantitativos publicados son métricas de fidelidad de la cuantización frente al modelo BF16 de referencia.
+Es relevante para desarrolladores que necesitan inferencia local en macOS sin GPU dedicada, con licencia MIT y compatibilidad con el ecosistema MLX. Los datos de arquitectura, parámetros y contexto del modelo base no están detallados en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailing_hybrid (híbrida, según tag del repositorio) |
-| Parametros totales | 7.893.355.648 |
+| Arquitectura | bailing_hybrid (modelo base inclusionAI/Ling-3.0-tiny) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 32K (según tabla de hardware de la model card) |
-| Tipos de cuantizacion | 4-bit mixto (4/6/8-bit affine, grupos de 64, OBS Hessian); existe variante 8-bit del mismo autor |
+| Tipos de cuantizacion | 4-bit MLX (con variantes 3-bit, 6-bit y 8-bit publicadas por el mismo autor) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), repositorio de 5,5 GB |
+| Formato de pesos | safetensors (MLX, cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ling-3.0-tiny emplea la arquitectura bailing_hybrid, identificada en los tags del repositorio como `bailing_hybrid`. Se trata de un diseño híbrido, aunque la información disponible no especifica la combinación exacta de mecanismos (atención estándar, atención lineal, SSM u otros). El modelo cuenta con 7.893.355.648 parámetros totales y una ventana de contexto de 32K según la tabla de hardware publicada.
+El modelo base emplea una arquitectura híbrida identificada en los tags como bailing_hybrid. No se dispone de información sobre el número de parámetros, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-La model card de esta cuantización no aporta detalles sobre el entrenamiento del modelo base: no se indica el número de tokens, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineación. La innovación técnica documentada en esta versión es la cuantización: Xylolabs aplica cuantización affine mixta de 4, 6 y 8 bits con calibración Hessiana OBS (Optimal Brain Surgeon) y grupos de 64, manteniendo normas, escalas y sesgos en BF16. El autor reporta una divergencia KL media de 0,054502 y una coincidencia top-1 del 90,10% frente a la referencia BF16 en WikiText-2, y de 0,032411 y 91,90% respectivamente en prosa reservada (held-out).
+La innovación destacable de esta publicación es el proceso de cuantización: Xylolabs aplica calibración Hessian OBS a 4 bits sobre el checkpoint BF16 de inclusionAI/Ling-3.0-tiny (commit 9a98e35f) y evalúa la degradación con divergencia KL y acuerdo top-1 frente a la referencia BF16 en WikiText-2, datos de chat y prosa reservada. El tamaño resultante es de 5,521 GB, por debajo de 4,5 bits por peso.
 
 ## Capacidades
 
-- Generación de texto y conversación: el pipeline declarado es text-generation con etiqueta conversational.
-- Razonamiento y matemáticas: no se documentan capacidades específicas ni resultados que las respalden.
-- Generación de código: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; la model card no enumera idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución local en Apple Silicon mediante MLX y `mlx_lm`.
+- Generación de texto conversacional (pipeline text-generation).
+- Ejecución local en Apple Silicon mediante mlx-lm.
+- Contexto de 32K tokens según la tabla de hardware de la model card.
+- Cuantización de 4 bits calibrada con Hessian OBS para reducir pérdida de precisión.
+- No se documentan capacidades de tool calling, agentes, visión, audio, matemáticas o razonamiento multi-paso en la información disponible.
+- No se documenta soporte multilingüe específico.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: con 5,52 GB de pesos y 32K de contexto, el modelo cabe en un MacBook Air de 16 GB de memoria unificada, lo que permite desplegar un chatbot privado sin conexión a servicios en la nube.
-- Prototipado de aplicaciones de texto en desarrollo: la licencia MIT y el formato MLX facilitan integrar el modelo en proyectos experimentales sobre portátiles Apple sin depender de GPUs dedicadas.
-- Procesamiento de documentos de longitud media: la ventana de 32K permite resumir o extraer información de contratos, informes o artículos de varias decenas de páginas en una sola pasada.
-- Generación de borradores y redacción asistida: adecuado para tareas de escritura iterativa en local, con la ventaja de que los datos no salen del dispositivo.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de KL y top-1 frente a BF16, lo que lo convierte en un caso de estudio útil para investigar el impacto de la cuantización mixta en modelos de ~8B.
-- Despliegue en estaciones de trabajo Mac Studio: con 64 GB o más de memoria unificada, se pueden ejecutar varias instancias o servir el modelo en un entorno de desarrollo interno con latencia baja.
-- Investigación sobre arquitecturas híbridas: al estar basado en bailing_hybrid, sirve para experimentar con modelos que combinan mecanismos de atención alternativos en hardware Apple.
+- Asistente conversacional local en MacBook Air o Mac mini de 16 GB: el modelo cabe en memoria unificada y soporta 32K de contexto, lo que permite mantener conversaciones multi-turno sin servicios en la nube.
+- Prototipado de aplicaciones de texto en macOS: integración directa con mlx-lm mediante `mlx_lm.generate` para pruebas rápidas de prompts y flujos conversacionales.
+- Evaluación de cuantizaciones: el paquete incluye variantes 3, 4, 6 y 8 bits con métricas KL y top-1, útil para comparar compromisos entre tamaño y fidelidad antes de elegir una configuración de producción.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse íntegramente en local con licencia MIT, es adecuado para procesar texto sensible sin salida a internet.
+- Generación de texto en pipelines de investigación: uso como modelo de referencia cuantizado para experimentos de decodificación o evaluación de prompts en equipos Apple.
+- Aplicaciones educativas y demos offline: el tamaño de 5,5 GB y la licencia MIT facilitan distribuirlo en talleres o entornos sin conectividad.
 
 ## Benchmarks y rendimiento
 
-La model card únicamente publica métricas de fidelidad de la cuantización frente al modelo BF16 de referencia. No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card publica métricas de fidelidad de la cuantización frente a la referencia BF16 (divergencia KL y acuerdo top-1), no benchmarks de tareas estándar como MMLU o HumanEval.
 
-| Metrica | MLX 4-bit OBS | MLX 8-bit |
-|---|---:|---:|
-| Tamano | 5,52 GB | 8,87 GB |
-| WikiText-2 KL | 0,054502 | 0,009448 |
-| WikiText-2 top-1 | 90,10% | 95,81% |
-| Held-out KL | 0,032411 | 0,006069 |
-| Held-out top-1 | 91,90% | 96,27% |
+| Cuantizacion | Tamano (GB) | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs MLX 4-bit | 5,521 | 0,061203 | 89,65% | 0,027711 | 93,25% | 0,038613 | 90,60% | 6/7 |
+| Xylolabs MLX 8-bit | 8,868 | 0,011073 | 95,44% | 0,005724 | 96,97% | 0,008039 | 95,87% | 6/7 |
+| Xylolabs MLX 6-bit | 6,607 | 0,016817 | 94,14% | 0,008599 | 96,29% | 0,012662 | 94,72% | 6/7 |
+| Xylolabs MLX 3-bit | 4,062 | 0,189333 | 81,98% | 0,090432 | 87,89% | 0,130691 | 83,74% | 6/7 |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 5,52 GB de pesos en 4 bits; con overhead de contexto y runtime, la model card indica que cabe desde 16 GB de memoria unificada.
-- GPU recomendadas: hardware Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max y Ultra). No está pensado para GPUs NVIDIA o AMD, ya que el formato es MLX.
-- Cabe en consumer: sí, en MacBook Air y Mac mini desde 16 GB; la model card lista configuraciones de 16, 24, 36, 48, 64, 128 y 256 GB, todas con contexto de 32K.
-- Opciones de despliegue: `mlx_lm` (comando `mlx_lm.generate`), y por extensión el ecosistema MLX para Apple Silicon. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado el formato propietario de MLX.
-- Latencia y throughput: no disponible; la model card no publica mediciones de tokens por segundo.
+- Memoria unificada mínima: 16 GB en MacBook Air o Mac mini para la variante 4-bit con contexto de 32K.
+- Configuraciones soportadas según la model card: 16, 24, 36, 48, 64, 128 y 256 GB de memoria unificada (MacBook Air, MacBook Pro, Mac mini, Mac Studio, Mac Studio Ultra), todas con 32K de contexto.
+- No está orientado a GPU NVIDIA; la ejecución se realiza sobre Apple Silicon con MLX.
+- Despliegue: mlx-lm (`mlx_lm.generate --model Xylolabs/Ling-3.0-tiny-MLX-4bit`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la información proporcionada. La única comparación documentada es interna, entre la cuantización de 4 bits y la de 8 bits del mismo autor.
+| Modelo | Tamano | Contexto | Licencia | Notas |
+|---|---:|---:|---|---|
+| Xylolabs Ling-3.0-tiny-MLX-4bit | 5,521 GB | 32K | MIT | Cuantización 4-bit, KL WikiText-2 0,061203 |
+| Xylolabs Ling-3.0-tiny-MLX-6bit | 6,607 GB | 32K | MIT | Mayor fidelidad (KL 0,016817), más memoria |
+| Xylolabs Ling-3.0-tiny-MLX-8bit | 8,868 GB | 32K | MIT | Máxima fidelidad de la familia (KL 0,011073) |
+| inclusionAI/Ling-3.0-tiny (BF16) | no disponible | no disponible | MIT (según modelo base) | Referencia sin cuantizar |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---:|---|---|---|
-| Ling-3.0-tiny-MLX-4bit (este) | 7,89B | 32K | MIT | MLX safetensors |
-| Ling-3.0-tiny-MLX-8bit | 7,89B (base) | 32K | MIT | MLX safetensors |
-| inclusionAI/Ling-3.0-tiny | 7,89B (base) | no disponible | MIT | safetensors |
+No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública sobre el modelo base es escasa: no se documentan idiomas, dataset de entrenamiento ni resultados de benchmarks de capacidad, lo que dificulta evaluar su calidad frente a alternativas.
-- La cuantización de 4 bits introduce degradación medible: 90,10% de coincidencia top-1 en WikiText-2 frente al 95,81% de la versión de 8 bits; para tareas sensibles a la precisión puede ser preferible la variante de 8 bits.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de tasas de alucinación.
-- Sesgos: no disponible; no se documentan análisis de sesgo.
-- Limitación de plataforma: el formato MLX solo se ejecuta en Apple Silicon, lo que excluye su uso en GPUs NVIDIA, AMD o en servidores x86 convencionales.
-- Restricciones de licencia: la licencia MIT del modelo base permite uso comercial, pero conviene verificar los términos del modelo original inclusionAI/Ling-3.0-tiny por si existieran condiciones adicionales no reflejadas en esta cuantización.
-- Contexto: la ventana de 32K se mantiene según la model card, pero no se documenta el rendimiento en el extremo de esa ventana.
-- Madurez: el repositorio tiene 60 descargas y 0 likes en el momento de la consulta, lo que indica una adopción todavía muy limitada.
+- La cuantización 4-bit introduce degradación medible: KL de 0,061203 en WikiText-2 y acuerdo top-1 del 89,65%, inferior a las variantes 6 y 8 bits.
+- El autor etiqueta la variante 4-bit como "below 4.5 bpw; for memory-limited setups", es decir, prioriza memoria sobre fidelidad.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo base.
+- El modelo está restringido al ecosistema MLX/Apple Silicon; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo a partir de él.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base inclusionAI/Ling-3.0-tiny.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-4bit
-- Variante 8-bit: https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-8bit
+- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-4bit
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos (referenciado en la model card): BENCHMARKS.md dentro del repositorio del modelo
+- Variante 8-bit: https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-8bit
+- Guía de ejecución: https://modelzoo.xylolabs.com/m/ling-3.0-tiny-mlx-4bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq

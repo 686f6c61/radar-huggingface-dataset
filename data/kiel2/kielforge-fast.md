@@ -2,86 +2,86 @@
 
 ## Resumen
 
-KielForge-fast es un adaptador LoRA (y variantes cuantizadas en GGUF) para Stable Diffusion XL Base 1.0, publicado por el usuario kiel2 bajo el nombre de proyecto Kiel-2-Image / KielTech. No es un modelo de lenguaje, sino un modelo de difusion texto-a-imagen e imagen-a-imagen especializado en retratos futuristas, personajes de ciencia ficcion y concept art con texturas nitidas y alto nivel de detalle. Se distribuye como pesos LoRA en safetensors de 16 bits y como ficheros GGUF (q4_0 y f16) para su uso en interfaces locales.
+KielForge-fast (identificado en la model card como Kiel-2-Image) es un adaptador LoRA y un conjunto de variantes cuantizadas en GGUF para Stable Diffusion XL, desarrollado por KielTech (usuario kiel2 en Hugging Face) sobre el modelo base stabilityai/stable-diffusion-xl-base-1.0. Su objetivo es especializar SDXL en la generacion y modificacion de retratos futuristas de alta fidelidad, personajes de ciencia ficcion y arte conceptual, tanto en flujos text-to-image como image-to-image.
 
-El modelo se apoya integramente en la arquitectura SDXL (UNet + doble codificador de texto CLIP ViT-L y OpenCLIP ViT-bigG, con VAE de 8 canales), por lo que hereda su resolucion nativa de 1024x1024 y su licencia CreativeML OpenRAIL-M. Su relevancia practica radica en que permite anadir un estilo muy concreto sobre cualquier instalacion de SDXL existente sin reentrenar el modelo base, con un coste de VRAM adicional minimo al cargarse como LoRA.
+El modelo se distribuye como pesos LoRA en safetensors de 16 bits (pytorch_lora_weights.safetensors) y como variantes GGUF cuantizadas (model_q4_0.gguf a 4 bits y model_f16.gguf a 16 bits), lo que permite su uso tanto en entornos de investigacion con diffusers como en interfaces locales de inferencia tipo ComfyUI o WebUI Forge. El repositorio ocupa 34,3 GB y acumula 1.846 descargas, con 0 likes, y esta etiquetado con la licencia CreativeML OpenRAIL-M.
 
-El repositorio tiene un tamano de 34,3 GB, coherente con la inclusion de pesos en precision f16 y variantes GGUF junto a los adaptadores LoRA. El autor recomienda 25-35 pasos de muestreo, CFG entre 5,0 y 8,0 y samplers DPM++ 2M Karras, DPM++ SDE Karras o Euler a.
+Su relevancia radica en que ofrece una especializacion estetica concreta (estilo sci-fi y retrato futurista) sobre una arquitectura SDXL estandar, con resolucion nativa de 1024 x 1024 y soporte para cuantizacion de 4 bits, lo que reduce el consumo de VRAM frente a los pesos completos en fp16. No obstante, la informacion publicada es escasa y no incluye datos de entrenamiento, benchmarks ni parametros verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion latente SDXL (UNet + dual text encoder CLIP ViT-L / OpenCLIP ViT-bigG + VAE), adaptador LoRA sobre stabilityai/stable-diffusion-xl-base-1.0 |
-| Parametros totales | No disponible (el recuento de parametros del Hub no esta verificado y corresponde al adaptador, no al modelo base) |
+| Arquitectura | Stable Diffusion XL (SDXL) base 1.0, adaptador LoRA y variantes GGUF |
+| Parametros totales | No disponible (recuento de parametros no verificado segun la fuente) |
 | Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de difusion; no maneja contexto textual largo, el limite lo fija el tokenizador CLIP de 77 tokens por fragmento) |
-| Tipos de cuantizacion | GGUF q4_0 (4 bits), GGUF f16 (16 bits) y pesos LoRA en safetensors de 16 bits |
+| Longitud de contexto | No disponible (modelo de difusion text-to-image; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | Q4_0 (4 bits) y F16 (16 bits) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | CreativeML OpenRAIL-M |
-| Formato de pesos | safetensors (pytorch_lora_weights.safetensors), GGUF (model_q4_0.gguf, model_f16.gguf) |
+| Formato de pesos | safetensors (LoRA fp16), GGUF (q4_0 y f16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LoRA de ajuste fino sobre Stable Diffusion XL Base 1.0. SDXL emplea un UNet de difusion latente con bloques transformer de atencion, dos codificadores de texto (CLIP ViT-L/14 y OpenCLIP ViT-bigG/14) cuyas embeddings se concatenan, y un VAE que comprime imagenes a un espacio latente de 8 canales. El adaptador LoRA inyecta matrices de bajo rango en las capas de atencion del UNet, de modo que el modelo base permanece congelado y solo se entrena un numero reducido de parametros.
+KielForge-fast se construye sobre Stable Diffusion XL Base 1.0, un modelo de difusion latente con arquitectura de doble codificador de texto (CLIP ViT-L y OpenCLIP ViT-bigG) y un UNet con bloques de atencion que incorpora condicionamiento por tamano y recorte. La contribucion del autor es un adaptador LoRA entrenado sobre ese base para sesgar la generacion hacia una estetica concreta de retratos futuristas, armaduras detalladas y personajes sci-fi, con enfasis en texturas nitidas y realismo.
 
-No se han publicado en la informacion disponible datos sobre el numero de imagenes de entrenamiento, la composicion del dataset, el numero de pasos de entrenamiento, la tasa de aprendizaje ni si se aplicaron tecnicas de regularizacion o DreamBooth. Tampoco se documenta el uso de tecnicas de muestreo acelerado (LCM, Turbo, DMD) pese al sufijo "fast" del identificador del repositorio; el autor recomienda 25-35 pasos, lo que sugiere un comportamiento estandar de SDXL y no un modelo destilado para pocos pasos.
+La model card no documenta el numero de imagenes de entrenamiento, la composicion del dataset, la resolucion de entrenamiento ni si se aplicaron tecnicas de regularizacion o fine-tuning adicionales. Tampoco se detallan hiperparametros del LoRA (rango, alpha, modulos objetivo) ni si se empleo tecnicas como DreamBooth o captions automaticos. La unica informacion tecnica relevante son los parametros de inferencia recomendados: resolucion 1024 x 1024, entre 25 y 35 pasos de muestreo, samplers DPM++ 2M Karras, DPM++ SDE Karras o Euler a, CFG entre 5,0 y 8,0, y fuerza de img2img entre 0,45 y 0,6.
 
 ## Capacidades
 
-- Generacion texto-a-imagen a 1024x1024 (resolucion nativa SDXL) con prompts en ingles.
-- Edicion imagen-a-imagen con fuerza recomendada de 0,45 a 0,6 para modificar detalles preservando la composicion.
-- Especializacion estilistica en retratos futuristas, personajes sci-fi, armaduras detalladas y concept art.
-- Soporte de prompt negativo para control de artefactos (el autor sugiere "blurry, distorted, low quality, low resolution").
-- Compatible con el ecosistema diffusers (StableDiffusionXLPipeline y StableDiffusionXLImg2ImgPipeline) y con interfaces locales como ComfyUI y WebUI Forge.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje.
-- No dispone de capacidades de vision, audio ni video.
+- Generacion de imagenes text-to-image a resolucion nativa SDXL de 1024 x 1024.
+- Edicion y transformacion image-to-image con control de fuerza (0,45 a 0,6 recomendado) para modificar detalles preservando la composicion.
+- Especializacion estetica en retratos futuristas, personajes sci-fi, armaduras detalladas y arte conceptual.
+- Soporte de prompt negativo para mitigar artefactos (borroso, distorsionado, baja calidad).
+- Compatibilidad con el ecosistema diffusers mediante StableDiffusionXLPipeline y StableDiffusionXLImg2ImgPipeline.
+- Compatibilidad con interfaces locales de inferencia tipo ComfyUI y WebUI Forge a traves de los archivos GGUF y LoRA.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes; es exclusivamente un modelo de difusion de imagenes.
+- Soporte linguistico limitado al ingles en los prompts.
 
 ## Casos de uso
 
-- Generacion de concept art para videojuegos y ciencia ficcion: el LoRA produce retratos de personajes con armaduras y detalles ciberneticos; se usaria como paso de exploracion visual antes de modelado 3D, con 25-35 pasos y CFG 7,5.
-- Ilustracion de portadas y material promocional: al ser un LoRA sobre SDXL se puede combinar con otros adaptadores de estilo y controlar la composicion mediante imagen-a-imagen con fuerza 0,5.
-- Edicion de retratos existentes: el pipeline img2img permite anadir implantes ciberneticos o cambios de vestuario sobre una imagen base manteniendo la identidad y la composicion.
-- Prototipado rapido de personajes para narrativa transmedia: generar variantes de un mismo personaje con prompts consistentes en ingles y resolucion 1024x1024.
-- Integracion en pipelines de diseno grafico: carga del LoRA en diffusers dentro de un servicio Python que expone generacion bajo demanda, con attention slicing para reducir picos de VRAM.
-- Uso en entornos de inferencia local con GPU de gama media: la variante GGUF q4_0 reduce el consumo de memoria respecto a f16, lo que permite ejecutar el flujo en ComfyUI con GPUs de 8-12 GB.
-- Exploracion artistica y estudios de estilo: comparar el efecto del adaptador frente al SDXL base manteniendo la misma semilla y prompt.
+- Generacion de concept art para videojuegos y cine: el modelo permite producir rapidamente retratos de personajes sci-fi con armaduras y texturas detalladas a 1024 x 1024, adecuado para fases de preproduccion donde se necesitan muchas variantes esteticas coherentes.
+- Ilustracion de portadas y material promocional de ciencia ficcion: con prompts en ingles y CFG entre 5 y 8, se obtienen imagenes de alta fidelidad listas para retoque posterior en herramientas de diseno.
+- Iteracion image-to-image sobre bocetos o renders previos: usando strength entre 0,45 y 0,6 se pueden refinar detalles de un concepto sin perder la composicion original, util para directores de arte que quieren explorar variaciones.
+- Prototipado de avatares y personajes para narrativa transmedia: el sesgo hacia retratos futuristas lo hace adecuado para generar retratos consistentes de personajes en distintos encuadres.
+- Integracion en pipelines de generacion por lotes con diffusers: al ser un LoRA sobre SDXL, puede cargarse en scripts de Python que generen cientos de imagenes con prompts variados para catalogos o datasets sinteticos.
+- Despliegue local en equipos con VRAM limitada: la variante GGUF q4_0 reduce el peso del UNet a 4 bits, permitiendo ejecutar el modelo en GPUs de consumo mediante ComfyUI o WebUI Forge con requisitos menores que los pesos fp16 completos.
+- Experimentacion academica sobre adaptadores LoRA en modelos de difusion: sirve como caso practico de especializacion estetica mediante LoRA sobre SDXL, comparable con otros adaptadores publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay metricas objetivas (FID, CLIP score, evaluaciones humanas) ni comparaciones cuantitativas con otros LoRA o modelos de difusion en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas como FID, CLIP score, evaluaciones humanas ni comparaciones con otros LoRA de SDXL.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base SDXL en fp16 requiere aproximadamente 8-10 GB de VRAM para inferencia a 1024x1024; el LoRA anade una sobrecarga minima (decenas o centenas de MB). Con la variante GGUF q4_0 el consumo del UNet baja de forma apreciable, aunque no se publican cifras exactas.
-- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegue en servidor; RTX 4090 (24 GB) para generacion rapida en local; RTX 3090/4080 (16-24 GB) como alternativa.
-- GPU de consumo: cabe en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4070) usando fp16 con attention slicing, model CPU offload o la variante GGUF q4_0; en 6 GB es necesario offload agresivo y resoluciones menores.
-- Opciones de despliegue: diffusers (StableDiffusionXLPipeline / StableDiffusionXLImg2ImgPipeline), ComfyUI (GGUF en models/unet, LoRA en models/loras), WebUI Forge, y servidores compatibles con endpoints (el repositorio esta marcado como endpoints_compatible).
-- Latencia y throughput: no disponibles. El autor recomienda 25-35 pasos, lo que en una RTX 4090 se traduce tipicamente en unos pocos segundos por imagen a 1024x1024, pero no se proporcionan mediciones.
+- VRAM estimada para inferencia: no disponible de forma explicita en la fuente. Como referencia general del ecosistema SDXL (no confirmada por el autor), los pesos fp16 completos de SDXL suelen requerir del orden de 8 a 10 GB de VRAM a 1024 x 1024, mientras que la variante GGUF q4_0 reduce sustancialmente el peso del UNet.
+- GPU recomendadas: no especificadas por el autor. Por el tipo de modelo (SDXL con cuantizacion 4 bits disponible), es habitual su uso en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100 para generacion por lotes.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs con 8 GB o mas de VRAM usando la variante q4_0 o tecnicas de offload; no confirmado por el autor.
+- Opciones de despliegue: diffusers (StableDiffusionXLPipeline y StableDiffusionXLImg2ImgPipeline), ComfyUI, WebUI Forge, y cualquier runtime compatible con GGUF para difusion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Resolucion nativa | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KielForge-fast (Kiel-2-Image) | LoRA SDXL + GGUF | stabilityai/stable-diffusion-xl-base-1.0 | 1024x1024 | CreativeML OpenRAIL-M | Hugging Face (kiel2/KielForge-fast) |
-| stabilityai/stable-diffusion-xl-base-1.0 | Modelo base completo | SDXL | 1024x1024 | CreativeML OpenRAIL-M | Hugging Face |
-| stabilityai/stable-diffusion-xl-refiner-1.0 | Modelo de refinado | SDXL | 1024x1024 | CreativeML OpenRAIL-M | Hugging Face |
-| SDXL Turbo (stabilityai/sdxl-turbo) | Modelo destilado | SDXL | 512x512 | Stability AI Community License | Hugging Face |
+| KielForge-fast (Kiel-2-Image) | LoRA + GGUF sobre SDXL | stabilityai/stable-diffusion-xl-base-1.0 | 1024 x 1024 | CreativeML OpenRAIL-M | Hugging Face (kiel2/KielForge-fast) |
+| SDXL Base 1.0 | Modelo completo | - | 1024 x 1024 | CreativeML OpenRAIL-M | Hugging Face (stabilityai) |
+| Otros LoRA de SDXL para retrato sci-fi | LoRA | SDXL | 1024 x 1024 | Variable (habitualmente OpenRAIL-M) | Hugging Face / Civitai |
 
-La comparativa se limita a modelos del mismo ecosistema SDXL; no se dispone de datos de rendimiento cuantitativo para comparar calidad frente a otros LoRA de estilo sci-fi.
+No se dispone de datos de rendimiento comparativo entre KielForge-fast y alternativas, ya que no se han publicado benchmarks. La comparativa se limita a aspectos estructurales: KielForge-fast es un adaptador sobre SDXL Base 1.0 con la misma licencia que el base, y su diferenciacion es la especializacion estetica y la disponibilidad de variantes GGUF cuantizadas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al ser un LoRA de estilo sobre SDXL hereda los sesgos del modelo base en representacion de personas y culturas.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar anatomias incorrectas, texto ilegible y artefactos en manos, ojos y detalles finos, especialmente con prompts ambiguos o pasos insuficientes.
-- Limitaciones de idioma: solo se declara soporte de ingles; los prompts en castellano pueden degradar la fidelidad al estilo entrenado.
-- Restricciones de licencia: CreativeML OpenRAIL-M permite uso comercial con restricciones de uso (prohibicion de usos daninos y de generacion de contenido ilegal o de suplantacion); es necesario revisar las clausulas de uso aceptable antes de desplegar en produccion.
-- Caveats de produccion: el sufijo "fast" del identificador no esta respaldado por documentacion de destilado; el autor recomienda 25-35 pasos, por lo que no debe asumirse generacion en 1-4 pasos. No hay benchmarks publicados ni evaluaciones de calidad objetivas. El repositorio ocupa 34,3 GB, lo que implica descargas pesadas si se quieren todas las variantes. El recuento de parametros del Hub no esta verificado y no debe usarse para estimar VRAM.
-- Consistencia de nomenclatura: el identificador del repositorio es kiel2/KielForge-fast mientras que la model card se refiere al modelo como Kiel-2-Image y enlaza a kiel2/Kiel-2-Image, lo que puede generar confusion al cargar pesos.
+- Sesgos conocidos: no documentados por el autor; al ser un LoRA especializado en retratos futuristas, puede presentar sesgos esteticos hacia un estilo concreto y una diversidad limitada de sujetos.
+- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar artefactos anatomicos, texturas incoherentes o detalles sin sentido, especialmente con prompts ambiguos o CFG alto.
+- Limitaciones de contexto o idioma: los prompts estan pensados para ingles; el soporte de otros idiomas no esta documentado y puede degradar la calidad.
+- Restricciones de licencia: CreativeML OpenRAIL-M impone restricciones de uso (prohibicion de usos daninos y obligacion de propagar la licencia en obras derivadas); conviene revisar los terminos antes de uso comercial.
+- Caveat para produccion: la model card no documenta el dataset de entrenamiento ni el proceso de fine-tuning, lo que dificulta evaluar riesgos de memorizacion o de contenido no deseado; el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- El repositorio tiene 0 likes y una documentacion limitada, lo que sugiere poca validacion comunitaria; se recomienda evaluar cualitativamente antes de integrarlo en flujos productivos.
+- La model card menciona un enlace a kiel2/Kiel-2-Image, distinto del ID del repositorio KielForge-fast; conviene verificar cual es el repositorio canonico y si los archivos coinciden.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kiel2/KielForge-fast
-- Repositorio referenciado en la model card: https://huggingface.co/kiel2/Kiel-2-Image
+- Hugging Face: https://huggingface.co/kiel2/KielForge-fast
+- Repositorio mencionado en la model card: https://huggingface.co/kiel2/Kiel-2-Image
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
-- Documentacion de diffusers (StableDiffusionXLPipeline): https://huggingface.co/docs/diffusers/api/pipelines/stable_diffusion/stable_diffusion_xl

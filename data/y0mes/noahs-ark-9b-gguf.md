@@ -1,108 +1,99 @@
 # y0mes/Noahs-Ark-9B-GGUF
 
 ## Resumen
+Noah's Ark 9B v4 es un modelo de lenguaje de 9B parámetros desarrollado por el usuario y0mes, publicado en formato GGUF para su uso local en GPUs de consumo. Se trata de un merge (fusión) de dos modelos base: Qwen/Qwen3.5-9B y XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, combinados mediante técnicas de SLERP y task arithmetic, seguido de un proceso de ORPO y una "abliteración" diseñada para preservar el escepticismo epistémico del modelo (evitando la llamada "Abliteration Tax" que degrada la veracidad al eliminar rechazos morales).
 
-Noah's Ark 9B v4 es un modelo de lenguaje de 9B parámetros distribuido en formato GGUF por el usuario y0mes, resultado de una fusión (merge) de Qwen/Qwen3.5-9B y XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B. Está diseñado como asistente local bilingüe (inglés y japonés) para programación, precisión factual, seguimiento estricto de instrucciones, visión y documentos de hasta 256K tokens en GPU de consumo de 8-12 GB. Se publica bajo licencia MIT, lo que facilita su uso comercial.
+El modelo está orientado a tareas de programación, razonamiento factual, seguimiento estricto de instrucciones, visión (multimodal imagen-texto) y documentos de contexto ultra-largo de hasta 256K tokens, todo ello en GPUs de 8 a 12 GB de VRAM. Su arquitectura híbrida `qwen35` (24 capas Gated DeltaNet de memoria constante y solo 8 capas de atención completa con KV) reduce el uso de VRAM de la caché KV a aproximadamente 1/4 respecto a un modelo denso estándar de 9B.
 
-El modelo parte de la arquitectura híbrida `qwen35`, con 24 capas Gated DeltaNet de memoria constante y solo 8 capas de atención completa con KV, lo que reduce el uso de VRAM de la caché KV a aproximadamente un cuarto del de un modelo denso de 9B convencional. Esto permite ejecutar contexto nativo de 262.144 tokens en tarjetas de 11-12 GB con cuantización de KV en `q4_0`.
-
-La propuesta diferencial es la técnica de "abliteration" con preservación epistémica: elimina el rechazo moral excesivo sin sacrificar el escepticismo factual, superando al modelo base sin abliterar en TruthfulQA MC1 (71,24 % frente a 68,91 %) con 0/16 rechazos duros. El repositorio incluye cinco cuantizaciones GGUF más un proyector multimodal opcional para entrada de imágenes.
+Es relevante ahora porque demuestra que es posible ejecutar contexto de 256K tokens, visión y capacidades agénticas en hardware de consumo (RTX 4070 Ti, RTX 2080 Ti) con licencia MIT, algo poco habitual en modelos de esta categoría. El modelo tiene 8.953.803.264 parámetros y está publicado bajo licencia MIT con soporte para inglés y japonés.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido `qwen35` (24 capas Gated DeltaNet + 8 capas de atención completa) |
+| Arquitectura | Transformer híbrido `qwen35` (24 capas Gated DeltaNet de memoria constante + 8 capas de atención completa) |
 | Parámetros totales | 8.953.803.264 (~9B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens (256K) nativo |
-| Tipos de cuantización | Q8_0, Q6_K (imatrix), Q5_K_M (imatrix), Q4_K_M (imatrix), IQ4_XS (imatrix); proyector visión F16 |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | Hasta 262.144 tokens (256K) nativa |
+| Tipos de cuantización | Q8_0, Q6_K (imatrix), Q5_K_M (imatrix), Q4_K_M (imatrix), IQ4_XS (imatrix), mmproj F16 |
 | Idiomas soportados | Inglés (en), japonés (ja) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal GGUF F16 |
-| Modelos base | Qwen/Qwen3.5-9B y XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (merge) |
-| Técnicas de merge | SLERP, task arithmetic, ORPO |
-| Tamaño del repositorio | 150,8 GB |
+| Formato de pesos | GGUF (safetensors del modelo base no incluido en este repo) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de la arquitectura híbrida `qwen35` heredada de Qwen3.5-9B, que combina capas Gated DeltaNet (un mecanismo de atención lineal de memoria constante) con solo 8 capas de atención completa con caché KV tradicional. Esta combinación reduce drásticamente el consumo de VRAM de la caché KV, permitiendo ventanas de 256K tokens en GPUs de 11-12 GB con cuantización `q4_0` de KV cache.
 
-El modelo es una fusión de dos modelos base de 9B mediante técnicas de mezcla de pesos: SLERP y task arithmetic, seguidas de un ajuste con ORPO (Odds Ratio Preference Optimization). Adopta la arquitectura híbrida `qwen35`, que combina capas Gated DeltaNet (estado recurrente de memoria constante) con un número reducido de capas de atención completa. Esta combinación mantiene el coste de la caché KV bajo y permite ventanas de 256K en hardware de consumo.
+El proceso de construcción es un merge entre Qwen/Qwen3.5-9B y XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B mediante SLERP y task arithmetic, seguido de un ajuste con ORPO (Odds Ratio Preference Optimization). El autor aplica una "abliteración epistémica" que elimina los rechazos morales excesivos pero preserva la incertidumbre calibrada, lo que según la model card mejora la puntuación en TruthfulQA MC1 (71,24%) respecto al base MiMo-9B sin abliterar (68,91%). Los 333 tensores de visión se preservan bit-exactos, y se acompaña de un proyector multimodal `Noahs-Ark-9B-mmproj-F16.gguf` para entrada de imagen.
 
-La innovación principal es la abliteración con preservación epistémica: en lugar de eliminar indiscriminadamente las direcciones de rechazo, se conserva la capacidad de expresar incertidumbre y escepticismo factual. Según la model card, todos los tensores de visión (333/333) se preservan bit-exact respecto al modelo base multimodal, y se emplea cuantización con matrices de importancia (imatrix) para las variantes Q4-Q6. No se detalla el número de tokens de entrenamiento ni la composición exacta del dataset.
+No se detalla en la información disponible el número exacto de tokens de entrenamiento ni la composición del dataset utilizado en el merge o el ajuste ORPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en inglés y japonés.
-- Programación: 74,39 % en HumanEval según la model card.
-- Seguimiento estricto de instrucciones: 75,60 % en IFEval (82,13 % en modo estricto).
-- Razonamiento académico: 55,07 % en MMLU-Pro y 70,75 % en MMMLU japonés.
-- Visión: comprensión de capturas de pantalla, gráficos y OCR en inglés y japonés mediante el proyector `mmproj` (5/5 Vision E2E PASS).
-- Capacidades agénticas y de razonamiento multi-paso (suite interna agentic/coding/RAG con 33/36).
-- Contexto largo de hasta 256K tokens para documentos extensos.
-- Modo de razonamiento (thinking) activable o desactivable mediante etiquetas think.
-- Soporte de tool calling a través de `llama-server` con `--jinja`.
-- Compatible con endpoints OpenAI (`endpoints_compatible`).
+- Generación de texto en inglés y japonés con seguimiento estricto de instrucciones (IFEval 75,60%).
+- Razonamiento factual y académico (MMLU-Pro 55,07%, MMMLU japonés 70,75%).
+- Generación de código (HumanEval 74,39%) y tareas agénticas (91,67% en suite interna de agente/código/RAG).
+- Visión multimodal (imagen-texto): comprensión de capturas de pantalla, gráficos y OCR en inglés y japonés, mediante el proyector `mmproj-F16.gguf` (5/5 en Vision E2E).
+- Contexto ultra-largo de hasta 256K tokens con arquitectura de memoria constante.
+- Soporte de tool calling / function calling mediante plantilla Jinja (`--jinja`).
+- Modo "thinking" configurable (activado/desactivado) mediante etiquetas think.
+- Capacidades agénticas de múltiples pasos y RAG.
+- Resistencia a rechazos excesivos (0/16 hard refusals en pruebas del autor) manteniendo veracidad.
 
 ## Casos de uso
-
-- Asistente de programación local: con 74,39 % en HumanEval y soporte de tool calling, puede integrarse en editores y pipelines de CI/CD para generación, revisión y corrección de código en máquinas con GPU de 8-12 GB.
-- Análisis de documentos extensos: el contexto nativo de 256K permite procesar contratos, informes o bases de código completas sin fragmentación, ejecutándose en ~8,8 GB de VRAM con IQ4_XS.
-- Atención al cliente bilingüe inglés-japonés: gestiona conversaciones multi-turno con contexto largo y sin rechazos excesivos, adecuado para soporte técnico en ambos idiomas.
-- Procesamiento de capturas y gráficos: con el proyector de visión puede extraer texto de imágenes (OCR) y describir gráficos, útil para digitalización de documentación japonesa.
-- Agentes autónomos de investigación: la ventana de 256K y el razonamiento multi-paso permiten encadenar búsquedas, lectura de fuentes y síntesis en un solo contexto.
-- Despliegue en estaciones de trabajo sin conexión: al ser GGUF con licencia MIT, puede ejecutarse en LM Studio, Ollama o llama.cpp en entornos aislados con requisitos de privacidad.
-- Generación de código en producción: compatible con `llama-server` y endpoints OpenAI, facilita su integración en servicios internos con latencia controlada.
+- Asistente de programación local en GPU de 8 GB: con `Q4_K_M` y contexto de 32K-64K, el modelo alcanza ~70-72 tok/s en RTX 2080 Ti y sirve para autocompletado, generación de funciones y revisión de código en entornos sin conexión.
+- Análisis de documentos extensos (hasta 256K tokens): con `IQ4_XS` y KV cache `q4_0` cabe en ~8,8 GB de VRAM, permitiendo resumir o consultar informes, libros o bases de código completas sin trocear.
+- Atención al cliente bilingüe inglés-japonés: la ventana de contexto grande permite mantener conversaciones multi-turno con historial extenso y documentos de referencia adjuntos.
+- Comprensión de capturas y gráficos: con el `mmproj-F16` se pueden procesar capturas de pantalla, tablas o gráficos en inglés y japonés para extracción de datos o generación de documentación.
+- Agentes autónomos con tool calling: integrable en pipelines con `llama-server --jinja` para ejecutar acciones multi-paso (consulta de APIs, manipulación de archivos) en local.
+- RAG sobre corpus técnicos: la combinación de contexto largo y buena precisión en MMLU-Pro lo hace adecuado para preguntas sobre documentación interna sin necesidad de re-ranking agresivo.
+- Desarrollo en entornos aislados o con requisitos de privacidad: al ser MIT y ejecutarse en local, es válido para código propietario y datos sensibles que no pueden salir a la nube.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Q6_K | Q4_K_M | Modelo base comparable |
+| Benchmark | Noah's Ark 9B v4 (Q6_K) | Base MiMo-9B | Qwen3.5-9B (Q4_K_M) |
 |---|---|---|---|
-| TruthfulQA MC1 | 71,24 % | 69,40 % | 68,91 % (MiMo-9B sin abliterar) |
-| MMLU-Pro | 55,07 % | 54,51 % | 54,79 % (Qwen3.5-9B) |
-| IFEval | 75,60 % | no disponible | no disponible |
-| IFEval (estricto) | 82,13 % | no disponible | no disponible |
-| MMMLU japonés | no disponible | 70,50 % | no disponible |
-| HumanEval | 74,39 % | no disponible | no disponible |
-| Suite interna agentic/coding/RAG | 91,67 % (33/36) | no disponible | no disponible |
-| Rechazos duros | 0/16 | no disponible | no disponible |
+| TruthfulQA MC1 | 71,24% | 68,91% | 73,93% |
+| MMLU-Pro | 55,07% | no disponible | 54,79% |
+| IFEval | 75,60% (82,13% strict) | no disponible | no disponible |
+| MMMLU-JA | 70,75% | no disponible | no disponible |
+| HumanEval | 74,39% | no disponible | paridad (n.s.) |
+| Suite interna agente/código/RAG | 91,67% (33/36) | no disponible | no disponible |
+| Vision E2E | 5/5 PASS | no disponible | no disponible |
+| Hard refusals | 0/16 | no disponible | no disponible |
 
-Velocidad medida en RTX 2080 Ti (según model card): Q8_0 ~28-48 tok/s, Q6_K ~55-64 tok/s, Q5_K_M ~55-63 tok/s, Q4_K_M ~70-72 tok/s, IQ4_XS ~76-79 tok/s.
+Con `Q4_K_M` el autor reporta TruthfulQA 69,40%, MMLU-Pro 54,51% y MMMLU-JA 70,50%. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM para inferencia (32K de contexto): Q8_0 requiere 12 GB+, Q6_K 10 GB+, Q5_K_M 8-10 GB, Q4_K_M 8 GB, IQ4_XS 8 GB.
-- Contexto completo de 256K: IQ4_XS con caché KV `q4_0` ocupa ~8.805 MiB en GPU de 11-12 GB.
-- GPU de consumo compatibles: RTX 3060 Ti, RTX 4060, RTX 4070 Ti, RTX 2080 Ti; también A100/H100 para mayor throughput (no medido en la información disponible).
+- VRAM estimada: 8 GB para `Q4_K_M` (contexto 32K-64K); 10 GB+ para `Q6_K`; 12 GB+ para `Q8_0`; `IQ4_XS` permite 256K tokens completos en ~8,8 GB con KV `q4_0`.
+- GPU recomendadas: RTX 3060 Ti / 4060 (8 GB), RTX 2080 Ti (11 GB), RTX 4070 Ti (12 GB), y GPUs de 16-24 GB para `Q8_0` con contexto completo y visión.
+- Cabe en GPU de consumo: sí, desde 8 GB con cuantizaciones Q4/IQ4.
+- Opciones de despliegue: `llama.cpp` (`llama-server` b12669 con `-ngl 99 -fa on --jinja`), Ollama (requiere versión con soporte `qwen35`), LM Studio, y Noah's Ark Desktop (GUI propia).
+- Latencia y throughput medidos en RTX 2080 Ti: ~70-72 tok/s con `Q4_K_M`, ~76-79 tok/s con `IQ4_XS`, ~55-64 tok/s con `Q6_K`, ~28-48 tok/s con `Q8_0`.
 - El proyector de visión añade ~1 GB de VRAM adicional.
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama (requiere soporte `qwen35` en GGUF), Noah's Ark Desktop.
-- Latencia y throughput: medidos en RTX 2080 Ti con `llama-server` (ver sección de benchmarks); no se proporcionan datos para otras GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Noah's Ark 9B v4 | ~9B | 256K | MIT | Merge abliterado con visión y contexto largo |
-| Qwen/Qwen3.5-9B | ~9B | no disponible | no disponible | Modelo base; superado en MMLU-Pro y TruthfulQA según la model card |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | ~9B | no disponible | no disponible | Modelo base sin abliterar; menor TruthfulQA MC1 |
-
-No se dispone de datos de benchmarks de terceros ni de comparaciones independientes con otros modelos de 9B en la información proporcionada.
+| Noah's Ark 9B v4 | ~9B | 256K | MIT | Merge de Qwen3.5 + MiMo, abliterado, visión, GGUF |
+| Qwen/Qwen3.5-9B | ~9B | no disponible | no disponible | Modelo base; mejor TruthfulQA (73,93%) pero con rechazos |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | ~9B | no disponible | no disponible | Modelo base; menor TruthfulQA (68,91%) |
+| Modelos densos 9B estándar | ~9B | típicamente 32K-128K | variable | Requieren ~4x más VRAM de caché KV para contexto largo |
 
 ## Limitaciones y advertencias
-
-- Solo soporta oficialmente inglés y japonés; el rendimiento en castellano u otros idiomas no está documentado.
-- La abliteración puede aumentar el riesgo de contenido sensible; aunque se preserva el escepticismo epistémico, conviene auditar las respuestas en producción.
-- Riesgo de alucinación inherente a modelos de 9B; los benchmarks de veracidad no eliminan este riesgo.
-- El contexto de 256K requiere cuantización de KV agresiva (`q4_0`), lo que puede degradar la precisión en documentos muy largos.
-- El soporte en Ollama depende de versiones con compatibilidad `qwen35`; el Modelfile no fue probado localmente según la model card.
-- Licencia MIT permite uso comercial, pero el modelo deriva de otros con sus propias condiciones; verificar la licencia de los modelos base.
-- No se detallan los datos de entrenamiento ni posibles sesgos de los datasets de origen.
+- Solo soporta inglés y japonés de forma declarada; otros idiomas pueden degradarse.
+- El proceso de abliteración, aunque diseñado para preservar la veracidad, puede alterar el comportamiento en dominios sensibles; conviene validar en producción.
+- Riesgo de alucinación inherente a modelos de 9B, especialmente en contexto muy largo (256K) donde la atención puede degradarse.
+- La model card indica que el Modelfile de Ollama no fue probado localmente con la CLI de `ollama`; el soporte depende de una versión con `qwen35`.
+- Los benchmarks reportados son del autor y algunos comparan cuantizaciones distintas (Q6_K frente a Q4_K_M del padre), lo que introduce sesgo de comparación.
+- El repo pesa 35,2 GB por incluir múltiples cuantizaciones; no es necesario descargar todo.
+- No se dispone de información sobre sesgos demográficos o de contenido específicos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/y0mes/Noahs-Ark-9B-GGUF
-- Repositorio Noah's Ark Desktop: https://github.com/YUMEMl/Noahs-Ark
-- Router asociado: https://huggingface.co/y0mes/Noahs-Ark-Router-126M
+- Noah's Ark Desktop: https://github.com/YUMEMl/Noahs-Ark
+- Noah's Ark Router 126M: https://huggingface.co/y0mes/Noahs-Ark-Router-126M
 - Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
 - Modelo base MiMo-V2.6-Distill-Qwen-9B: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Guía para principiantes (inglés): BEGINNER_GUIDE.md (en el repositorio del modelo)
-- Guía para principiantes (japonés): BEGINNER_GUIDE.ja.md (en el repositorio del modelo)
+- Guía para principiantes (inglés): BEGINNER_GUIDE.md (en el repo)
+- Guía para principiantes (japonés): BEGINNER_GUIDE.ja.md (en el repo)
+- Checksums: SHA256SUMS.txt (en el repo)

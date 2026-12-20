@@ -2,80 +2,76 @@
 
 ## Resumen
 
-hydra-1-flash-GGUF es la conversion a formato GGUF de los pesos del modelo hydra-1-flash, publicado originalmente por perplexity-ai. El repositorio ha sido generado por mradermacher, un conocido conversor de modelos a GGUF para su uso en motores de inferencia locales como llama.cpp, Ollama o LM Studio. La model card no aporta informacion sobre arquitectura, parametros, contexto o licencia, por lo que la ficha se limita a los datos verificables del repositorio.
+Hydra-1-Flash es un modelo de lenguaje desarrollado por Perplexity AI, orientado a tareas de agentes, multiagente, aprendizaje por refuerzo e investigación profunda (deep research). La versión aquí documentada es una cuantización GGUF estática publicada por mradermacher a partir del modelo base `perplexity-ai/hydra-1-flash`, lo que permite ejecutar el modelo en entornos locales con llama.cpp y herramientas compatibles.
 
-El interes practico de esta publicacion es que ofrece cuantizaciones estaticas del modelo original en un rango muy amplio de precisiones, desde x-f16 hasta Q2_K, lo que permite desplegar el modelo en hardware con distintas restricciones de memoria. El tamano del repositorio (184,2 GB) indica que el modelo original es de gran escala, aunque no se especifica el numero de parametros.
+La relevancia de esta ficha radica en que ofrece una vía de despliegue local de un modelo pensado para razonamiento agéntico y flujos de investigación, con licencia MIT y cuantizaciones que abarcan desde Q2_K (118 GB) hasta Q5_K_M (221,8 GB). El tamaño del repositorio (2183,6 GB) y el tamaño de las cuantizaciones indican que se trata de un modelo de gran escala, aunque no se dispone de datos verificados sobre el número exacto de parámetros ni sobre la longitud de contexto.
 
-No se dispone de informacion sobre capacidades, benchmarks ni requisitos oficiales de hardware. Cualquier evaluacion de rendimiento o idoneidad para produccion requerira consultar la model card del modelo original en perplexity-ai/hydra-1-flash.
+La información disponible es limitada: la model card del repositorio GGUF es una plantilla de cuantización de mradermacher y no incluye detalles sobre arquitectura, entrenamiento, benchmarks ni requisitos de hardware. Esta ficha refleja únicamente los datos confirmados y marca explícitamente como "no disponible" todo aquello que no se ha podido verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de los pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M; además mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Idiomas soportados | inglés (según el campo `language` de la model card) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base se distribuye en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card de este repositorio es unicamente una ficha de conversion: indica que se trata de cuantizaciones estaticas de perplexity-ai/hydra-1-flash, generadas con quantize_version 2 y convert_type hf, con output_tensor_quantised activado.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. Los tags del repositorio indican `reinforcement-learning`, `agents`, `multi-agent`, `deep-research` y `fp8`, lo que sugiere que el modelo base fue entrenado o ajustado con técnicas de aprendizaje por refuerzo orientadas a tareas agénticas y de investigación, y que el modelo original utiliza precisión FP8. Sin embargo, no se especifica si la arquitectura es un transformer denso, un Mixture of Experts (MoE) u otra variante, ni se detallan el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas como RLHF o DPO.
 
-El unico dato tecnico relevante es el conjunto de cuantizaciones disponibles, que cubre desde precision completa en float16 hasta Q2_K, pasando por cuantizaciones K-quant e IQ4_XS. Esta variedad sugiere que el modelo original esta pensado para ejecutarse en entornos con recursos heterogeneos, pero no permite inferir su arquitectura ni su proceso de entrenamiento.
+La única innovación técnica documentada en esta ficha es la disponibilidad de cuantizaciones GGUF estáticas generadas por mradermacher, junto con suplementos multimodales `mmproj` en Q8_0 y f16, lo que indica que el modelo base incorpora capacidad multimodal (probablemente visión) que puede habilitarse en despliegues con llama.cpp. No se dispone de información sobre decodificación especulativa, atención lineal u otras optimizaciones.
 
 ## Capacidades
 
-No se han documentado capacidades especificas en la informacion disponible. Al tratarse de una conversion GGUF de un modelo de perplexity-ai, se espera que herede las capacidades del modelo original, pero estas no aparecen descritas en la model card proporcionada. No se puede confirmar:
-
-- Generacion de texto, razonamiento, codigo o matematicas
-- Soporte de tool calling o function calling
-- Soporte de agentes o razonamiento multi-paso
-- Capacidades multilingues
-- Modos especiales (thinking, vision, audio)
-
-Se recomienda consultar la model card de perplexity-ai/hydra-1-flash para obtener esta informacion.
+- Generación de texto en inglés, según el campo `language` de la model card.
+- Capacidades agénticas y de multiagente, inferidas de los tags `agents` y `multi-agent`.
+- Razonamiento orientado a investigación profunda (deep-research), según el tag correspondiente.
+- Capacidad multimodal: la presencia de archivos `mmproj-Q8_0.gguf` y `mmproj-f16.gguf` indica soporte de entrada multimodal (probablemente visión) en el modelo base.
+- Aprendizaje por refuerzo como pipeline declarado (`reinforcement-learning`), lo que sugiere entrenamiento orientado a tareas de razonamiento y toma de decisiones.
+- No se dispone de información confirmada sobre soporte de tool calling, function calling, modo thinking, audio u otras capacidades específicas.
 
 ## Casos de uso
 
-Dado que no se dispone de informacion sobre las capacidades del modelo, los casos de uso que se enumeran a continuacion son genericos para modelos GGUF de gran escala y deben validarse contra la documentacion del modelo original:
-
-- Inferencia local en estaciones de trabajo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en un unico equipo con GPU consumer de gama alta, reduciendo el uso de memoria respecto a los pesos en float16.
-- Despliegue en servidores con memoria limitada: las variantes Q3_K_S y Q2_K ofrecen un punto de entrada para entornos donde no es posible cargar cuantizaciones de mayor precision, a costa de una perdida de calidad que debe medirse.
-- Integracion en pipelines de llama.cpp: el formato GGUF es el nativo de llama.cpp, por lo que estas cuantizaciones se pueden cargar directamente en herramientas como llama-cli, llama-server o bindings de Python.
-- Uso con Ollama o LM Studio: ambos entornos aceptan GGUF y permiten seleccionar la cuantizacion segun la VRAM disponible, lo que facilita pruebas rapidas de prototipado.
-- Evaluacion comparativa de cuantizaciones: al existir doce variantes del mismo modelo, es posible medir el impacto de la cuantizacion en tareas concretas (perplejidad, generacion de codigo, etc.) manteniendo constantes el resto de factores.
-- Investigacion sobre eficiencia de inferencia: el rango de precisiones permite estudiar el compromiso entre tamano en disco, velocidad de generacion y calidad de salida en un mismo modelo base.
+- Investigación automatizada (deep research): el modelo está etiquetado para `deep-research`, por lo que puede emplearse en pipelines que descomponen una consulta en subpreguntas, consultan fuentes y sintetizan resultados. Su orientación agéntica lo hace adecuado para orquestar búsquedas iterativas.
+- Orquestación multiagente: con los tags `agents` y `multi-agent`, el modelo puede actuar como coordinador o como agente especializado dentro de un sistema donde varios modelos colaboran en tareas de planificación y ejecución.
+- Despliegue local con llama.cpp: al estar disponible en GGUF con cuantizaciones desde Q2_K hasta Q5_K_M, puede ejecutarse en servidores con GPU de gran memoria o en configuraciones multi-GPU, útil para equipos que requieren privacidad de datos y no pueden usar APIs externas.
+- Evaluación de modelos agénticos: investigadores que necesiten comparar el rendimiento de un modelo entrenado con RL para tareas de agente pueden usar estas cuantizaciones para pruebas reproducibles en entornos controlados.
+- Procesamiento multimodal en local: los suplementos `mmproj` permiten habilitar entrada de imágenes en despliegues con llama.cpp, útil para tareas de análisis de documentos o capturas en flujos de investigación.
+- Integración en pipelines de CI/CD para agentes: aunque no hay confirmación de tool calling, el pipeline `reinforcement-learning` y los tags agénticos sugieren que el modelo puede integrarse en flujos automatizados de toma de decisiones, siempre que se valide su comportamiento en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (184,2 GB) incluye todas las cuantizaciones, por lo que no permite estimar la VRAM necesaria para una variante concreta.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: no disponible.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier motor compatible con GGUF. No se ha confirmado soporte en vLLM o TGI.
+- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa basada en los tamaños de las cuantizaciones publicadas, Q2_K ocupa 118,0 GB, Q4_K_M 193,9 GB y Q5_K_M 221,8 GB; a estos tamaños hay que añadir la memoria para el contexto KV y los buffers de inferencia.
+- GPU recomendadas: no disponible. Por el tamaño de las cuantizaciones, el modelo no cabe en GPU de consumo individuales (RTX 4090 con 24 GB, por ejemplo) y requeriría configuraciones multi-GPU o GPUs de centro de datos con gran memoria (A100 80 GB, H100 80 GB) en número suficiente para cubrir el tamaño de la cuantización elegida.
+- Cabe en consumer GPU: no, según los tamaños de archivo publicados.
+- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio, entre otras); el modelo base es compatible con transformers. No se dispone de confirmación sobre vLLM o TGI para esta versión GGUF.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para identificar modelos comparables de la misma categoria, ya que se desconocen parametros, contexto y licencia de hydra-1-flash. No disponible.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo original en perplexity-ai/hydra-1-flash antes de cualquier despliegue en produccion.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar significativamente la calidad de salida; no se han publicado evaluaciones que cuantifiquen esta perdida.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de su funcionamiento.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano del modelo a partir del tamano del repositorio.
-- Al ser una conversion de terceros, pueden existir diferencias respecto a los pesos originales; se recomienda validar la fidelidad de la conversion.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; al ser un modelo orientado a investigación y agentes, conviene validar sus salidas en entornos de producción.
+- Limitaciones de contexto o idioma: el único idioma declarado es inglés; no se dispone de información sobre la longitud de contexto.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución y sin garantía. Debe conservarse el aviso de copyright y la licencia en copias sustanciales.
+- Caveats para producción: las cuantizaciones estáticas de mradermacher no incluyen versiones weighted/imatrix en el momento de la publicación; el autor indica que podrían no estar disponibles. Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar la calidad. El tamaño del repositorio (2183,6 GB) y de las cuantizaciones implica requisitos de almacenamiento y memoria muy elevados. No se dispone de información sobre el comportamiento del modelo en tareas fuera de los tags declarados.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/hydra-1-flash-GGUF
-- Modelo original: https://huggingface.co/perplexity-ai/hydra-1-flash
+- Modelo base: https://huggingface.co/perplexity-ai/hydra-1-flash
+- Página de descargas del autor: https://hf.tst.eu/model#hydra-1-flash-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

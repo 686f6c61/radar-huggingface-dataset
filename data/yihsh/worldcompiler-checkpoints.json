@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "yihsh/WorldCompiler-Checkpoints",
+  "slug": "yihsh-worldcompiler-checkpoints",
+  "author": "yihsh",
+  "url": "https://huggingface.co/yihsh/WorldCompiler-Checkpoints",
+  "created_at": "2026-12-20T14:13:40.000Z",
+  "updated_at": "2026-12-20T14:53:50.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "worldcompiler",
+    "streaming-video",
+    "vision-language-models",
+    "qwen3-vl",
+    "en",
+    "arxiv:2611.41237",
+    "base_model:Qwen/Qwen3-VL-8B-Instruct",
+    "base_model:finetune:Qwen/Qwen3-VL-8B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 180352874086,
+  "storage_human": "180.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

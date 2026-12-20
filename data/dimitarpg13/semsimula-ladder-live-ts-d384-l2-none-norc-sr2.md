@@ -2,120 +2,113 @@
 
 ## Resumen
 
-`semsimula-ladder-live-ts-d384-l2-none-norc-sr2` es un modelo de lenguaje de investigación desarrollado por el usuario `dimitarpg13` dentro del proyecto SemSimula. No es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar y en mecánica lagrangiana, con dinámica de segundo orden (velocidad e inercia) y geometría riemanniana (geodésicas con métrica de Jacobi). El modelo pertenece a la generación 3 del proyecto y forma parte de un estudio emparejado pre-registrado que compara dinámica de segundo orden frente a primer orden con el mismo presupuesto de tokens.
+`semsimula-ladder-live-ts-d384-l2-none-norc-sr2` es un modelo de lenguaje de investigación desarrollado por el usuario `dimitarpg13` dentro de la familia SemSimula, una línea de trabajo sobre "conservative language models" que sustituye la atención por dinámicas lagrangianas de segundo orden sobre un potencial escalar. El modelo no es un transformer: es attention-free, con inferencia de memoria constante, y se enmarca en un estudio escalonado (ladder) pre-registrado que compara dinámicas de primer y segundo orden con presupuesto de tokens idéntico.
 
-El modelo se ha entrenado sobre TinyStories con 315.392.000 tokens exactos (19.250 pasos × 32 × 512) y alcanza una perplejidad de validación de 5,16 en bloques de 512 tokens. Su relevancia es fundamentalmente científica: sirve como evidencia empírica sobre si la dinámica de segundo orden aporta ventajas frente a la de primer orden en el núcleo conservativo de un modelo de lenguaje, y demuestra que es posible entrenar modelos de lenguaje sin atención con memoria constante en inferencia.
+En concreto, esta ficha corresponde a la mitad de segundo orden del par de TinyStories (SO-TS), entrenado sobre 315.392.000 tokens del corpus TinyStories. Su resultado principal es una perplejidad de validación de 5,16 (media de las tres últimas evaluaciones de 500 pasos a bloque 512), que empata con la variante de primer orden que reinicia la velocidad entre capas (5,13) y supera en un 2,3% a la de primer orden verdadero (5,28). La conclusión del autor es que la dinámica de segundo orden aporta la rotación de los modos rígidos dentro de cada capa.
 
-El identificador del repositorio (`d384-l2-none-norc-sr2`) sugiere una dimensión de modelo de 384 y 2 capas, aunque estos datos no se detallan explícitamente en la información disponible.
+El modelo es relevante como evidencia experimental en la pregunta de si las arquitecturas no-transformer basadas en mecánica conservativa necesitan inercia, y no como un modelo de propósito general: su dominio es TinyStories, en inglés, con 384 dimensiones y sin capacidades de instrucción, tool calling ni agentes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo no-transformer, sin atención, basado en potencial escalar, mecánica lagrangiana y geodésicas riemannianas (métrica de Jacobi); dinámica de segundo orden con integrador BAOAB |
-| Parametros totales | No disponible (el identificador sugiere d384 y l2, sin confirmación explícita) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (evaluado en bloques de 512 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería declarada: pytorch); no se especifica safetensors ni GGUF |
-| Tamano del repositorio | 0,6 GB |
-| Dataset de entrenamiento | TinyStories (315.392.000 tokens) |
-| Pipeline | text-generation |
+| Arquitectura | SemSimula "conservative language model" (no transformer, attention-free), potencial gaussiano anisotrópico, dinámica de segundo orden con integrador BAOAB y métrica de Jacobi (geodésicas riemannianas) |
+| Parametros totales | no disponible (dimensión de modelo d=384; el repo pesa 0,6 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible de forma explícita; las evaluaciones se realizan a bloque 512 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | PyTorch (librería `pytorch`); no se indica GGUF ni safetensors en la información disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un "conservative language model" (PARFLM, según las etiquetas de la model card) que sustituye la atención por un potencial escalar anisotrópico gaussiano y dinámica lagrangiana de segundo orden, integrada numéricamente con el esquema BAOAB (un integrador de dinámica molecular). La inferencia se realiza sin atención y con memoria constante, lo que lo distingue de los transformers estándar. Las etiquetas indican también el uso de espacio de Fock, geometría riemanniana con geodésicas y métrica de Jacobi, y un potencial gaussiano anisotrópico. El identificador `l2` apunta a 2 capas y `d384` a una dimensión de 384, aunque no se confirma en el texto.
+El modelo pertenece a la generación 3 de la familia SemSimula y se describe como un "conservative language model" basado en un potencial escalar y mecánica lagrangiana. En lugar de atención, la evolución del estado se formula como dinámica hamiltoniana/lagrangiana sobre una variedad con métrica de Jacobi, integrada numéricamente con BAOAB (un integrador de dinámica molecular) y con un potencial gaussiano anisotrópico. El modelo es de segundo orden, es decir, mantiene una velocidad además de la posición, lo que introduce inercia en la evolución. La inferencia es de memoria constante, una propiedad habitual en este tipo de formulaciones sin atención.
 
-El entrenamiento se realizó sobre exactamente 315.392.000 tokens de TinyStories (19.250 pasos × 32 × 512), con 16.250 pasos en el calendario WSD del ladder y los últimos 3.000 pasos a la tasa de aprendizaje mínima, tras fallar la comprobación de asentamiento en el paso 16.250 (ambos brazos del par se extendieron por igual). El estudio es pre-registrado y compara este modelo de segundo orden (SO-TS) con variantes de primer orden (FO-a y FO-b) bajo el mismo presupuesto de tokens. No se menciona RLHF ni DPO.
+El entrenamiento se realizó sobre TinyStories (dataset `roneneldan/TinyStories`), con exactamente 315.392.000 tokens (19.250 pasos × 32 × 512). Los primeros 16.250 pasos siguieron el schedule WSD del ladder y los últimos 3.000 se ejecutaron al learning rate mínimo, porque la comprobación de "settling" falló a los 16.250 pasos y ambas ramas del par se extendieron por igual. El estudio está pre-registrado y forma parte de una comparación emparejada de primer frente a segundo orden con presupuesto de tokens idéntico. No se mencionan RLHF, DPO ni datos de instrucción.
 
 ## Capacidades
 
-- Generación de texto en inglés, orientada a historias cortas y texto simple (dominio TinyStories).
-- Modelado de lenguaje autorregresivo con perplejidad de validación de 5,16 en bloques de 512 tokens.
-- Inferencia sin atención y con memoria constante, lo que permite secuencias largas sin crecimiento del coste de memoria por atención.
-- Dinámica de segundo orden (velocidad e inercia) dentro de cada capa, que según el autor captura la rotación de modos rígidos.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe: no disponible (solo inglés declarado).
+- Generación de texto autoregresiva en inglés, orientada a texto narrativo sencillo del dominio TinyStories.
+- Modelado de lenguaje y evaluación de perplejidad a bloque 512.
+- Inferencia con memoria constante (sin caché KV de atención).
+- Capacidad experimental de ablación de mecanismos: el propio modelo forma parte de un par diseñado para aislar el efecto de la dinámica de segundo orden.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de soporte documentado de agentes ni razonamiento multi-paso.
+- No dispone de capacidades de visión, audio ni modo "thinking".
+- Multilingüismo: solo inglés.
 
 ## Casos de uso
 
-- Investigación en arquitecturas no-transformer: el modelo sirve como punto de comparación controlado frente a variantes de primer orden (FO-a, FO-b) para medir el efecto de la dinámica de segundo orden en la perplejidad, con presupuesto de tokens idéntico.
-- Estudio de mecanismos de ablación: al ser parte de un ladder pre-registrado, se usa para reproducir y verificar las conclusiones del autor sobre qué aporta la inercia dentro de una capa.
-- Generación de historias cortas sintéticas: entrenado en TinyStories, puede generar cuentos infantiles simples en inglés, útil para experimentos de evaluación de coherencia en dominios restringidos.
-- Benchmark de memoria constante en inferencia: su naturaleza sin atención permite medir latencia y memoria en secuencias largas frente a transformers de tamaño comparable, en entornos de investigación.
-- Docencia y divulgación: ilustra cómo un modelo de lenguaje puede formularse como sistema físico conservativo (potencial escalar, geodésicas riemannianas), útil para cursos de machine learning físico.
-- Validación de integradores numéricos: el uso de BAOAB y de dinámica lagrangiana permite estudiar la estabilidad del muestreo y la calidad de la generación en función del esquema de integración.
-- Reproducibilidad de estudios pre-registrados: el repositorio incluye el protocolo (`First_vs_Second_Order_Series.md`) y los pares emparejados, lo que facilita replicar el experimento completo.
+- Investigación en arquitecturas no-transformer: el modelo sirve como punto de comparación controlado frente a su pareja de primer orden (FO-TS, FO-b-TS) para medir el efecto de la inercia en la perplejidad con el mismo presupuesto de tokens.
+- Reproducción de estudios pre-registrados: permite verificar los resultados del ladder SemSimula en TinyStories, incluida la comparación con las variantes con pozos de modo Poisson (PM2-TS).
+- Pruebas de inferencia de memoria constante: útil en escenarios con memoria limitada donde no se quiere mantener una caché KV creciente, aunque el modelo solo genera texto de dominio TinyStories.
+- Educación y divulgación: ejemplo didáctico de cómo se formula un modelo de lenguaje como sistema lagrangiano con potencial escalar e integrador BAOAB.
+- Ablación de mecanismos: base para experimentos que eliminan la velocidad entre capas o reinician el estado, tal y como hace el estudio original.
+- Generación de texto sintético simple en inglés para pruebas de pipelines de evaluación de perplejidad, no para producción.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor en el `model-index` (no verificados):
 
-| Metrica | Dataset | Split | Valor |
+| Dataset | Split | Métrica | Valor |
 |---|---|---|---|
-| Perplejidad de validación (bloque 512, asentado; media de las tres últimas evaluaciones de 500 pasos) | TinyStories | validation | 5,16 |
+| TinyStories | validation | Perplejidad (bloque 512, media de las tres últimas evaluaciones de 500 pasos) | 5,16 |
 
-Comparativa del par primer vs segundo orden declarada por el autor (perplejidad de validación):
+Comparaciones declaradas por el autor en la model card (perplejidad de validación, bloque 512):
 
 | Par | Corpus, tokens | Segundo orden | Primer orden | Primer orden frente a segundo |
-|---|---|---|---|---|
+|---|---:|---:|---:|---:|
 | OpenWebText | 532,5M | SR2: 58,32 | FO-b-OWT: 61,16 | +4,9% |
 | TinyStories, primer orden entre capas (FO-a) | 315M | SO-TS: 5,16 | FO-TS: 5,13 | −0,6% |
-| OpenWebText, con 64 pozos de modo Poisson | 532,5M | PMX: 54,63 | FO-b-PMX: 54,02 | −1,1% |
-| OpenWebText, con 16 pozos de modo Poisson | 532,5M | PMX-K16: 54,24 | FO-b-PMX-K16: 53,73 | −0,9% |
-| OpenWebText, con 2 pozos de modo Poisson | 532,5M | PM2-PMX16: 54,71 | FO-b-PM2-PMX16: 53,81 | −1,6% |
+| OpenWebText, 64 pozos de modo Poisson | 532,5M | PMX: 54,63 | FO-b-PMX: 54,02 | −1,1% |
+| OpenWebText, 16 pozos de modo Poisson | 532,5M | PMX-K16: 54,24 | FO-b-PMX-K16: 53,73 | −0,9% |
+| OpenWebText, 2 pozos de modo Poisson | 532,5M | PM2-PMX16: 54,71 | FO-b-PM2-PMX16: 53,81 | −1,6% |
 | TinyStories, primer orden verdadero (FO-b), sin pozos | 315M | SO-TS: 5,16 | FO-b-TS: 5,28 | +2,3% |
-| TinyStories, con 2 pozos de modo Poisson | 315M | PM2-TS: 4,99 | FO-b-PM2-TS: 4,96 | −0,5% |
+| TinyStories, 2 pozos de modo Poisson | 315M | PM2-TS: 4,99 | FO-b-PM2-TS: 4,96 | −0,5% |
 | Código Python, primer orden verdadero (FO-b), sin pozos | 315M | SO-CODE: 6,00 | FO-b-CODE: 6,55 | +9,2% |
-| Código Python, con 2 pozos de modo Poisson | 315M | PM2-CODE: 5,71 | FO-b-PM2-CODE: 5,62 | −1,6% |
+| Código Python, 2 pozos de modo Poisson | 315M | PM2-CODE: 5,71 | FO-b-PM2-CODE: 5,62 | −1,6% |
 
-Notas del autor: este modelo tiene una perplejidad asentada de 5,16 (media de las tres últimas evaluaciones: 5,13, 5,16, 5,19) y un mejor valor de 5,13 en el paso 18.000. El veredicto declarado es "nivel con primer orden entre capas, por delante del primer orden verdadero": reiniciar la velocidad al inicio de cada capa (FO-a) lo iguala (5,13 frente a 5,16, −0,6%), pero eliminar la velocidad por completo (FO-b, 5,28) queda un 2,3% por detrás.
+Detalles adicionales declarados: la perplejidad "settled" de este modelo es 5,16 (media de 5,13, 5,16 y 5,19) y la mejor observada es 5,13 en el paso 18.000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 0,6 GB, lo que sugiere que el modelo completo cabe con holgura en GPU de consumo, pero no se confirma.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio (0,6 GB), cualquier GPU de consumo moderna (por ejemplo, RTX 3060 o superior) debería poder cargarlo, aunque no hay datos oficiales.
-- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio, sin confirmación del autor.
-- Opciones de despliegue: la librería declarada es PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Al ser un modelo no-transformer con integrador BAOAB, es improbable que funcione en motores de inferencia estándar para transformers sin código específico.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio pesa 0,6 GB, por lo que la inferencia en precisión nativa debería caber holgadamente en GPU de consumo, aunque el dato no está confirmado en la información proporcionada.
+- GPU recomendadas: no disponible. Por tamaño de repo, cualquier GPU con al menos unos pocos GB de VRAM sería suficiente, pero el autor no publica requisitos.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del repositorio, sin dato oficial.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. La librería declarada es `pytorch`, lo que sugiere ejecución con código propio del autor.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables de la misma categoría (modelos de lenguaje conservativos no-transformer con dinámica lagrangiana) fuera del propio proyecto SemSimula. La comparativa más directa es con los pares del mismo estudio:
-
-| Modelo | Orden | Dataset | Tokens | Perplejidad | Licencia |
+| Modelo | Parámetros | Contexto | Perplejidad TinyStories (val, bloque 512) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SO-TS (este modelo) | Segundo orden | TinyStories | 315M | 5,16 | CC-BY-4.0 |
-| FO-TS (FO-a) | Primer orden, reinicio de velocidad entre capas | TinyStories | 315M | 5,13 | CC-BY-4.0 |
-| FO-b-TS | Primer orden verdadero | TinyStories | 315M | 5,28 | CC-BY-4.0 |
-| SR2 | Segundo orden | OpenWebText | 532,5M | 58,32 | CC-BY-4.0 |
-| FO-b-OWT | Primer orden verdadero | OpenWebText | 532,5M | 61,16 | CC-BY-4.0 |
+| semsimula-ladder-live-ts-d384-l2-none-norc-sr2 (este) | no disponible (d=384) | no disponible (eval a 512) | 5,16 | cc-by-4.0 | Hugging Face |
+| semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fo (FO-TS, primer orden entre capas) | no disponible | no disponible | 5,13 | cc-by-4.0 | Hugging Face |
+| semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fob (FO-b-TS, primer orden verdadero) | no disponible | no disponible | 5,28 | cc-by-4.0 | Hugging Face |
+| semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2 (PM2-TS, con pozos) | no disponible | no disponible | 4,99 | cc-by-4.0 | Hugging Face |
 
-Frente a transformers convencionales de tamaño similar, no hay datos comparativos publicados en la información disponible.
+No se dispone de comparación con modelos transformer de referencia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está pensado para producción ni para uso general; su dominio es TinyStories (inglés, historias cortas y simples).
-- Solo inglés declarado; no hay evidencia de capacidades multilingües.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo pequeño y de dominio restringido, la generación fuera de dominio será de baja calidad.
-- Sesgos conocidos: no documentados, pero hereda los del dataset TinyStories (texto sintético y simplificado).
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero no hay garantías ni soporte del autor.
-- Restricciones técnicas: al ser un modelo no-transformer con integrador BAOAB, requiere código específico del proyecto para la inferencia; no es compatible con los motores estándar (vLLM, llama.cpp, Ollama, TGI) sin adaptación.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
-- El identificador sugiere 384 dimensiones y 2 capas, pero estos datos no se confirman explícitamente; no se dispone de número de parámetros.
-- La comprobación de asentamiento falló en el paso 16.250 y el entrenamiento se extendió 3.000 pasos adicionales a tasa de aprendizaje mínima; la perplejidad asentada (5,16) es ligeramente superior a la mejor observada (5,13).
-- No se documentan capacidades de tool calling, agentes, visión ni audio.
+- Modelo de investigación: no está ajustado para instrucciones, diálogo ni uso en producción.
+- Dominio muy restringido: entrenado exclusivamente con TinyStories, en inglés, por lo que generaliza mal fuera de ese registro.
+- Sin datos de sesgo documentados; al entrenar con TinyStories es esperable un sesgo hacia narrativas infantiles simples, aunque no se cuantifica.
+- Riesgo de alucinación no evaluado; no hay benchmarks de fidelidad ni de QA.
+- El resultado de perplejidad está marcado como `verified: false` en el `model-index`: son cifras declaradas por el autor, no verificadas de forma independiente.
+- No se documentan cuantizaciones ni formatos de despliegue estándar (GGUF, safetensors), lo que dificulta su uso con herramientas habituales.
+- La licencia cc-by-4.0 permite uso comercial con atribución, pero el modelo no es adecuado para producción por su dominio y ausencia de ajuste.
+- El autor indica que la comprobación de "settling" falló a los 16.250 pasos y que el entrenamiento se extendió 3.000 pasos adicionales al learning rate mínimo; conviene tenerlo en cuenta al interpretar la curva de entrenamiento.
+- No hay soporte multilingüe ni de tool calling, agentes o visión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2
-- Par de primer orden (FO-a): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fo
-- Par de primer orden verdadero (FO-b): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fob
-- Modelo SR2 en OpenWebText: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- Modelo FO-b-OWT: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob
-- Colección Gen 3 (primer vs segundo orden): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
-- Colección Gen 3 (CFC, BAOAB, gradientes vivos): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Repositorio GitHub del proyecto (protocolo pre-registrado): https://github.com/dimitarpg13/semsimula-
+- Pareja de primer orden (FO-TS): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fo
+- Pareja de primer orden verdadero (FO-b-TS): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-sr2-fob
+- Variante con pozos de modo Poisson (PM2-TS): https://huggingface.co/dimitarpg13/semsimula-ladder-live-ts-d384-l2-none-norc-pm2-pmx16-sr2
+- Colección "First vs Second Order" (Gen 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
+- Colección "Gen 3 CFC-BAOAB live gradients" (ladder OpenWebText): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Repositorio del estudio pre-registrado (referenciado en la model card): https://github.com/dimitarpg13/semsimula- (URL truncada en la información disponible)
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

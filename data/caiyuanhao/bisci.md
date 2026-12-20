@@ -2,43 +2,49 @@
 
 ## Resumen
 
-BiSCI es un modelo publicado en Hugging Face por el usuario CaiYuanhao bajo licencia Apache 2.0. La informacion disponible en el repositorio es practicamente inexistente: la model card unicamente contiene la declaracion de licencia, sin descripcion, sin especificaciones tecnicas y sin documentacion de uso. El repositorio tiene un tamano de 0.0 GB, lo que sugiere que no se han subido pesos del modelo o que estos son de un tamano despreciable.
+BiSCI es un conjunto de herramientas y checkpoints preentrenados en PyTorch para la reconstruccion de imagenes hiperespectrales mediante compresion espectral binaria (binarized spectral compressive imaging). Lo desarrolla Yuanhao Cai y colaboradores (Yuxin Zheng, Jing Lin, Xin Yuan, Yulun Zhang, Haoqian Wang), y se publico en NeurIPS 2023 con el articulo "Binarized Spectral Compressive Imaging" (arXiv:2305.10299).
 
-No se dispone de informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, los datos de entrenamiento ni las capacidades del modelo. El identificador "BiSCI" podria sugerir alguna relacion con modelos de recuperacion de informacion cientifica o con arquitecturas bi-encoder, pero se trata de una especulacion que no puede confirmarse con los datos disponibles.
+El modelo principal es BiSRNet (Binarized Spectral-Redistribution Network), una red neuronal binaria que reconstruye cubos hiperespectrales de 28 bandas espectrales a partir de mediciones comprimidas tipo snapshot (CASSI). El repositorio incluye 12 checkpoints: 8 para experimentos de simulacion y 4 para experimentos reales, cubriendo BiSRNet y siete lineas base de redes binarias (BiConnect, BNN, Bi-Real Net, IR-Net, ReActNet, BBCU y BTM).
 
-En su estado actual, el repositorio no constituye un artefacto utilizable para evaluacion tecnica ni para despliegue en produccion. Esta ficha se limita a documentar la existencia del repositorio y a senalar explicitamente la ausencia de informacion verificable.
+Es relevante porque demuestra que es posible obtener reconstruccion hiperespectral competitiva con pesos binarizados, lo que reduce drasticamente el coste computacional y de memoria frente a redes en coma flotante, un aspecto critico para sistemas de imagen espectral embebidos o de bajo consumo. No es un modelo de lenguaje ni un modelo generativo de texto: es un modelo de vision para reconstruccion de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Red neuronal convolucional binaria (BiSRNet: Binarized Spectral-Redistribution Network) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | Pesos binarios (binarizacion de pesos en las unidades BiSR-Conv); no se documentan otros esquemas de cuantizacion |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | Checkpoints PyTorch (`.pth`); repositorio de 0.0 GB en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un modelo hibrido. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni ninguna innovacion tecnica asociada.
+BiSRNet introduce las unidades BiSR-Conv, que redistribuyen las representaciones espectrales antes de la binarizacion y emplean una aproximacion escalable de tangente hiperbolica durante la retropropagacion para estabilizar el entrenamiento de redes binarias. La red reconstruye cubos hiperespectrales de 28 bandas a partir de mediciones codificadas de tipo snapshot (CASSI, coded aperture snapshot spectral imaging).
 
-El tamano del repositorio (0.0 GB) indica que no hay pesos almacenados o que estos ocupan menos de lo que el sistema de medicion reporta con un decimal, lo que en la practica impide cualquier analisis de la arquitectura a partir de los ficheros publicados.
+El toolbox BiSCI soporta ocho arquitecturas de redes binarias: BiConnect, BNN, Bi-Real Net, IR-Net, ReActNet, BBCU, BTM y BiSRNet. Se liberan 12 checkpoints (8 de simulacion y 4 reales); para los cuatro metodos sin checkpoint real publicado (Bi-Real Net, IR-Net, BBCU y BTM) es necesario entrenar con el codigo de entrenamiento real antes de evaluar. En simulacion, las mediciones se generan a partir del ground truth hiperespectral y la mascara de sensado proporcionados; en pruebas reales se reconstruyen directamente las mediciones capturadas. No se detallan en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento, ni si se emplearon tecnicas de RLHF o DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad del modelo en la informacion disponible.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de tool calling o function calling.
-- No hay evidencia de capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
+- Reconstruccion de imagenes hiperespectrales de 28 bandas espectrales a partir de mediciones comprimidas tipo snapshot (CASSI).
+- Reconstruccion en escenarios de simulacion (a partir de ground truth y mascara de sensado) y en escenarios reales (a partir de mediciones capturadas).
+- Ejecucion con pesos binarizados, lo que reduce el coste computacional y de memoria frente a redes en coma flotante.
+- Soporte de un conjunto de ocho arquitecturas de redes binarias dentro del mismo toolbox.
+- Demo local en Gradio que muestra la entrada RGB, la medicion CASSI y las 28 bandas espectrales reconstruidas.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente ni capacidades multilingues: es un modelo de vision especializado.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades, la arquitectura o el formato de los pesos del modelo. Cualquier escenario de aplicacion seria especulativo y contrario al principio de rigor de esta ficha. Los casos de uso quedan, por tanto, como no disponibles hasta que el autor publique documentacion tecnica o pesos utilizables.
+- Imagen hiperespectral en sistemas embebidos: BiSRNet permite reconstruir cubos de 28 bandas con pesos binarios, lo que reduce el consumo de memoria y computo y facilita su despliegue en plataformas con recursos limitados.
+- Investigacion en compresion espectral: el toolbox proporciona ocho arquitecturas binarias y 12 checkpoints para comparar metodos de binarizacion en reconstruccion CASSI de forma reproducible.
+- Validacion de pipelines CASSI en simulacion: a partir de un ground truth hiperespectral y una mascara de sensado se generan mediciones sinteticas y se evalua la calidad de reconstruccion de cada metodo.
+- Reconstruccion de capturas reales: los checkpoints reales (BiConnect, BNN, ReActNet y BiSRNet) reconstruyen directamente mediciones capturadas por un sistema CASSI real.
+- Demo interactiva para prototipado: la demo Gradio permite inspeccionar visualmente la entrada RGB, la medicion CASSI y las 28 bandas reconstruidas antes de integrar el modelo en un pipeline mayor.
+- Linea base para nuevas tecnicas de binarizacion: los checkpoints de Bi-Real Net, IR-Net, ReActNet, BBCU y BTM sirven como referencia para medir mejoras de nuevos metodos de cuantizacion binaria en imagen espectral.
+- Formacion y docencia: el repositorio y el articulo de NeurIPS 2023 documentan el pipeline completo (instalacion, descarga de pesos, entrenamiento y evaluacion) para estudiar redes binarias aplicadas a vision.
 
 ## Benchmarks y rendimiento
 
@@ -46,35 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende de un tamano de parametros no documentado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se han publicado pesos en formato utilizable.
-- Latencia y throughput estimados: no disponible.
+- GPU NVIDIA: el repositorio indica explicitamente el uso de Python 3.10 y una GPU NVIDIA; la configuracion probada emplea PyTorch 2.5.1 con wheels CUDA 12.1.
+- VRAM estimada: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponible; el autor solo especifica GPU NVIDIA sin modelo concreto.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ejecucion directa con PyTorch (checkpoints `.pth`) y demo local en Gradio; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa con modelos alternativos porque no se conocen la categoria, el tamano ni la tarea del modelo. La siguiente tabla resume la ausencia de datos frente a cualquier alternativa hipotetica.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BiSRNet (BiSCI) | Red binaria para reconstruccion hiperespectral CASSI | no disponible | no aplica | Apache 2.0 | Checkpoints en Hugging Face y codigo en GitHub |
+| BiConnect | Red binaria para reconstruccion hiperespectral CASSI | no disponible | no aplica | Apache 2.0 (dentro de BiSCI) | Checkpoints de simulacion y reales en BiSCI |
+| BNN | Red binaria para reconstruccion hiperespectral CASSI | no disponible | no aplica | Apache 2.0 (dentro de BiSCI) | Checkpoints de simulacion y reales en BiSCI |
+| ReActNet | Red binaria para reconstruccion hiperespectral CASSI | no disponible | no aplica | Apache 2.0 (dentro de BiSCI) | Checkpoints de simulacion y reales en BiSCI |
 
-| Criterio | BiSCI | Alternativa comparable |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Disponibilidad de pesos | no confirmada (repo de 0.0 GB) | no disponible |
+No se dispone de datos de parametros ni de rendimiento comparativo entre estas arquitecturas en la informacion proporcionada; todas ellas se distribuyen dentro del mismo toolbox BiSCI bajo licencia Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, entrenamiento ni uso previsto.
-- Repositorio de 0.0 GB: no se confirma la existencia de pesos descargables, lo que impide su uso.
-- Sin informacion sobre sesgos conocidos ni sobre riesgos de alucinacion, al no haber documentacion ni evaluaciones.
-- Sin informacion sobre limitaciones de contexto o de idioma.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero la ausencia de pesos y documentacion hace que esta permisividad sea en la practica inaplicable.
-- No apto para produccion en su estado actual: no hay evidencia de que el modelo pueda ejecutarse ni de que su comportamiento haya sido evaluado.
-- Cero descargas y un unico "like" en el momento de la consulta, lo que sugiere un repositorio sin adopcion ni validacion por parte de la comunidad.
+- No es un modelo de lenguaje: no soporta generacion de texto, razonamiento, codigo ni capacidades multilingues; cualquier evaluacion debe hacerse en el dominio de reconstruccion de imagen hiperespectral.
+- La reconstruccion esta limitada a cubos de 28 bandas espectrales y a mediciones de tipo snapshot CASSI; no se documenta soporte para otros rangos espectrales o modalidades.
+- Solo cuatro de los ocho metodos tienen checkpoint real publicado (BiConnect, BNN, ReActNet y BiSRNet); para Bi-Real Net, IR-Net, BBCU y BTM es necesario entrenar con el codigo real antes de evaluar.
+- Cada checkpoint requiere la arquitectura y el ajuste de metodo correspondientes en el toolbox; cargar un checkpoint con una configuracion distinta produce resultados invalidos.
+- El repositorio en Hugging Face figura con tamano 0.0 GB, por lo que los pesos deben descargarse siguiendo las instrucciones del repositorio de GitHub y el `config.json` raiz.
+- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no es posible verificar el rendimiento cuantitativo frente a alternativas.
+- Riesgo de sesgo y de alucinacion: no aplica en el sentido habitual de modelos generativos, pero la calidad de reconstruccion depende de la mascara de sensado, del ground truth y de las condiciones de captura.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; conviene revisar los terminos completos antes de integrarlo en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/CaiYuanhao/BiSCI
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/CaiYuanhao/BiSCI
+- Repositorio GitHub: https://github.com/caiyuanhao1998/BiSCI
+- Articulo arXiv: https://arxiv.org/abs/2305.10299
+- Demo RGB-to-HSI (Hugging Face Spaces): https://huggingface.co/spaces/CaiYuanhao/MST-plus-plus
+- Demo de reconstruccion SCI (Hugging Face Spaces): https://huggingface.co/spaces/CaiYuanhao/MST
+- Interpretacion en Zhihu: https://zhuanlan.zhihu.com/p/668862020

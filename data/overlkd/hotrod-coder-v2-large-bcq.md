@@ -2,106 +2,116 @@
 
 ## Resumen
 
-HOTROD-CODER v2 Large (BCQ) es una cuantizacion de alta precision del modelo Qwen/Qwen4-35B-A3B, publicada por OVERLKD Studio (usuario overlkd) en Hugging Face. Se trata de un modelo de lenguaje orientado a generacion de codigo y texto general, distribuido en un formato propietario de cuantizacion denominado BCQ que asigna una media de 2,838 bits por peso de experto enrutado y ocupa 12,609 GiB de pesos residentes en memoria.
+HOTROD-CODER v2 Large (BCQ) es una cuantizacion de alta precision del modelo Qwen/Qwen4-35B-A3B, publicada por OVERLKD Studio bajo el identificador overlkd/HOTROD-CODER-v2-Large-BCQ. Se trata de un modelo de generacion de texto orientado a programacion y uso general, distribuido en un formato propietario de cuantizacion denominado BCQ que requiere un cargador compatible (el motor HOT ROD del propio autor). No es un modelo nuevo entrenado desde cero, sino una compresion del checkpoint base de Qwen que asigna una media de 2,838 bits por peso de experto enrutado y ocupa 12,609 GiB de pesos residentes, frente a los 12,009 GiB de la variante original v2.
 
-El modelo parte de la arquitectura MoE de Qwen4-35B-A3B (35.000 millones de parametros totales, con parametros activos no detallados en la model card) y se ha optimizado para ejecucion local en hardware modesto, con una configuracion de referencia basada en una GPU AMD BC-250 con 16 GB de GDDR6 compartida y Vulkan via Mesa RADV en Linux. La cuantizacion BCQ requiere un cargador compatible, el motor HOT ROD, que no es un runtime estandar como llama.cpp o vLLM.
+La relevancia de esta ficha reside en su enfoque: demuestra que un modelo MoE de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos puede ejecutarse en hardware de consumo modesto, concretamente una AMD BC-250 con 16 GB de GDDR6 compartida mediante Vulkan (Mesa RADV) en Linux. El modelo declara un limite de contexto de hasta 1.048.576 posiciones para texto (incluida la salida generada) y 65.536 posiciones cuando se combina con entrada de imagen.
 
-Su relevancia radica en la combinacion de un modelo MoE de gran tamano con una cuantizacion agresiva (menos de 3 bits por peso) que permite ejecutarlo en un unico equipo con 16 GB de memoria grafica compartida, manteniendo una divergencia KL media de 0,0461 frente al modelo BF16 original en posiciones de token de asistente. La model card advierte explicitamente de que esta metrica no demuestra una mejora fiable en precision de tareas de codigo ni en latencia.
+La evaluacion publicada por el autor es una medida de divergencia KL media respecto a Qwen en BF16 de 0,0461 sobre posiciones de tokens de asistente, unicamente cuantizando los expertos enrutados. El propio autor advierte que esta metrica no establece una mejora fiable en precision de tareas de codigo ni en latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) basada en Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 128K por defecto con MTP; perfiles manuales de 256K, 512K y 1M sin MTP; limite de motor de 1.048.576 posiciones en pruebas de texto y 65.536 en pruebas con imagen |
-| Tipos de cuantizacion | BCQ (media de 2,838 bits por peso de experto enrutado) |
-| Idiomas soportados | ingles (en), aleman (de) |
+| Arquitectura | MoE (mixture of experts) derivada de Qwen4-35B-A3B; cuantizacion BCQ con tabla de n-gramas |
+| Parametros totales | 35.000 millones (heredados del modelo base Qwen4-35B-A3B) |
+| Parametros activos | Aproximadamente 3.000 millones (heredados del modelo base, sufijo A3B) |
+| Longitud de contexto | Hasta 1.048.576 posiciones en texto (incluida salida); 65.536 posiciones combinadas con imagen |
+| Tipos de cuantizacion | BCQ (media de 2,838 bits por peso de experto enrutado); requiere cargador compatible |
+| Idiomas soportados | Ingles (en) y aleman (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | BCQ (formato propietario, requiere cargador compatible HOT ROD); tabla n-grama separada; proyector de vision F16 GGUF opcional |
-
-Datos adicionales de la model card: el repositorio ocupa 25,7 GB y contiene 50 archivos de modelo que deben descargarse juntos, manteniendo la tabla n-grama junto a los shards de pesos. Se proporciona un archivo SHA256SUMS para verificacion de integridad. El proyector de vision opcional (mmproj-F16.gguf de Unsloth) ocupa 899.283.200 bytes.
+| Formato de pesos | BCQ (50 archivos de modelo, con tabla de n-gramas adyacente a los shards); no es safetensors ni GGUF estandar |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen/Qwen4-35B-A3B, con 35.000 millones de parametros totales. La model card no detalla el numero de expertos, la composicion del dataset de entrenamiento original ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo base y no se reproduce en esta ficha.
+La arquitectura subyacente es un transformer con mezcla de expertos (MoE) del modelo Qwen4-35B-A3B, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Sobre ese checkpoint, OVERLKD aplica una cuantizacion BCQ que cuantiza exclusivamente los pesos de los expertos enrutados, dejando el resto de componentes en mayor precision. La media resultante es de 2,838 bits por peso de experto enrutado, lo que reduce el peso residente a 12,609 GiB.
 
-La innovacion tecnica principal de esta version es el esquema de cuantizacion BCQ, que cuantiza unicamente los expertos enrutados con una media de 2,838 bits por peso, manteniendo el resto de componentes en mayor precision. Segun el estudio de cuantizacion v2 del autor, la divergencia KL media frente a Qwen BF16 en posiciones de token de asistente fue de 0,0461 para la variante Large, frente a 0,0521 de la version v2 original, cuando solo se cuantizaban los expertos enrutados. Esta medicion evalua cambios en la distribucion de salida sobre secuencias retenidas, no la precision en tareas de codigo.
+El formato BCQ comparte estructura con la variante original HOTROD-CODER v2: 50 archivos de modelo, una tabla de n-gramas que debe mantenerse junto a los shards y verificacion de integridad mediante `sha256sum --strict --check SHA256SUMS`. El motor HOT ROD v1.4.2 incorpora decodificacion especulativa mediante MTP (multi-token prediction), activada por defecto en modo Auto, que puede liberar el estado de borrador a medida que crece el contexto. La entrada de imagen es opcional y requiere un proyector de vision F16 externo de Unsloth (899.283.200 bytes, SHA-256 `3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6`), suministrado con `--vision`.
 
-El runtime asociado, HOT ROD v1.3.0, soporta decodificacion especulativa mediante MTP (Multi-Token Prediction) en el perfil por defecto de 128K, y perfiles manuales de 256K, 512K y 1M sin MTP. La tabla n-grama se lee desde disco. El motor admite entrada de imagen opcional mediante un proyector de vision F16 suministrado por separado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si el modelo base recibio RLHF o DPO. Los datos de entrenamiento corresponden al checkpoint Qwen4-35B-A3B original y no se detallan en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto general y conversacional en ingles y aleman.
-- Generacion de codigo y asistencia de programacion (el modelo esta etiquetado como "coding").
-- Razonamiento multi-paso y conversaciones multi-turno, con ventana de contexto configurable de 128K por defecto hasta 1M en perfiles manuales.
-- Entrada de imagen opcional mediante proyector de vision F16 externo (mmproj-F16.gguf), con un limite de contexto separado de 65.536 posiciones en las pruebas del autor.
-- Decodificacion especulativa con MTP en el perfil de 128K.
-- Ejecucion local en GPU AMD mediante Vulkan (Mesa RADV) en Linux, con configuracion de referencia en BC-250 de 16 GB.
-- Capacidades de tool calling y agentes: no disponibles de forma explicita en la model card; el autor indica que los permisos y la ejecucion de herramientas los controla el cliente.
+- Generacion de texto conversacional y de proposito general en ingles y aleman.
+- Programacion y generacion de codigo, segun la orientacion declarada del modelo (tag `coding`).
+- Razonamiento de multiples pasos y sesiones de agente con contexto creciente, segun las pruebas del motor HOT ROD.
+- Recuperacion de informacion en contextos muy largos (hasta 1.048.576 posiciones en texto), con la advertencia del autor de que los prompts largos son costosos y la recuperacion puede fallar.
+- Entrada de imagen opcional mediante proyector de vision externo, con limite combinado de 65.536 posiciones.
+- Decodificacion especulativa MTP para acelerar la generacion en modo Auto.
+- No se documenta soporte explicito de tool calling o function calling en la informacion disponible; el autor indica que los permisos y la ejecucion de herramientas los controla el cliente.
+- No se documenta modo de razonamiento con etiquetas think ni capacidades de audio.
 
 ## Casos de uso
 
-- Asistencia de programacion local sin conexion: el modelo puede generar y completar codigo en un equipo con 16 GB de memoria grafica compartida gracias a la cuantizacion BCQ de 2,838 bits por peso, lo que permite trabajar con un MoE de 35B en hardware de gama de consumo o semi-profesional.
-- Revision y explicacion de codigo en repositorios grandes: con una ventana de 128K por defecto (ampliable a 256K, 512K o 1M sin MTP), el modelo puede ingerir archivos completos o varios modulos en una sola pasada para tareas de analisis y refactorizacion.
-- Generacion de documentacion tecnica en ingles y aleman: el soporte bilingue permite redactar documentacion, comentarios y mensajes de commit en ambos idiomas en un mismo flujo de trabajo.
-- Prototipado de agentes de codigo en entornos aislados: al ejecutarse localmente con Vulkan y controlar el cliente los permisos de herramientas, es adecuado para pipelines donde no se quiere enviar codigo propietario a APIs externas.
-- Analisis de capturas o diagramas tecnicos combinado con texto: con el proyector de vision F16 opcional y un limite de 65.536 posiciones, puede procesar imagenes junto con prompts de texto para tareas como explicar diagramas de arquitectura o extraer texto de capturas.
-- Evaluacion e investigacion de tecnicas de cuantizacion: el modelo sirve como caso de estudio reproducible de cuantizacion BCQ con metricas KL publicadas (0,0461 frente a BF16), util para investigadores que comparan esquemas de compresion de MoE.
-- Despliegue en entornos con restricciones de memoria: el uso de 12,609 GiB de pesos residentes, mas memoria de contexto, lo hace viable en equipos con 16 GB de VRAM compartida donde un modelo de 35B en BF16 no cabria.
+- Asistencia de programacion en local: el modelo puede generar y completar codigo en un equipo con GPU de consumo (por ejemplo, una AMD BC-250 con 16 GB de GDDR6 compartida) gracias a sus 12,609 GiB de pesos residentes y su cuantizacion BCQ de 2,838 bits por experto enrutado.
+- Analisis de repositorios y ficheros extensos: con hasta 1.048.576 posiciones de contexto en texto, es adecuado para tareas de recuperacion y resumen sobre documentos muy largos, siempre que se acepte el coste de prefill elevado que advierte el autor.
+- Sesiones de agente con contexto creciente: el motor HOT ROD libera el estado de borrador MTP a medida que crece el contexto, lo que permite mantener conversaciones indexadas de larga duracion; en una prueba con 535.548 posiciones cacheadas se midieron 244,39 tokens/s de prefill fresco y 37,31 tokens/s de decodificacion.
+- Generacion de codigo en pipelines de desarrollo: el modelo puede integrarse en flujos de revision o generacion de parches, aunque el autor recomienda revisar y probar el codigo generado antes de usarlo.
+- Procesamiento de documentacion tecnica bilingue ingles-aleman: al declarar soporte para en y de, es util en entornos de documentacion o atencion tecnica en esos dos idiomas.
+- Experimentacion con cuantizacion extrema en MoE: sirve como referencia para investigadores que estudian el impacto de cuantizar solo los expertos enrutados, con una divergencia KL media de 0,0461 frente a BF16.
+- Escenarios con entrada de imagen: mediante el proyector de vision F16 opcional, puede abordar tareas de descripcion o interpretacion de imagenes dentro del limite combinado de 65.536 posiciones, aunque el autor no detalla la calidad en estas tareas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica cuantitativa publicada es la divergencia KL media frente a Qwen BF16 en posiciones de token de asistente:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+
+La unica metrica de evaluacion publicada es la divergencia KL media respecto a Qwen en BF16 sobre posiciones de tokens de asistente, con los expertos enrutados cuantizados:
 
 | Metrica | HOTROD-CODER v2 Large (BCQ) | HOTROD-CODER v2 original (BCQ) |
 |---|---|---|
-| Divergencia KL media vs. Qwen BF16 (solo expertos enrutados cuantizados) | 0,0461 | 0,0521 |
+| Divergencia KL media (BF16, posiciones de asistente) | 0,0461 | 0,0521 |
 | Pesos residentes | 12,609 GiB | 12,009 GiB |
-| Bits medios por peso de experto enrutado | 2,838 | no disponible |
 
-El autor advierte que esta medicion no establece una mejora fiable en precision de tareas de codigo ni en latencia. Las pruebas de sesion en BC-250 cubrieron una sesion de texto creciente con limite de motor de 1.048.576 posiciones y una sesion de imagen y texto con limite separado de 65.536 posiciones; no se publican cifras de throughput ni latencia en la informacion disponible.
+El autor advierte explicitamente que esta medida no establece una mejora fiable en precision de tareas de codigo ni en latencia.
+
+Mediciones de rendimiento del motor HOT ROD v1.4.2 en una AMD BC-250 (16 GB GDDR6 compartida, Vulkan/Mesa RADV, Linux):
+
+| Escenario | Prefill fresco | Decodificacion |
+|---|---|---|
+| Sesion de texto indexada con 535.548 posiciones cacheadas (limite de motor 1.048.576) | 244,39 tokens/s | 37,31 tokens/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,609 GiB de pesos residentes, mas memoria de runtime para contexto y entrada de imagen opcional. El autor no desglosa el consumo adicional por contexto.
-- Configuracion de referencia: GPU AMD BC-250 con 16 GB de GDDR6 compartida, Vulkan via Mesa RADV en Linux.
-- GPU recomendadas: no se especifican modelos NVIDIA (A100, H100, RTX 4090) en la model card; el unico hardware validado por el autor es la BC-250.
-- Compatibilidad con GPU de consumo: si, en equipos con al menos 16 GB de memoria grafica compartida segun la configuracion de referencia; no se confirma compatibilidad con GPUs NVIDIA de consumo.
-- Opciones de despliegue: exclusivamente el motor HOT ROD v1.3.0 (repositorio overlkd-hot-rod), con cargador compatible BCQ. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor remite a las mediciones del INSTALL.md del repositorio HOT ROD v1.3.0, sin cifras en la model card.
-- Almacenamiento: el repositorio ocupa 25,7 GB; la velocidad de almacenamiento afecta al rendimiento porque la tabla n-grama se lee desde disco.
-- Memoria adicional para vision: 899.283.200 bytes para el proyector mmproj-F16.gguf.
+- VRAM estimada para inferencia: 12,609 GiB de pesos residentes, mas memoria de runtime para contexto y, opcionalmente, entrada de imagen.
+- GPU de referencia del autor: AMD BC-250 con 16 GB de GDDR6 compartida, mediante Vulkan (Mesa RADV) en Linux.
+- No se documenta compatibilidad con GPUs NVIDIA (A100, H100, RTX 4090) ni con CUDA en la informacion disponible.
+- Cabe en GPU de consumo con al menos 16 GB de memoria compartida o dedicada, segun la configuracion de referencia.
+- Opciones de despliegue: exclusivamente el motor HOT ROD (v1.4.2 o superior) con cargador compatible con BCQ; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 244,39 tokens/s de prefill fresco y 37,31 tokens/s de decodificacion en la prueba citada con 535.548 posiciones cacheadas; el autor indica que la memoria de contexto, la configuracion de GPU y la velocidad de almacenamiento afectan al rendimiento.
+- La tabla de n-gramas se lee desde disco, lo que introduce dependencia del almacenamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| HOTROD-CODER v2 Large (BCQ) | 35B totales (MoE) | 128K por defecto; hasta 1M manual | BCQ, 2,838 bits/peso en expertos | Apache 2.0 | HOT ROD v1.3.0 (Vulkan) |
-| HOTROD-CODER v2 original (BCQ) | 35B totales (MoE) | no disponible | BCQ, 12,009 GiB residentes | Apache 2.0 | HOT ROD |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales (MoE) | no disponible | BF16 (referencia) | no disponible en la informacion | ecosistema Qwen |
+| HOTROD-CODER v2 Large (BCQ) | 35B / ~3B | 1.048.576 (texto); 65.536 con imagen | Apache 2.0 | BCQ (cargador propietario) | Hugging Face, 219 descargas |
+| HOTROD-CODER v2 (BCQ) | 35B / ~3B | No disponible | Apache 2.0 | BCQ | Hugging Face |
+| Qwen4-35B-A3B (base) | 35B / ~3B | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Pesos originales del modelo base | Hugging Face (Qwen/Qwen4-35B-A3B) |
 
-La comparativa con alternativas de otros autores no esta disponible en la informacion proporcionada. Los dos modelos comparables directamente son las dos variantes BCQ del propio autor y el modelo base Qwen4-35B-A3B del que derivan.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada. La unica comparacion cuantitativa disponible es la divergencia KL media frente a Qwen en BF16 (0,0461 para Large frente a 0,0521 para la variante original v2).
 
 ## Limitaciones y advertencias
 
-- La metrica de divergencia KL (0,0461) mide cambios en la distribucion de salida, no precision en tareas; el autor indica explicitamente que no demuestra mejora fiable en precision de codigo ni en latencia.
-- El formato BCQ es propietario y requiere un cargador compatible (HOT ROD); no es compatible con runtimes estandar como llama.cpp, vLLM u Ollama.
-- Los permisos y la ejecucion de herramientas los controla el cliente; el modelo no impone restricciones propias.
-- El autor recomienda revisar y probar el codigo generado antes de usarlo.
-- Idiomas soportados limitados a ingles y aleman; no hay soporte declarado de castellano.
-- El contexto disponible incluye espacio para la salida generada, y los prompts largos pueden tardar mucho en procesarse.
-- La memoria de contexto, la configuracion de GPU y la velocidad de almacenamiento condicionan que quepa el modelo y a que velocidad se ejecute.
-- No se publican cifras de latencia ni throughput, ni resultados de benchmarks de tareas.
-- La licencia Apache 2.0 permite uso comercial, pero el formato de pesos y el runtime propietario pueden condicionar el despliegue en produccion.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 16 de diciembre de 2026, por lo que no existe validacion de la comunidad.
+- La evaluacion publicada mide divergencia KL, no precision en tareas; el autor reconoce que no demuestra mejora en precision de codigo ni en latencia.
+- Los prompts largos son costosos de procesar y la recuperacion de informacion en contextos extensos puede fallar, segun el propio autor.
+- El codigo generado debe revisarse y probarse antes de usarlo en produccion.
+- Los permisos y la ejecucion de herramientas dependen del cliente, no del modelo.
+- El formato BCQ exige un cargador compatible (motor HOT ROD); no es interoperable con vLLM, llama.cpp, Ollama ni TGI.
+- La tabla de n-gramas debe mantenerse junto a los shards y se lee desde disco, lo que afecta al despliegue y al rendimiento.
+- El soporte de imagen requiere descargar un proyector de vision F16 externo de Unsloth y verificar su SHA-256.
+- Idiomas declarados limitados a ingles y aleman; no se documenta soporte de castellano.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion medido ni datos de entrenamiento del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero deben revisarse LICENSE y NOTICE para la revision upstream, las modificaciones y la atribucion.
+- El modelo tiene 219 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/overlkd/HOTROD-CODER-v2-Large-BCQ
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- HOTROD-CODER v2 original (BCQ): https://huggingface.co/overlkd/HOTROD-CODER-v2-BCQ
-- Guia de instalacion de HOT ROD v1.3.0: https://github.com/ronnyplayplace-bot/overlkd-hot-rod/blob/v1.3.0/INSTALL.md
-- Mediciones de velocidad y limitaciones: https://github.com/ronnyplayplace-bot/overlkd-hot-rod/blob/v1.3.0/INSTALL.md#measurements
-- Proyector de vision F16 (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/mmproj-F16.gguf
+- Variante original HOTROD-CODER v2 (BCQ): https://huggingface.co/overlkd/HOTROD-CODER-v2-BCQ
+- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Guia de instalacion HOT ROD v1.4.2: https://github.com/ronnyplayplace-bot/overlkd-hot-rod/blob/v1.4.2/INSTALL.md
+- Cliente Pi y extension de navegador opcional: https://github.com/ronnyplayplace-bot/overlkd-hot-rod/blob/v1.4.2/client/README.md
+- Resultados y limitaciones (UPDATE6): https://github.com/ronnyplayplace-bot/overlkd-hot-rod/blob/v1.4.2/UPDATE6.md
+- Guia de instalacion HOT ROD v1.3.0: https://github.com/ronnyplayplace-bot/overlkd-hot-rod/blob/v1.3.0/INSTALL.md
+- Mediciones de velocidad y limitaciones v1.3.0: https://github.com/ronnyplayplace-bot/overlkd-hot-rod/blob/v1.3.0/INSTALL.md#measurements
+- Proyector de vision F16 de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/blob/3260a77d6f04ad2a5b227b1915b6a1d148140fad/mmproj-F16.gguf
+- Juegos de demostracion: https://overlkd.com/hotrod/

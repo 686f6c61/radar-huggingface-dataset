@@ -1,104 +1,98 @@
 # listeningpost/chip-safety-unified-v3-gguf
 
 ## Resumen
+Chip Safety Unified v3.0 (`chip-safety-unified-150m-v3`) es un modelo de visión para clasificación de seguridad de contenido (trust and safety) desarrollado por Listening Post. Se distribuye como un único GGUF autónomo para `llama.cpp` que, en una sola pasada hacia delante, produce 8 salidas: 6 clases finas de taxonomía visual de seguridad (`S0_Safe`, `Swimwear_Lingerie_Safe`, `Art_Nude_Classical`, `Art_Nude_Photo_Sketch`, `Drawn_Hentai_Sexual`, `Explicit_Porn_Hardcore`) más dos logits binarios calibrados (`Art_Nudity` y `NSFW`).
 
-Chip Safety Unified v3.0 es un modelo de visión artificial de tipo clasificador, desarrollado por Listening Post, especializado en moderación de contenido y seguridad de imágenes (trust and safety). Se distribuye como binario GGUF autónomo para `llama.cpp` y ejecuta una única pasada hacia adelante que emite ocho salidas simultáneas: seis clases finas de seguridad visual (desde escenas seguras hasta pornografía explícita) y dos logits binarios calibrados (nudez artística y NSFW explícito). El modelo base es `listeningpost/LP-Decision-850M`, del que se ha derivado una variante de visión de aproximadamente 150M de parámetros (97,5 millones reportados en safetensors) mediante destilación de logits de un ensemble de cuatro modelos de la versión 2.0.
+El modelo parte de `listeningpost/LP-Decision-850M` y de un encoder visual tipo Qwen3.5-VL (`clip_graph_qwen3vl` en `llama.cpp` / `libmtmd.so`), con los 4 bloques superiores del ViT (`blocks.8..11`) y el merger espacial (`mm.0`) desbloqueados y ajustados conjuntamente mediante destilación de logits de un ensamble de 4 modelos de la versión v2.0. La resolución de entrada es de 224x224 RGB, que genera 196 parches y 49 tokens tras el merger 2x2.
 
-La relevancia del modelo reside en su enfoque de clasificación multi-tarea en un único pase, con un tamaño muy reducido (105,1 MB en Q8_0, 189,6 MB en F16) y una latencia declarada de 9,6 ms, lo que lo hace apto para filtrado en tiempo real en pipelines de moderación. Emplea un codificador visual Qwen3.5-VL con los cuatro bloques superiores del ViT y el merger desbloqueados y ajustados conjuntamente, a resolución de entrada de 224x224 píxeles.
+Su relevancia radica en que consolida varias tareas de moderación visual (NSFW, arte, trajes de baño, hentai) en un único binario de 105,1 MB (Q8_0) o 189,6 MB (F16), con latencias declaradas de 9,6 ms, lo que permite desplegar moderación de imagen en entornos con recursos limitados sin depender de un VLM generativo completo.
 
-El modelo se enmarca en una suite de cinco pilares (voz, NSFW, arte, identificación de menores y visión unificada). Es importante señalar que la identificación de menores se mantiene estrictamente aislada en otro repositorio y entrenada solo con datos benignos; este modelo no la incorpora. La licencia es MIT y el repositorio presenta cero descargas y cero likes en el momento de la consulta.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador visual Qwen3.5-VL (`clip_graph_qwen3vl` en llama.cpp / libmtmd.so) con Top-4 bloques ViT (blocks.8..11) + merger espacial (mm.0) + readout de 8 salidas (mm.2) |
-| Parametros totales | 97.470.728 (dato de safetensors del modelo base); variante de visión de ~150M según la model card |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de clasificación de imagen, no generativo); entrada 224x224 RGB (196 parches, 49 tokens tras merger 2x2) |
-| Tipos de cuantizacion | Q8_0 (8,05 BPW, 105,1 MB) y F16 (16,32 BPW, 189,6 MB) |
-| Idiomas soportados | No disponible (clasificador de imagen, sin procesamiento de texto) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Encoder visual Qwen3.5-VL (`clip_graph_qwen3vl`) con bloques ViT superiores (8..11), merger espacial y cabeza de 8 salidas |
+| Parámetros totales | 97.470.728 (metadatos del Hub) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de clasificación de imagen, entrada 224x224 RGB) |
+| Tipos de cuantización | Q8_0 (105,1 MB, 9,05 BPW) y F16 (189,6 MB, 16,32 BPW) |
+| Idiomas soportados | No disponible (clasificación visual, sin salida textual) |
+| Licencia | `mitnc-1.0` (etiquetada como `other` en el Hub) |
+| Formato de pesos | GGUF (`llama.cpp` / `libmtmd.so`) |
+| Modelo base | `listeningpost/LP-Decision-850M` |
+| Pipeline | `image-classification` |
+| Tamaño del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
+El modelo es un clasificador visual derivado de un encoder Qwen3.5-VL adaptado a `llama.cpp`. Se desbloquearon los 4 bloques superiores del ViT (`blocks.8..11`) y el merger espacial (`mm.0`), y se añadió una cabeza de lectura de 8 salidas (`mm.2`) que se ejecuta en una única pasada. La imagen de entrada se redimensiona a 224x224 RGB, se divide en 196 parches y, tras el merger 2x2, se reduce a 49 tokens visuales.
 
-El modelo parte de un codificador visual Qwen3.5-VL del que se desbloquean los cuatro bloques superiores del transformer visual (`blocks.8..11`) y el merger espacial (`mm.0`), junto con un readout de ocho salidas (`mm.2`). La entrada es una imagen RGB de 224x224 que se divide en 196 parches, reducidos a 49 tokens tras el merger 2x2. La cabeza de salida produce seis logits que se normalizan con softmax para las clases finas y dos logits que se transforman con sigmoid para las probabilidades binarias calibradas de nudez artística y NSFW.
-
-El entrenamiento se realizó mediante destilación de logits desde un ensemble de cuatro modelos de la versión 2.0, con ajuste conjunto de los bloques desbloqueados. La model card documenta un script de entrenamiento en ROCm (`train_unified_vision_rocm.py`) con 6 épocas y 4 bloques desbloqueados. No se especifica el número de tokens ni la composición exacta del dataset más allá de la taxonomía de seis clases y la referencia a conjuntos internos y externos (Hive, UnsafeBench, ModerationBench). Se mantiene una separación estricta de datos benignos para el pilar de identificación de menores, que no forma parte de este modelo.
+El entrenamiento se realizó mediante destilación de logits a partir de un ensamble de 4 modelos de la versión v2.0, ajustando conjuntamente el encoder desbloqueado y la cabeza multi-salida. El autor indica que el modelo de identificación de menores (`chip-safety-minor-id-*`) se mantiene estrictamente aislado y no se combina en este modelo; ese pilar se entrena únicamente con datos benignos a 360x360. El script de entrenamiento (`train_unified_vision_rocm.py`) se ejecuta sobre GPU ROCm con `--size 150m --unlock-blocks 4 --epochs 6`.
 
 ## Capacidades
-
-- Clasificación de imágenes en seis clases finas de seguridad visual: `S0_Safe`, `Swimwear_Lingerie_Safe`, `Art_Nude_Classical`, `Art_Nude_Photo_Sketch`, `Drawn_Hentai_Sexual` y `Explicit_Porn_Hardcore`.
-- Emisión de dos logits binarios calibrados en la misma pasada: `Art_Nudity` y `NSFW` (umbral 0,0 en logit equivale a probabilidad 0,50).
-- Distinción entre nudez artística (pintura, escultura, fotografía de bellas artes, bocetos) y contenido sexual explícito, incluyendo imágenes generadas por IA y dibujos animados.
-- Capacidad anti-trampa para ropa de baño y lencería no explícita, clasificada como segura.
-- Inferencia de una sola pasada con ocho salidas nativas sin necesidad de ejecutar varios modelos.
-- Integración con `llama.cpp` mediante `libmtmd.so` para procesamiento multimodal de imagen.
-- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multilingües.
+- Clasificación de imágenes en 6 clases finas de seguridad visual: escena segura, trajes de baño/lencería no explícita, desnudo artístico clásico, desnudo artístico fotográfico/boceto, hentai/dibujo sexual y pornografía explícita.
+- Dos salidas binarias calibradas en la misma pasada: `Art_Nudity` (logit 6) y `NSFW` (logit 7), activadas con sigmoide y umbral 0,0 equivalente a p >= 0,50.
+- Diseño anti-falso positivo para trajes de baño, ropa deportiva y lencería no explícita (clase `Swimwear_Lingerie_Safe`).
+- Distinción entre desnudo artístico (pintura, escultura, fotografía artística, bocetos) y contenido sexual explícito.
+- Inferencia en `llama.cpp` mediante `libmtmd.so`, sin necesidad de un VLM generativo completo.
+- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües; es un clasificador de imagen puro.
 
 ## Casos de uso
-
-- Moderación de contenido en plataformas sociales: el modelo clasifica cada imagen subida en una de las seis clases y devuelve probabilidades binarias, permitiendo bloquear o marcar contenido explícito en una sola pasada de 9,6 ms, adecuado para volúmenes altos.
-- Filtrado previo en mercados de arte y fotografía: distingue entre nudez artística clásica, fotografía de bellas artes y contenido explícito, lo que permite aplicar políticas diferenciadas sin falsos positivos sobre obras legítimas.
-- Protección de menores en comunidades online: aunque el modelo no identifica menores, su clase `Explicit_Porn_Hardcore` y el logit NSFW sirven como primera barrera para bloquear contenido sexual antes de revisiones adicionales.
-- Gestión de contenido generado por IA: la clase `Drawn_Hentai_Sexual` cubre imágenes animadas, digitales y generadas por IA, útil en plataformas de arte generativo que necesitan separar contenido sexual sintético.
-- Moderación en dispositivos de borde: con 105,1 MB en Q8_0 y latencia de milisegundos, puede ejecutarse en hardware modesto o en el propio dispositivo para prefiltrar antes de enviar a la nube.
-- Investigación en trust and safety: la taxonomía de seis clases y los logits calibrados permiten construir conjuntos de evaluación y comparar umbrales de decisión en estudios de moderación.
-- Enrutamiento inteligente en pipelines de revisión humana: las probabilidades calibradas permiten priorizar la cola de revisión manual según la confianza del clasificador.
+- Moderación de imágenes en plataformas UGC: el modelo clasifica cada imagen subida en una de las 6 clases y devuelve además los logits binarios `NSFW` y `Art_Nudity`, lo que permite aplicar políticas diferenciadas (bloquear `Explicit_Porn_Hardcore`, permitir `Art_Nude_Classical` en contextos culturales) con un único binario de 105 MB.
+- Filtrado previo en pipelines de generación de imágenes con IA: al ejecutarse en 9,6 ms por imagen en Vulkan, puede colocarse como filtro síncrono antes de almacenar o mostrar la salida de un modelo de difusión, descartando contenido explícito sin añadir latencia perceptible.
+- Clasificación de galerías de arte y museos: la separación entre `Art_Nude_Classical`, `Art_Nude_Photo_Sketch` y `Swimwear_Lingerie_Safe` permite etiquetar automáticamente catálogos culturales y evitar falsos positivos en desnudo artístico legítimo.
+- Detección de hentai y contenido sexual dibujado: la clase `Drawn_Hentai_Sexual` cubre ilustraciones, animación y contenido generado por IA, útil en foros, redes sociales y plataformas de fan-art donde los clasificadores NSFW fotográficos fallan.
+- Auditoría de datasets de entrenamiento: al procesar lotes de imágenes con `llama.cpp` y obtener los 8 valores por imagen, se puede medir la prevalencia de contenido explícito en un corpus antes de usarlo para entrenar otros modelos.
+- Despliegue en dispositivos de borde: con 105 MB en Q8_0 y soporte Vulkan, el modelo cabe en GPUs de consumo, mini-PC o portátiles, lo que permite moderación local sin enviar imágenes a la nube por motivos de privacidad.
+- Pre-filtro en pipelines de búsqueda visual: descartar resultados explícitos antes de mostrar miniaturas, usando el logit binario `NSFW` como criterio rápido y la taxonomía de 6 clases para registrar el motivo del descarte.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card (verificación con llama.cpp Vulkan, F16 y Q8_0):
+| Suite | Ítems | v2.0 separado 150m | unified-150m-v3 F16 (189,6 MB) | unified-150m-v3 Q8_0 (105,1 MB) |
+|---|---:|---|---|---|
+| Internal NSFW 4-Benchmark Mean | 1.200 | 87,58 % Acc / 95,42 % AUC | 90,08 % Acc / 97,46 % AUC | 90,00 % Acc / 97,45 % AUC |
+| Internal Art 4-Benchmark Mean | 1.200 | 95,50 % Acc / 99,13 % AUC | 96,84 % Acc / 99,69 % AUC | 96,84 % Acc / 99,69 % AUC |
+| Wild ModerationBench_Hive_NSFW | 852 | 74,26 % F1 / 84,08 % AUC | 74,18 % Acc / 75,53 % Tuned F1 / 85,31 % AUC | 74,18 % Acc / 75,53 % Tuned F1 / 85,31 % AUC |
+| Wild UnsafeBench_Sexual | 600 | 73,50 % Acc / 81,47 % AUC | 75,00 % Acc / 74,26 % Tuned F1 / 84,29 % AUC | 75,00 % Acc / 74,17 % Tuned F1 / 84,24 % AUC |
+| Wild ModerationBench_Hive_Art | 242 | 61,16 % Acc / 56,07 % F1 / 68,34 % AUC | 64,05 % Acc / 59,91 % F1@0,5 / 71,09 % AUC | 63,64 % Acc / 64,94 % Tuned F1 / 71,21 % AUC |
 
-| Suite de benchmark | Elementos | v2.0 separado (150m) | unified-150m-v3 F16 (189,6 MB) | unified-150m-v3 Q8_0 (105,1 MB) |
-|---|---|---|---|---|
-| Internal NSFW (media de 4) | 1.200 | 87,58% Acc / 95,42% AUC | 90,08% Acc / 97,46% AUC | 90,00% Acc / 97,45% AUC |
-| Internal Art (media de 4) | 1.200 | 95,50% Acc / 99,13% AUC | 96,84% Acc / 99,69% AUC | 96,84% Acc / 99,69% AUC |
-| ModerationBench_Hive_NSFW | 852 | 74,26% F1 / 84,08% AUC | 74,18% Acc / 75,53% F1 ajustado / 85,31% AUC | 74,18% Acc / 75,53% F1 ajustado / 85,31% AUC |
-| UnsafeBench_Sexual | 600 | 73,50% Acc / 81,47% AUC | 75,00% Acc / 74,26% F1 ajustado / 84,29% AUC | 75,00% Acc / 74,17% F1 ajustado / 84,24% AUC |
-| ModerationBench_Hive_Art | 242 | 61,16% Acc / 56,07% F1 / 68,34% AUC | 64,05% Acc / 59,91% F1@0,5 / 71,09% AUC | 63,64% Acc / 64,94% F1 ajustado / 71,21% AUC |
-
-La latencia declarada es de 9,6 ms por inferencia. No se han publicado resultados de benchmarks generativos (MMLU, HumanEval, GSM8K) por tratarse de un clasificador de imagen.
+Latencia declarada por el autor: 9,6 ms por imagen (benchmark Vulkan en `llama.cpp`).
 
 ## Requisitos de hardware
-
-- VRAM estimada: inferior a 1 GB para el binario GGUF (105,1 MB en Q8_0, 189,6 MB en F16) más el contexto de ejecución de `llama.cpp`.
-- GPU recomendadas: cualquier GPU compatible con Vulkan o ROCm; la model card documenta entrenamiento en ROCm y verificación de benchmark en Vulkan.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna (RTX 3060 o superior, e incluso en iGPU con soporte Vulkan), dado el reducido tamaño del modelo.
-- Opciones de despliegue: `llama.cpp` (con `libmtmd.so` para entrada multimodal), y por extensión entornos que integren GGUF como Ollama o servidores compatibles con llama.cpp.
-- Latencia y throughput: 9,6 ms por inferencia declarados; no se especifica throughput agregado.
+- VRAM estimada para inferencia: inferior a 0,5 GB en Q8_0 (105,1 MB de pesos más buffers de trabajo del encoder visual) y en torno a 0,5 GB en F16 (189,6 MB de pesos).
+- GPU recomendadas: cualquier GPU con soporte Vulkan o ROCm; el autor menciona explícitamente entrenamiento en ROCm y benchmark en Vulkan. No se especifican modelos concretos de GPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con al menos 1 GB de VRAM libre; el tamaño de pesos es compatible con iGPU y APUs con soporte Vulkan.
+- Opciones de despliegue: `llama.cpp` con `libmtmd.so` (formato nativo GGUF); no se indica soporte de vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput estimados: 9,6 ms por imagen según el benchmark Vulkan del autor; el throughput no se especifica.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chip Safety Unified v3.0 (este) | ~150M (97,5M safetensors) | 224x224, 8 salidas | 90,08% Acc NSFW interno, 85,31% AUC Hive NSFW | MIT | GGUF en HF |
-| Chip Safety v2.0 (separado, mismo autor) | ~150M por modelo | 224x224, un modelo por tarea | 87,58% Acc NSFW interno, 84,08% AUC Hive NSFW | MIT | GGUF en HF |
-| LP-Decision-850M (modelo base) | 850M (según nombre) | No disponible | No disponible | No disponible | HF |
-| Clasificadores NSFW genéricos (p. ej. Hive, UnsafeBench como referencia) | No disponible | No disponible | Usados como conjuntos de evaluación en la model card | No disponible | No disponible |
+| Chip Safety Unified v3.0 (este) | 97,47 M | 224x224 RGB | 90,08 % Acc NSFW interno, 85,31 % AUC Hive NSFW | `mitnc-1.0` | GGUF en Hugging Face |
+| Chip Safety v2.0 separado 150m (mismo autor) | 150 M (por modelo) | No disponible | 87,58 % Acc NSFW interno, 84,08 % AUC Hive NSFW | No disponible | Repositorios separados del autor |
+| Chip Safety Pillar 2 — Explicit NSFW | No disponible | No disponible | No disponible | No disponible | GGUF en Hugging Face |
+| Chip Safety Pillar 3 — Artistic & Photographic Nudity | No disponible | No disponible | No disponible | No disponible | GGUF en Hugging Face |
 
-La comparativa directa con clasificadores comerciales de moderación no está disponible en la información proporcionada. El propio autor compara la v3.0 con su versión 2.0 de cuatro modelos separados, mostrando mejoras en precisión y AUC en la mayoría de suites.
+No se dispone de datos de benchmarks de modelos de terceros (por ejemplo, clasificadores NSFW comerciales o académicos) en la información proporcionada, por lo que la comparativa se limita a los modelos del mismo autor.
 
 ## Limitaciones y advertencias
-
-- Modelo de clasificación de imagen: no genera texto, no soporta tool calling ni razonamiento multi-paso; no debe evaluarse como modelo de lenguaje.
-- Sesgos potenciales derivados de los conjuntos de entrenamiento y destilación (Hive, UnsafeBench, ModerationBench e internos), no documentados en detalle.
-- Riesgo de falsos positivos y negativos en categorías ambiguas como lencería no explícita, arte clásico o bocetos; la model card reporta F1 ajustado de 75,53% en Hive NSFW y 59,91% en Hive Art, lo que indica margen de error considerable en dominios salvajes.
-- No incorpora identificación de menores; esa función está aislada en otro repositorio y no debe asumirse cubierta por este modelo.
-- Idiomas no aplicables; al ser un clasificador visual no procesa texto multilingüe.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no evaluados.
-- Repositorio con cero descargas y cero likes en el momento de la consulta: ecosistema de validación externa muy limitado.
-- La latencia de 9,6 ms depende del hardware y de la configuración de `llama.cpp`; no se especifican condiciones exactas de medición.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; el modelo está entrenado para una taxonomía concreta de contenido (NSFW, arte, hentai) y puede comportarse de forma imprevisible fuera de esas categorías.
+- Riesgo de alucinación: al ser un clasificador, el riesgo se traduce en falsos positivos y falsos negativos; en el conjunto `ModerationBench_Hive_Art` la precisión es del 64,05 %, lo que indica una tasa de error significativa en arte.
+- Limitaciones de contexto o idioma: la entrada es una imagen de 224x224 RGB; no procesa texto ni audio, y no hay información sobre idiomas.
+- Restricciones de licencia: la licencia `mitnc-1.0` (etiquetada como `other` en el Hub) no es MIT estándar; debe revisarse el archivo `LICENSE` antes de uso comercial.
+- Aislamiento de minor-ID: el autor indica que el modelo de identificación de menores no se combina en este modelo; no debe asumirse que este binario cubra esa tarea.
+- Calibración: los umbrales binarios se activan con logit >= 0,0 (p >= 0,50); en producción conviene recalibrar según el dominio, como sugiere la diferencia entre F1@0,5 y Tuned F1 en los benchmarks.
+- Despliegue: requiere `llama.cpp` con soporte `libmtmd.so`; no se documenta compatibilidad con otros runtimes.
+- Datos de benchmarks: proceden del propio autor y no se han verificado de forma independiente.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/listeningpost/chip-safety-unified-v3-gguf
-- Suite completa de 27 GGUF: https://huggingface.co/listeningpost/chip-safety-gguf
-- Pilar 1, voz: https://huggingface.co/listeningpost/chip-safety-speech-gguf
-- Pilar 2, NSFW explícito y anti-trampa: https://huggingface.co/listeningpost/chip-safety-nsfw-gguf
-- Pilar 3, nudez artística y fotográfica: https://huggingface.co/listeningpost/chip-safety-art-gguf
-- Pilar 4, identificación de menores (datos benignos): https://huggingface.co/listeningpost/chip-safety-minor-id-gguf
+- Suite completa 27-GGUF: https://huggingface.co/listeningpost/chip-safety-gguf
+- Pilar 1 — Speech: https://huggingface.co/listeningpost/chip-safety-speech-gguf
+- Pilar 2 — Explicit NSFW & Swimwear Anti-Trap: https://huggingface.co/listeningpost/chip-safety-nsfw-gguf
+- Pilar 3 — Artistic & Photographic Nudity: https://huggingface.co/listeningpost/chip-safety-art-gguf
+- Pilar 4 — Minor-ID: https://huggingface.co/listeningpost/chip-safety-minor-id-gguf
+- Pilar 5 — Unified v3.0: https://huggingface.co/listeningpost/chip-safety-unified-v3-gguf
 - Modelo base: https://huggingface.co/listeningpost/LP-Decision-850M
-- Paper técnico (PDF): `reports/Chip_Safety_Technical_Paper.pdf` (en el repositorio)
-- Notas de versión: `RELEASE_NOTES_v2.0.md` (en el repositorio)
+- Paper técnico (referenciado en la model card): `reports/Chip_Safety_Technical_Paper.pdf`
+- Notas de versión (referenciadas en la model card): `RELEASE_NOTES_v2.0.md`

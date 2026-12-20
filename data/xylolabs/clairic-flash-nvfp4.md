@@ -2,98 +2,93 @@
 
 ## Resumen
 
-clairic-flash-NVFP4 es una cuantización en formato NVFP4 (FP4 de 4 bits con escalas por grupos de 16 pesos) del modelo multimodal Cloudflare/clairic-flash, publicada por Xylolabs. El modelo base pertenece a la familia qwen3_5 según los tags de Hugging Face y está orientado a tareas image-text-to-text y generación de texto conversacional. Esta versión reduce el checkpoint a 9,4 GB en el repositorio, manteniendo los pesos de visión y el proyector en BF16.
+clairic-flash-NVFP4 es una cuantización en formato NVFP4 del modelo Cloudflare/clairic-flash, publicada por Xylolabs. Se trata de un checkpoint de pesos del modelo de lenguaje (sin la cabeza de salida `clair_head.safetensors` ni el runtime `clairic_runtime`), cuantizado con ModelOpt mediante GPTQ/OBS en grupos de 16 pesos, mientras que los pesos de visión y el proyector se mantienen en precisión BF16. El modelo base pertenece a la familia Qwen 3.5 (tag `qwen3_5`) y está orientado a generación de texto e image-text-to-text.
 
-La relevancia de esta ficha radica en que documenta una de las primeras distribuciones públicas de pesos NVFP4 para un modelo multimodal de la familia Qwen 3.5, con métricas de degradación explícitas frente al modelo BF16 original (KL y acuerdo top-1 sobre WikiText-2, chat y texto reservado). La cuantización fue realizada con OBS/GPTQ en grupos de 16 pesos y se distribuye bajo licencia Apache 2.0 heredada del modelo base.
+La relevancia de esta publicación radica en que ofrece una versión de 9,361 GB con cuantización FP4 de 4 bits, pensada para aceleración nativa en hardware NVIDIA Blackwell (W4A4) y ejecutable en Hopper mediante kernels de solo peso (W4A16) con activaciones BF16. Según la model card, con vLLM 0.34.0 y el kernel `HummingNvFp4LinearKernel` el modelo genera texto coherente, aunque la divergencia respecto a BF16 en dos prompts greedy fue de 0 y 1 tokens coincidentes antes de divergir.
 
-Es importante señalar que el paquete excluye el fichero `clair_head.safetensors` y el código `clairic_runtime` del autor original, y que la model card advierte de que la aceleración nativa W4A4 requiere hardware NVIDIA Blackwell. En Hopper se ejecuta con `HummingNvFp4LinearKernel` en modo weight-only FP4 con activaciones BF16.
+La ficha se centra en los datos disponibles en la información proporcionada; muchos detalles del modelo base (arquitectura exacta, número de parámetros, contexto nativo) no están publicados en esta model card y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), familia qwen3_5 según tags; detalles no disponibles |
-| Parametros totales | no disponible (el recuento del Hub no está verificado y no debe inferirse del tamaño de pesos) |
+| Arquitectura | Qwen 3.5 (tag `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de despliegue usa `--max-model-len 1024`) |
-| Tipos de cuantizacion | NVFP4 (FP4 de 4 bits) con grupos de 16 pesos; variantes W4A16 y W4A4; visión y proyector en BF16 |
+| Longitud de contexto | no disponible en la model card (el ejemplo de vLLM usa `--max-model-len 1024`) |
+| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4); pesos de visión y proyector en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (ModelOpt NVFP4), compatible con transformers y vLLM |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 9,4 GB; checkpoint de pesos de 9,361 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clairic-flash es un transformer multimodal de la familia qwen3_5 (según los tags del repositorio) que procesa entradas de imagen y texto y genera texto. No se dispone de información sobre el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens ni si se aplicaron técnicas de RLHF o DPO. La model card del autor de la cuantización no reproduce esos detalles y remite a la model card upstream para consultarlos.
+El checkpoint es una cuantización post-entrenamiento del modelo Cloudflare/clairic-flash (revisión `36ad68b99956`), realizada con ModelOpt y el método GPTQ/OBS en grupos de 16 pesos. La cuantización afecta únicamente a los pesos del modelo de lenguaje; los pesos de visión y el proyector se conservan en BF16. El modelo base está etiquetado como `qwen3_5` y su pipeline es `text-generation`, con capacidad image-text-to-text según los tags.
 
-La innovación técnica de esta publicación es el proceso de cuantización: se aplica OBS/GPTQ con grupos de 16 pesos para producir pesos NVFP4, dejando los pesos de visión y el proyector en BF16. Se ofrecen dos configuraciones, W4A16 (pesos FP4, activaciones BF16) y W4A4 (pesos y activaciones FP4 simuladas con escalas de entrada calibradas). Según la model card, la aceleración nativa W4A4 requiere NVIDIA Blackwell; en Hopper se ejecuta con `HummingNvFp4LinearKernel` en modo weight-only. El paquete excluye el fichero `clair_head.safetensors` y el código `clairic_runtime` del modelo original, lo que condiciona su uso directo.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La model card tampoco describe innovaciones de arquitectura más allá de la propia cuantización NVFP4 y el uso de kernels específicos (`HummingNvFp4LinearKernel`) para GEMM FP4 weight-only con activaciones BF16 en Hopper, y aceleración W4A4 nativa en Blackwell.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline text-generation).
-- Procesamiento de imagen y texto combinados (image-text-to-text), con pesos de visión en BF16.
-- Razonamiento y generación de código: capacidades heredadas del modelo base, no verificadas de forma independiente en esta cuantización.
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no disponibles.
-- Modo thinking: no disponible en la información proporcionada.
-- Inferencia cuantizada NVFP4 con vLLM mediante `--quantization modelopt_fp4`.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Procesamiento image-text-to-text (según tags del repo), con pesos de visión en BF16.
+- Ejecución compatible con endpoints (`endpoints_compatible`).
+- Cuantización de 4 bits (NVFP4) con dos modos: W4A16 (solo pesos) y W4A4 (pesos y activaciones simuladas).
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, modo thinking ni soporte multilingüe explícito.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal en GPUs Blackwell con aceleración W4A4: la cuantización NVFP4 está diseñada para aprovechar la aceleración FP4 nativa de esta generación, reduciendo el coste por token en inferencia de visión-lenguaje.
-- Servicio conversacional con imágenes en producción: el modelo acepta entradas image-text-to-text y puede gestionar diálogos multi-turno; conviene fijar `--max-model-len` según la ventana real del modelo base, que no se documenta aquí.
-- Prototipado en una sola GPU de 24 GB: con 9,4 GB de pesos, el checkpoint deja margen para caché KV y overhead del runtime, aunque el contexto máximo práctico depende del modelo base.
-- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas permiten comparar NVFP4 frente a Q4_K_M de llama.cpp (37/40 en ambas, con KL medio 0,024406 frente a 0,044530) para decidir el formato de despliegue.
-- Investigación sobre degradación por cuantización en modelos multimodales: la separación entre W4A16 y W4A4 con métricas por dominio (WikiText-2, chat, texto reservado) facilita estudiar el impacto de cuantizar activaciones.
-- Integración en pipelines de transformers: al estar en safetensors y con `library_name: transformers`, puede cargarse en flujos de experimentación que no usen vLLM, siempre que se resuelva la ausencia de `clair_head.safetensors` y `clairic_runtime`.
+- Despliegue de inferencia de bajo consumo de memoria en GPUs NVIDIA: el checkpoint de 9,361 GB permite servir el modelo con menor huella de VRAM que la versión BF16, útil en entornos con presupuesto de memoria ajustado.
+- Aceleración en Blackwell: el modo W4A4 aprovecha la aceleración nativa FP4 de las GPUs NVIDIA Blackwell para maximizar throughput en cargas de generación de texto.
+- Servido con vLLM: la model card proporciona un comando `vllm serve` con `--quantization modelopt_fp4`, lo que facilita integrar el modelo en infraestructuras de serving existentes basadas en vLLM.
+- Evaluación comparativa de cuantizaciones: el checkpoint incluye métricas de KL y top-1 frente a BF16 y frente a GGUF Q4_K_M, por lo que sirve como referencia para estudiar el impacto de NVFP4 en calidad.
+- Aplicaciones multimodales ligeras: al conservar visión y proyector en BF16, puede usarse en tareas image-text-to-text donde se prioriza reducir el coste de los pesos del LLM.
+- Experimentación en investigación: útil para probar kernels FP4, comparar W4A16 frente a W4A4 y medir divergencia respecto al modelo original en prompts controlados.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card de la cuantización (no del modelo base):
+La model card publica métricas de fidelidad de la cuantización (KL y top-1 frente a BF16) en WikiText-2, chat y texto held-out:
 
-| Cuantización | Tamaño | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | KL medio | Respuestas greedy |
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Mean KL | Greedy answers |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4-W4A16 | 9,361 GB | 0,022408 | 93,79% | 0,020975 | 93,69% | 0,029835 | 93,00% | 0,024406 | 30/33 + 7/7 |
-| Xylolabs NVFP4-W4A4 | 9,361 GB | 0,067649 | 88,81% | 0,058491 | 89,74% | 0,076382 | 88,33% | 0,067508 | 31/33 + 6/7 |
+| Xylolabs NVFP4-W4A16 | 9.361 GB | 0.022408 | 93.79% | 0.020975 | 93.69% | 0.029835 | 93.00% | 0.024406 | 30/33 + 7/7 |
+| Xylolabs NVFP4-W4A4 | 9.361 GB | 0.067649 | 88.81% | 0.058491 | 89.74% | 0.076382 | 88.33% | 0.067508 | 31/33 + 6/7 |
 
-Comparación con llama.cpp Q4_K_M citada en la model card: W4A16 obtuvo 37/40 con KL medio 0,024406, frente a 37/40 y KL medio 0,044530 de Q4_K_M estándar. No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Además, la model card indica que W4A16 obtuvo 37/40 con KL medio de 0,024406, frente a llama.cpp Q4_K_M con 37/40 y KL medio de 0,044530. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 9,4 GB en disco; en inferencia hay que sumar caché KV, overhead del runtime y, en su caso, buffers de activaciones. Con contexto corto (1024 tokens) debería encajar en GPUs de 16-24 GB, pero no se dispone de mediciones oficiales de VRAM pico.
-- GPU recomendadas: NVIDIA Blackwell para aceleración W4A4 nativa; NVIDIA Hopper (H100) validada con `HummingNvFp4LinearKernel` en modo weight-only FP4 con activaciones BF16.
-- GPU de consumo: no confirmado. La ruta de consumo más plausible es llama.cpp con GGUF (la model card compara con Q4_K_M), pero esta publicación no incluye pesos GGUF.
-- Opciones de despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4` (comando de ejemplo: `vllm serve Xylolabs/clairic-flash-NVFP4 --quantization modelopt_fp4 --max-model-len 1024 --max-num-batched-tokens 8192`); carga vía transformers con soporte ModelOpt.
-- Latencia y throughput: no disponibles. La model card solo indica que el modelo generó texto coherente en dos prompts greedy, con 0 y 1 tokens coincidentes antes de divergir del BF16 respectivamente.
+- VRAM estimada: el checkpoint pesa 9,361 GB en disco; la VRAM de inferencia depende de la longitud de contexto y del overhead del runtime (no disponible con precisión).
+- GPU recomendadas: NVIDIA Blackwell para aceleración W4A4 nativa; NVIDIA Hopper para W4A16 con `HummingNvFp4LinearKernel` (probado con vLLM 0.34.0).
+- GPU de consumo: no se documenta compatibilidad con GPUs consumer en la información disponible.
+- Opciones de despliegue: vLLM 0.34.0 con `--quantization modelopt_fp4`; no se documentan otras opciones (llama.cpp, Ollama, TGI) para este checkpoint NVFP4.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/clairic-flash-NVFP4 | no disponible | no disponible | NVFP4 (W4A16 y W4A4) | Apache 2.0 | Hugging Face, 59 descargas |
-| Cloudflare/clairic-flash (base) | no disponible | no disponible | BF16 | Apache 2.0 | Hugging Face |
-| llama.cpp Q4_K_M del mismo base | no disponible | no disponible | Q4_K_M (GGUF) | Apache 2.0 | Referenciado en la model card |
+| Xylolabs clairic-flash-NVFP4 | no disponible | no disponible | NVFP4 (W4A16/W4A4) | apache-2.0 | Hugging Face |
+| Cloudflare/clairic-flash (base) | no disponible | no disponible | BF16 | apache-2.0 | Hugging Face |
+| llama.cpp Q4_K_M (mismo base) | no disponible | no disponible | Q4_K_M | apache-2.0 | GGUF |
 
-No se dispone de datos suficientes para comparar con alternativas de otros autores de la misma categoría (modelos multimodales de tamaño similar); la comparación se limita al modelo base y a la cuantización Q4_K_M citada por el autor.
+La model card compara directamente la versión NVFP4-W4A16 con llama.cpp Q4_K_M del mismo modelo base, con KL medio de 0,024406 frente a 0,044530 y ambos con 37/40 en respuestas greedy. No se dispone de comparativas con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El paquete excluye `clair_head.safetensors` y el código `clairic_runtime`, por lo que no es un reemplazo directo del checkpoint original: es necesario resolver esas dependencias para un uso completo.
-- La aceleración nativa W4A4 solo está disponible en NVIDIA Blackwell; en Hopper se ejecuta en modo weight-only, con menor ganancia de rendimiento.
-- Degradación medible frente a BF16: KL medio de 0,024406 en W4A16 y 0,067508 en W4A4, con caída de acuerdo top-1 de aproximadamente 93,5% a 88,9% en W4A4.
-- En la validación con prompts greedy, la divergencia respecto a BF16 ocurrió de forma inmediata (0 y 1 tokens coincidentes), lo que sugiere que la fidelidad token a token no está garantizada aunque la calidad agregada se mantenga.
-- Sesgos conocidos: no documentados en la información disponible; deben evaluarse sobre el modelo base.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe.
-- Longitud de contexto: no documentada; el ejemplo de despliegue limita a 1024 tokens, lo que no implica que sea el máximo del modelo.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones efectivas derivan de la revisión upstream fijada; conviene revisar los avisos incluidos en el repositorio.
-- El recuento de parámetros del Hub no está verificado y no debe usarse para inferir tamaño ni VRAM.
+- El checkpoint contiene solo los pesos del modelo de lenguaje: no incluye `clair_head.safetensors` ni `clairic_runtime`, por lo que no es autónomo sin el resto de componentes del modelo base.
+- La aceleración W4A4 nativa requiere NVIDIA Blackwell; en Hopper solo se dispone de W4A16 (weight-only).
+- La divergencia respecto a BF16 en dos prompts greedy fue de 0 y 1 tokens coincidentes antes de divergir, lo que indica que la salida puede diferir del modelo original.
+- No se documentan sesgos conocidos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto en la información disponible.
+- La licencia apache-2.0 proviene de la revisión fijada del modelo base; conviene revisar las notas de licencia incluidas en el repo.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- No se documentan opciones de despliegue fuera de vLLM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/clairic-flash-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/clairic-flash-NVFP4
 - Modelo base: https://huggingface.co/Cloudflare/clairic-flash
-- Revisión upstream fijada: https://huggingface.co/Cloudflare/clairic-flash/tree/36ad68b999560f56b57ef16a22180f8cb83c6d77
-- Model card upstream: https://huggingface.co/Cloudflare/clairic-flash/blob/36ad68b999560f56b57ef16a22180f8cb83c6d77/README.md
-- Repositorio de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/clairic-flash-NVFP4/blob/main/BENCHMARKS.md
+- Revisión fijada del modelo base: https://huggingface.co/Cloudflare/clairic-flash/tree/36ad68b999560f56b57ef16a22180f8cb83c6d77
+- Model card del modelo base: https://huggingface.co/Cloudflare/clairic-flash/blob/36ad68b999560f56b57ef16a22180f8cb83c6d77/README.md
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/clairic-flash-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio de cuantización (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq

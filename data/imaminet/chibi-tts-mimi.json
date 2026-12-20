@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "imaminet/chibi-tts-mimi",
+  "slug": "imaminet-chibi-tts-mimi",
+  "author": "imaminet",
+  "url": "https://huggingface.co/imaminet/chibi-tts-mimi",
+  "created_at": "2026-12-20T16:05:38.000Z",
+  "updated_at": "2026-12-20T16:11:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "tts",
+    "text-to-speech",
+    "japanese",
+    "wasm",
+    "chibi-tts",
+    "chibi-runtime",
+    "ja",
+    "base_model:simulacra-inc/chibi-tts",
+    "base_model:quantized:simulacra-inc/chibi-tts",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4533451,
+  "parameters_human": "4.5M",
+  "storage_bytes": 8153760,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": "simulacra-inc/chibi-tts",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

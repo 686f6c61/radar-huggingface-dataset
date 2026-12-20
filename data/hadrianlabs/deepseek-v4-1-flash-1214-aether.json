@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "id": "HadrianLabs/DeepSeek-V4.1-Flash-1214-Aether",
+  "slug": "hadrianlabs-deepseek-v4-1-flash-1214-aether",
+  "author": "HadrianLabs",
+  "url": "https://huggingface.co/HadrianLabs/DeepSeek-V4.1-Flash-1214-Aether",
+  "created_at": "2026-12-20T06:43:51.000Z",
+  "updated_at": "2026-12-20T09:42:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "aether",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "aether",
+    "deepseek",
+    "deepseek_v41",
+    "moe",
+    "stq",
+    "trellis",
+    "viterbi",
+    "mxfp4",
+    "engram",
+    "dspark",
+    "vision",
+    "blackwell",
+    "quantized",
+    "hadrian-labs",
+    "image-text-to-text",
+    "en",
+    "zh",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 242084090603,
+  "storage_human": "242.1 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "8-Domain Out-of-Distribution Logit Fidelity vs. Native BF16",
+      "dataset": "Hadrian 8-Domain OOD Benchmark (1,584 held-out tokens, 0% calib overlap)",
+      "metric": "Mean KL Divergence vs. BF16 (nats)",
+      "value": 0.1535
+    },
+    {
+      "task": "8-Domain Out-of-Distribution Logit Fidelity vs. Native BF16",
+      "dataset": "Hadrian 8-Domain OOD Benchmark (1,584 held-out tokens, 0% calib overlap)",
+      "metric": "Top-1 Token Agreement vs. BF16 (%)",
+      "value": 87.5
+    },
+    {
+      "task": "8-Domain Out-of-Distribution Logit Fidelity vs. Native BF16",
+      "dataset": "Hadrian 8-Domain OOD Benchmark (1,584 held-out tokens, 0% calib overlap)",
+      "metric": "Perplexity Ratio vs. BF16",
+      "value": 1.0931
+    },
+    {
+      "task": "Hadrian WorkBench Reliability Suite (seed=20261219, 16K ctx)",
+      "dataset": "WorkBench Termination / Crowded-Memory / Honesty / Current-Value / Standing-Rules",
+      "metric": "Termination Fit (n=40)",
+      "value": 100
+    },
+    {
+      "task": "Hadrian WorkBench Reliability Suite (seed=20261219, 16K ctx)",
+      "dataset": "WorkBench Termination / Crowded-Memory / Honesty / Current-Value / Standing-Rules",
+      "metric": "Crowded Memory Retrieval (n=45, K=10/50/150)",
+      "value": 100
+    },
+    {
+      "task": "Hadrian WorkBench Reliability Suite (seed=20261219, 16K ctx)",
+      "dataset": "WorkBench Termination / Crowded-Memory / Honesty / Current-Value / Standing-Rules",
+      "metric": "Says-When-Absent Honesty (n=20)",
+      "value": 100
+    },
+    {
+      "task": "Hadrian WorkBench Reliability Suite (seed=20261219, 16K ctx)",
+      "dataset": "WorkBench Termination / Crowded-Memory / Honesty / Current-Value / Standing-Rules",
+      "metric": "Current Value Tracking (n=30)",
+      "value": 90
+    },
+    {
+      "task": "Hadrian WorkBench Reliability Suite (seed=20261219, 16K ctx)",
+      "dataset": "WorkBench Termination / Crowded-Memory / Honesty / Current-Value / Standing-Rules",
+      "metric": "Standing Rules Adherence (n=18)",
+      "value": 72.2
+    }
+  ],
+  "sources": []
+}

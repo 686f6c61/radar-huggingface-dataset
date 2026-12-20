@@ -51,6 +51,19 @@
   "removal_pattern": null,
   "renamed_to": "PureTensorAI/Aion-1.0-Instruct-2.3B-NVFP4",
   "renamed_at": "2026-11-23T11:45:47.078Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "MMLU",
+      "dataset": "MMLU",
+      "metric": "accuracy",
+      "value": 52.74
+    },
+    {
+      "task": "GSM8K",
+      "dataset": "GSM8K",
+      "metric": "exact match",
+      "value": 55.12
+    }
+  ],
   "sources": []
 }

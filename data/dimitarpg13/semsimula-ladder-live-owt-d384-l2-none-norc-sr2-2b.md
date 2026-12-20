@@ -2,98 +2,103 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-sr2-2b` (SR2-2B) es un modelo de lenguaje de investigación desarrollado por el usuario de Hugging Face `dimitarpg13` dentro del proyecto SemSimula. No es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar y en mecánica lagrangiana, con integración exacta de los modos rígidos como osciladores amortiguados. El modelo tiene 76.572.110 parámetros (35.427.080 de ellos en el banco Vθ de ocho pozos), dos capas y una dimensión de modelo de 384, y se entrenó sobre OpenWebText durante 130.000 pasos, equivalentes a 2,13 mil millones de tokens.
+`semsimula-ladder-live-owt-d384-l2-none-norc-sr2-2b` (SR2-2B) es un modelo de lenguaje experimental de 76,6 millones de parámetros desarrollado por dimitarpg13 dentro del proyecto SemSimula, una línea de investigación sobre modelos de lenguaje "conservativos" basados en mecánica lagrangiana y potenciales escalares en lugar de la atención estándar de los transformers. Se trata de un modelo no-transformer y sin atención, con dos capas y dimensión oculta 384, entrenado sobre OpenWebText.
 
-La relevancia de esta ficha es metodológica: SR2-2B es la versión de SR2 entrenada con cuatro veces más tokens (2,13B frente a 0,53B) manteniendo constante todo lo demás, dentro de un estudio de escalera con predicciones pre-registradas. El resultado principal es que el modelo conservativo gana más con datos que su GPT-2 emparejado (−16,7% de perplejidad frente a −11,7%), estrechando la brecha de 20,6% a 13,8%, aunque su paso por capa deja de aproximar un flujo continuo (0,92 nats de desviación frente a 0,10 en la versión de 0,53B). Es un artefacto de investigación, no un modelo listo para producción.
+El modelo resuelve un problema puramente de investigación: medir cómo escala un núcleo conservativo cuando se multiplica por cuatro el presupuesto de datos (de 0,53B a 2,13B tokens). El autor declara una perplejidad de validación de 48,58 en bloques de 512 tokens, frente a 42,69 de un GPT-2 emparejado de 33,7M de parámetros y ocho capas entrenado con el mismo presupuesto. Es relevante ahora porque documenta un estudio de ablación pre-registrado con predicciones y resultados públicos, y porque explora inferencia con memoria constante sin mecanismo de atención.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo no transformer, sin atención (attention-free), basado en potencial escalar, mecánica lagrangiana y geometría riemanniana (métrica de Jacobi); integrador exacto tipo BAOAB con osciladores amortiguados para modos rígidos |
+| Arquitectura | Modelo conservativo no-transformer, sin atención (núcleo lagrangiano con potencial escalar Vθ, integrador exacto de osciladores amortiguados, métrica de Jacobi / geometría riemanniana, espacio de Fock, BAOAB) |
 | Parametros totales | 76.572.110 (35.427.080 en el banco Vθ de ocho pozos) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (evaluado con bloques de 512 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (evaluado con bloques de 512 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Pesos PyTorch (librería pytorch); tamaño del repositorio 3,1 GB |
+| Formato de pesos | pesos PyTorch (repositorio de 3,1 GB, `library_name: pytorch`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia SemSimula de modelos de lenguaje conservativos: en lugar de atención, el estado se propaga mediante un paso de capa derivado de un potencial escalar con dinámica lagrangiana, integrado de forma exacta (esquema BAOAB con integrador exacto para los modos rígidos). La arquitectura incorpora un banco de potencial Vθ con ocho pozos en la capa 0 y tres pozos en la capa 1 tras el entrenamiento, y se apoya en geometría riemanniana (geodésicas y métrica de Jacobi) para definir el flujo entre capas. Según la model card, la inferencia tiene memoria constante, una propiedad derivada de la ausencia de atención.
+La arquitectura abandona el bloque transformer y la atención. El núcleo es un modelo de lenguaje conservativo: la dinámica se define mediante un potencial escalar Vθ y mecánica lagrangiana, con los modos rígidos integrados como osciladores amortiguados exactos. El modelo tiene dos capas (`l2`), dimensión 384 (`d384`), sin conexiones residuales (`none`), sin normalización de capas (`norc`) y etiqueta de variante `sr2`. Incorpora geometría riemanniana con geodésicas y métrica de Jacobi, espacio de Fock y un integrador BAOAB con gradientes en vivo. La propiedad destacada es la inferencia con memoria constante, al no requerir una caché KV de atención.
 
-El entrenamiento se realizó sobre OpenWebText con 130.000 pasos × 32 × 512 = 2.129.920.000 tokens exactos (unos 28 tokens por parámetro), muestreando ventanas aleatorias con reemplazo de un pool de 2,0B tokens de OpenWebText (aproximadamente 1,07 pasadas). El pool se reconstruyó desde el mismo flujo antes de esta ejecución y el fichero de validación es el original de la escalera. Se usaron dos sesiones de Colab sobre una A100 de 80 GB a unos 1,1 s por paso, con reanudación desde el autosave del paso 76.993 restaurando optimizador y muestreador de lotes; las reevaluaciones de los pasos 77.000–78.500 concuerdan con la sesión 1 dentro del 0,3%. No se registraron disparos de watchdog ni pasos omitidos. La norma global del gradiente superó 1,0 en 355 de 1.593 pasos registrados de la fase estable y en 448 de 910 pasos de decaimiento (máximo 15,0).
+El entrenamiento se realizó sobre OpenWebText con exactamente 2.129.920.000 tokens (130.000 pasos × 32 × 512, unas 28 tokens por parámetro), muestreando ventanas aleatorias con reemplazo de un pool de 2,0B tokens (aproximadamente 1,07 pasadas). Se usó el mismo calendario de tasa de aprendizaje estirado que la versión de 0,53B. El entrenamiento se ejecutó en dos sesiones de Colab sobre una A100 de 80 GB a ~1,1 s por paso, con reanudación desde el autoguardado del paso 76.993 y 0 pasos omitidos. El autor registra además predicciones pre-registradas (RT3, DG1, DG2, OC1 a OC3) con resultados de acierto y fallo publicados.
 
 ## Capacidades
 
-- Generación de texto en inglés, con perplejidad de validación de 48,58 en bloques de 512 tokens sobre OpenWebText.
-- Modelado de lenguaje autorregresivo sin atención, con memoria constante durante la inferencia.
-- Integración exacta de modos rígidos mediante osciladores amortiguados, lo que permite pasos de capa estables sin pasos de tiempo arbitrariamente pequeños.
-- Capacidad de estudio de mecanismos: la arquitectura expone el número de pozos por capa (ablation de mecanismo), lo que permite analizar qué componentes sostienen el rendimiento.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Generación de texto en inglés.
+- Modelado de lenguaje autorregresivo evaluado por perplejidad en bloques de 512 tokens.
+- Inferencia con memoria constante (sin caché de atención), por su naturaleza sin atención.
+- Investigación de mecanismos: ablación de pozos del potencial, estudio de escalado en profundidad y presupuesto de tokens.
+- Integración numérica exacta de modos rígidos mediante osciladores amortiguados.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Capacidades multilingües: no disponible (solo inglés declarado).
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de medida controlado para estudiar si los modelos conservativos escalan con datos igual que un transformer emparejado; su valor está en la comparación con el GPT-2 de 2,13B tokens de la misma escalera.
-- Estudios de ablación de mecanismos: el banco Vθ con ocho pozos en la capa 0 y tres en la capa 1 permite cuantificar el coste de retirar pozos (por ejemplo, siete pozos en la capa 0 cuestan +60,7% de perplejidad), útil para analizar interpretabilidad estructural.
-- Validación de integradores numéricos: al usar un integrador exacto BAOAB con osciladores amortiguados, el modelo es un banco de pruebas para métodos de integración de sistemas rígidos en aprendizaje profundo.
-- Análisis de la relación entre profundidad discreta y flujo continuo: el hallazgo de que el paso por capa se aleja 0,92 nats de su ley continua tras 2B tokens lo convierte en un caso de estudio sobre cuándo un modelo discreto deja de aproximar un flujo.
-- Experimentos de eficiencia de memoria: la propiedad de memoria constante en inferencia (sin atención) permite medir el coste real de generar secuencias largas en comparación con transformers de tamaño similar.
-- Reproducción de estudios pre-registrados: la model card documenta predicciones registradas antes de los resultados (RT3, DG1, DG2, OC1–OC3), lo que permite replicar el protocolo y auditar el sesgo de publicación en investigación de arquitecturas.
+- Investigación de arquitecturas alternativas al transformer: el modelo sirve como punto de datos en estudios de escalado y ablación, comparando su perplejidad con GPT-2 emparejado en el mismo presupuesto de tokens.
+- Experimentos de modelos basados en energía y física: permite reproducir y extender el protocolo pre-registrado (RT3, DG1, DG2, OC1-OC3) para validar hipótesis sobre dinámica conservativa.
+- Evaluación de inferencia con memoria constante: útil para caracterizar el coste de memoria en secuencias largas sin caché KV, en entornos de investigación con recursos limitados.
+- Estudio de integradores numéricos (BAOAB, osciladores amortiguados): el modelo facilita comparar la fidelidad del paso por capa frente a un flujo continuo.
+- Reproducción de resultados de perplejidad sobre OpenWebText: el archivo de validación del ladder permite comparar directamente con el resto de modelos de la colección.
+- Docencia y divulgación sobre mecánica lagrangiana aplicada a modelado de lenguaje: el código y las notas complementarias del proyecto sirven como material didáctico reproducible.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados):
+Datos declarados por el autor (no verificados, `verified: false`):
 
-| Modelo | Tokens | Perplejidad asentada (bloque 512, OpenWebText val) | Frente a SR2-2B | Frente al GPT-2 emparejado en su presupuesto |
-|---|---:|---:|---:|---:|
-| SR2-2B (este modelo) | 2,13B | 48,58 | — | 1,138× |
-| SR2 (mismo modelo a 0,53B) | 0,53B | 58,32 | −16,7% | 1,206× |
-| GPT-2 emparejado a 2B (G2B) | 2,13B | 42,69 | +13,8% | 1,000× |
-| GPT-2 emparejado a 0,53B, mismo schedule (W2) | 0,53B | 48,37 | +0,4% | 1,000× |
+| Modelo | Tokens | Perplejidad asentada (bloque 512) | Ratio frente a GPT-2 emparejado |
+|---|---:|---:|---:|
+| SR2-2B (este modelo) | 2,13B | 48,58 | 1,138× |
+| SR2 (0,53B) | 0,53B | 58,32 | 1,206× |
+| GPT-2 emparejado a 2B (G2B) | 2,13B | 42,69 | 1,000× |
+| GPT-2 emparejado a 0,53B (W2) | 0,53B | 48,37 | 1,000× |
 
-Detalles de la métrica: la perplejidad asentada de 48,58 es la media de las tres últimas evaluaciones (48,36, 49,19 y 48,21); el mejor valor fue 47,56 en el paso 126.500 y el final 48,21. La ganancia por decaimiento de la tasa de aprendizaje fue de 0,220 nats (error estándar 0,011), frente a 0,368 nats del GPT-2 a 2B. La comparación de parámetros no es homogénea: el GPT-2 emparejado tiene 33,7M de parámetros y ocho capas frente a los dos capas y 76,6M de SR2-2B; el autor indica que las ratios son orientativas y no una comparación de eficiencia equivalente.
+- Perplejidad asentada 48,58: media de las tres últimas evaluaciones (48,36; 49,19; 48,21). Mejor valor 47,56 en el paso 126.500; final 48,21.
+- Ganancia por datos: −16,7 % frente a SR2 a 0,53B, mientras GPT-2 gana −11,7 % en el mismo presupuesto cuádruple; la brecha frente a GPT-2 se reduce de 20,6 % a 13,8 %.
+- Resultados pre-registrados: DG2 y OC3 acertados; RT3, DG1, OC1 y OC2 fallados.
+- No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 76,57M de parámetros en precisión completa (fp32) los pesos ocupan aproximadamente 0,3 GB, y el repositorio completo pesa 3,1 GB (incluye checkpoints y artefactos de entrenamiento).
-- GPU recomendadas: el entrenamiento se realizó en una A100 de 80 GB (dos sesiones de Colab, ~1,1 s por paso). Para inferencia, el tamaño del modelo permite ejecutarlo en GPUs de consumo, aunque no se publican mediciones específicas.
-- Cabe en GPU de consumo: sí, por tamaño de parámetros, pero no hay datos publicados de latencia ni de compatibilidad con runtimes optimizados.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. La librería declarada es PyTorch, y la arquitectura no transformer y sin atención implica que los motores estándar de inferencia para transformers probablemente no lo soporten sin adaptación.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 76,6M de parámetros en precisión completa (fp32) rondaría ~0,3 GB de pesos, y en fp16/bf16 ~0,15 GB, más el estado del integrador. El repositorio ocupa 3,1 GB.
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA A100 de 80 GB (dos sesiones de Colab). Para inferencia, cualquier GPU consumer moderna es suficiente por tamaño de pesos.
+- Cabe en GPU consumer: sí, por el tamaño del modelo (76,6M de parámetros), aunque no se documentan pruebas concretas en RTX 4090, RTX 3090 u otras.
+- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; la librería declarada es PyTorch y el modelo es no-transformer, por lo que los motores estándar basados en atención no aplican.
+- Latencia y throughput: no disponible. Solo se conoce el coste de entrenamiento (~1,1 s por paso en A100 80 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Capas | Contexto | Perplejidad (OpenWebText val, bloque 512) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Capas | Contexto | Perplejidad (OWT, bloque 512) | Licencia | Disponibilidad |
 |---|---:|---:|---|---:|---|---|
-| SR2-2B (este modelo) | 76,57M | 2 | No disponible | 48,58 | CC-BY-4.0 | Hugging Face |
-| SR2 (0,53B tokens) | 76,57M | 2 | No disponible | 58,32 | CC-BY-4.0 | Hugging Face |
-| GPT-2 emparejado a 2B (G2B) | 33,7M | 8 | No disponible | 42,69 | No disponible en esta ficha | Hugging Face (colección del autor) |
-| GPT-2 emparejado a 0,53B (W2) | No disponible | No disponible | No disponible | 48,37 | No disponible en esta ficha | Hugging Face (colección del autor) |
+| SR2-2B (este modelo) | 76,6M | 2 | no disponible | 48,58 | CC-BY-4.0 | Hugging Face |
+| SR2 (0,53B) | 76,6M | 2 | no disponible | 58,32 | CC-BY-4.0 | Hugging Face |
+| GPT-2 emparejado a 2B (G2B) | 33,7M | 8 | no disponible | 42,69 | no disponible | Hugging Face |
+| GPT-2 emparejado a 0,53B (W2) | 33,7M | 8 | no disponible | 48,37 | no disponible | Hugging Face |
 
-La comparativa relevante es interna a la escalera del proyecto: el modelo conservativo queda un 13,8% por encima del GPT-2 emparejado a igual presupuesto de tokens, mientras que a 0,53B la brecha era del 20,6%. No se dispone de comparación con modelos de lenguaje estándar de tamaño similar fuera de esta escalera.
+El autor advierte que las ratios de parámetros y capas son orientativas y no constituyen una comparación de eficiencia equivalente. No se dispone de comparativas con otros modelos conservativos o basados en energía fuera del ladder.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de investigación con fines de estudio de mecanismos; no está pensado para uso en producción ni para aplicaciones de cara al usuario.
-- Solo soporta inglés; no hay datos de rendimiento en otros idiomas.
-- La perplejidad de validación (48,58) es peor que la de su GPT-2 emparejado (42,69) con el mismo presupuesto de tokens; la brecha se estrecha con datos pero no se cierra.
-- El paso por capa deja de aproximar un flujo continuo tras 2B tokens (0,92 nats de desviación frente a 0,10 a 0,53B), lo que limita la interpretación del modelo como discretización de una dinámica continua.
-- La norma del gradiente superó 1,0 en una fracción considerable de pasos (355 de 1.593 en fase estable; 448 de 910 en decaimiento, máximo 15,0), lo que indica inestabilidad de entrenamiento no trivial.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no incluye garantías ni documentación de seguridad.
-- No se documentan mitigaciones de sesgos ni evaluación de alucinación; al entrenarse sobre OpenWebText hereda los sesgos del corpus.
-- Las métricas declaradas en la model card están marcadas como no verificadas (`verified: false`).
-- No hay soporte documentado de cuantización, tool calling ni integración con motores de inferencia estándar.
+- Modelo de investigación: no está pensado para producción ni para tareas de usuario final.
+- Solo inglés; no se declara soporte multilingüe.
+- Perplejidad 13,8 % peor que el GPT-2 emparejado a 2B, pese a tener más del doble de parámetros.
+- Riesgo de alucinación y coherencia limitada esperables en un modelo de 76,6M de parámetros entrenado con 2,13B tokens; no se han publicado evaluaciones cualitativas.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo es experimental y no se ofrecen garantías.
+- Inferencia no compatible con motores estándar (vLLM, llama.cpp, Ollama, TGI) al ser no-transformer y sin atención; requiere el código del proyecto.
+- Métricas de benchmarks declaradas por el autor y no verificadas (`verified: false`).
+- El estudio pre-registrado muestra varios fallos de predicción (RT3, DG1, OC1, OC2), lo que indica que el comportamiento del núcleo conservativo no sigue las leyes continuas esperadas.
+- Longitud de contexto no documentada; las evaluaciones se limitan a bloques de 512 tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-2b
-- SR2 (versión de 0,53B tokens): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- SR2 (0,53B): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
 - GPT-2 emparejado a 2B: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-gpt2-matched-2b
-- Colección de modelos de 2B tokens: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-2b-training-tokens-6ad56f3d2a560dd121e59b60
-- Colección Gen 3 (escalera de 0,53B): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Notas del proyecto (Two_Billion_Token_Runs.md): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Two_Billion_Token_Runs.md
-- Test de flujo por capa (The_Per_Layer_Flow_Test.md): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
+- Colección Gen 3 (2B tokens): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-2b-training-tokens-6ad56f3d2a560dd121e59b60
+- Colección Gen 3 (ladder 0,53B): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Notas del paper (Two_Billion_Token_Runs): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Two_Billion_Token_Runs.md
+- Test de flujo por capa: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
 - Experimentos de refinamiento y paso variable: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
-- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
+- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext

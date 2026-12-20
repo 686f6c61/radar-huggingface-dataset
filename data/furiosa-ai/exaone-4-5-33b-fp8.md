@@ -2,92 +2,95 @@
 
 ## Resumen
 
-EXAONE-4.5-33B-FP8 es la build cuantizada en FP8 del modelo denso vision-language EXAONE 4.5 de 33.000 millones de parametros desarrollado por LG AI Research. Este repositorio concreto, publicado por FuriosaAI, empaqueta los pesos originales junto con un Furiosa Executable Bundle (FXB) para ejecutar el modelo sobre aceleradores FuriosaAI RNGD mediante la libreria Furiosa-LLM. El modelo combina un codificador visual dedicado con la arquitectura de lenguaje EXAONE 4 para procesar entradas multimodales de imagen y texto, y genera respuestas en texto.
+EXAONE-4.5-33B-FP8 es la variante cuantizada en FP8 del modelo denso vision-language de 33.000 millones de parámetros de LG AI Research, empaquetada por FuriosaAI para su acelerador RNGD mediante la librería Furiosa-LLM. El modelo integra un codificador visual dedicado con la arquitectura de lenguaje EXAONE 4 para procesar entradas de imagen y texto y generar texto, e incluye razonamiento híbrido (activado por defecto y desactivable por petición) y llamada nativa a herramientas (function calling).
 
-La relevancia de esta ficha esta en dos frentes. Por un lado, EXAONE 4.5 incorpora razonamiento hibrido activado por defecto (desactivable por peticion) y soporte nativo de tool calling, lo que lo situa en la categoria de modelos multimodales con capacidades agenticas. Por otro, la publicacion de FuriosaAI demuestra la portabilidad del modelo a hardware no NVIDIA, un aspecto cada vez mas relevante para equipos que buscan alternativas de inferencia fuera del ecosistema CUDA.
+La relevancia de esta ficha concreta radica en que no es solo el modelo upstream de LG AI Research, sino un *Furiosa Executable Bundle* (FXB) que permite ejecutar el modelo en hardware FuriosaAI RNGD con paralelismo tensorial de 32 PEs (cuatro tarjetas RNGD, 8 PEs por tarjeta). El mismo modelo puede ejecutarse en otros frameworks como vLLM, SGLang o Transformers usando la model card upstream.
 
-El modelo declara soporte para seis idiomas (ingles, coreano, espanol, aleman, japones y vietnamita) y se distribuye bajo la licencia propietaria EXAONE AI Model License, lo que condiciona su uso comercial. El repositorio ocupa 69 GB y acumula 625 descargas en el momento de la consulta.
+La cuantización FP8 es estática por canal en pesos lineales seleccionados y dinámica por token en activaciones en tiempo de ejecución, sin calibración offline. El codificador visual, las proyecciones de atención, la LM head y las proyecciones de atención MTP quedan excluidos de la cuantización FP8, y la caché KV permanece en 16 bits.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | EXAONE 4.5 densa vision-language (`Exaone4_5_ForConditionalGeneration`); transformer con codificador visual dedicado |
-| Parametros totales | 34.350.097.664 (~34,35 mil millones) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 estatico per-channel en pesos lineales seleccionados y FP8 dinamico per-token en activaciones; KV cache en 16 bits |
+| Arquitectura | EXAONE 4.5 densa vision-language (`Exaone4_5_ForConditionalGeneration`) |
+| Parámetros totales | 34.350.097.664 (según metadatos del Hub) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | FP8 estática por canal en pesos lineales seleccionados y dinámica por token en activaciones; caché KV en 16 bits |
 | Idiomas soportados | en, ko, es, de, ja, vi |
-| Licencia | EXAONE AI Model License (licencia `other`, nombre `exaone`) |
-| Formato de pesos | safetensors; libreria `furiosa-llm` con bundle FXB para RNGD |
+| Licencia | EXAONE AI Model License (`license: other`) |
+| Formato de pesos | safetensors (formato `compressed-tensors`), más bundle ejecutable FXB para FuriosaAI RNGD |
+| Entrada / salida | Imagen + texto / texto |
+| Librería | furiosa-llm |
+| Hardware soportado (bundle) | FuriosaAI RNGD |
+| Tamaño del repositorio | 84,6 GB |
+| Modelo base | LGAI-EXAONE/EXAONE-4.5-33B-FP8 |
 
 ## Arquitectura y entrenamiento
 
-EXAONE 4.5 es un transformer denso de tipo vision-language que integra un codificador visual especifico con la arquitectura de lenguaje EXAONE 4. La clase de implementacion es `Exaone4_5_ForConditionalGeneration`, con entrada imagen + texto y salida exclusivamente de texto. El modelo soporta razonamiento hibrido: el modo thinking esta activado por defecto y puede desactivarse por peticion mediante el parametro `enable_thinking: false`. Tambien incorpora tool calling nativo.
+EXAONE-4.5-33B-FP8 es un modelo denso de tipo vision-language que combina un codificador visual dedicado con la arquitectura de lenguaje EXAONE 4, bajo la clase `Exaone4_5_ForConditionalGeneration`. Acepta mensajes multimodales al estilo OpenAI con partes `image_url` junto a texto, y produce únicamente texto. La cuantización FP8 del build upstream aplica cuantización estática por canal a pesos lineales seleccionados y cuantización dinámica por token a las activaciones en tiempo de ejecución, sin calibración offline de activaciones; quedan excluidos de FP8 el codificador visual, las proyecciones de atención, la LM head y las proyecciones de atención MTP. La caché KV se mantiene en 16 bits.
 
-En cuanto a la cuantizacion, la build FP8 upstream aplica cuantizacion estatica per-channel a un subconjunto de pesos lineales y cuantizacion dinamica per-token a las activaciones en tiempo de ejecucion, sin calibracion offline de activaciones. La configuracion excluye de la cuantizacion FP8 el codificador visual, las proyecciones de atencion, el LM head y las proyecciones de atencion del modulo MTP (multi-token prediction). La KV cache se mantiene en 16 bits. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) en la informacion proporcionada.
+El modelo es híbrido en cuanto a razonamiento: el modo de pensamiento está activado por defecto y puede desactivarse por petición mediante `enable_thinking: false`. En Furiosa-LLM, la cadena de pensamiento se separa de la respuesta final con el parser de razonamiento `qwen3`, y la llamada a herramientas se gestiona con el parser `hermes`. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la información proporcionada no los incluye. Tampoco se detallan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: modo thinking hibrido activado por defecto, con cadena de pensamiento separable de la respuesta final mediante el parser `qwen3`.
-- Vision-language: acepta mensajes multimodales estilo OpenAI con partes de contenido `image_url` (URL remota, data URL en base64 o ruta local `file://` con el flag correspondiente).
-- Tool calling / function calling: soporte nativo mediante el parser `hermes` y el flag `--enable-auto-tool-choice`.
-- Razonamiento multi-paso y uso como agente: la combinacion de thinking mode y tool calling permite flujos agenticos encadenados.
-- Multilingue: seis idiomas declarados (ingles, coreano, espanol, aleman, japones y vietnamita).
-- API compatible con OpenAI a traves de Furiosa-LLM, incluyendo el campo `reasoning` en respuestas no streaming y en deltas de streaming.
-- Capacidades especiales adicionales (audio, vision avanzada mas alla de image-text-to-text): no disponible.
+- Generación de texto y razonamiento multimodal: procesa imágenes y texto conjuntamente y genera respuestas textuales.
+- Razonamiento híbrido: modo de pensamiento activado por defecto, desactivable por petición con `enable_thinking: false`; la cadena de pensamiento se expone en el campo `reasoning` de la respuesta (convención ampliamente adoptada, no parte de la especificación OpenAI).
+- Llamada a herramientas (function calling) nativa, gestionada en Furiosa-LLM mediante el parser `hermes`.
+- Soporte de agentes y razonamiento multi-paso a través del modo de pensamiento y del tool calling.
+- Capacidades multilingües en seis idiomas: inglés, coreano, español, alemán, japonés y vietnamita.
+- Entrada de imágenes mediante `image_url` con URL remota `http://`/`https://`, URL base64 inline `data:` o ruta local `file://` (esta última requiere el flag `--allowed-local-media-path`).
+- API compatible con OpenAI en el servidor de Furiosa-LLM, con streaming y campo `reasoning` separado del contenido final.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla, fotos de productos o documentos escaneados junto al texto del usuario y responder en el mismo turno, aprovechando el codificador visual y el soporte de conversaciones multi-turno.
-- Automatizacion de soporte tecnico con imagenes: un usuario envia una foto de un error en pantalla y el modelo razona sobre el contenido visual y propone pasos de resolucion, con la cadena de pensamiento separada para auditoria.
-- Agentes con herramientas en produccion: gracias al tool calling nativo y al parser `hermes`, el modelo puede invocar APIs externas (consultas a bases de datos, busquedas, calculos) dentro de flujos multi-paso orquestados por el servidor OpenAI-compatible.
-- Procesamiento de documentos en espanol y otros idiomas europeos: extraccion y resumen de informacion a partir de imagenes de documentos en es, de o en, con salida de texto estructurada.
-- Asistentes de analisis de imagenes medicas o tecnicas no criticas: descripcion y clasificacion preliminar de imagenes con razonamiento explicito, util en triaje o preprocesado, nunca como sustituto de validacion profesional.
-- Despliegue sobre hardware no NVIDIA: el bundle FXB permite servir el modelo en FuriosaAI RNGD con paralelismo tensorial de 32 PEs en cuatro tarjetas, lo que habilita entornos con requisitos de suministro o coste energetico distintos del ecosistema CUDA.
-- Evaluacion comparativa de razonamiento: el modo thinking desactivable permite ejecutar el mismo modelo en modo rapido (sin CoT) o en modo razonamiento para comparar calidad y latencia en pipelines de evaluacion.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno en las que el usuario adjunta capturas, fotos de productos o documentos escaneados, combinando comprensión de imagen con generación de texto en seis idiomas.
+- Automatización de soporte técnico con imágenes: interpretación de capturas de error, diagramas o fotografías de equipos para diagnosticar incidencias y proponer pasos de resolución, con tool calling para consultar sistemas internos.
+- Generación y revisión de código asistida por capturas: a partir de una imagen de un mensaje de error o de un fragmento de código, el modelo razona sobre la causa y propone correcciones, integrándose en pipelines de desarrollo mediante la API compatible con OpenAI.
+- Procesamiento documental con razonamiento: extracción y análisis de información de documentos escaneados o fotografías, con la cadena de pensamiento separada para auditar el razonamiento antes de aceptar la respuesta final.
+- Agentes multimodales con herramientas: combinación de razonamiento híbrido y function calling para construir agentes que consulten APIs, realicen cálculos y respondan con base en evidencia visual.
+- Despliegue en infraestructura FuriosaAI RNGD: ejecución del bundle FXB en cuatro tarjetas RNGD con paralelismo tensorial de 32 PEs para servir el modelo en producción con el servidor de Furiosa-LLM.
+- Asistentes multilingües para mercados europeos y asiáticos: cobertura simultánea de español, alemán, inglés, coreano, japonés y vietnamita en una única instancia del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 34,35 GB solo para pesos, mas overhead de KV cache en 16 bits y activaciones; el repositorio completo ocupa 69 GB.
-- GPU recomendadas (segun el ecosistema upstream): no disponible en la informacion proporcionada para vLLM, SGLang o Transformers; la model card solo detalla el despliegue en FuriosaAI RNGD.
-- Hardware de referencia de este repositorio: FuriosaAI RNGD con paralelismo tensorial de 32 PEs, equivalente a cuatro tarjetas RNGD (8 PEs por tarjeta).
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por volumen de pesos en FP8, el modelo no cabe en tarjetas consumer de 24 GB sin cuantizaciones adicionales no documentadas.
-- Opciones de despliegue: Furiosa-LLM (soporte oficial de este repositorio); el modelo upstream tambien funciona con vLLM, SGLang y Transformers segun la model card.
-- Latencia y throughput estimados: no disponible.
+- El bundle FXB está diseñado para FuriosaAI RNGD: paralelismo tensorial de 32 PEs, que se mapea a cuatro tarjetas RNGD (8 PEs por tarjeta).
+- El modelo upstream (LGAI-EXAONE/EXAONE-4.5-33B-FP8) puede ejecutarse en otros frameworks como vLLM, SGLang y Transformers, aunque la información disponible no detalla requisitos de VRAM para esas configuraciones.
+- Tamaño del repositorio: 84,6 GB, lo que da una cota inferior del almacenamiento necesario para los pesos en disco.
+- No se dispone de estimaciones de VRAM para GPU convencionales (A100, H100, RTX 4090) ni de confirmación de que el modelo quepa en GPU de consumo.
+- Opciones de despliegue documentadas: Furiosa-LLM (`furiosa-llm serve`) sobre RNGD; vLLM, SGLang y Transformers según la model card upstream.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Hardware de referencia |
-|---|---|---|---|---|---|
-| EXAONE-4.5-33B-FP8 (este) | ~34,35 mil millones (denso) | no disponible | imagen + texto a texto | EXAONE AI Model License | FuriosaAI RNGD (4 tarjetas) |
-| LGAI-EXAONE/EXAONE-4.5-33B-FP8 (upstream) | ~34,35 mil millones (denso) | no disponible | imagen + texto a texto | EXAONE AI Model License | vLLM, SGLang, Transformers |
-| Alternativas de mismo tamano y categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-No se dispone de datos de rendimiento comparativo ni de especificaciones de modelos alternativos en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| EXAONE-4.5-33B-FP8 (FuriosaAI) | 34.350.097.664 | No disponible | EXAONE AI Model License | Hugging Face, bundle FXB para RNGD |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria EXAONE AI Model License: el uso comercial esta sujeto a los terminos del titular (LG AI Research); es imprescindible revisar el texto completo antes de desplegar en produccion.
-- Riesgo de alucinacion: como modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en tareas de razonamiento visual o tool calling con argumentos ambiguos.
-- Sesgos conocidos: no documentados en la informacion disponible; deben evaluarse empiricamente antes de uso en dominios sensibles.
-- Cobertura idiomatica limitada a seis idiomas declarados; el rendimiento fuera de ellos no esta garantizado ni documentado.
-- Longitud de contexto no especificada: no es posible planificar cargas con documentos o conversaciones largas sin validacion previa.
-- Dependencia de hardware especifico: el bundle FXB de este repositorio esta atado a FuriosaAI RNGD; para otras plataformas debe usarse la build upstream.
-- El campo `reasoning` de la API no forma parte de la especificacion OpenAI; su acceso sin contenido de razonamiento lanza `AttributeError`.
-- El modo thinking esta activado por defecto, lo que incrementa la latencia y el consumo de tokens si no se desactiva explicitamente.
-- El flag `--allowed-local-media-path` es necesario para rutas `file://`, lo que introduce un riesgo de exposicion de ficheros locales si se configura de forma laxa.
+- La licencia EXAONE AI Model License es de tipo `other`; es necesario revisar sus términos antes de cualquier uso comercial, ya que puede imponer restricciones específicas.
+- El bundle FXB está orientado a hardware FuriosaAI RNGD; para GPU convencionales debe usarse el modelo upstream con vLLM, SGLang o Transformers.
+- El modo de razonamiento está activado por defecto, lo que incrementa el consumo de tokens y la latencia; debe desactivarse explícitamente con `enable_thinking: false` cuando no se necesite.
+- El campo `reasoning` no forma parte de la especificación OpenAI y solo aparece en respuestas con contenido de razonamiento; acceder a él en otros casos provoca `AttributeError`.
+- La cuantización FP8 excluye el codificador visual, las proyecciones de atención, la LM head y las proyecciones de atención MTP, por lo que el ahorro de memoria no es uniforme en todo el modelo.
+- No se dispone de información sobre sesgos conocidos, tasas de alucinación ni longitud máxima de contexto.
+- El soporte de idiomas se limita a en, ko, es, de, ja y vi; el rendimiento en otros idiomas no está documentado.
+- El uso de rutas locales `file://` para imágenes requiere el flag `--allowed-local-media-path`, lo que implica una configuración adicional y consideraciones de seguridad en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/furiosa-ai/EXAONE-4.5-33B-FP8
+- Repositorio en Hugging Face: https://huggingface.co/furiosa-ai/EXAONE-4.5-33B-FP8
 - Modelo upstream: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B-FP8
 - Licencia: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B-FP8/blob/main/LICENSE
-- Documentacion de Furiosa-LLM: https://developer.furiosa.ai/latest/en/furiosa_llm/intro.html
-- Guia de instalacion de Furiosa-LLM: https://developer.furiosa.ai/latest/en/get_started/furiosa_llm.html#installing-furiosa-llm
+- Documentación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/furiosa_llm/intro.html
+- Guía de instalación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/get_started/furiosa_llm.html#installing-furiosa-llm
 - FuriosaAI: https://furiosa.ai
-- Repositorio EXAONE 4.5 (LG AI Research): https://github.com/LG-AI-EXAONE/EXAONE-4.5
+- Repositorio EXAONE-4.5 en GitHub: https://github.com/LG-AI-EXAONE/EXAONE-4.5

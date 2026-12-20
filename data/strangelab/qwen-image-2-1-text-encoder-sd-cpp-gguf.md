@@ -2,58 +2,68 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF es una version recortada y cuantizada del codificador de texto Qwen3-VL-8B-Instruct, publicada por el usuario strangelab para su uso como prompt encoder en el motor stable-diffusion.cpp (sd.cpp). No es un modelo generativo autonomo: actua como el componente que convierte el prompt textual en embeddings que alimentan al denoiser de Qwen Image 2.1 Turbo. El paquete elimina las cabezas de salida de vocabulario y la plantilla de chat embebida, conservando los 398 tensores restantes con sus bytes originales.
+Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF es una cuantizacion GGUF del codificador de texto Qwen3-VL-8B-Instruct, publicada por el usuario strangelab en Hugging Face bajo licencia Apache 2.0. No es un modelo generativo de texto, sino un componente de inferencia diseñado específicamente para actuar como prompt encoder en pipelines de generacion de imagenes ejecutados con stable-diffusion.cpp (sd-cli): concretamente Qwen Image 2.1 Turbo e Ideogram 4.6 dev. El paquete elimina las cabezas de salida del vocabulario y la plantilla de chat embebida, conservando 398 tensores con sus bytes originales, lo que reduce el archivo a 4.517.274.592 bytes (un 10,2 % menos que el Q4_K_M original de Qwen, de 5.027.784.800 bytes).
 
-El modelo base es Qwen/Qwen3-VL-8B-Instruct-GGUF, con 7.568.405.504 parametros (aproximadamente 7,57 mil millones). El archivo publicado esta en cuantizacion Q4_K_M y pesa 4,52 GB, frente a los 5,03 GB del Q4_K_M original de Qwen, lo que supone un ahorro de descarga del 10,2 % en el encoder y del 5,2 % en el conjunto (denoiser + VAE). Su relevancia es practica: permite reducir el peso de descarga de un pipeline de generacion de imagenes en local sin alterar los pixeles producidos en las pruebas realizadas.
+La relevancia practica es de despliegue: un unico archivo de 4,52 GB sirve simultaneamente para ambos modelos de imagen, reduce la descarga combinada un 5,2 % en Qwen Image 2.1 Turbo (9,39 GB frente a 9,90 GB) y un 4,6 % en Ideogram 4.6 dev (10,66 GB frente a 11,17 GB), e incluye una VAE BF16. El autor reporta coincidencia RGB exacta (diferencia maxima de canal 0 sobre 255) en las seis pruebas realizadas, lo que indica equivalencia funcional con el codificador original en los casos medidos, no mejora de calidad ni ahorro de memoria.
 
-La ficha describe un artefacto especializado para text-to-image, no un asistente conversacional. Cualquier instruccion de chat o de despliegue como servidor LLM es inaplicable a este repositorio.
+El modelo base es Qwen3-VL-8B-Instruct (7.568.405.504 parametros segun metadatos del Hub), con soporte declarado de ingles y chino. El repositorio ocupa 9,0 GB y acumula 581 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-VL-8B-Instruct, recortada como encoder de texto) |
+| Arquitectura | Transformer multimodal tipo Qwen3-VL (codificador de texto/prompt encoder); arquitectura interna detallada no disponible |
 | Parametros totales | 7.568.405.504 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (un unico archivo: Qwen-Image-2.1-Encoder-Only-Q4_K_M.gguf) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado: Qwen-Image-2.1-Encoder-Only-Q4_K_M.gguf) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
+| Tamano del archivo del encoder | 4.517.274.592 bytes (4,52 GB) |
+| Tamano del repo | 9,0 GB |
+| Modelo base | Qwen/Qwen3-VL-8B-Instruct-GGUF (relacion: quantized) |
+| Libreria | gguf |
+| Pipeline | text-to-image |
+| Tensores conservados | 398 (con bytes originales) |
+| Elementos eliminados | Pesos de salida del vocabulario y plantilla de chat embebida |
 
 ## Arquitectura y entrenamiento
 
-El artefacto parte de Qwen3-VL-8B-Instruct, un modelo de la familia Qwen3-VL de 8 mil millones de parametros con capacidad de vision-lenguaje, y lo reempaqueta como codificador de prompt para Qwen Image 2.1. El proceso de adaptacion consiste en eliminar las cabezas de salida de vocabulario y la plantilla de chat embebida, manteniendo intactos los 398 tensores restantes. El resultado es un GGUF Q4_K_M de 4,52 GB que se carga con la opcion `--llm` de sd-cli.
+El artefacto es una cuantizacion Q4_K_M de Qwen3-VL-8B-Instruct orientada a inferencia de prompts. El autor no ha entrenado el modelo desde cero: parte de los pesos GGUF de Qwen y aplica una poda estructural especifica. Concretamente, se eliminan los pesos de la proyeccion de salida del vocabulario y la plantilla de chat embebida, y los 398 tensores restantes se conservan byte a byte sin recuantizar. El resultado es un codificador capaz de transformar texto (y potencialmente entradas multimodales, aunque la vision queda desactivada en el uso previsto) en embeddings que alimentan al denoiser del modelo de difusion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO. La model card no documenta innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla del recorte de pesos y la cuantizacion Q4_K_M. El autor advierte que la reduccion de tamano no implica necesariamente una reduccion de memoria en tiempo de ejecucion, ya que la aplicacion ya omite los pesos no utilizados.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. Tampoco se documentan innovaciones tecnicas propias del autor mas alla de la poda descrita. El autor advierte que las pruebas realizadas miden unicamente tamano de descarga y acuerdo de salida (coincidencia RGB), y que no demuestran menor uso de memoria, mayor velocidad de generacion ni mejor calidad de imagen.
 
 ## Capacidades
 
-- Codificacion de prompts de texto para generacion de imagenes con Qwen Image 2.1 Turbo en stable-diffusion.cpp.
-- Soporte de prompts en ingles y chino (idiomas declarados: en, zh).
-- Integracion con sd-cli mediante el flag `--llm`.
-- Compatibilidad con el flujo de muestreo de Qwen Image 2.1 Turbo (schedule de 8 pasos, Euler, cfg-scale 1.0 en el ejemplo de la model card).
-- No es un modelo de chat: no genera texto ni sirve como asistente conversacional.
-- No se ha probado con imagenes de referencia, edicion ni otros runtimes distintos de sd.cpp.
-- El CLI puede avisar de que la vision esta desactivada; los prompts de texto funcionan sin proyector de vision.
+- Codificacion de prompts de texto para modelos de difusion: convierte indicaciones textuales en embeddings consumibles por Qwen Image 2.1 Turbo e Ideogram 4.6 dev dentro de sd-cli.
+- Compatibilidad dual: el mismo archivo sirve para los dos modelos de imagen citados, sin necesidad de descargar un encoder distinto para cada uno.
+- Soporte multilingue limitado a ingles y chino, coherente con los prompts de prueba del autor (dos en ingles y uno en chino).
+- Compatibilidad con edicion de imagen de referencia: se ha probado con una edicion de referencia en Ideogram 4.6 dev y con la misma edicion repetida usando VAE FLUX.2 Klein BF16.
+- No genera texto: el autor indica explicitamente que este encoder no puede generar texto y recomienda omitir comandos automaticos de chat u Ollama.
+- Vision desactivada en el uso previsto: el CLI puede avisar de que la vision esta deshabilitada; los prompts de texto funcionan sin proyecto de vision.
+- Tool calling, function calling y razonamiento multi-paso: no disponibles en este artefacto, ya que las cabezas de salida y la plantilla de chat han sido eliminadas.
 
 ## Casos de uso
 
-- Generacion de imagenes local en macOS con Metal: usar el encoder junto al denoiser Q4_K_M de Qwen Image 2.1 Turbo y el VAE BF16 para producir imagenes de 512 x 512 con el schedule de 8 pasos, reduciendo la descarga total a 9,39 GB.
-- Pipelines de text-to-image en entornos con ancho de banda limitado: el ahorro de 510,5 MB en la descarga del encoder y del 5,2 % en el conjunto facilita distribuir el modelo en maquinas con almacenamiento o red restringidos.
-- Reproduccion de resultados de referencia: el encoder produce pixeles identicos (diferencia maxima de canal RGB de 0 sobre 255) a los del Q4_K_M original de Qwen en los tres prompts de prueba, lo que permite validar pipelines existentes sin cambiar el encoder.
-- Despliegue en Apple Silicon (M4 Metal): el ejemplo de la model card usa `--offload-to-cpu`, `--rng cpu` y 4 hilos, configuracion adecuada para equipos consumer con memoria unificada.
-- Evaluacion de cuantizaciones alternativas: el repo documenta que un encoder Q3_K_M de 4,12 GB produjo pixeles distintos en el prompt del bol de limones, por lo que este Q4_K_M sirve como referencia de fidelidad frente a cuantizaciones mas agresivas.
-- Integracion en flujos de trabajo de stable-diffusion.cpp: sustituir el encoder original de Qwen3-VL-8B-Instruct por este archivo en scripts de sd-cli sin modificar el resto del pipeline (denoiser y VAE).
+- Generacion de imagenes con Qwen Image 2.1 Turbo en local: el encoder se pasa a sd-cli mediante la bandera `--llm` junto al denoiser Q4_K_M y la VAE BF16, y permite generar imagenes de 512x512 con 8 pasos, CFG 1.0 y muestreo Euler. Es adecuado porque el autor ha verificado coincidencia RGB exacta con el encoder original en tres prompts fijos.
+- Generacion de imagenes con Ideogram 4.6 dev: el mismo archivo de 4,52 GB actua como prompt encoder para Ideogram 4.6 dev, reduciendo la descarga combinada un 4,6 %. Resulta util para usuarios que ya tienen el denoiser de Ideogram y quieren evitar descargar el encoder Qwen completo.
+- Edicion de imagen con referencia: el autor ha probado una edicion de referencia (edicion de un cartel) con Ideogram 4.6 dev y VAE FLUX.2 Klein BF16, obteniendo coincidencia RGB exacta con el encoder original. Sirve para flujos image-to-image que requieren un codificador de prompt ligero.
+- Despliegue en equipos con almacenamiento o ancho de banda limitados: al ahorrar 510,5 MB frente al Q4_K_M de Qwen, es adecuado para entornos donde la descarga inicial condiciona el despliegue, como estaciones de trabajo con disco reducido o conexiones lentas.
+- Pipelines de generacion de imagenes en Apple Silicon: las pruebas del autor se ejecutaron en Apple M4 con backend Metal y sd-cli 25168e5, por lo que el artefacto esta validado en ese entorno concreto.
+- Sustitucion directa en instalaciones existentes de sd.cpp: el nombre de archivo se ha mantenido estable entre ediciones, de modo que un usuario que ya tenia el encoder para Qwen Image puede reutilizarlo sin cambiar scripts ni argumentos del CLI.
+- Integracion en automatizaciones de generacion por lotes: al ser un unico archivo GGUF compatible con sd-cli, puede encadenarse en scripts que generen imagenes a partir de prompts fijos en ingles o chino.
 
 ## Benchmarks y rendimiento
 
-Los datos declarados por el autor en el model-index miden acuerdo con el encoder original, no calidad de imagen. Se obtuvieron con tres prompts fijos (dos en ingles y uno en chino), 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal y sd-cli 25168e5.
+Los datos siguientes proceden del model-index declarado por el autor. Todas las metricas figuran como no verificadas (`verified: false`). Las pruebas miden acuerdo de salida y tamano de descarga, no calidad de imagen ni velocidad.
+
+Prueba 1: Qwen Image 2.1 Turbo, tres prompts fijos (dos en ingles, uno en chino), 512x512, Apple M4 Metal, sd-cli 25168e5.
 
 | Metrica | Valor |
 |---|---|
 | Encoder Q4_K_M original de Qwen (bytes) | 5.027.784.800 |
-| Encoder only Q4_K_M (bytes) | 4.517.274.592 |
+| Encoder solo Q4_K_M de este repo (bytes) | 4.517.274.592 |
 | Reduccion de descarga (bytes) | 510.510.208 |
 | Reduccion de descarga del encoder (%) | 10,2 |
 | Total con denoiser Q4_K_M y VAE BF16 (bytes) | 9.392.349.400 |
@@ -62,56 +72,65 @@ Los datos declarados por el autor en el model-index miden acuerdo con el encoder
 | Coincidencias RGB exactas con el Q4_K_M original (recuento) | 3 |
 | Diferencia maxima absoluta de canal RGB (0 a 255) | 0 |
 
-Detalle por prompt (diferencia maxima de canal, escala 0-255):
+Prueba 2: Ideogram 4.6 dev, dos prompts de texto y una edicion de referencia, Apple M4 Metal, 512x512, sd-cli 25168e5.
 
-| Prompt | Semilla | Diferencia maxima de canal |
-|---|---|---|
-| Bol azul con limones | 173 | 0 |
-| Libreria con letrero OPEN | 253 | 0 |
-| Tetera y dos tazas (prompt en chino) | 311 | 0 |
+| Metrica | Valor |
+|---|---|
+| Total original: Qwen Q4_K_M con Ideogram 4.6 Q4_K_M y VAE FLUX.2 (bytes) | 11.172.997.876 |
+| Total compacto: Q4_K_M con Ideogram 4.6 Q4_K_M y VAE FLUX.2 (bytes) | 10.662.487.668 |
+| Reduccion combinada de descarga (%) | 4,6 |
+| Casos de Ideogram 4.6 (recuento) | 3 |
+| Coincidencias RGB exactas con el Qwen Q4_K_M original (recuento) | 3 |
+| Diferencia maxima absoluta de canal RGB (0 a 255) | 0 |
 
-El autor senala que un encoder Q3_K_M de 4,12 GB produjo pixeles distintos en el prompt del bol de limones. La comparacion mide acuerdo con el Q4_K_M de Qwen y no calidad de imagen; hardware o software distintos pueden producir pixeles diferentes.
+Prueba 3: Ideogram 4.6 dev, misma edicion de cartel repetida con VAE FLUX.2 Klein BF16, Apple M4 Metal, 512x512, sd-cli 25168e5.
+
+| Metrica | Valor |
+|---|---|
+| Total original: Qwen Q4_K_M con Ideogram 4.6 y VAE Klein (bytes) | 11.004.905.198 |
+| Total compacto: Q4_K_M con Ideogram 4.6 y VAE Klein (bytes) | 10.494.394.990 |
+| Ediciones de cartel repetidas por encoder (recuento) | 1 |
+| Coincidencias RGB exactas frente a Qwen con la misma VAE Klein (recuento) | 1 |
+
+No se han publicado resultados de benchmarks de lenguaje (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, lo cual es coherente con la naturaleza del artefacto: un codificador de prompts sin cabezas de generacion de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El archivo del encoder pesa 4,52 GB en Q4_K_M; el conjunto completo (encoder + denoiser Q4_K_M + VAE BF16) ocupa 9,39 GB en disco.
-- GPU recomendadas: no disponible. Las pruebas documentadas se realizaron en Apple M4 con backend Metal.
-- Cabe en GPU consumer: no confirmado. El ejemplo de la model card usa `--offload-to-cpu` y `--rng cpu`, lo que sugiere ejecucion con descarga parcial a CPU en memoria unificada de Apple Silicon.
-- Opciones de despliegue: stable-diffusion.cpp (sd-cli, release master-1254-25168e5). No se ha probado con otros runtimes.
-- Latencia y throughput: no disponibles. El ejemplo usa 4 hilos (`-t 4`), 8 pasos y schedule `qwen-image-2.1-turbo`.
+- VRAM estimada para inferencia: no disponible de forma explicita. El archivo del encoder pesa 4,52 GB en Q4_K_M; a ello hay que sumar el denoiser Q4_K_M y la VAE BF16, con un total combinado de 9,39 GB (Qwen Image 2.1 Turbo) o 10,66 GB (Ideogram 4.6 dev). El autor advierte que no ha medido el uso de memoria.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Las pruebas del autor se ejecutaron en Apple M4 con backend Metal, no en GPU dedicadas.
+- Compatibilidad con GPU de consumo: no confirmada. El despliegue documentado emplea la bandera `--offload-to-cpu`, lo que sugiere que el conjunto completo puede exceder la memoria disponible en el equipo de pruebas.
+- Opciones de despliegue: stable-diffusion.cpp mediante sd-cli (release master-1254-25168e5, commit 25168e5). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; de hecho, el autor recomienda omitir los comandos de Ollama y chat.
+- Latencia y throughput: no disponibles. El ejemplo de generacion usa 8 pasos, CFG 1.0, muestreo Euler, 4 hilos (`-t 4`) y 512x512, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF (este) | 7.568.405.504 | no disponible | Q4_K_M (4,52 GB) | apache-2.0 | Hugging Face, repo propio |
-| Qwen/Qwen3-VL-8B-Instruct-GGUF (original) | 7.568.405.504 | no disponible | Q4_K_M (5,03 GB) | apache-2.0 | Hugging Face, repo oficial de Qwen |
-| Qwen3-VL-8B-Instruct Q3_K_M (unsloth) | 7.568.405.504 | no disponible | Q3_K_M (4,12 GB) | apache-2.0 | Hugging Face, repo de unsloth |
+| Modelo | Parametros | Contexto | Formato | Licencia | Funcion | Tamano del archivo |
+|---|---|---|---|---|---|---|
+| strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF (este) | 7.568.405.504 | No disponible | GGUF (Q4_K_M) | Apache 2.0 | Prompt encoder para sd.cpp (Qwen Image 2.1 e Ideogram 4.6) | 4,52 GB |
+| Qwen/Qwen3-VL-8B-Instruct-GGUF (Q4_K_M original) | 7.568.405.504 | No disponible | GGUF (Q4_K_M) | Apache 2.0 | Modelo completo con generacion de texto y chat | 5,03 GB |
+| Qwen3-VL-8B-Instruct (pesos originales) | 7.568.405.504 | No disponible | Safetensors | Apache 2.0 | Modelo multimodal completo | No disponible |
 
-La diferencia principal frente al original de Qwen es el recorte de las cabezas de salida de vocabulario y la plantilla de chat, con un ahorro de 510,5 MB en la descarga. Frente al Q3_K_M de unsloth, este Q4_K_M reproduce pixeles identicos al original en las pruebas, mientras que el Q3_K_M mostro diferencias en el prompt del bol de limones.
+La diferencia clave frente al Qwen3-VL-8B-Instruct original es la poda: el artefacto de strangelab no puede generar texto ni mantener conversaciones, pero conserva la funcion de codificacion de prompts con salida identica en las pruebas del autor y reduce el archivo en 510,5 MB. Para usuarios que necesiten chat, el autor recomienda conservar el modelo Qwen original. No se dispone de datos de benchmarks comparativos de calidad de imagen frente a otros encoders.
 
 ## Limitaciones y advertencias
 
-- Es un encoder de texto unicamente: no genera texto ni funciona como modelo de chat. Cualquier instruccion de chat u Ollama de la pagina debe ignorarse.
-- No usar con `--llm` para otra cosa que no sea text-to-image; el autor lo restringe explicitamente a ese proposito.
-- La evaluacion se limita a tres prompts, 512 x 512, Apple M4 Metal y sd-cli 25168e5; no se han probado imagenes de referencia, edicion ni otros runtimes.
-- La comparacion mide acuerdo con el Q4_K_M original, no calidad de imagen; hardware o software distintos pueden producir pixeles diferentes.
-- El ahorro de descarga no garantiza una reduccion de memoria ni de tiempo de ejecucion, ya que la aplicacion ya omite los pesos no utilizados.
-- La reduccion de contexto y el comportamiento con prompts muy largos no estan documentados.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no aplica como modelo generativo, pero el encoder puede producir embeddings que reflejen sesgos del modelo base Qwen3-VL-8B-Instruct.
-- Licencia apache-2.0: permite uso comercial, pero conviene revisar el aviso NOTICE del repo por los cambios respecto al modelo base.
-- El CLI puede avisar de que la vision esta desactivada; los prompts de texto funcionan sin proyector de vision, pero no se ha validado el uso con imagenes.
+- No genera texto: las cabezas de salida del vocabulario y la plantilla de chat han sido eliminadas; no debe usarse como modelo de chat ni con comandos automaticos de Ollama.
+- Vision deshabilitada en el uso previsto: el CLI puede emitir una advertencia al respecto; solo se garantiza el funcionamiento con prompts de texto.
+- Idiomas limitados a ingles y chino; no hay soporte declarado para castellano ni otros idiomas.
+- Las pruebas del autor son muy reducidas: tres prompts fijos para Qwen Image y tres casos para Ideogram, todos a 512x512 y en Apple M4 Metal. La equivalencia RGB exacta no esta garantizada fuera de esas condiciones.
+- Las metricas del model-index estan marcadas como no verificadas por el autor.
+- El autor advierte explicitamente que las pruebas miden tamano de descarga y acuerdo de salida, y no demuestran menor uso de memoria, mayor velocidad ni mejor calidad de imagen.
+- No se ha medido el consumo de VRAM ni la latencia; el despliegue documentado recurre a `--offload-to-cpu`.
+- Compatibilidad de licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones de los modelos complementarios (denoiser de Qwen Image 2.1 Turbo e Ideogram 4.6 dev, y las VAE correspondientes), que se descargan de repositorios distintos.
+- Riesgo de alucinacion: no aplica en el sentido habitual de generacion de texto, pero un encoder podado podria comportarse de forma distinta con prompts fuera de la distribucion de las pruebas; no hay evaluacion al respecto.
+- El nombre de archivo se ha mantenido estable entre ediciones, lo que puede provocar confusiones si se mezclan versiones antiguas y nuevas del encoder.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF
 - Archivo del encoder: https://huggingface.co/strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF/blob/main/Qwen-Image-2.1-Encoder-Only-Q4_K_M.gguf
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF
-- Denoiser Qwen Image 2.1 Turbo (unsloth): https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF
-- VAE BF16 (Comfy-Org): https://huggingface.co/Comfy-Org/Qwen-Image-2.1
+- Modelo base (Qwen3-VL-8B-Instruct-GGUF): https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF
+- Archivo Q4_K_M original de Qwen: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/Qwen3VL-8B-Instruct-Q4_K_M.gguf
+- Denoiser Qwen Image 2.1 Turbo GGUF (unsloth): https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF
+- VAE Qwen Image 2.1 BF16 (Comfy-Org): https://huggingface.co/Comfy-Org/Qwen-Image-2.1
 - Release de sd-cli probada: https://github.com/leejet/stable-diffusion.cpp/releases/tag/master-1254-25168e5
-- Instrucciones de la app: https://github.com/leejet/stable-diffusion.cpp/blob/25168e5e7ed004ebe3de90a877b0b1bd98217a91/docs/models/qwen_image_2.1.md
-- Prompts, hashes y ajustes del benchmark: https://huggingface.co/strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF/blob/main/benchmark.json
-- Licencia: https://huggingface.co/strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF/blob/main/LICENSE
-- Cambios respecto al original: https://huggingface.co/strangelab/Qwen-Image-2.1-Text-Encoder-sd.cpp-GGUF/blob/main/NOTICE

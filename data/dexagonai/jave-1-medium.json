@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "DexagonAI/Jave-1-Medium",
+  "slug": "dexagonai-jave-1-medium",
+  "author": "DexagonAI",
+  "url": "https://huggingface.co/DexagonAI/Jave-1-Medium",
+  "created_at": "2026-12-20T02:12:03.000Z",
+  "updated_at": "2026-12-20T02:12:06.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "moe",
+    "lfm2",
+    "lfm2-moe",
+    "gguf",
+    "on-device",
+    "agent",
+    "code",
+    "text-generation",
+    "en",
+    "base_model:LiquidAI/LFM2.5-8B-A1B",
+    "base_model:finetune:LiquidAI/LFM2.5-8B-A1B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "LiquidAI/LFM2.5-8B-A1B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

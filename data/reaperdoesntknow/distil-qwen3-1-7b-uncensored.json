@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Run DiStil-Qwen3-1.7B-uncensored API (Easy Deployment & Flat-Rate ...",
-      "url": "http://go/v1/Afdcg6lg54g6ayM1PAHWPvetVzuo22jDG5v0AynegeaK3pri07d-lIZr_cI_or_k12TNaUBiRkxgx0pOi4MVKB2XdWQr21iAvBTPydstXM7gCpFNAWZs3qONt3Ys4Lasem59jJ7gR6UwuTRN--mHlwpZSrfu_FXC54_t-FskiiGphN3TpytxB2XHaRUlZYvj2Q6gNL4ELKoAagb00ai_kUrCT2sjPyt_AYccq_MsYRVINU23C5Yry1k_MzCcCw",
-      "snippet": "DiStil-Qwen3-1.7B-uncensored is a 1.7 billion parameter model from Convergent Intelligence LLC, derived from the Qwen3 architecture."
-    }
-  ]
+  "sources": []
 }

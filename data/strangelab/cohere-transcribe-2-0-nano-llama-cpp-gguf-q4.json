@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Cohere-Transcribe-2.0-Nano-llama.cpp-GGUF-Q4",
   "created_at": "2026-12-18T02:20:56.000Z",
-  "updated_at": "2026-12-19T03:26:34.000Z",
+  "updated_at": "2026-12-20T03:59:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -59,7 +59,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1181,
+  "downloads_30d": 1874,
   "trending_score": 0,
   "parameters": 83901440,
   "parameters_human": "83.9M",

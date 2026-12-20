@@ -2,108 +2,109 @@
 
 ## Resumen
 
-`antcano/Qwen2.5-0.5B-Instruct-GGUF` es un repositorio de cuantizaciones GGUF del modelo Qwen2.5-0.5B-Instruct de Alibaba Cloud, publicado por el usuario antcano como trabajo de clase de 2º DAM (Fundamentos de la Inteligencia Artificial Generativa, práctica RA3). El objetivo es disponer de un asistente pequeño que funcione en local sin enviar datos a terceros: en portátiles sin conexión mediante LM Studio y en un servidor propio detrás de un bot de Telegram.
+`antcano/Qwen2.5-0.5B-Instruct-GGUF` es un repositorio de cuantizaciones GGUF del modelo Qwen2.5-0.5B-Instruct de Alibaba Qwen, generadas con llama.cpp a partir de los pesos originales en safetensors. Lo publica el usuario antcano como trabajo de clase (2º DAM, Fundamentos de la IA Generativa, práctica RA3) con el objetivo de disponer de un asistente pequeño que funcione en local, sin enviar datos a terceros, tanto en portátiles sin conexión (LM Studio) como en un servidor propio detrás de un bot de Telegram.
 
-El modelo base es un transformer decoder-only de 494.032.768 parámetros (0,5 B) con soporte para español e inglés, licencia Apache 2.0 y contexto declarado de 8.192 tokens en las pruebas del autor. El repositorio ofrece dos cuantizaciones: Q8_0 (531,1 MB, 8,50 bits por peso efectivos) y Q4_K_M (397,8 MB, 6,35 bits por peso efectivos), generadas con llama.cpp b13132 a partir de los pesos originales en safetensors.
+El modelo subyacente es un transformer causal de 494.032.768 parámetros (0,5 B) con arquitectura Qwen2, licencia Apache 2.0 y soporte declarado de español e inglés. Al estar en formato GGUF, se ejecuta con llama.cpp, LM Studio, Ollama y cualquier runtime compatible con GGUF, incluyendo servidores con API compatible con OpenAI.
 
-Es relevante ahora porque demuestra el flujo completo de conversión y cuantización de un modelo instructivo moderno a GGUF en hardware de consumo (Ryzen 5 5600X, 32 GB de RAM, Radeon RX 6700 XT 12 GB), con cifras de rendimiento medidas y caveats documentados de forma explícita sobre las limitaciones de la cuantización K-quant en este tamaño de modelo.
+Es relevante porque demuestra el flujo completo de conversión y cuantización de un modelo instruct pequeño, con ficheros de 531 MB (Q8_0) y 398 MB (Q4_K_M) que caben en cualquier equipo con CPU o GPU modesta. La model card documenta de forma inusual el proceso exacto (versiones, comandos, validación) y advierte de un artefacto técnico concreto: la cuantización Q4_K_M de este modelo no es una Q4_K_M estándar por culpa de la dimensión oculta de 896, que no es múltiplo de 256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), pesos cuantizados a GGUF |
-| Parametros totales | 494.032.768 (0,5 B); el GGUF mantiene los embeddings atados a la capa de salida (`tie_word_embeddings`) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8.192 tokens (contexto usado en las pruebas del autor); no disponible el máximo nativo declarado en el repositorio |
-| Tipos de cuantizacion | Q8_0 y Q4_K_M |
-| Idiomas soportados | Español (es) e inglés (en) |
+| Arquitectura | Transformer causal Qwen2 (base: Qwen/Qwen2.5-0.5B-Instruct) |
+| Parametros totales | 494.032.768 (494 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; validado con contexto de 8.192 tokens en LM Studio |
+| Tipos de cuantizacion | Q8_0 (8,50 bits/peso efectivos), Q4_K_M (6,35 bits/peso efectivos) |
+| Idiomas soportados | es, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (generado desde safetensors del modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
 
-Ficheros incluidos en el repositorio:
+Ficheros publicados:
 
-| Fichero | Cuantizacion | Tamano | Bits por peso (efectivos) | Recomendado para |
+| Fichero | Cuantizacion | Tamano | Bits por peso | Uso recomendado segun el autor |
 |---|---|---|---|---|
-| `qwen05-Q8_0.gguf` | Q8_0 | 531,1 MB (506,5 MiB) | 8,50 | Equipos con GPU o RAM de sobra |
-| `qwen05-Q4_K_M.gguf` | Q4_K_M | 397,8 MB (379,4 MiB) | 6,35 | Equipos solo con CPU (un 22 % mas rapida que Q8_0 en pruebas del autor) |
+| `qwen05-Q8_0.gguf` | Q8_0 | 531,1 MB (506,5 MiB) | 8,50 | Equipos con GPU o RAM de sobra; prácticamente igual que el original |
+| `qwen05-Q4_K_M.gguf` | Q4_K_M | 397,8 MB (379,4 MiB) | 6,35 | Equipos solo con CPU; un 22 % más rápida que la Q8_0 en pruebas del autor |
 | `LICENSE` | — | — | — | Licencia Apache 2.0 del modelo original |
 
 ## Arquitectura y entrenamiento
 
-El modelo es Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de 494 M parámetros con dimensión oculta de 896 y embeddings atados a la matriz de salida. El repositorio no entrena ni ajusta el modelo: solo convierte los pesos safetensors originales a GGUF F16 con `convert_hf_to_gguf.py` de llama.cpp b13132 (commit `756aea7`) y los cuantiza con `llama-quantize` a Q8_0 y Q4_K_M. No se ha usado matriz de importancia (imatrix) ni ajuste fino alguno.
+La arquitectura es la del modelo base Qwen2.5-0.5B-Instruct: un transformer causal (decoder-only) de la familia Qwen2, con 494 M parámetros y embeddings compartidos con la capa de salida (`tie_word_embeddings`). Esta característica es la responsable de que los GGUF publicados sean aproximadamente un 20 % más pequeños que los GGUF oficiales de Qwen con la misma cuantización (531,1 MB frente a 675,7 MB en Q8_0), porque no duplican la matriz de salida. La dimensión oculta es 896.
 
-La cuantización Q4_K_M presenta una particularidad técnica documentada por el autor: las K-quants requieren que el número de columnas de cada matriz sea múltiplo de 256, y el tamaño oculto de Qwen2.5-0.5B es 896 (= 3,5 × 256). Por ello, llama-quantize avisa de que 144 de los 290 tensores usan un tipo de respaldo (132 en Q5_0 y 12 en Q8_0) y solo 12 matrices (la mitad de las `ffn_down`) quedan realmente en Q4_K. El fichero resultante es válido pero ocupa más que una Q4_K_M convencional (6,35 bits por peso frente a ~4,9). Además, los GGUF de este repositorio son aproximadamente un 20 % más pequeños que los GGUF oficiales de Qwen con la misma cuantización (531,1 MB frente a 675,7 MB en Q8_0) porque no duplican la matriz de salida. No se dispone de datos sobre el dataset de entrenamiento, tokens vistos ni técnicas de alineación (RLHF/DPO) del modelo base en la información proporcionada.
+El proceso de generación de estos ficheros está documentado paso a paso en la model card: descarga del modelo original con `hf download`, conversión a GGUF F16 con `convert_hf_to_gguf.py` de llama.cpp b13132 (commit `756aea7`) y cuantización con `llama-quantize` siempre desde el F16. El entorno Python empleado fue Python 3.14.8, torch 2.11.0+cpu, transformers 4.57.6, gguf 0.19.0 y huggingface_hub 0.36.2. No se usó matriz de importancia (imatrix) ni ajuste fino: los pesos son los del modelo original, solo convertidos y cuantizados.
+
+Detalle técnico relevante de la Q4_K_M: las K-quants requieren que las filas de cada matriz tengan un número de columnas múltiplo de 256, y el tamaño oculto de Qwen2.5-0.5B es 896 (= 3,5 × 256). Por eso `llama-quantize` avisa de que 144 de los 290 tensores usan un tipo de respaldo (132 en Q5_0 y 12 en Q8_0) y solo 12 matrices (la mitad de las `ffn_down`) quedan realmente en Q4_K. El fichero es válido, pero ocupa más que una Q4_K_M convencional (6,35 bits por peso en lugar de ~4,9). No se publica información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) del modelo base en la información disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en español e inglés, con plantilla de chat de Qwen incluida en el propio GGUF.
-- Generación de código básico: en las pruebas del autor, ambas cuantizaciones escriben correctamente una función `es_primo(n)` en Python.
-- Respuestas a preguntas factuales sencillas: acierta el año de llegada de Colón en las pruebas realizadas.
-- Redacción sencilla y respuestas cortas, adecuado para asistentes ligeros en local.
-- Ejecución mediante API compatible con OpenAI a través de `llama-server`, y carga directa en LM Studio.
-- No se ha documentado en el repositorio soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking). No disponible.
+- Generación de texto conversacional en español e inglés, con plantilla de chat de Qwen incluida en el GGUF (no requiere configuración manual).
+- Respuestas cortas, redacción sencilla y código básico; el autor la valida con preguntas generales y de uso empresarial (SQL, HTTP, convenciones de Java y git).
+- Razonamiento y matemáticas muy limitados: falla cálculos como 17 + 23 y 17 + 25 en la batería de validación.
+- Conocimiento factual limitado: responde que el código HTTP de «recurso no encontrado» es 100 en lugar de 404.
+- Servible mediante API compatible con OpenAI (`llama-server`), lo que permite integrarlo en aplicaciones existentes.
+- Uso como backend de bots (probado por el autor detrás de un bot de Telegram) y con clave de API en red.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Asistente local sin conexión en portátil: cargando el GGUF Q4_K_M en LM Studio se obtiene un chatbot que funciona sin enviar datos a terceros, con 397,8 MB de disco y unos 521 MB de memoria en GPU según las mediciones del autor.
-- Bot de Telegram autoalojado: el autor indica que uno de los objetivos es servir el modelo en un servidor propio detrás de un bot de Telegram, exponiendo `llama-server` con API compatible con OpenAI en el puerto 8080 y clave de API.
-- Generación de código básico en pipelines ligeros: el modelo produce funciones Python sencillas como `es_primo(n)`, útil para autocompletado o snippets en entornos con recursos muy limitados, siempre con revisión humana.
-- Redacción de textos cortos en español: respuestas breves, resúmenes sencillos y borradores de mensajes en un entorno ofimático local, aprovechando el soporte de español declarado.
-- Prototipado y docencia: el repositorio sirve como ejemplo reproducible del flujo `hf download` → `convert_hf_to_gguf.py` → `llama-quantize` → LM Studio, documentado paso a paso con versiones exactas de herramientas.
-- Pruebas de despliegue en CPU: la Q4_K_M rinde 52,2 tokens/s frente a 42,7 tokens/s de la Q8_0 en CPU según las pruebas del autor (+22 %), lo que la hace adecuada para servidores sin GPU.
-- Evaluación comparativa de cuantizaciones: útil para medir el impacto de Q4_K_M frente a Q8_0 en seguimiento de instrucciones y velocidad antes de elegir una cuantización para producción.
+- Asistente local sin conexión en portátiles: el modelo cabe en 398-531 MB y se ejecuta en LM Studio con Vulkan o en CPU, permitiendo responder consultas sin enviar datos a terceros, algo que el autor destaca como objetivo principal del proyecto.
+- Bot de Telegram o chat interno de bajo coste: el autor lo ha probado servido en red con `llama-server` y clave de API detrás de un bot de Telegram, un escenario realista para un asistente de respuestas cortas en una pyme.
+- Redacción sencilla y resúmenes breves en español: con Q8_0 y contexto de 8.192 tokens, sirve para generar textos cortos y reformulaciones donde no se exija precisión factual alta.
+- Ayuda básica de programación en entornos de desarrollo: la batería de validación incluye preguntas de SQL, HTTP, convenciones de Java y git; el modelo acierta 7 de 9, suficiente para sugerencias triviales pero no para código crítico.
+- Prototipado y docencia de pipelines de cuantización: el repositorio documenta comandos, versiones y resultados de rendimiento, por lo que es un ejemplo reproducible para aprender el flujo `convert_hf_to_gguf.py` + `llama-quantize`.
+- Evaluación comparativa de cuantizaciones en hardware modesto: los datos de tokens/s en GPU (128-133 tokens/s medios) y CPU (42,7-52,2 tokens/s) permiten decidir entre Q8_0 y Q4_K_M según el equipo.
+- Servidor de inferencia privado con API OpenAI-compatible: `llama-server -m qwen05-Q4_K_M.gguf -c 8192 --host 0.0.0.0 --port 8080 --api-key <clave>` permite exponer el modelo a aplicaciones internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor incluye mediciones propias de velocidad y memoria:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye una validación propia de 9 preguntas (5 generales y 4 de uso empresarial: SQL, HTTP, convenciones de Java y git) con comprobación por palabras clave, una ejecución por versión, en LM Studio 0.4.30 (motor llama.cpp 2.86.1, Vulkan) sobre AMD Ryzen 5 5600X, 32 GB de RAM y AMD Radeon RX 6700 XT 12 GB, con contexto de 8.192 tokens y temperatura 0:
 
-| Metrica | Q8_0 | Q4_K_M |
-|---|---|---|
-| Tamano del fichero | 531,1 MB | 397,8 MB |
-| Memoria con el modelo cargado (GPU) | 647 MB | 521 MB |
-| Velocidad en GPU (respuesta de codigo) | 306 tokens/s | 308 tokens/s |
-| Velocidad en CPU (media de 9 generaciones, GGUF oficiales de Qwen) | 42,7 tokens/s | 52,2 tokens/s (+22 %) |
+| Version | Tamano en disco | Memoria ocupada (GPU) | Tokens/s medios | Aciertos |
+|---|---|---|---|---|
+| F16 (no publicado) | 994 MB | 1,11 GB | 111 (125) | 7/9 |
+| Q8_0 | 531 MB | 647 MB | 128 (144) | 7/9 |
+| Q4_K_M | 398 MB | 521 MB | 133 (149) | 7/9 |
 
-Entorno de medida: LM Studio 0.4.30 (motor llama.cpp 2.86.1), AMD Ryzen 5 5600X (6 núcleos), 32 GB de RAM, AMD Radeon RX 6700 XT 12 GB (Vulkan), Windows, temperatura 0, contexto de 8.192 tokens.
-
-Comprobación cualitativa del autor (3 preguntas): ambas cuantizaciones escriben correctamente `es_primo(n)` en Python y aciertan el año de llegada de Colón, pero fallan la multiplicación 17 × 23 (responden 401 o 451). El autor indica que queda pendiente una batería completa con `validar_modelo.py`.
+En respuestas largas (40-150 tokens) la velocidad fue de 256-295 tokens/s en Q8_0 y Q4_K_M, y de 209-220 tokens/s en F16. En CPU (media de 9 generaciones): Q4_K_M 52,2 tokens/s y 722 MB de RAM, frente a 42,7 tokens/s y 880 MB de la Q8_0. Las tres versiones fallan las mismas dos preguntas (17 + 25, que responden «32», y el código HTTP de «recurso no encontrado», que responden «100»), lo que indica limitaciones del modelo base y no efecto de la cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 647 MB con Q8_0 cargado en GPU y 521 MB con Q4_K_M, según mediciones del autor en LM Studio.
-- GPU recomendadas: el autor ha validado con AMD Radeon RX 6700 XT 12 GB (Vulkan). Por tamaño, cualquier GPU con 1 GB o más de VRAM libre debería ser suficiente; no se han publicado pruebas con A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, con amplio margen; también funciona solo con CPU (Ryzen 5 5600X en las pruebas).
-- Opciones de despliegue: LM Studio (importación con `lms import`), `llama-server` de llama.cpp con API compatible con OpenAI, y cualquier runtime que consuma GGUF (llama.cpp, Ollama, entre otros). No se mencionan vLLM ni TGI en el repositorio.
-- Latencia y throughput: 306-308 tokens/s en GPU (RX 6700 XT) y 42,7-52,2 tokens/s en CPU (Ryzen 5 5600X), según las mediciones del autor; las cifras dependen mucho del hardware.
+- VRAM estimada para inferencia: 647 MB en Q8_0 y 521 MB en Q4_K_M según las mediciones del autor en GPU (RX 6700 XT 12 GB).
+- RAM estimada en CPU: 880 MB en Q8_0 y 722 MB en Q4_K_M.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; el autor lo validó en AMD Radeon RX 6700 XT con backend Vulkan. No hay datos específicos para A100, H100 o RTX 4090, aunque por tamaño cualquier GPU consumer reciente es suficiente.
+- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, RX 6700 XT, etc.) y también en CPU sin GPU dedicada.
+- Opciones de despliegue: LM Studio (importación directa del GGUF), llama.cpp (`llama-server` con API compatible con OpenAI), Ollama y cualquier runtime compatible con GGUF. El repositorio está marcado como `endpoints_compatible`.
+- Latencia y throughput: 128-133 tokens/s medios en GPU (RX 6700 XT) y 42,7-52,2 tokens/s en CPU (Ryzen 5 5600X), según las mediciones del autor; en respuestas largas, 256-295 tokens/s en GPU.
+- Contexto validado: 8.192 tokens en LM Studio; el contexto máximo del modelo base no está indicado en la información disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| antcano/Qwen2.5-0.5B-Instruct-GGUF (Q8_0) | 494 M | 8.192 tokens (pruebas) | 306 tokens/s GPU, 42,7 tokens/s CPU | Apache 2.0 | Hugging Face, GGUF |
-| GGUF oficial de Qwen2.5-0.5B-Instruct (Q8_0) | 630 M (duplica matriz de salida) | No disponible en esta informacion | 42,7 tokens/s CPU (medido por el autor con el oficial) | Apache 2.0 | Hugging Face, GGUF |
-| Qwen/Qwen2.5-0.5B-Instruct (safetensors) | 494 M | No disponible en esta informacion | No disponible | Apache 2.0 | Hugging Face, safetensors |
+| antcano/Qwen2.5-0.5B-Instruct-GGUF (este) | 494 M | no disponible (validado a 8.192) | 7/9 en batería propia del autor; 128-133 tokens/s en GPU | Apache 2.0 | Hugging Face, GGUF |
+| Qwen/Qwen2.5-0.5B-Instruct (original) | 494 M | no disponible en la información proporcionada | no disponible en la información proporcionada | Apache 2.0 | Hugging Face, safetensors |
+| GGUF oficiales de Qwen2.5-0.5B-Instruct | 494 M | no disponible en la información proporcionada | no disponible en la información proporcionada | Apache 2.0 | Hugging Face, GGUF (675,7 MB en Q8_0 según el autor) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría (por ejemplo, Llama 3.2 1B o Gemma 2 2B) en la información proporcionada.
+La diferencia principal frente a los GGUF oficiales es el tamaño: los ficheros de este repositorio son aproximadamente un 20 % más pequeños en la misma cuantización porque no duplican la matriz de salida (embeddings compartidos). No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeño (0,5 B parámetros): comete errores de cálculo (falla 17 × 23 en las pruebas del autor) y puede inventarse datos o explicaciones (el autor documenta una justificación con un inexistente «algoritmo de Euclides»). No debe usarse en tareas con consecuencias sin revisión humana.
+- Modelo muy pequeño (0,5 B parámetros): sirve para respuestas cortas, redacción sencilla y código básico, pero comete errores de cálculo (falla 17 × 23 y 17 + 25), de conocimiento (dice que el código HTTP de «no encontrado» es 100) y puede inventarse datos o explicaciones (en las pruebas del autor justificó la función `es_primo` con un inexistente «algoritmo de Euclides»). No debe usarse en escenarios donde un error tenga consecuencias sin revisión humana.
+- Riesgo de alucinación: documentado explícitamente por el autor; el modelo inventa justificaciones y datos.
 - Q4_K_M y seguimiento de instrucciones: en las pruebas del autor, la Q4_K_M ignoró instrucciones de formato que la Q8_0 sí siguió (por ejemplo, «responde en una frase»). Si el formato importa, se recomienda Q8_0.
+- La Q4_K_M no es una Q4_K_M estándar: por la dimensión oculta de 896 (no múltiplo de 256), 144 de 290 tensores usan tipos de respaldo (132 en Q5_0 y 12 en Q8_0) y solo 12 matrices quedan en Q4_K. Ocupa 6,35 bits por peso en lugar de ~4,9.
 - Temperatura 0 no garantiza respuestas idénticas: la misma pregunta dio 451 o 401 según el procesamiento (primera generación, regeneración, CPU o GPU).
-- Cuantización Q4_K_M subóptima por tamaño de matriz: 144 de 290 tensores usan tipos de respaldo (Q5_0 y Q8_0) porque la dimensión oculta 896 no es múltiplo de 256; el fichero ocupa más que una Q4_K_M convencional.
-- Validación limitada: solo probado en Windows con LM Studio y llama.cpp; las cifras de velocidad dependen del hardware.
-- Contexto: el autor usa 8.192 tokens, pero no se documenta el máximo nativo del modelo base en el repositorio.
-- Metadatos: el nombre interno del GGUF (`general.name`) es «Qwen05 Hf», por lo que LM Studio lo muestra como «Qwen05».
-- Licencia: Apache 2.0, permite uso comercial; los ficheros son una versión modificada (convertida y cuantizada) de Qwen/Qwen2.5-0.5B-Instruct, sin cambios en el entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es un trabajo de clase, no un modelo con soporte mantenido.
+- Validación limitada: batería de solo 9 preguntas con comprobación por palabras clave, una ejecución por versión y un único equipo con Windows.
+- Idiomas: solo español e inglés declarados; no se documenta rendimiento en otros idiomas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y las cuantizaciones heredan las limitaciones del modelo original de 0,5 B.
+- No se ha usado imatrix ni ajuste fino: los pesos son los del modelo original, sin mejora adicional por calibración.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/antcano/Qwen2.5-0.5B-Instruct-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Licencia del modelo original: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE
-- llama.cpp (repositorio): https://github.com/ggml-org/llama.cpp
-- LM Studio: https://lmstudio.ai
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE
+- llama.cpp (repositorio del conversor y cuantizador): no disponible en la información proporcionada
+- Paper, blog o demo adicionales: no disponible en la información proporcionada

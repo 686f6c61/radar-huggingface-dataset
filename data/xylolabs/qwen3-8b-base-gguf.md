@@ -2,94 +2,95 @@
 
 ## Resumen
 
-Xylolabs/Qwen3-8B-Base-GGUF es una cuantizacion en formato GGUF del modelo base Qwen3-8B-Base, desarrollado originalmente por el equipo Qwen de Alibaba. Xylolabs se encarga de la conversion de los pesos originales en BF16 a GGUF y de su cuantizacion, con el objetivo de facilitar la ejecucion del modelo en hardware de consumo mediante llama.cpp y otras herramientas compatibles con este formato.
+Xylolabs/Qwen3-8B-Base-GGUF es una cuantizacion en formato GGUF del modelo base Qwen3-8B-Base de Alibaba Qwen, preparada por Xylolabs para su ejecucion con llama.cpp. El modelo original es un transformer denso de 8.190.735.360 parametros (aproximadamente 8,2 mil millones) entrenado como modelo base, es decir, sin ajuste por instrucciones ni RLHF posterior, orientado a continuacion de texto y como punto de partida para fine-tuning. La cuantizacion principal publicada, Q4_K_M, ocupa 5.028 GB y se ha reconstruido con OBS/GPTQ por bloques, segun el changelog del autor.
 
-El modelo cuenta con 8.190.735.360 parametros (aproximadamente 8,19 mil millones) y esta disenado para generacion de texto y continuacion de prompts, ya que se trata de un modelo base sin ajuste por instrucciones. La cuantizacion Q4_K_M reduce el peso del archivo a 5,028 GB, lo que permite ejecutarlo en GPUs de 24 GB o superiores y en Macs con Apple Silicon con ventanas de contexto de hasta 32K tokens.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de 8B en GPUs consumer de 8 GB o superiores y en Apple Silicon, manteniendo una fidelidad frente a los pesos BF16 de referencia de 0,022178 de divergencia KL en WikiText-2 y 91,779 % de top-1. El repositorio incluye ademas un benchmark de fidelidad de cuantizacion (BENCHMARKS.md) y graficas de KL y top-1 frente al tamano del fichero, lo que facilita la eleccion de cuantizacion. El modelo se distribuye bajo licencia Apache 2.0, igual que el modelo base.
 
-Su relevancia actual radica en que ofrece una alternativa cuantizada y ligera de un modelo base de la familia Qwen3, con licencia Apache 2.0, lo que facilita su uso en entornos de desarrollo, investigacion y despliegue local sin necesidad de infraestructura de gran escala.
+Al tratarse de un modelo base y no de un modelo instruct, no incorpora modo de razonamiento ni plantillas de chat: su uso natural es la continuacion de prefijos de texto, tal como indica la propia model card con el ejemplo de `llama-completion` y un fichero `prompt.txt`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base de la familia Qwen3; detalles de capas y atencion no disponibles en la informacion proporcionada) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32K tokens segun la model card (con Q4_K_M) |
-| Tipos de cuantizacion | GGUF cuantizado; se menciona Q4_K_M como cuantizacion principal documentada; el resto de variantes no estan detalladas en la informacion disponible |
-| Idiomas soportados | Ingles (en) y coreano (ko) segun los metadatos; el modelo base original podria soportar mas idiomas, pero no se especifica |
+| Arquitectura | Transformer denso (Qwen3), pesos convertidos a GGUF |
+| Parametros totales | 8.190.735.360 (aproximadamente 8,2B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 32K segun la model card (con Q4_K_M en 8 GB o mas) |
+| Tipos de cuantizacion | GGUF; cuantizacion destacada Q4_K_M (5.028 GB); el resto de variantes se remite a BENCHMARKS.md |
+| Idiomas soportados | Ingles y coreano (segun metadatos del Hub) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio; el modelo base original esta en BF16) |
+| Formato de pesos | GGUF (llama.cpp); pesos de referencia en BF16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo Qwen3-8B-Base, un transformer de 8,19 mil millones de parametros desarrollado por el equipo Qwen. No se dispone en la informacion proporcionada de detalles especificos sobre el numero de capas, dimensiones de atencion, mecanismos de atencion (como atencion lineal o decodificacion especulativa) ni sobre la composicion del dataset de entrenamiento o el uso de tecnicas como RLHF o DPO.
+El modelo subyacente es Qwen3-8B-Base, un transformer denso de la familia Qwen3 de Alibaba Qwen, documentado en el Qwen3 Technical Report (arXiv:2505.09388). Al ser un modelo base, se ha entrenado para modelado de lenguaje autoregresivo y continuacion de texto, sin fase de ajuste por instrucciones ni preferencias (no hay RLHF ni DPO en esta variante). La model card de esta publicacion no detalla el numero de tokens de entrenamiento ni la composicion del dataset del modelo original; esos datos corresponden al informe tecnico de Qwen3, no a esta ficha.
 
-Lo que si se documenta es el proceso de cuantizacion realizado por Xylolabs: los pesos de referencia en BF16 se convirtieron a GGUF y se cuantizaron, empleando tecnicas de imatrix (segundo tag `imatrix`) para preservar la precision. La model card reporta metricas de fidelidad de la cuantizacion Q4_K_M frente a los pesos BF16: divergencia KL de 0,022178 en WikiText-2 con un top-1 del 91,779%, y divergencia KL de 0,011114 en un conjunto held-out con un top-1 del 94,539%. Estos datos indican una degradacion moderada respecto al modelo original en BF16.
+La aportacion de Xylolabs es la conversion a GGUF y la cuantizacion. La version Q4_K_M de 5,028 GB fue reconstruida el 6 de diciembre de 2026 con OBS/GPTQ por bloques, una tecnica de cuantizacion con optimizacion por bloques que busca reducir la perdida de calidad respecto a la cuantizacion naive. El repositorio incluye ademas el tag `imatrix`, lo que indica el uso de matrices de importancia para calibrar la cuantizacion. La ejecucion se documenta con llama.cpp, en una revision concreta enlazada en la model card.
 
 ## Capacidades
 
-- Generacion de texto y continuacion de prompts (modelo base, sin ajuste por instrucciones).
-- Razonamiento y conocimiento general heredados del modelo base Qwen3-8B-Base.
-- Capacidad multilingue limitada a los idiomas declarados (ingles y coreano) segun los metadatos.
-- No se documenta soporte de tool calling ni function calling en la informacion proporcionada.
-- No se documenta soporte de agentes ni razonamiento multi-paso en la informacion proporcionada.
-- No se documenta modo de pensamiento (thinking) ni capacidades de vision o audio en la informacion proporcionada.
-- Al ser un modelo base, no esta optimizado para seguir instrucciones conversacionales; su uso principal es la continuacion de texto.
+- Generacion de texto y continuacion de prefijos: el uso previsto es completar texto a partir de un prompt, mediante `llama-completion` con `-no-cnv`.
+- Modelado de lenguaje base: adecuado como punto de partida para fine-tuning supervisado o para tareas de scoring de probabilidad.
+- Multilingue limitado: los metadatos declaran ingles y coreano; no se declara soporte de castellano en esta publicacion.
+- No dispone de modo de razonamiento ni de plantilla de chat: al ser un modelo base, no hay etiquetas think ni comportamiento conversacional entrenado.
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Compatibilidad con endpoints: el repositorio incluye el tag `endpoints_compatible`.
 
 ## Casos de uso
 
-- Continuacion de texto y generacion de documentos: el modelo puede completar prompts largos gracias a su ventana de hasta 32K tokens, util para redaccion asistida y generacion de contenido a partir de prefijos.
-- Fine-tuning y adaptacion: al ser un modelo base con licencia Apache 2.0, es adecuado como punto de partida para ajuste fino supervisado en tareas especificas (clasificacion, generacion de codigo, resumen) sin restricciones comerciales.
-- Investigacion en cuantizacion y eficiencia: el repositorio incluye metricas de divergencia KL y top-1 frente a BF16, lo que lo convierte en un caso de estudio para evaluar tecnicas de cuantizacion GGUF.
-- Despliegue local en estaciones de trabajo: con 5,028 GB en Q4_K_M, puede ejecutarse en GPUs de 24 GB o Macs con Apple Silicon para prototipado y pruebas de inferencia sin conexion.
-- Generacion de texto en pipelines de llama.cpp: integrable mediante `llama-completion` o librerias compatibles con GGUF para tareas de completado batch en entornos de desarrollo.
-- Evaluacion comparativa de modelos base: util como referencia para comparar el rendimiento de modelos de ~8B en tareas de continuacion y perplejidad (KL en WikiText-2).
-- Aplicaciones multilingues en ingles y coreano: generacion de texto y continuacion en estos dos idiomas declarados, por ejemplo para prototipos de asistencia en coreano.
+- Continuacion de texto en local: ejecutar `llama-completion` con un prefijo en `prompt.txt` para generar completaciones en una estacion de trabajo con GPU de 8 GB o un Mac con Apple Silicon, sin depender de servicios externos.
+- Fine-tuning como modelo base: usar los pesos GGUF o, mejor, los pesos originales Qwen3-8B-Base para ajustar con datos propios de dominio (por ejemplo, documentacion tecnica en ingles) antes de cuantizar.
+- Evaluacion de cuantizaciones: el repositorio publica divergencia KL y top-1 frente a BF16, por lo que sirve como caso de estudio para medir el impacto de Q4_K_M con OBS/GPTQ en un modelo de 8B.
+- Prototipado de pipelines de generacion con llama.cpp: integrar el GGUF en una aplicacion C++ o Python con llama-cpp-python para generacion de texto por lotes en entornos con VRAM limitada (5,0 GB de pesos).
+- Investigacion academica en modelado de lenguaje: al ser un modelo base con licencia Apache 2.0, es util para experimentos de perplejidad, probing o analisis de representaciones sin restricciones de uso comercial.
+- Despliegue en Apple Silicon: la model card indica que cabe en Macs con Apple Silicon hasta 32K de contexto con Q4_K_M, lo que permite experimentar con ventanas largas en portatiles.
+- Base para destilacion o generacion sintetica: generar corpus de texto en ingles o coreano con el modelo base y filtrar posteriormente con un modelo instruct.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad de la cuantizacion frente a los pesos BF16 de referencia:
+La model card solo publica metricas de fidelidad de cuantizacion frente a los pesos BF16 de referencia, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
 
 | Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| Xylolabs Q4_K_M | 5,028 GB | 0,022178 | 91,779% | 0,011114 | 94,539% |
+| Xylolabs Q4_K_M | 5,028 GB | 0,022178 | 91,779 % | 0,011114 | 94,539 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card remite a un archivo `BENCHMARKS.md` con comparativas frente a otras cuantizaciones, pero su contenido no esta incluido en la informacion proporcionada.
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,0 GB para la cuantizacion Q4_K_M (tamano del archivo); el consumo real dependera del contexto y de la implementacion.
-- GPU recomendadas: GPUs de 24 GB o superiores (la model card indica que cabe en GPUs de 24 GB+); tambien compatible con Macs con Apple Silicon.
-- Cabe en GPU de consumo: si, en GPUs con al menos 24 GB de VRAM (por ejemplo, RTX 3090, RTX 4090) segun la model card; no se especifica soporte para GPUs de 8-16 GB en la informacion disponible.
-- Opciones de despliegue: llama.cpp (build especifico enlazado en la model card, commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior); otras herramientas compatibles con GGUF no estan documentadas en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 5,0 GB para los pesos Q4_K_M, mas overhead de contexto KV; la model card indica que cabe en GPUs de 8 GB o superiores y en Apple Silicon hasta 32K de contexto con Q4_K_M.
+- GPUs recomendadas: cualquier GPU con 8 GB o mas de VRAM; no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- GPU consumer: si, cabe en GPUs consumer de 8 GB o superiores con Q4_K_M.
+- Opciones de despliegue: llama.cpp (revision concreta enlazada en la model card, `llama-completion`); el repositorio incluye tags `gguf`, `llama-cpp` y `endpoints_compatible`. No se documentan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-8B-Base-GGUF | 8,19B | Hasta 32K (Q4_K_M) | Apache 2.0 | GGUF | Cuantizacion Q4_K_M de 5,028 GB; metricas KL/top-1 frente a BF16 |
-| Qwen/Qwen3-8B-Base | 8,19B | No disponible en la informacion proporcionada | Apache 2.0 | BF16 (safetensors) | Modelo base original de referencia |
-| Otras cuantizaciones GGUF de Qwen3-8B-Base | 8,19B | No disponible | Apache 2.0 | GGUF | La model card menciona "rivals" en BENCHMARKS.md, pero no se detallan en la informacion disponible |
+| Xylolabs/Qwen3-8B-Base-GGUF | 8,19B | Hasta 32K | GGUF, Q4_K_M de 5,028 GB | Apache 2.0 | Cuantizacion con OBS/GPTQ por bloques e imatrix |
+| Qwen/Qwen3-8B-Base | 8,19B | No disponible en esta ficha | Pesos originales (BF16 como referencia) | Apache 2.0 | Modelo base de origen |
+| Otras cuantizaciones GGUF de Qwen3-8B-Base | 8,19B | Depende de la build | GGUF | Apache 2.0 | El autor remite a BENCHMARKS.md para comparar con "rivals" |
 
-No se dispone en la informacion proporcionada de comparativas con modelos de otros autores (por ejemplo, Llama o Mistral de tamano similar); por tanto, no se incluyen datos de rendimiento comparativo adicionales.
+No se dispone de datos de terceros comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo base sin ajuste por instrucciones, no sigue instrucciones de forma fiable; requiere prompts de continuacion o fine-tuning para tareas conversacionales.
-- La cuantizacion Q4_K_M introduce una degradacion medible respecto a BF16 (KL de 0,022178 en WikiText-2 y top-1 del 91,779%), lo que puede afectar a tareas sensibles a la precision.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas en la informacion disponible.
-- Idiomas declarados limitados a ingles y coreano en los metadatos; el rendimiento en otros idiomas no esta documentado.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar el archivo LICENSE incluido y citar el release original de Qwen3-8B-Base segun indica la model card.
-- La model card recomienda un build concreto de llama.cpp (commit `cd959bae99ff4bed22bef2604f45241c09bbb8c8` o posterior); versiones anteriores podrian no ser compatibles.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion proporcionada.
-- El repositorio tiene 0 likes y 1759 descargas en el momento de la consulta; se trata de una cuantizacion de terceros, no oficial del equipo Qwen.
+- Es un modelo base: no sigue instrucciones ni mantiene conversaciones de forma fiable; para uso conversacional requiere fine-tuning o usar la variante instruct de Qwen3.
+- Idiomas declarados limitados a ingles y coreano; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
+- Riesgo de alucinacion inherente a un modelo de lenguaje base sin alineamiento; no hay filtros de seguridad entrenados en esta variante.
+- Sesgos: no se documentan analisis de sesgo en la informacion disponible; al heredar los datos de entrenamiento de Qwen3-8B-Base, pueden persistir sesgos del corpus original.
+- La cuantizacion Q4_K_M introduce una perdida medible (KL de 0,022178 en WikiText-2 y top-1 de 91,779 %); para tareas sensibles a la precision conviene usar pesos BF16 o cuantizaciones mayores.
+- La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset del modelo original.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y el LICENSE incluido en el repositorio.
+- El repositorio tiene 0 likes y 1.847 descargas en el momento de la consulta; es una publicacion de terceros, no oficial de Qwen.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-8B-Base-GGUF
-- Modelo base original: https://huggingface.co/Qwen/Qwen3-8B-Base
-- Build de llama.cpp referenciado: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Qwen3 Technical Report (arXiv): https://arxiv.org/abs/2505.09388
-- Repositorio Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B-Base
+- Informe tecnico Qwen3: https://arxiv.org/abs/2505.09388
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-8b-base-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Revision concreta de llama.cpp: https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
+- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

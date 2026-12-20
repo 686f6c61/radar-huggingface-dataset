@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "abdulla34h/smoke-yolov8m-7ch-t3",
+  "slug": "abdulla34h-smoke-yolov8m-7ch-t3",
+  "author": "abdulla34h",
+  "url": "https://huggingface.co/abdulla34h/smoke-yolov8m-7ch-t3",
+  "created_at": "2026-12-20T14:13:41.000Z",
+  "updated_at": "2026-12-20T14:20:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 148311643,
+  "storage_human": "148 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

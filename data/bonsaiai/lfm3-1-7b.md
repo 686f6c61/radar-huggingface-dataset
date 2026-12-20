@@ -2,90 +2,92 @@
 
 ## Resumen
 
-LFM3-1.7B es un modelo de lenguaje de 1.728 millones de parametros desarrollado originalmente por Liquid AI, distribuido aqui por el usuario bonsaiai como una conversion especifica para aceleradores neuronales (NPU). No se trata de un modelo nuevo ni de un fine-tuning: es una cuantizacion y empaquetado de los pesos de LiquidAI/LFM3-1.7B en formatos propietarios de bonsaiai para ejecutarse en NPUs de AMD (XDNA1 y XDNA2), Apple Neural Engine (Core AI), Qualcomm Hexagon (QNN v73 y v81) y a traves de ggml en Hexagon.
+LFM3-1.7B es un modelo de lenguaje de 1.728.801.600 parámetros desarrollado por Liquid AI, distribuido aquí en forma de conversiones cuantizadas para unidades de procesamiento neuronal (NPU) por el usuario bonsaiai. El repositorio no contiene los pesos originales en formato estándar (safetensors de transformers), sino exportaciones específicas para NPUs de AMD (XDNA1 y XDNA2 / Ryzen AI), Apple Neural Engine (Core AI) y Qualcomm Hexagon (QNN y ggml), además de las tablas de embeddings y el tokenizador compartidos.
 
-Su relevancia radica en que permite ejecutar un modelo de 1.7B en hardware de consumo con NPU integrada (Ryzen AI, Mac con Apple Silicon, Snapdragon X) sin necesidad de convertir el checkpoint manualmente, con huellas de memoria de 1.7 a 3.3 GB y descargas de 1.49 a 3.13 GB segun plataforma. El modelo es solo de texto y esta pensado para tareas de agente ligero, como asistencia en editores de codigo.
+Su relevancia radica en que permite ejecutar un modelo de 1,7B parámetros en hardware de consumo con NPU integrada (portátiles Ryzen AI, Mac con Neural Engine, dispositivos Windows on Arm con Snapdragon X), sin necesidad de GPU dedicada y con un consumo de memoria de entre 1,7 GB y 3,3 GB según la plataforma. Está pensado para tareas de agente conversacional ligero, como el asistente OpenCode, con descargas de entre 1,49 GB y 3,13 GB.
 
-La licencia es lfm-open-1.0, heredada del modelo base, con restriccion de uso comercial para organizaciones con ingresos anuales superiores a 10 millones de dolares.
+La licencia es `lfm-open-1.0`, heredada del modelo base LiquidAI/LFM3-1.7B, con restricción de uso comercial solo por debajo de 10 millones de dólares de ingresos anuales del grupo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM3-1.7B; la model card no detalla la arquitectura interna) |
+| Arquitectura | No disponible en la información proporcionada (modelo base LiquidAI/LFM3-1.7B, transformer; detalles no especificados) |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits (tablas), 8 bits con MLP up/gate en 4 bits (GGUF en Hexagon), q4 en exportaciones AMD IRON, q8/q128 en Core AI |
-| Idiomas soportados | no disponible |
-| Licencia | lfm-open-1.0 (uso comercial solo por debajo de 10 millones USD de ingresos anuales del grupo) |
-| Formato de pesos | tablas safetensors, exportaciones IRON (AMD), Core AI (Apple), paquetes QNN (Qualcomm), GGUF (ggml-hexagon) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 262.144 tokens en algunas exportaciones (sufijo `c262144` en nombres de carpeta); otras variantes con `c64512` y `c2048` |
+| Tipos de cuantizacion | 6 bits en tablas (embeddings); Q4 en exportaciones AMD IRON; 8 bits en GGUF para Hexagon con MLP up/gate en 4 bits; Q8 en exportaciones Core AI; LUT6/LUT8 en programas Core AI |
+| Idiomas soportados | No disponibles |
+| Licencia | lfm-open-1.0 (uso comercial solo por debajo de 10 M USD de ingresos anuales del grupo) |
+| Formato de pesos | Formatos propietarios de bonsaiai: IRON (AMD), Core AI (Apple), QNN (Qualcomm), ggml-hexagon (GGUF), tablas safetensors compartidas (`any/tables.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La model card de este repositorio no describe la arquitectura del modelo base ni su proceso de entrenamiento; remite a la ficha de LiquidAI/LFM3-1.7B para esos detalles. Lo que si documenta es el proceso de conversion: los pesos se transforman en tablas de 6 bits y se empaquetan en exportaciones especificas por acelerador. Para AMD se generan ficheros IRON (uno para XDNA1 con 4 columnas y otro para XDNA2); para Apple se generan exportaciones Core AI, algunas compiladas por adelantado por chip (`coreai-h13g`, `h14g`, `h15g`, `h16g`, `h17g` y variantes c/s/d); para Qualcomm se generan contextos precompilados para los drivers de los HTP v73 y v81, ademas de un GGUF para el backend Hexagon de ggml.
+La información disponible no detalla la arquitectura interna ni el proceso de entrenamiento del modelo base LiquidAI/LFM3-1.7B. Se trata de un modelo de generación de texto de 1,7B parámetros, de tipo conversacional, según los metadatos del Hub (`pipeline_tag: text-generation`, tag `conversational`). No se especifican número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
-El repositorio incluye un directorio `any/` con las tablas de embeddings y el tokenizador compartidos por todas las plataformas, de modo que la maquina no descarga el checkpoint completo. La carpeta `original/OWNER/NAME` contiene los ficheros pequenos (configuraciones, tokenizadores) de los repositorios originales, no los pesos. El `config.json` de la raiz es una lista de contenidos propia de bonsaiai, no una configuracion de transformers.
+Lo destacable de este repositorio es la capa de conversión: bonsaiai genera exportaciones precompiladas para cada NPU, incluyendo contextos compilados por el driver de Qualcomm (QNN v73 y v81), programas Core AI precompilados por chip de Apple (h13g M1, h14g M2, h15g M3, h16g M4, h17g M5 y variantes c/s/d) y exportaciones IRON para AMD XDNA1 y XDNA2. Esto elimina la necesidad de compilar o convertir el modelo en la máquina del usuario. Las exportaciones incluyen variantes con distintas ventanas de contexto (2.048, 64.512 y 262.144 tokens) y distintos niveles de cuantización (Q4, Q8, LUT6/LUT8).
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional (pipeline `text-generation`, tag `conversational`).
-- Ejecucion en NPU sin conversion previa mediante la herramienta `bonsaiai-chat -m LFM3-1.7B`.
-- Descarga selectiva por plataforma: bonsaiai detecta la NPU de la maquina y descarga solo la carpeta correspondiente.
-- Soporte de multiples backends de aceleracion: AMD XDNA1/XDNA2 (IRON), Apple Neural Engine (Core AI), Qualcomm Hexagon (QNN v73/v81) y Hexagon via ggml (GGUF).
-- Pensado para ejecutarse detras de agentes como OpenCode, segun la model card.
-- Capacidades multilingues: no disponible.
-- Tool calling, vision, audio, modo de razonamiento: no disponible en la informacion proporcionada.
+- Generación de texto conversacional (etiqueta `conversational`).
+- Ejecución como backend de agentes, mencionado explícitamente el caso de OpenCode.
+- Soporte de contexto largo: hasta 262.144 tokens en las variantes `c262144`.
+- Ejecución en NPU sin GPU dedicada en AMD Ryzen AI, Apple Neural Engine y Qualcomm Hexagon.
+- Funcionamiento offline tras la descarga (las exportaciones QNN y Core AI incluyen tablas, configuración y tokenizador).
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia de codigo en local sobre portatiles con NPU: el modelo puede ejecutarse detras de un agente como OpenCode en un Ryzen AI o un Snapdragon X, aprovechando la NPU para no consumir GPU ni CPU y manteniendo el contexto en local.
-- Chat conversacional en equipos Apple Silicon: mediante la exportacion Core AI se puede integrar en aplicaciones macOS 27+ que usen el Neural Engine, con una huella en memoria de 1.7 GB.
-- Despliegue en Windows on Arm: los paquetes QNN v73 y v81 permiten ejecutar el modelo en Snapdragon X y X2 sin compilar nada en la maquina, ya que los contextos vienen precompilados por el driver del HTP.
-- Prototipado de agentes ligeros en Linux con Ryzen AI: la exportacion `amd-xdna2` es la misma en Linux y Windows, lo que simplifica el desarrollo cruzado.
-- Evaluacion de modelos en hardware de bajo consumo: con 8 GB de RAM minima y descargas de 1.49 a 3.13 GB, es adecuado para probar inferencia de un LLM en dispositivos sin GPU dedicada.
-- Integracion en pipelines de generacion de texto con requisitos de privacidad: al ejecutarse completamente en la NPU local, evita enviar datos a servicios en la nube.
+- Asistente de código en portátil con NPU: usar `bonsaiai-chat -m LFM3-1.7B` en un portátil Ryzen AI o Mac para autocompletado y chat de código con contexto de hasta 262.144 tokens, sin GPU dedicada y con 3,2 GB de memoria en uso.
+- Agente conversacional local en Windows on Arm: desplegar la exportación `qnn-v73` en un Snapdragon X para un asistente multi-turno que no requiere conexión a la nube, con 1,49 GB de descarga y 3,3 GB en ejecución.
+- Automatización de tareas de texto en Mac con Neural Engine: usar las exportaciones `coreai` o `coreai-<chip>` precompiladas para M1–M5 en macOS 27 o superior, con 1,7 GB de memoria y 3,13 GB de descarga, para resumen y clasificación de documentos.
+- Integración en pipelines de CI/CD para revisión de texto: ejecutar el modelo en runners con NPU Qualcomm para tareas de análisis estático de documentación o generación de changelogs, aprovechando que la exportación QNN incluye todo lo necesario y no compila nada.
+- Chat de soporte técnico con contexto largo: aprovechar las variantes `c262144` para conversaciones con historiales extensos o documentos largos adjuntos, manteniendo el modelo en el dispositivo.
+- Prototipado de agentes en Linux con AMD XDNA2: usar las exportaciones IRON de `amd-xdna2` (verificado en Linux) para desarrollar y probar agentes locales antes de portarlos a Windows o macOS.
+- Evaluación de modelos en hardware heterogéneo: comparar el mismo modelo base en NPU AMD, Apple y Qualcomm usando las exportaciones del repositorio, útil para estudios de rendimiento y portabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria minima de maquina: 8 GB en todas las plataformas soportadas.
-- Memoria en ejecucion: 2.2 GB en AMD XDNA1/XDNA2, 1.7 GB en Apple Neural Engine, 3.3 GB en Qualcomm Hexagon (QNN y ggml).
-- Descarga por plataforma: 2.28 GB en AMD, 3.13 GB en Apple, 1.49 GB en Qualcomm.
+- Memoria en ejecución: 3,2 GB en AMD Ryzen AI (XDNA1/XDNA2), 1,7 GB en Apple Neural Engine, 3,3 GB en Qualcomm Hexagon (QNN y ggml).
+- Máquina mínima: 8 GB de memoria RAM en todas las plataformas.
+- Descarga: 2,28 GB en AMD, 3,13 GB en Apple, 1,49 GB en Qualcomm.
+- GPUs dedicadas: no aplica; el repositorio está orientado exclusivamente a NPUs. No es compatible con transformers, llama.cpp ni ONNX según la model card.
 - Plataformas soportadas:
-  - AMD Ryzen AI NPU XDNA2 (Strix Point y posteriores): Linux verificado; Windows via XRT no verificado.
-  - AMD Ryzen AI NPU XDNA1 (Phoenix, Hawk Point): Linux y Windows no verificados (compilado en una maquina XDNA2).
-  - Apple Neural Engine con Core AI: macOS 27 o posterior; chips h13g (M1), h14g (M2), h15g (M3), h16g (M4), h17g (M5) y variantes c/s/d.
-  - Qualcomm Hexagon NPU QNN v73 (Snapdragon X) y v81 (Snapdragon X2): Windows on Arm.
-  - Qualcomm Hexagon via ggml (cualquier HTP, fichero GGUF): Windows on Arm.
-- No se indica compatibilidad con GPU convencionales (NVIDIA, AMD Radeon) ni con CPU generica; el modelo esta empaquetado exclusivamente para NPUs.
-- Opciones de despliegue: exclusivamente la herramienta bonsaiai (`bonsaiai-chat -m LFM3-1.7B`). La model card indica explicitamente que no es un modelo de transformers, llama.cpp ni ONNX.
+  - AMD Ryzen AI NPU XDNA2 (Strix Point y posteriores): Linux verificado; Windows vía XRT no verificado.
+  - AMD Ryzen AI NPU XDNA1 (Phoenix, Hawk Point): Linux y Windows no verificados (compilado en máquina XDNA2).
+  - Apple Neural Engine (todo Mac con Core AI): macOS 27 o superior.
+  - Qualcomm Hexagon NPU qnn-v73 (Snapdragon X) y qnn-v81 (Snapdragon X2): Windows on Arm.
+  - Qualcomm Hexagon NPU vía ggml (todos los HTP): Windows on Arm, formato GGUF.
+- Despliegue: exclusivamente mediante la herramienta `bonsaiai` (`bonsaiai-chat -m LFM3-1.7B`); descarga selectiva con `hf download bonsaiai/LFM3-1.7B --include "amd-xdna2/*"`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| bonsaiai/LFM3-1.7B | 1.728 M | no disponible | lfm-open-1.0 | NPUs (AMD, Apple, Qualcomm) via bonsaiai |
-| LiquidAI/LFM3-1.7B (base) | 1.728 M | no disponible | lfm-open-1.0 | Hugging Face, formato original |
-| Alternativas de ~1.7B | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento del modelo en la información proporcionada, por lo que la comparativa se limita a características estructurales frente a alternativas de tamaño similar.
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada que permitan una comparativa cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad en NPU |
+|---|---|---|---|---|
+| LFM3-1.7B (bonsaiai) | 1,728.801.600 | Hasta 262.144 tokens (variantes) | lfm-open-1.0 (comercial < 10 M USD) | AMD XDNA1/2, Apple Neural Engine, Qualcomm Hexagon |
+| LiquidAI/LFM3-1.7B (original) | 1,728.801.600 | No disponible en esta ficha | lfm-open-1.0 | Pesos estándar para transformers; no NPU |
+| Alternativas de 1-2B (p. ej. Llama, Qwen, Gemma) | ~1-2B | Variable | Variable | No se dispone de exportaciones NPU equivalentes en la información proporcionada |
+
+No se han publicado resultados de benchmarks que permitan comparar el rendimiento real frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona con la herramienta bonsaiai; no es compatible con transformers, llama.cpp ni ONNX, lo que limita su portabilidad.
-- La exportacion para AMD XDNA1 no se ha ejecutado en hardware real (compilada en una maquina XDNA2).
-- El soporte en Windows para AMD XDNA2 via XRT no esta verificado.
-- La licencia lfm-open-1.0 restringe el uso comercial a organizaciones con ingresos anuales inferiores a 10 millones de dolares (considerando el grupo completo); por encima de ese umbral no se permite uso comercial.
-- Los pesos son derivados cuantizados del modelo base y heredan la misma licencia.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto en la documentacion disponible.
-- El modelo es solo de texto; no se mencionan capacidades multimodales.
-- El repositorio ocupa 27.5 GB en total, aunque cada maquina descarga solo la carpeta de su plataforma (1.49 a 3.13 GB).
-- La fecha de creacion del repositorio (2026-12-08) y las fechas de los artefactos indican un proyecto muy reciente, con 789 descargas y 0 likes en el momento de la consulta.
+- Los archivos solo funcionan con la herramienta `bonsaiai`; no son compatibles con transformers, llama.cpp ni ONNX. El `config.json` del repositorio es la lista de contenidos de bonsaiai, no una configuración de transformers.
+- La exportación para AMD XDNA1 no se ha probado en hardware real (se compiló en una máquina XDNA2).
+- El soporte de Windows en AMD XDNA2 vía XRT no está verificado; solo Linux está comprobado.
+- La licencia `lfm-open-1.0` restringe el uso comercial a grupos con ingresos anuales inferiores a 10 millones de dólares; por encima, se requiere autorización.
+- Los idiomas soportados no están documentados en la información disponible.
+- No se documentan capacidades de tool calling, visión, audio ni modo de razonamiento; el uso previsto es texto conversacional.
+- El repositorio ocupa 42,0 GB en total, aunque la descarga por plataforma es mucho menor (1,49–3,13 GB); conviene usar descarga selectiva por carpeta.
+- Riesgo de alucinación y sesgos: no evaluados en la información proporcionada.
+- Las variantes con contexto de 262.144 tokens existen como carpetas, pero no se documenta el rendimiento ni la calidad en contextos largos.
 
 ## Enlaces
 

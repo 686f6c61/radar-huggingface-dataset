@@ -2,93 +2,93 @@
 
 ## Resumen
 
-`xnorpx/keeppeek-models` es un repositorio de artefactos de deteccion de objetos COCO-80 preconvertidos para inferencia en dispositivo (on-device), mantenido por el usuario xnorpx. No es un modelo unico, sino una coleccion de diez detectores convertidos desde checkpoints upstream de licencia permisiva (Apache-2.0 y BSD-3-Clause) a tres formatos de despliegue: Core ML (`.mlmodelc.tar.gz`) para Apple, LiteRT (`.tflite`) para Android y ONNX opset-18 (`.onnx`) para Windows.
+KeepPeek Models es un repositorio de artefactos de deteccion de objetos y vision por computador ya convertidos a multiples formatos de despliegue en dispositivo (Core ML, LiteRT/TFLite, ONNX, OpenVINO y NCNN), mantenido por el usuario xnorpx bajo licencia Apache-2.0. No es un modelo unico ni un modelo de lenguaje: agrupa decenas de detectores y modelos auxiliares derivados de checkpoints upstream permisivos (Apache-2.0, BSD-3-Clause y MIT) y los empaqueta con compresion gzip para que el SDK cliente KeepPeek verifique su digest SHA-256 contra un `manifest.json` y los descomprima en tiempo de ejecucion.
 
-El repositorio resuelve un problema de ingenieria de despliegue: evitar que cada cliente tenga que convertir y empaquetar modelos de vision por computador para cada plataforma. Los clientes verifican digests SHA-256 contra `manifest.json` antes de instalar. El tamano del repo es de 1,3 GB y la libreria asociada es `keeppeek`.
+El catalogo cubre dos familias principales: detectores COCO-80 (SSDLite MobileNetV3, NanoDet-Plus, RTMDet-Tiny/S, YOLOX-Tiny/S, RT-DETRv4-S, D-FINE-S, RF-DETR-Nano/Small) y detectores de vigilancia Scrypted basados en YOLOv9 (variantes T/S/M/C, segmentacion, rostro y versiones cuantizadas INT8/FP16), ademas de encoders CLIP, detector de texto CRAFT, embeddings faciales Inception-ResNet-v1 y OCR VGG.
 
-La relevancia actual radica en que agrupa detectores de arquitecturas muy distintas (SSDLite, NanoDet-Plus, RTMDet, YOLOX, RT-DETRv4, D-FINE y RF-DETR) bajo una interfaz comun y con requisitos de RAM declarados por modelo, lo que facilita elegir el compromiso entre precision y huella de memoria en dispositivos moviles y de escritorio.
+Su relevancia actual radica en que resuelve el problema de llevar deteccion de objetos a produccion multiplataforma sin recompilar modelos: un mismo ID logico esta disponible como `.mlmodelc.tar.gz` para Apple, `.tflite.gz` para Android, `.onnx.gz` para Windows/ONNX Runtime, `.openvino.tar.gz` para Intel y `.ncnn.tar.gz` para NCNN, con tamanos que van de 1,6 MB a 198 MB segun modelo y formato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Coleccion de detectores: SSDLite MobileNetV3-Large, NanoDet-Plus, RTMDet (Tiny/S), YOLOX (Tiny/S), RT-DETRv4-S, D-FINE-S, RF-DETR (Nano/Small) |
-| Parametros totales | No disponible (el repositorio publica tamanos de artefacto, no recuento de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (se publican artefactos ya convertidos; no se detalla el esquema de cuantizacion) |
-| Idiomas soportados | No disponible (modelos de vision; etiquetas COCO-80 en ingles) |
-| Licencia | Apache-2.0 para el repositorio; los modelos upstream incluyen BSD-3-Clause (SSDLite) y Apache-2.0 (resto) |
-| Formato de pesos | Core ML `.mlmodelc.tar.gz`, LiteRT `.tflite`, ONNX opset-18 `.onnx` |
+| Arquitectura | Familia heterogenea de detectores de objetos (SSDLite, NanoDet-Plus, RTMDet, YOLOX, RT-DETR, D-FINE, RF-DETR, YOLOv9) y modelos auxiliares (CLIP, CRAFT, Inception-ResNet-v1, VGG OCR) |
+| Parametros totales | no disponible (no se publican recuentos de parametros; solo tamanos de artefacto) |
+| Parametros activos | no disponible (no aplica, no son modelos MoE) |
+| Longitud de contexto | no disponible (modelos de vision; resolucion de entrada de 320px, 384px, 512px o 640px segun modelo) |
+| Tipos de cuantizacion | FP32, FP16 e INT8 (variantes OpenVINO INT8 y LiteRT FP32/FP16/INT8/integer-quant) |
+| Idiomas soportados | no disponible (modelos de vision; el OCR VGG es especifico para ingles, "vgg-english-g2") |
+| Licencia | Apache-2.0 (repositorio); modelos individuales bajo Apache-2.0, BSD-3-Clause o MIT segun upstream |
+| Formato de pesos | `.mlmodelc.tar.gz` (Core ML), `.tflite.gz` (LiteRT), `.onnx.gz` (ONNX), `.openvino.tar.gz` (OpenVINO IR), `.ncnn.tar.gz` (NCNN) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: convierte checkpoints upstream ya entrenados sobre COCO-80. Las arquitecturas cubiertas abarcan detectores de una etapa basados en CNN (SSDLite sobre MobileNetV3-Large, NanoDet-Plus, RTMDet, YOLOX), detectores basados en transformer (RT-DETRv4-S, D-FINE-S) y detectores tipo DETR con backbone hibrido (RF-DETR Nano y Small).
+El repositorio no entrena modelos propios: actua como capa de conversion y empaquetado de checkpoints upstream de codigo abierto. Cada artefacto se comprime con gzip y se acompania de un digest SHA-256 en `manifest.json` que el SDK KeepPeek valida antes de descomprimir en runtime. Los detectores COCO-80 provienen de arquitecturas conocidas: SSDLite con backbone MobileNetV3-Large (320px), NanoDet-Plus-M (320px), RTMDet-Tiny y RTMDet-S (640px), YOLOX-Tiny y YOLOX-S (640px), RT-DETRv4-S y D-FINE-S (640px), y RF-DETR-Nano (384px) y RF-DETR-Small (512px).
 
-Los tamanos de entrada varian segun el modelo: 320 px para SSDLite y NanoDet-Plus, 384 px para RF-DETR-Nano, 512 px para RF-DETR-Small y 640 px para el resto. Los artefactos LiteRT usan entrada nativa NHWC y los ONNX se exportan en opset 18. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset mas alla de COCO-80, ni si hubo tecnicas de ajuste fino adicionales.
+Los detectores de vigilancia Scrypted se importaron desde `scrypted/plugin-models` en el commit fijado `f31402b7d1dfdee370d92989b8c6d170b80a92f7` bajo licencia MIT. Incluyen variantes YOLOv9-T/S/M/C con activacion ReLU a 320px, versiones "cropped", "face" y de segmentacion ("seg"), ademas de variantes cuantizadas INT8 para OpenVINO y LiteRT (FP32, FP16, INT8 e integer-quant). Los modelos auxiliares incluyen encoder de texto CLIP (dinamico, 111,5 MB en Core ML), encoder de vision CLIP (155,1 MB), detector de texto CRAFT (36,5 MB), embeddings faciales Inception-ResNet-v1 (41,4 MB) y OCR VGG English G2 (10,4 MB).
+
+No se proporcionan datos sobre volumen de entrenamiento, composicion del dataset ni tecnicas de ajuste (RLHF/DPO no aplican a modelos de vision de este tipo). La innovacion tecnica destacable es la estandarizacion multiplataforma con verificacion de integridad criptografica y compresion uniforme.
 
 ## Capacidades
 
-- Deteccion de objetos en las 80 clases de COCO.
-- Inferencia local en dispositivo en Apple (macOS/iOS), Android y Windows mediante formatos nativos.
-- Verificacion de integridad por SHA-256 contra `manifest.json` antes de instalar.
-- Modelo por defecto embebido en la app cliente (`ssdlite-mobilenetv3-large-320`) para funcionar sin descarga previa en dispositivos de 2 GB o mas de RAM.
-- Seleccion de modelo por presupuesto de memoria: requisitos declarados desde 2 GB hasta 8 GB de RAM.
-- No se documentan capacidades de segmentacion, clasificacion, tool calling, agentes ni procesamiento de lenguaje.
+- Deteccion de objetos en las 80 clases de COCO con modelos de 320px a 640px de resolucion de entrada.
+- Deteccion especializada para vigilancia: variantes YOLOv9 con activacion ReLU optimizadas para escenarios de camaras.
+- Segmentacion de instancias (variantes `yolov9t-seg-relu` y `yolov9c-seg`).
+- Deteccion de rostros (variante `scrypted-yolov9t-relu-face`) y embeddings faciales con Inception-ResNet-v1.
+- Deteccion de texto en imagen con CRAFT y reconocimiento OCR en ingles con VGG English G2.
+- Codificacion de texto e imagen con CLIP (encoder de texto y encoder de vision, entrada dinamica).
+- Ejecucion en dispositivo en Apple (Core ML), Android (LiteRT/TFLite), Windows (ONNX Runtime), Intel (OpenVINO) y NCNN.
+- Cuantizacion INT8 disponible para despliegue con menor huella de memoria y aceleracion en hardware compatible.
+- Verificacion de integridad SHA-256 mediante `manifest.json` en el SDK cliente.
+- No soporta generacion de texto, razonamiento, tool calling ni agentes: son modelos discriminativos de vision.
 
 ## Casos de uso
 
-- Deteccion en tiempo real en apps iOS: usar `rtmdet-tiny-640` o `yolox-tiny-640` en formato Core ML para identificar objetos en el flujo de camara con un presupuesto de 4 GB de RAM.
-- Vision en Android de gama media: emplear `ssdlite-mobilenetv3-large-320` (13,4 MB en `.tflite`) o `nanodet-plus-m-320` (4,9 MB) para deteccion continua con bajo consumo de memoria en dispositivos de 2-4 GB.
-- Aplicacion de escritorio en Windows: integrar los `.onnx` opset-18 con ONNX Runtime para analisis de imagenes locales sin depender de servicios en la nube.
-- Pipeline de moderacion de contenido: combinar `rf-detr-small-512` (mayor resolucion, 110,9 MB en LiteRT) para detectar objetos sensibles en imagenes subidas por usuarios.
-- Analisis de inventario o retail: usar `rtdetrv4-s-coco` o `dfine-s-640` en dispositivos con 4-6 GB para conteo de productos en estanterias a 640 px.
-- Prototipado rapido multiplataforma: el mismo modelo ID se despliega en las tres plataformas con artefactos preconvertidos, reduciendo el trabajo de conversion y empaquetado en CI/CD.
-- Aplicaciones de accesibilidad: deteccion de obstaculos o lectura de escena en dispositivos moviles con el modelo embebido por defecto, sin descarga inicial.
+- Deteccion de objetos en aplicaciones moviles iOS: usar los bundles `.mlmodelc.tar.gz` con Core ML para inferencia local en iPhone/iPad sin conexion, con modelos desde 2,1 MB (NanoDet-Plus) hasta 101 MB (RF-DETR-Small).
+- Deteccion en Android con LiteRT: desplegar `.tflite.gz` en dispositivos Android, incluyendo variantes FP16 e INT8 que reducen el tamano a la mitad o menos (por ejemplo, `scrypted-yolov9s-relu-sep-320` pasa de 24,0 MB en FP32 a 4,8 MB en INT8).
+- Vigilancia y videovigilancia en camaras IP: los detectores Scrypted YOLOv9 a 320px estan optimizados para flujos de video de camaras, con variantes de rostro y segmentacion para analitica de escenas.
+- Procesamiento en servidor Windows con ONNX Runtime: usar los grafos `.onnx.gz` para pipelines de vision en produccion con ONNX Runtime, aprovechando la compatibilidad con GPU y CPU.
+- Despliegue en Intel con OpenVINO: las variantes INT8 (por ejemplo, `scrypted-yolov9c-relu-int8` de 19,8 MB) permiten inferencia acelerada en CPU Intel y dispositivos edge con OpenVINO.
+- OCR de documentos y carteles en ingles: combinar CRAFT para localizar texto y VGG English G2 para reconocerlo, con artefactos de 36,5 MB y 10,4 MB respectivamente.
+- Busqueda multimodal y clasificacion cero-shot: usar los encoders CLIP (texto y vision) para generar embeddings y comparar imagenes con descripciones textuales.
+- Reconocimiento facial en edge: Inception-ResNet-v1 (41,4 MB) genera embeddings faciales para verificacion de identidad en dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara tamanos de artefacto y requisitos minimos de RAM por modelo, no metricas de precision (mAP) ni latencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM minima declarada por modelo: 2 GB (`ssdlite-mobilenetv3-large-320`), 4 GB (`nanodet-plus-m-320`, `rtmdet-tiny-640`, `yolox-tiny-640`, `rtdetrv4-s-coco`), 6 GB (`rtmdet-s-640`, `yolox-s-640`, `dfine-s-640`, `rf-detr-nano-384`) y 8 GB (`rf-detr-small-512`).
-- Tamanos de artefacto: desde 2,1 MB (NanoDet-Plus en Core ML) hasta 115,0 MB (RF-DETR-Small en ONNX).
-- GPU recomendadas: no disponible; los formatos estan orientados a inferencia en dispositivo (CPU, GPU integrada o NPU segun plataforma).
-- Compatibilidad con GPU de consumo: no se especifica; los modelos estan pensados para moviles y equipos de escritorio, no para aceleradores de datacenter.
-- Opciones de despliegue: Core ML en Apple, LiteRT en Android, ONNX Runtime en Windows; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de vision).
-- Latencia y throughput: no disponibles.
+- VRAM/RAM minima segun el modelo: los detectores COCO-80 indican requisitos de 2 GB+ (SSDLite MobileNetV3 320), 4 GB+ (NanoDet-Plus, RTMDet-Tiny, YOLOX-Tiny, RT-DETRv4-S), 6 GB+ (RTMDet-S, YOLOX-S, D-FINE-S, RF-DETR-Nano) y 8 GB+ (RF-DETR-Small).
+- GPU recomendadas: no se especifican GPU concretas; al ser modelos pequenos (1,6 MB a 198 MB), caben en cualquier GPU consumer moderna (RTX 3060 o superior) e incluso en CPU.
+- Cabe en GPU consumer: si, todos los artefactos son lo suficientemente pequenos para GPUs consumer e incluso para ejecucion en CPU.
+- Opciones de despliegue: Core ML (Apple), LiteRT/TFLite (Android), ONNX Runtime (Windows), OpenVINO (Intel), NCNN (multiplataforma), con el SDK cliente KeepPeek para verificacion y descompresion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Entrada | Tamano (ONNX) | RAM minima | Licencia | Plataformas |
+| Modelo | Tipo | Entrada | Tamano tipico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ssdlite-mobilenetv3-large-320` | 320 px | 13,7 MB | 2 GB | BSD-3-Clause | Core ML, LiteRT, ONNX |
-| `nanodet-plus-m-320` | 320 px | 5,2 MB | 4 GB | Apache-2.0 | Core ML, LiteRT, ONNX |
-| `rtmdet-tiny-640` | 640 px | 19,3 MB | 4 GB | Apache-2.0 | Core ML, LiteRT, ONNX |
-| `yolox-tiny-640` | 640 px | 19,9 MB | 4 GB | Apache-2.0 | Core ML, LiteRT, ONNX |
-| `rf-detr-small-512` | 512 px | 115,0 MB | 8 GB | Apache-2.0 | Core ML, LiteRT, ONNX |
+| KeepPeek Models (este repo) | Coleccion de detectores convertidos | 320-640px | 1,6-198 MB | Apache-2.0 / BSD-3-Clause / MIT | Hugging Face, 5 formatos |
+| Ultralytics YOLOv8/v11 | Detector unico | 320-640px | 3-50 MB | AGPL-3.0 (o comercial) | PyTorch, ONNX, TFLite |
+| YOLOv9 (original) | Detector | 320-640px | 3-80 MB | GPL-3.0 | PyTorch |
+| RF-DETR (original) | Detector transformer | 384-512px | 95-104 MB | Apache-2.0 | PyTorch |
 
-La comparativa interna muestra el compromiso entre resolucion de entrada, tamano de artefacto y RAM: NanoDet-Plus es el mas ligero (5,2 MB) pero requiere 4 GB, mientras que SSDLite es el unico que funciona con 2 GB. Los detectores basados en transformer (RT-DETRv4-S, D-FINE-S, RF-DETR) ocupan entre 41 y 115 MB y exigen 4-8 GB. No se dispone de datos de precision para comparar rendimiento entre ellos.
+La ventaja diferencial de KeepPeek es la disponibilidad simultanea en cinco formatos de despliegue con verificacion de integridad, frente a los repositorios upstream que suelen ofrecer solo PyTorch o un formato de exportacion. La desventaja es que no incluye pesos PyTorch originales ni scripts de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- No se publican metricas de precision (mAP) ni latencia, por lo que la eleccion entre modelos debe basarse en pruebas propias.
-- Las clases se limitan a las 80 categorias de COCO; no cubre clases personalizadas ni dominios especializados.
-- Algunos modelos no tienen artefacto LiteRT: `rtdetrv4-s-coco` y `dfine-s-640` solo ofrecen Core ML y ONNX.
-- La licencia del repositorio es Apache-2.0, pero cada modelo upstream conserva su licencia (SSDLite es BSD-3-Clause); es necesario revisar `licenses/` para cumplir la atribucion en uso comercial.
-- El esquema de cuantizacion no esta documentado, lo que impide anticipar perdidas de precision respecto a los checkpoints originales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia publica de validacion por terceros.
-- No se documentan sesgos especificos ni riesgos de alucinacion (no aplica a modelos de vision), pero los sesgos de COCO-80 en cuanto a desbalance de clases y contextos de entrenamiento son conocidos en los modelos upstream.
+- No es un modelo de lenguaje: no soporta generacion de texto, razonamiento, tool calling ni agentes.
+- Las clases detectadas se limitan a las 80 de COCO en los detectores COCO-80; no hay clases personalizadas.
+- El OCR VGG English G2 solo reconoce texto en ingles.
+- Los detectores a 320px tienen menor precision que los de 640px; la eleccion de resolucion implica un compromiso entre velocidad y exactitud.
+- La licencia Apache-2.0 del repositorio no anula las licencias upstream de cada modelo individual (Apache-2.0, BSD-3-Clause o MIT); es necesario verificar la licencia de cada artefacto antes de uso comercial.
+- Los modelos de vigilancia Scrypted provienen de un commit fijado de `scrypted/plugin-models`; actualizaciones upstream no se reflejan automaticamente.
+- Riesgo de sesgo y alucinacion en deteccion: como cualquier detector, puede producir falsos positivos y falsos negativos, especialmente en condiciones de baja iluminacion u oclusion.
+- No se publican metricas de precision (mAP) ni benchmarks en la informacion disponible, lo que dificulta evaluar el rendimiento real frente a alternativas.
+- El repo ocupa 4,5 GB por la multiplicidad de formatos; el despliegue debe seleccionar solo los artefactos necesarios.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/xnorpx/keeppeek-models
-- Manifest de integridad: https://huggingface.co/xnorpx/keeppeek-models/blob/main/manifest.json
-- Upstream SSDLite320 MobileNetV3-Large: https://github.com/pytorch/vision
-- Upstream RTMDet: https://github.com/open-mmlab/mmdetection
-- Upstream NanoDet-Plus: https://github.com/RangiLyu/nanodet
-- Upstream YOLOX: https://github.com/Megvii-BaseDetection/YOLOX
-- Upstream RT-DETRv4: https://github.com/RT-DETRs/RT-DETRv4
-- Upstream D-FINE: https://github.com/Peterande/D-FINE
-- Upstream RF-DETR: https://github.com/roboflow/rf-detr
+- Repositorio Hugging Face: https://huggingface.co/xnorpx/keeppeek-models
+- Repositorio Scrypted plugin-models (upstream): https://huggingface.co/scrypted/plugin-models

@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Apertus v1.5 8B es un modelo de lenguaje de codigo abierto desarrollado por la Swiss AI Initiative, una colaboracion entre la EPFL, la ETH de Zúrich y el Centro Nacional de Supercomputacion de Suiza. Este repositorio concreto contiene la rama de texto del modelo, convertida al formato MLX y cuantizada en MXFP4, pensada para ejecutarse en hardware Apple Silicon mediante la libreria mlx-lm. El modelo base, Apertus v1.5 8B, es un continuacion del pretraining de Apertus 1.0 con 4 billones de tokens adicionales, y destaca por su ventana de contexto de 262 144 tokens y su soporte multilingue.
+Apertus v1.5 8B text MLX MXFP4 es una conversión cuantizada a MXFP4 en formato MLX del modelo base swiss-ai/Apertus-v1.5-8B, desarrollado por la Swiss AI Initiative (EPFL, ETH Zurich y CSCS). Se trata de un modelo de lenguaje de 8.053.338.240 parámetros (unos 8,05B) orientado a generación de texto multilingüe, con una arquitectura transformer de 32 capas, tamaño oculto de 4096, 32 cabezas de atención y 8 cabezas clave-valor (GQA), y una ventana de contexto de hasta 262.144 tokens.
 
-La cuantizacion MXFP4 almacena cada peso como un float de 4 bits con un exponente compartido de 8 bits por cada grupo de 32 pesos, lo que reduce el tamaño en disco a 4,28 GB. Esta version es la mas compacta de la coleccion publicada por el autor, aunque presenta una perdida de calidad medible en perplexity respecto a las variantes de mayor precision. Es una opcion adecuada para quienes necesitan ejecutar un modelo de 8B en un Mac con recursos limitados, priorizando la eficiencia de memoria sobre la fidelidad numerica.
+La relevancia de esta ficha concreta radica en que es una build solo de texto, cuantizada a 4 bits (MXFP4, con calibración GPTQ), pensada para ejecutarse localmente en Apple silicon mediante LM Studio, mlx-lm y oMLX. Los pesos ocupan aproximadamente 4,0 GiB en memoria unificada, lo que permite ejecutar un modelo de 8B con contexto largo en Macs de 16 GB y, con contextos más cortos, en equipos de 8 GB. La conversión es independiente del lanzamiento oficial de Apertus y se distribuye bajo licencia Apache 2.0.
+
+El modelo incluye por defecto un modo de deliberación (etiquetas think) que se activa en la plantilla de chat y se desactiva automáticamente cuando se pasan herramientas, siguiendo la recomendación del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ApertusForCausalLM, 32 capas, hidden size 4096, 32 cabezas de atencion, 8 key-value heads, activacion xIELU |
-| Parametros totales | 1 510 223 872 (segun safetensors; el modelo base declara 8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262 144 tokens |
-| Tipos de cuantizacion | MXFP4 (4,250 bits por peso); existen variantes 8-bit, 6-bit, 5-bit y 4-bit DWQ en otros repositorios |
-| Idiomas soportados | multilingue (segun el modelo base; lista completa no disponible) |
-| Licencia | Apache 2.0 con la politica de uso aceptable de Apertus 1.5 |
-| Formato de pesos | MLX safetensors |
+| Arquitectura | Transformer decoder-only (ApertusForCausalLM), 32 capas, hidden size 4096, 32 cabezas de atención, 8 cabezas KV (GQA), activación xIELU |
+| Parametros totales | 8.053.338.240 (8,05B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 262.144 tokens (se recomienda 16K–32K en LM Studio para mantener baja la memoria de la caché KV) |
+| Tipos de cuantizacion | MXFP4 (4 bits) con calibración GPTQ |
+| Idiomas soportados | Multilingüe (etiqueta `multilingual`); lista concreta de idiomas no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (tamaño de la build: 4,28 GB; tamaño del repo: 17,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Apertus 1.5 8B es un transformer causal con 32 capas, dimension oculta de 4096 y 32 cabezas de atencion, con 8 key-value heads para atencion multi-consulta. La funcion de activacion es xIELU, una variante de ELU con parametro x, que es una innovacion propia de la familia Apertus. El vocabulario de texto consta de 131 072 tokens. Segun la documentacion oficial, Apertus 1.5 es un continued pretraining de Apertus 1.0, anadiendo 4 billones de tokens de datos de texto y multimodales al modelo de 8B. No se menciona el uso de RLHF o DPO en la informacion disponible.
+El modelo sigue una arquitectura transformer de tipo decoder-only con 32 capas, dimensión oculta de 4096 y atención con 32 cabezas de consulta y 8 cabezas clave-valor (grouped-query attention), lo que reduce el coste de memoria de la caché KV frente a atención multi-cabeza completa. La función de activación es xIELU y el vocabulario contiene 131.072 tokens de texto. Esta build concreta es una conversión cuantizada a MXFP4 con calibración GPTQ realizada de forma independiente por el autor m1rkocasu sobre el modelo base swiss-ai/Apertus-v1.5-8B.
 
-La cuantizacion MXFP4 de este repositorio se realizo con mlx-lm 0.31.3 y mlx 0.32.0 en macOS 26.5. El proceso de conversion se describe en la model card, y se indica que esta cuantizacion no es afina, por lo que no se aplica destilacion de escalas. El autor tambien documento varios intentos fallidos de cuantizacion (mixta 4/6, 4-bit afina sin destilacion, 3-bit) que no se publicaron por tener peor relacion tamaño/calidad que las variantes elegidas.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. La model card sí documenta una innovación de uso destacable: un modo de deliberación (etiquetas think) activado por defecto en la plantilla de chat, que se desactiva automáticamente al pasar herramientas (tool calling), siguiendo la recomendación del modelo original. También se menciona que la conversión está calibrada, aunque no se detalla el procedimiento de calibración ni el dataset empleado.
 
 ## Capacidades
 
-- Generacion de texto y conversacion: modelo causal de lenguaje para completar texto, chat y respuestas a instrucciones.
-- Contexto largo: ventana de 262 144 tokens, adecuada para procesar documentos extensos en una sola pasada.
-- Multilingue: el modelo base soporta multiples idiomas, aunque la lista exacta no se detalla en la informacion proporcionada.
-- Soporte de function calling: segun la ficha de LLMTR, el modelo base es capaz de invocar funciones y producir salidas en JSON, aunque esta capacidad no se menciona explicitamente en la model card de este repositorio cuantizado.
-- Integracion con MLX: se ejecuta en Apple Silicon mediante mlx-lm, con interfaz de linea de comandos, API de Python y servidor compatible con OpenAI.
-- Solo texto: esta rama no procesa imagenes; la version multimodal del modelo base esta en otro repositorio.
+- Generación de texto conversacional y de propósito general en modo chat.
+- Modo de deliberación (etiquetas think) activado por defecto; puede desactivarse con `enable_thinking=False` en mlx-lm o añadiendo `{%- set enable_thinking = false %}` en la plantilla Jinja de LM Studio.
+- Soporte de tool calling / function calling: al pasar herramientas, la deliberación se desactiva automáticamente, según la recomendación del modelo upstream.
+- Capacidades multilingües (el modelo base está etiquetado como multilingüe; la lista exacta de idiomas no está disponible).
+- Ventana de contexto larga de hasta 262.144 tokens, útil para documentos extensos y conversaciones multi-turno.
+- Build solo de texto: no procesa imágenes ni audio. Para modalidades adicionales existe una build multimodal separada del mismo autor.
+- Ejecución local en Apple silicon mediante LM Studio, mlx-lm (CLI, Python y servidor compatible con OpenAI) y oMLX.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos: gracias a su contexto de 262 144 tokens, puede resumir o extraer informacion de informes, contratos o articulos cientificos completos sin necesidad de dividirlos en fragmentos.
-- Asistente de chat en aplicaciones de escritorio para macOS: al ser un modelo MLX, se integra de forma nativa en apps que usan mlx-lm, ofreciendo respuestas en local sin conexion a internet.
-- Generacion de codigo en entornos de desarrollo: aunque no se reportan benchmarks especificos, el modelo base es capaz de generar y explicar codigo; la cuantizacion MXFP4 permite ejecutarlo en un Mac con 8 GB de RAM unificada.
-- Clasificacion y transformacion de datos: segun LLMTR, el modelo puede realizar tareas de clasificacion, extraccion de entidades y transformacion de datos con salida en JSON, util para pipelines de datos.
-- Atencion al cliente automatizada: con su soporte multilingue y contexto largo, puede gestionar conversaciones multi-turno manteniendo el historial completo, aunque la cuantizacion puede afectar ligeramente la coherencia en dialogos muy largos.
-- Prototipado rapido de aplicaciones de IA: al ser un modelo abierto con licencia Apache 2.0, permite experimentar sin coste de API y desplegar en local para pruebas de concepto.
+- Asistente conversacional local en Mac: el modelo se ejecuta con mlx-lm o LM Studio ocupando unos 4,0 GiB de memoria unificada, lo que permite tener un asistente de 8B con contexto de 16K–32K en equipos Apple silicon de 16 GB sin depender de la nube.
+- Procesamiento de documentos largos: gracias a su ventana de hasta 262.144 tokens, puede resumir, extraer información o responder preguntas sobre contratos, informes o documentación técnica extensa en una sola pasada, siempre que la memoria disponible permita la caché KV correspondiente.
+- Integración en pipelines con API compatible con OpenAI: el servidor `mlx_lm.server` expone un endpoint compatible con OpenAI, lo que facilita sustituir llamadas a APIs externas en prototipos y herramientas internas que ya hablan ese protocolo.
+- Automatización con herramientas (tool calling): al pasar definiciones de funciones, el modelo desactiva la deliberación y puede invocar herramientas, lo que lo hace adecuado para agentes sencillos que consultan APIs o bases de datos locales.
+- Desarrollo y pruebas sin conexión: al ser una build Apache 2.0 ejecutable en local, sirve para entornos con requisitos de privacidad o sin acceso a internet, como prototipado de chatbots internos o pruebas de prompts antes de desplegar en producción.
+- Evaluación de cuantización MXFP4: investigadores interesados en el impacto de la cuantización de 4 bits calibrada (GPTQ + MXFP4) en un modelo de 8B pueden comparar esta build con el modelo base en tareas de razonamiento y generación.
+- Aplicaciones multilingües en escritorio: el carácter multilingüe del modelo base permite construir asistentes de escritura o traducción asistida en Mac, aunque la lista exacta de idiomas no está documentada en esta ficha.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de calidad proporcionado es la perplexity en el conjunto de test de `Salesforce/wikitext` (configuracion `wikitext-2-raw-v1`), medida sobre 200 ventanas no solapadas de 512 tokens (102 400 tokens puntuados). La tabla siguiente compara esta cuantizacion con otras variantes del mismo modelo publicadas por el mismo autor:
-
-| Variante | Bits por peso | Tamano | Perplexity | Diferencia vs 8-bit |
-|---|---|---|---|---|
-| 8-bit | 8,500 | 8,54 GB | 10,41 | referencia |
-| 6-bit | 6,500 | 6,54 GB | 10,46 | +0,5% |
-| 5-bit | 5,500 | 5,54 GB | 10,53 | +1,1% |
-| 4-bit DWQ | 4,500 | 4,53 GB | 10,97 | +5,4% |
-| MXFP4 (este repo) | 4,250 | 4,28 GB | 11,71 | +12,5% |
-
-El autor advierte que la perplexity compara cuantizaciones de un mismo modelo sobre un corpus concreto, y no dice nada sobre la calidad relativa frente a otros modelos ni sobre la capacidad de seguir instrucciones.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo: Apple Silicon (M1 o posterior), ya que el formato MLX esta optimizado para la GPU unificada de estos chips.
-- Memoria unificada: el modelo ocupa 4,28 GB en disco, por lo que se recomienda al menos 8 GB de RAM unificada para cargarlo con margen; con 16 GB se puede ejecutar con comodidad.
-- GPU: no requiere GPU discreta; usa la GPU integrada del chip Apple Silicon.
-- Software: mlx-lm (version 0.31.3 o superior) y mlx 0.32.0, instalables via pip.
-- Opciones de despliegue: linea de comandos (`mlx_lm.generate`), API de Python (`mlx_lm.load` y `mlx_lm.generate`), o servidor compatible con OpenAI (`mlx_lm.server`).
-- Latencia y throughput: no se proporcionan datos medidos. En general, un modelo de 8B cuantizado a 4 bits en un Mac con 16 GB puede generar decenas de tokens por segundo, pero depende del chip concreto.
+- VRAM/memoria: los pesos ocupan aproximadamente 4,0 GiB en memoria unificada (build de 4,28 GB en disco). A esto hay que sumar la caché KV, que crece con la longitud de contexto; la model card recomienda usar 16K–32K tokens de contexto en LM Studio para mantenerla baja.
+- Compatibilidad: funciona cómodamente en Macs Apple silicon de 16 GB y cabe en Macs de 8 GB con contextos más cortos.
+- GPU: al ser una build MLX, está orientada a Apple silicon (memoria unificada). No se proporcionan requisitos para GPU NVIDIA/AMD ni estimaciones de VRAM para CUDA.
+- Opciones de despliegue: LM Studio (runtime MLX), mlx-lm (CLI, Python y `mlx_lm.server` con API compatible con OpenAI) y oMLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La comparacion mas directa es con las otras cuantizaciones del mismo modelo publicadas por el mismo autor, ya que no se dispone de datos de benchmarks frente a otros modelos de 8B. La tabla anterior ya muestra las diferencias. Frente a alternativas como Llama 3.1 8B o Mistral 7B, no hay datos comparativos en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa. En terminos de licencia, Apertus 1.5 es completamente abierto (Apache 2.0 con politica de uso aceptable), mientras que Llama 3.1 tiene una licencia con restricciones para usos comerciales por encima de ciertos umbrales. La ventaja principal de esta version es su formato MLX, que la hace directamente ejecutable en Apple Silicon sin conversion adicional.
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Apertus v1.5 8B text MLX MXFP4 (esta build) | 8,05B | Hasta 262.144 tokens | MXFP4 (4 bits, GPTQ) en MLX | Apache 2.0 | Solo texto; ejecución local en Apple silicon |
+| swiss-ai/Apertus-v1.5-8B (modelo base) | 8,05B | Hasta 262.144 tokens | Pesos originales (no cuantizados) | Apache 2.0 | Modelo upstream; incluye rama multimodal según la model card |
+| Apertus v1.5 8B — MLX MXFP4 (build multimodal de m1rkocasu) | 8,05B | No disponible en la información | MXFP4 en MLX | Apache 2.0 | Incluye torres de visión y audio |
+| Otros modelos de ~8B (p. ej. familias abiertas de 7–9B) | ~7–9B | Variable | Variable | Variable | No se dispone de datos comparativos en la información proporcionada |
+
+La comparación con modelos de otras familias no puede cuantificarse porque no hay datos de benchmarks ni especificaciones de alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Degradacion por cuantizacion: la cuantizacion MXFP4 aumenta la perplexity un 12,5% respecto a la version de 8 bits, lo que puede traducirse en respuestas menos precisas o mas incoherentes en tareas complejas.
-- Sin benchmarks de tareas: no se han publicado resultados en MMLU, HumanEval u otros benchmarks, por lo que no se puede evaluar su rendimiento real en razonamiento, codigo o matematicas.
-- Solo texto: esta rama no procesa imagenes; si se necesita multimodalidad, hay que usar la version completa del modelo base.
-- Dependencia de Apple Silicon: el formato MLX no es compatible con GPUs NVIDIA o AMD; para otros hardware habria que usar otra cuantizacion (por ejemplo, GGUF).
-- Politica de uso aceptable: aunque la licencia es Apache 2.0, se anade una politica de uso aceptable de Apertus 1.5 que puede imponer restricciones adicionales; conviene revisarla antes de un despliegue comercial.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar informacion falsa o inventada, especialmente en contextos largos o con datos poco frecuentes.
-- Sesgos: no se dispone de informacion sobre evaluaciones de sesgo para esta cuantizacion; el modelo base puede heredar sesgos de sus datos de entrenamiento.
+- Build solo de texto: no admite entradas de imagen ni audio; para esas modalidades hay que usar la build multimodal del mismo autor.
+- La cuantización a 4 bits (MXFP4 con calibración GPTQ) puede degradar la precisión respecto al modelo base en tareas sensibles, aunque no se han publicado mediciones en esta ficha.
+- La deliberación está activada por defecto, lo que incrementa la latencia y el consumo de tokens; LM Studio no expone todavía un interruptor nativo para la arquitectura apertus y requiere editar la plantilla Jinja.
+- Riesgo de alucinación inherente a los modelos de 8B; no se documentan evaluaciones de fiabilidad en la información disponible.
+- La lista concreta de idiomas soportados no está disponible; la etiqueta multilingüe proviene del modelo base.
+- El contexto de 262.144 tokens es nominal: en la práctica la memoria de la caché KV limita la longitud usable, especialmente en equipos de 8–16 GB.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia; no se indican restricciones adicionales en la información disponible.
+- La conversión fue realizada de forma independiente al lanzamiento oficial de Apertus; conviene verificar su fidelidad frente al modelo base antes de usarla en producción.
+- El recuento de parámetros de la plataforma no está verificado; el dato de 8,05B proviene de la model card.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-text-MLX-mxfp4
+- Hugging Face (esta build): https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-text-MLX-mxfp4
 - Modelo base: https://huggingface.co/swiss-ai/Apertus-v1.5-8B
-- Sitio oficial de Apertus AI: https://apertus-ai.org/
-- Articulo de anuncio de Apertus 1.5: https://apertus-ai.org/articles/2026-07-apertus-1-5/
-- Documentacion de Apertus: https://apertus-ai.org/pages/documentation/
-- Repositorio de mlx-lm: https://github.com/ml-explore/mlx-lm
-- Ficha en LLMTR: https://llmtr.com/en/models/publicai/apertus-v1.5-8b
+- Informe técnico (arXiv): https://arxiv.org/abs/2610.15542
+- Web de Apertus: https://apertus-ai.org/
+- Guía de LM Studio para Apertus: https://apertus-ai.org/docs/user/lmstudio/#installation
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- oMLX: https://github.com/jundot/omlx
+- LM Studio: https://lmstudio.ai/
+- Build multimodal MLX MXFP4: https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-MLX-mxfp4

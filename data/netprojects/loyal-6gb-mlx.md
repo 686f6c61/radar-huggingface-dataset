@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Loyal-6GB-MLX es una conversión a MLX del modelo ternario Loyal 6GB de LoyalAI, un modelo de 27B parámetros construido sobre Qwen3.8-27B y orientado a asistentes personales: seguimiento de instrucciones, llamada a herramientas y ejecución de tareas de varios pasos con contexto de 262K tokens y modo de razonamiento. La conversión la publica netprojects (Paris Michalas) y está pensada para ejecutarse en Apple Silicon con mlx-lm estándar, sin motor parcheado ni código adicional.
+Loyal-6GB-MLX es una conversion al ecosistema MLX de Apple Silicon del modelo ternario Loyal 6GB de LoyalAI, un modelo de 27.000 millones de parametros construido sobre Qwen3.8-27B y orientado a asistentes personales: seguimiento de instrucciones, llamada a herramientas y ejecucion de tareas multi-paso con razonamiento. La conversion la firma netprojects (Paris Michalas) y no tiene relacion con LoyalAI, aunque hereda la licencia Apache-2.0 del modelo original.
 
-El interés de esta build está en que los pesos ternarios del decodificador se conservan exactamente (cada valor -1, 0, +1 y cada escala son idénticos a los del fichero del publicador), reempaquetados en grupos afines de 2 bits de MLX de tamaño 128, y solo el embedding de tokens y la cabeza de salida se recuantizan a 4 bits. El resultado ocupa 8,3 GB en disco y mantiene el contexto completo de 262K.
+El punto tecnico clave es que los pesos ternarios del decoder se conservan bit a bit (cada valor -1, 0 y +1, junto con sus escalas) y se reempaquetan en grupos afines de 2 bits de MLX de tamano 128, de modo que el modelo corre en `mlx-lm` estandar sin motor parcheado ni codigo adicional. Solo el embedding de tokens y la cabeza de salida se recuantizan a 4 bits. El repositorio ocupa 8,3 GB en disco y mantiene la ventana de contexto completa de 262K tokens del modelo base, con modo de razonamiento activado por defecto.
 
-La relevancia práctica es que permite probar un modelo ternario de 27B con capacidades de tool calling y razonamiento en un portátil Apple Silicon con mlx-lm, sin necesidad de GPUs de datacenter ni de motores de inferencia especializados.
+Su relevancia practica es que lleva un modelo de 27B con contexto de 262K y capacidad de tool calling a un portatil Apple Silicon con memoria unificada de 6-8 GB efectivos de pesos, con una calidad declarada por el editor igual o superior a la del Qwen3.8-27B en 16 bits en las pruebas de seguimiento de instrucciones y uso de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only ternario (base Qwen3.8-27B), con rotación Hadamard blockwise aplicada a las activaciones en tiempo de carga mediante el tipo de modelo `prism_hadamard_qwen35` de mlx-lm |
-| Parametros totales | 27B (según la model card del modelo base) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 262K tokens |
-| Tipos de cuantizacion | Decodificador ternario (TQ1_0, valores -1/0/+1 con escala) reempaquetado en grupos afines MLX de 2 bits de tamaño 128; embedding y cabeza de salida en 4 bits con group size 64 |
+| Arquitectura | Transformer decoder-only derivado de Qwen3.8-27B, con pesos ternarios (TQ1_0) y rotacion Hadamard por bloques (`prism_hadamard_qwen35`) |
+| Parametros totales | 27B (segun el modelo base Loyal 6GB); el recuento de parametros del repo figura como sin verificar |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262K tokens (heredada del modelo base) |
+| Tipos de cuantizacion | Decoder ternario empaquetado en grupos afines de 2 bits de MLX (tamano de grupo 128); embedding y cabeza de salida en 4 bits (grupo 64); variante alternativa a 1,75 bits por peso en `Loyal-6GB-MLX-1.75bit` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), librería mlx-lm |
+| Formato de pesos | safetensors (formato MLX), libreria `mlx` / `mlx-lm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 27B parámetros basado en Qwen3.8-27B, con pesos ternarios en el decodificador (cada peso toma los valores -1, 0 o +1 acompañado de una escala). La conversión a MLX repaqueta esos pesos TQ1_0 en grupos afines de 2 bits de tamaño 128 (valor t+1, escala d, bias -d), de modo que los valores numéricos son bit a bit los mismos que los del fichero original. La rotación Hadamard blockwise del publicador se aplica sobre las activaciones en el momento de la carga a través del tipo de modelo `prism_hadamard_qwen35` de mlx-lm, y los signos por columna del publicador se pliegan en los valores ternarios. El embedding de tokens y la cabeza de salida se recuantizan a 4 bits con group size 64 en la base estándar.
+La arquitectura es un decoder transformer derivado de Qwen3.8-27B cuyos pesos de decoder son ternarios: cada valor pertenece al conjunto {-1, 0, +1} con una escala asociada por bloque, un esquema de cuantizacion extrema que reduce el modelo a unos 6 GB. La conversion a MLX reempaqueta esos pesos TQ1_0 en grupos afines de 2 bits con tamano de grupo 128 (valor t+1, escala d, sesgo -d), de forma que los valores numericos resultantes son identicos bit a bit a los del fichero del editor. La rotacion Hadamard por bloques que aplica el editor se ejecuta sobre las activaciones en tiempo de carga mediante el tipo de modelo `prism_hadamard_qwen35` de `mlx-lm`, y los signos por columna del editor se pliegan dentro de los valores ternarios. El embedding de tokens y la cabeza de salida se recuantizan a 4 bits con grupo 64 en base estandar.
 
-La conversión se hizo desde la revisión `0508997` de LoyalAI/loyal-6gb, con el tokenizador de Qwen/Qwen3.8-27B. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La model card indica que el modelo soporta modo de razonamiento (thinking) activado por defecto y que se puede desactivar mediante `chat_template_kwargs` con `enable_thinking: false`.
+La conversion parte de la revision `0508997` de `LoyalAI/loyal-6gb`, con el tokenizador de `Qwen/Qwen3.8-27B`, y las comprobaciones de carga y de prompt se validaron en un MacBook Pro M5 Max el 17 de diciembre de 2026. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo etapas de RLHF o DPO. Tampoco se detalla si el modelo base incorpora innovaciones adicionales como decodificacion especulativa o atencion lineal; lo unico documentado en esta ficha es el esquema de cuantizacion ternaria con rotacion Hadamard.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat propia.
-- Seguimiento de instrucciones, con resultados destacados en IFEval e IFBench según las cifras del publicador.
-- Llamada a herramientas (tool calling / function calling), con soporte en el servidor compatible con OpenAI de mlx-lm usando la plantilla de chat del modelo.
-- Razonamiento con modo thinking activado por defecto.
-- Ejecución de tareas de varios pasos y uso de memoria en conversaciones con herramientas (según benchmarks BFCL v4 y τ³-bench del publicador).
-- Contexto largo de hasta 262K tokens, adecuado para conversaciones multi-turno extensas y documentos largos.
-- Capacidades multilingües: no disponible (no se especifican idiomas en la información proporcionada).
+- Generacion de texto conversacional con plantilla de chat propia del modelo.
+- Razonamiento en modo thinking activado por defecto, desactivable mediante `chat_template_kwargs` con `enable_thinking: false`.
+- Seguimiento de instrucciones, incluido el cumplimiento de reglas nuevas segun IFBench.
+- Llamada a herramientas y function calling, con soporte declarado en BFCL v3 y BFCL v4.
+- Ejecucion de tareas multi-paso y uso de memoria de herramientas, segun las pruebas tau2-bench y tau3-bench.
+- Contexto largo de hasta 262K tokens, adecuado para conversaciones multi-turno y documentos extensos.
+- Capacidades multilingues: no disponible (no se declaran idiomas en la ficha).
+- Vision, audio y otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistente personal en local sobre Apple Silicon: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262K tokens y modo thinking, ejecutándose en mlx-lm sin dependencias de GPU dedicada, lo que encaja con el objetivo declarado del modelo base (asistentes personales).
-- Automatización de tool calling en flujos internos: con BFCL v3 en 76,2 y BFCL v4 en 75,0 según el publicador, el modelo es adecuado para agentes que deben invocar APIs, consultar bases de datos o encadenar herramientas en un servidor local compatible con OpenAI (`mlx_lm.server`).
-- Agentes de varios pasos con memoria: el resultado de τ³-bench (84,2) sugiere buen comportamiento en tareas que requieren completar un objetivo a lo largo de varias interacciones, útil para asistentes de soporte que mantienen estado entre turnos.
-- Prototipado de agentes en portátil: al ocupar 8,3 GB en disco y ejecutarse con mlx-lm estándar, permite desarrollar y depurar pipelines de agentes con tool calling en un MacBook Pro sin infraestructura adicional.
-- Procesamiento de documentos largos con preguntas y respuestas: el contexto de 262K tokens permite cargar contratos, informes o transcripciones extensas y hacer preguntas sobre ellos en una sola pasada.
-- Evaluación de modelos ternarios en producción ligera: útil para equipos que quieren medir latencia, calidad y comportamiento de un modelo ternario de 27B antes de comprometerse con despliegues mayores.
-- Generación de código asistida con herramientas: aunque no hay benchmarks de código en la información disponible, el soporte de tool calling y el contexto largo permiten integrarlo en asistentes de edición que consultan repositorios o ejecutan comandos.
+- Asistente personal en Mac: el modelo se ejecuta en local con `mlx-lm` y un contexto de 262K tokens, de modo que puede mantener el hilo de una conversacion larga con historial de tareas y preferencias del usuario sin salir del equipo.
+- Atencion al cliente automatizada: con tool calling (BFCL v3 y v4) y la plantilla de chat propia, puede consultar sistemas de ticketing o CRM y encadenar varias llamadas dentro de una misma conversacion multi-turno.
+- Agentes de automatizacion de tareas: las puntuaciones en tau2-bench (82,4) y tau3-bench (84,2) lo hacen adecuado para flujos donde el modelo debe completar un objetivo llamando a herramientas en secuencia y recordando el estado intermedio.
+- Generacion y edicion de codigo asistida: el modelo sigue instrucciones con precision (IFEval 91,8) y puede integrarse en un servidor compatible con OpenAI (`mlx_lm.server`) para autocompletado y refactorizacion en editores locales.
+- Analisis de documentos extensos en local: la ventana de 262K tokens permite resumir contratos, informes o expedientes completos sin troceado agresivo, algo relevante en entornos con requisitos de privacidad.
+- Prototipado de agentes en portatil: al ocupar 8,3 GB en disco y correr en `mlx-lm` estandar, sirve para desarrollar y depurar bucles de agente y prompts de herramientas antes de desplegar en infraestructura mayor.
+- Evaluacion de cuantizacion ternaria: util para investigadores que quieran comparar la variante de 2 bits con la de 1,75 bits (`Loyal-6GB-MLX-1.75bit`), que segun el autor produce las mismas respuestas token a token con 6,8 GB en disco.
 
 ## Benchmarks y rendimiento
 
-Cifras del publicador (model card del modelo base LoyalAI/loyal-6gb), comparadas con Bonsai 2.5 27B y Qwen3.8-27B en 16 bits:
+Cifras publicadas por el editor del modelo base (LoyalAI), comparadas con Bonsai 2.5 27B y Qwen3.8-27B en 16 bits:
 
 | Capacidad | Benchmark | Qwen 3.8 27B | Bonsai 2.5 27B | Loyal 6GB |
 |---|---|---:|---:|---:|
 | Seguimiento de instrucciones | IFEval | 91,3 | 90,8 | 91,8 |
 | Seguimiento de instrucciones (reglas nuevas) | IFBench | 71,0 | 71,0 | 75,9 |
-| Resolución de problemas del usuario | τ²-bench | 80,6 | 82,0 | 82,4 |
+| Resolucion de problemas del usuario | tau2-bench | 80,6 | 82,0 | 82,4 |
 | Llamada a herramientas | BFCL v3 | 71,2 | 72,6 | 76,2 |
 | Herramientas y memoria | BFCL v4 | 70,8 | 67,2 | 75,0 |
-| Completar tareas | τ³-bench | 72,8 | 73,9 | 84,2 |
+| Finalizacion de tareas | tau3-bench | 72,8 | 73,9 | 84,2 |
 
-No se han publicado en la información disponible resultados de benchmarks de código, matemáticas o multilingüismo para esta build MLX.
+No se han publicado resultados de benchmarks especificos de esta conversion MLX en la informacion disponible; las cifras anteriores corresponden al modelo original y el autor de la conversion afirma que los pesos ternarios se conservan bit a bit.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repo ocupa 8,3 GB en disco; en Apple Silicon los pesos se cargan en memoria unificada, por lo que se necesita al menos ese espacio más overhead de contexto KV (que crece con la longitud de contexto, hasta 262K tokens).
-- GPU recomendadas: Apple Silicon (la model card indica que las comprobaciones de carga y prompt se hicieron en un MacBook Pro M5 Max). No está pensado para GPUs NVIDIA/AMD, ya que usa MLX.
-- Cabe en consumer: sí, en equipos Apple Silicon con memoria unificada suficiente; no aplica a RTX 4090 ni similares por la dependencia de MLX.
-- Opciones de despliegue: `mlx_lm.generate` para CLI y `mlx_lm.server` para servidor compatible con OpenAI, ambos con `mlx-lm>=0.32.2`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible (no se publican cifras).
-- Parámetros de muestreo sugeridos por LoyalAI: temperature 1,0, top-p 0,95, top-k 20, min-p 0; para conversaciones con tool calls, presence penalty de 1,5 (bajarla hacia 0 si el modelo empieza a cambiar nombres, IDs o código que debe repetir exactamente).
+- VRAM/memoria unificada estimada: unos 8,3 GB de pesos en disco para esta build; la variante de 1,75 bits ocupa 6,8 GB.
+- Hardware objetivo: Apple Silicon con memoria unificada; la validacion de carga y prompt se hizo en un MacBook Pro M5 Max.
+- GPU CUDA (A100, H100, RTX 4090): no aplica, el formato es MLX y la libreria es `mlx-lm`.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 16 GB de memoria unificada de forma holgada; con 8 GB el margen es muy justo al sumar KV cache de 262K tokens.
+- Opciones de despliegue: `mlx-lm>=0.32.2` mediante `mlx_lm.generate` o `mlx_lm.server` (servidor compatible con OpenAI); la variante de 1,75 bits requiere `--trust-remote-code` en `mlx-lm` o el paquete `mlx-ternary-pack`.
+- Latencia y throughput: no disponibles. El autor indica que el modo `small` de `mlx-ternary-pack` decodifica al 92% de la velocidad de esta build y el modo `fast` a la misma velocidad.
+- Parametros de muestreo sugeridos por el editor: temperatura 1.0, top-p 0.95, top-k 20, min-p 0; penalizacion de presencia 1.5 en conversaciones con llamadas a herramientas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| Loyal-6GB-MLX (esta build) | 27B (ternario) | 262K | Apache-2.0 | Hugging Face, mlx-lm | Conversión MLX de LoyalAI/loyal-6gb, 8,3 GB en disco |
-| LoyalAI/loyal-6gb (original) | 27B (ternario) | 262K | Apache-2.0 | Hugging Face | Modelo base del que deriva esta build; pesos TQ1_0 originales |
-| Bonsai 2.5 27B | 27B | no disponible | no disponible | no disponible | Usado como referencia en los benchmarks del publicador |
-| Qwen 3.8 27B (16 bits) | 27B | no disponible | no disponible | no disponible | Usado como referencia en los benchmarks del publicador |
+| Loyal-6GB-MLX (esta ficha) | 27B ternario | 262K | Apache-2.0 | MLX safetensors, `mlx-lm` estandar | Conversion de LoyalAI/loyal-6gb; 8,3 GB en disco |
+| Loyal-6GB-MLX-1.75bit | 27B ternario | 262K | Apache-2.0 | MLX safetensors, `mlx-lm` con `--trust-remote-code` o `mlx-ternary-pack` | 6,8 GB en disco, mismas respuestas token a token segun el autor |
+| Bonsai 2.5 27B | 27B | no disponible | no disponible | no disponible | Referencia de benchmarks del editor; IFEval 90,8, BFCL v3 72,6 |
+| Qwen 3.8 27B (16 bits) | 27B | 262K (heredado) | no disponible | no disponible | Referencia de benchmarks del editor; IFEval 91,3, BFCL v3 71,2 |
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros no está verificado en la información de Hugging Face; el tamaño de 27B procede de la model card del modelo base.
-- No se especifican idiomas soportados; no hay garantía de calidad en castellano ni en otros idiomas distintos del inglés.
-- No hay benchmarks de código, matemáticas, visión ni audio en la información disponible.
-- La cuantización ternaria y la recuantización a 4 bits del embedding y la cabeza de salida pueden degradar la calidad respecto al modelo original en tareas sensibles; no se publican comparativas de esta build MLX frente al original.
-- El modelo está atado al ecosistema MLX y a Apple Silicon; no es directamente desplegable en GPUs NVIDIA con vLLM o llama.cpp.
-- El contexto de 262K implica un consumo de memoria KV considerable que puede superar la memoria unificada disponible en equipos con poca RAM; no se publican cifras de memoria por token.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero la build no está afiliada a LoyalAI según indica el autor de la conversión; conviene revisar el fichero NOTICE para entender el alcance de la conversión.
-- El modelo tiene thinking activado por defecto, lo que aumenta el consumo de tokens y la latencia si no se desactiva explícitamente.
-- Para tool calls se recomienda presence penalty de 1,5, pero el autor advierte de que puede provocar cambios en nombres, IDs o código que deben repetirse literalmente.
+- Sesgos conocidos: no disponibles; no se documenta analisis de sesgo en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; el modo thinking activado por defecto puede aumentar la latencia y el consumo de tokens, y conviene desactivarlo cuando no se necesite.
+- Limitaciones de contexto e idioma: la ventana de 262K tokens exige KV cache proporcional, lo que reduce el margen de memoria en equipos con poca RAM unificada; no se declaran idiomas soportados, por lo que el rendimiento fuera de ingles y chino (idiomas tipicos de la familia Qwen) no esta verificado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base es de LoyalAI y esta conversion no esta afiliada a LoyalAI; conviene revisar `LICENSE` y `NOTICE` del repositorio.
+- Caveats de produccion: la build depende de `mlx-lm>=0.32.2` y del tipo de modelo `prism_hadamard_qwen35`; no es portable a CUDA sin reconversion. El recuento de parametros del repo figura como sin verificar. En conversaciones con herramientas, la penalizacion de presencia de 1.5 puede alterar nombres, IDs o codigo que deban repetirse literalmente; el autor recomienda bajarla hacia 0 en ese caso.
+- Los benchmarks son cifras del editor del modelo base, no verificadas de forma independiente para esta conversion MLX.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/netprojects/Loyal-6GB-MLX
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Loyal-6GB-MLX
 - Modelo base: https://huggingface.co/LoyalAI/loyal-6gb
+- Variante de 1,75 bits: https://huggingface.co/netprojects/Loyal-6GB-MLX-1.75bit
 - Tokenizador de referencia: https://huggingface.co/Qwen/Qwen3.8-27B
-- NetProjects: https://netprojects.com
+- Paquete de empaquetado ternario: https://github.com/internet-projects/mlx-ternary-pack
+- Sitio del autor de la conversion: https://netprojects.com

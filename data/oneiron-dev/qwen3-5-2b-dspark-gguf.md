@@ -2,72 +2,74 @@
 
 ## Resumen
 
-Qwen3.5-2B-DSpark-GGUF es un modelo borrador (draft model) para decodificacion especulativa, publicado por oneiron-dev y derivado de rasyosef/Qwen3.5-2B-DSpark-v2, que a su vez parte de Qwen/Qwen3.5-2B. No es un modelo generativo autonomo: su funcion es proponer tokens candidatos que un modelo objetivo Qwen3.5-2B verifica en una sola pasada, acelerando la inferencia en llama.cpp sin alterar la distribucion de salida.
+Qwen3.5-2B-DSpark-GGUF es un modelo borrador (draft model) para decodificacion especulativa, convertido y cuantizado a GGUF por el usuario oneiron-dev a partir de `rasyosef/Qwen3.5-2B-DSpark-v2`. No es un modelo generativo autonomo: su funcion es acelerar la inferencia de `Qwen/Qwen3.5-2B` en `llama.cpp` mediante el tipo de especulacion `draft-dspark`, proponiendo bloques de tokens que el modelo objetivo verifica en una sola pasada.
 
-El artefacto se distribuye en formato GGUF y cubre un rango amplio de cuantizaciones: BF16 sin perdida, Q8_0, Q4_K_M, Q4_K_S, Q4_0 y Q3_K_M en el cuerpo, combinadas con cabezas de salida de 32.000 filas en Q4_0, Q4_K, Q6_K y Q8_0. La arquitectura del borrador incorpora block_size=8, cuatro capas de ventana deslizante de 2048 tokens, un vocabulario d2t nativo de 32.000 tokens, una cabeza Markov de rango 256 y una cabeza de confianza.
+El borrador emplea `block_size=8`, cuatro capas de ventana deslizante de 2048 tokens, un vocabulario de borrador `d2t` nativo de 32.000 tokens, una cabeza Markov de rango 256 y una cabeza de confianza. Los pesos completos declarados en el Hub suman 347.068.929 parametros (~347 M), muy por debajo del modelo objetivo de 2B, lo que permite cargarlo junto al modelo principal con un sobrecoste de VRAM de aproximadamente 1,3 GiB.
 
-Su relevancia es practica: permite levantar el throughput de un Qwen3.5-2B cuantizado de 422,45 a 662,14 tok/s (1,567x) en una RTX 4090 con llama.cpp upstream, con una longitud de aceptacion en vivo de 3,00 tokens por paso y 3.128 MiB de VRAM pico. La licencia es Apache 2.0.
+Su relevancia actual es practica: en una RTX 4090 con `llama.cpp` upstream y el modelo objetivo `Qwen3.5-2B-Q4_K_M`, la variante `Q4_0_DS2-hq4` alcanza 662,14 tok/s frente a 422,45 tok/s del objetivo sin borrador (1,567x), con una longitud de aceptacion en vivo de 3,00 tokens por paso y cero divergencias greedy de margen amplio. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloques especulativos (block_size=8), 4 capas de ventana deslizante de 2048 tokens, cabeza Markov de rango 256 y cabeza de confianza; modelo borrador para decodificacion especulativa |
-| Parametros totales | 347.068.929 (metadatos del Hub) |
+| Arquitectura | Transformer con atencion de ventana deslizante (4 capas, ventana 2048), cabeza Markov de rango 256, cabeza de confianza y cabeza `d2t` de 32.000 tokens; modelo borrador para decodificacion especulativa |
+| Parametros totales | 347.068.929 (~347 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como valor propio del borrador; las capas de ventana deslizante operan con ventana 2048; el ejemplo de despliegue usa -c 4096 sobre el modelo objetivo |
-| Tipos de cuantizacion | Cuerpo: BF16 (sin perdida), Q8_0, Q4_K_M, Q4_K_S, Q4_0, Q3_K_M. Cabeza output.weight de 32.000 filas: Q4_0, Q4_K, Q6_K, Q8_0. markov_w1.weight en F16, con una variante compacta en Q8_0 |
+| Longitud de contexto | no disponible para el borrador; ventana deslizante de 2048 tokens por capa; el ejemplo de ejecucion usa `-c 4096` en el servidor |
+| Tipos de cuantizacion | BF16 (lossless), Q8_0, Q4_K_M, Q4_K_S, Q4_0, Q3_K_M; cabezas `output.weight` de 32.000 filas en Q4_0, Q4_K, Q6_K y Q8_0; `markov_w1.weight` en F16 o Q8_0 |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria gguf, llama.cpp) |
+| Formato de pesos | GGUF (safetensors BF16 en el modelo origen `rasyosef/Qwen3.5-2B-DSpark-v2`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador especulativo disenado para el motor llama.cpp upstream, que debe soportar el tipo de arquitectura qwen35 y el flag --spec-type draft-dspark. Su estructura combina bloques de 8 tokens propuestos por paso, cuatro capas con atencion de ventana deslizante de 2048 tokens, un diccionario d2t de 32.000 tokens que mapea el vocabulario reducido del borrador al vocabulario completo del objetivo (248.320 tokens), una cabeza Markov de rango 256 para modelar dependencias locales entre tokens propuestos y una cabeza de confianza que decide cuando detener la propuesta. El peso markov_w1.weight se mantiene en F16 en lugar de cuantizarse, y existe una variante con lookup compacto en Q8_0.
+El borrador es un modelo auxiliar disenado para decodificacion especulativa con `block_size=8`: propone hasta 8 tokens por paso que el modelo objetivo `Qwen/Qwen3.5-2B` verifica en una unica pasada. Incluye cuatro capas con atencion de ventana deslizante de 2048 tokens, un vocabulario de borrador `d2t` de 32.000 tokens (frente a los 248.320 del objetivo), una cabeza Markov de rango 256 y una cabeza de confianza que permite descartar propuestas de baja probabilidad. La verificacion se realiza contra el vocabulario completo del objetivo.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Si se documenta el proceso de conversion: el borrador se convirtio directamente desde los safetensors BF16 de rasyosef/Qwen3.5-2B-DSpark-v2, que no publicaba builds GGUF oficiales, generando un GGUF BF16 sin perdida y las variantes cuantizadas. La innovacion tecnica principal es la combinacion de vocabulario d2t reducido, cabeza Markov y cabeza de confianza para maximizar la longitud de aceptacion (3,00 tokens por paso en el mejor caso) manteniendo cero divergencias greedy de margen amplio.
+Los pesos proceden de `rasyosef/Qwen3.5-2B-DSpark-v2` en BF16 safetensors, que no dispone de builds GGUF oficiales. oneiron-dev realiza la conversion directa a GGUF sin perdida (BF16) y genera variantes cuantizadas con distintos cuerpos (`Q8_0`, `Q4_K_M`, `Q4_K_S`, `Q4_0`, `Q3_K_M`) y cabezas `output.weight` de 32.000 filas en `Q4_0`, `Q4_K`, `Q6_K` y `Q8_0`, manteniendo `markov_w1.weight` en F16 o en una variante compacta Q8_0. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto como borrador especulativo: propone hasta 5 tokens candidatos por paso (--spec-draft-n-max 5) que el modelo objetivo verifica en una sola pasada.
-- Verificacion sin perdida: el modelo objetivo Qwen3.5-2B valida cada propuesta contra su vocabulario completo de 248.320 tokens, por lo que la salida final no se degrada respecto a la decodificacion sin borrador.
-- Integracion con llama.cpp: se carga con el flag -md junto al GGUF objetivo y --spec-type draft-dspark, sin parches al motor ni cambios en el cliente.
-- Soporte de conversacion y modo chat mediante --jinja en llama-server.
-- Aceleracion variable segun categoria: mayores ganancias en matematicas (2,115x) y extraccion (1,829x), menores en humanidades (1,272x) y roleplay (1,310x).
-- Funcionamiento con muestreo no greedy (T=1.0, top_p=0.95, top_k=20), donde mantiene 1,386x de aceleracion y 2,64 tokens aceptados por paso.
-- No dispone de capacidades propias de vision, audio, tool calling ni razonamiento multi-paso: esas funciones pertenecen al modelo objetivo Qwen3.5-2B, no al borrador.
+- Generacion de propuestas de tokens para decodificacion especulativa sobre `Qwen/Qwen3.5-2B` en `llama.cpp` upstream.
+- Verificacion conjunta con el modelo objetivo contra el vocabulario completo de 248.320 tokens.
+- Control de confianza por paso mediante cabeza de confianza y parametros `--spec-draft-n-max` y `--spec-draft-p-min`.
+- Integracion directa con `llama-server` mediante `-md <draft.gguf>` y `--spec-type draft-dspark`, sin parches de motor ni cambios en el cliente.
+- Funcionamiento con muestreo greedy y no greedy (probado con `T=1.0`, `top_p=0.95`, `top_k=20`).
+- Soporte de contexto con KV cache cuantizada (`q8_0` en el ejemplo).
+- No es un modelo conversacional autonomo: no genera respuestas finales por si mismo, solo acelera al modelo objetivo.
+- Capacidades multilingues: solo ingles (`en`).
+- No dispone de vision, audio, tool calling ni modo de razonamiento propios; esas capacidades dependen del modelo objetivo `Qwen/Qwen3.5-2B`.
 
 ## Casos de uso
 
-- Servicio de chat de baja latencia en produccion: desplegar llama-server con el objetivo Qwen3.5-2B-Q4_K_M y este borrador reduce el tiempo por token en un 36,2% en greedy (422,45 a 662,14 tok/s en RTX 4090), lo que se traduce directamente en menor latencia percibida en conversaciones multi-turno.
-- Generacion de codigo asistida: en la categoria coding el borrador alcanza 683,85 tok/s (1,620x) con 3,12 tokens aceptados por paso, adecuado para autocompletado en IDE o pipelines de CI/CD que generen parches y tests.
-- Resolucion de problemas matematicos y razonamiento: las categorias math (894,20 tok/s, 2,115x) y reasoning (706,26 tok/s, 1,673x) son donde el borrador rinde mas, por lo que resulta idoneo para servicios de tutoring o validacion de ejercicios con alto volumen de generacion.
-- Extraccion estructurada de informacion: con 773,02 tok/s (1,829x) y 3,58 tokens aceptados por paso en la categoria extraction, es util en pipelines de parseo de documentos y normalizacion de datos.
-- Despliegue en GPU de consumo: el conjunto objetivo mas borrador con cache KV q8_0 consume 3.128 MiB de VRAM pico, por lo que cabe en tarjetas de 8 GB o superiores y permite servir el modelo en estaciones de trabajo o portatiles con GPU dedicada.
-- Evaluacion comparativa de tecnicas de aceleracion: al incluir variantes BF16, Q8_0, Q4_K_M, Q4_K_S, Q4_0 y Q3_K_M con distintas cabezas de salida, sirve como banco de pruebas reproducible para medir el compromiso entre cuantizacion, VRAM y throughput.
-- Reduccion de coste en inferencia por lotes: el aumento de 1,567x en throughput equivale a procesar aproximadamente un 57% mas de tokens por unidad de tiempo con el mismo hardware, lo que reduce el coste por token en tareas de generacion masiva.
+- Servicio de inferencia de baja latencia con `llama-server`: cargar el borrador con `-md` y `--spec-type draft-dspark` junto a `Qwen3.5-2B-Q4_K_M.gguf` para pasar de 422,45 a 662,14 tok/s en una RTX 4090, con un sobrecoste de 1.316 MiB de VRAM.
+- Despliegue en una unica GPU de consumo: el par objetivo + borrador `Q4_0_DS2-hq4` con KV cache `q8_0` ocupa 3.128 MiB de pico, por lo que cabe en GPUs de 8 GB o superiores con margen.
+- Generacion de codigo en produccion: en la categoria `coding` el borrador alcanza 683,85 tok/s (1,620x frente al objetivo sin borrador) con 3,12 tokens aceptados por paso, adecuado para asistentes de autocompletado y pipelines de CI/CD que requieran throughput alto.
+- Procesamiento batch de extraccion de datos: la categoria `extraction` registra 773,02 tok/s (1,829x) y 3,58 tokens aceptados por paso, util para tareas de parsing y extraccion estructurada a gran volumen.
+- Razonamiento matematico y STEM: `math` alcanza 894,20 tok/s (2,115x) y 4,25 tokens aceptados por paso; `stem` 609,22 tok/s (1,443x), lo que reduce el coste por consulta en cargas de resolucion de problemas.
+- Evaluacion comparativa de tecnicas de especulacion: el repositorio incluye un banco de pruebas reproducible sobre 80 prompts de MT-Bench con orden A/B/B/A y dos baselines en frio, util para validar configuraciones de `--spec-draft-n-max` y `--spec-draft-p-min` antes de desplegar.
+- Escritura y roleplay con muestreo no greedy: con `T=1.0`, `top_p=0.95`, `top_k=20` se obtienen 585,82 tok/s (1,386x) y 2,64 tokens aceptados por paso, suficiente para generacion creativa interactiva.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en MT-Bench held-out (80 prompts sin tocar, 8 categorias balanceadas, decodificacion greedy, un solo usuario, cache KV q8_0, RTX 4090, llama.cpp upstream, ejecucion NE-484-qwen35-2b-dspark-v2-eval-r1). Ajustes del borrador: --spec-draft-n-max 5 --spec-draft-p-min 0, seleccionados en un conjunto de desarrollo sintetico disjunto de 8 prompts.
+Medido en la ejecucion `NE-484-qwen35-2b-dspark-v2-eval-r1` sobre `question.jsonl` (80 prompts de MT-Bench en 8 categorias equilibradas, decodificacion greedy, un solo usuario, KV cache `q8_0`, RTX 4090, `llama.cpp` upstream). Ajustes del borrador: `--spec-draft-n-max 5 --spec-draft-p-min 0`.
 
-| Arm | Weighted tok/s | vs Plain (IC bootstrap) | vs Official v1 Q8_0 | vs ngram-mod | Live acc. len | Peak VRAM (MiB) | Large-margin div |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Plain target (dos ejecuciones en frio) | 422,45 | baseline | — | — | — | — | — |
-| ngram-mod | 417,87 | 0,989x | — | baseline | — | — | — |
-| Official DSpark v1 Q8_0 (rasyosef/Qwen3.5-2B-DSpark-GGUF) | 612,83 | 1,451x | baseline | — | 2,85 | 3348 | — |
-| DSpark v2 Q4_0_DS2 + Q4_0 32K head | 662,14 | 1,567x [1,497; 1,645] | 1,081x | 1,585x | 3,00 | 3128 | 0 |
-| DSpark v2 Q4_K_S_DS2 + Q4_0 32K head | 659,44 | 1,561x [1,490; 1,639] | 1,076x | 1,578x | 3,00 | 3130 | 0 |
-| DSpark v2 Q4_K_M_DS2 + Q4_0 32K head | 655,42 | 1,552x [1,481; 1,628] | 1,069x | 1,569x | 3,01 | 3136 | 0 |
-| DSpark v2 Q3_K_M_DS2 + Q4_0 32K head | 655,53 | 1,552x [1,481; 1,628] | 1,070x | 1,569x | 3,00 | 3110 | 0 |
-| DSpark v2 Q4_K_S + Q8_0 markov_w1 + Q4_0 32K head | 658,08 | 1,558x [1,488; 1,635] | 1,074x | 1,575x | 3,00 | 3072 | 0 |
-| DSpark v2 Q4_K_S_DS2 + Q4_K 32K head | 660,18 | 1,563x [1,493; 1,638] | 1,077x | 1,580x | 3,02 | 3130 | 0 |
-| DSpark v2 Q4_K_S_DS2 (Q6_K 32K head) | 659,83 | 1,562x [1,502; 1,627] | 1,077x | 1,579x | 2,89 | 3144 | 0 |
-| DSpark v2 Q4_K_M_DS2 (Q6_K 32K head) | 660,32 | 1,563x [1,502; 1,629] | 1,077x | 1,580x | 2,90 | 3150 | 0 |
-| DSpark v2 Q8_0_DS2 (Q8_0 32K head, F16 markov_w1) | 645,00 | 1,527x [1,466; 1,592] | 1,052x | 1,544x | 2,90 | 3262 | 0 |
-| DSpark v2 BF16 (lossless) | 606,87 | 1,437x [1,379; 1,499] | 0,990x | 1,452x | 2,90 | 3528 | 0 |
+| Arm | Weighted tok/s | vs Plain | vs Official v1 Q8_0 | Live acc. len | Peak VRAM (MiB) | Large-margin div |
+|---|---:|---:|---:|---:|---:|---:|
+| Plain target (dos ejecuciones en frio) | 422,45 | baseline | — | — | — | — |
+| `ngram-mod` | 417,87 | 0,989x | — | — | — | — |
+| Official DSpark v1 Q8_0 (`rasyosef/Qwen3.5-2B-DSpark-GGUF`) | 612,83 | 1,451x | baseline | 2,85 | 3348 | — |
+| DSpark v2 Q4_0_DS2 + Q4_0 32K head | 662,14 | 1,567x [1,497; 1,645] | 1,081x | 3,00 | 3128 | 0 |
+| DSpark v2 Q4_K_S_DS2 + Q4_0 32K head | 659,44 | 1,561x [1,490; 1,639] | 1,076x | 3,00 | 3130 | 0 |
+| DSpark v2 Q4_K_M_DS2 + Q4_0 32K head | 655,42 | 1,552x [1,481; 1,628] | 1,069x | 3,01 | 3136 | 0 |
+| DSpark v2 Q3_K_M_DS2 + Q4_0 32K head | 655,53 | 1,552x [1,481; 1,628] | 1,070x | 3,00 | 3110 | 0 |
+| DSpark v2 Q4_K_S + Q8_0 markov_w1 + Q4_0 32K head | 658,08 | 1,558x [1,488; 1,635] | 1,074x | 3,00 | 3072 | 0 |
+| DSpark v2 Q4_K_S_DS2 + Q4_K 32K head | 660,18 | 1,563x [1,493; 1,638] | 1,077x | 3,02 | 3130 | 0 |
+| DSpark v2 Q4_K_S_DS2 (Q6_K 32K head) | 659,83 | 1,562x [1,502; 1,627] | 1,077x | 2,89 | 3144 | 0 |
+| DSpark v2 Q4_K_M_DS2 (Q6_K 32K head) | 660,32 | 1,563x [1,502; 1,629] | 1,077x | 2,90 | 3150 | 0 |
+| DSpark v2 Q8_0_DS2 (Q8_0 32K head, F16 markov_w1) | 645,00 | 1,527x [1,466; 1,592] | 1,052x | 2,90 | 3262 | 0 |
+| DSpark v2 BF16 (lossless) | 606,87 | 1,437x [1,379; 1,499] | 0,990x | 2,90 | 3528 | 0 |
 
-Desglose por categoria para DSpark v2 Q4_0_DS2 + Q4_0 32K head:
+Desglose por categoria para `DSpark v2 Q4_0_DS2 + Q4_0 32K head`:
 
 | Categoria | Weighted tok/s | vs Plain | Live acc. len |
 |---|---:|---:|---:|
@@ -80,46 +82,50 @@ Desglose por categoria para DSpark v2 Q4_0_DS2 + Q4_0 32K head:
 | stem | 609,22 | 1,443x | 2,73 |
 | writing | 705,68 | 1,668x | 3,24 |
 
-Muestreo no greedy (T=1.0, top_p=0.95, top_k=20, 16 prompts): objetivo plano 422,58 tok/s; borrador ganador 585,82 tok/s (1,386x, 2,64 tokens aceptados por paso). VRAM pico con objetivo Qwen3.5-2B-Q4_K_M, borrador ganador y cache KV q8_0: 3.128 MiB (solo objetivo: 1.812 MiB; sobrecoste del borrador: 1.316 MiB).
+Muestreo no greedy (`T=1.0`, `top_p=0.95`, `top_k=20`, 16 prompts):
+
+| Configuracion | tok/s | vs Plain | Live acc. len |
+|---|---:|---:|---:|
+| Plain target | 422,58 | baseline | — |
+| Winning DSpark draft | 585,82 | 1,386x | 2,64 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3.128 MiB pico con objetivo Qwen3.5-2B-Q4_K_M, borrador Q4_0_DS2-hq4 y cache KV q8_0; el objetivo solo consume 1.812 MiB y el borrador anade 1.316 MiB. Las variantes Q8_0 y BF16 del borrador elevan el pico a 3.262 y 3.528 MiB respectivamente.
-- GPU recomendadas: RTX 4090 (medicion de referencia); cualquier GPU con al menos 4 GB de VRAM libre para la configuracion Q4_0_DS2 y 4 GB o mas para BF16.
-- GPU de consumo: si, cabe en tarjetas de 8 GB o superiores (RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070, RTX 4080, RTX 4090). No se han publicado mediciones en GPU AMD o Apple Silicon.
-- Opciones de despliegue: llama.cpp upstream con soporte qwen35 y --spec-type draft-dspark (llama-server o llama-cli); se carga el borrador con -md junto al GGUF objetivo. No se documenta soporte en vLLM, TGI ni Ollama.
-- Latencia y throughput: 662,14 tok/s en greedy y 585,82 tok/s con muestreo T=1.0 sobre RTX 4090 con objetivo Q4_K_M; el baseline sin borrador es 422,45 y 422,58 tok/s respectivamente.
-- Flags de despliegue de referencia: -ngl 99 -ngld 99 -c 4096 -np 1 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja --spec-type draft-dspark --spec-draft-n-max 5 --spec-draft-p-min 0.
+- VRAM del borrador: 1.316 MiB de sobrecoste segun la medicion con `Qwen3.5-2B-Q4_K_M` como objetivo y KV cache `q8_0`.
+- VRAM total del par objetivo + borrador: 3.128 MiB de pico con `Q4_0_DS2-hq4`; 1.812 MiB solo con el objetivo sin borrador.
+- GPU de referencia: una RTX 4090 (24 GB) con `-ngl 99 -ngld 99`; el par cabe en GPUs consumer de 8 GB o superiores con KV cache cuantizada.
+- GPU recomendadas: RTX 4090 como referencia medida; no se publican mediciones en A100, H100 ni otras GPUs.
+- Opciones de despliegue: `llama.cpp` upstream con soporte `qwen35` y `--spec-type draft-dspark`; `llama-server` con `-md` para el borrador, `-ngl 99 -ngld 99`, `-fa on` y `--cache-type-k q8_0 --cache-type-v q8_0`. No se mencionan soportes para vLLM, Ollama ni TGI.
+- Latencia y throughput: 662,14 tok/s en greedy con el borrador `Q4_0_DS2-hq4` frente a 422,45 tok/s del objetivo sin borrador; 585,82 tok/s con muestreo no greedy frente a 422,58 tok/s.
+- Compatibilidad: requiere `llama.cpp` upstream con el tipo de especulacion `draft-dspark`; no necesita parches de motor ni cambios en el cliente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (tok/s, RTX 4090) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en el banco (tok/s) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| oneiron-dev/Qwen3.5-2B-DSpark-GGUF (Q4_0_DS2-hq4) | 347.068.929 | ventana deslizante 2048 en 4 capas; despliegue de ejemplo con -c 4096 | 662,14 (1,567x sobre plano) | apache-2.0 | GGUF en Hugging Face, 1.273 descargas |
-| rasyosef/Qwen3.5-2B-DSpark-GGUF (v1 Q8_0) | no disponible | no disponible | 612,83 (1,451x sobre plano) | apache-2.0 (heredada del base) | GGUF oficial v1 |
-| ngram-mod (borrador n-gramas de llama.cpp) | no aplica (sin pesos) | no disponible | 417,87 (0,989x sobre plano) | incluido en llama.cpp | integrado en llama.cpp |
-| Sin borrador (Qwen3.5-2B-Q4_K_M plano) | no disponible | no disponible | 422,45 | apache-2.0 | GGUF en unsloth/Qwen3.5-2B-GGUF |
-
-El borrador v2 supera al v1 oficial en un 8,1% de throughput y reduce el pico de VRAM en 220 MiB (3.128 frente a 3.348 MiB), ademas de mejorar la longitud de aceptacion de 2,85 a 3,00 tokens por paso. Frente al borrador n-gramas integrado en llama.cpp, la mejora es de 1,585x.
+| DSpark v2 Q4_0_DS2 + Q4_0 32K head (este) | ~347 M | ventana deslizante 2048 por capa | 662,14 (1,567x vs plain) | apache-2.0 | GGUF en Hugging Face |
+| Official DSpark v1 Q8_0 (`rasyosef/Qwen3.5-2B-DSpark-GGUF`) | no disponible | no disponible | 612,83 (1,451x vs plain) | no disponible | GGUF en Hugging Face |
+| `ngram-mod` (especulacion n-grama en `llama.cpp`) | sin pesos adicionales | depende del objetivo | 417,87 (0,989x vs plain) | n/a (integrado en llama.cpp) | integrado en llama.cpp |
+| Objetivo sin borrador (`Qwen3.5-2B-Q4_K_M`) | 2B (modelo objetivo) | no disponible | 422,45 (baseline) | apache-2.0 (segun modelo base) | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: no puede generar texto por si solo; requiere un GGUF objetivo Qwen3.5-2B cargado con -md y un llama.cpp que soporte qwen35 y --spec-type draft-dspark.
-- Idioma: la model card declara unicamente en; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Dependencia de version: el soporte de qwen35 y draft-dspark solo existe en llama.cpp upstream; versiones antiguas o forks sin esos cambios no cargaran el borrador.
-- Las mediciones se han realizado exclusivamente en una RTX 4090 con objetivo Q4_K_M y cache KV q8_0; el rendimiento en otras GPU, otros objetivos o con cache KV f16 no esta documentado.
-- La aceleracion depende de la categoria: en humanidades (1,272x) y roleplay (1,310x) la ganancia es notablemente menor que en matematicas (2,115x) o extraccion (1,829x).
-- Con muestreo no greedy la ganancia baja de 1,567x a 1,386x, por lo que las cifras greedy no deben extrapolarse a configuraciones de produccion con temperatura alta.
-- El sobrecoste de VRAM del borrador es de 1.316 MiB; en GPU con poca memoria hay que reducir el contexto o la cuantizacion del objetivo.
-- La cuantizacion del borrador es agresiva (hasta Q3_K_M); aunque el benchmark reporta cero divergencias greedy de margen amplio, no se han publicado evaluaciones de calidad mas alla de MT-Bench 80.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-2B y el borrador v1 de rasyosef tienen sus propios terminos que deben verificarse antes de redistribuir.
-- El repositorio tiene 0 likes y 1.273 descargas en el momento de la consulta; es un artefacto reciente (creado el 2026-12-13) sin validacion independiente de terceros.
+- Solo funciona como borrador para `Qwen/Qwen3.5-2B`; no es un modelo autonomo ni genera respuestas finales.
+- Requiere `llama.cpp` upstream con soporte `qwen35` y `--spec-type draft-dspark`; versiones sin ese soporte no lo cargaran correctamente.
+- El rendimiento depende del modelo objetivo y de la cuantizacion elegida: con BF16 lossless el borrador rinde 606,87 tok/s, por debajo de la variante Q4_0_DS2 (662,14 tok/s) y de la v1 oficial Q8_0 en relacion 0,990x.
+- Las mediciones se han realizado solo en una RTX 4090 con `llama.cpp` upstream; no hay datos de rendimiento en otras GPUs ni en otros motores.
+- Idioma declarado: solo ingles (`en`); el comportamiento con prompts en castellano no esta documentado.
+- La ganancia en categorias como `humanities` (1,272x) y `roleplay` (1,310x) es notablemente inferior a la de `math` (2,115x) o `extraction` (1,829x), por lo que el beneficio es desigual segun el tipo de tarea.
+- El muestreo no greedy reduce la ganancia a 1,386x con 2,64 tokens aceptados por paso, frente a 1,567x y 3,00 en greedy.
+- No se dispone de informacion sobre datos de entrenamiento, posibles sesgos ni evaluaciones de seguridad del borrador.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo origen `rasyosef/Qwen3.5-2B-DSpark-v2` y del modelo base `Qwen/Qwen3.5-2B`.
+- Los archivos cuantizados del cuerpo del borrador (`Q4_0_DS2`, `Q4_K_S_DS2`, etc.) pueden introducir pequenas diferencias respecto al BF16; el banco reporta cero divergencias greedy de margen amplio en todas las variantes medidas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/Qwen3.5-2B-DSpark-GGUF
+- Modelo en Hugging Face: https://huggingface.co/oneiron-dev/Qwen3.5-2B-DSpark-GGUF
+- Modelo origen (safetensors BF16): https://huggingface.co/rasyosef/Qwen3.5-2B-DSpark-v2
+- Build oficial v1 GGUF: https://huggingface.co/rasyosef/Qwen3.5-2B-DSpark-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Borrador v2 de origen (safetensors BF16): https://huggingface.co/rasyosef/Qwen3.5-2B-DSpark-v2
-- Borrador v1 oficial en GGUF: https://huggingface.co/rasyosef/Qwen3.5-2B-DSpark-GGUF
-- GGUF objetivo de referencia usado en el ejemplo: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
-- llama.cpp (motor requerido): https://github.com/ggml-org/llama.cpp
+- GGUF del modelo objetivo (ejemplo de ejecucion): https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+- Repositorio de `llama.cpp` (requerido con soporte `qwen35` y `--spec-type draft-dspark`): https://github.com/ggml-org/llama.cpp

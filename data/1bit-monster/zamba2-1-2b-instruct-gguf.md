@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Zamba2-1.2B-instruct-GGUF es una conversión a formato GGUF del modelo Zamba2-1.2B-instruct de Zyphra, publicada por el usuario 1bit-MONSTER. Se trata de un modelo conversacional de arquitectura híbrida Mamba2/atención con 1.727.324.800 parámetros en los pesos completos, pensado para ejecutarse mediante el motor 1bit y la ruta GGUF de llama.cpp.
+Zamba2-1.2B-instruct-GGUF es la conversion a formato GGUF del modelo Zamba2-1.2B-instruct de Zyphra, publicada por el usuario 1bit-MONSTER. Se trata de un modelo de lenguaje conversacional de aproximadamente 1.727 millones de parametros (1.727.324.800 segun los metadatos del Hub) basado en una arquitectura hibrida que combina bloques Mamba2 (state space model) con capas de atencion, lo que le permite mantener un coste de inferencia lineal en la longitud de secuencia en lugar del coste cuadratico de un transformer clasico.
 
-El modelo base, Zamba2-1.2B-instruct, es un modelo de instrucciones de Zyphra que combina capas de espacio de estados (Mamba2) con capas de atención, una arquitectura que busca reducir el coste de inferencia en contextos largos frente a un transformer puro. Esta conversión concreta está orientada a despliegue local y en hardware de consumo, e incluye una corrección propia del proyecto en el kernel Vulkan `SSM_SCAN` para el parámetro `d_state = 64`.
+La relevancia de esta publicacion concreta es doble: por un lado ofrece una version cuantizada en Q8_0 lista para ejecutarse con llama.cpp y el motor 1bit; por otro, el autor documenta un parche en el kernel Vulkan `SSM_SCAN` que corrige el manejo de `d_state = 64` y multiplica por mas de diez la velocidad de decodificacion en la familia Zamba2 (de 4,3 a 45 tok/s en el 2.7B y de 2,1 a 17 tok/s en el 7B sobre el mismo hardware). El checkpoint esta bajo licencia Apache 2.0, heredada del modelo base.
 
-La relevancia de esta ficha radica en que documenta una cuantización Q8_0 de un modelo híbrido SSM/atención de tamaño pequeño, con métricas de rendimiento medidas en hardware Strix Halo, y con advertencias explícitas del autor sobre incompatibilidades actuales en la ruta GPU HRX del motor 1bit.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba2 / atención (Zamba2) |
-| Parámetros totales | 1.727.324.800 (según metadatos del Hub) |
-| Parámetros activos | No disponible (no es MoE) |
+| Arquitectura | Hibrida Mamba2 + atencion (Zamba2) |
+| Parametros totales | 1.727.324.800 (1,73B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Q8_0 (único archivo publicado: `Zamba2-1.2B-instruct-Q8_0.gguf`) |
+| Tipos de cuantizacion | Q8_0 (unica rung publicada) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Zamba2-1.2B-instruct emplea una arquitectura híbrida que alterna bloques Mamba2 (modelos de espacio de estados) con bloques de atención. Esta combinación permite mantener la capacidad de modelado de secuencias de un transformer mientras reduce el coste computacional y de memoria asociado a la atención completa, lo que resulta especialmente relevante en ventanas de contexto largas. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
+Zamba2 es una arquitectura hibrida que intercala bloques Mamba2 (SSM con matriz de estado de dimension `d_state = 64`) con capas de atencion. Esta combinacion busca el rendimiento de los modelos de espacio de estados en secuencias largas manteniendo la capacidad de recuperacion de informacion de la atencion. El soporte de Zamba2 en llama.cpp se incorporo desde el upstream `ggml-org#21412`; el autor de esta conversion anadio el arreglo del kernel Vulkan `SSM_SCAN` para `d_state = 64`, que era el cuello de botella en GPUs con backend Vulkan.
 
-La conversión a GGUF fue realizada por 1bit-MONSTER y el soporte de la arquitectura Zamba2 en llama.cpp se heredó de la contribución upstream `ggml-org#21412`. El proyecto añadió una corrección en el kernel Vulkan `SSM_SCAN` para manejar correctamente `d_state = 64`; según el autor, antes de la corrección se medían 4,3 tok/s en el modelo de 2.7B y 2,1 tok/s en el de 7B, y después de la corrección esas cifras pasaron a 45 y 17 tok/s respectivamente en el mismo hardware. El checkpoint de 1.2B se beneficia de la misma corrección.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo base. El checkpoint publicado es una conversion Q8_0 de `Zyphra/Zamba2-1.2B-instruct@c06b7897`, con referencia BF16 de comparacion (sha256 `6a3981d30a0e2b788958af5add04f828705702a59dd982f8829ef57ea40f256e`). La receta de conversion (comando del cuantizador y sha256 de origen) no esta registrada en la model card, segun la propia auditoria del autor (`gate-waived` en `engine#3723`).
 
 ## Capacidades
 
-- Generación de texto conversacional en formato instruct (el modelo base es `-instruct`).
-- Razonamiento y respuesta a instrucciones en un solo turno o multi-turno, sujeto a la longitud de contexto del modelo base (no disponible en la información proporcionada).
-- Ejecución local mediante llama.cpp y el motor 1bit.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
-- Soporte de arquitectura híbrida SSM/atención, con inferencia más eficiente en secuencias largas que un transformer equivalente.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto conversacional en ingles (el modelo base es un instruct; los idiomas exactos no estan documentados en la informacion disponible).
+- Razonamiento de un solo turno y conversaciones multi-turno, segun el etiquetado `conversational` del Hub.
+- Inferencia con coste lineal en longitud de secuencia gracias a los bloques Mamba2, ventajoso en contextos largos frente a transformers equivalentes.
+- Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en equipos de sobremesa o portátiles: el modelo cabe en memoria de GPU de consumo gracias a su tamaño de 1.7B parámetros y a la cuantización Q8_0, lo que permite desplegar un chatbot privado sin depender de la nube.
-- Prototipado de aplicaciones con arquitecturas SSM: investigadores que quieran evaluar el comportamiento de un modelo híbrido Mamba2/atención en tareas de generación de texto pueden usar este GGUF como punto de partida sin necesidad de convertir pesos ellos mismos.
-- Evaluación de rendimiento en hardware heterogéneo: el autor publica métricas en Strix Halo con backend Vulkan (pp512: 3302 tok/s, tg128: 83,4 tok/s), lo que permite comparar el rendimiento de la ruta GGUF frente a otras alternativas en el mismo equipo.
-- Integración en pipelines de generación de texto de bajo coste: al ser un modelo de 1.2B con licencia Apache 2.0, puede incrustarse en servicios de resumen, clasificación o generación de borradores donde no se requiere un modelo de gran tamaño.
-- Experimentación con llama.cpp y motores compatibles: el archivo GGUF se puede cargar en llama.cpp, Ollama u otros runners que soporten la arquitectura Zamba2, lo que facilita pruebas de integración y benchmarking.
-- Docencia y formación: el tamaño reducido y la licencia permisiva lo hacen adecuado para demostraciones de inferencia local y para explicar el funcionamiento de arquitecturas híbridas SSM/atención en cursos técnicos.
+- Inferencia en CPU y equipos sin GPU dedicada: el checkpoint Q8_0 mide 27,7 tok/s de decodificacion y 147,5 tok/s de prefill en CPU con 4 hilos (`llama-bench`), lo que permite servir un chatbot local en portatiles o servidores sin acelerador.
+- Despliegue en GPU integrada (Strix Halo, Vulkan): el autor reporta 83,4 tok/s de decodificacion (tg128) y 3302 tok/s de prefill (pp512) con Q8_0 en esta APU, cifras suficientes para asistentes interactivos en tiempo real.
+- Prototipado rapido de aplicaciones conversacionales: al ser un modelo de 1,73B con licencia Apache 2.0 y formato GGUF, se integra en pipelines de llama.cpp o el motor 1bit sin coste de licencia y con huella de memoria pequena.
+- Evaluacion de arquitecturas SSM hibridas: util para investigadores que quieran comparar el comportamiento de Mamba2 frente a transformers del mismo tamano en tareas de generacion, con una referencia de calidad medida (KLD medio 0,001535 frente a BF16, top-1 coincidente del 97,843 %).
+- Generacion de texto en entornos con restricciones de memoria: el repositorio completo ocupa 1,8 GB, por lo que cabe en dispositivos con 2-4 GB de RAM disponible en Q8_0.
+- Base para fine-tuning ligero o destilacion: el modelo base instruct en BF16 esta disponible en Zyphra y esta conversion sirve como referencia de cuantizacion para validar recetas de cuantizacion (el autor documenta el instrumento `llama-perplexity --kl-divergence`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de rendimiento de inferencia medidas en hardware Strix Halo con backend Vulkan y cuantización Q8_0:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se documentan metricas de calidad de cuantizacion y de velocidad:
 
-| Métrica | Valor |
-|---|---|
-| pp512 (prefill, 512 tokens) | 3302 tok/s |
-| tg128 (generación, 128 tokens) | 83,4 tok/s |
-| Hardware | Strix Halo, Vulkan, Q8_0 |
-| Fecha de medición | 2026-09 (backend Vulkan, posteriormente retirado) |
-
-El autor indica que estas cifras se midieron con el backend Vulkan del motor, que ya ha sido eliminado, y que las mediciones en la ruta GPU HRX están pendientes de repetirse.
+| Metrica | Valor | Instrumento / condiciones |
+|---|---|---|
+| Mean KLD (Q8_0 vs BF16) | 0,001535 ± 0,000031 | `llama-perplexity --kl-divergence`, 16 x 512 tokens wikitext-2, CPU |
+| Max KLD | 0,050735 | mismo instrumento |
+| Same top-1 | 97,843 ± 0,227 % (SE agrupado 0,175 % sobre 16 chunks) | mismo instrumento |
+| Prefill pp512 (CPU, Q8_0) | 147,5 ± 22,9 tok/s | `llama-bench`, `-dev none -ngl 0 -t 4`, 3 repeticiones |
+| Decode tg128 (CPU, Q8_0) | 27,7 ± 0,0 tok/s | mismo instrumento |
+| Prefill pp512 (Strix Halo, Vulkan, Q8_0) | 3302 tok/s | medicion 2026-09, backend Vulkan retirado |
+| Decode tg128 (Strix Halo, Vulkan, Q8_0) | 83,4 tok/s | misma medicion |
+| Decode 2.7B (antes/despues del fix Vulkan) | 4,3 -> 45 tok/s | mismo hardware |
+| Decode 7B (antes/despues del fix Vulkan) | 2,1 -> 17 tok/s | mismo hardware |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,8 GB y el único archivo es Q8_0, por lo que se necesita aproximadamente 1,8-2 GB de memoria para cargar los pesos, más el espacio de trabajo del contexto.
-- GPU recomendadas: el autor reporta mediciones en Strix Halo (APU con GPU integrada). No se proporcionan datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, por tamaño (1,7B parámetros en Q8_0) es apto para GPUs de consumo con al menos 2-3 GB de VRAM libre, aunque no se han publicado mediciones específicas en esas tarjetas.
-- Opciones de despliegue: motor 1bit (`1bit serve -m Zamba2-1.2B-instruct-Q8_0.gguf --device hrx`), llama.cpp (soporte Zamba2 heredado de `ggml-org#21412`) y cualquier runner compatible con GGUF que soporte la arquitectura.
-- Latencia y throughput estimados: 83,4 tok/s de generación y 3302 tok/s de prefill en Strix Halo con Vulkan y Q8_0 (medición de 2026-09, backend ya retirado).
-- Advertencia de hardware: según el autor, en 1bit OS v2026.49-rc1 la GPU HRX no puede servir esta arquitectura y devuelve "Compute error" por un nodo de copia de estado no soportado (`engine#3491`); `llama-bench` sí funciona. Existe una corrección en el motor posterior a rc1, pero no se ha vuelto a probar con Zamba2.
+- VRAM/RAM estimada: el fichero Q8_0 ocupa aproximadamente 1,8 GB (tamano del repo), por lo que se necesita del orden de 2 GB de memoria disponible para pesos mas el espacio de la KV cache y el estado SSM.
+- GPU recomendadas: el autor reporta mediciones en Strix Halo (APU con Vulkan) a 83,4 tok/s de decodificacion. En la ruta HRX GPU del motor 1bit, la arquitectura Zamba2 devuelve error de computo ("Compute error", nodo de copia de estado no soportado, `engine#3491`) en la version v2026.49-rc1; el arreglo esta en el motor posterior a rc1 pero no re-testado para Zamba2.
+- Cabe en GPU de consumo: si, por tamano (1,8 GB en Q8_0) cabe en cualquier GPU con 2-4 GB de VRAM; no hay mediciones publicadas en RTX 4090, A100 ni H100.
+- Opciones de despliegue: llama.cpp (ruta GGUF), motor 1bit (`1bit serve -m Zamba2-1.2B-instruct-Q8_0.gguf --device hrx`), y cualquier runtime compatible con GGUF que soporte la arquitectura Zamba2 (soporte upstream en `ggml-org#21412`). No se documenta vLLM, TGI ni Ollama.
+- Latencia y throughput: ver tabla de benchmarks. En CPU con 4 hilos, 27,7 tok/s de decodificacion; en Strix Halo con Vulkan, 83,4 tok/s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo en la información proporcionada, por lo que la comparativa se limita a características estructurales frente a alternativas de tamaño similar.
-
-| Modelo | Parámetros | Arquitectura | Contexto | Licencia | Formato disponible |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zamba2-1.2B-instruct-GGUF (esta ficha) | 1,73B | Híbrida Mamba2/atención | No disponible | Apache 2.0 | GGUF (Q8_0) |
-| Zyphra/Zamba2-1.2B-instruct (base) | 1,73B | Híbrida Mamba2/atención | No disponible | Apache 2.0 | Pesos originales (no detallado) |
-| Alternativas de ~1-2B transformer | No disponible | Transformer | No disponible | Variable | No disponible |
+| Zamba2-1.2B-instruct-GGUF (este) | 1,73B | No disponible | Hibrida Mamba2 + atencion | Apache 2.0 | GGUF Q8_0 en este repo; BF16 en Zyphra |
+| Zyphra/Zamba2-1.2B-instruct (base) | 1,73B | No disponible | Hibrida Mamba2 + atencion | Apache 2.0 | Hugging Face (safetensors/BF16) |
+| Zamba2-2.7B-instruct | No disponible | No disponible | Hibrida Mamba2 + atencion | Apache 2.0 | Hugging Face (mencionado en la card) |
+| Zamba2-7B-instruct | No disponible | No disponible | Hibrida Mamba2 + atencion | Apache 2.0 | Hugging Face (mencionado en la card) |
 
-No se han identificado en la información proporcionada modelos comparables concretos con datos verificables de parámetros, contexto y rendimiento.
+No se dispone de datos de benchmarks ni de contexto para comparar con modelos de otra familia (Llama, Qwen, etc.) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que en 1bit OS v2026.49-rc1 la GPU HRX no puede servir esta arquitectura y devuelve "Compute error" por un nodo de copia de estado no soportado (`engine#3491`); la corrección existe en el motor posterior a rc1 pero no se ha revalidado con Zamba2.
-- Las métricas de rendimiento publicadas (83,4 tok/s tg128, 3302 tok/s pp512) se midieron con el backend Vulkan, que el autor indica que ya ha sido retirado; las cifras en la ruta HRX están pendientes de re-medición.
-- No hay información sobre idiomas soportados, longitud de contexto ni sesgos conocidos del modelo base.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible, por lo que no es posible evaluar su rendimiento frente a alternativas.
-- El autor registra en `engine#3723` que la publicación se aprobó con una exención (`gate-waived`) porque ningún conversor produce un GGUF de precisión completa de Zamba2 contra el que medir; tampoco existe ruta Loom para el bloque híbrido Zamba2 (`no-loom-yet: zamba2`, seguimiento en `engine#3741`).
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar las condiciones del repositorio original de Zyphra.
-- El modelo tiene solo 577 descargas y 1 like en el Hub en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
-- Riesgo de alucinación: no disponible en la información proporcionada; al ser un modelo de 1,2B, es razonable esperar una capacidad de razonamiento inferior a modelos de mayor tamaño, aunque no se aportan datos que lo confirmen.
+- La unica rung publicada es Q8_0; no hay escalera de cuantizaciones (Q4, Q5, etc.) para elegir segun presupuesto de memoria.
+- La receta de conversion (comando del cuantizador y sha256 de origen) no esta registrada en la model card, lo que dificulta reproducir la cuantizacion.
+- En el motor 1bit, la ruta HRX GPU no puede servir esta arquitectura en la version v2026.49-rc1 (error de computo por nodo de copia de estado no soportado); el arreglo esta en versiones posteriores a rc1 pero no re-testado para Zamba2.
+- Las mediciones de rendimiento en Strix Halo se hicieron con el backend Vulkan, que ha sido retirado del motor; las cifras HRX estan pendientes de re-medicion.
+- No hay datos publicados de benchmarks de tareas (razonamiento, codigo, matematicas) ni de idiomas soportados.
+- No se documenta soporte de tool calling, function calling ni agentes; para esos casos de uso habria que validar el comportamiento empiricamente.
+- Riesgo de alucinacion propio de un modelo de 1,73B; no hay evaluaciones de seguridad ni de sesgos en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Zyphra y conviene revisar su model card original para condiciones adicionales.
+- La longitud de contexto no esta documentada en esta ficha; no asumir ventanas largas sin verificar en el modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Zamba2-1.2B-instruct-GGUF
+- Repositorio GGUF: https://huggingface.co/1bit-MONSTER/Zamba2-1.2B-instruct-GGUF
 - Modelo base: https://huggingface.co/Zyphra/Zamba2-1.2B-instruct
+- Familia 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
 - Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Issue del motor sobre el error en GPU HRX: https://github.com/1bit-MONSTER/engine/issues/3491
-- Pull request de llama.cpp con la corrección del nodo: https://github.com/1bit-MONSTER/llama.cpp/pull/510
-- Auditoría de publicación: https://github.com/1bit-MONSTER/engine/issues/3723
+- Issue del error HRX en Zamba2: https://github.com/1bit-MONSTER/engine/issues/3491
+- PR del fix del nodo de copia de estado: https://github.com/1bit-MONSTER/llama.cpp/pull/510
+- Auditoria de publicacion: https://github.com/1bit-MONSTER/engine/issues/3723
 - Seguimiento del port Loom para Zamba2: https://github.com/1bit-MONSTER/engine/issues/3741
-- Familia de modelos 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
+- Soporte upstream de Zamba2 en llama.cpp: `ggml-org#21412` (referencia citada en la model card)

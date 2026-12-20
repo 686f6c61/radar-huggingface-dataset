@@ -2,88 +2,92 @@
 
 ## Resumen
 
-El repositorio `Podtyazhki1337/3d-neurons-segmentation` contiene los modelos entrenados del benchmark XSoma3D, un conjunto de modelos de segmentación de instancias de somas neuronales en volumen (pilas TIFF 3D) adquiridas con microscopia sin marcaje (iluminación oblicua y Dodt gradient contrast, DGC) en cortes cerebrales de rata, ratón y humano. No es un modelo generativo de lenguaje, sino un paquete de checkpoints de visión por computador biomédica que cubre seis familias de arquitecturas: nnU-Net v2 (3D fullres), 3D U-Net en Keras, StarDist3D, Cellpose 3, Cellpose-SAM (Cellpose 4) y micro-SAM con ViT-B fine-tuneado.
+XSoma3D es un conjunto de modelos de segmentación de instancias de somas neuronales en pilas 3D de microscopía *label-free* (iluminación oblicua y contraste de gradiente Dodt, DGC) de cortes cerebrales de rata, ratón y humano. Los modelos los publica el autor Podtyazhki1337 en Hugging Face como artefactos entrenados del benchmark XSoma3D, acompañados de un preprint en bioRxiv (2026), un repositorio de código (`neuroseg`) y un dataset de 240 pilas anotadas alojado en Zenodo.
 
-Su relevancia radica en que permite segmentar somas neuronales en datos de microscopia sin marcaje, lo que evita el uso de fluoróforos y simplifica la preparación de tejido, y en que el entrenamiento conjunto en varias especies y modalidades (conjuntos agrupados 101-105 y 108) demuestra generalización cruzada entre especies. El repositorio ocupa 40,9 GB y agrupa decenas de checkpoints con sus ajustes de inferencia documentados en el código de acompañamiento (`neuroseg`).
+No es un modelo de lenguaje: es un paquete de redes de segmentación 3D entrenadas con varios frameworks (nnU-Net v2, U-Net 3D en Keras, StarDist3D, Cellpose 3, Cellpose-SAM y micro-SAM). Su relevancia radica en que aborda la segmentación de somas en microscopía sin marcaje fluorescente, un escenario donde los métodos clásicos suelen fallar, y en que evalúa la generalización entre especies (rata, ratón, humano) y entre dos modalidades ópticas.
+
+El repositorio ocupa 40,9 GB e incluye checkpoints por combinación especie–modalidad y por conjuntos de entrenamiento combinados (pooled). La licencia es MIT y la librería declarada es Keras, aunque el pipeline principal de inferencia se distribuye a través del paquete `neuroseg`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Múltiple: nnU-Net v2 (3D fullres), 3D U-Net (Keras), StarDist3D, Cellpose 3, Cellpose-SAM (ViT, Cellpose 4), micro-SAM (ViT-B `vit_b_lm`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelos de segmentación de imagen 3D); entrada en pilas TIFF (Z, Y, X) |
-| Tipos de cuantizacion | no disponible (pesos en precisión de entrenamiento: `.pth`, `.h5`, `.pt`) |
-| Idiomas soportados | no aplica (modelos de visión) |
+| Arquitectura | Múltiples: nnU-Net v2 (3d_fullres), U-Net 3D (Keras), StarDist3D, Cellpose 3, Cellpose-SAM (cellpose 4) y micro-SAM (ViT-B fine-tuned) |
+| Parametros totales | No disponible (depende de la arquitectura; no se publican cifras por checkpoint) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión 3D; entrada en vóxeles) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (no es modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pth`, `.pt`), Keras/HDF5 (`.h5`), TensorFlow (`best.weights.h5`), más `thresholds.json` en StarDist3D |
-| Resolucion de entrada | DGC: 1 × 0,115 × 0,115 µm; oblicua: 1 × 0,171 × 0,171 µm |
+| Formato de pesos | `.pth` (nnU-Net v2, micro-SAM), `.h5` (Keras, StarDist3D), checkpoints de Cellpose/Cellpose-SAM |
 | Tamaño del repositorio | 40,9 GB |
+| Entrada | Pilas TIFF (Z, Y, X); DGC 1 × 0,115 × 0,115 µm; oblicua 1 × 0,171 × 0,171 µm |
+| Descargas / likes | 843 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El repositorio reúne implementaciones heterogéneas en lugar de una única red. Por un lado, nnU-Net v2 en configuración `3d_fullres` (fold 0, `checkpoint_best.pth`) con el trainer `nnUNetTrainer_Comet`, que solo añade registro de experimentos sobre `nnUNetTrainer` estándar. Por otro, un 3D U-Net en Keras, StarDist3D con umbrales calibrados en validación, Cellpose 3, Cellpose-SAM fine-tuneado desde `cpsam` y micro-SAM fine-tuneado desde `vit_b_lm`. Cada familia se entrena en dos variantes (sin aumento de datos y con aumento ligero) y en dos regímenes: por conjunto especie-modalidad (`human_neurons_dodt`, `mice_neurons_dodt`, `rat_neurons_dodt`, `human_neurons_oblique`, `rat_neurons_oblique`, `mice_neurons_oblique`) y agrupados (rat+mouse DGC, rat+mouse oblicua, todo DGC, toda oblicua, todos los datos, humano DGC+oblicua).
+El repositorio agrupa seis familias de métodos de segmentación de instancias 3D. Para nnU-Net v2 se entrenan variantes `3d_fullres` (fold 0, `checkpoint_best.pth`) por cada conjunto especie–modalidad (`human_neurons_dodt`, `mice_neurons_dodt`, `rat_neurons_dodt`, `human_neurons_oblique`, `rat_neurons_oblique`, `mice_neurons_oblique`) y además conjuntos combinados (*pooled*): rata + ratón DGC (Dataset101), rata + ratón oblicua (102), todo DGC (103), toda oblicua (104), todos los datos (105) y humano DGC + oblicua (108). El entrenador `nnUNetTrainer_Comet` solo añade registro de experimentos sobre `nnUNetTrainer` estándar. También se entrenan U-Net 3D en Keras y StarDist3D, cada uno con y sin aumento de datos (`no_aug`/`light_aug`), y variantes de Cellpose 3, Cellpose-SAM (fine-tuning desde `cpsam`) y micro-SAM (fine-tuning de `vit_b_lm`).
 
-Los datos provienen del dataset XSoma3D, con 240 pilas anotadas y partición train/val/test publicada en Zenodo. El preprocesado de inferencia (normalización, red y post-procesado seleccionado en validación) está codificado en `neuroseg/registry.py`; los hiperparámetros de entrenamiento se detallan en la Tabla Suplementaria S1 del manuscrito. No se indica en la información disponible el número de tokens, el uso de RLHF/DPO ni innovaciones como decodificación especulativa, por tratarse de modelos de segmentación y no de modelos de lenguaje.
+El dataset XSoma3D consta de 240 pilas anotadas con partición train/val/test, procedentes de cortes cerebrales de rata, ratón y humano en dos modalidades de microscopía *label-free*. Los ajustes de entrenamiento se documentan en la Tabla Suplementaria S1 del manuscrito, y los de inferencia (post-procesado, escalado) en `neuroseg/registry.py`. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni detalles de funciones de pérdida o aumentos concretos.
 
 ## Capacidades
 
-- Segmentación de instancias 3D de somas neuronales en pilas TIFF (Z, Y, X).
-- Funcionamiento en microscopia sin marcaje: iluminación oblicua y Dodt gradient contrast (DGC).
-- Generalización entre especies: modelos entrenados en rata, ratón y humano, además de modelos agrupados que combinan especies y modalidades.
-- Seis familias de métodos comparables bajo un mismo pipeline de evaluación, lo que permite elegir el compromiso precisión/coste computacional.
-- Variantes con y sin aumento de datos para analizar robustez.
-- Post-procesado y umbrales calibrados en validación (por ejemplo, `thresholds.json` en StarDist3D).
-- Entrada con tamaño de vóxel específico por modalidad, lo que exige remuestrear las imágenes al espaciado esperado.
+- Segmentación de instancias 3D de somas neuronales en pilas de microscopía *label-free* (DGC e iluminación oblicua).
+- Inferencia por vóxel y etiquetado de instancias individuales, con post-procesado seleccionado sobre datos de validación.
+- Modelos especializados por especie (rata, ratón, humano) y por modalidad óptica, además de modelos combinados (*pooled*) para generalización entre especies y modalidades.
+- Diversidad de frameworks que permite integrar el método en pipelines existentes: nnU-Net v2, Keras, StarDist3D, Cellpose 3, Cellpose-SAM y micro-SAM.
+- Paquete `neuroseg` con API de Python (`load_model`, `read_volume`, `predict`) y CLI (`python -m neuroseg.predict`).
+- Reproducibilidad de resultados del test set mediante `neuroseg.reproduce` sobre los datos de Zenodo.
+- No dispone de capacidades de generación de texto, razonamiento, código, tool calling ni agentes: es un modelo puramente de visión 3D.
 
 ## Casos de uso
 
-- Segmentación de somas en cortes cerebrales de rata con DGC: usar `nnunet` con el modelo `rat_dgc` sobre pilas a 1 × 0,115 × 0,115 µm para obtener etiquetas de instancia listas para conteo y morfometría.
-- Análisis morfológico de neuronas humanas en iluminación oblicua: `cellpose_sam` con `human_oblique` ofrece una alternativa basada en ViT fine-tuneado cuando se busca mayor tolerancia a variaciones de contraste.
-- Estudios comparativos entre especies: los modelos agrupados (por ejemplo, Dataset105 con todos los datos) permiten aplicar un único modelo a pilas de rata, ratón y humano y evaluar la generalización cruzada.
-- Reproducción de resultados del manuscrito: el comando `neuroseg.reproduce` descarga el dataset de Zenodo y ejecuta la evaluación sobre el split de test, útil para validar pipelines antes de usarlos en datos propios.
-- Integración en pipelines de análisis de imagen: la API `load_model`/`read_volume` permite incrustar la segmentación en flujos automatizados de cuantificación neuronal.
-- Selección de arquitectura según recursos: comparar nnU-Net v2, StarDist3D y Cellpose-SAM sobre el mismo volumen para decidir qué método se despliega en un servidor con GPU limitada.
-- Anotación asistida: generar máscaras iniciales con un modelo rápido (3D U-Net o Cellpose) y corregirlas manualmente para construir nuevos conjuntos etiquetados.
+- Segmentación automatizada de somas en neurociencia: uso directo de los checkpoints `rat_dgc`, `mice_dodt` o `human_oblique` sobre pilas TIFF para obtener etiquetas de instancias sin marcaje fluorescente, reduciendo artefactos de fotoblanqueo y toxicidad.
+- Análisis morfométrico de densidad neuronal: a partir de las etiquetas 3D se pueden calcular volúmenes, densidades y distribución espacial de somas por capa, útil en estudios de degeneración o desarrollo.
+- Generalización entre especies: los modelos *pooled* (Dataset101–105, 108) permiten aplicar un único checkpoint a datos de rata, ratón y humano en la misma modalidad, simplificando pipelines multi-especie.
+- Comparación de modalidades ópticas: entrenar y evaluar modelos DGC frente a oblicua permite seleccionar el método y la modalidad más adecuados según el microscopio disponible.
+- Integración en pipelines de imagen biomédica: el paquete `neuroseg` expone `load_model` y `predict`, de modo que puede encadenarse a procesos de normalización, registro y análisis posteriores en Python.
+- Reproducción de experimentos: `neuroseg.download_data` y `neuroseg.reproduce` permiten replicar las cifras del manuscrito sobre el test set de Zenodo, útil para validación metodológica y revisión por pares.
+- Benchmarking de métodos de segmentación: el repositorio ofrece seis familias de modelos sobre el mismo dataset, lo que permite comparar nnU-Net, StarDist, Cellpose y micro-SAM en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a la Tabla Suplementaria S12 del manuscrito para los resultados de los conjuntos agrupados y al comando `neuroseg.reproduce` para reproducir las métricas del test.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la Tabla Suplementaria S12 del manuscrito para los resultados de los conjuntos *pooled* y a la Tabla Suplementaria S1 para los ajustes de entrenamiento, pero las cifras no aparecen en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; depende del método y del tamaño de la pila. nnU-Net 3D fullres y los modelos basados en ViT (Cellpose-SAM, micro-SAM) son los más exigentes.
-- GPU recomendadas: no disponibles en la información proporcionada; por el tipo de modelos (3D fullres y ViT-B) se espera que requieran GPU con memoria suficiente para volúmenes 3D completos o troceados.
-- Cabe en GPU de consumo: no disponible; los modelos 3D U-Net y StarDist3D son los candidatos más ligeros, pero no se especifican requisitos.
-- Opciones de despliegue: paquete `neuroseg` del repositorio de código, con entornos conda separados por framework (`environments/nnunet.yml` y equivalentes); inferencia vía `python -m neuroseg.predict` o API Python.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Al tratarse de volúmenes 3D (Z, Y, X) con vóxeles de 0,115–0,171 µm en XY, el consumo depende del tamaño de la pila y del método; nnU-Net `3d_fullres` y micro-SAM (ViT-B) son los más exigentes.
+- GPU recomendadas: no se especifican. Por el tipo de carga (inferencia 3D con redes convolucionales y ViT-B), son razonables GPU con 16–24 GB o más (RTX 4090, A100, H100), aunque no hay cifras publicadas que lo confirmen.
+- Cabe en GPU de consumo: no disponible; depende del tamaño de la pila y del checkpoint.
+- Opciones de despliegue: el pipeline oficial es el paquete `neuroseg` con entornos conda por framework (`environments/nnunet.yml`, un entorno por framework). Los checkpoints de nnU-Net v2 se cargan con nnU-Net estándar; los de Keras con TensorFlow/Keras; StarDist3D con su librería; Cellpose y Cellpose-SAM con cellpose; micro-SAM con su repositorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| XSoma3D (este repositorio) | Conjunto de 6 familias (nnU-Net v2, 3D U-Net, StarDist3D, Cellpose 3/4, micro-SAM) | Pilas TIFF 3D, DGC y oblicua | MIT | Hugging Face + código en GitHub |
-| nnU-Net v2 (original) | Segmentación biomédica 3D genérica | Volúmenes 3D | Apache 2.0 (según distribución original) | Repositorio oficial |
-| StarDist3D (original) | Segmentación de instancias basada en estrellas convexas | Volúmenes 3D | BSD-3-Clause (según distribución original) | Repositorio oficial |
-| Cellpose / Cellpose-SAM | Segmentación de células y núcleos 2D/3D | Imágenes 2D y pilas | BSD-3-Clause (según distribución original) | Repositorio oficial |
+| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| XSoma3D (este repo) | Paquete de segmentación 3D (nnU-Net, U-Net 3D, StarDist3D, Cellpose, Cellpose-SAM, micro-SAM) | No disponible | Pilas TIFF 3D, vóxel 0,115–0,171 µm XY | MIT | Hugging Face (40,9 GB), código en GitHub, dataset en Zenodo |
+| nnU-Net v2 (vanilla) | Segmentación 3D genérica | No disponible | Volúmenes 3D | Apache 2.0 (según el proyecto original) | Público |
+| Cellpose-SAM (`cpsam`) | Segmentación de instancias 2D/3D | No disponible | Imágenes 2D y pilas | Licencia del proyecto Cellpose (no verificada aquí) | Público |
+| micro-SAM (`vit_b_lm`) | Segmentación con SAM adaptado a microscopía | ViT-B (no se detalla cifra) | Imágenes de microscopía | Licencia del proyecto micro-SAM (no verificada aquí) | Público |
 
-La comparativa se limita a las familias de métodos que el propio repositorio reimplementa y fine-tunea; no se dispone de métricas comparativas publicadas en la información proporcionada.
+La ventaja diferencial de XSoma3D es que ofrece checkpoints ajustados específicamente a somas neuronales en microscopía *label-free* de tres especies y dos modalidades, con un benchmark y dataset asociados. Los modelos base (nnU-Net, Cellpose-SAM, micro-SAM) son genéricos y no están especializados en este dominio.
 
 ## Limitaciones y advertencias
 
-- Los modelos están especializados en somas neuronales de cortes cerebrales de rata, ratón y humano; su uso en otras especies, tejidos o modalidades no está validado.
-- La entrada debe respetar el tamaño de vóxel de la modalidad (DGC 1 × 0,115 × 0,115 µm; oblicua 1 × 0,171 × 0,171 µm); no remuestrear puede degradar la segmentación.
-- Es necesario elegir un modelo entrenado en la misma modalidad que las imágenes; mezclar DGC y oblicua sin usar los modelos agrupados adecuados introduce error.
-- No hay información sobre sesgos, tasas de alucinación (no aplica en segmentación, pero sí falsos positivos/negativos) ni métricas de robustez fuera del conjunto de test.
-- El repositorio pesa 40,9 GB, lo que complica su descarga y almacenamiento en entornos limitados.
-- La licencia MIT permite uso comercial, pero se recomienda citar el preprint y el dataset XSoma3D según indica el autor.
-- Los modelos dependen de un pipeline de post-procesado específico (`neuroseg/registry.py`); usar los checkpoints fuera de ese pipeline puede alterar los resultados.
-- No se especifican requisitos de hardware ni latencias, por lo que el dimensionamiento en producción debe medirse empíricamente.
+- Dominio muy restringido: solo somas neuronales en cortes cerebrales de rata, ratón y humano con DGC u oblicua; no se ha validado en otras especies, tejidos ni modalidades.
+- Requiere respetar el tamaño de vóxel de la modalidad (DGC 1 × 0,115 × 0,115 µm; oblicua 1 × 0,171 × 0,171 µm); usar un modelo entrenado en la modalidad equivocada degrada el resultado.
+- El repositorio pesa 40,9 GB, lo que complica su descarga y almacenamiento en entornos con recursos limitados.
+- No se publican métricas de rendimiento en la información disponible, por lo que no es posible evaluar la calidad esperada sin consultar el preprint.
+- Los modelos *pooled* pueden generalizar peor que los específicos por especie en datos de una sola especie; conviene validar ambos en el caso de uso concreto.
+- Riesgo de alucinación de instancias (falsos positivos o fusiones de somas) no cuantificado en el material disponible; en producción conviene revisión humana o umbrales de confianza.
+- Licencia MIT: permite uso comercial, pero el manuscrito y el dataset tienen sus propias condiciones de cita; se debe citar el preprint y el dataset de Zenodo.
+- El autor del repositorio de Hugging Face (`Podtyazhki1337`) y los autores del preprint no coinciden en el nombre; conviene verificar la procedencia antes de uso en producción.
+- No es un modelo de lenguaje: no soporta texto, tool calling ni agentes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Podtyazhki1337/3d-neurons-segmentation
-- Código (inferencia, reproducción, entrenamiento): https://github.com/podtyazhki1337/3d-neurons-segmentation
+- Hugging Face: https://huggingface.co/Podtyazhki1337/3d-neurons-segmentation
 - Preprint (bioRxiv): https://doi.org/10.64898/2026.12.14.773853
+- Código (inferencia, reproducción, entrenamiento): https://github.com/podtyazhki1337/3d-neurons-segmentation
 - Dataset XSoma3D (Zenodo): https://doi.org/10.5281/zenodo.19812777

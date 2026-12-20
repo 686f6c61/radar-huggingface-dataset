@@ -2,83 +2,83 @@
 
 ## Resumen
 
-Kiel-2-Jotex es un modelo de generacion de texto derivado de Qwen2.5-1.5B-Instruct, publicado por el usuario kiel2 en Hugging Face. Segun la model card, el modelo fue ajustado mediante fine-tuning y convertido a formato GGUF usando Unsloth, y se distribuye con dos cuantizaciones (Q8_0 y Q4_K_M) junto con un Modelfile de Ollama para despliegue sencillo.
+Jotex (identificado en la model card como Kiel-2-Jotex) es un modelo de generacion de texto derivado de Qwen/Qwen2.5-1.5B-Instruct, publicado por el usuario kiel2 en Hugging Face. Se trata de un ajuste fino (finetune) del modelo base de 1.500 millones de parametros de Qwen, orientado a generar respuestas conversacionales y distribuido tanto en formato safetensors como en GGUF cuantizado para su uso con llama.cpp y Ollama.
 
-El modelo se presenta como una variante "branded" (etiquetas kiel, kiel-branded, jotex) orientada a generacion conversacional y compatible con endpoints. Su relevancia practica radica en que ofrece un modelo pequeno (1.5B parametros) en formatos listos para ejecucion local con llama.cpp y Ollama, lo que facilita su uso en entornos con recursos limitados.
+El modelo hereda la arquitectura Qwen2 y la licencia Apache 2.0 del modelo base, lo que permite uso comercial sin restricciones adicionales conocidas. Su relevancia practica radica en que ofrece una alternativa ligera y cuantizable (archivos Q4_K_M y Q8_0) pensada para ejecutarse en hardware modesto, incluidas GPU de consumo, con soporte directo para despliegue mediante llama-cli y Ollama.
 
-La informacion publicada es escasa: no se detallan datos de entrenamiento, licencia, idiomas ni resultados de benchmarks, por lo que varias especificaciones deben marcarse como no disponibles.
+No obstante, la informacion publicada es muy limitada: la model card no detalla el proceso de ajuste fino, los datos de entrenamiento, los idiomas soportados ni resultados de evaluacion. Cualquier evaluacion de su calidad debe hacerse de forma empirica sobre el propio modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, segun tags y nombre de ficheros) |
-| Parametros totales | 1.5B (indicado en los nombres de fichero: qwen2.5-1.5b-instruct) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 y Q4_K_M (GGUF) |
+| Arquitectura | Transformer Qwen2 (heredada de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.500 millones (modelo base Qwen2.5-1.5B-Instruct) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero no se confirma para este finetune) |
+| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M; pesos safetensors en el repo |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors y GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parametros. La model card indica que fue sometido a fine-tuning y convertido a GGUF mediante Unsloth, herramienta que acelera el entrenamiento y la cuantizacion. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF o DPO en el ajuste adicional.
+Jotex es un ajuste fino del modelo Qwen2.5-1.5B-Instruct, que emplea la arquitectura Qwen2, un transformer decoder-only denso con atencion por grupos (GQA) y normalizacion RMSNorm. El modelo base fue entrenado por Alibaba Qwen con datos multilingues y posteriormente alineado mediante instrucciones; Jotex parte de ese checkpoint ya instruido.
 
-Tampoco se documentan innovaciones tecnicas propias del autor. La unica informacion operativa relevante es el uso de Unsloth para el proceso de ajuste y conversion, y la inclusion de un Modelfile de Ollama para despliegue local.
+Segun la model card, el finetune y la conversion a GGUF se realizaron con Unsloth, una biblioteca de entrenamiento optimizada que acelera el ajuste fino (el autor indica "2x faster"). No se especifica el conjunto de datos utilizado, el numero de tokens de entrenamiento, si hubo tecnicas de alineacion adicionales como RLHF o DPO, ni hiperparametros del ajuste. Tampoco se documenta ninguna innovacion tecnica adicional respecto al modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Ejecucion local mediante llama.cpp (`llama-cli -hf kiel2/Jotex --jinja`) y Ollama.
-- Soporte de plantillas de chat mediante flag `--jinja`.
-- Capacidades heredadas de Qwen2.5-1.5B-Instruct (razonamiento basico, codigo y matematicas de nivel pequeno), aunque no se documentan explicitamente en la model card.
-- No se documenta soporte de tool calling, agentes, vision ni audio.
+- Generacion de texto conversacional en formato instruccion, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Razonamiento basico y respuesta a preguntas generales, limitado por el tamano de 1.500 millones de parametros.
+- Generacion de codigo y matematicas basicas, segun las capacidades del modelo base.
+- Soporte de plantilla de chat Jinja (la model card recomienda usar `--jinja` en llama-cli).
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun los tags del repositorio.
+- Capacidades multilingues: no disponibles de forma explicita en la informacion proporcionada, aunque el modelo base Qwen2.5 tiene soporte multilingue.
+- Soporte de tool calling y agentes: no documentado en la model card; no se puede confirmar.
 
 ## Casos de uso
 
-- Prototipado rapido de chatbots locales: el modelo puede ejecutarse con Ollama o llama.cpp en equipos modestos gracias a sus cuantizaciones Q4_K_M y Q8_0, lo que permite iterar sobre prompts sin depender de la nube.
-- Asistentes conversacionales embebidos en aplicaciones de escritorio: al ser un modelo de 1.5B, puede integrarse en herramientas locales donde el coste de inferencia y la privacidad son prioritarios.
-- Generacion de texto en entornos con GPU consumer: las cuantizaciones GGUF permiten desplegar el modelo en tarjetas con poca VRAM (por ejemplo, RTX 3060 o superiores) para tareas de resumen o redaccion.
-- Educacion y experimentacion con fine-tuning: al estar construido sobre Qwen2.5-1.5B-Instruct y documentarse el uso de Unsloth, sirve como base para aprender a ajustar y cuantizar modelos pequenos.
-- Evaluacion comparativa de variantes "branded": util para investigadores que quieran comparar el comportamiento de variantes ajustadas frente al Qwen2.5-1.5B-Instruct original.
-- Despliegue en pipelines de generacion de texto por lotes: la compatibilidad con endpoints permite integrarlo en servicios HTTP para tareas de generacion masiva de texto corto.
+- Asistente conversacional local: el modelo puede ejecutarse en un portatil o equipo de sobremesa con llama.cpp o Ollama gracias a sus archivos GGUF Q4_K_M y Q8_0, ofreciendo respuestas conversacionales sin conexion a internet.
+- Prototipado rapido de aplicaciones de chat: al ser un modelo pequeno y con licencia Apache 2.0, es adecuado para validar pipelines de generacion de texto con transformers o TGI antes de escalar a modelos mayores.
+- Generacion de texto en entornos con recursos limitados: su tamano de 1.500 millones de parametros permite desplegarlo en GPU de consumo (por ejemplo, RTX 3060 o superiores) con cuantizacion Q4_K_M, ocupando pocos gigabytes de VRAM.
+- Clasificacion y resumen de documentos cortos: el modelo puede utilizarse en tareas de extraccion o resumen de textos breves en aplicaciones internas donde no se requiere un modelo de gran escala.
+- Educacion y experimentacion: sirve como base para estudiar tecnicas de finetuning con Unsloth y comparar el comportamiento de un modelo ajustado frente a su base Qwen2.5-1.5B-Instruct.
+- Integracion en herramientas de linea de comandos: la model card proporciona ejemplos con `llama-cli -hf kiel2/Jotex --jinja`, lo que facilita su uso en scripts y terminales para tareas de generacion rapida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion (MMLU, HumanEval, GSM8K u otras) ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1.5-2 GB en Q4_K_M y 2-2.5 GB en Q8_0 (estimacion basada en el tamano de 1.5B parametros; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 3060, RTX 4060); tambien puede ejecutarse en CPU mediante llama.cpp.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 4 GB o mas.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (Modelfile incluido), y potencialmente otros runners compatibles con GGUF; no se documenta soporte de vLLM o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB en cuantizacion Q4_K_M y 5-6 GB en Q8_0, considerando el tamano de 1.500 millones de parametros y el overhead de contexto (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para Q8_0; GPU de consumo como RTX 3060, RTX 4060 o superiores son suficientes. En entornos profesionales, A100 o H100 no son necesarias para este tamano, aunque pueden usarse.
+- Cabe en GPU de consumo: si, en modelos con 6 GB o mas de VRAM; en CPU tambien es viable con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf kiel2/Jotex --jinja`), Ollama (la model card incluye un Modelfile), transformers, text-generation-inference y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Kiel-2-Jotex | 1.5B | No disponible | No disponible | Hugging Face (GGUF y safetensors) |
-| Qwen2.5-1.5B-Instruct | 1.5B | No disponible en esta ficha | Qwen License (segun el modelo base) | Hugging Face |
-| Llama 3.2 1B Instruct | 1.2B | No disponible en esta ficha | Llama 3.2 Community License | Hugging Face |
-| Gemma 2 2B | 2B | No disponible en esta ficha | Gemma Terms of Use | Hugging Face |
+| Jotex (kiel2) | 1.500 M | No disponible | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens (segun documentacion del modelo base) | Apache 2.0 | Hugging Face |
+| Llama 3.2 1B Instruct | 1.200 M | 128.000 tokens | Llama 3.2 Community License | Hugging Face |
+| Gemma 2 2B Instruct | 2.600 M | 8.192 tokens | Gemma Terms of Use | Hugging Face |
 
-Nota: los datos de contexto y licencia de los modelos comparables no se han verificado en la informacion proporcionada; se indican a modo de referencia general de la categoria.
+Jotex comparte arquitectura, tamano y licencia con Qwen2.5-1.5B-Instruct, del que deriva; la diferencia principal es el ajuste fino adicional realizado por el autor, cuyos efectos no estan documentados con metricas. Frente a Llama 3.2 1B y Gemma 2 2B, Jotex ofrece una licencia Apache 2.0 mas permisiva que las licencias comunitarias de Meta y Google, aunque con un contexto y unas capacidades no verificadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia, lo que impide confirmar si el uso comercial esta permitido.
-- No se documentan los idiomas soportados; al derivar de Qwen2.5, es probable el soporte multilingue, pero no esta confirmado por el autor.
-- No se detallan datos de entrenamiento ni proceso de ajuste, por lo que el riesgo de sesgos y alucinaciones es dificil de evaluar.
-- Al ser un modelo de 1.5B parametros, su capacidad de razonamiento complejo, matematicas avanzadas y generacion de codigo extenso es limitada.
-- La ausencia de benchmarks impide comparar su rendimiento con el modelo base de forma objetiva.
-- El modelo tiene muy pocas descargas (180) y likes (1), lo que sugiere una validacion comunitaria escasa.
-- No se documenta soporte de tool calling ni de agentes, por lo que no deberia asumirse en produccion.
+- Sesgos conocidos: no documentados en la model card; al heredar el modelo base Qwen2.5-1.5B-Instruct, es probable que presente sesgos similares a los de dicho modelo, pero no hay informacion especifica.
+- Riesgo de alucinacion: inherente a los modelos de 1.500 millones de parametros; no se han publicado evaluaciones de fidelidad.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan confirmados para este finetune; conviene verificar el comportamiento en el idioma de uso antes de desplegarlo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se conocen restricciones adicionales.
+- Caveats para produccion: la model card no documenta datos de entrenamiento, evaluaciones ni proceso de alineacion, por lo que la calidad y seguridad del modelo no estan verificadas; se recomienda realizar pruebas propias antes de usarlo en entornos productivos. El autor lo etiqueta como "kiel-branded" y "jotex", sin mas contexto sobre su proposito.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/Jotex
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Unsloth (herramienta de finetuning y conversion): https://github.com/unslothai/unsloth

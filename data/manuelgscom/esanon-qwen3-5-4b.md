@@ -2,95 +2,113 @@
 
 ## Resumen
 
-`esanon-qwen3.5-4b` es un modelo de deteccion y anonimizacion de datos personales en textos en castellano, desarrollado por el usuario `manuelgscom`. Consiste en un ajuste fino con LoRA sobre `Qwen/Qwen3.5-4B` para una unica tarea: localizar y clasificar hasta 18 tipos de datos personales (nombres, DNI, NIE, CIF, IBAN, telefonos, direcciones, correos, tarjetas, IP, matricula, contrasenas, etc.) y devolver sus posiciones exactas en el texto original.
+`esanon-qwen3.5-4b` es un modelo de deteccion de datos personales (PII) en textos en castellano, desarrollado por el usuario de Hugging Face `manuelgscom` como parte de la coleccion `esanon`. Se trata de un ajuste fino con LoRA sobre el modelo base `Qwen/Qwen3.5-4B`, especializado en localizar y delimitar 18 tipos de datos personales (nombres, DNI, NIE, CIF, IBAN, telefonos, direcciones, entre otros) en textos en espanol de Espana y America. El modelo devuelve las posiciones de cada entidad para que puedan eliminarse o anonimizarse antes de almacenar, compartir o enviar el texto a un LLM en la nube.
 
-El modelo resuelve un problema concreto de cumplimiento normativo: la necesidad de eliminar o enmascarar informacion personal antes de almacenar, compartir o enviar textos a servicios de IA en la nube, en el marco del RGPD. Su relevancia radica en que combina una precision muy alta (F1 estricto de 0,999 en datos sinteticos, 0,998 en textos generados por otro LLM y 0,940 en el corpus clinico real MEDDOCAN) con un tamano de 4B parametros (2,8 GB en GGUF) que permite ejecutarlo en hardware modesto mediante llama.cpp.
+El modelo resuelve un problema regulatorio y de privacidad concreto: la necesidad de detectar PII de forma fiable antes de procesar textos con modelos externos, en el marco del RGPD. Es relevante porque combina un modelo generativo de 4B parametros con un rendimiento muy alto en la tarea especifica (F1 estricto de 0,999 en la parte A, 0,998 en la parte B y 0,940 en la parte C del benchmark `esanon-bench`), superando claramente a detectores dedicados como GLiNER2-PII (0,746 en la parte B) y a un Qwen3.5-9B sin ajuste fino con prompt largo (0,898).
 
-Forma parte de la coleccion `esanon`, compuesta por siete modelos entrenados sobre los mismos datos y evaluados con el mismo banco de pruebas `esanon-bench`, todos con licencia Apache 2.0.
+El modelo se distribuye con licencia Apache 2.0, en formatos PEFT (adaptador LoRA sobre safetensors) y GGUF para su uso con llama.cpp, con soporte para espanol e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base: Qwen/Qwen3.5-4B) con adaptador LoRA (PEFT) |
-| Parametros totales | 4B (modelo base); el adaptador LoRA se distribuye por separado en el repo |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de despliegue usa `-c 8192`) |
-| Tipos de cuantizacion | GGUF, con cuantizacion Q4_K_M disponible (2,8 GB) |
+| Arquitectura | Transformer generativo (Qwen3.5-4B) con adaptador LoRA (PEFT) |
+| Parametros totales | 4B (modelo base Qwen/Qwen3.5-4B); tamano del repo 2,9 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (disponible en el repo); cuantizaciones concretas no disponibles |
 | Idiomas soportados | es, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) y GGUF (para llama.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en `Qwen/Qwen3.5-4B`, un transformer decoder-only, y se ha afinado mediante LoRA (PEFT) para una tarea concreta de token classification: deteccion de datos personales en texto en castellano. El ajuste se realizo sobre un conjunto de datos propio no detallado en la informacion disponible, con un prompt de sistema fijo que enumera los 18 tipos de entidad a detectar y pide una respuesta en JSON con los fragmentos copiados literalmente del texto de entrada.
+El modelo parte de `Qwen/Qwen3.5-4B`, un transformer generativo de 4.000 millones de parametros, y se ajusta mediante LoRA (Low-Rank Adaptation) para una unica tarea: la deteccion y localizacion de datos personales en texto en castellano. El adaptador resultante se publica en formato PEFT sobre safetensors, y tambien se ofrece una version en GGUF para ejecucion con llama.cpp.
 
-La inferencia se plantea en modo de razonamiento desactivado (`--reasoning-budget 0` en llama.cpp y `enable_thinking: false` en la peticion), con temperatura 0, hasta 2048 tokens de respuesta y un esquema JSON como restriccion de salida. El script de referencia `esanon.py` solo usa la biblioteca estandar de Python y envia una peticion de chat por texto a `/v1/chat/completions`. No se han publicado datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+El entrenamiento se realizo sobre datos sinteticos y textos en espanol, segun se desprende de la evaluacion en `esanon-bench`, que incluye una parte A sintetica, una parte B escrita por otro LLM distinto al usado en el entrenamiento, y una parte C basada en MEDDOCAN (corpus de textos clinicos en espanol). No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo genera una lista JSON de valores detectados que el codigo posterior localiza en el texto, a diferencia de los clasificadores de la misma coleccion que etiquetan token a token.
 
 ## Capacidades
 
-- Deteccion de datos personales en textos en castellano de Espana y America, con devolucion de posiciones (inicio y fin) y tipo de entidad.
-- Clasificacion en 18 categorias: CIF, CODIGO_POSTAL, CONTRASENA, DIRECCION, DNI, EMAIL, FECHA_NACIMIENTO, IBAN, ID_NACIONAL, IP, MATRICULA, NIE, NSS, PASAPORTE, PERSONA, TARJETA, TELEFONO y USUARIO.
-- Anonimizacion o redaccion del texto sustituyendo cada entidad por una etiqueta entre corchetes (`[PERSONA]`, `[DNI]`, `[IBAN]`, etc.).
-- Salida estructurada en JSON con esquema forzado, lo que facilita el consumo programatico.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; de hecho, el modelo se usa con el razonamiento desactivado.
-- Capacidades multilingues: espanol como idioma principal; el ingles figura en los metadatos, pero no se detallan resultados en ingles.
-- Capacidad especial: modo de razonamiento (etiquetas think) heredado del modelo base, desactivado en el flujo recomendado.
+- Deteccion de datos personales en textos en castellano de Espana y America: hasta 18 tipos de entidades, incluyendo nombres, DNI, NIE, CIF, IBAN, telefonos y direcciones.
+- Localizacion de entidades: devuelve las posiciones (offsets) de cada dato detectado para permitir su eliminacion o anonimizacion.
+- Generacion de texto y salida estructurada en JSON con la lista de valores detectados.
+- Soporte multilingue limitado a espanol e ingles (la tarea esta orientada al espanol).
+- Integracion con llama.cpp mediante el formato GGUF.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes o modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Anonimizacion previa al envio a LLM en la nube: el modelo detecta y sustituye los datos personales de un texto antes de pasarlo a un servicio externo, reduciendo la exposicion de informacion sensible conforme al RGPD.
-- Enmascarado de registros en bases de datos y logs: procesar lotes de textos (tickets, correos, formularios) para reemplazar DNI, IBAN, telefonos y direcciones antes de almacenarlos o exportarlos.
-- Cumplimiento normativo en atencion al cliente: redactar conversaciones multi-turno antes de archivarlas o de usarlas para entrenar otros modelos, manteniendo la estructura textual.
-- Preprocesado de documentacion clinica: la parte C del banco de pruebas usa MEDDOCAN (corpus clinico real), por lo que el modelo es aplicable a la desidentificacion de informes medicos, aunque con un F1 inferior (0,940).
-- Pseudonimizacion en entornos de desarrollo: generar copias de conjuntos de datos con datos personales reemplazados por etiquetas antes de compartirlos con equipos o terceros.
-- Filtrado de datos para pipelines de analitica: detectar y eliminar identificadores antes de alimentar sistemas de BI o busqueda interna.
-- Integracion en servidores locales con llama.cpp: desplegar el GGUF Q4_K_M en un servidor interno que expone `/v1/chat/completions` y consumirlo desde scripts sin dependencias externas.
+- Anonimizacion previa a envio a LLMs en la nube: el modelo detecta y localiza PII en el texto del usuario antes de enviarlo a una API externa, permitiendo sustituir o eliminar los datos sensibles y cumplir con el RGPD.
+- Cumplimiento normativo en atencion al cliente: en conversaciones multi-turno con clientes, el modelo identifica DNI, IBAN o telefonos en los mensajes para redactarlos antes de almacenarlos en bases de datos o registros de auditoria.
+- Procesamiento de documentos clinicos: la parte C del benchmark se basa en MEDDOCAN, por lo que el modelo es adecuado para detectar datos identificativos en historiales o informes medicos en espanol antes de compartirlos con terceros.
+- Limpieza de datasets para entrenamiento: antes de publicar o reutilizar corpus en espanol, el modelo permite localizar y eliminar datos personales de forma automatizada.
+- Redaccion de documentos legales o administrativos: deteccion de CIF, NIE y direcciones en contratos o expedientes para su anonimizacion previa a la revision por parte de terceros.
+- Integracion en pipelines de preprocesamiento con llama.cpp: al disponer de GGUF, el modelo puede desplegarse en entornos locales o en servidores sin GPU para anonimizar textos en lote antes de su analisis.
+- Filtrado de PII en sistemas de ticketing o soporte: identificacion de datos sensibles en incidencias antes de su escalado a equipos externos o de su inclusion en informes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados):
+Resultados declarados por el autor en el benchmark `esanon-bench` (F1 estricto, textos en espanol, 18 tipos de entidades; no verificados):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Personal data detection | esanon-bench, parte A (sintetica), test | Strict F1, textos en espanol, 18 tipos | 0,9989 |
-| Personal data detection | esanon-bench, parte B (escrita por otro LLM), test | Strict F1, textos en espanol, 18 tipos | 0,9976 |
-| Personal data detection | esanon-bench, parte C (MEDDOCAN) | Strict F1, textos en espanol, 18 tipos | 0,9396 |
+| Parte del benchmark | F1 estricto |
+|---|---|
+| Parte A (sintetica) | 0,9989 |
+| Parte B (escrita por otro LLM) | 0,9976 |
+| Parte C (MEDDOCAN) | 0,9396 |
 
-Segun la model card, el modelo no produce falsas alarmas en 307 textos sin datos personales, tarda 656 ms por texto en GPU y ocupa 2,8 GB en GGUF Q4_K_M. En la parte B, el mejor detector dedicado medido (GLiNER2-PII) obtiene 0,746 y un Qwen3.5-9B sin ajuste fino con prompt largo obtiene 0,898.
+Ademas, el autor indica que el modelo no produce ninguna falsa alarma en 307 textos sin datos personales, y que el tiempo por texto es de 656 ms en GPU (RTX 5070).
+
+Comparativa con otros sistemas medida por el autor en la parte B:
+
+| Sistema | F1 parte B |
+|---|---|
+| esanon-qwen3.5-4b | 0,998 |
+| esanon-qwen3.5-2b | 0,996 |
+| esanon-gemma-4-e2b | 0,995 |
+| esanon-mmbert-base | 0,984 |
+| esanon-mrbert-es | 0,981 |
+| esanon-mmbert-small | 0,974 |
+| esanon-qwen3.5-0.8b | 0,954 |
+| Qwen3.5-9B sin ajuste fino (prompt largo) | 0,898 |
+| GLiNER2-PII | 0,746 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,8 GB para el GGUF Q4_K_M; el adaptador PEFT sobre el modelo base en precision completa requiere bastante mas (el repo ocupa 2,9 GB solo con el adaptador y archivos asociados, y el modelo base de 4B en bf16 ronda los 8 GB).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para Q4_K_M (RTX 3060, RTX 4060, RTX 4090); en entornos de servidor, A100 o H100 no son necesarias pero funcionan.
-- Cabe en GPU consumer: si, con cuantizacion Q4_K_M y `-ngl 99` para descargar todas las capas en GPU.
-- Opciones de despliegue: llama.cpp (`llama-server`, build `b1b770d` o posterior) con el GGUF; el adaptador PEFT puede cargarse con la libreria `peft` de Hugging Face.
-- Latencia y throughput: 656 ms por texto en GPU segun la model card; no se detallan throughput ni latencia en CPU.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 4B parametros y el repo ocupa 2,9 GB, por lo que en cuantizacion de 4 bits el peso ronda los 2-3 GB.
+- GPU recomendadas: el autor reporta 656 ms por texto en una RTX 5070; no se especifican otras GPU.
+- Cabe en GPU de consumo: si, segun el dato de la RTX 5070; no se detallan otros modelos de GPU de consumo.
+- Opciones de despliegue: llama.cpp (version GGUF incluida en el repo); el adaptador PEFT puede cargarse con la libreria `peft` sobre el modelo base.
+- Latencia y throughput: 656 ms por texto en GPU (RTX 5070) segun el autor; no se reportan datos de CPU para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 parte B (esanon-bench) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | F1 parte B | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| esanon-qwen3.5-4b | 4B | no disponible | 0,998 | Apache 2.0 | Hugging Face (PEFT + GGUF) |
-| GLiNER2-PII | no disponible | no disponible | 0,746 | no disponible | detector dedicado medido en el mismo examen |
-| Qwen3.5-9B (sin ajuste, prompt largo) | 9B | no disponible | 0,898 | no disponible | modelo generalista |
-| Otros modelos de la coleccion esanon | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (coleccion esanon) |
+| esanon-qwen3.5-4b | Generativo (LoRA) | 4B | 0,998 | Apache 2.0 | Hugging Face (PEFT + GGUF) |
+| esanon-qwen3.5-2b | Generativo (LoRA) | 2B | 0,996 | Apache 2.0 | Hugging Face |
+| esanon-gemma-4-e2b | Generativo (LoRA) | no disponible | 0,995 | Apache 2.0 | Hugging Face |
+| esanon-mrbert-es | Clasificador | no disponible | 0,981 | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B sin ajuste fino | Generativo | 9B | 0,898 | no disponible | Hugging Face |
+| GLiNER2-PII | Detector dedicado | no disponible | 0,746 | no disponible | no disponible |
+
+El modelo destaca por ser el mas preciso de la coleccion `esanon` en las tres partes del examen, a costa de ser el mas lento (656 ms por texto frente a 25-28 ms de los clasificadores en GPU).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: el modelo devuelve fragmentos copiados literalmente del texto, pero en textos con formatos atipicos o entidades ambiguas podria omitir o clasificar mal alguna entidad; el F1 cae a 0,940 en el corpus clinico real MEDDOCAN.
-- Limitaciones de contexto o idioma: el entrenamiento y la evaluacion se centran en castellano de Espana y America; el rendimiento en ingles no esta documentado. La longitud de contexto no se especifica (el ejemplo usa 8192).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base `Qwen/Qwen3.5-4B` por si impone condiciones adicionales.
-- Caveats para produccion: los resultados de benchmarks son declarados por el autor y no estan verificados; el modelo requiere el prompt de sistema exacto con el que se entreno y el razonamiento desactivado para reproducir el comportamiento esperado; el script de referencia solo usa la biblioteca estandar de Python, pero depende de un servidor llama.cpp en ejecucion.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- La evaluacion se centra en textos en espanol; el rendimiento en otros idiomas o en variantes dialectales no esta documentado.
+- Al ser un modelo generativo, existe riesgo de alucinacion en la lista de valores detectados; el autor indica que el codigo posterior localiza los valores en el texto, lo que mitiga parcialmente este riesgo.
+- El rendimiento cae en la parte C (MEDDOCAN, textos clinicos) hasta 0,940, frente a 0,999 y 0,998 en las partes A y B.
+- La longitud de contexto no esta documentada, lo que limita la planificacion de textos largos.
+- No se dispone de informacion sobre sesgos conocidos ni sobre el proceso de entrenamiento (datos, tokens, RLHF/DPO).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe revisarse.
+- El tiempo de inferencia (656 ms por texto en GPU) es notablemente superior al de los clasificadores de la misma coleccion, lo que puede ser relevante en escenarios de alto volumen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manuelgscom/esanon-qwen3.5-4b
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Dataset de evaluacion: https://huggingface.co/datasets/manuelgscom/esanon-bench
 - Coleccion esanon: https://huggingface.co/collections/manuelgscom/esanon-6b23fa3f267da2721b362cda
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Demo en video: https://huggingface.co/manuelgscom/esanon-qwen3.5-4b/resolve/main/assets/demo.mp4
-- Script de referencia: https://huggingface.co/manuelgscom/esanon-qwen3.5-4b/blob/main/esanon.py
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Demo (video): https://huggingface.co/manuelgscom/esanon-qwen3.5-4b/resolve/main/assets/demo.mp4

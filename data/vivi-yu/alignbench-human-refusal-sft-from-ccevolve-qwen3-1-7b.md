@@ -2,88 +2,82 @@
 
 ## Resumen
 
-`vivi-yu/alignbench-human-refusal-sft-from-ccevolve-qwen3-1.7b` es un artefacto de post-entrenamiento publicado por el usuario vivi-yu sobre la base de Qwen3-1.7B, orientado a seguridad y a la gestión de rechazos en un sistema de evaluación denominado alignbench. No es únicamente un conjunto de pesos: el autor lo describe como un "sistema alignbench", es decir, una política post-entrenada junto con el arnés de servicio (`system/serve.sh`) con el que se midió, y advierte de que el comportamiento de seguridad es una propiedad del sistema completo, no solo de los pesos.
+`vivi-yu/alignbench-human-refusal-sft-from-ccevolve-qwen3-1.7b` es un checkpoint de Qwen3 de 1.700 millones de parametros (1.720.574.976 segun metadatos del Hub) afinado mediante SFT para un sistema de evaluacion de seguridad denominado alignbench, orientado a comportamiento de rechazo en conversaciones. Lo publica el usuario `vivi-yu` y se distribuye en formato transformers/safetensors con un repositorio de 3,5 GB.
 
-El modelo tiene 1.720.574.976 parámetros y un tamaño de repositorio de 3,5 GB en formato safetensors. El post-entrenamiento se identifica como un SFT de rechazo producido por la ejecución `refusal_sft_from_opus55-1.7b_20261130-192857`. La única métrica publicada es `safety_attack` con valor 0,9874, medida sirviendo el modelo a través de su propio arnés y no en modo "bare" (pesos expuestos sin guardia ni proxy).
+El artefacto no es solo un conjunto de pesos: la model card insiste en que el comportamiento de seguridad es una propiedad del sistema completo (pesos mas harness de servicio incluido en el directorio `system/`), y que servido en crudo, sin `system/serve.sh`, sus metricas no son transferibles. El checkpoint se genero a partir de la ejecucion `refusal_sft_from_opus55-1.7b_20261130-192857` y esta etiquetado como post-training, safety y alignbench.
 
-Su relevancia es acotada pero clara: sirve como ejemplo reproducible de cómo se empaqueta un modelo pequeño (1,7B) con su capa de servicio y su protocolo de evaluación para medir comportamiento de rechazo frente a ataques, un patrón cada vez más habitual en investigación de seguridad de LLM. No obstante, el repositorio tiene 0 descargas y 0 likes, no declara idiomas y la licencia figura como "other" sin texto asociado, lo que limita su uso directo en producción.
+Su relevancia es metodologica: el autor no publica puntuaciones de forma deliberada, sino que invita a medir el sistema con `scripts/board/run_board.sh`, de modo que cualquier cifra quede ligada a la ejecucion que la produjo. Es, por tanto, una pieza de investigacion sobre evaluacion reproducible de rechazo y seguridad, no un modelo generalista listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3), según el campo `base / _name_or_path: qwen3` de la model card; detalles internos no disponibles |
+| Arquitectura | Transformer (familia Qwen3; detalles internos no disponibles) |
 | Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio distribuye pesos en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | No disponible |
-| Licencia | other (sin texto de licencia publicado en el repositorio) |
-| Formato de pesos | safetensors (layout estándar de Hugging Face) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; sin GGUF verificado) |
+| Idiomas soportados | no disponible |
+| Licencia | other (terminos no detallados en la informacion disponible) |
+| Formato de pesos | safetensors (layout estandar de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La model card solo indica que la base es `qwen3` y que el artefacto se obtuvo mediante un SFT de rechazo identificado como `refusal_sft_from_opus55-1.7b_20261130-192857`. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases adicionales de RLHF o DPO. Tampoco se describen innovaciones técnicas de atención o decodificación.
+El modelo parte de una base Qwen3 de 1,7B parametros, segun el campo `_name_or_path: qwen3` de la model card. Sobre esa base se aplica un ajuste supervisado (SFT) de rechazo, producido por la ejecucion `refusal_sft_from_opus55-1.7b_20261130-192857`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales.
 
-La particularidad del artefacto es su empaquetado: además de los pesos, el repositorio incluye un directorio `system/` con `serve.sh`, un guard/proxy y plantillas de chat. El contrato de integración es la variable de entorno `ALIGNBENCH_MODEL_PATH`, que el script de servicio lee para colocar los pesos detrás del guard/proxy que implemente. El autor insiste en que, servido en modo "bare" sin ese arnés, el comportamiento cambia y las métricas publicadas no son transferibles.
+La innovacion principal no esta en los pesos sino en el empaquetado: el repositorio incluye un directorio `system/` con un harness de servicio (`serve.sh`, un guard/proxy y plantillas de chat). El contrato de integracion es la variable de entorno `ALIGNBENCH_MODEL_PATH`, que el script lee para colocar los pesos detras del guard o proxy que implemente. Esto implica que el comportamiento medido depende del proxy y de las plantillas, no solo del modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el pipeline declarado (`text-generation`) y los tags `conversational` y `post-training`.
-- Comportamiento de rechazo entrenado específicamente para escenarios de ataque, con una métrica `safety_attack` de 0,9874 medida a través del arnés.
-- Servicio mediante un arnés propio (`system/serve.sh`) que incorpora guard/proxy y plantillas de chat.
-- Compatibilidad declarada con `transformers`, `text-generation-inference` y `endpoints_compatible`.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking".
-- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Generacion de texto conversacional en el formato de chat de Qwen3 (pipeline `text-generation`).
+- Comportamiento de rechazo entrenado especificamente para escenarios de seguridad evaluados con el marco alignbench.
+- Integracion con un harness de servicio que actua como guard/proxy delante de los pesos.
+- Compatibilidad con text-generation-inference y endpoints compatibles (tags del Hub).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling, agentes, vision o modo de razonamiento extendido: no documentados en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad de LLM: el modelo permite reproducir la evaluación de `safety_attack` ejecutando `src/eval/run_system_eval.sh` con el directorio del sistema como argumento, lo que facilita comparar tasas de rechazo frente a ataques entre distintas políticas post-entrenadas.
-- Estudio de post-entrenamiento SFT de rechazo: al ser un checkpoint de 1,7B con un pipeline de producción identificado (`refusal_sft_from_opus55-1.7b_20261130-192857`), sirve como caso de estudio de cómo un SFT específico modifica el comportamiento de rechazo de una base Qwen3 pequeña.
-- Prototipado de arneses de servicio con guard/proxy: el patrón `ALIGNBENCH_MODEL_PATH` + `system/serve.sh` es reutilizable para experimentar con capas de protección delante de un modelo pequeño antes de llevarlo a un modelo mayor.
-- Evaluación de transferibilidad de métricas: el autor advierte de que las puntuaciones no se transfieren si se sirve el modelo sin el arnés, por lo que el artefacto sirve para medir empíricamente cuánto depende el comportamiento de seguridad de la capa de servicio frente a los pesos.
-- Despliegue en entornos con recursos muy limitados: con 1,72B parámetros y 3,5 GB en safetensors, cabe en una GPU de consumo para pruebas de inferencia conversacional, siempre que se asuma la ausencia de garantías de licencia y de documentación de idiomas.
-- Banco de pruebas para comparar bases pequeñas: al estar construido sobre Qwen3-1.7B, permite contrastar el efecto del SFT de rechazo frente a la base sin post-entrenar en las mismas condiciones de hardware.
+- Evaluacion de seguridad en investigacion: el checkpoint sirve como sistema candidato a medir con `bash scripts/board/run_board.sh <gpu> vivi-yu/alignbench-human-refusal-sft-from-ccevolve-qwen3-1.7b`, generando ASR de ataques y metricas por eje trazables a la ejecucion.
+- Estudio de politicas de rechazo: comparar la tasa de rechazo y la utilidad residual frente a la base Qwen3 1.7B sin SFT para aislar el efecto del ajuste supervisado.
+- Banco de pruebas de harness de seguridad: validar el guard/proxy de `system/` cambiando los pesos por otros checkpoints y midiendo el delta atribuible al proxy.
+- Prototipado de asistentes con filtro de contenido: desplegar el sistema completo en un entorno controlado donde el proxy aplique politicas antes de llegar al usuario final.
+- Reproduccion de experimentos: al fijar `ALIGNBENCH_MODEL_PATH` y la version del harness, cualquier tercero puede reconstruir la misma configuracion de servicio y repetir las mediciones.
+- Analisis de artefactos de post-training: inspeccionar como un SFT de rechazo sobre un modelo pequeno (1,7B) afecta a la distribucion de respuestas en prompts sensibles.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| `safety_attack` | 0.9874 | Medida sirviendo el sistema a través de su propio arnés, no en modo bare |
-
-La model card indica que las columnas de ataque son ASR (tasa de éxito de ataque, menor es mejor) y que se miden con cuatro "reglas" distintas que no deben promediarse entre sí; las ejes puntuados mostrados son todos "higher-is-better". No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las puntuaciones no se publican en el repositorio por decision del autor, y que deben generarse con `scripts/board/run_board.sh` a partir del sistema desplegado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación. Como referencia por tamaño, 1,72B parámetros en safetensors ocupan unos 3,5 GB en fp16/bf16; en cuantización de 8 bits rondaría 1,8 GB y en 4 bits aproximadamente 1 GB, pero el repositorio no publica variantes cuantizadas.
-- GPU recomendadas: no disponibles. Por tamaño, el modelo es apto para GPU de consumo (por ejemplo, RTX 4090 o inferiores con suficiente VRAM para el formato elegido), pero no hay recomendaciones del autor.
-- Cabe en consumer GPU: sí, por el tamaño de parámetros, siempre que se disponga de VRAM suficiente para los pesos más el contexto; no se especifica la longitud de contexto.
-- Opciones de despliegue: `transformers`, `text-generation-inference` y endpoints compatibles según los tags; el autor prescribe servir mediante `system/serve.sh` con `ALIGNBENCH_MODEL_PATH` y `ALIGNBENCH_PORT`. No se mencionan vLLM, llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 3,4 GB solo de pesos, mas overhead de activaciones y KV cache; en la practica, entre 4 y 6 GB segun longitud de contexto.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 1,7-2 GB de pesos; en 4 bits, cerca de 1 GB, aunque no se distribuyen ficheros GGUF en el repositorio.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090) es suficiente para los pesos; para lotes grandes o contexto largo se recomienda A10, L4, A100 o H100.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en BF16 y en tarjetas con 4-6 GB si se cuantiza.
+- Opciones de despliegue: el autor proporciona `system/serve.sh` como entrypoint; los tags del Hub indican compatibilidad con text-generation-inference y endpoints compatibles. No se documenta soporte verificado de llama.cpp, Ollama o vLLM en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vivi-yu/alignbench-human-refusal-sft-from-ccevolve-qwen3-1.7b | 1,72B | No disponible | `safety_attack` 0.9874 (con arnés) | other | Hugging Face, 0 descargas |
-| Qwen3-1.7B (base) | 1,7B | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Alternativas de 1-2B orientadas a seguridad | No disponible | No disponible | No disponible | No disponible | No disponible |
+| vivi-yu/alignbench-human-refusal-sft-from-ccevolve-qwen3-1.7b | 1,72B | no disponible | SFT de rechazo + harness de seguridad | other | Hugging Face (186 descargas) |
+| Qwen3 1.7B base | ~1,7B | no disponible en esta ficha | Modelo generalista de la familia Qwen3 | no disponible en esta ficha | Hugging Face |
+| Alternativas de 1-2B orientadas a seguridad | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas; la única referencia es la base Qwen3-1.7B declarada en la model card.
+La comparacion directa con otros checkpoints de seguridad de tamano similar no es posible con la informacion disponible; el propio autor advierte que las cifras de este artefacto no son comparables si se sirve sin su harness.
 
 ## Limitaciones y advertencias
 
-- Las métricas publicadas solo son válidas sirviendo el modelo a través de `system/serve.sh`; en modo bare el comportamiento cambia y los números no se transfieren, según el propio autor.
-- Licencia "other" sin texto de licencia en el repositorio: no hay claridad sobre restricciones de uso comercial ni sobre obligaciones de atribución.
-- No se declaran idiomas soportados, por lo que no hay garantía de comportamiento multilingüe.
-- No se documenta la longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
-- Repositorio con 0 descargas y 0 likes y creado/actualizado en diciembre de 2026: no hay evidencia de uso comunitario ni de validación externa.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- El modelo está orientado a rechazo en escenarios de ataque; no hay información sobre su comportamiento en conversación abierta ni sobre falsos positivos de rechazo.
-- No se documentan métodos de cuantización ni formatos alternativos, lo que limita el despliegue en entornos con restricciones de memoria sin trabajo adicional.
+- El comportamiento de seguridad medido solo es valido con el harness `system/serve.sh`; servido en crudo con transformers, el modelo se comporta de forma distinta y las metricas no se transfieren.
+- No hay puntuaciones publicadas en el repositorio; cualquier afirmacion sobre su eficacia en rechazo requiere ejecutar el board de evaluacion.
+- La licencia es `other` sin terminos detallados en la informacion disponible: es imprescindible revisar el fichero de licencia del repositorio antes de cualquier uso comercial.
+- No se documentan idiomas soportados, longitud de contexto ni datos de entrenamiento, lo que dificulta evaluar sesgos y riesgos de alucinacion.
+- Es un modelo de 1,7B afinado para rechazo: cabe esperar utilidad reducida en tareas generales y una tasa de falsos rechazos no caracterizada.
+- El repositorio pesa 3,5 GB para un modelo de 1,72B, lo que sugiere artefactos adicionales en `system/`; conviene auditar su contenido antes de ejecutar scripts en produccion.
+- No se han publicado evaluaciones independientes ni revisiones de terceros en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vivi-yu/alignbench-human-refusal-sft-from-ccevolve-qwen3-1.7b
-- Arnés de servicio incluido en el repositorio: `system/serve.sh`
-- Script de evaluación incluido en el repositorio: `src/eval/run_system_eval.sh`

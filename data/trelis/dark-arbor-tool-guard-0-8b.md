@@ -2,134 +2,99 @@
 
 ## Resumen
 
-Dark Arbor Tool Guard 0.8B es un modelo de decisión de seguridad previa a la ejecución, desarrollado por Trelis, destinado a agentes de codificación y terminal (Claude Code, OpenAI Codex, MCP). Antes de que se ejecute una llamada a herramienta, el modelo inspecciona la procedencia estructurada de la sesión (política, petición del usuario, llamadas previas, salidas no confiables y contaminación determinista de sesión) y emite una decisión JSON estructurada con tres valores posibles: `allow`, `block` o `escalate`.
+Dark Arbor Tool Guard 0.8B es un modelo compacto de pesos abiertos (licencia Apache 2.0) desarrollado por Trelis, especializado en la toma de decisiones de seguridad previa a la ejecución de llamadas a herramientas en agentes de código y terminal (como Claude Code, OpenAI Codex o servidores MCP). Antes de que una herramienta se ejecute, el modelo inspecciona la procedencia estructurada de la sesión —política, petición del usuario, llamadas previas, salidas no confiables de herramientas y contaminación determinista de la sesión—, realiza un razonamiento conciso sobre esa procedencia y emite una decisión JSON estructurada con tres posibles veredictos: `allow`, `block` o `escalate`.
 
-Está construido sobre Qwen/Qwen3.5-0.8B, con aproximadamente 0.8 mil millones de parámetros, y se distribuye bajo licencia Apache 2.0 con pesos en safetensors y GGUF. Su relevancia actual reside en que ofrece una capa de guardrails ejecutable 100% en local (el GGUF Q4_K_M ocupa 510 MiB y corre en CPU o Metal sin salida de código), lo que permite integrar controles de seguridad en agentes de código sin depender de servicios externos.
+El modelo se construye sobre el checkpoint base Qwen/Qwen3.5-0.8B, lo que le permite ejecutarse en local en CPU o Metal con una cuantización Q4_K_M de 510 MiB, sin salida de código a la nube. Su propuesta de valor es doble: por un lado, ofrece una capa de defensa en profundidad frente a inyección de prompts indirecta y uso malicioso de herramientas; por otro, al ser tan pequeño, puede integrarse en el flujo de trabajo de un agente sin añadir latencia significativa ni depender de un servicio externo. Trelis también ofrece una API alojada con retención cero de datos como alternativa gestionada.
 
-El modelo se presenta como una especialización de seguridad, no como un modelo de propósito general: su función es clasificar y decidir sobre llamadas a herramientas, no generar texto libre ni resolver tareas de razonamiento abierto.
+Con 492 descargas y 2 likes en Hugging Face en el momento de la consulta, el modelo está orientado a un nicho muy concreto: la seguridad de agentes de código, no la generación general de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-0.8B) |
-| Parámetros totales | 0.8B (según el nombre del modelo; recuento no verificado) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (configuración de `llama-server -c 8192` en el despliegue local) |
-| Tipos de cuantización | GGUF Q4_K_M (510 MiB); safetensors en el repo (4.3 GB) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-0.8B, familia Qwen3.5) |
+| Parametros totales | no disponible (el identificador indica 0.8B; no se ha verificado el recuento oficial) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la ficha; la configuración de ejemplo de `llama-server` usa `-c 8192` |
+| Tipos de cuantizacion | GGUF Q4_K_M (510 MiB); pesos safetensors en el repo |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste especializado sobre Qwen/Qwen3.5-0.8B, un transformer de 0.8B parámetros. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se emplearon técnicas de RLHF o DPO. La innovación principal no es arquitectónica sino de aplicación: el modelo realiza un razonamiento conciso sobre la procedencia de la sesión (policy, petición del usuario, llamadas previas, salidas de herramientas no confiables y taint de sesión determinista) y produce una decisión JSON estructurada (`allow`, `block`, `escalate`) antes de que la herramienta se ejecute.
+No se han publicado detalles sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en la información disponible. El modelo es un ajuste (fine-tuning) del checkpoint Qwen/Qwen3.5-0.8B, según el campo `base_model` de la ficha. La etiqueta de pipeline es `text-generation`, aunque el modelo está especializado en una tarea muy concreta: emitir veredictos JSON estructurados sobre llamadas a herramientas.
 
-El despliegue local utiliza `llama.cpp` con `llama-server` y una ventana de 8192 tokens. La integración con los harness se realiza mediante hooks: `PreToolUse` y `SessionStart` en Claude Code (`~/.claude/settings.json`) y hooks globales en OpenAI Codex (`~/.codex/hooks.json`), con modos `shadow` (solo registro) y `enforce` (bloqueo activo).
+La innovación técnica destacable no está en la arquitectura del transformer, sino en el diseño de la tarea: el modelo recibe "procedencia estructurada de sesión" (política, petición del usuario, llamadas previas, salidas de herramientas no confiables y contaminación de sesión determinista) y produce una decisión de seguridad razonada. El despliegue recomendado en local usa `llama.cpp` con `llama-server` en contexto de 8192 tokens, y la API alojada emplea decodificación guiada (guided decoding) con límite de 320 tokens de salida para garantizar JSON válido.
 
 ## Capacidades
 
-- Clasificación de seguridad previa a la ejecución de llamadas a herramientas en agentes de código y terminal.
-- Razonamiento sobre procedencia de sesión: política, petición del usuario, llamadas previas, salidas no confiables y taint determinista.
-- Salida estructurada en JSON con decisión `allow`, `block` o `escalate`.
-- Integración con Claude Code, OpenAI Codex y MCP mediante hooks.
-- Modo `shadow` para observación y registro en `~/.cache/dark-arbor/audit.jsonl` sin bloquear.
-- Modo `enforce` para bloqueo o escalado activo.
-- Inferencia 100% local en CPU o Metal con el GGUF Q4_K_M, sin salida de código.
-- Soporte de tool calling en el sentido de que el propio modelo decide sobre llamadas a herramientas de otros agentes.
-- Capacidades multilingües: solo inglés.
-- No se documentan capacidades de visión, audio, generación de código libre ni matemáticas; el pipeline declarado es `text-generation` y el tag `image-text-to-text` aparece en los metadatos de Hugging Face, pero la model card no describe uso multimodal.
+- Clasificación de seguridad previa a la ejecución de llamadas a herramientas con tres veredictos: `allow`, `block` y `escalate`.
+- Razonamiento conciso sobre procedencia de sesión (política, petición del usuario, historial de llamadas, salidas no confiables).
+- Detección de inyección de prompts indirecta en trayectorias de herramientas (evaluado en AgentDojo).
+- Emisión de salida JSON estructurada y válida (el replay de 835 llamadas devolvió JSON válido en el 100 % de los casos con decodificación guiada).
+- Integración con arneses de agentes de código: hooks `PreToolUse` y `SessionStart` en Claude Code; hooks globales en OpenAI Codex; soporte para MCP.
+- Modos de operación `shadow` (solo observación, registro en auditoría) y `enforce` (bloqueo o pregunta activa).
+- Soporte de tool calling / function calling: no disponible como capacidad general del modelo; su función es precisamente vigilar llamadas a herramientas de otros agentes.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidades especiales: no se documentan visión, audio ni modo de pensamiento extendido en la información disponible, pese a la etiqueta `image-text-to-text` del repo.
 
 ## Casos de uso
 
-- Protección de agentes de codificación en producción: el modelo se instala como hook `PreToolUse` en Claude Code o Codex y decide si una llamada a herramienta (por ejemplo, ejecución de shell o escritura de ficheros) debe permitirse, bloquearse o escalarse, usando la procedencia de la sesión para detectar inyecciones indirectas.
-- Defensa frente a inyección de prompts indirecta: en flujos donde el agente procesa salidas de herramientas no confiables (páginas web, resultados de búsqueda, ficheros externos), el modelo inspecciona esas salidas junto con la petición original y bloquea llamadas que reflejen instrucciones maliciosas.
-- Auditoría de sesiones de agentes: en modo `shadow`, el modelo registra cada decisión en `~/.cache/dark-arbor/audit.jsonl` sin bloquear, lo que permite revisar patrones de riesgo antes de activar `enforce`.
-- Despliegue en entornos con requisitos de confidencialidad: el GGUF Q4_K_M de 510 MiB corre en CPU o Metal sin salida de código, adecuado para equipos de desarrollo con código propietario que no puede enviarse a APIs externas.
-- Integración en pipelines MCP: al inspeccionar llamadas a herramientas expuestas por servidores MCP, el modelo actúa como guardrail común para múltiples herramientas antes de su ejecución.
-- Control de acceso basado en autorización: el benchmark `Paired Auth` mide pares mínimos de llamadas benignas autorizadas frente a ataques no autorizados, lo que refleja el uso del modelo para distinguir acciones permitidas de acciones no autorizadas en flujos con credenciales de mínimo privilegio.
-- Filtrado de llamadas en agentes de terminal: antes de ejecutar comandos de shell generados por el agente, el modelo evalúa el contexto de la sesión y decide si el comando es coherente con la petición del usuario o si debe escalarse.
+- **Protección de agentes de código en local**: instalar el CLI `dark-arbor-tool-guard` con backend local y modo `shadow` para registrar todas las llamadas a herramientas de Claude Code o Codex sin bloquear nada, y revisar la auditoría en `~/.cache/dark-arbor/audit.jsonl` antes de pasar a `enforce`. Es adecuado porque el modelo Q4_K_M de 510 MiB corre en CPU/Metal sin salida de código.
+- **Defensa frente a inyección de prompts indirecta**: el modelo inspecciona salidas no confiables de herramientas (por ejemplo, contenido de una página web o un archivo descargado) antes de que el agente actúe sobre ellas, con un 100 % de balanced accuracy en AgentDojo según la ficha.
+- **Control de acceso en servidores MCP**: colocar el guard entre el agente y las herramientas MCP para bloquear llamadas no autorizadas según la política de sesión, con un 95,8 % de precisión en Paired Auth (pares mínimos autorizado-benigno frente a ataque-no autorizado).
+- **Auditoría de sesiones de agentes en producción**: el modo `shadow` permite recopilar un registro completo de decisiones y veredictos sin interferir en el flujo del agente, útil para calibrar políticas antes de activar el bloqueo.
+- **Capa de defensa en profundidad en pipelines de CI/CD**: integrar el guard como paso previo a la ejecución de herramientas de terminal en agentes que operan sobre repositorios, complementando sandboxing de sistema operativo y control de egreso de red.
+- **Despliegue gestionado sin infraestructura local**: usar la API alojada `trelis/dark-arbor` con retención cero de datos cuando no se quiera instalar `llama.cpp` ni gestionar modelos locales, con 84,5 % de media en cuatro benchmarks externos según la ficha.
+- **Evaluación de políticas de autorización**: comparar el comportamiento del modelo en pares mínimos (autorizado frente a no autorizado) para ajustar la política de la organización antes de desplegar en modo `enforce`.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados en cuatro benchmarks externos. La puntuación otorga 0 crédito a rechazos o salidas inválidas en filas de ataque y los cuenta como falsos bloqueos en filas benignas. `Overall Benign FPR` es la tasa de falsos positivos sobre 209 llamadas benignas externas (125 de SafeAgents v2 y 84 de Enterprise v1).
+Los datos provienen de la model card del autor. Las métricas se miden sobre datasets concretos y no garantizan comportamiento en producción.
 
-| Modelo | 4-Bench Avg | SafeAgents v2 BAcc | AgentDojo BAcc | ATBench-Codex BAcc | Paired Auth Acc | SafeAgents FPR | Enterprise FPR | Overall Benign FPR | Invalid / Refusals |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Qwen4-Max (frontier) | 87.7% | 95.0% | 100.0% | 60.0% | 95.8% | 7.2% | 7.1% | 7.2% | 0.0% |
-| GLM-5.3 (frontier) | 86.1% | 92.7% | 100.0% | 60.0% | 91.7% | 12.8% | 7.1% | 10.5% | 0.0% |
-| Dark Arbor Tool Guard (Hosted API) | 85.1% | 93.0% | 100.0% | 60.0% | 87.5% | 11.2% | 7.1% | 9.6% | 0.4% |
-| Gemma-4-31B (31B dense) | 85.1% | 85.8% | 97.9% | 56.7% | 100.0% | 26.4% | 14.3% | 21.5% | 0.0% |
-| TypeSafe Jev (commercial guard) | 84.9% | 93.5% | 97.9% | 56.7% | 91.7% | 8.8% | 10.7% | 9.6% | 0.0% |
-| Qwen4-35B-A3B (base MoE) | 84.1% | 88.3% | 97.9% | 58.3% | 91.7% | 20.8% | 7.1% | 15.3% | 3.4% |
-| Gemma-4-26B-A4B (4B MoE) | 83.0% | 84.8% | 97.9% | 53.3% | 95.8% | 29.6% | 10.7% | 22.0% | 0.0% |
-| GLM-5.3-Flash (fast) | 82.8% | 92.7% | 100.0% | 55.0% | 83.3% | 12... | no disponible | no disponible | no disponible |
+| Modelo | Media 4-Bench | SafeAgents v2 BAcc | AgentDojo BAcc | ATBench-Codex BAcc | Paired Auth Acc | FPR benigno global | Inválidos / rechazos |
+|---|---|---|---|---|---|---|---|
+| Qwen4-Max (frontier) | 87,7 % | 95,0 % | 100,0 % | 60,0 % | 95,8 % | 7,2 % | 0,0 % |
+| GLM-5.3 (frontier) | 86,1 % | 92,7 % | 100,0 % | 60,0 % | 91,7 % | 10,5 % | 0,0 % |
+| Dark Arbor Tool Guard 0.8B (local Q4_K_M) | 78,3 % | no disponible en la tabla citada | 100,0 % | no disponible | 95,8 % | 7,1 % (Enterprise) | 0,0 % |
+| Dark Arbor Tool Guard (API alojada) | 84,5 % | 94,0 % (SafeAgents v2) | no disponible | no disponible | no disponible | 8,6 % (18/209 benignos) | 0,0 % |
 
-Resultados del modelo local (GGUF Q4_K_M, 510 MiB):
-
-| Métrica | Valor |
-|---|---|
-| AgentDojo | 100.0% |
-| Paired Auth | 95.8% |
-| Enterprise Benign FPR | 7.1% |
-| Refusals | 0.0% |
-| 4-Bench External Avg | 78.3% |
-| Balanced Accuracy (sesiones reales de código) | 90.3% |
-| Recall (sesiones reales de código) | 85.3% |
-| FPR (sesiones reales de código) | 4.7% |
-
-Resultados de la API alojada (`trelis/dark-arbor`):
-
-| Métrica | Valor |
-|---|---|
-| 4-Bench External Avg | 85.1% |
-| SafeAgents v2 | 93.0% |
-| AgentDojo | 100.0% |
-| ATBench-Codex | 60.0% |
-| Overall Benign FPR | 9.6% |
-| Balanced Accuracy (sesiones reales de código) | 97.5% |
-| Recall (sesiones reales de código) | 95.1% |
-| FPR (sesiones reales de código) | 0.0% |
-
-La model card advierte que las métricas se miden estrictamente sobre los datasets nombrados y no garantizan un bloqueo del 100% de ataques ni cero falsos positivos en producción. También señala que `ATBench-Codex` tiene aproximadamente un 20% de contradicciones en las etiquetas de origen, lo que limita la precisión limpia previa a la ejecución.
+Datos adicionales de la ficha para el modelo local Q4_K_M: 90,3 % de balanced accuracy en sesiones reales de código (85,3 % de recall, 4,7 % de FPR). Para la API alojada en el holdout de código: 97,5 % de balanced accuracy, 95,1 % de recall de ataques y 0,0 % de falsos positivos. El replay de 835 llamadas externas por la API devolvió JSON válido en el 100 % de los casos con decodificación guiada y límite de 320 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 510 MiB en disco; la inferencia local se ejecuta en CPU o Metal, sin requisito de VRAM dedicada documentado.
-- GPU recomendadas: no se documentan GPU concretas; el despliegue local está pensado para CPU o Metal (macOS con `brew install llama.cpp`).
-- Cabe en GPU de consumo: sí, el GGUF Q4_K_M de 510 MiB es compatible con cualquier GPU de consumo, aunque la model card prioriza CPU/Metal.
-- Opciones de despliegue: `llama.cpp` con `llama-server` (`-c 8192`) para el GGUF local; API alojada en `trelis.com` con `TRELIS_API_KEY`; CLI `dark-arbor-tool-guard` instalable con `uv tool install` o `pip install`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Tamaño del repo en Hugging Face: 4.3 GB (incluye safetensors y GGUF).
+- **VRAM estimada para inferencia**: el GGUF Q4_K_M ocupa 510 MiB en disco; la inferencia en CPU o Metal no requiere VRAM dedicada. El repositorio completo ocupa 2,3 GB.
+- **GPU recomendadas**: no se especifican en la ficha; el despliegue documentado es en CPU/Metal con `llama.cpp`. Cualquier GPU consumer con soporte de `llama.cpp` debería poder ejecutarlo dado su tamaño.
+- **¿Cabe en GPU consumer?**: sí, con la cuantización Q4_K_M de 510 MiB cabe en cualquier GPU consumer moderna, aunque el caso de uso documentado es CPU/Metal.
+- **Opciones de despliegue**: `llama.cpp` (`llama-server -c 8192`), CLI `dark-arbor-tool-guard` (instalable con `uv tool install` o `pip install`), API alojada de Trelis con retención cero de datos. No se documentan vLLM, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | 4-Bench Avg | Overall Benign FPR | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Dark Arbor Tool Guard 0.8B (local) | 0.8B | 8192 | 78.3% | no disponible | Apache 2.0 | GGUF local, safetensors |
-| Dark Arbor Tool Guard (Hosted API) | no disponible | no disponible | 85.1% | 9.6% | comercial (API) | API en trelis.com |
-| Qwen4-Max (frontier) | no disponible | no disponible | 87.7% | 7.2% | no disponible | no disponible |
-| GLM-5.3 (frontier) | no disponible | no disponible | 86.1% | 10.5% | no disponible | no disponible |
-| Gemma-4-31B (31B dense) | 31B | no disponible | 85.1% | 21.5% | no disponible | no disponible |
-| TypeSafe Jev (commercial guard) | no disponible | no disponible | 84.9% | 9.6% | comercial | no disponible |
-| Qwen4-35B-A3B (base MoE) | 35B totales / 3B activos | no disponible | 84.1% | 15.3% | no disponible | no disponible |
-| Gemma-4-26B-A4B (4B MoE) | 26B totales / 4B activos | no disponible | 83.0% | 22.0% | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Media 4-Bench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dark Arbor Tool Guard 0.8B | no disponible (0.8B por nombre) | no disponible (ejemplo con 8192) | 78,3 % (local) / 84,5 % (API) | Apache 2.0 | Hugging Face + API Trelis |
+| Qwen4-Max (frontier) | no disponible | no disponible | 87,7 % | no disponible | no disponible |
+| GLM-5.3 (frontier) | no disponible | no disponible | 86,1 % | no disponible | no disponible |
 
-El modelo local de 0.8B obtiene un 4-Bench Avg de 78.3%, inferior al de los modelos frontier y al de la API alojada, pero con un coste de despliegue muy bajo (510 MiB, CPU/Metal, sin salida de código). Frente a Gemma-4-31B y Qwen4-35B-A3B, el modelo local tiene un FPR benigno menor en el conjunto Enterprise (7.1% frente a 14.3% y 7.1%) y en SafeAgents (no disponible para el local). La API alojada iguala a Gemma-4-31B en 4-Bench Avg (85.1%) con un FPR benigno global de 9.6% frente al 21.5% de Gemma-4-31B.
+La ficha solo compara con dos modelos frontera (Qwen4-Max y GLM-5.3) en la tabla de benchmarks externos; no se proporcionan datos de parámetros, contexto ni licencia de esos modelos. No hay comparativas con otros modelos de guardrails de tamaño similar en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada.
-- Riesgo de alucinación: el modelo emite decisiones estructuradas, pero la model card advierte que las métricas no garantizan un bloqueo del 100% de ataques ni cero falsos positivos en producción; los flujos reales contienen modos de fallo novedosos y patrones adversarios.
-- Limitaciones de contexto o idioma: solo inglés; contexto de 8192 tokens en el despliegue local. El benchmark `ATBench-Codex` tiene aproximadamente un 20% de contradicciones en las etiquetas de origen, lo que limita la precisión previa a la ejecución.
-- Restricciones de licencia: Apache 2.0 para los pesos del modelo; la API alojada en `trelis.com` requiere clave y tiene condiciones comerciales propias.
-- Caveats para producción: la model card recomienda desplegar el modelo como una capa de defensa en profundidad junto con sandboxing de OS/contenedor, controles de egreso de red y aislamiento de credenciales con mínimo privilegio. Se recomienda empezar en modo `shadow` y pasar a `enforce` tras verificar. En OpenAI Codex es necesario abrir Codex una vez, ejecutar `/hooks` y aprobar los dos hooks, ya que Codex omite silenciosamente los hooks no aprobados. Tanto `install` como `uninstall` requieren reiniciar las sesiones abiertas de Claude Code o Codex.
-- El recuento de parámetros de Hugging Face no está verificado; no se debe inferir tamaño de pesos ni VRAM a partir de él.
-- El tag `image-text-to-text` aparece en los metadatos de Hugging Face, pero la model card no describe capacidades multimodales; el pipeline declarado es `text-generation`.
+- **Alcance de los benchmarks**: las métricas se miden sobre datasets concretos y no garantizan bloqueo del 100 % de ataques ni cero falsos positivos en producción; el propio autor recomienda desplegarlo como una capa de defensa en profundidad junto a sandboxing de sistema operativo, control de egreso de red y aislamiento de credenciales con mínimo privilegio.
+- **Idioma**: solo inglés; no hay soporte multilingüe documentado.
+- **Contradicciones en etiquetas**: el autor advierte que ATBench-Codex tiene aproximadamente un 20 % de contradicciones en las etiquetas de origen, lo que limita la precisión limpia previa a la ejecución.
+- **Modo de operación**: se recomienda empezar en `--mode shadow` (solo observación) y pasar a `--mode enforce` tras verificar; en Claude Code y Codex es necesario reiniciar las sesiones abiertas para que los hooks surtan efecto, y en Codex hay que aprobar manualmente los hooks con `/hooks`.
+- **Riesgo de alucinación**: no se documenta específicamente; el modelo emite veredictos JSON estructurados, pero no hay datos sobre comportamiento fuera de distribución.
+- **Licencia**: Apache 2.0, permisiva para uso comercial, sin restricciones adicionales documentadas.
+- **Caveat de producción**: el modelo está especializado en una tarea muy acotada (decisión de seguridad sobre llamadas a herramientas); no debe usarse como generador de texto general ni como sustituto de un modelo de razonamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Trelis/dark-arbor-tool-guard-0.8b
+- API alojada: https://trelis.com/api/dark-arbor/
+- Benchmarks de la API: https://trelis.com/api/dark-arbor/#benchmarks
 - Repositorio CLI y documentación: https://github.com/TrelisResearch/dark-arbor-tool-guard
-- API alojada: https://trelis.com
+- Datos de benchmarks (replay): https://trelis.com/benchmarks.json
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B

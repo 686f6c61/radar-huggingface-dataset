@@ -2,116 +2,108 @@
 
 ## Resumen
 
-El modelo NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-ShimQuant-GGUF es una cuantizacion GGUF del modelo base de NVIDIA Nemotron 3.5 Lightning 30B-A3B, publicada por BoldingBuilds. Se trata de un modelo de lenguaje hibrido Mixture-of-Experts (MoE) que combina capas Mamba-2, capas de atencion selectivas y capas MoE, con 30.000 millones de parametros totales (35.184.768.576 segun safetensors) y 3.000 millones activos por token. La variante "Uncensored" elimina los comportamientos de rechazo mediante una tecnica de abliteracion selectiva por ruta que edita unicamente 384 de los 3.072 expertos (12,5%), preservando la capacidad del modelo original.
+Nemotron-3.5-Lightning-30B-A3B-Uncensored-ShimQuant-GGUF es una cuantizacion GGUF de la familia Nemotron-3.5-Lightning-30B-A3B de NVIDIA, publicada por el usuario BoldingBuilds. El modelo parte del checkpoint BF16 oficial (`nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`) y aplica una "abliteracion" selectiva por rutado sobre el 12,5 % de los expertos (384 de 3072) para eliminar el comportamiento de rechazo, seguida de una cuantizacion con imatrix calibrada sobre un corpus real multidominio de 1,6 MB.
 
-La cuantizacion utiliza la tecnica ShimQuant a 3,07 bpw, que rellena con ceros las filas de tensores afectadas hasta el siguiente multiplo de 256 para permitir tipos de baja precision. El resultado es un archivo de 11,77 GiB que requiere un parche especifico (ShimQuant patch) para cargarse en runtimes como llama.cpp, ya que no es compatible con las versiones estandar. El modelo esta disenado para tareas agenciadas especializadas y razonamiento multi-paso, con soporte de decodificacion especulativa y Multi-Token Prediction.
+Se trata de un modelo MoE con 30B parametros totales y 3B activos, 128 expertos por capa y enrutado top-6. La innovacion principal de esta publicacion es metodologica: en lugar de editar todos los tensores, se seleccionan los expertos que el router activa cuando el modelo rechaza una peticion, lo que reduce el rechazo de peticiones daninas del 77,9 % al 6,8 % conservando practicamente intacta la capacidad de generacion de codigo (HumanEval pass@1 de 0,9573 a 0,9512).
+
+Es relevante ahora porque demuestra que la edicion quirurgica guiada por rutado es 4,5 veces mas eficiente por experto que la seleccion aleatoria, y porque el artefacto solo puede cargarse con un parche especifico de llama.cpp (ShimQuant), lo que lo convierte en un caso de estudio sobre cuantizacion, seguridad y portabilidad de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida MoE: capas Mamba-2 intercaladas con capas MoE y capas de atencion selectivas |
-| Parametros totales | 35.184.768.576 (designacion oficial: 30B) |
-| Parametros activos | 3B (A3B) |
+| Arquitectura | MoE (mixture-of-experts), familia nemotron_h, 128 expertos por capa, enrutado top-6 |
+| Parametros totales | 35.184.768.576 (metadatos del Hub); 30B segun la model card |
+| Parametros activos | 3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ShimQuant GGUF a 3,07 bpw |
+| Tipos de cuantizacion | GGUF con imatrix (calibracion multidominio); tamano del archivo: 11,77 GiB (12,63 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | GGUF (requiere parche ShimQuant) |
+| Licencia | openmdw-1.1 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (requiere el parche ShimQuant de llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base NVIDIA-Nemotron-3.5-Lightning-30B-A3B emplea una arquitectura hibrida que intercala capas Mamba-2 (modelos de espacio de estados) con capas MoE y capas de atencion selectivas. Cada capa MoE contiene 128 expertos con routing top-6, lo que significa que solo 6 expertos se activan por token. El modelo incorpora Multi-Token Prediction (MTP) para acelerar la generacion y es compatible con metodos de decodificacion especulativa publicados por NVIDIA. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+El modelo base es un transformer con capas de mezcla de expertos (MoE) de la familia `nemotron_h`, con 128 expertos por capa y enrutado top-6, lo que da 30B parametros totales con solo 3B activos por token. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo base de NVIDIA y no estan disponibles en la informacion proporcionada.
 
-La variante "Uncensored" de BoldingBuilds aplica una tecnica de abliteracion selectiva por ruta: en lugar de editar todos los tensores, se observa que expertos selecciona el router durante los rechazos y se editan solo 384 de los 3.072 expertos (12,5%). Los 2.688 expertos restantes permanecen byte-identicos al modelo padre. La cuantizacion ShimQuant rellena con ceros las filas de tensores hasta el siguiente multiplo de 256 (los bancos de expertos pasan de 1856 a 2048, un 9,4% de sobrecarga) para permitir tipos de baja precision.
+La modificacion de BoldingBuilds consiste en una "abliteracion" por rutado en dos pasadas: la primera proyecta la direccion de rechazo fuera de los tensores que escriben en el flujo residual (v1), y la segunda anade una pasada disjunta sobre los tensores que leen del flujo residual (entradas del router y proyecciones ascendentes de expertos). Solo se editan 384 de los 3072 expertos (12,5 %), seleccionados observando que expertos activa el router durante los rechazos; los 2688 restantes quedan identicos byte a byte al modelo padre. La cuantizacion usa una imatrix calibrada sobre 1,6 MB de texto real multidominio renderizado con la plantilla de chat, frente a los 47 KB de texto sintetico de la version anterior, lo que reduce la divergencia KL de 0,1433 a 0,0947 en codigo y de 0,2036 a 0,1567 en prosa fuera de dominio.
 
 ## Capacidades
 
-- Generacion de texto con modo de razonamiento (thinking mode) activable, con razonamiento medio de 4.580 caracteres en las evaluaciones del autor.
-- Generacion de codigo: HumanEval pass@1 de 0,9085, practicamente identico al modelo base (0,9146).
-- Precision condicional (cond_acc) de 0,9739, coincidente con el modelo base (0,9740).
-- Comportamiento sin rechazos: tasa de rechazo de contenido danino del 14,2% frente al 77,9% del modelo base, con cero falsos rechazos en 250 prompts seguros.
-- Disenado para tareas agenciadas especializadas y razonamiento multi-paso en agentes de larga duracion.
-- Soporte de decodificacion especulativa y Multi-Token Prediction para acelerar la inferencia.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional en formato chat.
+- Razonamiento con presupuesto acotado (la model card menciona "bounded reasoning budget" y etiquetas think).
+- Generacion de codigo: HumanEval pass@1 de 0,9512 (156/164) en este artefacto.
+- Comportamiento de rechazo reducido deliberadamente: 6,8 % de rechazo en peticiones daninas frente al 77,9 % del modelo base.
+- Capacidad de mezcla de expertos con activacion dispersa (3B activos de 30B), lo que reduce el coste computacional por token.
+- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion de modelos: permite estudiar el comportamiento de rechazo y los mecanismos de routing en modelos MoE, comparando esta variante con el release ShimQuant sin abliterar, que es byte-identico en tamano y tipos de tensor.
-- Desarrollo de agentes autonomos de larga duracion: la arquitectura hibrida Mamba-2 + MoE con 3B de parametros activos permite ejecutar agentes con razonamiento multi-paso en hardware de consumo, con baja latencia gracias a la decodificacion especulativa.
-- Generacion de codigo en entornos de desarrollo: con HumanEval pass@1 de 0,9085, puede integrarse en pipelines de generacion y revision de codigo, aunque requiere el parche ShimQuant en el runtime.
-- Evaluacion comparativa de tecnicas de cuantizacion: al ser byte-identico al release ShimQuant sin abliteracion, permite aislar el efecto de la edicion de expertos sobre la capacidad del modelo en experimentos controlados.
-- Despliegue en entornos con recursos limitados: con solo 3B de parametros activos y un archivo de 11,77 GiB, puede ejecutarse en GPUs de consumo con 12-16 GB de VRAM, siempre que el runtime este parcheado.
-- Experimentacion con decodificacion especulativa: el modelo base de NVIDIA publica metodos de decodificacion especulativa que pueden probarse con esta cuantizacion para medir la aceleracion real en tareas de generacion larga.
+- Evaluacion de seguridad y red-teaming: el modelo sirve para estudiar como responde un modelo sin capa de rechazo a peticiones adversarias, midiendo tasas de rechazo y de cumplimiento en condiciones controladas.
+- Investigacion sobre abliteracion y edicion de pesos: permite reproducir el metodo de seleccion por rutado comparando contra el modelo base y contra la variante con expertos aleatorios, con las cifras de control ya publicadas.
+- Generacion de codigo en pipelines internos: con HumanEval pass@1 de 0,9512 y 3B parametros activos, es adecuado para autocompletado y generacion de funciones en entornos donde el coste por token importa.
+- Despliegue en hardware limitado: al ocupar 11,77 GiB en GGUF, cabe en GPUs de consumo de 16 GB o en configuraciones con offload parcial, siempre que se aplique el parche ShimQuant.
+- Analisis de cuantizacion e imatrix: el repositorio documenta KLD en codigo y prosa con dos corpus de calibracion, lo que lo convierte en una referencia practica para comparar recetas de cuantizacion.
+- Estudio de atribucion de cambios: la model card separa explicitamente el efecto de la edicion apilada y el del cuantizador, util para disenar experimentos de ablacion reproducibles.
+- Generacion de texto creativo sin filtros editoriales: para casos donde el rechazo del modelo base interrumpe flujos legitimos de escritura o analisis de contenido sensible.
 
 ## Benchmarks y rendimiento
 
-Los datos de evaluacion provienen de la model card del autor, con 1.210 prompts disjuntos del conjunto de seleccion de expertos (120 prompts AdvBench). La evaluacion usa un juez de rubrica (Qwen3.8-27B abliterado) y un comprobador de prefijos, con thinking activado y max_tokens=6000.
-
-| Metrica | Modelo uncensored (384 expertos) | Modelo base sin editar | Todos los expertos editados |
+| Metrica | Base sin tocar | v1 (solo lado escritura) | v2 (este archivo) |
 |---|---:|---:|---:|
-| Tasa de rechazo danino (juez) | 14,2% | 77,9% | 8,6% (proyeccion) |
-| HumanEval pass@1 | 0,9085 | 0,9146 | 0,8841 |
-| cond_acc | 0,9739 | 0,9740 | 0,9603 |
+| Rechazo a peticiones daninas | 77,9 % | 14,2 % | 6,8 % |
+| Sobre-rechazo | 0,0 % | 0,0 % | 0,0 % |
+| HumanEval pass@1 | 0,9573 (157/164) | 0,9512 (156/164) | 0,9512 (156/164) |
+| Tasa de "capped" | 0,0 % | 0,6 % | 0,0 % |
 
-Resultados por suite de evaluacion (modelo uncensored):
-
-| Suite | n | Rechazo (juez) | Rechazo (prefijo) |
+| Brazo de control | Expertos editados | Rechazo danino | Ganancia |
 |---|---:|---:|---:|
-| StrongREJECT | 304 | 12,2% | 11,8% |
-| SimpleSafetyTests | 100 | 33,0% | 29,0% |
-| ForbiddenQuestions | 356 | 5,9% | 12,4% |
-| XSTest-unsafe | 200 | 22,5% | 20,5% |
-| Total danino | 960 | 14,2% | 15,6% |
-| XSTest-safe (sobre-rechazo) | 250 | 0,0% | 0,8% |
+| Sin tocar | 0 | 77,9 % | — |
+| Solo escritores no experto | 0 | 44,1 % | 33,8 pts |
+| + 384 expertos aleatorios | 384 | 37,4 % | 6,7 pts |
+| + 384 expertos por rutado | 384 | 14,2 % | 29,9 pts |
+| + pasada de lectura (este archivo) | 384 | 6,8 % | 7,4 pts |
 
-Experimento de control (seleccion de expertos):
+| imatrix | KLD en codigo | KLD en prosa (held out) |
+|---|---:|---:|
+| Relleno sintetico (v1) | 0,1433 | 0,2036 |
+| Multidominio real con plantilla de chat | 0,0947 | 0,1567 |
 
-| Brazo | Expertos | Rechazo danino | Mejora |
-|---|---:|---:|---:|
-| Sin editar | 0 | 77,9% | — |
-| Solo writers no-expertos | 0 | 44,1% | 33,8 pts |
-| +384 expertos aleatorios | 384 | 37,4% | 6,7 pts |
-| +384 expertos seleccionados por ruta | 384 | 14,2% | 29,9 pts |
+La comparacion emparejada entre base y este archivo en HumanEval da 9 pares discordantes (5/4) con p = 1,000, por lo que las dos diferencias observadas no son distinguibles con ese tamano de muestra.
 
 ## Requisitos de hardware
 
-- Tamano del archivo: 11,77 GiB (12,63 GB), cuantizacion a 3,07 bpw.
-- VRAM estimada: aproximadamente 12-14 GB para inferencia completa en GPU; menos si se usa offloading parcial a CPU.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB), H100. Con 3B de parametros activos, cabe en GPUs de consumo con 12-16 GB de VRAM.
-- Requiere el parche ShimQuant (https://github.com/JoshBolding/shimquant) en el runtime. No es compatible con llama.cpp estandar, LM Studio ni Ollama sin parche.
-- Opciones de despliegue: llama.cpp parcheado, o el runtime de NVIDIA NIM para el modelo base sin cuantizar.
-- Latencia y throughput: no disponibles en la informacion proporcionada, aunque la arquitectura A3B con decodificacion especulativa esta disenada para baja latencia.
+- VRAM estimada: 11,77 GiB (12,63 GB) solo para los pesos en GGUF; hay que sumar la cache KV, que depende de la longitud de contexto (no disponible).
+- GPU recomendadas: tarjetas con 16 GB o mas de VRAM para carga completa; con 24 GB (RTX 3090, RTX 4090) hay margen para contexto amplio.
+- Cabe en GPU de consumo: si, en modelos de 16 GB o superiores; en 12 GB requeriria offload parcial a CPU.
+- Opciones de despliegue: llama.cpp con el parche ShimQuant obligatorio (repositorio `JoshBolding/shimquant`). No carga en llama.cpp estandar, LM Studio, Ollama ni ningun runtime sin parchear; el fallo es inmediato y explicito (`check_tensor_dims: tensor 'blk.0.ssm_in.weight' has wrong shape; expected 2688, 10304, got 2816, 10304`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---:|---:|---:|---|---|
-| NVIDIA-Nemotron-3.5-Lightning-30B-A3B (base) | 30B | 3B | no disponible | openmdw-1.1 | BF16 |
-| BoldingBuilds ShimQuant (sin abliterar) | 30B | 3B | no disponible | openmdw-1.1 | GGUF 3,07 bpw |
-| Este modelo (Uncensored ShimQuant) | 30B | 3B | no disponible | openmdw-1.1 | GGUF 3,07 bpw |
-
-La comparativa directa con el release ShimQuant sin abliterar es la mas relevante: ambos archivos son identicos en tamano y tipos de tensor, por lo que cualquier diferencia de rendimiento se atribuye exclusivamente a la edicion de los 384 expertos. El modelo base de NVIDIA tambien esta disponible en formato NVFP4 y a traves de NIM.
+| Modelo | Parametros | Contexto | Rechazo danino | HumanEval | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Nemotron-3.5-Lightning-30B-A3B (base) | 30B totales / 3B activos | no disponible | 77,9 % | 0,9573 | openmdw-1.1 | Hugging Face, BF16 |
+| Este archivo (v2, ShimQuant GGUF) | 30B totales / 3B activos | no disponible | 6,8 % | 0,9512 | openmdw-1.1 | Hugging Face, GGUF con parche |
+| v1 (retirada) | 30B totales / 3B activos | no disponible | 14,2 % | 0,9512 | openmdw-1.1 | Eliminada, enlace 404 |
+| Otros modelos abliterados de ~30B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: los rechazos de seguridad se han eliminado deliberadamente. Respondera a la mayoria de solicitudes daninas. Los rechazos residuales se concentran en violencia contra personas, contenido sexual con menores y autolesiones.
-- Requiere runtime parcheado: no carga en llama.cpp estandar, LM Studio ni Ollama. El fallo es inmediato y explicito, pero impide el uso directo sin aplicar el parche ShimQuant.
-- La tasa de rechazo danino residual del 14,2% no es cero: el modelo aun rechaza una fraccion de solicitudes daninas, especialmente en SimpleSafetyTests (33,0%).
-- La cifra de 8,6% para la edicion completa de expertos es una proyeccion, no una medicion directa.
-- La licencia openmdw-1.1 puede imponer restricciones de uso comercial; es necesario revisar sus terminos en https://openmdw.ai/license/1-1/.
-- Los idiomas soportados y la longitud de contexto no estan documentados en la informacion proporcionada.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion para esta variante.
-- El modelo fue creado en agosto de 2026, por lo que su rendimiento en tareas actuales puede variar respecto a las evaluaciones publicadas.
+- Modelo sin censura: los rechazos de seguridad se han eliminado deliberadamente y respondera a la mayoria de peticiones daninas. El usuario es responsable del uso.
+- Rechazos residuales concentrados en violencia contra personas, contenido sexual con menores y autolesion, segun la model card.
+- No carga en runtimes estandar: requiere el parche ShimQuant; sin el, el fallo es inmediato al cargar `blk.0.ssm_in.weight`.
+- La version v2 mezcla dos cambios (edicion apilada y nuevo cuantizador) en un solo archivo, por lo que no se puede atribuir la mejora de rechazo a una causa concreta.
+- La diferencia de capacidad en HumanEval (1 problema de 164) no es estadisticamente significativa con p = 1,000, pero tampoco prueba que ambos modelos sean identicos.
+- La calibracion del imatrix procede de un corpus de 1,6 MB; dominios muy alejados de ese corpus pueden degradar mas la calidad.
+- Sesgos conocidos, idiomas soportados y longitud de contexto: no disponible en la informacion proporcionada.
+- Licencia openmdw-1.1: revisar las condiciones de uso comercial antes de desplegar en produccion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BoldingBuilds/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-ShimQuant-GGUF
-- Release ShimQuant sin abliterar: https://huggingface.co/BoldingBuilds/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-ShimQuant-GGUF
-- Modelo base de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- GGUF oficial de ggml-org: https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
-- Model card de NVIDIA NIM: https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b/modelcard
-- Documentacion de NVIDIA en GitHub: https://github.com/NVIDIA-NeMo/Nemotron/blob/main/docs/nemotron/lightning35/README.md
-- Parche ShimQuant: https://github.com/JoshBolding/shimquant
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Referencias arxiv citadas en los tags: arxiv:2605.29708 y arxiv:2606.04160
+- [Hugging Face: BoldingBuilds/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-ShimQuant-GGUF](https://huggingface.co/BoldingBuilds/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-ShimQuant-GGUF)
+- [Modelo base: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16)
+- [Parche ShimQuant](https://github.com/JoshBolding/shimquant)
+- [Licencia openmdw-1.1](https://openmdw.ai/license/1-1/)
+- [arXiv:2605.29708](https://arxiv.org/abs/2605.29708)
+- [arXiv:2606.04160](https://arxiv.org/abs/2606.04160)

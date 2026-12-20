@@ -2,99 +2,100 @@
 
 ## Resumen
 
-TinyLlama-1.1B-Chat-v1.0-GGUF es un espejo (re-host) del archivo cuantizado Q4_K_M que TheBloke publicó para el modelo TinyLlama-1.1B-Chat-v1.0. El autor del repositorio, 1bit-MONSTER, no ha cuantizado ni convertido los pesos: reproduce los bytes originales de TheBloke en la revisión 52e7645ba7c309695bec7ac98f4f005b139cf465 y añade mediciones de rendimiento propias sobre su motor de inferencia (1bit engine) en hardware Strix Halo.
+TinyLlama-1.1B-Chat-v1.0-GGUF es un reempaquetado en formato GGUF de la cuantización Q4_K_M que TheBloke generó a partir de TinyLlama/TinyLlama-1.1B-Chat-v1.0, un modelo de lenguaje conversacional de 1.100.048.384 parámetros (aproximadamente 1,1 mil millones) publicado bajo licencia Apache 2.0. El repositorio lo mantiene el usuario 1bit-MONSTER y su aportación principal no es la cuantización en sí, sino la re-publicación de los bytes originales de TheBloke junto con mediciones reproducibles de rendimiento sobre hardware AMD Strix Halo (Ryzen AI Max+ 395 con Radeon 8060S) mediante el motor propio "1bit engine".
 
-El modelo subyacente es TinyLlama-1.1B-Chat-v1.0, un transformer decoder-only de tipo Llama con 1.100.048.384 parámetros, ajustado para conversación y publicado bajo licencia Apache 2.0. Su interés práctico es el de un modelo de 1,1B parámetros que cabe en cualquier GPU de consumo y en CPU, útil para prototipado rápido, pruebas de pipelines y despliegues con recursos muy limitados.
+El modelo base es un transformer decoder-only de la familia Llama, entrenado por TinyLlama con un objetivo de 3 billones de tokens según la documentación pública del proyecto original, y ajustado para conversación (chat). Con 1,1B parámetros y un archivo de aproximadamente 0,7 GB, está pensado para escenarios de inferencia en el borde, CPU o GPU de consumo, donde el presupuesto de memoria es muy reducido.
 
-La relevancia de este repositorio concreto es doble: por un lado, ofrece un GGUF Q4_K_M listo para usar con llama.cpp y con el motor propietario de 1bit-MONSTER; por otro, el propio autor advierte de que la calidad de esta cuantización queda por debajo de su umbral interno (90,4 % de coincidencia top-1 y KLD media de 0,0402 frente al BF16), por lo que recomienda usar Q8_0 o superior si se busca calidad.
+La relevancia de esta ficha radica en que el propio autor advierte explícitamente de que la cuantización Q4_K_M está por debajo de su umbral de calidad: mide un 90,4 % de coincidencia top-1 (KLD media de 0,0402) frente al BF16 del modelo base, cuando su criterio para una cuantización anunciada es del 95 %. Para uso en producción con requisitos de calidad, el autor recomienda un GGUF Q8_0 o superior del mismo modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Llama (modelo base TinyLlama-1.1B-Chat-v1.0) |
+| Arquitectura | Transformer decoder-only (familia Llama) |
 | Parametros totales | 1.100.048.384 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (unico archivo incluido en el repo) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (GGUF); el autor recomienda Q8_0 o superior para calidad |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (archivo `tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura ni el entrenamiento del modelo base; solo indica que se trata de TinyLlama/TinyLlama-1.1B-Chat-v1.0, un transformer decoder-only de la familia Llama con 1,1B parametros y ajuste conversacional. Los detalles sobre composicion del dataset, numero de tokens de entrenamiento, tecnicas de alineacion (RLHF, DPO) o innovaciones de atencion no estan disponibles en la informacion proporcionada y deben consultarse en la model card del modelo base.
+El modelo subyacente, TinyLlama/TinyLlama-1.1B-Chat-v1.0, es un transformer decoder-only de la familia Llama con 1.100.048.384 parámetros, diseñado como un modelo compacto de propósito general y ajustado para uso conversacional. La model card de este repositorio no aporta detalles adicionales sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esa información pertenece al repositorio del modelo base y no se reproduce aquí.
 
-La aportacion tecnica de este repositorio es la cuantizacion Q4_K_M heredada de TheBloke y las mediciones de rendimiento realizadas por 1bit-MONSTER con llama.cpp (build 5776842df, `--device HRX0 -ngl 99`) sobre un AMD Ryzen AI Max+ 395 con grafica integrada Radeon 8060S. El autor documenta tambien una medicion anterior con backend Vulkan (ya retirado): 8.252 tok/s en pp512 y 250 tok/s en tg128.
+La innovación técnica destacable de este repositorio no está en la arquitectura, sino en el proceso de verificación: el autor re-aloja los bytes de TheBloke sin reconvertir ni recuantizar (revisión `52e7645ba7c309695bec7ac98f4f005b139cf465`), y publica una medición de fidelidad de la cuantización frente al BF16 del modelo base (16 ventanas de 512 tokens sobre wikitext-2, en CPU, el 29 de noviembre de 2026): 90,4 % de coincidencia top-1 y KLD media de 0,0402. Esa cifra queda por debajo del umbral del 95 % que el propio autor fija para una cuantización "anunciada", lo que constituye una advertencia explícita sobre la calidad de esta variante concreta.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, orientada a dialogos de asistente.
-- Razonamiento basico y respuesta a preguntas de conocimiento general, limitado por el tamano del modelo.
-- Generacion de codigo y matematicas sencillas, sin garantias de fiabilidad en tareas complejas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto conversacional en formato chat, heredada del ajuste de TinyLlama-1.1B-Chat-v1.0.
+- Razonamiento básico y respuesta a preguntas de conocimiento general, limitado por el tamaño de 1,1B parámetros.
+- Generación de código y matemáticas sencillas, sin garantías de fiabilidad en tareas complejas.
+- Soporte de conversaciones multi-turno mediante plantilla de chat de la familia Llama.
+- Capacidades multilingües: no disponibles en la información proporcionada (el modelo base declara inglés; no se confirma en esta ficha).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles; el modelo es exclusivamente de texto.
 
 ## Casos de uso
 
-- Prototipado de pipelines de inferencia: sirve para validar integraciones con llama.cpp, con el motor de 1bit-MONSTER o con servidores compatibles con la API de endpoints antes de pasar a modelos mayores, gracias a su tamano reducido y a su licencia permisiva.
-- Pruebas de humo en CI/CD: un GGUF de 0,7 GB se descarga y carga rapidamente en runners modestos, lo que permite verificar que el codigo de generacion, el formateo de prompts y el parseo de respuestas funcionan sin depender de GPUs caras.
-- Asistentes conversacionales de bajo coste en entornos con recursos limitados: el modelo puede gestionar dialogos sencillos en CPU o en GPUs de gama baja, aceptable para demos y entornos internos donde la calidad no es critica.
-- Educacion y experimentacion: util para estudiar el efecto de la cuantizacion Q4_K_M frente a BF16 con las metricas de KLD y coincidencia top-1 que publica el autor, o para comparar motores de inferencia (llama.cpp frente al motor HRX).
-- Generacion de texto auxiliar en herramientas de desarrollo: borradores de documentacion, mensajes de commit o respuestas de ejemplo donde se prioriza la latencia y el coste frente a la precision.
-- Despliegue en hardware integrado: las mediciones del autor sobre un Ryzen AI Max+ 395 con Radeon 8060S (10.029 tok/s en pp512 y 275 tok/s en tg128) muestran que el modelo es viable en equipos sin GPU dedicada, por ejemplo para asistentes locales en portatiles o mini-PCs.
+- Asistente conversacional local en CPU: el archivo Q4_K_M ocupa aproximadamente 0,7 GB, por lo que puede cargarse en portátiles sin GPU dedicada y responder en modo chat con latencia aceptable para uso interactivo no crítico.
+- Prototipado rápido de pipelines de chat: sirve para validar plantillas de prompt, flujos multi-turno y lógica de aplicación antes de migrar a un modelo mayor, gracias a que el formato GGUF es compatible con llama.cpp, Ollama y motores derivados.
+- Inferencia en el borde con presupuesto de memoria muy ajustado: en dispositivos con menos de 1 GB de RAM libre para pesos, este GGUF es una de las opciones más pequeñas de la familia Llama y permite ejecutar generación de texto sin acelerador dedicado.
+- Evaluación de cuantizaciones: el repositorio publica métricas de fidelidad (top-1 y KLD frente a BF16), lo que lo convierte en un caso de estudio útil para comparar Q4_K_M con Q8_0 en la misma familia de modelos.
+- Benchmarking de motores de inferencia: el autor proporciona cifras reproducibles con `llama-bench -p 512 -n 128 -r 3` sobre Strix Halo (pp512: 10.029 ± 193 tok/s; tg128: 275 ± 0,2 tok/s), útiles como referencia para comparar backends (HRX frente al antiguo Vulkan, que medía 8.252 tok/s en pp512 y 250 tok/s en tg128).
+- Generación de texto offline en entornos sin conectividad: al ser un archivo único y autónomo, se puede distribuir con la aplicación y ejecutar sin descargas adicionales, siempre que la calidad de Q4_K_M sea suficiente para la tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo publica metricas de fidelidad de la cuantizacion y de throughput:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El repositorio sí publica métricas de fidelidad de la cuantización y de rendimiento del motor:
 
 | Metrica | Valor | Contexto |
 |---|---|---|
-| Coincidencia top-1 frente a BF16 | 90,4 % | 16 x 512 wikitext-2, CPU, 2026-11-29 |
-| KLD media frente a BF16 | 0,0402 | 16 x 512 wikitext-2, CPU, 2026-11-29 |
-| Umbral de calidad del autor | 95 % de coincidencia top-1 | Criterio interno de 1bit-MONSTER |
-| pp512 (prefill) | 10.029 ± 193 tok/s | Strix Halo, HRX, llama.cpp build 5776842df, 2026-11-27 |
-| tg128 (generacion) | 275 ± 0,2 tok/s | Strix Halo, HRX, llama.cpp build 5776842df, 2026-11-27 |
-| pp512 (Vulkan, retirado) | 8.252 tok/s | Medicion de 2026-09 |
-| tg128 (Vulkan, retirado) | 250 tok/s | Medicion de 2026-09 |
+| Coincidencia top-1 frente a BF16 | 90,4 % | 16 x 512 tokens, wikitext-2, CPU, 2026-11-29 |
+| KLD media frente a BF16 | 0,0402 | Misma medición |
+| Umbral de calidad del autor | 95 % top-1 | Criterio para cuantizaciones anunciadas |
+| pp512 (HRX, Strix Halo) | 10.029 ± 193 tok/s | `llama-bench -p 512 -n 128 -r 3`, 2026-11-27 |
+| tg128 (HRX, Strix Halo) | 275 ± 0,2 tok/s | Misma ejecución |
+| pp512 (Vulkan, retirado) | 8.252 tok/s | Medición de 2026-09 |
+| tg128 (Vulkan, retirado) | 250 tok/s | Medición de 2026-09 |
+
+Hardware de las mediciones: AMD Ryzen AI Max+ 395 (Radeon 8060S), llama.cpp build `5776842df`, `--device HRX0 -ngl 99`, una ventana en una máquina compartida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q4_K_M ocupa aproximadamente 0,7 GB, por lo que la inferencia cabe holgadamente en menos de 2 GB de memoria, incluyendo overhead de contexto y buffers de llama.cpp.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor ha validado el rendimiento en una Radeon 8060S (grafica integrada del Ryzen AI Max+ 395). Tambien es viable en GTX 1650, RTX 3050, RTX 4060 y superiores, aunque no se han publicado mediciones para esas tarjetas.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual y en muchas integradas.
-- Opciones de despliegue: llama.cpp (ruta validada por el autor), motor 1bit engine con `1bit serve -m tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf --device hrx`, y por compatibilidad de formato GGUF, otras herramientas como Ollama o servidores basados en llama.cpp; no se han publicado pruebas con vLLM ni TGI para este archivo.
-- Latencia y throughput: 10.029 tok/s de prefill y 275 tok/s de generacion en Strix Halo segun el autor; en CPU o GPUs menores el throughput sera inferior y no se dispone de cifras.
+- VRAM/RAM para inferencia: aproximadamente 0,7 GB para el archivo Q4_K_M; el modelo cabe holgadamente en cualquier GPU de consumo y en la mayoría de sistemas con 2 GB de RAM libres.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4090, A100, H100); el modelo no aprovecha VRAM adicional por su tamaño.
+- Cabe en GPU de consumo: sí, en todas las gamas actuales, incluidas iGPU (el autor lo mide en una Radeon 8060S integrada).
+- Opciones de despliegue: llama.cpp, Ollama, motores compatibles con GGUF; el autor usa su propio "1bit engine" con backend HRX (`1bit serve -m tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf --device hrx`). vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput estimados: en Strix Halo con HRX, 10.029 tok/s de prompt processing (pp512) y 275 tok/s de generación (tg128); en backends más modestos, las cifras serán proporcionalmente menores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| TinyLlama-1.1B-Chat-v1.0-GGUF (este repo) | 1,1B | no disponible | Q4_K_M | Apache 2.0 | GGUF en Hugging Face |
-| TinyLlama/TinyLlama-1.1B-Chat-v1.0 (base) | 1,1B | no disponible | BF16 (pesos originales) | Apache 2.0 | Hugging Face |
-| TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF | 1,1B | no disponible | Multiples (incluye Q4_K_M) | Apache 2.0 | GGUF en Hugging Face |
-
-La comparativa se limita al mismo modelo en distintas formas de publicacion, ya que la informacion proporcionada no incluye datos de rendimiento de modelos alternativos de tamano similar (por ejemplo, Qwen2.5-1.5B o SmolLM2-1.7B) que permitan una comparacion cuantitativa fiable.
+| TinyLlama-1.1B-Chat-v1.0-GGUF (este) | 1,1B | No disponible | Apache 2.0 | GGUF Q4_K_M en Hub | Re-host de TheBloke; calidad Q4_K_M por debajo del umbral del autor |
+| TinyLlama/TinyLlama-1.1B-Chat-v1.0 (BF16) | 1,1B | No disponible | Apache 2.0 | Pesos originales en Hub | Referencia de calidad frente a la cual se mide la cuantización |
+| TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF | 1,1B | No disponible | Apache 2.0 | Múltiples cuantizaciones GGUF | Fuente original de los bytes re-alojados aquí |
+| Modelos de ~1B de otras familias (p. ej. Qwen, Phi) | ~1B | No disponible | Variable | Variable | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Calidad de cuantizacion por debajo del umbral del autor: 90,4 % de coincidencia top-1 frente al BF16, cuando su criterio interno exige un 95 %. Para uso en calidad se recomienda un GGUF Q8_0 o superior del mismo modelo.
-- El repositorio es un espejo: no anade mejoras, correcciones ni ajustes sobre los bytes de TheBloke; cualquier problema del archivo original se hereda.
-- Modelo de 1,1B parametros: capacidad limitada de razonamiento, matematicas y codigo; alta probabilidad de respuestas incorrectas o superficiales en tareas complejas.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, especialmente en preguntas factuales y contextos largos.
-- Idiomas soportados no documentados: no hay garantia de calidad fuera del ingles, y el castellano no esta verificado en la informacion disponible.
-- Longitud de contexto no documentada en este repositorio: debe consultarse la model card del modelo base antes de disenar flujos con contexto largo.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; se debe conservar el aviso de licencia y la atribucion a TinyLlama y a TheBloke.
-- Las metricas de rendimiento proceden de una unica ventana en un equipo compartido (Strix Halo) y no son extrapolables a otro hardware.
-- El motor 1bit engine y la ruta `--device hrx` son especificos del autor; fuera de ese entorno hay que usar llama.cpp u otra herramienta compatible con GGUF.
+- Calidad de cuantización insuficiente según el propio autor: Q4_K_M mide 90,4 % de coincidencia top-1 frente a BF16, por debajo del umbral del 95 % que el autor exige; recomienda Q8_0 o superior para uso con requisitos de calidad.
+- Tamaño muy reducido (1,1B parámetros): alta probabilidad de alucinaciones, errores de razonamiento y conocimiento factual limitado; no apto para tareas que exijan precisión factual sin verificación.
+- Contexto: la longitud de contexto no se especifica en la información disponible; no debe asumirse una ventana amplia.
+- Idiomas: no confirmados en la información proporcionada; el modelo base está orientado principalmente al inglés.
+- Sesgos: no se documentan sesgos específicos en la información disponible, pero un modelo de este tamaño entrenado con datos web hereda sesgos de esos datos.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución; el autor indica que la licencia se hereda del modelo base.
+- Caveat de producción: el repositorio es un espejo de terceros con 419 descargas y 1 like; para producción conviene usar el repositorio original de TheBloke o los pesos oficiales de TinyLlama, y fijar la revisión del archivo.
+- El motor "1bit engine" y el backend HRX son herramientas propias del autor; las cifras de rendimiento publicadas corresponden a ese entorno y no son directamente trasladables a otros backends.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/TinyLlama-1.1B-Chat-v1.0-GGUF
 - Modelo base: https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0
-- Cuantizacion original de TheBloke: https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
-- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Cuantización original de TheBloke: https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
+- Familia de modelos del autor: https://huggingface.co/1bit-MONSTER#families
 - Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

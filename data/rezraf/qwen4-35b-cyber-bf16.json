@@ -77,31 +77,43 @@
       "task": "Cybersecurity Knowledge",
       "dataset": "SecBench EN (200 Strictly Held-Out MCQs, Native Qwen4 Protocol)",
       "metric": "Accuracy (BF16 Log-Prob)",
-      "value": 78
+      "value": 80
     },
     {
       "task": "Cybersecurity Knowledge",
       "dataset": "SecBench EN (200 Strictly Held-Out MCQs, Native Qwen4 Protocol)",
       "metric": "Accuracy (Q4_K_M Live llama-server)",
-      "value": 83
+      "value": 82.5
     },
     {
       "task": "SOC Alert & SecOps Triage",
       "dataset": "Rook-SecOps Strictly Disjoint Entity Split (77 Held-Out)",
       "metric": "Accuracy (BF16)",
-      "value": 96.1
+      "value": 97.4
+    },
+    {
+      "task": "SOC Alert & SecOps Triage",
+      "dataset": "Rook-SecOps Strictly Disjoint Entity Split (77 Held-Out)",
+      "metric": "Accuracy (Q4_K_M Live llama-server)",
+      "value": 100
+    },
+    {
+      "task": "Security Log Triage",
+      "dataset": "SecLog-Bench-216 Balanced Held-Out Split (72 Logs, effort=off)",
+      "metric": "Accuracy (BF16)",
+      "value": 38.9
     },
     {
       "task": "Executable Python AppSec",
       "dataset": "Verifiable Python AppSec Suite (Legacy 12 + Disjoint v3 Held-Out 12)",
-      "metric": "Legacy 12 pass@1",
-      "value": 91.7
-    },
-    {
-      "task": "Executable Python AppSec",
-      "dataset": "Verifiable Python AppSec Suite (Legacy 12 + Disjoint v3 Held-Out 12)",
-      "metric": "Held-Out v3 12 pass@1",
+      "metric": "Combined 24-Task pass@1 (BF16)",
       "value": 83.3
+    },
+    {
+      "task": "Executable Python AppSec",
+      "dataset": "Verifiable Python AppSec Suite (Legacy 12 + Disjoint v3 Held-Out 12)",
+      "metric": "Combined 24-Task pass@1 (Q4_K_M Live)",
+      "value": 87.5
     }
   ],
   "sources": []

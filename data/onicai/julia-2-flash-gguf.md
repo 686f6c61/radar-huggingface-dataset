@@ -2,96 +2,104 @@
 
 ## Resumen
 
-Julia-2-Flash-GGUF es la conversion a formato GGUF de Julia-2-Flash, la version reducida del modelo Julia-2 de Supersonic Labs (20 de sus 24 capas), realizada por onicai. No es una release oficial de Supersonic Labs. El modelo no es un generador de texto al uso: es un "decision model" disenado para responder preguntas estructuradas de opcion multiple o si/no sobre un estado dado (texto o imagen), devolviendo probabilidades por opcion en lugar de texto libre.
+Julia-2-Flash-GGUF es la conversión a formato GGUF del modelo SupersonicLabs/Julia-2-Flash, realizada por onicai. Se trata de un modelo de decisión (decision-model) basado en la arquitectura Qwen 3.5, que en lugar de generar texto libre evalúa opciones y devuelve una puntuación de probabilidad sobre cada una de ellas. Según la model card, es la versión reducida de Julia-2 (conserva 20 de sus 24 capas) y está pensada para ejecutarse en portátiles o GPU pequeñas.
 
-Su relevancia practica radica en que permite ejecutar decisiones de triaje, comprobaciones de politica, clasificacion de tipo de documento o analisis de capturas de pantalla en un portatil o en una GPU pequena, con pesos que ocupan entre 682 MB (Q4_K_M) y 1853 MB (f16). El modelo base tiene 666.432.959 parametros y esta etiquetado con la arquitectura `qwen3_5` en los metadatos del Hub, con licencia Apache 2.0.
+El modelo procesa texto e imágenes (pipeline image-text-to-text) y está orientado a tareas de clasificación y enrutamiento: triaje, comprobaciones de políticas, identificación de tipo de documento o análisis de capturas de pantalla. No genera texto ni realiza cálculos. Su relevancia actual radica en que ofrece un modelo de decisión con capacidades multimodales y cuantizaciones que caben en menos de 1 GB (Q8_0 de 990 MB, Q4_K_M de 682 MB), además de variantes específicas para el Internet Computer mediante llama_cpp_canister.
 
-Segun la model card, el modelo genera texto cero y no calcula: su unica salida son decisiones. Ademas, la version GGUF limita las opciones por pregunta a 52 (frente a 255 del runtime original) y no incluye la torre de audio, por lo que no soporta voz ni llamadas en directo.
+Los pesos completos declarados en los metadatos del Hub son 666.432.959 parámetros (aproximadamente 666 millones), con un tamaño de repositorio de 5,8 GB que incluye todas las variantes de cuantización y el proyector multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5 (segun tags del Hub); tipo de decision `openjev` en llama.cpp |
-| Parametros totales | 666.432.959 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible de forma explicita; el ejemplo de uso arranca `llama-server` con `-c 8192` |
-| Tipos de cuantizacion | f16, Q8_0, Q4_K_M (y variantes `canister` en f16 y Q8_0) |
-| Idiomas soportados | en, pt, multilingual |
+| Arquitectura | Transformer basada en Qwen 3.5 (20 de las 24 capas de Julia-2), con torre de visión; sin torre de audio en estos archivos |
+| Parametros totales | 666.432.959 (según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el ejemplo de despliegue en canister usa `-c 4096`) |
+| Tipos de cuantizacion | f16, Q8_0, Q4_K_M (variantes `canister` y `llama-server`); proyector multimodal `mmproj` en f16 |
+| Idiomas soportados | Inglés (en), portugués (pt), multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal `mmproj` en GGUF f16 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna ni el proceso de entrenamiento del modelo base; solo indica que Julia-2 tiene 24 capas y que Julia-2-Flash usa 20 de ellas. Los tags del Hub apuntan a `qwen3_5` como familia arquitectonica y a `decision-model` como tipo funcional. El modelo se almacena en llama.cpp con el tipo de decision `openjev` y el prompt propio de Julia 2; la capa de respuesta se guarda en la matriz de salida y su bias se omite porque llama.cpp no tiene sitio para el (en 63 preguntas con Julia-2 esto no movio ninguna probabilidad mas de 0,0005).
+La model card indica que Julia-2-Flash es la versión pequeña de Julia-2 de Supersonic Labs y que conserva 20 de sus 24 capas. La etiqueta `qwen3_5` identifica la familia arquitectónica subyacente, y el pipeline `image-text-to-text` confirma que incorpora una torre de visión para procesar imágenes junto con texto. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La conversion se hizo desde `text.safetensors` e `image.safetensors` del modelo original, expandidos de su formato de 2, 4 y 8 bits a float antes de convertir, usando el script `convert_julia_2.py` de este repositorio sobre llama.cpp en la version b13298. llama.cpp no convierte este modelo por si solo. La cuantizacion Q4_K_M se genero con `llama-quantize --output-tensor-type q8_0` a partir del f16. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+La innovación técnica más destacable es la capa de puntuación de 255 opciones del modelo original: el modelo no genera tokens de texto, sino que asigna probabilidades a un conjunto de opciones por pregunta. Las conversiones GGUF para `llama_cpp_canister` conservan esa capa de puntuación, mientras que las variantes para `llama-server` tienen un límite de 52 opciones por pregunta. El repositorio incluye el script `convert_julia_2.py` para reproducir las conversiones. La model card reporta fidelidad de las cuantizaciones frente al original: Q8_0 coincide en 298 de 299 preguntas de texto (diferencia máxima de probabilidad 0,027) y Q4_K_M en 298 de 299 (diferencia máxima 0,22); en las 16 preguntas de imagen todas las variantes de texto dieron la misma respuesta que el original con el proyector `mmproj` en f16.
 
 ## Capacidades
 
-- Decisiones estructuradas sobre texto e imagen: preguntas de tipo si/no (`noul`) y de eleccion entre criterios (`choice`), devolviendo probabilidades por opcion.
-- Clasificacion de imagenes y comprension imagen-texto mediante el proyector `mmproj-Julia-2-Flash-f16.gguf` (205 MB).
-- Triaje, comprobaciones de politica, identificacion de tipo de documento y analisis de capturas de pantalla.
-- Multilingue, con soporte declarado de ingles, portugues y otros idiomas.
-- No genera texto libre ni realiza calculos aritmeticos.
-- No soporta audio ni llamadas en directo: la torre de audio no esta incluida en estos ficheros.
-- Limite de 52 opciones por pregunta con `llama-server` (el runtime original admite 255).
-- Las variantes `canister` admiten hasta 255 opciones por pregunta, solo texto, y estan pensadas para `llama_cpp_canister` desde la version v0.26.0.
+- Clasificación y decisión sobre texto e imágenes: asigna probabilidades a un conjunto de opciones por pregunta (hasta 255 en las variantes `canister`, hasta 52 en `llama-server`).
+- Procesamiento multimodal de texto e imágenes (con el archivo `mmproj-Julia-2-Flash-f16.gguf` de 205 MB).
+- Triaje y enrutamiento: selección entre opciones predefinidas para clasificar entradas.
+- Comprobaciones de políticas y validación de tipo de documento.
+- Análisis de capturas de pantalla.
+- Soporte multilingüe declarado para inglés, portugués y otros idiomas.
+- Integración con `llama.cpp` / `llama-server` y con `llama_cpp_canister` (Internet Computer) a partir de la versión v0.26.0 de este último.
+- No genera texto libre ni realiza cálculos aritméticos.
+- No soporta audio ni llamadas en directo: la torre de audio no está incluida en estos archivos.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo recibe el texto del cliente como `state` y responde con preguntas de eleccion (por ejemplo, equipo responsable entre `billing` y `tech`) y de tipo si/no (por ejemplo, si se trata de un cargo duplicado). Su tamano de 682 MB en Q4_K_M permite desplegarlo en un portatil sin GPU.
-- Comprobaciones de politica en pipelines de back-office: se formula una pregunta `noul` con instrucciones sobre la politica aplicable y el modelo devuelve la probabilidad de que el caso cumpla o incumpla, integrable en un flujo automatizado de revision.
-- Clasificacion de tipo de documento a partir de capturas o imagenes: con el proyector `mmproj` y el campo `images` en base64, el modelo decide entre categorias definidas en `criteria` sin necesidad de OCR previo.
-- Analisis de capturas de pantalla en aplicaciones de soporte: el usuario adjunta una captura y el modelo responde preguntas de eleccion sobre el tipo de error o el area afectada.
-- Enrutado de conversaciones en atencion al cliente: preguntas de eleccion con criterios como `billing` o `tech` permiten asignar cada mensaje al equipo adecuado con una sola inferencia.
-- Ejecucion on-chain en Internet Computer: las variantes `canister` (Q8_0 recomendado, 720 MB) permiten ejecutar decisiones de hasta 255 opciones dentro de `llama_cpp_canister`, sin salir de la cadena.
-- Filtrado previo en pipelines de datos: el modelo puede actuar como clasificador rapido de textos o imagenes antes de pasarlos a un modelo generativo mayor, reduciendo coste computacional.
+- Triaje de tickets de soporte: el modelo recibe el texto del mensaje y un conjunto de categorías como opciones, y devuelve la probabilidad de cada una para enrutar el ticket al equipo adecuado. La variante Q8_0 (990 MB) permite ejecutarlo en un portátil sin GPU dedicada.
+- Comprobación de políticas en flujos de atención al cliente: ante una solicitud (por ejemplo, una devolución), el modelo puntúa opciones como "aprobar", "revisar" o "rechazar" según la política definida, como muestra el ejemplo de la model card con `run_decision_full` y la pregunta `refund`.
+- Clasificación de tipo de documento: con el proyector multimodal, el modelo puede recibir una imagen de documento y decidir entre opciones como "factura", "contrato" o "recibo", útil en pipelines de digitalización.
+- Análisis de capturas de pantalla: clasificación de pantallas de aplicación o interfaz para detectar estados de error, confirmaciones o tipos de vista en herramientas de soporte o QA.
+- Despliegue on-chain en Internet Computer: las variantes `canister` (Q8_0 de 720 MB) se cargan en `llama_cpp_canister` y permiten ejecutar decisiones de hasta 255 opciones dentro de un canister, sin servidor externo.
+- Filtrado y moderación previa: puntuar mensajes frente a un conjunto de categorías de riesgo antes de pasarlos a un modelo generativo mayor, reduciendo coste y latencia.
+- Enrutamiento en pipelines RAG o de agentes: decidir entre opciones como "buscar en base de datos", "responder directamente" o "escalar a humano" a partir del estado de la conversación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta fidelidad respecto al runtime original en conjuntos de preguntas:
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la model card original de SupersonicLabs/Julia-2-Flash para benchmarks y límites, y solo reporta métricas internas de fidelidad de la cuantización:
 
-| Fichero | Tamano | Mismo resultado que el original | Diferencia maxima | Evaluacion |
+| Archivo | Tamano | Misma respuesta (de 299) | Diferencia maxima | sha256 |
 |---|---|---|---|---|
-| `Julia-2-Flash-f16.gguf` | 1853 MB | 299 de 299 | 0,001 | 299 preguntas de texto, `llama-server` en CPU |
-| `Julia-2-Flash-Q8_0.gguf` | 990 MB | 298 de 299 | 0,027 | 299 preguntas de texto, `llama-server` en CPU |
-| `Julia-2-Flash-Q4_K_M.gguf` | 682 MB | 298 de 299 | 0,22 | 299 preguntas de texto, `llama-server` en CPU |
-| `Julia-2-Flash-canister-f16.gguf` | 1345 MB | 300 de 300 | 0,0004 | 300 preguntas de texto, runtime original |
-| `Julia-2-Flash-canister-Q8_0.gguf` | 720 MB | 299 de 300 | 0,027 | 300 preguntas de texto, runtime original |
+| `Julia-2-Flash-f16.gguf` | 1853 MB | 299 de 299 | 0,001 | `39c5469bb07b76124c028c48cb08c2fc01264ad2945408cacad959102b203a0a` |
+| `Julia-2-Flash-Q8_0.gguf` | 990 MB | 298 de 299 | 0,027 | `bec7960ac98d92bf5482b083ebc67d96e21a48f52625c74ebbbe1549e562492f` |
+| `Julia-2-Flash-Q4_K_M.gguf` | 682 MB | 298 de 299 | 0,22 | `1ad0e32bad7e6ca1f5d8e87422ee32685b9c7b02741d6b6fd293b3c86eed882f` |
+| `Julia-2-Flash-canister-f16.gguf` | 1345 MB | 300 de 300 | 0,0004 | `bd2ee9f12ac319b6d7a2b49a8a50810c87d677efceda4c54f1b77cd0263c2520` |
+| `Julia-2-Flash-canister-Q8_0.gguf` | 720 MB | 299 de 300 | 0,027 | `ae6c1b9e6ca2fbe04fbf5fcd8c5c1094dd2ce3e6a8fa4b7f3ea6266140034756` |
 
-Los tres ficheros de texto dieron la misma respuesta que el original en las 16 preguntas de imagen, usando `mmproj-Julia-2-Flash-f16.gguf`. El f16 no anade precision sobre el original, cuyos pesos ya estaban cuantizados; existe para generar otros tamanos. Q4_K_M es la opcion recomendada por tamano, aunque algunas probabilidades se mueven mas de 0,2.
+Las comparaciones se hicieron con 299 preguntas de texto y 16 preguntas de imagen, ejecutando `llama-server` en CPU frente al runtime original. El proyector multimodal `mmproj-Julia-2-Flash-f16.gguf` (205 MB) dio la misma respuesta que el original en las 16 preguntas de imagen con todas las variantes de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 0,7 GB para Q4_K_M, 1 GB para Q8_0 y 1,9 GB para f16, mas unos 0,2 GB del proyector `mmproj` si se usan imagenes.
-- Cabe en cualquier GPU consumer con al menos 2 GB de VRAM (por ejemplo, GTX 1650, RTX 3050 o superiores); tambien funciona en CPU, segun las pruebas de la model card con `llama-server` en CPU.
-- GPU de datacenter (A100, H100) no son necesarias; el modelo esta pensado para portatil o GPU pequena.
-- Despliegue con `llama-server` de llama.cpp (API `/v1/systemone`), con el comando de ejemplo: `llama-server -m Julia-2-Flash-Q8_0.gguf --mmproj mmproj-Julia-2-Flash-f16.gguf -c 8192 -b 2048 -ub 2048`. Sin imagenes, se omite `--mmproj`.
-- Despliegue en Internet Computer con `llama_cpp_canister` (v0.26.0 o superior) usando exclusivamente los ficheros `canister`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: entre 682 MB (Q4_K_M) y 1853 MB (f16) para los pesos de texto, más 205 MB del proyector multimodal si se usa visión. La variante `canister` Q8_0 ocupa 720 MB.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 2 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060). También funciona en CPU, como demuestran las pruebas de la model card con `llama-server` en CPU.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer reciente es suficiente y no se requiere A100 ni H100.
+- Opciones de despliegue: `llama.cpp` / `llama-server` (archivos sin `canister`), `llama_cpp_canister` v0.26.0 o superior (archivos con `canister`, en Internet Computer). Las variantes `canister` no se cargan en `llama-server` como modelo de decisión.
+- Latencia y throughput estimados: no disponibles. El ejemplo de carga en canister usa contexto `-c 4096`, batch `-b 64`, `-ub 64`, `-fa off` y caché K/V en f32.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. Como referencia interna de la misma familia, la model card menciona Julia-2 (24 capas, runtime original con hasta 255 opciones por pregunta y soporte de audio) frente a Julia-2-Flash (20 capas, 52 opciones por pregunta con `llama-server` y sin torre de audio). El resto de comparativas con alternativas de la misma categoria: no disponible.
+No se dispone de datos de benchmarks ni de modelos comparables en la información proporcionada. Como referencia estructural, el propio repositorio cita Julia-2 (modelo completo, 24 capas) como alternativa de mayor tamaño con la misma capa de puntuación de 255 opciones.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Julia-2-Flash-GGUF | 666 M | No disponible | Apache 2.0 | GGUF en Hugging Face (onicai) |
+| Julia-2 (completo) | No disponible (24 capas frente a 20) | No disponible | No disponible | GGUF en Hugging Face (onicai/Julia-2-GGUF) |
+| Otras alternativas | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto ni calcula; cualquier uso que requiera generacion libre o aritmetica queda fuera de su alcance.
-- Sin soporte de audio ni llamadas en directo: la torre de audio no esta incluida en los ficheros GGUF.
-- Limite de 52 opciones por pregunta con `llama-server`, frente a 255 en el runtime original.
-- El estado debe enviarse como texto o como objeto JSON; el runtime original interpreta una lista JSON como partes separadas de texto, imagen y audio, mientras que llama.cpp la inserta como JSON en el prompt, lo que altera ligeramente las probabilidades.
-- Los ficheros `canister` solo funcionan con `llama_cpp_canister`; `llama-server` no los carga como modelo de decision.
-- En Q4_K_M algunas probabilidades se desplazan mas de 0,2 respecto al original, lo que puede ser relevante en umbrales ajustados.
-- El bias de la capa de respuesta se omite en la conversion; en las pruebas con Julia-2 el efecto fue inferior a 0,0005 en 63 preguntas, pero es una desviacion conocida.
-- No es una release oficial de Supersonic Labs; para benchmarks y limites hay que consultar la model card original.
-- Licencia Apache 2.0, con ficheros `LICENSE` y `NOTICE` en el repositorio; no se indican restricciones adicionales para uso comercial.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
+- No es una versión oficial de Supersonic Labs: es una conversión comunitaria de onicai; para benchmarks y límites hay que consultar la model card original.
+- No genera texto ni calcula: solo puntúa opciones; no debe usarse como modelo generativo.
+- Sin soporte de audio ni llamadas en directo: la torre de audio no está incluida en estos archivos.
+- Límite de opciones: máximo 52 opciones por pregunta con `llama-server`, frente a 255 del original. Las variantes `canister` conservan las 255 opciones pero solo procesan texto.
+- Las variantes `canister` no se cargan en `llama-server` como modelo de decisión; requieren `llama_cpp_canister` v0.26.0 o superior.
+- El estado debe enviarse como texto o como objeto JSON: el runtime original interpreta una lista JSON como partes separadas de texto, imagen y audio, mientras que `llama.cpp` la inserta como JSON en el prompt, lo que altera ligeramente las probabilidades.
+- Q4_K_M mueve algunas probabilidades en más de 0,2 respecto al original; para mayor fidelidad se recomienda Q8_0.
+- f16 no aporta precisión adicional sobre el original, cuyos pesos ya están cuantizados; está pensado para generar otros tamaños.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible; al tratarse de un clasificador, el riesgo se traslada a la calibración de las probabilidades sobre opciones.
+- Idiomas: soporte declarado para inglés, portugués y multilingüe, sin evaluación detallada por idioma.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/onicai/Julia-2-Flash-GGUF
+- Repositorio GGUF: https://huggingface.co/onicai/Julia-2-Flash-GGUF
 - Modelo base: https://huggingface.co/SupersonicLabs/Julia-2-Flash
-- Version GGUF de Julia-2: https://huggingface.co/onicai/Julia-2-GGUF
-- Repositorio llama_cpp_canister: https://github.com/onicai/llama_cpp_canister
-- Script de conversion: https://github.com/onicai/llama_cpp_canister/blob/main/scripts/convert_julia_2.py
+- Julia-2 GGUF (modelo completo): https://huggingface.co/onicai/Julia-2-GGUF
+- llama_cpp_canister: https://github.com/onicai/llama_cpp_canister
+- Release v0.26.0 de llama_cpp_canister: https://github.com/onicai/llama_cpp_canister/releases/tag/v0.26.0
+- Script de conversión: `convert_julia_2.py` en el repositorio de Hugging Face

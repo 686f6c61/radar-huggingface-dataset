@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Depth-Anything-3-Metric-Large-GGUF-Q8",
   "created_at": "2026-12-19T09:26:23.000Z",
-  "updated_at": "2026-12-19T09:29:30.000Z",
+  "updated_at": "2026-12-20T10:06:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "depth-estimation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 278,
   "trending_score": 0,
   "parameters": 334171394,
   "parameters_human": "334.2M",

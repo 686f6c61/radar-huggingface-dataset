@@ -2,105 +2,100 @@
 
 ## Resumen
 
-`loom-draft/ISTA-DASLab-Qwen3.8-27B-GSQ-RCO-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF `ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF`, en su variante cuantizada `IQ3_S`. No es un modelo entrenado por el autor de este repositorio: es un artefacto de portabilidad que traduce el grafo de inferencia de un GGUF a programas ejecutables sobre el runtime Loom de AMD (ROCm/hrx-system), orientado a aceleradores integrados como el Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+`loom-draft/ISTA-DASLab-Qwen3.8-27B-GSQ-RCO-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por `loom-port` a partir del checkpoint GGUF sin modificar `ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF`, en su cuantización `IQ3_S`. No es un modelo entrenado por `loom-draft`: el autor publica únicamente los artefactos de compilación y el runtime asociado para ejecutar ese GGUF en GPUs AMD mediante el stack `hrx-loom` / `hrx-system`.
 
-El modelo subyacente pertenece a la familia Qwen3.8, con 27.000 millones de parametros y capacidades multimodales declaradas en el modelo original (entrada de imagen), aunque el paquete Loom no las soporta. El repositorio se publica con licencia MIT y una fecha de creacion de diciembre de 2026, con cero descargas y cero likes en el momento de la consulta, y un tamano de repositorio de 0,0 GB (los pesos no se alojan aqui, se referencian desde el GGUF de origen).
+El paquete está orientado a hardware AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151) y expone una API compatible con OpenAI (`/v1/chat/completions`) a través de `loom-serve`. Su interés radica en que permite servir un modelo de 27B en cuantización de 3 bits sobre una APU con memoria unificada, sin depender de llama.cpp, con un preset de 40.960 tokens de contexto por petición y 4.096 tokens máximos de salida.
 
-Su relevancia es de nicho pero tecnica: permite ejecutar un modelo de 27B cuantizado en IQ3_S sobre hardware AMD sin GPU discreta, mediante un runtime alternativo a llama.cpp. El propio autor advierte de que se trata de un runtime en estado de borrador (*draft runtime*) y de que las mediciones de rendimiento y las puertas de correccion aun no se han vuelto a medir para este paquete.
+Se trata de un borrador de runtime: los programas se generaron con el commit `85a695125d` de `loom-port` contra `ROCm/hrx-system` `cffb8e5e85`, y las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servirlos sin recompilar `loom-serve`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.8); detalles de capas y atencion no disponibles en la informacion proporcionada |
-| Parametros totales | 27.000 millones (segun el nombre del checkpoint, Qwen3.8-27B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens por peticion (limite del preset Loom) |
-| Tipos de cuantizacion | IQ3_S (GGUF de origen); el paquete Loom no redistribuye pesos |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (heredada del checkpoint base `Qwen3.8-27B-GSQ-RCO`; el paquete solo contiene programas Loom generados) |
+| Parametros totales | 27B (según el nombre del checkpoint base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 40.960 tokens por petición (preset de Loom) |
+| Tipos de cuantizacion | IQ3_S (única incluida en el paquete) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (origen) + programas `.loom` y `model.json` (paquete de despliegue) |
-| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| API | Estilo OpenAI `/v1/chat/completions` |
-| Version de esquema de tarjeta | `loom-card/3` |
+| Formato de pesos | Loom (`.loom` / `weights.loom`) generado desde GGUF `IQ3_S`; incluye `tokenizer.json`, `llm_config.json`, `model.json` |
+
+Otros datos del repositorio: 220 descargas, 0 likes, tamaño de repo 0,0 GB (los pesos se referencian desde el checkpoint base), creado el 2026-12-17 y actualizado el 2026-12-19. Pipeline no disponible.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es la de la familia Qwen3.8, un transformer de 27.000 millones de parametros. La informacion disponible no detalla el numero de capas, la configuracion de atencion (GQA, ventana deslizante, etc.), el numero de tokens de entrenamiento ni si hubo fases de RLHF o DPO. Tampoco se documenta la composicion del dataset. Todo ello debe considerarse no disponible en esta ficha.
+El paquete no documenta arquitectura ni entrenamiento propios: es una compilación de inferencia. `loom-port` traduce el grafo del GGUF `Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf` a programas `.loom` ejecutables sobre el runtime `hrx-system` de AMD, con kernels generados y un pool de memoria de respaldo fijo (`--pool_backing=fixed`) o elástico. La generación se realizó sin LLM en el bucle, según la model card.
 
-Lo que si esta documentado es la capa de despliegue: el paquete se genera con `loom-port` (commit `c78994a957`), construido contra ROCm/hrx-system `4804a0259e` con backports de runtime propios. `loom-port` traduce el grafo del GGUF a programas `.loom` sin intervencion de un LLM en el bucle. El paquete incluye `model.json` y `model.json.lock` (con hashes sha256 verificados por `loom-fetch`), los programas generados en `program/*.loom`, `weights.loom`, `tokenizer.json`, `llm_config.json`, `info.json` y un `REPORT.md` con la metodologia de medida. No se aplica decodificacion especulativa (marcada como "not applicable").
+Los detalles de arquitectura del transformer subyacente (número de capas, cabezas, tipo de atención, datos de entrenamiento, uso de RLHF/DPO) no están disponibles en la información proporcionada y deben consultarse en la ficha del checkpoint base `ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF`. La decodificación especulativa está marcada como «no aplicable» en este paquete.
 
 ## Capacidades
 
-- Generacion de texto conversacional a traves de una API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de hasta 40.960 tokens por peticion, suficiente para documentos largos y conversaciones multi-turno extensas.
-- Salida limitada a 4.096 tokens por respuesta segun el preset.
-- Tool calling: estado "not determined" en la tarjeta; no hay evidencia registrada.
-- Razonamiento / modo thinking: estado "not determined"; no hay evidencia registrada.
-- Esfuerzo de razonamiento (*reasoning effort*): estado "not determined".
-- Entrada de imagen: no soportada por Loom, aunque el modelo upstream si la tiene.
-- Entrada y salida de audio: no aplica.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "not determined".
-- Concurrencia: 1 peticion simultanea; no hay evidencia de la puerta `consistency`.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 40.960 tokens por petición y hasta 4.096 tokens de salida (límite del preset `max_tokens`).
+- Concurrencia: 1 petición simultánea.
+- Tool calling: estado «no determinado» en la model card.
+- Razonamiento / modo thinking y esfuerzo de razonamiento: estado «no determinado».
+- Muestreo (temperature, top_k, seed, penalizaciones): estado «no determinado».
+- Entrada de imagen: no soportada por Loom, aunque el modelo upstream sí la tiene.
+- Entrada/salida de audio: no aplicable.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos con Ryzen AI Max+ 395 (Strix Halo): el paquete esta disenado para ejecutar un modelo de 27B cuantizado en IQ3_S sobre la GPU integrada gfx1151 mediante `loom-serve`, sin necesidad de GPU discreta. Es el escenario principal y el unico validado por el autor.
-- Asistente conversacional de contexto largo en local: con 40.960 tokens de ventana se pueden mantener sesiones multi-turno con documentos extensos adjuntos, siempre que se acepte el limite de 4.096 tokens de salida y la concurrencia de 1.
-- Prototipado de agentes y tool calling: la API es compatible con OpenAI, por lo que clientes existentes pueden apuntar a `http://127.0.0.1:8080/v1`. No obstante, el soporte de tool calling no esta determinado, por lo que este caso requiere validacion previa.
-- Evaluacion comparativa de runtimes: el paquete existe precisamente para comparar Loom frente a llama.cpp sobre el mismo GGUF, con puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `sampling`, `logits`, `decision`) que permiten medir fidelidad numerica token a token.
-- Integracion en Lemonade: el flujo `lemonade pull loom-draft/ISTA-DASLab-Qwen3.8-27B-GSQ-RCO-loom` permite desplegar el modelo desde un gestor de modelos local, util en entornos de escritorio.
-- Investigacion sobre portabilidad de grafos GGUF: al generarse los programas con `loom-port` sin LLM en el bucle, el repositorio sirve como caso de estudio reproducible de traduccion automatica de checkpoints a un runtime alternativo.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT del paquete facilita su redistribucion e integracion, aunque deben verificarse los terminos del modelo base Qwen3.8.
+- Asistente conversacional local sobre Strix Halo: el paquete sirve un modelo de 27B en IQ3_S con 40.960 tokens de contexto, adecuado para un asistente personal que mantiene documentos largos en contexto sin salir de la APU.
+- Procesamiento de documentos extensos en local: con 40k tokens de ventana se pueden resumir o extraer información de contratos, informes o expedientes de decenas de páginas en una sola petición.
+- Integración en herramientas compatibles con la API de OpenAI: al exponer `/v1/chat/completions`, clientes y SDK existentes pueden apuntar a `http://127.0.0.1:8080` sin cambios de código, útil para prototipos y pruebas de integración.
+- Evaluación comparativa de runtimes: el paquete incluye puertas de corrección (`golden`, `kl`, `compare`, `sampling`, `logits`, entre otras) pensadas para contrastar Loom frente a llama.cpp sobre el mismo GGUF, lo que lo hace útil en proyectos de validación de backends de inferencia.
+- Experimentación con cuantización de 3 bits en memoria unificada: permite medir calidad y latencia de IQ3_S en un equipo de escritorio con GPU integrada AMD, un escenario poco cubierto por los stacks habituales.
+- Desarrollo de kernels y portabilidad a ROCm: los programas `.loom` generados y el `REPORT.md` sirven como referencia reproducible para quien trabaje en `loom-port` o en `hrx-system`.
+- Servicio de un solo usuario en estación de trabajo: con concurrencia 1 y `completion_spin_ns=4294967295` (espera activa), encaja en flujos interactivos de un único operador más que en servidores multiusuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta indica explicitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "not yet re-measured", y que todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". Una puerta sin ejecucion registrada no constituye evidencia.
+No se han publicado resultados de benchmarks de calidad del modelo en la información disponible. La model card indica que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) «no se han vuelto a medir» para este paquete, y que todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como «not yet re-measured», es decir, sin evidencia registrada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Con 27.000 millones de parametros en IQ3_S (aproximadamente 3 bits por peso mas escalas), el peso del modelo ronda los 11-13 GB, a lo que hay que sumar la cache KV para 40.960 tokens, cuyo tamano depende de la configuracion de atencion no documentada.
-- GPU objetivo declarada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con memoria unificada.
-- GPU discretas: no se documenta soporte para A100, H100 ni RTX 4090; el paquete esta generado contra el backend ROCm/hrx-system y el dispositivo `amdgpu://`.
-- Cabe en GPU de consumo: si, en el sentido de que el hardware objetivo es un SoC con GPU integrada y memoria unificada, no una GPU de escritorio dedicada.
-- Opciones de despliegue: `loom-serve` (instalado via `pipx install "hrx-loom[hf]==0.3.0"`), `loom-fetch` para descargar el paquete, y Lemonade como gestor. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Aviso de runtime: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia; es necesario compilar `loom-serve` desde el commit `c78994a957` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Ajustes de ejecucion documentados: `--device=amdgpu://?completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva el pool de memoria por adelantado).
-- Latencia y throughput: no disponibles; las mediciones no se han vuelto a realizar.
+- VRAM estimada: no disponible en la información proporcionada. El checkpoint es de 27B en IQ3_S, pero el paquete no publica cifras de memoria; el preset usa `--pool_backing=fixed`, que reserva el pool por adelantado.
+- GPU objetivo: AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151), con memoria unificada; el dispositivo se selecciona con `--device=amdgpu://?completion_spin_ns=4294967295`.
+- Otras GPU: no se documentan. No hay datos de compatibilidad con A100, H100 ni RTX 4090.
+- Despliegue: `loom-serve` (instalado vía `pipx install "hrx-loom[hf]==0.3.0"`, aunque para este borrador hay que compilarlo desde el commit `85a695125d` de `loom-port` con Bazel) o Lemonade (`lemonade pull loom-draft/ISTA-DASLab-Qwen3.8-27B-GSQ-RCO-loom`, con la salvedad de que las versiones publicadas aún no sirven estos programas).
+- Latencia y throughput: no disponibles; las mediciones frente a llama.cpp no se han vuelto a realizar.
+- Concurrencia máxima: 1 petición simultánea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Estado |
-|---|---|---|---|---|---|
-| loom-draft/ISTA-DASLab-Qwen3.8-27B-GSQ-RCO-loom | 27B | 40.960 tokens | `.loom` sobre hrx-loom / ROCm | MIT | Borrador, 0 descargas, puertas sin medir |
-| ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF | 27B | No disponible | GGUF (IQ3_S) | No disponible | Modelo de origen del que deriva este paquete |
-| Qwen3.8-27B (modelo upstream) | 27B | No disponible | Pesos originales | No disponible | Incluye entrada de imagen, no soportada en Loom |
+No hay datos de rendimiento ni de arquitectura del checkpoint base en la información proporcionada, por lo que no es posible una comparativa cuantitativa fiable. A modo de referencia estructural:
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. La unica comparacion mencionada es frente a llama.cpp sobre el mismo GGUF, pero sin resultados registrados.
+| Aspecto | Este paquete (Loom, IQ3_S) | Checkpoint base GGUF (`ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF`) | Runtime genérico llama.cpp sobre el mismo GGUF |
+|---|---|---|---|
+| Formato | Programas `.loom` + `model.json` | GGUF `IQ3_S` | GGUF `IQ3_S` |
+| Licencia | MIT | no disponible | según el checkpoint |
+| Contexto | 40.960 tokens por petición | no disponible | según configuración |
+| Hardware objetivo | AMD Strix Halo (gfx1151) | multiplataforma | multiplataforma |
+| Estado | Borrador de runtime, gates sin medir | publicado | maduro |
+| API | OpenAI-compatible vía `loom-serve` | según runtime | según runtime |
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: los programas se generaron contra una revision concreta de hrx-system y no son servibles por las versiones publicadas de hrx-loom 0.3.0 ni por Lemonade; requiere compilacion manual.
-- Ausencia total de evidencia de correccion: ninguna de las doce puertas de correccion tiene ejecucion registrada para este paquete, por lo que no hay garantia de que la salida coincida con la referencia de llama.cpp.
-- Capacidades clave sin determinar: tool calling, modo thinking, esfuerzo de razonamiento y parametros de muestreo figuran como "not determined".
-- Sin soporte de vision: aunque el modelo upstream acepta imagenes, Loom no las soporta.
-- Concurrencia limitada a una peticion simultanea, lo que descarta cargas de servidor multi-cliente.
-- Limite de salida de 4.096 tokens por respuesta, insuficiente para generaciones largas sin trocear.
-- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad factual para este paquete ni para el checkpoint de origen en la informacion disponible.
-- Sesgos conocidos: no disponibles; no se documenta evaluacion de sesgos del modelo base.
-- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingue sin datos.
-- Restricciones de licencia: el paquete es MIT, pero la licencia del modelo base Qwen3.8 no se detalla en la informacion proporcionada y debe verificarse antes de uso comercial.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin senales de mantenimiento comunitario.
-- Los resultados de busqueda web obtenidos corresponden a productos no relacionados (Loom de grabacion de video y la marca textil Loom), por lo que no aportan informacion tecnica sobre este modelo.
+- Es un borrador de runtime: las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servir estos programas; hay que compilar `loom-serve` desde un commit concreto de `loom-port`.
+- Todas las puertas de corrección figuran como «not yet re-measured»: no hay evidencia registrada de que la salida coincida con la referencia de llama.cpp en este paquete.
+- La cuantización IQ3_S es agresiva (3 bits); no se publican métricas de degradación de calidad frente al modelo en precisión completa.
+- Tool calling, razonamiento, esfuerzo de razonamiento y muestreo están marcados como «no determinados»: no deben asumirse en producción sin verificación previa.
+- La entrada de imagen no está soportada por Loom, aunque el modelo upstream sí la tiene.
+- Concurrencia limitada a 1 petición: no apto para servir a múltiples usuarios simultáneos.
+- El límite de salida del preset es de 4.096 tokens; respuestas más largas requieren ajustar la configuración.
+- La espera activa (`completion_spin_ns=4294967295`) consume CPU mientras hay trabajo en GPU.
+- Sesgos conocidos y riesgo de alucinación: no disponibles en la información proporcionada; dependen del modelo base.
+- Licencia MIT en el paquete; la licencia y condiciones del checkpoint base deben verificarse por separado antes de uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/ISTA-DASLab-Qwen3.8-27B-GSQ-RCO-loom
-- Modelo base GGUF: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/ISTA-DASLab-Qwen3.8-27B-GSQ-RCO-loom
+- Checkpoint base: https://huggingface.co/ISTA-DASLab/Qwen3.8-27B-GSQ-RCO-GGUF
+- Generador `loom-port`: https://github.com/loom-fun/loom-port
+- Commit usado para generar: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- Runtime `ROCm/hrx-system`: https://github.com/ROCm/hrx-system
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/

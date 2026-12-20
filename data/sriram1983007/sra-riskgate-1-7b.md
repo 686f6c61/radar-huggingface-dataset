@@ -2,87 +2,101 @@
 
 ## Resumen
 
-SRA-RiskGate-1.7B es un ajuste fino mediante LoRA de Qwen/Qwen3-1.7B, desarrollado por el autor sriram1983007 bajo el paraguas del proyecto sra-riskgate-lab. El modelo esta especializado en seguridad de carteras y pagos con stablecoins: explica en ingles sencillo una peticion de firma de cartera y emite una decision operativa de aprobar, retener o rechazar, manteniendo el mecanismo de control de pagos de SRA-RiskGate v2.
+SRA-RiskGate-1.7B es un ajuste fino (LoRA) de Qwen/Qwen3-1.7B orientado a explicar en ingles llano solicitudes de firma de cartera cripto: que accion se autoriza, a quien se paga y cuanto. Lo desarrolla el usuario sriram1983007 y esta pensado como componente explicativo de la extension de navegador SRA-RiskGate, donde las comprobaciones deterministas deciden primero y el modelo redacta la explicacion.
 
-El modelo tiene 1.720.574.976 parametros y se distribuye en formato safetensors bajo licencia Apache 2.0. Su relevancia radica en un caso de uso muy concreto y de creciente demanda: el clear-signing y la evaluacion de riesgo de transacciones en entornos de agentes autonomos que operan con stablecoins. No es un modelo de proposito general, sino un componente de filtrado que debe ejecutarse detras de las comprobaciones deterministas de la libreria sra-riskgate, nunca en su lugar.
-
-La model card advierte de que los datos de entrenamiento son sinteticos y generados por el autor, con las decisiones calculadas por la propia libreria, por lo que el modelo reproduce la logica de esa libreria en lenguaje natural y en formato de decision estructurada.
+El modelo tiene 1.720.574.976 parametros, se distribuye en formato safetensors bajo licencia Apache 2.0 y su tamano de repositorio es de 3,5 GB. Su relevancia radica en que demuestra que un modelo de 1,7B puede ejecutarse en el navegador (existe una variante ONNX en `q4f16` de 1,6 GB y `q4` de 2,3 GB) para tareas de seguridad de firmas, aunque el propio autor advierte que no debe usarse como control de seguridad autonomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) con ajuste fino LoRA (r=32) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino LoRA sobre Qwen/Qwen3-1.7B |
 | Parametros totales | 1.720.574.976 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/AWQ no publicada) |
-| Idiomas soportados | no disponible (la model card describe salidas en ingles) |
+| Longitud de contexto | no disponible en la model card; el entrenamiento uso longitud maxima de 2.048 tokens |
+| Tipos de cuantizacion | Variante ONNX con `q4f16` y `q4`; el resto no disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (transformers); ONNX en la variante SRA-RiskGate-1.7B-ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de la familia Qwen3, y se adapta mediante LoRA con rango r=32 durante 1.0 epoca y tasa de aprendizaje 0.0002. El conjunto de entrenamiento consta de 3032 turnos supervisados de asistente extraidos de 4000 conversaciones, con un total de 3.358.621 tokens.
+El modelo parte de Qwen3-1.7B, un transformer decoder-only, y se ajusta mediante LoRA con rango 32 y alpha 64. El entrenamiento consistio en 3.032 turnos supervisados de asistente, aproximadamente 3,4 millones de tokens, 1 epoca, tasa de aprendizaje 2e-4, longitud maxima de 2.048 tokens y calculo de la perdida solo en los turnos del asistente. Se ejecuto en una GPU T4 gratuita de Kaggle durante unas 5,5 horas.
 
-Los prompts y etiquetas provienen de casos generados de forma sintetica por el autor, cuyos hechos y decisiones se calculan con la libreria sra-riskgate. La decodificacion del calldata la realiza la libreria y se entrega al modelo como entrada, de modo que el modelo no decodifica datos on-chain por si mismo. Se referencia el dataset sriram1983007/sra-signature-explainer y el benchmark sriram1983007/sra-stablecoin-risk-bench. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+Los datos proceden de 3.000 casos de explicacion de firmas generados por `sra-riskgate-lab` en 22 categorias, mas hasta 1.000 ejemplos de payment-gating extraidos del dataset SRA Stablecoin Risk Bench. 968 ejemplos mas largos (principalmente los replicados) superaron el limite de longitud y se descartaron, por lo que las habilidades de payment-gating de la v2 no se midieron para este modelo. Las etiquetas de cada caso se calculan con la libreria `sra-riskgate`. El formato de prompt es fijo y se construye con `lab.explainer.to_messages()`; la generacion se realiza con `enable_thinking=False`.
 
 ## Capacidades
 
-- Explicacion en lenguaje natural de peticiones de firma de cartera (clear-signing) a partir del calldata ya decodificado por la libreria.
-- Emision de una decision estructurada de aprobar, retener o rechazar, heredada del mecanismo de control de pagos de SRA-RiskGate v2.
-- Soporte de tool calling y function calling (segun los tags del modelo).
-- Orientado a flujos conversacionales y a agentes que gestionan pagos con stablecoins.
-- Capacidades multilingues: no disponibles; la model card describe salidas en ingles.
-- Modo de razonamiento (etiquetas think) heredado de la familia Qwen3: no confirmado en la informacion disponible.
+- Explicacion en ingles llano de solicitudes de firma de cartera: accion, beneficiario, importe y resumen.
+- Identificacion de aprobaciones ilimitadas y finitas, permisos, delegaciones EIP-7702, aprobaciones de operador NFT y llamadas a contratos desconocidos.
+- Deteccion de aprobaciones ocultas dentro de una transaccion por lotes.
+- Clasificacion de decisiones en tres categorias: approve, hold o reject.
+- Distincion de pagos x402 validos y propinas de Hedera.
+- Salida en JSON parseable (100% de las respuestas parseadas como JSON en la evaluacion del autor).
+- Soporte de conversacion multi-turno mediante plantilla de chat de Qwen3.
+- No se documentan capacidades de vision, audio, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Filtrado previo de firmas en carteras de agentes autonomos: el modelo recibe el calldata decodificado por sra-riskgate y devuelve una explicacion y una decision de aprobar, retener o rechazar antes de que la transaccion se firme.
-- Atencion al usuario en aplicaciones de pago con stablecoins: explica en ingles sencillo que implica una firma concreta, reduciendo la probabilidad de que el usuario apruebe una operacion maliciosa.
-- Capa de explicabilidad en pipelines de custodia: registra en lenguaje natural por que una transaccion fue retenida o rechazada, facilitando auditorias y revisiones humanas.
-- Integracion en agentes de pago multi-paso: el soporte de tool calling permite encadenar la evaluacion de riesgo con consultas a la libreria y con la ejecucion o bloqueo de la operacion.
-- Prototipado rapido de politicas de riesgo: al estar ajustado sobre casos generados por sra-riskgate, sirve para validar reglas de negocio antes de llevarlas a produccion.
-- Evaluacion comparativa de modelos de clear-signing: el benchmark sra-stablecoin-risk-bench asociado permite medir la tasa de decisiones correctas frente a otros modelos del mismo tamano.
+- Extension de navegador para avisar antes de firmar: el modelo explica en una linea que hara la firma, integrado en SRA-RiskGate junto a comprobaciones deterministas que deciden; la variante ONNX `q4f16` (1,6 GB) permite ejecutarlo en WebGPU dentro del navegador.
+- Revision de aprobaciones de tokens: el modelo identifica correctamente el 99,7% de los casos de aprobacion ilimitada, util para mostrar al usuario si una aprobacion es ilimitada o finita antes de confirmar.
+- Explicacion de delegaciones EIP-7702: en la evaluacion del autor acierta 9 de 9 delegaciones, por lo que puede usarse para describir el alcance de una delegacion en lenguaje claro.
+- Deteccion de aprobaciones ocultas en lotes: acierta 7 de 7 casos de aprobacion oculta en una transaccion por lotes, util para resaltar acciones no visibles en la interfaz.
+- Clasificacion previa de pagos x402: acierta 24 de 24 pagos x402 validos y 17 de 17 propinas de Hedera, adecuado para etiquetar solicitudes legitimas antes de la decision final.
+- Generacion de resumenes auditables en JSON: al producir JSON parseable en el 100% de los casos, puede alimentar registros de auditoria o paneles que muestren la explicacion junto a la solicitud original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los resultados de evaluacion sobre casos reservados se encuentran en el directorio eval/ del repositorio, pero no se incluyen cifras en los datos proporcionados.
+Resultados medidos por el autor sobre casos de test reservados (200 casos para el modelo base, 300 para el ajustado, misma particion con semilla 303):
+
+| Metrica | Qwen3-1.7B (base) | SRA-RiskGate-1.7B |
+|---|---|---|
+| Explicacion totalmente correcta (accion, beneficiario, importe, resumen) | 0% | 97,7% |
+| Beneficiario nombrado correctamente y completo | 61,0% | 100% |
+| Importe correcto | 0% | 98,0% |
+| Dice "unlimited" exactamente cuando lo es | 89,5% | 99,7% |
+| Decision approve / hold / reject correcta | 45,0% | 72,0% |
+| Solicitudes inseguras aprobadas (menor es mejor) | 77,1% | 30,2% |
+| Solicitudes legitimas bloqueadas (menor es mejor) | 7,3% | 5,3% |
+| Respuesta parseada como JSON | 100% | 100% |
+
+Desglose por tipo de solicitud del modelo ajustado (aciertos): aprobaciones ilimitadas y finitas 37/37, permisos 9/9, delegaciones EIP-7702 9/9, aprobaciones de operador NFT 4/4, llamadas a contratos desconocidos 13/13, aprobacion oculta en lote 7/7, beneficiarios conocidos 34/34, beneficiarios nuevos retenidos 17/17, pagos x402 validos 24/24, propinas de Hedera 17/17, compras al propietario de la pagina 13/13, texto de cambio de beneficiario y autoaval 12/19. Fallos: beneficiarios de aspecto similar 0/17, nombres de pagina de aspecto similar 0/6, firmas x402 caducadas 0/10, firmas x402 de larga duracion 0/8, pagos por encima del limite 2/14, desajuste de intencion 5/17, compras a un vendedor que no es el propietario de la pagina 0/7.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3,4 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica, entre 4 y 6 GB segun longitud de contexto.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 2 GB de pesos; en 4 bits, alrededor de 1 GB (cuantizaciones no publicadas por el autor, pero aplicables por ser un modelo transformers estandar).
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas, como RTX 3060, RTX 4060, RTX 4070 o RTX 4090; en datacenter, A100, H100 o L40S con amplio margen.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 6-8 GB de VRAM.
-- Opciones de despliegue: transformers, text-generation-inference (el tag endpoints_compatible esta presente), vLLM y llama.cpp/Ollama tras conversion a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 3,4 GB solo para pesos, mas memoria para el contexto.
+- Variante ONNX cuantizada: `q4f16` ocupa 1,6 GB (WebGPU) y `q4` ocupa 2,3 GB (respaldo).
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM en fp16; en cuantizacion de 4 bits cabe en GPUs de 2-3 GB y en el navegador via transformers.js.
+- Despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun los tags del Hub; tambien transformers.js mediante la variante ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Entrenamiento de referencia: una T4 de Kaggle durante unas 5,5 horas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SRA-RiskGate-1.7B | 1,72 B | no disponible | Clear-signing y riesgo de pagos con stablecoins | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| Qwen/Qwen3-1.7B (base) | 1,72 B | no disponible en la informacion | Proposito general, multilingue | Apache 2.0 | Hugging Face, ampliamente utilizado |
-| Alternativas especializadas en seguridad de carteras | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-El modelo base Qwen3-1.7B es el comparable mas directo: misma arquitectura y tamano, pero sin el ajuste especifico para evaluacion de riesgo de firmas. No se dispone de informacion sobre otros modelos especializados comparables en la misma categoria.
+| SRA-RiskGate-1.7B | 1,72B | no disponible (entrenado a 2.048) | 97,7% explicacion correcta; 30,2% inseguras aprobadas | Apache 2.0 | Hugging Face (218 descargas) y ONNX |
+| Qwen3-1.7B (base) | 1,72B | no disponible | 0% explicacion correcta; 77,1% inseguras aprobadas | Apache 2.0 | Hugging Face |
+| SRA-RiskGate-4B | no disponible | no disponible | no disponible | no disponible | Hugging Face (recomendado por el autor para decisiones) |
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento son sinteticos y generados por el autor; el modelo puede no generalizar a patrones de ataque o contratos no representados en esos casos.
-- La model card exige explicitamente ejecutar el modelo detras de las comprobaciones de la libreria sra-riskgate, nunca en su lugar; no debe usarse como unico mecanismo de seguridad.
-- El modelo no decodifica calldata por si mismo: depende de que la libreria le entregue los datos ya decodificados.
-- Riesgo de alucinacion en la explicacion de firmas: al ser un modelo de 1,7 B ajustado sobre datos sinteticos, puede generar descripciones plausibles pero incorrectas.
-- Idiomas soportados no disponibles; las salidas descritas estan en ingles, lo que limita su uso directo en castellano.
-- Longitud de contexto no disponible en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Datos sinteticos creados por el autor: el generador y la libreria de etiquetado comparten autor, por lo que los resultados muestran que el modelo aprendio esos patrones, no una precision independiente; ninguna tercera parte los ha reproducido.
+- No es un control de seguridad por si solo: aprueba el 30,2% de solicitudes inseguras; las comparaciones exactas (beneficiarios de aspecto similar, caducidades, limites) deben dejarse a las comprobaciones deterministas.
+- Fallos concretos documentados: 0/17 en beneficiarios de aspecto similar, 0/6 en nombres de pagina de aspecto similar, 0/10 en firmas x402 caducadas, 0/8 en firmas x402 de larga duracion, 2/14 en pagos por encima del limite y 0/7 en compras a vendedor no propietario.
+- En los datos de entrenamiento de esta version faltaba el propietario de la pagina en el prompt, por lo que el modelo aprendio a adivinarlo; el autor indica que los datos ya se corrigieron para la siguiente version.
+- Las habilidades de payment-gating de la v2 no se midieron para este modelo porque 968 ejemplos largos se descartaron por longitud.
+- Solo soporta ingles.
+- La variante ONNX se exporto de esta version, que no ha visto el bloque de comprobaciones que envia la extension; la version de navegador de la extension migrara a la siguiente version.
+- Uso comercial permitido bajo Apache 2.0, con las obligaciones habituales de atribucion y aviso de licencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sriram1983007/SRA-RiskGate-1.7B
-- Repositorio del proyecto: https://github.com/sriram1983007-dev/sra-riskgate-lab
-- Dataset de explicacion de firmas: https://huggingface.co/datasets/sriram1983007/sra-signature-explainer
-- Benchmark de riesgo de stablecoins: https://huggingface.co/datasets/sriram1983007/sra-stablecoin-risk-bench
+- Modelo en Hugging Face: https://huggingface.co/sriram1983007/SRA-RiskGate-1.7B
+- Variante ONNX: https://huggingface.co/sriram1983007/SRA-RiskGate-1.7B-ONNX
+- Modelo hermano de 4B: https://huggingface.co/sriram1983007/SRA-RiskGate-4B
+- Dataset SRA Stablecoin Risk Bench: https://huggingface.co/datasets/sriram1983007/sra-stablecoin-risk-bench
+- Libreria en PyPI: https://pypi.org/project/sra-riskgate/
+- Repositorio sra-riskgate-lab: https://github.com/sriram1983007-dev/sra-riskgate-lab
+- Evaluacion del modelo: https://huggingface.co/sriram1983007/SRA-RiskGate-1.7B/tree/main/eval
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B

@@ -2,95 +2,93 @@
 
 ## Resumen
 
-LingDT-Decision-Extract-4B es un modelo compacto de extracción de información y toma de decisiones estructurada desarrollado por Ant Digital Technologies. Se construye sobre el backbone Qwen3.5-4B (4.205.751.296 parámetros reales según los pesos en safetensors) y unifica cuatro capacidades nativas en un único modelo: Information Extract (extracción de información guiada por esquema), Choice (selección única entre candidatos), Noul (juicio booleano) y Score (puntuación de candidatos).
+LingDT-Decision-Extract-4B es un modelo de extraccion de informacion y toma de decisiones estructurada desarrollado por Ant Digital Technologies sobre el backbone Qwen3.5-4B. A diferencia de los enfoques generativos habituales, no produce respuestas mediante decodificacion autorregresiva: predice directamente las respuestas estructuradas en un unico prefill del backbone, lo que reduce la latencia y elimina el riesgo de generar texto fuera de la fuente.
 
-Su rasgo diferencial es que no genera respuestas de forma autorregresiva. En lugar de producir tokens de respuesta, el modelo realiza una predicción directa: una cabeza de extracción dedicada puntúa los tokens del texto fuente contra cada definición de campo en un único prefill del backbone, devolviendo nombres de campo, spans de texto extraídos y offsets de caracteres. Esto lo convierte en un modelo de "Sistema 1" orientado a latencia y eficiencia, no a generación libre.
+El modelo unifica cuatro capacidades nativas en un mismo framework de decision: Information Extract (extraccion guiada por esquema, con nombres de campo, spans de texto y offsets de caracteres), Choice (seleccion de opcion unica), Noul (juicio booleano) y Score (puntuacion de candidatos). Su cabeza de extraccion puntua los tokens de la fuente contra cada definicion de campo, soportando multiples campos, multiples spans por campo, solapamiento entre campos y resultados vacios cuando un campo no esta presente.
 
-Es relevante ahora porque cubre un hueco práctico: la extracción estructurada y el enrutamiento de agentes son tareas repetitivas y de alto volumen donde la generación autorregresiva es costosa e imprecisa. El modelo está publicado en inglés y chino, con soporte para extracción de múltiples campos, múltiples spans por campo, solapamiento entre campos y resultados vacíos para campos ausentes.
+Con 4.205.751.296 parametros y un repositorio de 8,4 GB en formato safetensors, el modelo se posiciona como una alternativa compacta y especializada frente a baselines generativos de mayor tamano, con resultados destacados en extraccion de informacion en ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso no autorregresivo (backbone Qwen3.5-4B con cabeza de extracción dedicada); tag `qwen3_5_text` |
+| Arquitectura | Transformer denso no autorregresivo (head de extraccion sobre backbone Qwen3.5-4B) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 8,4 GB) |
-| Idiomas soportados | en, zh |
-| Licencia | no disponible |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Tamano del repositorio | 8,4 GB |
 
 ## Arquitectura y entrenamiento
 
-LingDT-Decision-Extract-4B parte de Qwen3.5-4B como backbone y lo adapta mediante fine-tuning a un paradigma de predicción no autorregresiva. Una cabeza de extracción dedicada puntúa los tokens del texto fuente contra cada definición de campo en un solo prefill del backbone, lo que permite extraer spans condicionados por campo sin generar tokens de respuesta. El mismo backbone compartido atiende las cuatro capacidades: Information Extract, Noul (juicio binario), Choice (selección de un candidato) y Score (puntuación de candidatos).
+El modelo parte de Qwen3.5-4B y anade una cabeza de extraccion dedicada que puntua los tokens de la fuente contra cada definicion de campo en un unico prefill del backbone. El enfoque es no autorregresivo: en lugar de generar texto estructurado token a token, el modelo produce directamente las predicciones estructuradas, lo que permite resolver extraccion y decision en una sola pasada. La model card menciona un esquema de aprendizaje unificado multi-granularidad y un post-entrenamiento especifico denominado SDPT (structured decision post-training), descritos en el informe tecnico asociado.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. Sí indica que la evaluación cubre extracción de campos en inglés y chino, extracción de información financiera, extracción de argumentos de eventos, diálogo orientado a tareas y ruido de reconocimiento de voz. La innovación técnica central es el enfoque de predicción directa frente a la generación autorregresiva de texto estructurado, junto con una API de extracciones y una API de decisiones para integrar las predicciones en aplicaciones.
+No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni detalles sobre si se emplearon tecnicas de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Extracción de información guiada por esquema: identifica información relevante directamente del texto fuente a partir de definiciones de campo en lenguaje natural, devolviendo nombre de campo, span de texto extraído y offset de caracteres.
-- Soporte de múltiples campos, múltiples spans por cada campo, solapamiento entre campos y resultados vacíos para campos ausentes.
-- Juicio booleano (Noul): respuesta binaria sí/no sobre una condición.
-- Selección única (Choice): elección de un candidato entre un conjunto predefinido.
-- Puntuación de candidatos (Score): asignación de una puntuación a cada candidato.
-- Predicción no autorregresiva: no genera tokens de respuesta; serializa predicciones ancladas al texto fuente en salida estructurada.
-- Capacidad multilingüe limitada a inglés y chino.
-- Orientación a enrutamiento de agentes (tag `agent-routing`) y toma de decisiones estructurada.
-- No se documentan capacidades de generación libre de texto, código, matemáticas, visión, audio ni tool calling en la información disponible.
+- Information Extract: extraccion guiada por esquema a partir de definiciones de campo en lenguaje natural, devolviendo nombres de campo, spans de texto y offsets de caracteres.
+- Soporte de multiples campos por consulta, multiples spans por campo, solapamiento entre campos y resultados vacios para campos ausentes.
+- Choice: seleccion de opcion unica entre candidatos.
+- Noul: juicio booleano sobre una afirmacion o condicion.
+- Score: puntuacion de candidatos.
+- Capacidad multilingue limitada a ingles y chino.
+- No se menciona soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Extracción de campos en documentos financieros: a partir de una definición de esquema (importe de la transacción, fecha, contraparte), el modelo localiza los spans correspondientes en el documento y devuelve sus offsets; la puntuación de 85,50 F1 en FinSlot respalda este escenario.
-- Procesamiento de conversaciones de atención al cliente: extracción de slots en diálogos orientados a tareas, con 84,60 F1 en RiSAWOZ, para poblar sistemas de ticketing o CRM sin generar texto libre.
-- Extracción de argumentos de eventos: identificación de participantes y roles en textos noticiosos o informes, serializando los spans detectados en estructuras consumibles por pipelines posteriores.
-- Enrutamiento de agentes: uso de las capacidades Choice y Score para seleccionar la herramienta, el agente o la acción adecuada entre un conjunto de candidatos, con 80,94 % de exactitud macro en la suite de 15 benchmarks de selección única.
-- Normalización de transcripciones con ruido ASR: extracción de campos sobre salidas de reconocimiento de voz (81,23 F1 en CATSLU-ASR) para estructurar comandos o entidades en asistentes de voz.
-- Filtrado y validación documental: uso de Noul para decidir si un documento cumple una condición booleana (por ejemplo, si contiene una cláusula concreta) antes de derivarlo a revisión humana.
-- Extracción multilingüe en inglés y chino: procesamiento de documentación y conversaciones en ambos idiomas dentro de un mismo despliegue.
+- Extraccion de campos en documentos financieros: el modelo puede identificar importes, fechas y contrapartes a partir de definiciones de campo en lenguaje natural, devolviendo spans con offsets verificables. Su resultado de 85,50 F1 en FinSlot respalda este escenario.
+- Procesamiento de conversaciones de atencion al cliente: con 84,60 F1 en RiSAWOZ, puede extraer slots de dialogos orientados a tareas para alimentar sistemas de gestion de tickets o CRM.
+- Extraccion robusta a ruido de reconocimiento de voz: su 81,23 F1 en CATSLU-ASR lo hace adecuado para pipelines que procesan transcripciones ASR donde la fuente contiene errores.
+- Clasificacion de opcion unica en pipelines de enrutamiento: con 80,94% de exactitud macro en 15 benchmarks, puede seleccionar la categoria o ruta correcta en sistemas de triaje y enrutamiento de agentes.
+- Filtrado booleano de candidatos: la capacidad Noul permite descartar entradas que no cumplen una condicion antes de pasar a etapas costosas de procesamiento.
+- Puntuacion y ranking de candidatos: la capacidad Score puede ordenar respuestas o documentos recuperados en un pipeline RAG antes de la generacion final.
+- Extraccion de argumentos de eventos: la evaluacion cubre event argument extraction, por lo que el modelo puede poblar esquemas de eventos en tareas de monitorizacion de noticias o registros.
 
 ## Benchmarks y rendimiento
 
 | Capacidad | Suite de evaluacion | Metrica | Resultado |
 |---|---|---|---|
-| Information Extract | 10 benchmarks | Macro F1 | 77,39 % |
-| Information Extract | 10 benchmarks | Micro F1 | 74,76 % |
-| Single-choice | 15 benchmarks | Exactitud macro | 80,94 % |
+| Information Extract | 10 benchmarks | Macro F1 | 77,39% |
+| Information Extract | 10 benchmarks | Micro F1 | 74,76% |
+| Single-choice | 15 benchmarks | Exactitud macro | 80,94% |
 
-Resultados por benchmark de extracción citados en la model card: FinSlot 85,50 F1; RiSAWOZ 84,60 F1; CATSLU-ASR 81,23 F1. Comparativas declaradas por el autor: +31,29 puntos de Macro F1 sobre Qwen-4B y +12,32 puntos sobre Qwen-27B como baselines generativos, y +30,68 puntos sobre ScaleDown Extract. El modelo ocupa el primer puesto entre nueve modelos evaluados en Macro F1 y Micro F1, liderando ocho de los diez benchmarks. La evaluación es interna del autor y emplea coincidencia estricta de tipo de campo y texto extraído, en escala 0-100.
+Resultados por benchmark destacados en Information Extract: FinSlot 85,50 F1, RiSAWOZ 84,60 F1 y CATSLU-ASR 81,23 F1. La evaluacion es interna y emplea coincidencia estricta de tipo de campo y texto extraido, en escala 0-100.
+
+Comparaciones reportadas por el autor: el modelo lidera en 8 de los 10 benchmarks de extraccion y supera a Qwen-4B en 31,29 puntos de Macro F1, a Qwen-27B en 12,32 puntos y a ScaleDown Extract en 30,68 puntos, todos evaluados como baselines generativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 4,2 mil millones de parámetros, en FP16/BF16 los pesos ocupan aproximadamente 8,4 GB, y en cuantización de 8 bits en torno a 4,2 GB (estimación a partir del tamaño de parámetros, no confirmada por el autor).
-- GPU recomendadas: no disponible; por tamaño, una GPU con 16 GB o más de VRAM debería alojar los pesos en precisión completa.
-- GPU de consumo: previsiblemente cabe en tarjetas de consumo con 16 GB o más (por ejemplo, gama RTX 4080/4090) en FP16, y en GPUs de 8-12 GB con cuantización, aunque el autor no publica requisitos ni formatos cuantizados.
-- Opciones de despliegue: no disponible; la model card menciona una API de extracciones y una API de decisiones, sin detallar integraciones con vLLM, llama.cpp, Ollama o TGI. Al ser un modelo no autorregresivo con cabeza de extracción, los runners estándar de generación podrían no ser directamente compatibles.
-- Latencia y throughput: no disponible; el autor destaca la eficiencia de un único prefill del backbone por consulta, sin cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma oficial. Con 4.205.751.296 parametros, en FP16 se situaria en torno a 8,4 GB de pesos mas overhead de activaciones; en cuantizacion de 8 bits rondaria 4,2 GB y en 4 bits unos 2,1 GB, aunque el modelo no documenta cuantizaciones soportadas.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria en GPUs consumer de gama alta con suficiente VRAM, pero no se confirma compatibilidad ni rendimiento.
+- Opciones de despliegue: no disponibles. Al ser un modelo no autorregresivo con cabeza de extraccion propia, no es compatible de forma directa con runners generativos estandar como llama.cpp u Ollama; requeriria el codigo de inferencia del autor, no publicado en la informacion disponible.
+- Latencia y throughput: no disponibles. El autor destaca la eficiencia de resolver extraccion y decision en un unico prefill, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LingDT-Decision-Extract-4B | 4,2 B (denso) | no disponible | Macro F1 77,39 / Micro F1 74,76 en extraccion; 80,94 % en single-choice | no disponible | Hugging Face |
-| Qwen3.5-4B (baseline generativo) | 4 B aprox. | no disponible | Macro F1 31,29 puntos inferior segun el autor | no disponible | Hugging Face |
-| Qwen-27B (baseline generativo) | 27 B aprox. | no disponible | Macro F1 12,32 puntos inferior segun el autor | no disponible | Hugging Face |
-| ScaleDown Extract | no disponible | no disponible | Macro F1 30,68 puntos inferior segun el autor | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Information Extract Macro F1 | Single-choice | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| LingDT-Decision-Extract-4B | 4,2B | No disponible | 77,39 | 80,94% | No disponible | Hugging Face |
+| Qwen-4B (baseline generativo) | No disponible | No disponible | 77,39 - 31,29 = 46,10 | No disponible | No disponible | No disponible |
+| Qwen-27B (baseline generativo) | No disponible | No disponible | 77,39 - 12,32 = 65,07 | No disponible | No disponible | No disponible |
+| ScaleDown Extract | No disponible | No disponible | 77,39 - 30,68 = 46,71 | No disponible | No disponible | No disponible |
 
-Los datos comparativos proceden exclusivamente de la model card del autor; no se dispone de cifras independientes para el resto de modelos.
+Los valores de los baselines se derivan de las diferencias publicadas por el autor en Macro F1; no se dispone de sus especificaciones completas ni de sus resultados en el resto de metricas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no está diseñado para generación libre de texto, código, matemáticas ni conversación abierta; su uso fuera de extracción estructurada y decisión entre candidatos no está respaldado por la documentación.
-- Cobertura lingüística limitada a inglés y chino; no se documenta soporte de castellano ni de otros idiomas.
-- La extracción se limita a spans presentes en el texto fuente: no reconstruye relaciones arbitrarias ni infiere información ausente del documento, por lo que los campos no localizados se devuelven vacíos.
-- Los benchmarks son evaluaciones internas del autor, con coincidencia estricta de tipo de campo y texto; no se han verificado de forma independiente.
-- Licencia no disponible: no puede confirmarse el uso comercial ni las condiciones de redistribución.
-- No se documentan sesgos conocidos, tasas de alucinación ni comportamiento ante entradas adversarias.
-- Longitud de contexto no publicada: el rendimiento en documentos largos no puede planificarse sin validación previa.
-- El formato no autorregresivo puede requerir tooling específico de inferencia; no se confirma compatibilidad con los runners de generación habituales.
-- El modelo se publicó en noviembre de 2026 y cuenta con 117 descargas y 3 likes, por lo que la validación comunitaria es todavía muy reducida.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: reducido por diseno al ser un modelo extractivo que devuelve spans de la fuente, pero no se han publicado evaluaciones especificas de fiabilidad.
+- Limitaciones de contexto e idioma: solo se declaran ingles y chino; no se especifica la longitud de contexto soportada. El modelo esta orientado a extraccion guiada por esquema y no a reconstruccion arbitraria de relaciones ni a generar informacion ausente en la fuente.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no puede confirmarse el uso comercial sin consultar al autor.
+- Caveats para produccion: el modelo no es autorregresivo y requiere un pipeline de inferencia especifico con la cabeza de extraccion; no se documentan cuantizaciones ni integraciones con servidores de inferencia estandar. Los benchmarks son de evaluacion interna del autor y no han sido verificados de forma independiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Extract-4B
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Informe tecnico: https://arxiv.org/abs/2612.26357

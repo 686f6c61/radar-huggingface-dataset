@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`mradermacher/tsundere-qwen3.5-2b-i1-GGUF` es una coleccion de cuantizaciones GGUF generadas por el usuario mradermacher a partir del modelo base `tinyopsec/tsundere-qwen3.5-2b`. Se trata, por tanto, de una redistribucion en formato cuantizado para inferencia local, no de un modelo entrenado desde cero por este autor. El nombre indica que el modelo subyacente deriva de la familia Qwen 3.5 en su variante de 2B parametros, con un ajuste fino orientado a un estilo conversacional "tsundere".
+`mradermacher/tsundere-qwen3.5-2b-i1-GGUF` es una coleccion de cuantizaciones GGUF del modelo `tinyopsec/tsundere-qwen3.5-2b`, un ajuste fino de tipo LoRA/SFT sobre una base Qwen3.5 de 2.000 millones de parametros, orientado a conversacion con personalidad "tsundere" y roleplay. El modelo original ha sido entrenado con tres datasets conversacionales en ingles (`arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions` y `beyoru/psychology-tsundere-goo`) y la version GGUF la publica mradermacher con cuantizaciones ponderadas mediante imatrix.
 
-La relevancia de esta publicacion radica en que ofrece el modelo en una amplia bateria de niveles de cuantizacion (desde IQ1_S hasta Q6_K), lo que permite ejecutarlo en hardware muy modesto, incluidos equipos de consumo sin GPU dedicada. El repositorio, sin embargo, presenta metadatos muy incompletos: no declara licencia, idiomas ni pipeline, y el tamano del repo figura como 0.0 GB, lo que sugiere que la publicacion puede estar incompleta o recien creada.
-
-La informacion disponible es escasa y no permite verificar caracteristicas tecnicas del modelo base mas alla de lo inferible del nombre y de las etiquetas de cuantizacion. Todo dato no confirmado se marca como "no disponible".
+La relevancia de esta ficha radica en que se trata de un modelo pequeno (2B) con licencia Apache 2.0, pensado para ejecutarse en hardware modesto (incluso CPU o GPU de consumo) y con un estilo de respuesta muy especifico. Al estar disponible en GGUF con cuantizaciones desde ~0,9 GB hasta ~1,7 GB, es adecuado para prototipos de personajes conversacionales, demos locales y pruebas de roleplay sin depender de infraestructura en la nube. No obstante, la informacion publicada sobre arquitectura interna, contexto y benchmarks es muy limitada, por lo que esta ficha marca explicitamente los datos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere derivado de Qwen 3.5, no confirmado) |
-| Parametros totales | no disponible (el nombre indica 2B; metadatos Hub: 812.958) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones weighted/imatrix) |
+| Arquitectura | Transformer (base Qwen3.5; detalles internos no disponibles) |
+| Parametros totales | 2.000 millones (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-IQ3_XXS, i1-Q2_K_S, i1-Q2_K, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-Q4_0, i1-IQ4_XS, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | Ingles (segun model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base `tinyopsec/tsundere-qwen3.5-2b`. El nombre sugiere una arquitectura transformer derivada de Qwen 3.5 con aproximadamente 2.000 millones de parametros, pero no hay datos confirmados sobre capas, atencion, tamano de vocabulario ni contexto maximo.
+El modelo original `tinyopsec/tsundere-qwen3.5-2b` parte de una base Qwen3.5 de 2B parametros y se afina mediante LoRA y SFT (supervised fine-tuning) sobre tres datasets conversacionales en ingles con tematica tsundere/roleplay. No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion exacta de los datos, ni si se aplico RLHF o DPO. La model card no detalla innovaciones tecnicas como decodificacion especulativa, atencion lineal o mecanismos de thinking.
 
-Respecto al proceso de cuantizacion, la model card indica que las cuantizaciones son de tipo weighted/imatrix (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), lo que implica que se aplico una matriz de importancia (imatrix) para preservar mejor la calidad en niveles bajos de bits. No se documenta el dataset de calibracion usado para la imatrix, ni el proceso de ajuste fino del modelo original (si fue SFT, DPO u otro), ni el volumen de datos de entrenamiento.
+La version publicada por mradermacher es una conversion a GGUF con cuantizaciones ponderadas por imatrix (generadas con `imatrix` y el pipeline de cuantizacion de llama.cpp). El repositorio incluye ademas cuantizaciones "estaticas" en `mradermacher/tsundere-qwen3.5-2b-GGUF`. El tamano del repo (26,1 GB) refleja el conjunto completo de variantes GGUF, no un unico peso.
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional, presumiblemente con un estilo de personaje "tsundere" segun el nombre del modelo.
-- Capacidades de razonamiento, codigo y matematicas: no confirmadas en la informacion disponible.
+- Generacion de texto conversacional en ingles con estilo tsundere/roleplay.
+- Mantenimiento de personaje y personalidad consistente en dialogos multi-turno (segun los datasets de entrenamiento).
+- Respuestas orientadas a chat y conversacion abierta.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento (thinking): no disponible.
-- Vision o audio: no disponible.
+- Capacidades multilingues: solo ingles declarado; no se garantiza otros idiomas.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Compatible con endpoints de inferencia (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Personajes conversacionales para entretenimiento: el modelo parece orientado a roleplay o chat con personalidad, por lo que encaja en bots de personaje en aplicaciones de mensajeria o juegos narrativos.
-- Prototipado local en equipos sin GPU: las cuantizaciones IQ2/IQ3 permiten ejecutar un modelo de ~2B en CPU con llama.cpp, util para pruebas de concepto de asistentes conversacionales.
-- Educacion y demos de cuantizacion: el repositorio sirve como ejemplo practico de la bateria completa de cuantizaciones GGUF generadas con imatrix para comparar calidad frente a tamano.
-- Integracion en aplicaciones de escritorio: al ser GGUF, puede embeberse en herramientas tipo Ollama o LM Studio para asistentes offline con requisitos minimos.
-- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran medir la degradacion de calidad entre IQ1_S y Q6_K en un modelo pequeno.
-- Chatbot de bajo coste en entornos restringidos: para despliegues donde no se permite enviar datos a la nube y el hardware es limitado (Raspberry Pi, portatiles antiguos).
+- Prototipos de personajes conversacionales: el modelo puede usarse en demos locales de chatbots con personalidad tsundere, aprovechando su ajuste SFT sobre datasets de roleplay para mantener un tono coherente en conversaciones multi-turno.
+- Evaluacion de tecnicas de cuantizacion: al ofrecer 24 variantes GGUF desde IQ1 a Q6_K, es util para comparar calidad y velocidad de cuantizacion en un modelo 2B pequeno antes de aplicar la misma receta a modelos mayores.
+- Inferencia en CPU o GPU de consumo: con cuantizaciones de 0,9-1,7 GB, puede ejecutarse en portatiles y equipos sin GPU dedicada mediante llama.cpp u Ollama, ideal para pruebas offline.
+- Chatbots de entretenimiento en local: integrable en aplicaciones de escritorio o moviles que requieran un modelo pequeno y con licencia Apache 2.0 para uso comercial sin restricciones de atribucion complejas.
+- Generacion de dialogos sinteticos: puede emplearse para producir conversaciones de estilo roleplay en ingles que sirvan como datos de aumento para otros proyectos de chat.
+- Investigacion sobre ajuste fino de personalidad: sirve como caso de estudio de como un SFT con datasets pequenos y especificos modifica el comportamiento de un modelo base Qwen3.5 2B.
+- Despliegue en entornos con recursos limitados: adecuado para edge computing o contenedores pequenos donde no caben modelos de 7B o superiores.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de ~2B en GGUF, las cuantizaciones IQ2/IQ3 ocupan aproximadamente 1-1,5 GB, las Q4_K_M en torno a 1,5-2 GB y las Q6_K cerca de 2,5-3 GB (estimacion orientativa; no confirmada en la ficha).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060) puede ejecutar las cuantizaciones Q4 y superiores; GPUs de datacenter (A100, H100) no son necesarias.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna y tambien en CPU via llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1-2 GB segun cuantizacion (IQ2 ~0,9-1,0 GB; Q4_K_M ~1,4 GB; Q6_K ~1,7 GB), mas overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente; no se requiere A100 ni H100. Una RTX 3060, RTX 4060 o incluso iGPU con memoria compartida pueden ejecutarlo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de gama baja o media.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y otros runtimes compatibles con GGUF. Para el modelo base en safetensors, transformers con aceleracion CUDA.
+- Latencia y throughput estimados: no disponibles; al ser un modelo 2B cuantizado a 4 bits, se espera una generacion fluida en CPU moderna y muy rapida en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| tsundere-qwen3.5-2b-i1-GGUF | ~2B (segun nombre) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen 2.5 1.5B Instruct (GGUF) | 1.5B | 32K (segun documentacion publica de Qwen 2.5) | Apache 2.0 (segun documentacion publica) | GGUF | Hugging Face |
-| Llama 3.2 1B Instruct (GGUF) | 1.2B | 128K (segun documentacion publica de Llama 3.2) | Llama 3.2 Community License | GGUF | Hugging Face |
-| Gemma 2 2B (GGUF) | 2.6B | 8K (segun documentacion publica de Gemma 2) | Gemma Terms of Use | GGUF | Hugging Face |
+| tsundere-qwen3.5-2b-i1-GGUF | 2B | No disponible | Apache 2.0 | GGUF | Ajuste roleplay tsundere en ingles |
+| Qwen3.5-2B base | 2B | No disponible | Apache 2.0 | safetensors/GGUF | Modelo generalista sin ajuste de personalidad |
+| Modelos roleplay 2B-3B (p. ej. variantes de Qwen/Llama) | 2-3B | Variable | Variable | GGUF | Alternativas de chat con personaje; datos concretos no disponibles |
 
-Nota: los datos de los modelos comparables provienen de documentacion publica general y no de la busqueda proporcionada; se incluyen como referencia orientativa.
+No se dispone de datos de benchmarks ni de comparativas publicadas que permitan una comparacion cuantitativa rigurosa. La comparativa se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Metadatos incompletos: no se declara licencia, lo que impide determinar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base `tinyopsec/tsundere-qwen3.5-2b` antes de cualquier uso en produccion.
-- Repositorio posiblemente incompleto: el tamano figura como 0.0 GB y las descargas/likes son 0, lo que sugiere que los archivos pueden no estar subidos o que la publicacion es muy reciente.
-- Modelo de ajuste fino de personaje: los modelos orientados a roleplay suelen priorizar el estilo sobre la precision factual, con mayor riesgo de alucinacion en tareas tecnicas.
-- Tamano reducido (~2B): capacidad limitada para razonamiento complejo, matematicas avanzadas y codigo en comparacion con modelos de 7B o superiores.
-- Cuantizaciones IQ1/IQ2: los niveles mas bajos de bits pueden degradar notablemente la coherencia y la calidad del lenguaje; se recomienda Q4_K_M o superior para uso real.
-- Idiomas no confirmados: no se puede asumir soporte multilingue mas alla del ingles o chino sin verificacion.
-- Sin benchmarks: no hay evidencia publicada de rendimiento que permita comparar objetivamente con alternativas.
+- Sesgos conocidos: no documentados; al entrenarse con datasets de anime/waifu y roleplay, puede reproducir estereotipos de genero y cliches propios de ese genero.
+- Riesgo de alucinacion: presente como en cualquier modelo de 2B; el ajuste a roleplay puede priorizar la coherencia de personaje sobre la veracidad factual.
+- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto no esta publicada, por lo que no se debe asumir ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los datasets de entrenamiento pueden tener sus propias condiciones; conviene revisar las licencias de `arskaz/Tsundere-AI`, `maomao88/anime-waifu-personality-chat-with-questions` y `beyoru/psychology-tsundere-goo`.
+- Caveats para produccion: las cuantizaciones IQ1/IQ2 son de baja calidad y no se recomiendan para uso serio; se sugiere Q4_K_M o superior. El modelo esta orientado a chat/roleplay, no a tareas tecnicas como codigo, matematicas o tool calling.
+- El recuento de parametros no esta verificado; no se deben inferir tamanos de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/tsundere-qwen3.5-2b-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/tsundere-qwen3.5-2b-i1-GGUF
 - Modelo base: https://huggingface.co/tinyopsec/tsundere-qwen3.5-2b
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/tsundere-qwen3.5-2b-GGUF
+- Pagina de overview de mradermacher: https://hf.tst.eu/model#tsundere-qwen3.5-2b-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset: https://huggingface.co/datasets/arskaz/Tsundere-AI
+- Dataset: https://huggingface.co/datasets/maomao88/anime-waifu-personality-chat-with-questions
+- Dataset: https://huggingface.co/datasets/beyoru/psychology-tsundere-goo

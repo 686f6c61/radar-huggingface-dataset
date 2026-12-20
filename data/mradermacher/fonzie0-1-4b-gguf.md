@@ -2,85 +2,89 @@
 
 ## Resumen
 
-Fonzie0.1-4B-GGUF es una cuantización estática en formato GGUF del modelo Fonzie0.1-4B, publicada por el usuario mradermacher en Hugging Face. El repositorio contiene únicamente los pesos convertidos a GGUF para su uso con llama.cpp y herramientas compatibles; no incluye información sobre el entrenamiento, la arquitectura interna ni el propósito original del modelo base.
+Fonzie0.1-4B-GGUF es la version cuantizada en formato GGUF del modelo Fonzie0.1-4B, desarrollado por Haki0x y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 4.000 millones de parametros, etiquetado como Qwen3.5, afinado mediante LoRA y orientado a tareas de agente, uso de herramientas (tool-use) y busqueda web, con soporte declarado de vision y capacidades conversacionales en italiano e ingles.
 
-A pesar de la denominación "4B" en el nombre, el recuento real de parámetros en safetensors es de 333.514.240 (aproximadamente 334 millones), lo que sugiere que el nombre del modelo no refleja su tamaño real o que se trata de un modelo pequeño con una etiqueta comercial engañosa. Esta discrepancia debe tenerse en cuenta antes de cualquier evaluación.
+El modelo se distribuye bajo licencia CC-BY-NC-4.0, lo que restringe su uso a fines no comerciales. La relevancia practica de esta publicacion radica en que ofrece 13 variantes GGUF (desde Q2_K hasta f16, mas dos ficheros mmproj para el componente multimodal), lo que permite ejecutar el modelo en hardware de consumo y en entornos de inferencia local como llama.cpp u Ollama.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto de conversión sin documentación sustantiva, sin benchmarks publicados y sin licencia declarada, por lo que su uso en producción requiere precaución y verificación adicional por parte del usuario.
+Esta ficha se basa exclusivamente en la informacion disponible en la pagina de Hugging Face del repositorio cuantizado. No se han publicado datos detallados de arquitectura, entrenamiento, contexto ni benchmarks en la informacion proporcionada, por lo que dichos apartados se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 333.514.240 (según safetensors) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiquetado como qwen3.5; afinado con LoRA) |
+| Parametros totales | no disponible (el nombre indica 4B; recuento sin verificar) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base se distribuye presumiblemente en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | italiano (it) e ingles (en) |
+| Licencia | cc-by-nc-4.0 |
+| Formato de pesos | GGUF (repositorio cuantizado); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Fonzie0.1-4B. La model card del repositorio GGUF no incluye detalles sobre el tipo de transformer, la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO. La única información técnica disponible son los metadatos de la conversión a GGUF, que indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que la conversión se realizó desde un checkpoint en formato Hugging Face.
+La informacion disponible no detalla la arquitectura interna del modelo base Haki0x/Fonzie0.1-4B. Las etiquetas del repositorio indican que se trata de un modelo de la familia Qwen3.5, afinado mediante LoRA (adaptador sobre el modelo base) y orientado a casos de uso de agente, tool-use y busqueda web. Tambien se declara soporte multimodal (vision) mediante los ficheros mmproj incluidos en el repositorio GGUF.
 
-El repositorio es una conversión estática generada con las herramientas habituales de llama.cpp, sin que se documenten innovaciones técnicas adicionales como decodificación especulativa, atención lineal o arquitecturas híbridas. Cualquier afirmación sobre la arquitectura subyacente sería especulativa.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas en la información disponible.
-- No se indica soporte de tool calling o function calling.
-- No se indica soporte de agentes ni razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se documentan modos especiales (thinking mode, visión, audio).
-- El único dato objetivo es que el modelo puede ejecutarse mediante llama.cpp y herramientas compatibles con GGUF.
+- Generacion de texto conversacional en italiano e ingles.
+- Soporte de tool calling / function calling (etiqueta tool-use).
+- Capacidades de agente y razonamiento multi-paso (etiqueta agent).
+- Integracion con busqueda web (etiqueta web-search).
+- Capacidades multimodales de vision, mediante los ficheros mmproj-Q8_0 y mmproj-f16.
+- Afinado mediante LoRA sobre el modelo base Haki0x/Fonzie0.1-4B.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
 
 ## Casos de uso
 
-- Evaluación experimental en local: al ser un modelo de aproximadamente 334 millones de parámetros en formato GGUF, puede cargarse en equipos con recursos limitados para probar pipelines de inferencia con llama.cpp antes de invertir en modelos mayores.
-- Pruebas de cuantización: el repositorio ofrece 12 variantes de cuantización (desde Q2_K hasta Q8_0 y f16), lo que permite comparar la degradación de calidad y el uso de memoria entre niveles de compresión en un mismo modelo.
-- Prototipado de aplicaciones de chat: si el modelo base resulta funcional para generación de texto, podría emplearse en entornos de desarrollo para validar interfaces conversacionales sin coste de API.
-- Integración en herramientas de escritorio: el formato GGUF es compatible con interfaces como llama.cpp, Ollama o LM Studio, lo que facilita su uso en aplicaciones de escritorio sin GPU dedicada.
-- Investigación sobre modelos pequeños: útil para estudiar el comportamiento de modelos de menos de 1.000 millones de parámetros en tareas de generación y evaluar su viabilidad frente a alternativas más grandes.
-- Despliegue en dispositivos con poca VRAM: las cuantizaciones Q2_K y Q3_K permiten ejecutar el modelo en GPUs de gama baja o incluso en CPU, aunque con calidad reducida.
+- Agente conversacional con busqueda web: el modelo esta etiquetado especificamente para web-search y tool-use, por lo que puede integrarse en un bucle de agente que consulte herramientas externas y sintetice respuestas en italiano o ingles.
+- Asistente de atencion al cliente en italiano: al soportar conversacion multi-turno y tool calling, puede gestionar consultas de usuarios y derivar acciones a sistemas externos (consultas de pedidos, estado de cuentas) mediante function calling.
+- Procesamiento de documentos con vision: los ficheros mmproj permiten alimentar imagenes al modelo, habilitando tareas como extraccion de informacion de capturas, formularios o documentos escaneados.
+- Automatizacion de flujos de trabajo con agentes: la combinacion de agent, tool-use y conversacion permite construir pipelines donde el modelo decide que herramienta invocar en cada paso.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_S (2,7 GB) y Q4_K_M (2,9 GB) permiten ejecutar el modelo en equipos con GPU de consumo, ideal para prototipado y pruebas sin coste de API.
+- Evaluacion de modelos multimodales en entornos con recursos limitados: la variante Q2_K (2,1 GB) permite experimentar con el modelo en hardware muy restringido, aunque con menor calidad.
+- Investigacion sobre modelos pequenos con capacidades de agente: util para estudiar como modelos de ~4B parametros se comportan en tareas de tool-use y busqueda web, comparandolo con alternativas de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de ~334 millones de parámetros, la cuantización Q4_K_M ocuparía aproximadamente 200-250 MB, Q8_0 alrededor de 350-400 MB y f16 en torno a 670 MB. Estas cifras son estimaciones basadas en el recuento de parámetros, no datos oficiales.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM puede alojar las cuantizaciones más pequeñas; una RTX 3060 o superior es más que suficiente para todas las variantes.
-- Compatibilidad con GPU de consumo: sí, cabe en prácticamente cualquier GPU de consumo moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. No se indica soporte para vLLM o TGI, que habitualmente requieren formatos distintos.
-- Latencia y throughput: no disponibles. En CPU, un modelo de este tamaño puede generar decenas de tokens por segundo; en GPU, la latencia sería muy baja, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (segun tamano de fichero GGUF): Q2_K ~2,1 GB; Q3_K_S ~2,2 GB; Q3_K_M ~2,4 GB; Q3_K_L ~2,6 GB; IQ4_XS ~2,7 GB; Q4_K_S ~2,7 GB; Q4_K_M ~2,9 GB; Q5_K_S ~3,2 GB; Q5_K_M ~3,3 GB; Q6_K ~3,7 GB; Q8_0 ~4,7 GB; f16 ~8,8 GB. A estos hay que sumar la memoria del contexto KV cache y, si se usa vision, el mmproj (0,5 GB en Q8_0 o 0,8 GB en f16).
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de pesos, las cuantizaciones Q4-Q5 caben en GPUs de consumo con 6-8 GB de VRAM; Q8_0 y f16 requieren 8-12 GB o mas.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM para cuantizaciones Q4/Q5; f16 requiere aproximadamente 10-12 GB considerando contexto.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (el repositorio incluye ficheros mmproj para el componente multimodal, por lo que el runtime debe soportar vision en GGUF). No se ha confirmado soporte en vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Fonzie0.1-4B-GGUF | ~334 M (según safetensors) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-0.5B | ~494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| SmolLM2-360M | ~362 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B | ~1.100 M | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face |
-
-La comparación es orientativa: Fonzie0.1-4B carece de documentación sobre contexto, licencia y rendimiento, por lo que no puede evaluarse en igualdad de condiciones frente a alternativas consolidadas con licencias permisivas y benchmarks públicos.
+| Fonzie0.1-4B-GGUF | ~4B (no verificado) | no disponible | cc-by-nc-4.0 | 13 cuantizaciones GGUF + 2 mmproj | Orientado a agente, tool-use, web-search y vision; italiano e ingles |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se han identificado modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, lo que impide determinar si el uso comercial está permitido. Se recomienda contactar con el autor del modelo base antes de cualquier despliegue en producción.
-- El nombre "4B" no coincide con el recuento real de parámetros (~334 M), lo que puede inducir a error sobre la capacidad del modelo.
-- No hay información sobre sesgos, datos de entrenamiento ni evaluación de seguridad.
-- Riesgo de alucinación desconocido; al no haber benchmarks, no puede estimarse su fiabilidad en tareas factuales.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que limita su uso en aplicaciones multilingües o de contexto largo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- Al ser una conversión de terceros, no hay garantía de que las cuantizaciones preserven fielmente el comportamiento del modelo original.
-- La fecha de creación indicada (2026-11-01) es futura respecto a la fecha actual, lo que podría indicar un error en los metadatos o un artefacto de la plataforma.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin autorizacion expresa del titular. Cualquier despliegue en produccion con fines comerciales requiere licencia adicional.
+- El tamano de parametros (4B) procede del nombre del modelo y no ha sido verificado; el recuento de parametros del repositorio no esta verificado.
+- Idiomas soportados limitados a italiano e ingles; no se declara soporte de castellano.
+- No se dispone de datos de benchmarks, por lo que el rendimiento real en tareas de razonamiento, codigo o matematicas es desconocido.
+- Al ser un modelo pequeno (~4B), es previsible una mayor tasa de alucinacion y menor precision en tareas complejas que modelos de mayor tamano, aunque no se documenta empiricamente en la informacion disponible.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion proporcionada.
+- La longitud de contexto es desconocida, lo que impide garantizar el comportamiento en conversaciones largas o documentos extensos.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; el autor recomienda Q4_K_S y Q4_K_M como opciones rapidas y Q8_0 como mejor calidad.
+- El componente multimodal depende de ficheros mmproj separados; sin ellos, el modelo funciona solo como modelo de texto.
+- No se indica si existen cuantizaciones ponderadas/imatrix; el autor senala que no estan disponibles en el momento de la publicacion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Fonzie0.1-4B-GGUF
-- Modelo base: https://huggingface.co/devopsfortunato/Fonzie0.1-4B
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Modelo base: https://huggingface.co/Haki0x/Fonzie0.1-4B
+- Pagina de descarga del autor: https://hf.tst.eu/model#Fonzie0.1-4B-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests

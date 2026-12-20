@@ -2,60 +2,60 @@
 
 ## Resumen
 
-Mistral 5 Nano Preview, también denominado NemoChonk Nano 95B A7B, es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Mistral AI en colaboración con NVIDIA a través de la Nemotron Coalition. Es el primer modelo preentrenado conjuntamente por ambas compañías y se publica como preview dentro de la familia NemoChonk. Combina 95,2 mil millones de parámetros totales con solo 6,7 mil millones activos por token, lo que reduce el coste de inferencia en cargas de alto volumen manteniendo un rendimiento que el autor sitúa al nivel de modelos frontera open source.
+Mistral 5 Nano Preview (NemoChonk-Nano-95B-A7B-Preview) es un modelo de lenguaje multimodal de tipo mixture-of-experts (MoE) desarrollado por Mistral AI en colaboracion con NVIDIA a traves de la Nemotron Coalition. Cuenta con 95,2B parametros totales y solo 6,7B parametros activos por token, lo que permite desplegarlo en una unica GPU H100 o H200 manteniendo un rendimiento de nivel frontier. Acepta texto e imagen como entrada y genera texto, con una ventana de contexto de 1 millon de tokens.
 
-El modelo acepta entradas multimodales de texto e imagen y produce texto, con una ventana de contexto de 1 millón de tokens y un esfuerzo de razonamiento configurable por petición (low, high, max). Su huella de hardware es reducida para su clase: cabe en una única GPU H100 o H200 en precisión FP8, lo que lo hace atractivo para despliegues en producción con recursos limitados.
-
-Su relevancia actual radica en la combinación de contexto extremadamente largo, capacidades agénticas y coste de inferencia bajo, con soporte para aproximadamente 50 idiomas y licencia de pesos abiertos de Mistral. En los benchmarks publicados por Artificial Analysis obtiene un Intelligence Index de 35,7, por delante de alternativas MoE más grandes o de tamaño similar.
+El modelo esta disenado para cargas de trabajo de alto volumen en produccion (chat, copilots, generacion de codigo, resumen, traduccion en unos 50 idiomas y flujos agenticos de sesiones largas), asi como para investigadores que necesitan ejecutar y ajustar un modelo frontier en local. Incluye un mecanismo de esfuerzo de razonamiento ajustable por peticion (low, high, max) que permite intercambiar latencia por precision. Es la primera colaboracion de preentrenamiento conjunto entre Mistral AI y NVIDIA en el marco de la Nemotron Coalition.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo transformer; detalles de capas y atención no disponibles |
+| Arquitectura | Mixture-of-Experts (MoE) transformer; detalles finos no disponibles |
 | Parametros totales | 95,2B |
 | Parametros activos | 6,7B |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | MXFP4 (precisión de entrenamiento/publicación); FP8 para despliegue en H100/H200; otras cuantizaciones no disponibles |
-| Idiomas soportados | Aproximadamente 50: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
+| Tipos de cuantizacion | MXFP4 (precision de referencia); otras cuantizaciones no disponibles |
+| Idiomas soportados | ~50 idiomas: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
 | Licencia | Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | No disponible explícitamente; el repositorio ocupa 63,4 GB y se referencia vLLM como runtime |
+| Formato de pesos | No disponible (repo de 63,3 GB; compatible con vLLM) |
+| Tokenizer | n4-v6 (~262k vocabulario) |
+| Modalidades | Entrada de texto e imagen, salida de texto |
+| Hardware minimo | 1x H100 o 1x H200 (FP8) |
+| Esfuerzo de razonamiento | Low / High / Max (por defecto: High) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que Mistral 5 Nano Preview es un modelo mixture-of-experts con 95,2B parámetros totales y 6,7B activos, entrenado conjuntamente por Mistral AI y NVIDIA mediante la Nemotron Coalition. No se han publicado detalles sobre el número de capas, la configuración de atención, el número de expertos por capa ni la estrategia de enrutamiento. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La model card confirma que se trata de una arquitectura mixture-of-experts con 95,2B parametros totales y 6,7B activos, entrenada conjuntamente con NVIDIA a traves de la Nemotron Coalition. No se detallan en la informacion disponible datos como el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifica el tipo exacto de atencion ni innovaciones como decodificacion especulativa o atencion lineal.
 
-Como innovaciones técnicas destacables, la model card menciona el uso de precisión MXFP4, un tokenizador propio denominado n4-v6 con un vocabulario de aproximadamente 262k tokens, una ventana de contexto de 1M tokens y un mecanismo de esfuerzo de razonamiento ajustable por petición en tres niveles (low, high y max, con high por defecto). El modelo acepta texto e imagen como entrada y genera texto como salida. No hay información pública sobre decodificación especulativa, atención lineal u otras optimizaciones internas.
+El modelo emplea un tokenizer propio (n4-v6) con un vocabulario de aproximadamente 262k tokens, orientado a cubrir los ~50 idiomas soportados. La precision de referencia es MXFP4 y se menciona compatibilidad con FP8 en despliegue sobre H100/H200. La model card tambien indica que el modelo permite ajustar el esfuerzo de razonamiento por peticion, con tres niveles (low, high, max), lo que sugiere entrenamiento con modos de razonamiento diferenciados, aunque los detalles tecnicos no se han publicado en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto en aproximadamente 50 idiomas, incluidos español, inglés, francés, alemán, chino, árabe, hindi y tailandés, entre otros.
-- Razonamiento de múltiples pasos con esfuerzo configurable: modo low para tareas simples y sensibles a latencia, modo high por defecto y modo max para razonamiento complejo.
-- Comprensión de imágenes como entrada (multimodal texto+imagen a texto).
-- Generación y análisis de código, con resultados destacados en evaluaciones de agentes de programación como Terminal-Bench 4.1 y FrontierCode 2.0.
-- Capacidades agénticas y de automatización: la model card recomienda descomponer tareas en pasos explícitos y definir las herramientas disponibles, lo que implica soporte de tool calling y flujos multi-paso.
-- Contexto de 1M tokens adecuado para documentos extensos y sesiones agénticas prolongadas.
-- Capacidades de seguridad defensiva evaluadas en el Cyber Index de Artificial Analysis (detección y parcheo de vulnerabilidades en código fuente).
-- No se mencionan capacidades de audio ni de salida multimodal distinta de texto.
+- Generacion de texto y razonamiento con nivel de esfuerzo ajustable (low, high, max).
+- Capacidad multimodal: entrada de imagen y texto, salida de texto (pipeline `image-text-to-text`).
+- Ventana de contexto de 1M tokens para documentos largos y sesiones agenticas extensas.
+- Generacion de codigo y tareas de ingenieria de software (evaluado en benchmarks de coding agents).
+- Soporte multilingue en aproximadamente 50 idiomas, incluidos espanol, catalan (ca), euskera (eu) y gallego (gl) entre las lenguas disponibles.
+- Flujos agenticos y razonamiento multi-paso: la model card recomienda descomponer tareas en pasos explicitos y definir las herramientas que el modelo puede invocar.
+- Capacidades de ciberseguridad defensiva evaluadas en el Cyber Index (busqueda y parcheo de vulnerabilidades, triaje de hallazgos).
+- No se menciona soporte explicito de tool calling/function calling, audio ni etiquetas think en la informacion disponible; el ajuste de esfuerzo de razonamiento es la funcion relacionada con razonamiento explicito.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de 1M tokens, manteniendo contexto de interacciones previas y documentación de producto sin truncar.
-- Copilotos de código en producción: con 6,7B parámetros activos y soporte de tool calling, puede integrarse en pipelines de CI/CD para revisión de código, generación de parches y triaje de hallazgos de escáneres de seguridad, como reflejan los resultados en Terminal-Bench 4.1 y SWE-Atlas-QnA-AA.
-- Procesamiento de documentos largos: análisis, resumen y extracción de información de contratos, informes o expedientes de cientos de miles de tokens en una sola pasada, sin necesidad de técnicas de chunking agresivas.
-- Traducción multilingüe: cobertura de aproximadamente 50 idiomas, útil para localización de contenido y atención multilingüe en una única instancia de modelo.
-- Flujos agénticos de automatización: descomposición de tareas en pasos con llamadas a herramientas, con esfuerzo de razonamiento ajustable por petición para equilibrar latencia y precisión.
-- Análisis de imágenes en contexto empresarial: extracción de información de capturas, diagramas o documentos escaneados combinada con razonamiento textual, por ejemplo en verificación de formularios o revisión de interfaces.
-- Investigación y fine-tuning local: al caber en una sola H100/H200, investigadores pueden ejecutar y ajustar un modelo de clase frontera en infraestructura propia.
-- Evaluación de seguridad defensiva: identificación, reproducción y parcheo de vulnerabilidades de memoria en código fuente, según las evaluaciones del Cyber Index.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (1M tokens) y en ~50 idiomas, lo que permite mantener historial completo de cliente y documentacion asociada sin truncar.
+- Generacion de codigo en produccion: con 6,7B parametros activos y despliegue en una sola GPU, es adecuado para alto volumen de peticiones en pipelines de CI/CD, revision de codigo y agentes de programacion (evaluado en Terminal-Bench 4.1 y FrontierCode 2.0).
+- Resumen y analisis de documentos largos: la ventana de 1M tokens permite procesar informes extensos, expedientes o libros completos en una sola pasada sin tecnicas de chunking agresivas.
+- Traduccion multilingue: cobertura de ~50 idiomas con tokenizer de 262k entradas, util para traduccion de contenido, localizacion y atencion multilingue en produccion.
+- Copilots con entrada de imagen: al aceptar imagen y texto, puede integrarse en asistentes que interpretan capturas de pantalla, diagramas o documentos escaneados junto con instrucciones textuales.
+- Flujos agenticos de sesiones largas: el contexto de 1M tokens y los niveles de esfuerzo de razonamiento permiten agentes que ejecutan tareas multi-paso con historial extenso de herramientas y observaciones.
+- Investigacion y fine-tuning local: al caber en una H100/H200 con pesos MXFP4, investigadores pueden ejecutar y ajustar el modelo en infraestructura propia sin cluster multi-GPU.
+- Ciberseguridad defensiva: evaluado en tareas de localizacion y parcheo de vulnerabilidades (CWE-Bench-AA, CyberGym-E2E-AA), puede apoyar revisiones de seguridad de codigo fuente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por Artificial Analysis en la model card. Todos los modelos se evalúan con sus propios ajustes de esfuerzo de razonamiento indicados entre paréntesis.
+Resultados publicados en la model card (Artificial Analysis Intelligence Index v5.0.2):
 
-### Artificial Analysis Intelligence Index v5.0.2
-
-| Benchmark | Mistral 5 Nano (Max) 95,2B/6,7B | Inkling 2 Small 594B/17B | Qwen4 35B A3B (xhigh) 35B/3B | Qwen3.8-Flash-Next 125B/6B |
+| Benchmark | Mistral 5 Nano Preview (Max) 95,2B/6,7B | Inkling 2 Small 594B/17B | Qwen4 35B A3B (xhigh) 35B/3B | Qwen3.8-Flash-Next 125B/6B |
 |---|---|---|---|---|
 | Intelligence Index total | 35,7 | 30,7 | 24,7 | 28,2 |
 | AA-Briefcase v1.1 | 54,6 | 51,4 | 49,4 | 53,2 |
@@ -69,56 +69,51 @@ Resultados publicados por Artificial Analysis en la model card. Todos los modelo
 | AA-Omniscience v1.1 Non-hallucination | 82,4 | 73,3 | 79,6 | 53,2 |
 | HLE-Diamond | 24,6 | 28,7 | 11,1 | 16,3 |
 
-### Artificial Analysis Coding Agent Index v2.1
+Resultados del Coding Agent Index v2.1 (media de Terminal-Bench 4.1, SWE-Atlas-QnA-AA y FrontierCode 2.0):
 
-| Benchmark | Mistral 5 Nano (Max) 95,2B/6,7B | GLM-5.3-Flash (Max) 320B/18B |
+| Benchmark | Mistral 5 Nano Preview (Max) 95,2B/6,7B (Mistral Vibe) | GLM-5.3-Flash (Max) 320B/18B (Mistral Vibe) |
 |---|---|---|
 | Coding Agent Index total | 31,1 | 36,8 |
 | Terminal-Bench 4.1 | 25,8 | 34,3 |
 | SWE-Atlas-QnA-AA | 48,4 | 57,3 |
 | FrontierCode 2.0 | 19,2 | 18,8 |
 
-Inkling 2 Small, Qwen4 35B A3B y Qwen3.8-Flash-Next no tienen puntuación publicada en este índice. Se compara con GLM-5.3-Flash, un modelo considerablemente mayor (320B totales, 18B activos).
-
-### Artificial Analysis Cyber Index v1
-
-Los resultados de este índice aparecen truncados en la información disponible: solo se muestra la cabecera con Mistral 5 Nano (95,2B/6,7B), GLM-5.3-Flash (Max) (320B/18B) e Inkling 2 Small (594B/17B activos), sin valores numéricos completos. El índice es preliminar y promedia tres evaluaciones de seguridad defensiva sobre código fuente: CWE-Bench-AA, DeepsecBench-AA y CyberGym-E2E-AA.
+Artificial Analysis no habia publicado puntuaciones del Coding Agent Index para Inkling 2 Small, Qwen4 35B A3B ni Qwen3.8-Flash-Next en el momento de la informacion disponible. La model card indica que la seccion del Cyber Index v1 es preliminar; los resultados concretos de esa tabla no aparecen completos en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 63,4 GB en pesos MXFP4; en FP8 el modelo requiere aproximadamente una GPU H100 o H200 de 80 GB, según la model card.
-- GPU recomendadas: 1x NVIDIA H100 o 1x NVIDIA H200 en FP8. No se mencionan alternativas como A100, H20 ni GPUs de consumo.
-- GPU de consumo: no disponible. Con 95,2B parámetros totales, el modelo no cabe en GPUs de consumo (RTX 4090 con 24 GB) ni siquiera en cuantizaciones agresivas sin offloading, aunque no hay datos oficiales al respecto.
-- Opciones de despliegue: vLLM es el runtime referenciado en los tags del repositorio. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Con 6,7B parámetros activos se espera un throughput alto por token generado, pero no hay cifras publicadas.
+- VRAM estimada: el modelo esta pensado para ejecutarse en una unica GPU H100 o H200 con precision FP8; con pesos MXFP4 el repo ocupa 63,3 GB, por lo que una GPU de 80 GB es suficiente. No se publican cifras de VRAM para otras cuantizaciones.
+- GPU recomendadas: 1x H100 o 1x H200 (FP8) segun la model card.
+- Uso en GPU consumer: no disponible; el modelo (95,2B totales, 63,3 GB en MXFP4) no cabe en GPUs consumer de 24 GB como la RTX 4090 sin cuantizacion adicional no documentada.
+- Opciones de despliegue: vLLM (etiqueta oficial `vLLM` en el repo). No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles; la model card destaca que los 6,7B parametros activos mantienen bajo el coste de inferencia a alto volumen, y que el nivel de esfuerzo de razonamiento (low/high/max) permite ajustar latencia por peticion.
+- Parametros de muestreo recomendados: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Intelligence Index | Licencia | Disponibilidad |
+| Modelo | Parametros totales / activos | Contexto | Intelligence Index | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral 5 Nano Preview | 95,2B / 6,7B | 1M tokens | 35,7 | Mistral 5 Ecosystem Open-Weight | Pesos abiertos en Hugging Face |
-| Inkling 2 Small | 594B / 17B | No disponible | 30,7 | No disponible | No disponible |
-| Qwen4 35B A3B | 35B / 3B (excluye 20B embedding n-gram y 2B cabeza MTP) | No disponible | 24,7 | No disponible | No disponible |
-| Qwen3.8-Flash-Next | 125B / 6B (excluye 51B embedding n-gram y 4B cabeza MTP) | No disponible | 28,2 | No disponible | No disponible |
-| GLM-5.3-Flash | 320B / 18B | No disponible | No disponible (Coding Agent Index 36,8) | No disponible | No disponible |
+| Mistral 5 Nano Preview | 95,2B / 6,7B | 1M tokens | 35,7 | Mistral 5 Ecosystem Open-Weight License | Hugging Face (preview) |
+| Inkling 2 Small | 594B / 17B | no disponible | 30,7 | no disponible | no disponible |
+| Qwen4 35B A3B | 35B / 3B (excluye 20B embedding n-gram y 2B cabeza MTP) | no disponible | 24,7 | no disponible | no disponible |
+| Qwen3.8-Flash-Next | 125B / 6B (excluye 51B embedding n-gram y 4B cabeza MTP) | no disponible | 28,2 | no disponible | no disponible |
+| GLM-5.3-Flash | 320B / 18B | no disponible | no disponible (Coding Agent Index 36,8) | no disponible | no disponible |
 
-Mistral 5 Nano lidera el Intelligence Index frente a los tres modelos comparados en la tabla de Artificial Analysis, con la salvedad de que Inkling 2 Small obtiene mejores resultados en GDP.pdf, AA-Omniscience Accuracy y HLE-Diamond. En el Coding Agent Index, GLM-5.3-Flash, con más del triple de parámetros totales, supera a Nano en Terminal-Bench 4.1 y SWE-Atlas-QnA-AA, aunque Nano gana en FrontierCode 2.0.
+Mistral 5 Nano Preview destaca por obtener el mayor Intelligence Index total (35,7) con el menor numero de parametros activos (6,7B) frente a alternativas mucho mas grandes, y por su ventana de 1M tokens. En el Coding Agent Index queda por detras de GLM-5.3-Flash (31,1 frente a 36,8), aunque gana en FrontierCode 2.0 (19,2 frente a 18,8).
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: el modelo obtiene 82,4 en AA-Omniscience Non-hallucination, el mejor de la comparativa, pero 19,7 en Accuracy, el segundo peor, lo que sugiere que evita afirmar cuando no sabe más que acierta cuando responde.
-- Sesgos conocidos: no se han publicado análisis de sesgos en la información disponible.
-- Idiomas: aunque declara aproximadamente 50 idiomas, el rendimiento por idioma no está desglosado y no hay garantías de calidad homogénea fuera de los principales.
-- Licencia: Mistral 5 Ecosystem Open-Weight License, una licencia "other" con términos específicos definidos en LICENSE.md; es necesario revisar las restricciones de uso comercial antes de desplegar en producción.
-- Estado preview: el modelo se publica como preview, con fecha de creación en diciembre de 2026 y una única actualización posterior; no hay garantía de estabilidad de API ni de soporte a largo plazo.
-- Uso responsable: la model card indica explícitamente que no está diseñado para diagnóstico médico, asesoramiento legal ni decisiones de alto riesgo sin revisión humana.
-- Hardware: requiere una H100 o H200 en FP8, lo que excluye despliegues en GPUs de consumo o de gama media sin cuantización adicional no documentada.
-- Contexto de 1M tokens: no hay datos publicados sobre degradación de calidad en ventanas muy largas ni sobre el coste real de atención en ese régimen.
-- Sin datos de entrenamiento: no se conoce el volumen de tokens, la composición del dataset ni el proceso de alineación, lo que limita la evaluación de riesgos de contaminación o sesgo.
+- La model card declara explicitamente que el modelo no esta disenado para diagnostico medico, asesoramiento legal ni otras decisiones de alto riesgo sin revision humana.
+- Riesgo de alucinacion: en AA-Omniscience v1.1 obtiene 19,7 de precision (frente a 33,8 de Inkling 2 Small), aunque su tasa de no alucinacion es alta (82,4). La precision en conocimiento factual es relativamente baja.
+- Licencia: Mistral 5 Ecosystem Open-Weight License, con condiciones especificas que deben revisarse en `LICENSE.md` antes de uso comercial; no es una licencia permisiva estandar como Apache 2.0.
+- Es una version Preview: el comportamiento y los pesos pueden cambiar en versiones posteriores; conviene validar en produccion antes de adoptarlo.
+- No se detallan sesgos conocidos ni limitaciones por idioma en la informacion disponible; el soporte de ~50 idiomas no implica calidad uniforme en todos ellos.
+- El despliegue de referencia requiere hardware de datacenter (H100/H200); no hay informacion sobre cuantizaciones para GPU consumer.
+- En tareas de coding agents queda por detras de modelos mas grandes como GLM-5.3-Flash, por lo que no es la mejor opcion para cargas agenticas de codigo de maxima exigencia.
+- Los resultados del Cyber Index v1 son preliminares segun la propia model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Organización Mistral AI en Hugging Face: https://huggingface.co/mistralai
-- Licencia (referenciada en la model card): LICENSE.md dentro del repositorio del modelo
-- Artificial Analysis: referencia a los índices Intelligence Index v5.0.2, Coding Agent Index v2.1 y Cyber Index v1 citados en la model card; no se proporciona URL directa en la información disponible.
+- Hugging Face: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Licencia (LICENSE.md en el repo): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Perfil de Mistral AI en Hugging Face: https://huggingface.co/mistralai

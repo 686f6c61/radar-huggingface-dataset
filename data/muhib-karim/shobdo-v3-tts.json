@@ -67,6 +67,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Shobdo 6-prompt round-trip eval",
+      "metric": "Whisper Round-Trip CER",
+      "value": 35.05
+    },
+    {
+      "task": null,
+      "dataset": "Shobdo 6-prompt round-trip eval",
+      "metric": "Shobdo-ASR Round-Trip CER",
+      "value": 19.18
+    }
+  ],
   "sources": []
 }

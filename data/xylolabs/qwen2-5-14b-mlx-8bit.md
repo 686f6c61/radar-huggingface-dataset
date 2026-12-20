@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Qwen2.5-14B-MLX-8bit es una cuantizacion de 8 bits del modelo Qwen2.5-14B de Alibaba Qwen, empaquetada en formato MLX para su ejecucion nativa en Apple Silicon. La desarrolla Xylolabs, un laboratorio centrado en tecnicas de cuantizacion post-entrenamiento, y se publica bajo licencia Apache 2.0. El modelo base Qwen2.5-14B es un transformer decoder-only denso de 14.770 millones de parametros, orientado a generacion de texto, conversacion, codigo y razonamiento.
+Xylolabs/Qwen2.5-14B-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo Qwen/Qwen2.5-14B, publicada por Xylolabs para su ejecución nativa en Apple Silicon mediante la librería mlx-lm. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer denso de 14.000 millones de parámetros con soporte para generación de texto, conversación, razonamiento, código y matemáticas, y una ventana de contexto nativa de 32.000 tokens (ampliable a 128.000 en la versión original).
 
-El problema que resuelve esta version es el despliegue eficiente del modelo completo en hardware de consumo de Apple: pasa de un peso BF16 de aproximadamente 29,5 GB a 15,69 GB, lo que permite ejecutarlo en equipos con 24 GB de memoria unificada (con contexto reducido a 8K) y con 32K de contexto a partir de 36 GB. La cuantizacion es de tipo afino de 8 bits con grupo de 64, manteniendo normas, escalas y sesgos en BF16, y se evalua frente a la referencia BF16 mediante divergencia KL y acuerdo top-1.
+La cuantización utiliza cuantización afín de 8 bits con grupo de 64 (g=64) y normas, escalas y sesgos en BF16, lo que produce un repositorio de 15,69 GB. Según la model card, la divergencia KL media frente a la referencia BF16 en WikiText-2 es de 0,001686 con un 97,65 % de acuerdo top-1, lo que indica una degradación muy baja respecto al modelo original. Esta ficha es relevante para desarrolladores que necesitan desplegar Qwen2.5-14B en Mac con memoria unificada limitada (desde 24 GB) sin recurrir a GPUs dedicadas.
 
-La relevancia actual es doble: por un lado, ofrece una ruta de inferencia local en Mac sin GPU dedicada; por otro, la model card publica metricas de fidelidad frente al modelo original, algo poco habitual en cuantizaciones comunitarias. Xylolabs publica en paralelo una variante de 4 bits calibrada con OBS (Optimal Brain Surgeon) que sirve de comparacion directa.
+El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, y se ofrece junto a una variante de 4 bits (Xylolabs/Qwen2.5-14B-MLX-4bit) para entornos con menos memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (Qwen2.5) |
-| Parametros totales | 14.770.033.664 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32K tokens (8K en configuraciones de 24 GB de memoria unificada) |
-| Tipos de cuantizacion | 8 bits afin, grupo de 64, normas/escalas/sesgos en BF16 |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer denso (Qwen2), cuantización afín de 8 bits con grupo de 64 y normas/escalas/sesgos en BF16 |
+| Parametros totales | 14B (modelo base Qwen/Qwen2.5-14B; recuento no verificado en esta ficha) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32K tokens (según tabla de hardware de la model card); el modelo base soporta hasta 128K |
+| Tipos de cuantizacion | 8 bits afín (g=64); existe variante 4 bits OBS en otro repositorio |
+| Idiomas soportados | No disponible en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (formato MLX, librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-14B: un transformer decoder-only denso con atencion por grupos de consultas (GQA), activaciones SwiGLU y normalizacion RMSNorm, entrenado por Alibaba Qwen. Esta publicacion no reentrena el modelo; aplica cuantizacion post-entrenamiento sobre los pesos BF16 del checkpoint base (revision `97e1e763`). El esquema es cuantizacion afin de 8 bits con tamano de grupo 64, dejando en BF16 las normas, las escalas y los sesgos para preservar estabilidad numerica.
+El modelo base Qwen2.5-14B es un transformer denso con atención por grupos (GQA), normalización RMSNorm y activación SwiGLU, entrenado por Alibaba con un corpus multilingüe de varios billones de tokens que incluye datos web, código, matemáticas y textos en múltiples idiomas. La versión original incorpora ajuste supervisado y optimización por preferencias (RLHF/DPO) para alineamiento conversacional, además de un modo de razonamiento paso a paso.
 
-El detalle tecnico diferencial esta en la evaluacion: la model card reporta divergencia KL media y acuerdo top-1 frente a la referencia BF16 sobre WikiText-2 y sobre prosa reservada (held-out). La variante de 4 bits publicada en paralelo emplea calibracion Hessiana OBS, mientras que la de 8 bits se presenta como cuantizacion afin directa. No se documentan en la informacion disponible los detalles del dataset de entrenamiento original de Qwen2.5-14B (numero de tokens, composicion, fases de RLHF/DPO), por lo que deben consultarse en la model card del modelo base.
+La contribución de Xylolabs es exclusivamente de cuantización: aplica cuantización afín de 8 bits con tamaño de grupo 64 a los pesos lineales, manteniendo normas, escalas y sesgos en BF16 para preservar precisión. No se ha realizado reentrenamiento ni ajuste adicional. La model card reporta métricas de fidelidad frente a la referencia BF16 (KL media y acuerdo top-1) en WikiText-2 y en prosa reservada, lo que permite evaluar la pérdida de calidad introducida por la cuantización. No se dispone de detalles sobre el proceso de calibración ni sobre el dataset utilizado para evaluar la cuantización más allá de WikiText-2 y prosa reservada.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen2.5-14B.
-- Razonamiento, matematicas y generacion de codigo (capacidades del base; no se aportan evaluaciones propias en esta publicacion).
-- Soporte de tool calling y function calling segun las capacidades del modelo base Qwen2.5.
-- Generacion condicionada por instrucciones y plantillas de chat de Qwen2.5 (no se documenta el chat template en esta model card).
-- Capacidades multilingues: no disponibles en la informacion proporcionada para esta cuantizacion.
-- No se declaran capacidades de vision, audio ni modo thinking en esta publicacion.
+- Generación de texto y conversación multi-turno con contexto de hasta 32K tokens.
+- Razonamiento y resolución de problemas matemáticos (capacidad heredada del modelo base Qwen2.5-14B).
+- Generación y comprensión de código en múltiples lenguajes de programación.
+- Soporte de tool calling / function calling (heredado del modelo base).
+- Capacidad de agentes y razonamiento multi-paso (heredada del modelo base).
+- Capacidades multilingües según el modelo base, aunque la model card no detalla la lista de idiomas.
+- Modo de razonamiento estructurado (etiquetas think) en el modelo base; no se confirma su disponibilidad en esta cuantización.
+- No incluye visión, audio ni otras modalidades: es un modelo exclusivamente de texto.
 
 ## Casos de uso
 
-- Inferencia local en MacBook Pro o Mac mini con 24 GB de memoria unificada: el modelo cabe con contexto de 8K, lo que permite asistentes de codigo y chat sin conexion a servicios en la nube.
-- Prototipado de agentes en Apple Silicon: con 36 GB o mas se dispone de 32K de contexto, suficiente para mantener historiales largos de herramientas y resultados intermedios en bucles multi-paso.
-- Generacion de codigo en estaciones de trabajo Mac: el modelo base rinde en tareas de programacion y esta cuantizacion preserva un 97,65% de acuerdo top-1 en WikiText-2, lo que reduce el riesgo de degradacion en tareas sensibles a tokens exactos.
-- Analisis de documentos largos en local: con 32K de contexto se pueden procesar informes, contratos o transcripciones sin salir del equipo, util en entornos con requisitos de privacidad.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia de 8 bits frente a la variante de 4 bits de Xylolabs para medir el impacto de la compresion en tareas concretas antes de decidir el despliegue.
-- Educacion e investigacion: permite reproducir experimentos con un modelo de 14B en hardware de consumo Apple, sin depender de clusters GPU.
-- Chatbot de soporte interno en pequenas organizaciones: al ejecutarse en un solo equipo Mac Studio, simplifica el despliegue y el control de datos.
+- Asistente de código en local para Mac: el modelo puede integrarse en editores o terminales mediante mlx-lm para autocompletar, explicar y refactorizar código sin enviar datos a la nube, aprovechando su contexto de 32K tokens y su soporte de tool calling.
+- Atención al cliente automatizada en entornos con requisitos de privacidad: con 32K tokens de contexto puede gestionar conversaciones multi-turno largas y mantener el historial completo en memoria en un Mac con 36 GB o más.
+- Generación de documentación técnica y resúmenes de repositorios: el contexto de 32K permite procesar archivos completos o varios documentos en una sola pasada, útil para equipos que trabajan con código propietario.
+- Prototipado de agentes y pipelines de razonamiento multi-paso: el soporte de function calling y el modo de razonamiento del modelo base permiten construir agentes que invocan herramientas locales (shell, APIs internas) en un entorno de desarrollo sobre Apple Silicon.
+- Análisis de datos y generación de SQL: el modelo puede traducir preguntas en lenguaje natural a consultas SQL y explicar resultados, ejecutándose localmente en un MacBook Pro con 24-36 GB de memoria unificada.
+- Educación y tutoría interactiva: con 32K tokens de contexto puede mantener sesiones largas de explicación de conceptos, corrección de ejercicios de matemáticas y código, sin coste de API y con latencia aceptable en Apple Silicon.
+- Evaluación comparativa de cuantizaciones: investigadores pueden usar esta versión de 8 bits como referencia de alta fidelidad frente a la variante de 4 bits para medir el impacto de la cuantización en tareas concretas.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad de cuantizacion (no benchmarks de tareas como MMLU o HumanEval):
+La model card proporciona métricas de fidelidad de la cuantización frente a la referencia BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de tareas en la información disponible.
 
-| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
-|---|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit (afin g=64, BF16 normas/escalas/sesgos) | 15,69 GB | 0,001686 | 97,65% | 0,000745 | 98,23% |
-| Xylolabs MLX 4-bit (OBS) | 8,54 GB | 0,068835 | 90,77% | 0,015175 | 94,10% |
+| Metrica | Xylolabs MLX 8-bit | Xylolabs MLX 4-bit (OBS) |
+|---|---|---|
+| Tamano | 15,69 GB | 8,54 GB |
+| WikiText-2 KL | 0,001686 | 0,068835 |
+| WikiText-2 top-1 | 97,65 % | 90,77 % |
+| Held-out KL | 0,000745 | 0,015175 |
+| Held-out top-1 | 98,23 % | 94,10 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+La comparación muestra que la versión de 8 bits reduce la divergencia KL en más de un orden de magnitud respecto a la de 4 bits, a cambio de casi duplicar el tamaño en disco.
 
 ## Requisitos de hardware
 
-- Memoria unificada necesaria (segun la model card): 24 GB para contexto de 8K; 36 GB, 48 GB, 64 GB, 128 GB o 256 GB para contexto de 32K.
-- Equipos validados por el autor: MacBook Pro, Mac mini, Mac Studio y Mac Studio Ultra.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica, el formato MLX esta pensado para Apple Silicon; para CUDA habria que recurrir a otras cuantizaciones del modelo base (GGUF, AWQ, GPTQ).
-- Cabe en GPU de consumo Apple con 24 GB de memoria unificada en configuracion de 8K de contexto; no se documenta soporte para GPUs de consumo NVIDIA en esta publicacion.
-- Despliegue: `mlx_lm` (comando `mlx_lm.generate --model Xylolabs/Qwen2.5-14B-MLX-8bit`). No se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria unificada mínima: 24 GB para contexto de 8K en MacBook Pro o Mac mini.
+- Memoria unificada recomendada: 36 GB o más para contexto de 32K en MacBook Pro.
+- Configuraciones validadas en la model card: 48 GB (MacBook Pro / Mac mini), 64 GB (MacBook Pro / Mac Studio), 128 GB (Mac Studio) y 256 GB (Mac Studio Ultra), todas con contexto de 32K.
+- No cabe en GPUs consumer con 8-16 GB de VRAM porque el formato es MLX y está pensado para Apple Silicon; no se distribuye en GGUF ni safetensors estándar para CUDA.
+- Despliegue: mlx-lm (comando `mlx_lm.generate`), con soporte de servidor compatible con API OpenAI en mlx-lm. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato / runtime |
-|---|---:|---:|---|---|---|
-| Xylolabs/Qwen2.5-14B-MLX-8bit | 14,77B | 32K (8K con 24 GB) | 8 bits afin g=64 | Apache 2.0 | MLX / mlx_lm |
-| Xylolabs/Qwen2.5-14B-MLX-4bit | 14,77B | no disponible | 4 bits OBS | Apache 2.0 | MLX / mlx_lm |
-| Qwen/Qwen2.5-14B (base BF16) | 14,77B | 32K | BF16 | Apache 2.0 | safetensors / transformers |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen2.5-14B-MLX-8bit | 14B | 32K | MLX 8-bit, Apple Silicon | Apache 2.0 | 15,69 GB, KL 0,001686 en WikiText-2 |
+| Xylolabs/Qwen2.5-14B-MLX-4bit | 14B | 32K | MLX 4-bit OBS, Apple Silicon | Apache 2.0 | 8,54 GB, KL 0,068835 en WikiText-2 |
+| Qwen/Qwen2.5-14B (BF16) | 14B | 128K | safetensors BF16, GPU/CPU | Apache 2.0 | Referencia de precisión; requiere ~28 GB en BF16 |
+| Qwen2.5-14B-Instruct (GGUF) | 14B | 32K-128K | GGUF, llama.cpp/Ollama | Apache 2.0 | Alternativa para CUDA y CPU; cuantizaciones Q4/Q5/Q8 disponibles |
 
-La comparacion de fidelidad entre la variante de 8 bits y la de 4 bits de Xylolabs se detalla en la tabla de benchmarks. No se dispone de comparaciones con otras cuantizaciones de terceros (GGUF Q8_0, AWQ, GPTQ) en la informacion proporcionada.
+La ventaja principal de esta ficha frente a las alternativas GGUF es la integración nativa con MLX en Apple Silicon y las métricas de fidelidad publicadas; su desventaja es que no es portable a GPUs NVIDIA sin reconversión.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce divergencia respecto a BF16: aunque el acuerdo top-1 es alto (97,65% en WikiText-2), no es identico al modelo original y puede afectar tareas sensibles a tokens exactos.
-- El contexto queda limitado a 8K en equipos con 24 GB de memoria unificada, por debajo de los 32K del modelo base.
-- Solo funciona en Apple Silicon mediante MLX; no es portable a CUDA ni a CPU generica sin conversion.
-- No se documentan en esta publicacion los sesgos del modelo base ni las limitaciones idiomaticas; deben consultarse en la model card de Qwen2.5-14B.
-- Riesgo de alucinacion inherente al modelo base; la cuantizacion no lo corrige y puede agravarlo marginalmente.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-14B y las dependencias de `mlx_lm`.
-- No se aportan evaluaciones de seguridad, alineacion ni robustez especificas de esta cuantizacion.
-- El numero de descargas (59) y la ausencia de likes indican una adopcion muy temprana; la validacion comunitaria es escasa.
+- Sesgos: hereda los sesgos del corpus de entrenamiento de Qwen2.5-14B; la model card no documenta sesgos específicos.
+- Alucinación: riesgo presente como en cualquier LLM de 14B; la cuantización de 8 bits introduce una degradación mínima (KL 0,001686) pero no elimina el riesgo.
+- Contexto: la model card limita el contexto práctico a 32K en las configuraciones de hardware listadas, aunque el modelo base soporta 128K; no se documenta el comportamiento más allá de 32K en esta cuantización.
+- Idiomas: la model card no especifica la lista de idiomas soportados; debe consultarse la documentación de Qwen2.5-14B.
+- Licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales conocidas.
+- Producción: el formato MLX solo es ejecutable en Apple Silicon; no es adecuado para servidores con GPUs NVIDIA o AMD sin conversión previa. El repositorio tiene solo 212 descargas y 0 likes, por lo que la validación comunitaria es escasa.
+- No se proporcionan datos de calibración ni de evaluación en tareas downstream (MMLU, HumanEval, GSM8K) para esta cuantización concreta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-14B-MLX-8bit
-- Variante de 4 bits: https://huggingface.co/Xylolabs/Qwen2.5-14B-MLX-4bit
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-14B-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B
-- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md del repositorio del modelo: https://huggingface.co/Xylolabs/Qwen2.5-14B-MLX-8bit/blob/main/BENCHMARKS.md
+- Variante 4 bits: https://huggingface.co/Xylolabs/Qwen2.5-14B-MLX-4bit
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/qwen2.5-14b-mlx-8bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq

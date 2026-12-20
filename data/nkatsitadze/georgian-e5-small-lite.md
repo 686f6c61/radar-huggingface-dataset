@@ -1,59 +1,65 @@
 # nkatsitadze/georgian-e5-small-lite
 
 ## Resumen
-georgian-e5-small-lite es un modelo de embeddings de texto (sentence-transformers) especializado en recuperación semántica para georgiano, desarrollado por el usuario nkatsitadze. Se deriva de intfloat/multilingual-e5-small mediante destilación de embeddings a partir de modelos docentes mucho mayores (BAAI/bge-m3), y su versión "lite" recorta el vocabulario a los idiomas georgiano, inglés y ruso, reduciendo el tamaño del repositorio de 458 MB a 223 MB sin pérdida de rendimiento. Con 57.666.048 parámetros reales y una dimensión de salida de 384, está pensado para búsqueda semántica, RAG, emparejamiento de FAQ y detección de duplicados en georgiano.
 
-El modelo resuelve un problema concreto: los embeddings multilingües genéricos rinden mal en georgiano (el e5-small original obtiene 61,5 nDCG@10 en las tareas de recuperación georgianas de MTEB, frente a 77,9 de esta versión). Es relevante porque demuestra que un modelo de 58M de parámetros, ejecutable en CPU a unas 100 pasarelas de documentos por segundo, supera a modelos cinco veces mayores como multilingual-e5-large (73,4) en esa tarea.
+georgian-e5-small-lite es un modelo de embeddings de texto (feature-extraction y sentence-similarity) desarrollado por nkatsitadze, orientado a busqueda semantica y recuperacion de informacion en georgiano (ქართული). Deriva de intfloat/multilingual-e5-small (118M parametros) mediante destilacion de embeddings y un recorte de vocabulario que reduce el modelo a 57.666.048 parametros, manteniendo exactamente los mismos resultados de benchmark que la version completa georgian-e5-small.
 
-La ficha se basa únicamente en la model card y en los metadatos del repositorio de Hugging Face. No se dispone de información adicional sobre detalles de entrenamiento más allá de la descrita en la propia model card.
+El modelo transforma un texto en un vector de 384 dimensiones, de modo que textos con significado similar producen vectores proximos. Es la base de busqueda semantica, RAG para chatbots, emparejamiento de FAQ y deteccion de duplicados. En las tareas de recuperacion en georgiano de MTEB alcanza 77,9 nDCG@10, frente a 61,5 del modelo original y por delante de multilingual-e5-large (560M parametros, 5 veces mayor).
+
+Su relevancia practica reside en la eficiencia: al recortar el vocabulario a georgiano, ingles y ruso, el tamano del repositorio baja de 458 MB a 223 MB sin perdida de rendimiento. Indexa aproximadamente 102 documentos por segundo en CPU de portatil (6 hilos) y unas 6 ms por consulta, lo que permite mantener los documentos en servidor propio. Incluye pesos ONNX (fp32 y cuantizados en 8 bits) para ejecucion en navegador o Node.js con Transformers.js.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (encoder), derivado de intfloat/multilingual-e5-small; salida de embeddings de 384 dimensiones |
-| Parametros totales | 57.666.048 (tras recorte de vocabulario; el modelo base tiene 118M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (las entradas más largas se truncan) |
-| Tipos de cuantizacion | ONNX fp32 y ONNX int8 (q8); cuantización de 8 bits disponible en `onnx/model_quantized.onnx` |
-| Idiomas soportados | Georgiano (ka), inglés (en), ruso (ru) |
+| Arquitectura | BERT (transformer encoder), derivado de intfloat/multilingual-e5-small |
+| Parametros totales | 57.666.048 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (entradas mayores se truncan) |
+| Tipos de cuantizacion | ONNX fp32 y ONNX 8 bits (q8); safetensors en el repo |
+| Idiomas soportados | ka (georgiano), en (ingles), ru (ruso) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (fp32 y q8) |
-| Dimension de embedding | 384 |
-| Prefijos requeridos | "query: " para consultas, "passage: " para documentos |
-| Libreria | sentence-transformers, transformers.js |
+| Formato de pesos | safetensors, ONNX (model.onnx y model_quantized.onnx) |
+| Dimension del embedding | 384 |
+| Tamano del repositorio | 0,5 GB |
+| Modelo base | intfloat/multilingual-e5-small |
+| Libreria | sentence-transformers, Transformers.js |
 
 ## Arquitectura y entrenamiento
-Se trata de un encoder Transformer tipo BERT (la base multilingual-e5-small), con pooling medio y normalización de vectores para producir embeddings de 384 dimensiones. El entrenamiento se realizó en dos fases mediante destilación de conocimiento desde modelos docentes mayores. La primera fase, destilación de embeddings durante 6 épocas sobre 441.624 textos (Wikipedia georgiana, texto web georgiano de FineWeb-2, WebFAQ georgiano y algo de Wikipedia inglesa), enseña al estudiante a reproducir los embeddings de BAAI/bge-m3, comprimidos de 1024 a 384 dimensiones. La model card se interrumpe en ese punto, por lo que no se detalla la segunda fase ni el uso de RLHF/DPO.
 
-La innovación principal es el recorte de vocabulario a georgiano, inglés y ruso, que reduce a la mitad el tamaño del modelo (458 MB → 223 MB) manteniendo idénticas las puntuaciones de benchmark. El modelo espera los prefijos de e5 ("query: " y "passage: ") y trunca a 512 tokens, por lo que los documentos largos deben dividirse en pasajes.
+El modelo es un transformer encoder de tipo BERT con 57,6M de parametros y salida de embeddings de 384 dimensiones, obtenido a partir de intfloat/multilingual-e5-small. La version lite recorta el vocabulario del tokenizador a georgiano, ingles y ruso, lo que reduce el tamano de los ficheros a la mitad (458 MB a 223 MB) sin alterar las puntuaciones de benchmark.
+
+El entrenamiento se realizo mediante destilacion de embeddings en dos etapas. La primera etapa (6 epocas) se ejecuto sobre 441.624 textos procedentes de Wikipedia en georgiano, texto web georgiano de FineWeb-2, WebFAQ en georgiano y algo de Wikipedia en ingles, y el estudiante aprende a reproducir los embeddings de BAAI/bge-m3, comprimidos de 1024 a 384 dimensiones. El modelo espera los prefijos de e5 ("query: " en consultas y "passage: " en documentos), que sentence-transformers aplica con prompt_name="query" y prompt_name="document".
 
 ## Capacidades
-- Generación de embeddings de texto de 384 dimensiones para similitud semántica y recuperación.
-- Búsqueda semántica y recuperación de documentos (retrieval) en georgiano, con buen rendimiento también en direcciones cruzadas inglés→georgiano y georgiano→inglés.
-- Soporte para RAG (recuperación para chatbots basados en LLM).
+
+- Generacion de embeddings de texto para similitud semantica y recuperacion (pipeline sentence-similarity).
+- Busqueda semantica y recuperacion de pasajes para pipelines RAG.
 - Emparejamiento de preguntas frecuentes (FAQ matching).
-- Detección de duplicados y near-duplicates.
-- Ejecución en navegador y Node.js mediante Transformers.js con pesos ONNX.
-- Soporte multilingüe limitado a ka, en y ru.
-- No dispone de tool calling, agentes, visión, audio ni modo de razonamiento; es exclusivamente un modelo de embeddings.
+- Deteccion de duplicados y agrupamiento de textos por similitud.
+- Recuperacion multilingue entre georgiano, ingles y ruso (evaluado en Belebele en->ka, ka->en y ka->ka).
+- Ejecucion en navegador y Node.js mediante Transformers.js con pesos ONNX.
+- Soporte de text-embeddings-inference y endpoints compatibles segun los tags del Hub.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
-- Búsqueda semántica en corpus georgianos: indexar artículos de Wikipedia o documentación interna y recuperar por significado; el modelo procesa unas 102 pasarelas de documentos por segundo en CPU, lo que permite indexar decenas de miles de documentos en minutos sin GPU.
-- RAG para chatbots en georgiano: usar los embeddings para recuperar pasajes relevantes antes de pasarlos a un LLM generador, con la ventaja de que los documentos pueden permanecer en servidores propios.
-- Emparejamiento de FAQ en atención al cliente: comparar la consulta del usuario con una base de preguntas frecuentes mediante similitud de coseno; la puntuación de 56,6 nDCG@10 en GeorgianFAQ es la mejor de los modelos pequeños evaluados.
-- Detección de duplicados y near-duplicates en bases de datos georgianas: vectorizar registros y agrupar por similitud para deduplicar catálogos o registros administrativos.
-- Búsqueda cruzada inglés-georgiano: un usuario formula la consulta en inglés y recupera pasajes en georgiano (78,7 nDCG@10 en Belebele en→ka), útil en bases de conocimiento bilingües.
-- Búsqueda en el navegador sin backend: desplegar el modelo ONNX q8 (58 MB) con Transformers.js para búsqueda semántica local sobre corpus pequeños, como demuestra la demo del autor con 30.000 artículos de Wikipedia georgiana.
-- Clasificación y clustering de textos georgianos: usar los embeddings como características de entrada para modelos de clasificación o agrupamiento no supervisado.
+
+- Busqueda semantica en corpus georgianos: indexar articulos de Wikipedia o documentacion interna en georgiano y recuperar los pasajes mas relevantes para una consulta; el modelo procesa unos 102 documentos por segundo en CPU de portatil, por lo que la indexacion es viable sin GPU.
+- RAG para chatbots en georgiano: generar los embeddings de los fragmentos documentales con el prefijo "passage: " y los de las preguntas del usuario con "query: ", de modo que un LLM reciba el contexto correcto en cada turno.
+- Emparejamiento de FAQ en atencion al cliente: comparar la pregunta entrante con una base de preguntas frecuentes mediante similitud coseno; el benchmark GeorgianFAQ (56,6 nDCG@10) indica el rendimiento esperado en esta tarea.
+- Deteccion de duplicados y deduplicacion de datasets: agrupar documentos con vectores proximos para limpiar corpus de entrenamiento o catalogos de contenido.
+- Busqueda en navegador sin servidor: con Transformers.js y los pesos ONNX (fp32 o q8 de 58 MB), ejecutar busqueda semantica sobre 30.000 articulos de Wikipedia georgiana en el dispositivo del usuario, como en la demo del autor.
+- Recuperacion bilingue georgiano-ingles: responder consultas en ingles con pasajes en georgiano (78,7 nDCG@10 en Belebele en->ka) para sistemas de documentacion con contenido mixto.
+- Clasificacion y agrupamiento de textos por similitud: usar los embeddings como caracteristica de entrada en tareas de clustering o clasificacion de documentos en georgiano.
 
 ## Benchmarks y rendimiento
-Resultados de nDCG@10 (0-100, mayor es mejor) en los subconjuntos georgianos de las tareas de recuperación de MTEB, según la model card:
 
-| Modelo | Parametros | Media | Belebele en→ka | Belebele ka→en | Belebele ka→ka | GeorgianFAQ | WebFAQ ka |
+nDCG@10 (0-100, mayor es mejor) en los subconjuntos georgianos de las tareas de recuperacion de MTEB, evaluados por el autor con mteb 2.x y el mejor ajuste de prefijos para cada modelo:
+
+| Modelo | Parametros | Media | Belebele en->ka | Belebele ka->en | Belebele ka->ka | GeorgianFAQ | WebFAQ ka |
 |---|---|---|---|---|---|---|---|
 | Snowflake/snowflake-arctic-embed-l-v2.0 | 568M | 85,5 | 85,9 | 89,2 | 91,0 | 69,5 | 91,8 |
-| BAAI/bge-m3 (docente) | 568M | 85,1 | 87,6 | 89,0 | 91,1 | 67,2 | 90,7 |
+| BAAI/bge-m3 (teacher) | 568M | 85,1 | 87,6 | 89,0 | 91,1 | 67,2 | 90,7 |
 | georgian-e5-small | 118M | 77,9 | 78,7 | 82,5 | 87,9 | 56,7 | 84,0 |
 | georgian-e5-small-lite (este modelo) | 58M | 77,9 | 78,7 | 82,5 | 87,9 | 56,6 | 84,0 |
 | l4sha/georgian-text-embeddings | 118M | 74,4 | 72,0 | 79,4 | 82,6 | 56,6 | 81,5 |
@@ -65,41 +71,51 @@ Resultados de nDCG@10 (0-100, mayor es mejor) en los subconjuntos georgianos de 
 | intfloat/multilingual-e5-base | 278M | 64,1 | 61,3 | 78,9 | 75,6 | 38,7 | 66,2 |
 | intfloat/multilingual-e5-small (punto de partida) | 118M | 61,5 | 57,2 | 72,8 | 67,0 | 41,4 | 69,1 |
 
-Notas de la model card: l4sha/georgian-text-embeddings se entrenó con una traducción georgiana de MS MARCO, cuya licencia no permite uso comercial; multilingual-e5-small se evaluó en su mejor configuración para georgiano (sin prefijos), y con los prefijos oficiales obtiene 57,3. La versión ONNX q8 obtiene 76,8 nDCG@10 con consultas y documentos en 8 bits, y 77,4 con consultas en 8 bits frente a documentos en precisión completa. En velocidad sobre CPU de portátil (6 hilos, documentos de Georgian FAQ), este modelo y multilingual-e5-small indexan unas 102 documentos/s, frente a unos 11 documentos/s de bge-m3, Snowflake-L y e5-large (9 veces más lentos).
+Notas del autor: l4sha/georgian-text-embeddings se entreno sobre una traduccion al georgiano de MS MARCO, cuya licencia no permite uso comercial. intfloat/multilingual-e5-small obtiene su mejor resultado en georgiano sin prefijos; con los prefijos oficiales puntua 57,3.
+
+En velocidad (CPU de portatil, 6 hilos, documentos de Georgian FAQ), este modelo y multilingual-e5-small indexan aproximadamente 102 documentos por segundo, frente a unos 11 documentos por segundo de bge-m3, Snowflake-L y e5-large (9 veces mas lentos).
+
+Rendimiento de la version cuantizada ONNX q8: 76,8 nDCG@10 con consultas y documentos en 8 bits, y 77,4 con consultas en 8 bits frente a vectores de documentos en precision completa.
 
 ## Requisitos de hardware
-- VRAM estimada: no requiere GPU; el modelo completo en fp32 ocupa aproximadamente 223 MB y la versión ONNX q8 unos 58 MB.
-- GPU recomendadas: no son necesarias; cualquier GPU consumer (por ejemplo, RTX 4090) aceleraría el indexado, pero el modelo está diseñado para CPU.
-- Cabe en cualquier GPU consumer y en CPU de portátil; la model card reporta unos 6 ms por consulta en CPU de portátil.
-- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (el repositorio es compatible con endpoints), Transformers.js con ONNX (navegador o Node.js), y cualquier runtime que cargue safetensors u ONNX.
-- Latencia y throughput: unas 102 documentos/s en indexado y unos 6 ms por consulta en CPU de portátil con 6 hilos.
+
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (57,6M parametros); unos 58 MB con ONNX q8. No requiere GPU.
+- GPU recomendadas: no es necesario GPU; en caso de usarse, cualquier GPU consumer (por ejemplo RTX 4090) o de datacenter (A100, H100) resulta sobrada para este tamano.
+- Cabe en cualquier GPU consumer y en CPU; el autor reporta unos 6 ms por consulta y unos 102 documentos por segundo en CPU de portatil con 6 hilos.
+- Opciones de despliegue: sentence-transformers, Transformers.js (ONNX fp32 o q8), text-embeddings-inference y endpoints compatibles segun los tags del Hub; tambien ONNX Runtime en Node.js o navegador.
+- Latencia y throughput: aproximadamente 102 documentos por segundo en indexacion y 6 ms por consulta en CPU de portatil (6 hilos, documentos de Georgian FAQ).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | nDCG@10 medio (georgiano) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Media MTEB georgiano (nDCG@10) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| georgian-e5-small-lite | 58M | 512 tokens | 77,9 | MIT | Hugging Face, ONNX, transformers.js |
-| georgian-e5-small | 118M | 512 tokens | 77,9 | MIT | Hugging Face |
-| intfloat/multilingual-e5-small | 118M | 512 tokens | 61,5 | MIT | Hugging Face |
-| BAAI/bge-m3 | 568M | no disponible en la informacion | 85,1 | MIT | Hugging Face |
-| intfloat/multilingual-e5-large | 560M | 512 tokens | 73,4 | MIT | Hugging Face |
+| georgian-e5-small-lite | 58M | 512 tokens | 77,9 | MIT | Hugging Face, ONNX, Transformers.js |
+| georgian-e5-small | 118M | 512 tokens | 77,9 | no disponible en la informacion | Hugging Face |
+| intfloat/multilingual-e5-small | 118M | 512 tokens | 61,5 | MIT (modelo base) | Hugging Face |
+| intfloat/multilingual-e5-large | 560M | 512 tokens | 73,4 | MIT (modelo base) | Hugging Face |
+| BAAI/bge-m3 | 568M | no disponible | 85,1 | no disponible en la informacion | Hugging Face |
+| l4sha/georgian-text-embeddings | 118M | no disponible | 74,4 | no permite uso comercial (dataset MS MARCO) | Hugging Face |
 
-Frente a bge-m3, el modelo lite pierde unos 7 puntos de nDCG@10 pero es 9 veces más rápido en CPU y 10 veces más pequeño. Frente a multilingual-e5-small, gana más de 16 puntos manteniendo el mismo tamaño y licencia.
+La comparativa muestra que georgian-e5-small-lite iguala a georgian-e5-small con la mitad de parametros, supera a multilingual-e5-large con una decima parte del tamano y se queda 7,2 puntos por debajo de bge-m3, su modelo profesor, que es 10 veces mayor y 9 veces mas lento en indexacion.
 
 ## Limitaciones y advertencias
-- Solo cubre georgiano, inglés y ruso; otros idiomas no están soportados tras el recorte de vocabulario.
-- La ventana de contexto es de 512 tokens; los documentos más largos se truncan y deben dividirse en pasajes.
-- Requiere anteponer los prefijos "query: " y "passage: " de forma manual en frameworks distintos de sentence-transformers; omitirlos degrada el rendimiento.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero la recuperación puede devolver pasajes irrelevantes si el corpus está fuera de dominio.
-- Sesgos: no se documentan sesgos específicos en la model card; al entrenarse con Wikipedia y texto web, puede heredar los sesgos de esas fuentes.
-- La licencia MIT permite uso comercial, pero conviene verificar las licencias de los datos de entrenamiento (Wikipedia, FineWeb-2, WebFAQ) para usos sensibles.
-- La model card está incompleta en la descripción de la segunda fase de entrenamiento, por lo que no se puede verificar el proceso completo.
-- Para tareas de alta precisión en georgiano, modelos docentes como bge-m3 o Snowflake-L siguen siendo superiores a costa de mucha más latencia.
+
+- No es un modelo generativo: solo produce embeddings; no responde preguntas ni genera texto.
+- Longitud de contexto de 512 tokens: los documentos largos deben dividirse en pasajes antes de la indexacion.
+- Requiere los prefijos "query: " y "passage: " para funcionar segun lo entrenado; omitirlos degrada la recuperacion.
+- Cobertura linguistica limitada a georgiano, ingles y ruso tras el recorte de vocabulario; otros idiomas no estan soportados.
+- La cuantizacion q8 pierde aproximadamente un punto de nDCG@10 (76,8 frente a 77,9) si consultas y documentos se codifican en 8 bits.
+- Riesgo de alucinacion no aplica directamente por ser un modelo de embeddings, pero la recuperacion puede devolver pasajes poco relevantes en dominios alejados de los datos de entrenamiento (Wikipedia, web, FAQ).
+- Los datos de benchmark proceden de evaluaciones del propio autor con mteb 2.x; no se han verificado de forma independiente en la informacion disponible.
+- La licencia MIT del modelo no cubre necesariamente los derechos sobre los datos de entrenamiento subyacentes; conviene revisar las condiciones de los datasets citados para uso comercial.
+- El modelo tiene 300 descargas y 0 likes en el momento de la consulta, por lo que la validacion de la comunidad es limitada.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/nkatsitadze/georgian-e5-small-lite
-- Version completa (no lite): https://huggingface.co/nkatsitadze/georgian-e5-small
+- Version completa: https://huggingface.co/nkatsitadze/georgian-e5-small
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Modelo docente: https://huggingface.co/BAAI/bge-m3
-- Demo de busqueda semantica en navegador: https://huggingface.co/spaces/nkatsitadze/georgian-e5-small-demo
+- Modelo profesor: https://huggingface.co/BAAI/bge-m3
+- Demo de busqueda semantica en georgiano: https://huggingface.co/spaces/nkatsitadze/georgian-e5-small-demo
 - Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js
+- Datasets citados: wikimedia/wikipedia, HuggingFaceFW/fineweb-2, PaDaS-Lab/webfaq, tbilisi-ai-lab/wiki-ka-QA (en Hugging Face)

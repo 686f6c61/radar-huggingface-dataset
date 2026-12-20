@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "LouisonH/kindy-v4",
+  "slug": "louisonh-kindy-v4",
+  "author": "LouisonH",
+  "url": "https://huggingface.co/LouisonH/kindy-v4",
+  "created_at": "2026-12-20T13:43:31.000Z",
+  "updated_at": "2026-12-20T14:02:22.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "kindy",
+    "content-moderation",
+    "chinese",
+    "multi-label-classification",
+    "safety",
+    "text-classification",
+    "zh",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 111458412,
+  "storage_human": "111 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

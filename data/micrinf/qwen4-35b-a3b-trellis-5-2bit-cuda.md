@@ -2,122 +2,109 @@
 
 ## Resumen
 
-Micrinf/Qwen4-35B-A3B-Trellis-5.2bit-Cuda es una cuantizacion de 5,2 bits del modelo base Qwen/Qwen4-35B-A3B, una arquitectura MoE (mixture of experts) de 35.000 millones de parametros totales con unos 3.000 millones activos por token, segun la nomenclatura del propio identificador. La publica el usuario Micrinf, autor tambien del runtime homonimo Micrinf, un motor ligero para ejecutar LLM en local sobre Linux con CUDA.
+Qwen4-35B-A3B-Trellis-5.2bit-Cuda es una cuantizacion de 5,2 bits del modelo MoE Qwen4-35B-A3B de Qwen, publicada por el usuario Micrinf y disenada para ejecutarse con el runtime Micrinf (v0.3.3 o superior) sobre GPU NVIDIA. El modelo base es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura A3B del identificador. Esta edicion emplea un esquema de cuantizacion propietario basado en trellis (codigos mul1 con escalado alfa por tasa, trellis tail-biting y pasos de 7 y 8 bits) que reduce los pesos del modelo a 25,8 GB de pesos base y 49,7 GB de descarga total.
 
-El formato empleado es Trellis, un esquema de cuantizacion propio basado en trellis con codigo `mul1`, escalado alfa por tasa de bits y pasos de 7 y 8 bits. El repositorio ocupa 98,7 GB y el propio autor indica 49,7 GB en disco para el conjunto de pesos descargado. La ficha destaca por su orientacion a despliegue en NVIDIA Jetson AGX Thor en modo Resident (modelo completo en memoria) y en GPU RTX 30xx o superiores en modo Offload (almacen de expertos en RAM del sistema y expertos mas usados en VRAM).
-
-Es relevante ahora porque el modelo base es una generacion reciente de Qwen con arquitectura MoE y porque esta cuantizacion compite directamente con las alternativas GGUF de Unsloth e ISTA-DASLab en la misma categoria de tamano, con metricas de calidad de cuantizacion publicadas (KLD-11) frente a BF16 servido con vLLM. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales conocidas.
+La relevancia de esta ficha radica en que combina una cuantizacion agresiva con decodificacion especulativa (MTP, multi-token prediction) y una tabla n-gram de 21,1 GB, lo que permite ejecutar un MoE de 35B en GPUs de consumo con 32 GB de VRAM en modo Resident, o en GPUs mas pequenas con 48 GB de RAM de sistema en modo Offload. El modelo esta orientado a un publico muy especifico: desarrolladores que despliegan LLM locales en Linux con CUDA, incluyendo placas Jetson AGX Thor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), derivada de Qwen/Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (35B), segun el identificador del modelo base |
-| Parametros activos | 3.000 millones (3B), segun el identificador del modelo base |
+| Arquitectura | Transformer de mezcla de expertos (MoE), con MTP (multi-token prediction) y tabla n-gram auxiliar |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Trellis 5,2 bits: expertos en trellis con codebook `mul1`, escalado alfa por tasa y pasos de 7 y 8 bits; densas, lm_head y MTP en trellis 8 bits; tabla n-gram en trellis 8 bits; proyecciones hyper-connection convertidas a INT8 (grupo 128) en carga |
-| Idiomas soportados | coreano (ko) e ingles (en) |
+| Tipos de cuantizacion | Trellis 5,2 bits (codigos mul1, 7 y 8 bits por paso, escalado alfa por tasa); pesos densos en trellis mul1 8 bits; proyecciones hyper-connection convertidas a INT8 (grupo 128) en carga; tabla n-gram en trellis 8 bits |
+| Idiomas soportados | Coreano (ko) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con estructura Trellis propietaria (dense-remote.safetensors, expertos, MTP y tabla n-gram); no es GGUF ni safetensors estandar |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Runtime requerido | Micrinf v0.3.3 o superior (Linux CUDA) |
-| Tamano del repositorio | 98,7 GB |
-| Tamano en disco indicado por el autor | 49,7 GB |
-| Desglose de pesos | Expertos: 22,17 GB; densas + lm_head + MTP: 3,63 GB; tabla n-gram: 21,1 GB (+2,2 GB de tier residente); MTP: 0,46 GB; pesos base: 25,8 GB |
+| Formato de pesos | safetensors (formato propietario trellis de Micrinf; no compatible con GGUF ni con vLLM estandar) |
+
+Datos adicionales de la model card: tamano en disco de 49,7 GB; pesos base 25,8 GB; expertos 22,17 GB; densos + lm_head + MTP 3,63 GB; MTP 0,46 GB; tabla n-gram 21,1 GB con 2,2 GB de tier residente; dos cabezas lm_head (`korean` y `global`) en un mismo archivo; tamano del repositorio en Hugging Face 98,7 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 35.000 millones de parametros totales y 3.000 millones activos por token. La cuantizacion de Micrinf no modifica la topologia, sino que sustituye los pesos por representaciones Trellis. Los expertos se almacenan en un formato con codebook `mul1`, escalado alfa por tasa de bits, trellis tail-biting y pasos de 7 y 8 bits, con un total de 22,17 GB. Los pesos no expertos (densas, lm_head y MTP) se guardan en trellis de 8 bits (3,63 GB) y se ejecutan directamente desde sus codigos mediante kernels dense directos, sin copia FP16 intermedia; las proyecciones hyper-connection se convierten a INT8 con grupo 128 en el momento de la carga.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parametros totales y 3B activos, lo que lo situa en la categoria de MoE de alta eficiencia computacional. La cuantizacion de Micrinf no modifica la arquitectura sino que reemplaza el almacenamiento de pesos por codigos trellis: los expertos usan un codebook mul1 con escalado alfa por tasa de bits y trellis tail-biting en pasos de 7 y 8 bits; los pesos densos, lm_head y MTP se almacenan en trellis mul1 a 8 bits y se ejecutan directamente desde sus codigos mediante kernels dense directos, sin copia FP16 intermedia. Las proyecciones hyper-connection se convierten a INT8 (grupo 128) en el momento de la carga.
 
-La estructura de bits, escalas, signos, hashing y orden de filas coincide con las ediciones Mac C de Micrinf; solo cambia el codebook. El repositorio incorpora dos cabezas lm_head en un mismo fichero (`korean` y `global`) y una tabla n-gram de 21,1 GB en trellis de 8 bits con registros de 132 bytes y un tier residente adicional de 2,2 GB, orientada a decodificacion especulativa. El autor no publica datos sobre tokens de entrenamiento, composicion del dataset, RLHF, DPO ni otras fases de alineamiento del modelo base en la informacion disponible.
+La edicion incorpora una tabla n-gram de 21,1 GB en formato trellis de 8 bits con registros de 132 bytes, que actua como mecanismo auxiliar de decodificacion especulativa junto con el modulo MTP de 0,46 GB. El lm_head incluye dos cabezales diferenciados (`korean` y `global`) en un unico archivo, lo que sugiere un ajuste especifico para el idioma coreano. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto en coreano e ingles, segun los idiomas declarados en la model card.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B, aunque la model card no detalla capacidades especificas del base.
-- Decodificacion especulativa mediante MTP (multi-token prediction) y tabla n-gram incluida en el repositorio, con un modulo MTP de 0,46 GB.
-- Ejecucion en modo Resident (modelo completo en memoria) y en modo Offload (expertos en RAM del sistema y expertos mas usados en VRAM).
-- API local compatible con OpenAI y Anthropic a traves del runtime Micrinf, lo que permite conectar herramientas de programacion.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Generacion de texto en coreano e ingles.
+- Razonamiento y generacion de codigo (el modelo base Qwen4 es un modelo generalista; la model card no detalla capacidades especificas).
+- Decodificacion especulativa acelerada mediante MTP y tabla n-gram, lo que reduce la latencia de generacion.
+- Dos cabezales lm_head (`korean` y `global`) que permiten ajustar el sesgo de salida hacia el coreano o hacia un vocabulario global.
+- Compatibilidad con API local compatible con OpenAI y Anthropic a traves del runtime Micrinf, lo que habilita integracion con herramientas de programacion (coding tools).
+- Soporte de despliegue en Jetson AGX Thor (modo Resident) y en GPUs RTX 30xx o superiores (modo Resident u Offload).
+- Capacidades de tool calling, agentes o vision: no disponibles en la informacion proporcionada (la model card no las menciona).
 
 ## Casos de uso
 
-- Asistente de programacion en local: el runtime Micrinf expone una API compatible con OpenAI y Anthropic, de modo que editores y agentes de codigo pueden conectarse sin salir del equipo. La arquitectura MoE con 3B activos reduce el coste por token frente a un modelo denso de 35B.
-- Despliegue en NVIDIA Jetson AGX Thor: el modo Resident mantiene el modelo completo en memoria y permite inferencia en dispositivos embebidos con GPU, util para prototipos de robotica o estaciones de trabajo sin conexion.
-- Inferencia en estaciones con RTX 30xx o superior y 48 GB de RAM: el modo Offload carga en VRAM solo los expertos mas usados y deja el resto en RAM del sistema, lo que permite ejecutar un MoE de 35B en GPU de 16-24 GB.
-- Evaluacion de cuantizaciones: el repositorio publica KLD-11 y top-1 agreement frente a BF16 en vLLM, por lo que sirve como referencia para comparar esquemas de cuantizacion en el mismo modelo base.
-- Generacion de texto en coreano e ingles: los dos cabezales lm_head (`korean` y `global`) permiten ajustar la salida a cada idioma en aplicaciones de traduccion o redaccion bilingue.
-- Servicio de inferencia con decodificacion especulativa: el modulo MTP y la tabla n-gram incluidos en el repositorio estan pensados para acelerar la generacion de tokens en el runtime Micrinf, util en entornos interactivos con latencia sensible.
-- Experimentacion con formatos de pesos no estandar: util para investigadores que quieran medir el impacto de la cuantizacion Trellis frente a GGUF en un MoE de 35B con 3B activos.
+- Despliegue local de un MoE de 35B en Jetson AGX Thor: el modo Resident mantiene el modelo completo en memoria (25,8 GB de pesos base) y permite inferencia offline en dispositivos embebidos con GPU integrada, ideal para prototipado en robotica o edge computing.
+- Asistente de programacion local en estaciones de trabajo Linux: el runtime Micrinf expone una API compatible con OpenAI y Anthropic, de modo que herramientas como editores o agentes de codigo pueden conectarse sin cambios en el cliente, aprovechando la decodificacion especulativa para reducir latencia.
+- Inferencia en GPU de consumo con 32 GB de VRAM (RTX 3090, 4090, 5090): el modo Resident cabe en 32 GB de VRAM, lo que permite ejecutar el modelo sin offload y con throughput estable para tareas de chat y generacion de codigo.
+- Inferencia en GPU con menos VRAM y 48 GB de RAM de sistema: el modo Offload mantiene el almacen de expertos en RAM y carga en VRAM solo los expertos mas usados, habilitando el modelo en GPUs de 16-24 GB a costa de mayor latencia.
+- Procesamiento de texto en coreano e ingles: los dos cabezales lm_head permiten servir aplicaciones bilingues con sesgo ajustable, util en productos dirigidos al mercado coreano o a documentacion tecnica bilingue.
+- Evaluacion de calidad de cuantizacion: investigadores pueden reproducir la metrica KLD-11 del autor (382 documentos en 11 dominios, comparacion contra vLLM BF16) para validar el impacto de la cuantizacion trellis frente a GGUF IQ1/IQ2 de Unsloth o GSQ-RCO de ISTA.
+- Servicio de generacion de texto en pipelines de CI/CD: la API local compatible con OpenAI permite integrar el modelo en pruebas automatizadas de generacion de codigo o documentacion sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica metricas de calidad de cuantizacion (KLD-11 y top-1 agreement frente a BF16 en vLLM, sobre 382 documentos de 11 dominios y vocabulario completo):
+La model card publica la metrica KLD-11 (divergencia KL con teacher forcing frente a vLLM BF16, 382 documentos en 11 dominios, top-63 tokens mas un bucket residual, ponderada por numero de posiciones). Los valores disponibles para esta edicion y modelos comparables son:
 
 | Modelo | Pesos base | KLD-11 `global` (menor es mejor) | Top-1 agreement (mayor es mejor) |
 |---|---:|---:|---:|
 | Unsloth UD-IQ1_S | 9,8 GB | 0,4079 | 77,8 % |
+| Micrinf 1.9bit-Cuda | 9,8 GB | 0,3540 | 80,0 % |
+| Micrinf 1.9bit-Mac | 9,8 GB | 0,3421 | 79,8 % |
 | Unsloth UD-IQ1_M | 10,8 GB | 0,3543 | 79,8 % |
 | Unsloth UD-IQ2_XXS | 11,9 GB | 0,2834 | 81,8 % |
 | Micrinf 2.5bit-Cuda | 12,6 GB | 0,1943 | 85,1 % |
 | Micrinf 2.5bit-Mac | 12,6 GB | 0,1991 | 85,1 % |
-| ISTA GSQ-RCO IQ2_S | 12,90 GB | 0,2837 | 81,5 % |
-| Unsloth UD-IQ2_XS | 13,0 GB | 0,2410 | 83,4 % |
-| ISTA GSQ-RCO IQ3_XXS | 15,05 GB | 0,1883 | 85,6 % |
-| Unsloth UD-Q2_K_XL | 16,2 GB | 0,1474 | 87,0 % |
-| Micrinf 3.8bit-Cuda | 20,2 GB | 0,0875 | 91,0 % |
-| Micrinf 3.8bit-Mac | 20,2 GB | 0,0915 | 90,8 % |
-| Unsloth UD-IQ4_XS | no disponible | no disponible | no disponible |
 
-La tabla de la model card se corta en la ultima fila; los datos de esta edicion 5.2bit-Cuda no aparecen en el extracto disponible. El autor la describe como la edicion CUDA con el KLD mas bajo de sus tres lanzamientos CUDA.
+El autor indica que 5.2bit-Cuda es la edicion CUDA con el KLD mas bajo de las tres publicadas por Micrinf, pero el valor numerico concreto de 5.2bit-Cuda no aparece en el fragmento de model card proporcionado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el autor indica 32 GB o mas de VRAM para el modo Resident (modelo completo en memoria). Para el modo Offload recomienda al menos 48 GB de RAM del sistema, con los expertos mas usados en VRAM.
-- GPU recomendadas: NVIDIA Jetson AGX Thor (modo Resident) y RTX 30xx o superiores (modo Offload). No se detallan modelos concretos como A100, H100 o RTX 4090 en la informacion disponible.
-- GPU de consumo: el modo Offload esta disenado para GPU con menos de 32 GB de VRAM, siempre que el sistema tenga 48 GB de RAM. No se confirma compatibilidad con GPU de menos de 30xx.
-- Despliegue: exclusivamente mediante el runtime Micrinf v0.3.3 o superior en Linux con CUDA. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI; el formato Trellis no es GGUF ni safetensors estandar.
-- API: Micrinf expone una API local compatible con OpenAI y Anthropic (`micrinf serve --model ...`).
-- Latencia y throughput: no disponibles en la informacion proporcionada. La decodificacion especulativa via MTP y tabla n-gram esta incluida en el repositorio, pero no se publican cifras.
-- Almacenamiento: 49,7 GB en disco segun el autor; el repositorio en Hugging Face ocupa 98,7 GB.
+- VRAM estimada en modo Resident: 32 GB o mas de VRAM (pesos base 25,8 GB mas tabla n-gram residente de 2,2 GB y overhead de runtime).
+- VRAM estimada en modo Offload: GPU con menos de 32 GB de VRAM acompanada de al menos 48 GB de RAM de sistema; los expertos residen en RAM y solo los mas usados se cargan en VRAM.
+- GPU recomendadas: NVIDIA Jetson AGX Thor (modo Resident), RTX 30xx o superiores con 32 GB de VRAM (RTX 3090, RTX 4090, RTX 5090 en modo Resident), GPUs de 16-24 GB con 48 GB de RAM (modo Offload).
+- Almacenamiento: 49,7 GB en disco para los pesos descargados; el repositorio completo en Hugging Face ocupa 98,7 GB.
+- Opciones de despliegue: exclusivamente el runtime Micrinf v0.3.3 o superior (motor CUDA para Linux); no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato trellis es propietario y requiere kernels dense directos y el codebook mul1.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la decodificacion especulativa via MTP y tabla n-gram esta disenada para reducir la latencia, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Calidad KLD-11 | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Micrinf 5.2bit-Cuda (esta ficha) | 35B totales / 3B activos | no disponible | Apache 2.0 | Trellis / Micrinf CUDA | no disponible en el extracto | Hugging Face, 92 descargas |
-| Micrinf 3.8bit-Cuda | 35B / 3B | no disponible | Apache 2.0 | Trellis / Micrinf CUDA | 0,0875 (top-1 91,0 %) | Hugging Face |
-| Micrinf 2.5bit-Cuda | 35B / 3B | no disponible | Apache 2.0 | Trellis / Micrinf CUDA | 0,1943 (top-1 85,1 %) | Hugging Face |
-| Unsloth UD-Q2_K_XL | 35B / 3B | no disponible | Apache 2.0 (modelo base) | GGUF / llama.cpp y derivados | 0,1474 (top-1 87,0 %) | Hugging Face |
-| Unsloth UD-IQ4_XS | 35B / 3B | no disponible | Apache 2.0 (modelo base) | GGUF / llama.cpp y derivados | no disponible | Hugging Face |
-| ISTA GSQ-RCO IQ3_XXS | 35B / 3B | no disponible | Apache 2.0 (modelo base) | GGUF / llama.cpp y derivados | 0,1883 (top-1 85,6 %) | Hugging Face |
+| Modelo | Parametros | Contexto | KLD-11 `global` | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Micrinf Qwen4-35B-A3B-Trellis-5.2bit-Cuda (este) | 35B totales / 3B activos | no disponible | no disponible en el fragmento | Apache 2.0 | Solo runtime Micrinf v0.3.3+ (Linux CUDA) |
+| Micrinf Qwen4-35B-A3B-Trellis-2.5bit-Cuda | 35B / 3B | no disponible | 0,1943 | Apache 2.0 | Solo runtime Micrinf (Linux CUDA) |
+| Unsloth Qwen4-35B-A3B-GGUF (UD-IQ2_XXS) | 35B / 3B | no disponible | 0,2834 | Apache 2.0 | GGUF, compatible con llama.cpp y Ollama |
+| ISTA-DASLab Qwen4-35B-A3B-GSQ-RCO-GGUF (IQ2_S) | 35B / 3B | no disponible | no disponible en el fragmento | Apache 2.0 | GGUF, compatible con llama.cpp |
 
-La comparativa se limita a cuantizaciones del mismo modelo base Qwen4-35B-A3B. La ventaja de Micrinf es el control del runtime y la decodificacion especulativa integrada; la de Unsloth e ISTA es la compatibilidad con el ecosistema GGUF (llama.cpp, Ollama y similares).
+La comparativa muestra que las ediciones Micrinf de 2.5 bits obtienen mejor KLD que las GGUF IQ1/IQ2 de Unsloth con pesos base similares (12,6 GB frente a 11,9 GB), a cambio de requerir un runtime propietario. La edicion 5.2bit-Cuda prioriza fidelidad frente a tamano (25,8 GB de pesos base frente a 12,6 GB de la 2.5bit), por lo que su publico objetivo es distinto: equipos con 32 GB de VRAM o Jetson Thor que buscan maxima calidad dentro de un presupuesto de memoria fijo.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime Micrinf v0.3.3 o superior: las versiones anteriores no pueden abrir este formato (`mul1`, `max_rate_code -1`, kernels dense directos).
-- El formato no es estandar (no es GGUF ni safetensors convencional), por lo que no es portable a vLLM, llama.cpp, Ollama ni TGI.
-- Solo se declaran coreano e ingles; el rendimiento en castellano no esta documentado.
-- La model card no publica datos de sesgos, alucinacion, contexto maximo ni evaluaciones de tareas.
-- El repositorio ocupa 98,7 GB y el autor indica 49,7 GB en disco para los pesos; el requisito de almacenamiento es alto.
-- El modo Offload exige al menos 48 GB de RAM del sistema; en equipos con menos RAM el modelo no puede ejecutarse.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero el runtime Micrinf tiene su propia licencia en GitHub que debe revisarse antes de produccion.
-- La edicion se actualizo in place: la revision anterior (INT8 dense, FP8 n-gram) queda bajo el tag `legacy-pre-mul1c` para Micrinf v0.2.6 a v0.3.2.
-- La model card esta en ingles y coreano; no hay documentacion en castellano.
+- Dependencia total del runtime Micrinf v0.3.3 o superior: el formato trellis con codebook mul1, `max_rate_code -1` y kernels dense directos no se puede abrir con vLLM, llama.cpp, Ollama, TGI ni con versiones anteriores de Micrinf (v0.3.2 o inferior).
+- La revision anterior del repositorio (INT8 denso, FP8 n-gram) solo esta disponible bajo el tag git `legacy-pre-mul1c` para Micrinf v0.2.6 a v0.3.2; quien descargue la rama principal obtiene la version nueva.
+- Idiomas limitados a coreano e ingles; no hay soporte declarado para castellano ni otros idiomas, lo que restringe su uso en aplicaciones en espanol.
+- La cuantizacion a 5,2 bits introduce degradacion respecto al BF16 original; el autor reporta KLD-11 como metrica de fidelidad, pero no se publican evaluaciones de tareas (MMLU, HumanEval, GSM8K) que cuantifiquen el impacto real en calidad.
+- El modelo base Qwen4-35B-A3B puede presentar sesgos y alucinaciones propios de los LLM; la cuantizacion agresiva puede amplificar estos efectos, especialmente en contextos largos o dominios especializados.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar cargas de trabajo que dependan de ventanas largas.
+- El modo Offload requiere al menos 48 GB de RAM de sistema y depende del patron de acceso a expertos; cargas con alta dispersion de expertos pueden degradar la latencia de forma significativa.
+- El repositorio ocupa 98,7 GB en Hugging Face aunque la descarga son 49,7 GB, lo que puede afectar a entornos con cuotas de almacenamiento ajustadas.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime Micrinf exige revisar la licencia de dicho runtime para despliegues en produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-5.2bit-Cuda
+- Modelo en Hugging Face: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-5.2bit-Cuda
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime Micrinf: https://github.com/Micrinf/micrinf
+- Runtime Micrinf (repositorio): https://github.com/Micrinf/micrinf
 - Documentacion CUDA de Micrinf: https://github.com/Micrinf/micrinf/blob/main/docs/cuda.md
-- Edicion 3.8bit-Cuda: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Cuda
-- Edicion 2.5bit-Cuda: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-2.5bit-Cuda
-- Edicion 2.5bit-Mac: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-2.5bit-Mac
-- Edicion 3.8bit-Mac: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Mac
-- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Cuantizaciones GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Edicion Micrinf 1.9bit-Cuda: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-1.9bit-Cuda
+- Edicion Micrinf 1.9bit-Mac: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-1.9bit-Mac
+- Edicion Micrinf 2.5bit-Cuda: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-2.5bit-Cuda
+- Edicion Micrinf 2.5bit-Mac: https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-2.5bit-Mac
+- Edicion Micrinf 3.8bit-Mac (logo referenciado): https://huggingface.co/Micrinf/Qwen4-35B-A3B-Trellis-3.8bit-Mac
+- GGUF de Unsloth (comparativa): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- GGUF GSQ-RCO de ISTA-DASLab (comparativa): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF

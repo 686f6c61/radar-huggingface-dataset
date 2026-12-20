@@ -2,115 +2,100 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo nuevo, sino un paquete de despliegue denominado "Loom card" para el modelo Qwen2.5-Coder-7B-Instruct de Alibaba Qwen, en su cuantización GGUF Q8_0. Lo publica el usuario 1bit-MONSTER y está pensado para ejecutarse sobre GPUs AMD HRX mediante la ruta Loom (hrx-loom / loom-serve), con foco específico en el SoC AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151). Los pesos no se alojan en el repositorio: el paquete incluye programas `.loom` y un `model.json` que apuntan al GGUF original de Qwen en Hugging Face a una revisión fijada, y `loom-fetch` se encarga de descargarlos y verificar su sha256.
+Esta ficha corresponde a un paquete de despliegue denominado Loom para el modelo Qwen2.5-Coder-7B-Instruct en su cuantización Q5_K_M, publicado por el usuario 1bit-MONSTER. No se trata de un modelo nuevo entrenado desde cero, sino de una tarjeta (`.loom` programs más `model.json`) que empaqueta los pesos GGUF originales de Qwen/Qwen2.5-Coder-7B-Instruct-GGUF para ejecutarse en la ruta Loom sobre GPUs AMD HRX, en concreto en el SoC Ryzen AI Max+ 395 (nombre en clave Strix Halo, arquitectura gfx1151). Los pesos no residen en este repositorio: `loom-fetch` los descarga del repositorio upstream en una revisión fijada y verifica su hash SHA-256.
 
-El interés de la ficha radica en que documenta una selección de cuantización basada en mediciones: entre Q8_0 y Q4_K_M, el autor elige Q8_0 porque supera su umbral del 95 % de coincidencia en el token top-1 frente a la referencia FP16 (98,85 % frente a 94,53 %), con una divergencia KL media de 0,0004 frente a 0,0133. También publica cifras de rendimiento medidas en Strix Halo: 27,84 tok/s de decodificación en modo greedy y 1813,5 tok/s de prefill para ~1k tokens.
+El interés de esta publicación es metodológico: el autor documenta un criterio de selección de cuantización basado en la tasa de coincidencia del token top-1 frente a la referencia FP16 medida con `llama-perplexity --kl-divergence`. Según esos datos, Q5_K_M alcanza un 96,912 ± 0,271 % de coincidencia top-1 (por encima del umbral del 95 %), mientras que Q4_K_M se queda en un 94,53 ± 0,36 % y Q8_0 sube a un 98,85 ± 0,17 %. Se ofrecen además mediciones de rendimiento en el dispositivo objetivo (prefill y decodificación en tokens por segundo).
 
-El modelo base, Qwen2.5-Coder-7B-Instruct, es un transformer denso de 7 mil millones de parámetros especializado en código, con licencia Apache 2.0, que resuelve tareas de generación de código, razonamiento y uso de herramientas en un tamaño manejable para hardware de consumo y equipos con memoria unificada.
+El modelo subyacente, Qwen2.5-Coder-7B-Instruct, es un transformer denso de 7.000 millones de parámetros orientado a generación de código e instrucciones, con licencia Apache 2.0. La tarjeta está pensada para desarrolladores que despliegan modelos locales en hardware AMD Strix Halo mediante la pila HRX/Loom.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen2.5-Coder-7B-Instruct) |
-| Parametros totales | 7B (según denominación del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | GGUF Q8_0 (paquete de esta card, 8,10 GB) y Q4_K_M (paquete anterior, 4,68 GB); referencia FP16 (15,24 GB) |
-| Idiomas soportados | no disponibles en la información proporcionada |
+| Arquitectura | Transformer denso (modelo base Qwen2.5-Coder-7B-Instruct); el paquete es una tarjeta Loom con programas `.loom` y `model.json` |
+| Parametros totales | 7.000 millones (7B, según el modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | GGUF; esta tarjeta usa Q5_K_M (5,07 GB). El autor compara también Q8_0 (8,10 GB), Q4_K_M (4,68 GB) y FP16 (15,24 GB) |
+| Idiomas soportados | No disponibles en la información proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (pesos no incluidos en el repo; se descargan del repo upstream de Qwen) |
-| Libreria / runtime | hrx-loom (loom-fetch, loom-serve), AMD HRX / Loom |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); la card de la que deriva también lista gfx1201, no re-medido |
-| Revision upstream fijada | Qwen/Qwen2.5-Coder-7B-Instruct-GGUF @ 13fb94bfda8c8cf22497dc57b78f391a9acb426a |
-| Descargas / likes | 255 descargas, 0 likes |
+| Formato de pesos | GGUF (pesos no incluidos en el repositorio; se descargan del repo upstream `Qwen/Qwen2.5-Coder-7B-Instruct-GGUF`, revisión `13fb94bf`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no introduce cambios en los pesos: envuelve el GGUF `qwen2.5-coder-7b-instruct-q8_0.gguf` sin modificar, procedente de Qwen/Qwen2.5-Coder-7B-Instruct-GGUF en la revisión `13fb94bf`. El modelo base es un transformer denso de 7B parámetros de la familia Qwen2.5-Coder, orientado a generación de código y tareas de programación. Los detalles de datos de entrenamiento, número de tokens, composición del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada; corresponden a la model card de Qwen, no a esta.
+El modelo subyacente es Qwen2.5-Coder-7B-Instruct, un transformer denso de 7.000 millones de parámetros de la familia Qwen2.5-Coder, afinado para instrucciones. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens ni si se emplearon técnicas de RLHF o DPO; esos datos corresponden a la model card oficial de Qwen y no aparecen en esta ficha.
 
-La aportación técnica de esta card es la metodología de selección de cuantización y el paquete de ejecución. El autor mide la divergencia KL y la coincidencia top-1 frente a la referencia FP16 con `llama-perplexity --kl-divergence` sobre 16 ventanas de 512 tokens de wikitext-2-raw, en CPU (`-ngl 0 -t 4`). Q8_0 obtiene KLD media 0,0004 y 98,85 ± 0,17 % de mismo top-1; Q4_K_M obtiene 0,0133 y 94,53 ± 0,36 %, por debajo del umbral del 95 % fijado por el autor, motivo por el que se descarta. Los programas `.loom` derivan de loom-fun/bartowski-Qwen2.5-7B-Instruct-loom@7a755e3f con el checkpoint reapuntado.
+Lo específico de esta publicación es el empaquetado Loom: los programas `.loom` derivan de `loom-fun/bartowski-Qwen2.5-7B-Instruct-loom@7a755e3f` con el checkpoint re-apuntado al modelo Coder. La selección de cuantización se justifica con una medición de divergencia KL frente a FP16 sobre 16 ventanas de 512 tokens de `wikitext-2-raw`, usando `llama-perplexity --kl-divergence` en CPU (`-ngl 0 -t 4`). El autor fija como criterio el uso de la cuantización más pequeña que supere el 95 % de coincidencia top-1 con margen de al menos un error estándar; Q5_K_M lo cumple con 96,912 ± 0,271 % (7,0 errores estándar por encima del umbral).
 
 ## Capacidades
 
-- Generación de texto y código en el modelo base Qwen2.5-Coder-7B-Instruct (capacidades heredadas del modelo upstream; no se detallan en esta card).
-- Ejecución mediante el runtime Loom (`loom-serve`) con preset de chat y API compatible con `/v1/chat/completions`.
-- Renderizado de prompts verificado: 40/40 en el gate de engine#3158, con etiquetas think desactivadas y activadas.
-- Modo greedy sin drafter medido (decodificación especulativa no empleada en las cifras publicadas).
-- Tool calling, agentes y razonamiento multi-paso: no disponibles en la información proporcionada para esta card (dependen del modelo base).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Visión y audio: no soportados (modelo de texto/código).
+- Generación de texto y de código, con el modelo base afinado para instrucciones.
+- Razonamiento y matemáticas según las capacidades del modelo base Qwen2.5-Coder-7B-Instruct (no se detallan en la información proporcionada).
+- Ejecución en la ruta Loom sobre GPU AMD HRX (Strix Halo, gfx1151) mediante `loom-serve`, con preset `chat`.
+- Compatibilidad con el flujo de trabajo GGUF y con la ruta de referencia llama.cpp-HRX, que el autor usa como comparación.
+- Modo "thinking" mencionado en la puerta de calidad (se evalúa con thinking off y on en la representación de prompts), aunque no se describe en detalle.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Asistente de código en estación de trabajo local con Strix Halo: el paquete permite servir Qwen2.5-Coder-7B-Instruct en Q8_0 sobre la GPU integrada mediante `loom-serve`, con 27,84 tok/s de decodificación y prefill superior a 1800 tok/s, suficiente para autocompletado y chat interactivo sin GPU dedicada.
-- Integración en pipelines de revisión de código: la API compatible con `/v1/chat/completions` permite conectar el servidor a herramientas que ya hablan el protocolo OpenAI, usando el modelo para explicar diffs o sugerir correcciones.
-- Evaluación de cuantizaciones en hardware AMD: la card documenta el instrumental (`llama-perplexity --kl-divergence`, `loom-benchmark perf.py`) y sirve como plantilla reproducible para comparar Q8_0 frente a Q4_K_M en otras GPUs HRX.
-- Despliegue en equipos con memoria unificada: al no requerir pesos en el repositorio y descargarse con `loom-fetch` verificando sha256, encaja en entornos con cuota de almacenamiento limitada y necesidad de trazabilidad de artefactos.
-- Servicio de chat de bajo coste energético: el gate de engine#3158 muestra prefill de 2138,9 tok/s frente a 1857,2 tok/s de la ruta llama.cpp-HRX en prompts de ~2k tokens y decodificación corta de 47,3 frente a 45,7 tok/s, lo que justifica la ruta Loom en cargas conversacionales.
-- Benchmarking de latencia en producción: las métricas de TTFT (43,74 ms) y tg @4k (43,34 tok/s) permiten dimensionar acuerdos de nivel de servicio para aplicaciones con prompts largos de hasta 4k tokens.
-- Reproducción de resultados de cuantización: investigadores pueden repetir la medición de KLD y coincidencia top-1 con el mismo dataset (wikitext-2-raw, sha256 documentado) y comparar con la referencia FP16.
+- Despliegue local de asistencia de código en un equipo con AMD Ryzen AI Max+ 395: `loom-serve` con el preset `chat` permite servir el modelo en la GPU integrada con una tasa de decodificación de 41,55 tok/s (greedy, 300 tokens) y prefill de 1.911,6 tok/s, suficiente para autocompletado y chat interactivo en local.
+- Evaluación comparativa de cuantizaciones: el paquete sirve de referencia reproducible para medir el impacto de Q5_K_M frente a Q8_0 y Q4_K_M en coincidencia top-1 y KLD, útil en equipos que deciden qué cuantización desplegar.
+- Integración en pipelines de CI con verificación de integridad: `loom-fetch` descarga los pesos de la revisión fijada y comprueba el SHA-256, lo que permite reproducibilidad en entornos de pruebas automatizadas.
+- Servicio de chat con contexto de hasta 2k tokens: las mediciones muestran decodificación estable (39,39 tok/s tras un prompt de ~2k) y prefill de 1.901,7 tok/s, adecuado para conversaciones multi-turno moderadas.
+- Comparación de rutas de ejecución (Loom frente a llama.cpp-HRX): el autor documenta TTFT de 43,74 ms en Loom frente a 64,14 ms en la ruta de referencia, útil para seleccionar la ruta de despliegue en hardware AMD.
+- Experimentación con la pila HRX/Loom: desarrolladores que quieran validar `hrx-loom` 0.3.0 y el formato de tarjetas Loom disponen de un ejemplo completo con mediciones y puerta de calidad documentada.
 
 ## Benchmarks y rendimiento
 
-Calidad de cuantización (medido con `llama-perplexity --kl-divergence`, CPU, 16 ventanas × 512 tokens de wikitext-2-raw):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Sí se incluyen mediciones de calidad de cuantización y de rendimiento en el dispositivo objetivo:
 
-| Fichero | Tamano | KLD media vs FP16 | Mismo top-1 |
+| Paquete | Tamano | KLD medio vs FP16 | Coincidencia top-1 |
 |---|---|---|---|
-| `qwen2.5-coder-7b-instruct-fp16.gguf` (referencia) | 15,24 GB | 0,0000 | 100,00 % (contra sus propios logits) |
-| `qwen2.5-coder-7b-instruct-q8_0.gguf` (este paquete) | 8,10 GB | 0,0004 | 98,85 ± 0,17 % |
-| `qwen2.5-coder-7b-instruct-q4_k_m.gguf` (paquete anterior) | 4,68 GB | 0,0133 | 94,53 ± 0,36 % |
+| FP16 (referencia) | 15,24 GB | 0,0000 | 100,00 % |
+| Q5_K_M (esta tarjeta) | 5,07 GB | 0,004532 | 96,912 ± 0,271 % |
+| Q8_0 | 8,10 GB | 0,0004 | 98,85 ± 0,17 % |
+| Q4_K_M | 4,68 GB | 0,0133 | 94,53 ± 0,36 % |
 
-Rendimiento en AMD Ryzen AI Max+ 395 (gfx1151), paquete Q8_0, loom-benchmark `perf.py` (2026-12-16):
-
-| Paquete | Modo | Decode tok/s (300 tokens) | Decode tok/s tras prompt ~2k (256) | Prefill tok/s (~1k) | Prefill tok/s (~2k) |
+| Paquete | Modo | Decode tok/s (300 tokens) | Decode tok/s tras prompt ~2k | Prefill tok/s (~1k) | Prefill tok/s (~2k) |
 |---|---|---|---|---|---|
-| `qwen2.5-coder-7b-instruct-q8_0.gguf` | greedy (sin drafter) | 27,84 | 27,00 | 1813,5 | 1935,0 |
+| Q5_K_M (esta tarjeta) | greedy, sin drafter | 41,55 | 39,39 | 1.911,6 | 1.901,7 |
+| Q8_0 | greedy, sin drafter | 27,84 | 27,00 | 1.813,5 | 1.935,0 |
 
-Comparativa de rutas (paquete 4-bit anterior, medición con otro instrumento, 4 rondas intercaladas):
-
-| Ruta | TTFT ms | pp512 tok/s | tg128 tok/s | tg @4k tok/s |
-|---|---|---|---|---|
-| Esta card (loom-serve) | 43,74 (43,2-45,7) | 1515,4 (1502,7-1571,7) | 46,9 (44,2-47,0) | 43,34 (40,9-43,4) |
-| Ruta llama.cpp-HRX (referencia) | 64,14 (43,8-85,6) | 1754,26 (1010,2-1949,2) | 46,26 (46,1-46,3) | 34,87 (33,1-35,3) |
-
-Gate de precisión engine#3158: coincidencia con árbitro CPU del 100,0 % en ambas rutas (greedy, thinking off, 64 tokens × 8 prompts). La ruta Loom no devuelve logprobs, por lo que no se mide KLD en esa ruta.
+Medido en AMD Ryzen AI Max+ 395 (gfx1151) con `loom-benchmark perf.py` y hrx-loom 0.3.0, preset `chat`, el 16-12-2026.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 8,10 GB para Q8_0; 4,68 GB para Q4_K_M; 15,24 GB para la referencia FP16. En Strix Halo se usa memoria unificada.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), única plataforma medida; la card original de loom-fun también lista gfx1201, pero no se ha re-medido aquí.
-- GPU de consumo: el paquete está restringido a hardware AMD HRX; no se documenta soporte en RTX 4090, A100 ni H100.
-- Opciones de despliegue: `hrx-loom[hf]==0.2.0` con `loom-fetch` y `loom-serve` (preset de chat, `--device=amdgpu://`, `--pool_backing=fixed`); ruta alternativa llama.cpp-HRX usada como referencia en las mediciones.
-- Latencia y throughput: TTFT de 43,74 ms; prefill de 1515,4 tok/s (pp512) y 1813,5-1935,0 tok/s en el paquete Q8_0; decodificación de 27,84 tok/s (Q8_0, greedy) y 46,9 tok/s (paquete 4-bit en loom-serve); 43,34 tok/s tras prompt de ~4k tokens.
+- Hardware objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), según la tarjeta; la tarjeta de la que deriva también lista dispositivos gfx1201, no re-medidos aquí.
+- VRAM estimada: el archivo Q5_K_M ocupa 5,07 GB en disco; se requiere memoria unificada suficiente para pesos y contexto (no se especifica la VRAM mínima exacta).
+- GPU recomendadas: la ruta Loom está pensada para GPUs AMD HRX; no se documenta compatibilidad con NVIDIA A100, H100 ni RTX 4090 en la información proporcionada.
+- Cabe en GPU de consumo: sí, en el SoC Strix Halo objetivo; no se confirma en otras GPU de consumo.
+- Opciones de despliegue: `hrx-loom` 0.3.0 (`loom-fetch` y `loom-serve`), con ruta de referencia llama.cpp-HRX; los pesos GGUF son compatibles con llama.cpp.
+- Latencia y throughput: TTFT de 43,74 ms (43,2-45,7) en Loom frente a 64,14 ms (43,8-85,6) en llama.cpp-HRX; pp512 de 1.515,4 tok/s frente a 1.754,26 tok/s; tg128 de 46,9 tok/s frente a 46,26 tok/s; tg a 4k de 43,34 tok/s frente a 34,87 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen2.5-Coder-7B-Instruct (GGUF upstream) | 7B | no disponible | Apache 2.0 | Hugging Face (Qwen) | Pesos de referencia; esta card los envuelve sin modificar |
-| Paquete Q4_K_M de esta familia (card anterior) | 7B | no disponible | Apache 2.0 | Hugging Face (1bit-MONSTER) | 4,68 GB, 94,53 % mismo top-1, descartado por el umbral del 95 % |
-| loom-fun/bartowski-Qwen2.5-7B-Instruct-loom | 7B | no disponible | Apache 2.0 (programas) | Hugging Face (loom-fun) | Origen de los programas `.loom`; lista también gfx1201 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen2.5-Coder-7B-Instruct (esta tarjeta, Q5_K_M Loom) | 7B | No disponible | Apache 2.0 | Hugging Face, requiere hardware AMD HRX para la ruta Loom |
+| Qwen2.5-Coder-7B-Instruct (GGUF upstream) | 7B | No disponible | Apache 2.0 | Hugging Face, ejecutable con llama.cpp en múltiples plataformas |
+| Qwen2.5-7B-Instruct (base de la que derivan los programas Loom) | 7B | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
+La diferencia principal entre esta tarjeta y el GGUF upstream no está en el modelo, sino en el empaquetado y las mediciones de la ruta Loom. No se dispone de datos comparativos con otros modelos de código de tamaño similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están en el repositorio: sin conexión al repo upstream de Qwen o sin `loom-fetch`, el paquete no es funcional.
-- Compatibilidad restringida a AMD HRX/Loom; el soporte en gfx1201 no está re-medido y otras GPUs (NVIDIA, ROCm genérico) no se documentan.
-- La ruta Loom no devuelve logprobs, lo que impide medir KLD directamente en esa ruta; la precisión se valida solo por coincidencia de texto con un árbitro CPU.
-- Las cifras de rendimiento de Q8_0 y las de la tabla comparativa de rutas provienen de instrumentos y paquetes distintos (Q8_0 con `perf.py`; 4-bit con el método de 4 rondas intercaladas), por lo que no son directamente comparables entre sí.
-- La selección Q8_0 implica un coste de memoria de 8,10 GB frente a 4,68 GB de Q4_K_M; en equipos con poca memoria unificada puede no caber.
-- Sesgos, riesgo de alucinación y limitaciones idiomáticas del modelo base no están documentados en esta card; deben consultarse en la model card de Qwen2.5-Coder-7B-Instruct.
-- Licencia Apache 2.0 en el paquete; los programas `.loom` tienen su propia licencia (LICENSE-programs.md) que debe revisarse antes de uso comercial.
-- El modelo está orientado a código; su uso en dominios generales no está validado en esta información.
+- Los pesos no están en este repositorio: `loom-fetch` los descarga del repositorio upstream en la revisión `13fb94bf` y verifica el SHA-256; sin ese paso el paquete no es funcional.
+- La tarjeta está limitada a AMD Ryzen AI Max+ 395 (gfx1151); no se ha re-medido en gfx1201 ni en otras GPU.
+- Q5_K_M no es la cuantización de mayor fidelidad: la coincidencia top-1 es del 96,912 %, inferior al 98,85 % de Q8_0; para tareas sensibles a la precisión puede preferirse Q8_0 a costa de mayor tamaño (8,10 GB) y menor velocidad (27,84 tok/s frente a 41,55 tok/s).
+- La ruta Loom no devuelve logprobs, por lo que la KLD no se mide en esa ruta; la puerta de calidad se basa en coincidencia de texto con un árbitro en CPU.
+- No se documentan sesgos conocidos, idiomas soportados ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
+- Riesgo de alucinación y limitaciones de contexto no se detallan en la información proporcionada; aplíquense las advertencias generales del modelo base Qwen2.5-Coder-7B-Instruct.
 
 ## Enlaces
 
-- Repositorio del paquete: https://huggingface.co/1bit-MONSTER/Qwen2.5-Coder-7B-Instruct-GGUF-loom
+- Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen2.5-Coder-7B-Instruct-GGUF-loom
 - Modelo base GGUF: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
-- Card de origen de los programas: https://huggingface.co/loom-fun/bartowski-Qwen2.5-7B-Instruct-loom
-- Perfil del autor de las cards de origen: https://huggingface.co/loom-fun
 - Repositorio HRX/Loom: https://github.com/ROCm/hrx-system
+- Tarjeta de la que derivan los programas: https://huggingface.co/loom-fun/bartowski-Qwen2.5-7B-Instruct-loom
+- Perfil del autor de las tarjetas Loom: https://huggingface.co/loom-fun
 - Familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de inicio del autor: https://huggingface.co/1bit-MONSTER#start-here

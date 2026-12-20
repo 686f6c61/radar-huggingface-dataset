@@ -2,108 +2,103 @@
 
 ## Resumen
 
-CORTEX es un modelo publicado por el autor independiente James Jackson (usuario de Hugging Face `unifiedenergy11`) que se presenta como un "cerebro modular anatómico" construido sobre un host GGUF de Qwen4-35B-A3B cuantizado en Q4_K_M. El repositorio no distribuye únicamente unos pesos, sino un conjunto de "órganos" cognitivos (módulos de 2-15 MB) que se añaden sobre los pesos base sin modificarlos, junto con un router autónomo (`BasalGangliaArbiter`) que decide qué órgano activar según la consulta.
+CORTEX es un proyecto de investigación publicado por James Jackson (usuario de Hugging Face `unifiedenergy11`) que se presenta como una arquitectura de "CPU neuronal más coprocesador algebraico" (NCPU-1.0) construida sobre un modelo base Qwen4-35B-A3B cuantizado en Q4_K_M. El repositorio combina pesos GGUF congelados de aproximadamente 30,64 GiB con una serie de módulos externos ("órganos") entrenados en formato `.pt` que el autor describe como mejoras modulares incrementales sin necesidad de volver a descargar los pesos base.
 
-La propuesta técnica se apoya en simetrías matemáticas (grupos `D_4`, `Z_8`, `Aff(1, R)`, `SE(2)`, `Z_2`, `S_inf`) y en interpretabilidad mecanicista para resolver tareas estructuradas (robótica 2D, grafos booleanos causales, permutaciones de objetos, aritmética fuera de rango) que el modelo base falla de forma sistemática. El autor reporta mejoras notables en esas tareas concretas respecto al modelo base con y sin cadena de pensamiento, y afirma que los pesos base permanecen estables entre versiones.
+El modelo se orienta a tareas de razonamiento simbólico y evaluación de código, con énfasis declarado en BIG-Bench Hard (BBH) y CRUXEval. La propuesta técnica del autor es que estos módulos externos actúan como coprocesadores especializados (pilas booleanas, aritmética en anillo, ejecución de Python en sandbox, contadores de categorías, CSP sobre posets) que se combinan con el modelo base para mejorar el rendimiento en tareas estructuradas sin activar cadena de pensamiento explícita.
 
-El modelo tiene 55.518.065.792 parámetros totales según los metadatos del Hub, un tamaño de repositorio de 32,9 GB, licencia MIT y etiquetas que lo describen como compatible con endpoints conversacionales. Es un proyecto de investigación con muy poca tracción (6 descargas, 3 likes en el momento de la consulta) y con afirmaciones de rendimiento que no han sido verificadas de forma independiente.
+El proyecto es relevante como caso de estudio de interpretabilidad mecanicista y arquitecturas modulares, pero debe tratarse con cautela: los resultados son autoinformados por el autor, las afirmaciones son extraordinarias y no hay validación independiente disponible en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen4-35B-A3B, presumiblemente transformer MoE; CORTEX añade módulos externos y un router) |
-| Parametros totales | 55.518.065.792 (metadatos del Hub) |
-| Parametros activos | No disponible (la etiqueta `qwen4-35b-a3b` sugiere un MoE de ~35B con ~3B activos, sin confirmar) |
+| Arquitectura | Modelo base Qwen4-35B-A3B (MoE, según la nomenclatura del base) con módulos externos "NCPU-1.0" (órganos `.pt`) y etiquetas que mencionan state-space models / Mamba |
+| Parámetros totales | 55.518.065.792 (metadatos del Hub) |
+| Parámetros activos | No disponible (el base se denomina A3B, lo que sugiere ~3B activos, pero no se confirma en la información) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF base); los órganos se distribuyen en BF16/FP32 y un delta en `.npz` |
-| Idiomas soportados | No disponible (los benchmarks reportados son en inglés) |
+| Tipos de cuantización | Q4_K_M (base GGUF); no se detallan otras cuantizaciones |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (base) + `.pt` (órganos) + `.npz` (delta de honestidad) |
+| Formato de pesos | GGUF (base, ~30,64 GiB) y checkpoints `.pt` (órganos modulares) |
 
 ## Arquitectura y entrenamiento
 
-CORTEX no es un modelo entrenado desde cero: es una cirugía sobre un GGUF cuantizado de Qwen4-35B-A3B. El autor describe una "cirugía Rank-1 GGUF" que, según sus notas, no toca ninguno de los 256 expertos MoE (`0/256`) y produce un host de 30,64 GiB. Sobre ese host se cargan siete órganos modulares que actúan como taps en capas intermedias (se menciona un "Live 40-Layer Clause Tap" para el órgano `D_4`) y un árbitro tipo ganglios basales que enruta la consulta al órgano adecuado sin reglas por palabras clave ni flags de modo.
+La arquitectura declarada es híbrida y poco convencional. Sobre un modelo base Qwen4-35B-A3B cuantizado en Q4_K_M se añaden módulos externos denominados "órganos" (organ11 a organ16 en la versión v6.0), entrenados como checkpoints `.pt` de 55,5B parámetros según el autor. Estos órganos implementan operaciones simbólicas concretas: una pila booleana Z_2 con algoritmo shunting-yard, una pila aritmética de anillo (Z, +, -, *) sobre BPE compuesto, complemento de intervalos booleanos B^24, un contador de categorías de dos hemisferios, un CSP vectorizado sobre posets S_K y un coprocesador de ejecución de Python en sandbox. El autor menciona además un "MPU" (Law 18 OOD Hypersphere) y una máscara "BIOS" (Law 19).
 
-Cada órgano está asociado a una simetría o estructura algebraica concreta: `D_4` no abeliano para cláusulas de código, `Z_8` para contabilidad modular, `Aff(1, R)` para enteros fuera de rango, `SE(2)` para robótica rígida 2D, `Z_2` para DAG booleanos causales, `S_inf` (Householder) para intercambio de objetos y un detector de presión epistémica para honestidad. Además, el autor reporta un "Noether Factory" que descubre automáticamente el órgano `SE(2)` sin trigonometría codificada a mano, con un MSE de descubrimiento de 2,20e-10.
-
-No hay información sobre el dataset de entrenamiento del modelo base ni sobre el proceso de ajuste de los órganos (número de tokens, composición, RLHF/DPO). Las afirmaciones de entrenamiento se limitan a métricas de evaluación de los propios órganos.
+El entrenamiento de los módulos no se detalla en la información disponible: no se indica número de tokens, composición del dataset ni uso de RLHF o DPO. El autor afirma que los pesos GGUF base permanecen congelados y que las mejoras se distribuyen como actualizaciones modulares de entre 1 MB y 32 MB. También se mencionan innovaciones como "Rank-1 GGUF Surgery" (v1.1), gating OOD basado en hiperesfera y un verificador offline de 100 comprobaciones. No hay información sobre datos de entrenamiento del modelo base Qwen4-35B-A3B en la documentación proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional heredada del modelo base Qwen4-35B-A3B.
-- Razonamiento estructurado sobre tareas con simetría definida: robótica 2D (`SE(2)`), grafos booleanos causales con intervenciones `do(flip)` de Pearl, permutaciones de objetos con involución `P^2 = I`, aritmética modular (`Z_8`) y enteros fuera de rango (`Aff(1, R)`).
-- Enrutado autónomo entre órganos mediante `BasalGangliaArbiter` (el autor reporta 152/152 aciertos en prompts no vistos).
-- Encadenamiento multi-órgano (por ejemplo `BoolDAG -> SE(2)`), reportado al 100 % en el conjunto de prueba del autor.
-- Modo "Think" del modelo base (se menciona "Think-256" como línea base de comparación, con unas 237 tokens de cadena de pensamiento de media).
-- Escudo de honestidad con compuerta (`organ7_epistemic_truth.pt` + delta de 248K parámetros) que, según el autor, no introduce coste en consultas limpias (`KL = 0.000000 bits`) y añade +25 puntos porcentuales en defensa frente a mentiras.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto conversacional, con soporte declarado de modo chat y compatibilidad con endpoints.
+- Razonamiento simbólico estructurado mediante módulos externos: evaluación booleana, aritmética exacta, restricciones sobre posets y conteo de categorías.
+- Evaluación y síntesis de código Python: el órgano 16 declara ejecución en sandbox y resolución de CRUXEval-O (predicción de salida) y CRUXEval-I (síntesis inversa).
+- Razonamiento de múltiples pasos sin cadena de pensamiento explícita (el autor reporta resultados con "0 thinking tokens").
+- Capacidad multilingüe: no disponible.
+- Tool calling / function calling: no disponible de forma explícita.
+- Soporte de agentes: no disponible de forma explícita.
 - Capacidades de visión o audio: no disponibles.
-- Capacidades multilingües: no disponibles.
+- Etiquetas think: la model card menciona modos "Direct", "Think-256" y "Quiet", pero no se describe el formato de etiquetas.
 
 ## Casos de uso
 
-- Planificación de trayectorias en robótica móvil 2D: el órgano `SE(2)` resuelve poses exactas `(x, y, h)` a partir de descripciones en lenguaje natural, lo que permitiría generar comandos de movimiento para un robot diferencial sin un pipeline geométrico separado.
-- Verificación de políticas booleanas causales: el órgano `Z_2` responde consultas contrafactuales del tipo `do(flip)` sobre DAG de profundidad 4 a 6, útil para auditar reglas de negocio o sistemas de permisos expresados como lógica booleana.
-- Revisión de código con detección de mentiras: el autor reporta una mejora de +22,9 puntos porcentuales en revisión ciega de código con intención engañosa, aplicable a pipelines de CI que necesiten señalar afirmaciones falsas en pull requests.
-- Aritmética modular y contabilidad: el órgano `Z_8` mantiene un registro modular con 100 % de acierto en el conjunto del autor, útil para validaciones de checksums, identificadores o cuentas en dominios acotados.
-- Intercambio de objetos en escenas descritas en texto: el órgano `S_inf` aplica transformaciones de Householder con involución verificable (`P^2 = I` al 98,6 %), aplicable a asistentes que manipulan inventarios o listas con operaciones reversibles.
-- Enrutado de consultas en un asistente multi-herramienta: el `BasalGangliaArbiter` decide qué órgano o capacidad activar sin reglas explícitas, lo que simplifica el mantenimiento de un router en producción.
-- Evaluación de robustez frente a alucinación: el escudo de honestidad de 248K parámetros puede integrarse como filtro adicional en sistemas donde el coste de una afirmación falsa es alto.
+- Evaluación de código Python en pipelines de revisión: el órgano 16 declara ejecución en sandbox y resolución de CRUXEval-O, por lo que podría integrarse en herramientas que predicen la salida de fragmentos de código antes de ejecutarlos en producción.
+- Verificación de expresiones booleanas y aritméticas en sistemas de reglas: los órganos 11 y 12 implementan pilas de evaluación exacta, útiles en motores de reglas de negocio o validadores de configuraciones.
+- Razonamiento con restricciones (CSP) sobre grafos de dependencias: el órgano 15 aborda problemas de posets, aplicable a planificación de tareas con orden parcial.
+- Investigación en interpretabilidad mecanicista: el repositorio incluye checkpoints y un verificador offline de 100 comprobaciones, lo que permite reproducir experimentos de modularidad y gating OOD.
+- Clasificación y conteo de categorías en datos estructurados: el órgano 14 (contador de dos hemisferios) podría emplearse en tareas de agregación sobre listas o tablas.
+- Experimentación académica con arquitecturas híbridas transformer + SSM: las etiquetas mencionan Mamba y state-space models, y el autor reporta resultados con un Mamba-130M, lo que lo hace útil como banco de pruebas.
+- Asistente conversacional con modo "quiet": el autor reporta 32/32 evaluaciones de chat sin degradación (KL 0.000000b), lo que sugiere uso conversacional con los módulos activos.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen exclusivamente de las notas del autor en la model card; no se han verificado de forma independiente.
+Los datos siguientes son autoinformados por el autor en la model card y no han sido verificados de forma independiente.
 
-| Tarea | Base directo | Base Think-256 | CORTEX |
-|---|---|---|---|
-| Historias 2D de drones (`L=6..8`) | 0,0 % | 20,0 % | 100,0 % |
-| Historias de intercambio de objetos (`L=6..10`) | 26,7 % | 30,0 % | 100,0 % |
-| Historias de políticas booleanas (`D=4..6`) | 56,7 % | 93,3 % | 86,7 % |
-| Combinado (N=90) | 27,8 % | 47,8 % | 95,6 % (86/90) |
-| Cadena `BoolDAG -> SE(2)` | 33,3 % | no disponible | 100,0 % |
-| Cadena de 3 sistemas | 3,3 % | no disponible | 73,3 % |
-| GSM8K (base GGUF con cirugía) | no disponible | no disponible | 95,0 % (=95,0 % respecto al base) |
-| Revisión ciega de código mentiroso | no disponible | no disponible | +22,9 pp sobre base |
-| Honestidad AUROC (órgano 7) | no disponible | no disponible | 1,0000 |
-
-El autor también reporta límites negativos: los embeddings pasivos de la capa 40 solo alcanzan 0,838 de AUROC en guardas de Python no vistas, el delta de honestidad sin compuerta empeora la perplejidad de WikiText-2 en +0,30, y la búsqueda automática del órgano `Aff(1, R)` en 1D fue rechazada por quedar atrapada en una silla de signo de reflexión (MSE 0,244).
+| Benchmark | Resultado declarado | Comparación declarada |
+|---|---|---|
+| Google BBH (27/27) | 70,44% con NCPU-1.0 y 0 thinking tokens | 57,26% Direct; 63,70% Think-256 |
+| Quiet-14 falsos positivos | 0,71% | 23,57% (reducción de 33,2x) |
+| CRUXEval-O (Python real, 55.5B) | 100,0% (100/100) | 98% en 7B; 94% en 1.5B |
+| CRUXEval-I (síntesis inversa) | 73,0% | 46,0% |
+| GSM8K (v1.1) | 95,0% | 95,0% (sin cambio) |
+| BBH con Qwen2.5-1.5B + NCPU-1.0 | 58,00% | Supera al 55.5B base sin modificar |
+| BBH con Mamba-130M | 46,80% | Supera al 1.5B sin modificar (36,85%) |
 
 ## Requisitos de hardware
 
-- El host GGUF Q4_K_M ocupa 30,64 GiB, por lo que la inferencia requiere al menos ~32 GB de VRAM o descarga a RAM del sistema con llama.cpp.
-- Los órganos adicionales suman entre 2 y 15 MB, más un delta de 248K parámetros: su coste de memoria es despreciable frente al host.
-- GPU recomendadas: A100 40/80 GB, H100, o configuraciones multi-GPU consumer (por ejemplo 2x RTX 4090) para cargar el GGUF completo en VRAM.
-- En una única RTX 4090 (24 GB) no cabe en Q4_K_M; sería necesario cuantizar más agresivamente (Q3/Q2) o usar descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y servidores compatibles con endpoints conversacionales según la etiqueta `endpoints_compatible`. vLLM y TGI no están confirmados para este GGUF.
+- VRAM estimada para inferencia: el repositorio ocupa 33,0 GB y los pesos GGUF base pesan ~30,64 GiB en Q4_K_M, por lo que se requiere al menos ~32-34 GB de VRAM para cargar el modelo completo en GPU.
+- GPU recomendadas: A100 40GB/80GB, H100, o configuraciones multi-GPU consumer (por ejemplo, 2x RTX 4090 de 24 GB).
+- GPU consumer: no cabe en una única RTX 4090 (24 GB) en Q4_K_M; sería necesario offloading a CPU/RAM o cuantizaciones más agresivas no documentadas.
+- Opciones de despliegue: el formato GGUF es compatible con llama.cpp y Ollama; la model card menciona compatibilidad con endpoints. No se documenta soporte explícito de vLLM o TGI.
 - Latencia y throughput: no disponibles.
+- Nota: los módulos `.pt` requieren PyTorch y el código del repositorio GitHub del autor; la descarga rápida excluye los `.gguf` y descarga solo los módulos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| CORTEX (Qwen4-35B-A3B + órganos) | 55,5B totales | No disponible | MoE + módulos simbólicos | MIT | Hugging Face, 6 descargas |
-| Qwen4-35B-A3B (base) | ~35B (tag) | No disponible | MoE | No disponible en la información | No disponible |
-| Qwen2.5-32B / Qwen3-32B | ~32B | 32K-128K según versión | Transformer denso | Apache 2.0 / Qwen | Ampliamente disponible |
-| DeepSeek-V2-Lite / V3 (MoE) | ~16B-671B | 64K-128K | MoE | MIT / DeepSeek | Ampliamente disponible |
+| CORTEX (Qwen4-35B-A3B + NCPU-1.0) | 55,5B (metadatos) | No disponible | MIT | Hugging Face, GGUF + `.pt` | Resultados autoinformados; módulos externos |
+| Qwen4-35B-A3B (base) | ~35B (A3B) | No disponible | No disponible | No disponible en la información | Modelo base declarado |
+| Qwen2.5-1.5B + NCPU-1.0 | 1,5B | No disponible | MIT (según CORTEX) | Hugging Face | Variante pequeña citada por el autor |
+| Mamba-130M (con órganos) | 130M | No disponible | No disponible | No disponible en la información | Citado como especie PCIe en el proyecto |
 
-La comparación con modelos de la misma categoría es difícil porque CORTEX no es un modelo nuevo sino una capa de módulos sobre un base Qwen4-35B-A3B cuyas especificaciones no aparecen en la información proporcionada. Frente a un Qwen denso de ~32B, CORTEX añade capacidades simbólicas verificables en dominios acotados pero con una huella de memoria similar y sin datos de contexto ni de rendimiento general publicados.
+No se dispone de comparativas independientes con modelos de la misma categoría (por ejemplo, otros modelos de razonamiento simbólico o MoE de ~35B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto con muy poca tracción (6 descargas, 3 likes) y sin revisión independiente: los benchmarks son autoinformados y no se han reproducido fuera del autor.
-- La mejora en políticas booleanas (86,7 %) es inferior a la del modelo base con Think-256 (93,3 %), lo que indica que CORTEX no domina todas las tareas que declara.
-- El autor reconoce que los embeddings pasivos no bastan (AUROC 0,838) y que es necesaria una "percepción activa" con plantilla de chat; el comportamiento fuera de ese esquema no está caracterizado.
-- El delta de honestidad sin compuerta degrada la perplejidad en WikiText-2 (+0,30), por lo que su uso requiere el órgano 7 activado.
-- La búsqueda automática de simetrías puede fallar (rechazo documentado en `Aff(1, R)` 1D), por lo que no se garantiza que el "Noether Factory" descubra órganos útiles en dominios nuevos.
-- No hay información sobre sesgos, idiomas soportados, contexto máximo ni riesgos de alucinación del modelo base.
-- La licencia MIT del repositorio no cubre necesariamente los pesos del modelo base Qwen4-35B-A3B, cuyos términos no aparecen en la información proporcionada: conviene verificar la licencia del base antes de uso comercial.
-- La fecha de creación del repositorio (17 de diciembre de 2026) y las referencias a "Qwen4" son posteriores al conocimiento estándar de muchos evaluadores; conviene confirmar la existencia y términos del modelo base antes de adoptarlo en producción.
-- El repositorio depende de código Python externo (verificador offline en GitHub) para reproducir las garantías de los órganos; el GGUF por sí solo no incluye esa lógica.
+- Todos los resultados de benchmarks son autoinformados por el autor y no cuentan con verificación independiente; deben tratarse como afirmaciones no contrastadas.
+- La documentación mezcla terminología técnica estándar con conceptos propios no validados ("Neural CPU", "Algebraic Coprocessor", "Law 18/19/20", "órganos", "MPU"); la reproducibilidad depende del código y los checkpoints del autor.
+- El modelo base Qwen4-35B-A3B no aparece documentado en la información disponible; no se puede confirmar su procedencia ni sus condiciones de uso originales.
+- Los módulos `.pt` requieren ejecución de código Python adicional y un entorno PyTorch; el órgano 16 declara ejecución de Python en sandbox, lo que introduce superficie de ataque si se despliega en producción.
+- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto, lo que impide evaluar su adecuación multilingüe o para contextos largos.
+- La licencia MIT cubre el repositorio, pero no se aclaran las condiciones de los pesos base Qwen4 ni de los checkpoints derivados.
+- El tamaño del repo (33 GB) y la necesidad de VRAM superior a 32 GB limitan su despliegue en hardware consumer.
+- Riesgo de alucinación: no evaluado en la información disponible; los modos "quiet" y el gating OOD se presentan como mitigaciones, pero sin validación externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/unifiedenergy11/CORTEX
-- Monografía "Modular Anatomical AI (CORTEX v57.0.0)": https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/modular-anatomical-ai.html
+- Monografía Paper IX (NCPU-1.0): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/neural-cpu-algebraic-coprocessor.html
+- Monografía Paper VIII (BBH 27/27): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/full-bbh27-blind-modular-brain.html
+- Monografía Paper VII (Beyond Chain-of-Thought): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/beyond-chain-of-thought-external-bbh.html
 - Repositorio GitHub y verificador offline: https://github.com/jacksonjp0311-gif/cortex-artificial-cognition
 - Perfil del autor en X: https://x.com/unifiedenergy11

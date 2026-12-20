@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Spark-X2.6-4B-Base-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo base XHToken/Spark-X2.6-4B-Base, publicada por Xylolabs para su ejecucion en Apple Silicon. El modelo original es un transformer de 4.112.079.360 parametros (aproximadamente 4B) orientado a generacion de texto y conversacion, con una ventana de contexto de 32K tokens segun la tabla de hardware de la model card. La cuantizacion 8-bit reduce el peso del repositorio a 4,4 GB, lo que permite ejecutarlo en equipos con 16 GB de memoria unificada.
+Spark-X2.6-4B-Base-MLX-8bit es una cuantizacion en 8 bits para Apple Silicon (formato MLX) del modelo base XHToken/Spark-X2.6-4B-Base, publicada por Xylolabs. El modelo original es un transformer de 4.000 millones de parametros orientado a generacion de texto y conversacion, y esta version cuantizada reduce su huella en memoria hasta 4,37 GB manteniendo una fidelidad muy alta respecto al modelo de referencia en BF16: una divergencia KL media de 0,001580 y un 98,32 % de acuerdo en top-1 sobre WikiText-2.
 
-El interes de esta ficha reside en que es una cuantizacion, no un modelo nuevo: preserva el comportamiento del checkpoint BF16 de referencia con una divergencia KL media de 0,001580 sobre WikiText-2 y un 98,32% de acuerdo top-1, lo que la convierte en una opcion practica para desplegar el modelo en portatiles y equipos de sobremesa de Apple sin renunciar practicamente a la fidelidad del original. Se publica junto a una variante de 4 bits calibrada con OBS (Hessian) para escenarios con menor presupuesto de memoria.
-
-La relevancia actual es doble: por un lado, demuestra un flujo de cuantizacion MLX con calibracion y evaluacion KL contra BF16; por otro, ofrece un punto de entrada de bajo coste para experimentar con el modelo base Spark-X2.6-4B en hardware consumer de Apple. La licencia Apache 2.0 facilita su uso comercial, aunque la model card no detalla el entrenamiento del modelo base.
+Su relevancia radica en que permite ejecutar un modelo de 4B en portatiles y equipos de escritorio con chip de Apple (MacBook Air, Mac mini, MacBook Pro) con 16 GB o mas de memoria unificada, con una ventana de contexto de 32K tokens. Se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, y se integra con la libreria ml-explore/mlx-lm mediante una unica linea de comandos. El autor publica tambien una variante en 4 bits (Xylolabs/Spark-X2.6-4B-Base-MLX-4bit) para entornos con menos memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles); formato MLX |
-| Parametros totales | 4.112.079.360 |
+| Arquitectura | Transformer (familia spark2_5; detalles de capas y atencion no disponibles) |
+| Parametros totales | 4B (segun el nombre del modelo; recuento no verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32K tokens (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8-bit affine (group size 64, normas/escalas/sesgos en BF16); existe variante 4-bit OBS |
+| Longitud de contexto | 32K tokens |
+| Tipos de cuantizacion | 8-bit affine con grupo de 64 (g=64), normas, escalas y sesgos en BF16; existe variante 4-bit (OBS) del mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Formato de pesos | MLX (safetensors), libreria mlx; tamano del repo 4,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base XHToken/Spark-X2.6-4B-Base ni su proceso de entrenamiento: no se indican numero de tokens, composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineacion. Lo unico confirmado es que se trata de un modelo de generacion de texto con tag `spark2_5`, que el repositorio incluye codigo personalizado (`custom_code`) y que la cuantizacion se ha realizado en el ecosistema MLX de Apple.
+El modelo base es un transformer de 4B de parametros de la familia spark2_5, orientado a generacion de texto y conversacion, con soporte de contexto de 32K tokens. Esta publicacion es exclusivamente una cuantizacion: no se ha reentrenado el modelo, sino que se han cuantizado los pesos del checkpoint XHToken/Spark-X2.6-4B-Base (commit ec7af5e1) a 8 bits con esquema affine y tamano de grupo 64, manteniendo normas, escalas y sesgos en BF16 para minimizar la perdida de precision. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO.
 
-La innovacion tecnica documentada esta en la propia cuantizacion: 8 bits con esquema affine y group size 64, manteniendo normas, escalas y sesgos en BF16. La variante de 4 bits utiliza calibracion OBS (Optimal Brain Surgeon) basada en la matriz Hessiana. El autor publica metricas de fidelidad frente a la referencia BF16: divergencia KL media y acuerdo top-1 sobre WikiText-2 y prosa reservada, lo que permite evaluar objetivamente la perdida por cuantizacion.
+La innovacion tecnica destacable de esta ficha es la evaluacion de fidelidad de la cuantizacion: el autor publica divergencia KL media y acuerdo top-1 frente a la referencia BF16 tanto en WikiText-2 como en prosa reservada (held-out), lo que permite comparar objetivamente el coste de cuantizar. La variante 8-bit alcanza un 98,87 % de acuerdo top-1 en held-out, frente al 90,62 % de la variante 4-bit, a cambio de casi duplicar el tamano (4,37 GB frente a 2,4 GB).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y conversacion (pipeline `text-generation`, tag `conversational`).
-- Ejecucion nativa en Apple Silicon mediante la libreria MLX (`mlx_lm.generate`).
-- Contexto de hasta 32K tokens segun la tabla de hardware del autor.
-- Cuantizacion de 8 bits con fidelidad casi identica al BF16 de referencia (98,32% top-1 en WikiText-2).
-- Variante de 4 bits disponible para entornos con menos memoria.
-- Capacidades de tool calling, agentes, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles.
+- Generacion de texto en modo autoregresivo (pipeline text-generation).
+- Conversacion multi-turno (tag conversational), con ventana de contexto de 32K tokens.
+- Razonamiento y generacion de codigo: no se documenta de forma especifica en la model card, por lo que no se puede confirmar su rendimiento en estas tareas.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los idiomas soportados no estan indicados.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Ejecucion local en Apple Silicon mediante MLX, con integracion directa en mlx-lm.
 
 ## Casos de uso
 
-- Prototipado local en Mac: ejecutar el modelo con `mlx_lm.generate` en un MacBook Air o Mac mini de 16 GB para probar prompts y flujos conversacionales sin GPU dedicada, gracias a los 4,4 GB de pesos y al contexto de 32K.
-- Asistente de escritorio offline: integrar el modelo en una aplicacion nativa de macOS que procese documentos largos (hasta 32K tokens) sin enviar datos a la nube, aprovechando la licencia Apache 2.0.
-- Investigacion sobre cuantizacion: usar esta ficha como referencia para comparar la perdida KL y el acuerdo top-1 entre las variantes 8-bit y 4-bit OBS del mismo modelo base en tareas de evaluacion de compresion.
-- Generacion de texto en lote sobre Apple Silicon: procesar resumenes o reescrituras de corpus en un Mac Studio con 64-128 GB de memoria unificada, donde el modelo cabe holgadamente y puede mantener contextos largos.
-- Base para fine-tuning ligero: partir del checkpoint cuantizado o del base para adaptaciones con LoRA en entornos MLX, dado el soporte de `custom_code` y el formato safetensors.
-- Evaluacion comparativa de modelos de 4B: emplear el modelo como linea base en pruebas de calidad de generacion frente a otras alternativas del mismo tamano en hardware consumer.
-- Despliegue en entornos educativos: laboratorios con equipos Apple que necesiten un modelo de generacion de texto con licencia permisiva y sin dependencia de servicios externos.
+- Asistentes conversacionales locales en Mac: el modelo puede gestionar dialogos multi-turno con hasta 32K tokens de contexto en un MacBook Air o Mac mini de 16 GB, sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Generacion de texto en aplicaciones de escritorio: integrable en apps nativas de macOS mediante mlx-lm, con una sola llamada (`mlx_lm.generate`) y un consumo de memoria de 4,37 GB, compatible con equipos de gama media.
+- Procesamiento de documentos largos: la ventana de 32K permite resumir o extraer informacion de contratos, informes o articulos extensos en local, manteniendo coherencia en pasajes largos.
+- Prototipado rapido de aplicaciones de IA: al ser un modelo base cuantizado con Apache 2.0, sirve para experimentar con prompts y flujos conversacionales antes de escalar a modelos mayores o a infraestructura en la nube.
+- Fine-tuning ligero o adaptacion en local: al estar bajo Apache 2.0 y en formato MLX, es una base razonable para LoRA o adaptaciones especificas de dominio en equipos Apple, aunque no se documenta soporte de entrenamiento en la model card.
+- Evaluacion comparativa de cuantizacion: el par 8-bit/4-bit del mismo autor permite medir el impacto de la cuantizacion en tareas reales antes de decidir el despliegue, con metricas KL y top-1 ya publicadas.
+- Despliegue en entornos sin GPU dedicada: sirve como alternativa a servidores con GPU para cargas de generacion de texto de baja concurrencia en oficinas o laboratorios con equipos Mac.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de la cuantizacion frente al BF16 de referencia, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+El autor publica metricas de fidelidad de la cuantizacion frente a la referencia BF16 (no benchmarks de tareas como MMLU o HumanEval, que no estan disponibles):
 
-| Metrica | MLX 8-bit | MLX 4-bit (OBS) |
-|---|---:|---:|
-| Tamano | 4,37 GB | 2,4 GB |
-| WikiText-2 KL | 0,001580 | 0,039792 |
-| WikiText-2 top-1 | 98,32% | 89,26% |
-| Held-out KL | 0,000673 | 0,029558 |
-| Held-out top-1 | 98,87% | 90,62% |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs MLX 8-bit (affine g=64, BF16 en normas/escalas/sesgos) | 4,37 GB | 0,001580 | 98,32 % | 0,000673 | 98,87 % |
+| Xylolabs MLX 4-bit (OBS) | 2,4 GB | 0,039792 | 89,26 % | 0,029558 | 90,62 % |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 4,4 GB de pesos; en la practica el autor indica que cabe en equipos con 16 GB de memoria unificada manteniendo contexto de 32K.
-- GPU recomendadas: Apple Silicon (M-series) con memoria unificada de 16, 24, 36, 48, 64, 128 o 256 GB segun la tabla del autor (MacBook Air, Mac mini, MacBook Pro, Mac Studio, Mac Studio Ultra).
-- Cabe en GPU consumer de Apple: si, desde 16 GB de memoria unificada. No se documenta soporte para GPU NVIDIA o AMD en esta variante MLX.
-- Opciones de despliegue: `mlx_lm` (libreria MLX); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- VRAM/memoria unificada estimada: 4,37 GB de pesos en 8-bit; con overhead de ejecucion y contexto de 32K, el autor indica que cabe desde 16 GB de memoria unificada.
+- GPU recomendadas: chips de Apple Silicon (series M). El autor lista MacBook Air, Mac mini, MacBook Pro, Mac Studio y Mac Studio Ultra con 16, 24, 36, 48, 64, 128 y 256 GB de memoria unificada, todos con contexto de 32K.
+- Cabe en GPU de consumo: si, en equipos Apple con 16 GB o mas de memoria unificada; no aplica a GPU NVIDIA/AMD porque el formato es MLX.
+- Opciones de despliegue: mlx-lm (`mlx_lm.generate --model Xylolabs/Spark-X2.6-4B-Base-MLX-8bit --prompt "Hello"`); no se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Xylolabs/Spark-X2.6-4B-Base-MLX-8bit | 4,11B | 32K | MLX safetensors 8-bit | Apache 2.0 | 4,37 GB; KL 0,001580 |
-| Xylolabs/Spark-X2.6-4B-Base-MLX-4bit | 4,11B | 32K | MLX safetensors 4-bit OBS | Apache 2.0 | 2,4 GB; KL 0,039792 |
-| XHToken/Spark-X2.6-4B-Base | 4,11B | no disponible | BF16 | Apache 2.0 (segun modelo derivado) | Referencia de fidelidad |
-
-No se dispone de datos de rendimiento en tareas para comparar con modelos de otros autores; la comparativa se limita a las variantes del mismo modelo base.
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+|---|---|---|---|---|---|
+| Spark-X2.6-4B-Base-MLX-8bit (este) | 4B | 32K | MLX 8-bit, Apple Silicon | Apache 2.0 | KL 0,001580 en WikiText-2; 4,37 GB |
+| Spark-X2.6-4B-Base-MLX-4bit | 4B | 32K | MLX 4-bit, Apple Silicon | Apache 2.0 | KL 0,039792 en WikiText-2; 2,4 GB |
+| XHToken/Spark-X2.6-4B-Base | 4B | 32K | BF16 (referencia) | no disponible en la informacion | Modelo base sin cuantizar |
+| Otros modelos de 4B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion: introduce una perdida pequena pero medible frente al BF16 (KL 0,001580 en WikiText-2), que puede acumularse en generaciones largas o tareas sensibles.
-- La model card no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad del modelo base.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; debe asumirse el comportamiento tipico de un modelo de 4B sin datos de alineacion documentados.
-- Idiomas soportados no declarados: no se puede garantizar calidad multilingue fuera del idioma o idiomas del entrenamiento original.
-- La variante esta pensada exclusivamente para MLX y Apple Silicon; no es portable directamente a CUDA sin conversion.
-- El tag `custom_code` implica que la carga requiere `trust_remote_code` en algunos entornos, con el riesgo asociado de ejecutar codigo del repositorio.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base XHToken/Spark-X2.6-4B-Base antes de un uso comercial.
-- El contexto de 32K figura en la tabla de hardware, no en una especificacion formal del modelo base; conviene validarlo empiricamente.
+- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; al ser un modelo base, no se garantiza un comportamiento alineado en conversacion sin ajuste posterior.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de benchmarks de tareas; el modelo es base y no se indica si ha recibido RLHF o DPO.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento en castellano ni en otros idiomas distintos del ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base XHToken/Spark-X2.6-4B-Base no indica su licencia en la informacion disponible, por lo que conviene verificarla antes de un despliegue comercial.
+- Dependencia de plataforma: el formato MLX solo se ejecuta en Apple Silicon; no es directamente portable a GPU NVIDIA o AMD sin reconversion.
+- El recuento de parametros de 4B procede del nombre del modelo y no esta verificado; el tamano del repo (4,4 GB) es coherente con pesos en 8 bits pero no debe usarse para inferir VRAM exacta.
+- La cuantizacion 8-bit introduce una perdida pequena pero medible (KL 0,001580 en WikiText-2); para tareas sensibles a la precision conviene validar frente al modelo BF16.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Base-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Base-MLX-8bit
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B-Base
 - Variante 4-bit: https://huggingface.co/Xylolabs/Spark-X2.6-4B-Base-MLX-4bit
-- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (referenciado en la model card, ruta relativa del repo): no disponible como enlace absoluto en la informacion proporcionada.
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/spark-x2.6-4b-base-mlx-8bit/
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

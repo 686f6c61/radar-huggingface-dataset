@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "david-thrower/HelixLM-tiny-5.0Mt-full-20261219-br83",
+  "slug": "david-thrower-helixlm-tiny-5-0mt-full-20261219-br83",
+  "author": "david-thrower",
+  "url": "https://huggingface.co/david-thrower/HelixLM-tiny-5.0Mt-full-20261219-br83",
+  "created_at": "2026-12-20T12:10:52.000Z",
+  "updated_at": "2026-12-20T12:44:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "helix",
+    "text-generation",
+    "ml-intern",
+    "custom_code",
+    "en",
+    "dataset:david-thrower/HelixLM-tiny-5.0Mt-9125pt-715it-20260427",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:open-web-math/open-web-math",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 17896972,
+  "parameters_human": "17.9M",
+  "storage_bytes": 71624632,
+  "storage_human": "72 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

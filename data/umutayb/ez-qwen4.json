@@ -20,7 +20,7 @@
     "long-context",
     "docker",
     "base_model:Qwen/Qwen4-35B-A3B",
-    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "base_model:drafter:Qwen/Qwen4-35B-A3B",
     "license:apache-2.0",
     "region:us"
   ],

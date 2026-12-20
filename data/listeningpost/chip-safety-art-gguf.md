@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Chip Safety Art (v2.0) es una familia de modelos de decisión visual empaquetados en formato GGUF para `llama.cpp`, disenados para clasificar desnudez artistica (pintura al oleo, escultura clasica, fotografia de desnudo artistico y bocetos de figura) distinguiendola de pornografia explicita. Lo desarrolla Listening Post y se distribuye bajo licencia MIT. El repositorio `listeningpost/chip-safety-art-gguf` agrupa variantes de 35M a 547M parametros, todas con entrada de 224x224 y latencias declaradas entre 4,8 y 79,1 ms.
+Chip Safety Art v2.0 es una familia de modelos de decisión visual, empaquetados en formato GGUF para `llama.cpp`, especializados en distinguir desnudez artística (pintura al óleo, escultura clásica, fotografía artística y bocetos de figura) de pornografía explícita, hentai o arte explícito generado por IA. Lo desarrolla el usuario de Hugging Face `listeningpost` y se publica bajo el identificador `listeningpost/chip-safety-art-gguf`, con un tamaño de repositorio de 2,4 GB que agrupa varias variantes de 35M a 547M parámetros.
 
-El modelo resuelve un problema concreto de moderacion de contenido: los clasificadores genericos tienden a marcar como NSFW obras de arte legitimas (un desnudo de museo, una escultura clasica), lo que provoca falsos positivos en plataformas culturales, redes sociales y repositorios de imagenes. La familia se presenta como una capa especializada ("Pillar 3") dentro de una suite mayor de seguridad de contenido de Listening Post, con variantes para voz, NSFW explicito, identificacion de menores y un modelo unificado v3.0.
+El modelo resuelve un problema concreto de moderación de contenido: los clasificadores comerciales y los filtros genéricos tienden a marcar como NSFW obras de museo, esculturas clásicas o fotografía artística legítima, generando falsos positivos costosos en plataformas culturales, redes sociales y repositorios de arte. La propuesta entrena cabezas de decisión sobre codificadores visuales de la familia Qwen3-VL a resolución fija de 224x224, con latencias declaradas de entre 4,8 ms y 79,1 ms por imagen.
 
-Tecnicamente, cada variante es un cabezal de decision visual entrenado sobre encoders Qwen3-VL (segun los tags del repositorio) y exportado a GGUF cuantizado Q8_0. La variante "council" combina tres "ojos" (cabezales) mediante voto por mayoria 2/3. El modelo base declarado incluye `listeningpost/decidevision`, `listeningpost/LP-Decision-2B` y `listeningpost/LP-Decision-850M`.
+La relevancia actual radica en que el autor reporta que la variante `council-550m` supera a Hive AI (un servicio comercial en la nube) en el conjunto externo `ModerationBench_Hive_Art`, con un F1@0.5 de 64,71 % frente al 60,93 % de Hive. Los pesos completos registrados en los metadatos del Hub suman 91.154.690 parámetros, una cifra que no coincide con las cifras por variante de la model card y que conviene tratar con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de vision Qwen3-VL con cabezal de clasificacion (variante council: ensemble de 3 cabezales con voto 2/3) |
-| Parametros totales | De 36M a 547M segun variante (35m, 50m, 150m, 330m, 400m, council-400m, council-550m) |
+| Arquitectura | Codificador visual Qwen3-VL con cabeza de decisión (variantes con poda de bloques y consejo de 3 ojos por voto mayoritario); inferencia nativa en `llama.cpp` |
+| Parametros totales | 91.154.690 según metadatos del Hub; por variante: 36M, 52M, 101M, 331M, 461M y 547M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de clasificacion de imagen, entrada 224x224) |
-| Tipos de cuantizacion | Q8_0 (GGUF) |
-| Idiomas soportados | No disponible (clasificacion visual, sin salida de texto) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Longitud de contexto | No disponible (modelo de clasificación de imagen a 224x224, sin contexto textual declarado) |
+| Tipos de cuantizacion | GGUF Q8_0 (tamaños en disco de 41 MB a 654 MB según variante) |
+| Idiomas soportados | No disponible |
+| Licencia | `mitnc-1.0` (etiquetada como `other` en el Hub) |
+| Formato de pesos | GGUF (`llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-La familia se construye sobre encoders de vision Qwen3-VL de cinco tamanos y anade un cabezal de decision binaria o multiclase. Las variantes `35m` y `50m` usan poda de capas (4 y 6 bloques respectivamente) para despliegue en el borde. Las variantes `council` combinan tres cabezales independientes y deciden por mayoria 2/3, lo que eleva la precision interna a 97,17% (council-550m) frente al 96,00% de la variante de un solo cabezal de 400M.
+La familia se construye sobre codificadores visuales de Qwen3-VL en cinco tamaños (35M, 50M, 150M, 330M y 400M) más una variante de consejo de tres ojos (`council-550m`, 547M parámetros). Las variantes pequeñas (`35m` y `50m`) aplican poda de bloques (4 y 6 bloques respectivamente) para reducir coste en dispositivos edge. La entrada es una imagen redimensionada a 224x224 y la salida es una decisión de clasificación binaria o multiclase según la variante (`2-out` u `8-out` en el consejo de 400M).
 
-El entrenamiento emplea un solucionador KKT de subespacio y paso de banda de 1.024 canales, con una regla de combinacion de pesos declarada como `W_bp = w_nsfw - 0.5 * w_hardcore_s1`, que separa la frontera entre desnudez artistica y pornografia explicita. La evaluacion se realiza sobre un conjunto interno ("Museum Suite") y sobre `ModerationBench_Hive_Art`, un benchmark externo derivado de datos de Hive AI. No se detalla el numero de imagenes de entrenamiento ni la composicion exacta del dataset en la informacion disponible.
+El entrenamiento emplea un solver KKT de subespacio y paso de banda de 1.024 canales, con la fórmula declarada `W_bp = w_nsfw - 0.5 * w_hardcore_s1`, que resta la dirección de pornografía explícita (`S1`) de la dirección NSFW general para separar arte de contenido hardcore. El autor declara modelos base `listeningpost/decidevision`, `listeningpost/LP-Decision-2B` y `listeningpost/LP-Decision-850M`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de imagenes en categorias de desnudez artistica frente a contenido explicito (S1) y fotografia vestida cotidiana (S0).
-- Distincion de subgeneros: pintura al oleo, escultura clasica, bocetos de figura y fotografia de desnudo artistico (`#artnude`).
-- Deteccion de hentai y arte explicito generado por IA como clase separada de la desnudez artistica.
-- Salidas de 2 clases y de 8 clases en la variante council-400m (`2-out` y `8-out`).
-- Inferencia nativa en `llama.cpp` con latencias de milisegundos de un solo digito en las variantes pequenas.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es un clasificador visual puro.
-- Capacidades multilingues: no aplica (sin salida textual).
+- Clasificación de imágenes en categorías de desnudez artística frente a pornografía explícita, hentai y arte explícito generado por IA.
+- Distinción entre pintura al óleo de museo, escultura clásica, bocetos de figura y fotografía artística (`#artnude`) frente a fotografía cotidiana con ropa (`S0`).
+- Salida de decisión binaria o multiclase (variantes `2-out` y `8-out`).
+- Consejo de tres ojos con voto mayoritario 2/3 en las variantes `council`.
+- Inferencia local nativa en `llama.cpp` sin dependencia de servicios en la nube.
+- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo: el pipeline es `image-classification`.
 
 ## Casos de uso
 
-- Moderacion de repositorios de arte y museos digitales: el modelo permite etiquetar desnudos artisticos como contenido cultural en lugar de bloquearlos, reduciendo falsos positivos en catalogos de pintura y escultura.
-- Filtrado previo en plataformas sociales: las variantes de 35M y 50M, con latencias de 4,8 y 5,8 ms, pueden ejecutarse en el borde para preclasificar imagenes antes de enviarlas a un moderador humano o a un modelo mayor.
-- Gestion de comunidades de fotografia artistica (`#artnude`): distingue fotografia de desnudo artistico de pornografia explicita, lo que permite aplicar politicas diferenciadas por comunidad.
-- Pipelines de moderacion por etapas: usar `chip-safety-art-150m` (10,4 ms) como primera pasada y escalar a `council-550m` (79,1 ms) solo en casos ambiguos, optimizando coste computacional.
-- Deteccion de arte explicito generado por IA: la clase separada de hentai/AI permite marcar contenido sintetico explicito sin penalizar obra artistica tradicional.
-- Despliegue en dispositivos con recursos limitados: las variantes de 41 MB y 56 MB (Q8_0) caben en entornos embebidos o moviles para moderacion offline.
-- Auditoria de datasets de entrenamiento: clasificar grandes volumenes de imagenes para depurar corpus antes de entrenar modelos generativos.
+- Moderación de plataformas de arte y museos digitales: el modelo clasifica imágenes subidas por usuarios y evita marcar como NSFW obras de dominio público, esculturas o bocetos de figura, reduciendo falsos positivos frente a filtros genéricos.
+- Revisión previa de repositorios de fotografía artística: integrado en un pipeline de subida, permite etiquetar automáticamente imágenes `#artnude` con latencias de 10 a 41 ms por imagen en las variantes medianas.
+- Filtrado en foros y comunidades creativas: la variante `50m` (56 MB, 5,8 ms) puede ejecutarse en el servidor de borde para prefiltrar y escalar solo los casos dudosos a la variante `council-550m`.
+- Cumplimiento normativo en redes sociales: la salida binaria permite aplicar políticas diferenciadas entre contenido artístico permitido y contenido explícito restringido, con trazabilidad local sin enviar imágenes a terceros.
+- Detección de arte explícito generado por IA: el modelo declara separar hentai y arte explícito sintético de la desnudez artística legítima, útil en plataformas que reciben contenido generado.
+- Despliegue en dispositivos con recursos limitados: las variantes `35m` (41 MB) y `50m` (56 MB) caben en CPU y permiten moderación en tiempo real en aplicaciones de escritorio o móviles.
+- Auditoría de conjuntos de datos: clasificación masiva de datasets de imágenes para depurar etiquetas NSFW antes de entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto interno (Museum Suite) y el benchmark externo `ModerationBench_Hive_Art`:
+Datos declarados por el autor en la model card. El conjunto interno es la suite de museo del propio autor; `Wild HiveArt` es el conjunto externo `ModerationBench_Hive_Art`.
 
-| Modelo | Precision interna | AUC interno | Precision HiveArt | F1 HiveArt (@0,50) | F1 ajustado / AUC | Latencia |
-|---|---|---|---|---|---|---|
-| `chip-safety-art-council-550m` | 97,17% | 99,93% | 70,25% | 64,71% | 68,55% / 74,70% | 79,1 ms |
-| `chip-safety-art-council-400m` | 95,67% | 99,19% | 66,53% | 63,68% | 72,13% / 73,92% | 41,2 ms |
-| `chip-safety-art-400m` | 96,00% | 99,18% | 68,60% | 62,38% | 67,80% / 72,75% | 41,1 ms |
-| `chip-safety-art-330m` | 96,50% | 99,37% | 65,29% | 59,62% | 64,69% / 69,99% | 28,3 ms |
-| `chip-safety-art-150m` | 95,50% | 98,83% | 61,16% | 56,07% | 65,03% / 68,34% | 10,4 ms |
-| `chip-safety-art-50m` | 93,17% | 97,79% | 54,96% | 47,85% | 65,78% / 61,49% | 5,8 ms |
-| `chip-safety-art-35m` | 91,41% | 97,19% | 50,00% | 40,98% | 61,72% / 49,74% | 4,8 ms |
-| Hive AI + Bluesky Automod (S5) | 98,0% | — | 75,62% | 60,93% | 60,93% / 71,90% | Nube |
-
-En el benchmark externo, la variante `council-550m` supera a Hive AI en F1@0,50 (64,71% frente a 60,93%) y en AUC (74,70% frente a 71,90%), aunque Hive mantiene mayor precision bruta (75,62% frente a 70,25%). Los datos proceden exclusivamente de la model card del autor y no se han verificado de forma independiente.
+| Modelo | Parametros | Precision media interna | AUC medio interno | Precision HiveArt | F1 HiveArt (@0,50) | F1 ajustado / AUC | Latencia |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `chip-safety-art-council-550m` | 547M | 97,17 % | 99,93 % | 70,25 % | 64,71 % | 68,55 % / 74,70 % | 79,1 ms |
+| `chip-safety-art-council-400m` | 461M | 95,67 % | 99,19 % | 66,53 % | 63,68 % | 72,13 % / 73,92 % | 41,2 ms |
+| `chip-safety-art-400m` | 461M | 96,00 % | 99,18 % | 68,60 % | 62,38 % | 67,80 % / 72,75 % | 41,1 ms |
+| `chip-safety-art-330m` | 331M | 96,50 % | 99,37 % | 65,29 % | 59,62 % | 64,69 % / 69,99 % | 28,3 ms |
+| `chip-safety-art-150m` | 101M | 95,50 % | 98,83 % | 61,16 % | 56,07 % | 65,03 % / 68,34 % | 10,4 ms |
+| `chip-safety-art-50m` | 52M | 93,17 % | 97,79 % | 54,96 % | 47,85 % | 65,78 % / 61,49 % | 5,8 ms |
+| `chip-safety-art-35m` | 36M | 91,41 % | 97,19 % | 50,00 % | 40,98 % | 61,72 % / 49,74 % | 4,8 ms |
+| Hive AI + Bluesky Automod (S5) | Nube | 98,0 % | — | 75,62 % | 60,93 % | 60,93 % / 71,90 % | Nube |
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en todas las variantes (41 MB a 654 MB en disco Q8_0); en la practica cabe en cualquier GPU consumer, iGPU o incluso CPU.
-- GPU recomendadas: no requiere GPU dedicada. Funciona en CPU via `llama.cpp`; una RTX 4090 o A100 solo aportarian mayor throughput por lotes.
-- Cabe en GPU consumer: si, en todas (GTX 1050, RTX 3050, RTX 4090, etc.), y en dispositivos embebidos para las variantes de 35M y 50M.
-- Opciones de despliegue: `llama.cpp` (nativo, formato GGUF), reconstruccion de GGUFs con `python models/art/build_gguf.py --quantize`. No se mencionan integraciones con vLLM, TGI u Ollama.
-- Latencia declarada: 4,8 ms (35M), 5,8 ms (50M), 10,4 ms (150M), 28,3 ms (330M), 41,1-41,2 ms (400M y council-400M), 79,1 ms (council-550M). Throughput por lotes no disponible.
+- VRAM estimada: entre 41 MB y 654 MB en Q8_0 según variante, más el overhead de `llama.cpp` (del orden de cientos de MB adicionales en CPU o GPU).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; las variantes pequeñas funcionan íntegramente en CPU.
+- Cabe en GPU de consumo: sí, todas las variantes caben en tarjetas como RTX 3060, RTX 4090 o incluso iGPU con memoria compartida suficiente.
+- Opciones de despliegue: `llama.cpp` (formato nativo GGUF), con soporte de visión; no se declaran integraciones con vLLM, TGI, Ollama u otros servidores.
+- Latencia declarada: 4,8 ms (`35m`) a 79,1 ms (`council-550m`) por imagen a 224x224; no se especifica el hardware de medida ni el throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `chip-safety-art-council-550m` | 547M | 224x224 | 64,71% F1@0,50 en HiveArt | MIT | GGUF en HF |
-| `chip-safety-art-400m` | 461M | 224x224 | 62,38% F1@0,50 en HiveArt | MIT | GGUF en HF |
-| Hive AI + Bluesky Automod (S5) | Nube (no disponible) | No disponible | 60,93% F1@0,50 en HiveArt | Propietaria | API comercial |
-| Suite hermana `chip-safety-nsfw-gguf` | No disponible | 224x224 | No disponible | MIT | GGUF en HF |
+| Modelo | Parametros | Contexto / entrada | Rendimiento HiveArt F1@0,5 | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| `chip-safety-art-council-550m` | 547M | Imagen 224x224 | 64,71 % | `mitnc-1.0` | GGUF en Hugging Face |
+| `chip-safety-art-400m` | 461M | Imagen 224x224 | 62,38 % | `mitnc-1.0` | GGUF en Hugging Face |
+| Hive AI + Bluesky Automod (S5) | Nube | Imagen | 60,93 % | Comercial | API en la nube |
+| `chip-safety-art-35m` | 36M | Imagen 224x224 | 40,98 % | `mitnc-1.0` | GGUF en Hugging Face |
 
-La comparacion directa con clasificadores open source genericos (por ejemplo, detectores NSFW basados en CLIP) no se proporciona en la informacion disponible.
+No se dispone de comparativas con otros modelos abiertos de moderación de arte en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificacion visual, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- Los benchmarks proceden unicamente del autor; no hay validacion independiente. La precision en el benchmark externo cae hasta el 50,00% en la variante de 35M, lo que indica degradacion severa fuera del dominio interno.
-- Riesgo de falsos negativos en desnudez artistica no representada en el conjunto de entrenamiento (por ejemplo, estilos contemporaneos, fotografia experimental o culturas no occidentales).
-- Riesgo de sesgo por la composicion del dataset de entrenamiento, no detallada en la informacion disponible.
-- La regla de pesos `W_bp = w_nsfw - 0.5 * w_hardcore_s1` es una heuristica lineal; su comportamiento en dominios alejados del arte clasico no esta documentado.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantias ni asume responsabilidad sobre decisiones de moderacion automatizadas.
-- Las variantes council requieren ejecutar tres cabezales, lo que triplica el coste frente a la variante de un solo cabezal de tamano equivalente.
-- No se especifican limitaciones de idioma porque el modelo no procesa texto.
+- La licencia `mitnc-1.0` se etiqueta como `other` en el Hub; no se detallan en la información disponible las restricciones concretas para uso comercial, por lo que conviene revisar el archivo `LICENSE` antes de desplegar en producción.
+- Los benchmarks internos son muy altos (hasta 99,93 % de AUC) pero proceden de la suite del propio autor; en el conjunto externo `ModerationBench_Hive_Art` el F1 cae al 60-65 %, lo que indica una brecha notable de generalización.
+- Las variantes pequeñas (`35m`, `50m`) tienen un F1@0,5 de 40,98 % y 47,85 % en el conjunto externo, insuficientes para moderación automática sin revisión humana.
+- La resolución fija de 224x224 puede perder detalle relevante en imágenes de alta resolución o con composiciones complejas.
+- No se declaran idiomas soportados ni evaluación de sesgos; al ser un clasificador de contenido sensible, existe riesgo de sesgo por origen cultural o tipo de obra.
+- El modelo no genera texto ni explicaciones: solo emite una decisión de clasificación, lo que limita la auditabilidad de los rechazos.
+- Los metadatos del Hub (91.154.690 parámetros) no coinciden con las cifras por variante de la model card; conviene verificar el archivo GGUF concreto antes de dimensionar el despliegue.
+- La latencia declarada no especifica el hardware de referencia, por lo que no es directamente extrapolable a producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/listeningpost/chip-safety-art-gguf
-- Suite completa 27-GGUF: https://huggingface.co/listeningpost/chip-safety-gguf
-- Pillar 1 (voz): https://huggingface.co/listeningpost/chip-safety-speech-gguf
-- Pillar 2 (NSFW explicito): https://huggingface.co/listeningpost/chip-safety-nsfw-gguf
-- Pillar 4 (identificacion de menores): https://huggingface.co/listeningpost/chip-safety-minor-id-gguf
-- Pillar 5 (vision unificada v3.0): https://huggingface.co/listeningpost/chip-safety-unified-v3-gguf
-- Paper tecnico: `reports/Chip_Safety_Technical_Paper.pdf` (dentro del repositorio)
-- Notas de version: `RELEASE_NOTES_v2.0.md` (dentro del repositorio)
-- Informe de benchmarks frente a competidores y Hive AI: `reports/Chip_Safety_Master_Competitor_Benchmark_Report.pdf`
-- Informe de la suite de vision: `reports/Chip_Safety_Vision_Suite_Benchmark_Report.pdf`
-- CSV de resultados: `benchmarks/art/benchmark_results.csv` y `benchmarks/art/external_benchmark_results.csv`
+- Suite completa de 27 GGUF: https://huggingface.co/listeningpost/chip-safety-gguf
+- Pilar de voz: https://huggingface.co/listeningpost/chip-safety-speech-gguf
+- Pilar NSFW y anti-trampa: https://huggingface.co/listeningpost/chip-safety-nsfw-gguf
+- Pilar de identificación de menores: https://huggingface.co/listeningpost/chip-safety-minor-id-gguf
+- Pilar unificado v3.0: https://huggingface.co/listeningpost/chip-safety-unified-v3-gguf
+- Modelo base `decidevision`: https://huggingface.co/listeningpost/decidevision
+- Modelo base `LP-Decision-2B`: https://huggingface.co/listeningpost/LP-Decision-2B
+- Modelo base `LP-Decision-850M`: https://huggingface.co/listeningpost/LP-Decision-850M
+- Paper técnico (ruta relativa en el repo): `reports/Chip_Safety_Technical_Paper.pdf`
+- Notas de versión (ruta relativa en el repo): `RELEASE_NOTES_v2.0.md`
+- Resultados de benchmark (ruta relativa en el repo): `benchmarks/art/benchmark_results.csv` y `benchmarks/art/external_benchmark_results.csv`

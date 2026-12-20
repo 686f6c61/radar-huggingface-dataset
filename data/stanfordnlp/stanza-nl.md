@@ -2,91 +2,84 @@
 
 ## Resumen
 
-Stanza-nl es el paquete de modelos lingüísticos de Stanza para el neerlandés (código ISO `nl`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de más de 70 idiomas que cubre el pipeline completo desde texto en bruto hasta análisis sintáctico y reconocimiento de entidades. Este repositorio concreto contiene los modelos entrenados específicamente para neerlandés, etiquetado en Hugging Face con la tarea de token-classification.
+Stanza para neerlandés (`stanfordnlp/stanza-nl`) es el paquete de modelos de análisis lingüístico del proyecto Stanza del grupo NLP de Stanford, distribuido a través de Hugging Face. No es un modelo generativo único, sino una colección de modelos de etiquetado de tokens y análisis sintáctico que conforman el pipeline completo de procesamiento lingüístico para el idioma neerlandés: tokenización, segmentación de frases, lematización, etiquetado POS, morfología, análisis de dependencias y reconocimiento de entidades nombradas (NER).
 
-El modelo resuelve tareas de procesamiento del lenguaje natural a nivel lingüístico: tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas (NER). Es relevante para investigadores y desarrolladores que necesitan un pipeline lingüístico completo y preciso para neerlandés sin tener que entrenar modelos propios, con la ventaja de una licencia permisiva Apache 2.0 y una integración directa con la librería Stanza.
+El repositorio se publica bajo la etiqueta `token-classification` y la librería `stanza`, con licencia Apache 2.0 y soporte exclusivo para neerlandés (`nl`). La versión empaquetada es la 1.16.0.1, con actualizaciones automáticas generadas mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. El tamaño del repositorio es de 16,0 GB, lo que refleja que contiene múltiples modelos y recursos (incluidos embeddings o ficheros de vocabulario) para todas las tareas del pipeline.
 
-La versión del modelo es la 1.16.0 (tag `v1.16.0` en el repositorio). El repositorio ocupa 15,4 GB, lo que refleja que contiene múltiples modelos neuronales (uno por tarea del pipeline) más los recursos léxicos asociados. La arquitectura interna de cada componente es de redes neuronales profundas basadas en BiLSTM con embeddings de palabras y caracteres, aunque la model card no detalla las especificaciones de cada submodelo.
+Su relevancia actual radica en que ofrece un pipeline lingüístico listo para producción en neerlandés con una API única y coherente, integrable en flujos de procesamiento de texto estructurado, extracción de información y preprocesado para otros sistemas de NLP. Es una alternativa consolidada y de código abierto frente a herramientas propietarias de análisis sintáctico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales BiLSTM con embeddings de palabras y caracteres (pipeline multi-modelo por tarea) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | neerlandés (`nl`) |
+| Arquitectura | No disponible (pipeline de modelos de etiquetado de tokens y análisis sintáctico; la model card no detalla la arquitectura interna) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Neerlandes (nl) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF; gestionados por la librería `stanza`) |
+| Formato de pesos | No disponible (repositorio de la libreria `stanza`; tamano del repo 16,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline en la que cada tarea lingüística se resuelve con un modelo neuronal independiente. Para neerlandés, el paquete incluye modelos de tokenización, lematización, etiquetado POS (Universal Dependencies), análisis de dependencias y NER. Los componentes se basan en redes BiLSTM que combinan embeddings de palabras preentrenados con embeddings de caracteres, una elección habitual en la familia Stanza por su equilibrio entre precisión y eficiencia.
+La model card no proporciona detalles sobre la arquitectura interna, el número de parámetros ni los datos de entrenamiento. Stanza se describe como una colección de herramientas para el análisis lingüístico que cubre desde texto bruto hasta análisis sintáctico y reconocimiento de entidades, con modelos de última generación por idioma. El paquete para neerlandés se etiqueta como `token-classification` e incluye los componentes del pipeline de Stanza (tokenización, POS, lematización, dependencias, NER), aunque la información disponible no desglosa cada componente ni sus métricas de entrenamiento.
 
-Los datos de entrenamiento concretos (número de tokens, composición del corpus, uso de RLHF o DPO) no están disponibles en la información proporcionada. Stanza se entrena principalmente sobre treebanks de Universal Dependencies y corpus anotados de NER; no obstante, la model card no detalla la composición exacta del dataset para neerlandés ni las innovaciones técnicas específicas de esta versión.
+No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). La versión publicada es la 1.16.0.1, generada automáticamente y actualizada el 20 de diciembre de 2026.
 
 ## Capacidades
 
-- Tokenización de texto en neerlandés.
-- Lematización de formas superficiales a su lema.
-- Etiquetado morfosintáctico (POS) con el esquema Universal Dependencies.
-- Análisis de dependencias sintácticas (árboles de dependencias).
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto en bruto de extremo a extremo mediante la librería Stanza.
-- Integración con el ecosistema Stanza (API de Python, servidor de anotación).
-- No soporta tool calling ni function calling.
-- No incorpora modo de razonamiento ni capacidades multimodales (visión o audio).
-- Capacidad multilingüe limitada: este paquete es exclusivo para neerlandés.
+- Análisis lingüístico completo del neerlandés: tokenización, segmentación de frases, lematización, etiquetado POS y morfológico.
+- Análisis de dependencias sintácticas (parseo de dependencias).
+- Reconocimiento de entidades nombradas (NER) en neerlandés.
+- Procesamiento por lotes de texto mediante la librería `stanza`.
+- Integración con el ecosistema Stanza (web y repositorio GitHub).
+- Soporte multilingüe a nivel de proyecto (Stanza cubre muchos idiomas), aunque este paquete concreto solo soporta neerlandés.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Análisis lingüístico académico: extracción de árboles de dependencias y etiquetas POS de corpus en neerlandés para estudios de sintaxis o lingüística computacional, aprovechando el pipeline completo de Stanza.
-- Construcción de corpus anotados: generación automática de anotaciones lingüísticas (lemas, POS, dependencias, entidades) sobre grandes volúmenes de texto neerlandés para entrenar modelos posteriores.
-- Extracción de información: identificación de entidades nombradas (personas, organizaciones, lugares) en documentos neerlandeses como paso previo a tareas de enlazado de entidades o construcción de grafos de conocimiento.
-- Preprocesamiento para búsqueda y recuperación: lematización y tokenización de documentos neerlandeses para normalizar índices de búsqueda y mejorar la coincidencia de términos.
-- Análisis de sentimiento y minería de opiniones: uso de las etiquetas POS y dependencias para identificar sujetos, objetos y modificadores en reseñas o redes sociales en neerlandés.
-- Enseñanza de idiomas y herramientas educativas: análisis gramatical automático de frases neerlandesas para generar explicaciones sintácticas o ejercicios.
-- Moderación de contenido asistida: detección de entidades y estructura sintáctica en textos neerlandeses para clasificación posterior.
+- Extracción de entidades en documentos neerlandeses: usar el componente NER del pipeline para detectar personas, organizaciones y lugares en contratos, noticias o informes, aprovechando que el paquete está entrenado específicamente para neerlandés.
+- Preprocesado para búsqueda y recuperación de información: aplicar tokenización, lematización y POS para normalizar corpus neerlandeses antes de indexarlos en motores de búsqueda o sistemas de recuperación.
+- Análisis sintáctico para minería de relaciones: emplear el parseo de dependencias para identificar sujetos, objetos y modificadores en frases neerlandesas, útil en pipelines de extracción de relaciones.
+- Etiquetado POS y morfológico en corpus académicos: procesar grandes volúmenes de texto neerlandés para estudios lingüísticos o anotación automática de corpus.
+- Normalización de texto para modelos downstream: generar representaciones lingüísticas (lemas, POS, dependencias) que alimenten clasificadores o sistemas de extracción de información en neerlandés.
+- Procesamiento de atención al cliente en neerlandés: analizar tickets y conversaciones para extraer entidades y estructura sintáctica antes de aplicar reglas de enrutamiento o clasificación.
+- Anonimización y detección de datos sensibles: combinar NER con reglas para localizar nombres y entidades en documentos neerlandeses antes de su publicación o compartición.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al tratarse de modelos BiLSTM (no transformers de gran tamaño), el consumo de memoria es moderado en comparación con LLM, pero el repositorio completo de 15,4 GB incluye todos los componentes del pipeline.
-- GPU recomendadas: no disponibles de forma específica; los modelos Stanza pueden ejecutarse en CPU y en GPU consumer (por ejemplo, RTX 3060 o superiores) sin problemas, aunque no se detallan requisitos oficiales.
-- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño de los submodelos BiLSTM.
-- Opciones de despliegue: librería `stanza` (Python), servidor de anotación de Stanza. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo transformer.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio es de 16,0 GB, lo que sugiere que el almacenamiento en disco necesario puede ser elevado si se descargan todos los componentes.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería `stanza` (instalación vía pip) es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanfordnlp/stanza-nl | Neerlandés | Tokenización, lematización, POS, dependencias, NER | Apache 2.0 | Hugging Face, librería Stanza |
-| spaCy `nl_core_news_lg` | Neerlandés | Tokenización, POS, dependencias, NER | MIT | spaCy, pip |
-| Frog (Radboud University) | Neerlandés | Tokenización, lematización, POS, dependencias, NER | no disponible | Software académico |
-| Trankit (multilingüe) | Multilingüe (incluye neerlandés) | Pipeline completo | Apache 2.0 | GitHub, pip |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia cualitativa, Stanza compite con otras herramientas de análisis lingüístico para neerlandés (por ejemplo, spaCy o UDPipe), pero no se han facilitado métricas que permitan una comparación cuantitativa.
 
-La comparación cuantitativa de rendimiento entre estas alternativas no está disponible en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-nl | No disponible | No disponible | Apache 2.0 | Hugging Face / libreria stanza |
+| Alternativas (spaCy, UDPipe) | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para neerlandés; no debe usarse con otros idiomas.
-- No es un modelo generativo: no produce texto libre ni responde a instrucciones.
-- Riesgo de errores en textos muy informales, con ortografía no estándar o dominios alejados de los corpus de entrenamiento (noticias, Wikipedia, etc.).
-- La cobertura NER depende de las categorías anotadas en los corpus de entrenamiento; puede fallar en dominios especializados (biomedicina, legal).
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las licencias de los corpus subyacentes de Universal Dependencies.
-- El repositorio de 15,4 GB incluye todos los componentes; el despliegue requiere gestionar la descarga y el almacenamiento de todo el paquete.
-- No se documentan sesgos específicos, pero al entrenarse sobre corpus periodísticos y enciclopédicos puede heredar sesgos de representación de esos datos.
-- La model card no detalla límites de longitud de contexto; el procesamiento se realiza por frases u oraciones, no sobre documentos completos de forma nativa.
+- El paquete solo soporta neerlandés; no es multilingüe.
+- No se documentan sesgos conocidos ni tasas de alucinación, pero al ser un pipeline de etiquetado, los errores se manifiestan como etiquetas incorrectas o parseos erróneos.
+- La información sobre arquitectura, parámetros y entrenamiento es escasa en la model card; conviene consultar la documentación del proyecto Stanza para detalles técnicos.
+- La licencia Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft, pero deben respetarse las condiciones de la licencia.
+- El tamaño del repositorio (16,0 GB) puede implicar requisitos de almacenamiento y descarga considerables en producción.
+- No se dispone de datos de latencia ni throughput, por lo que el dimensionamiento en producción debe validarse empíricamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-nl
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models

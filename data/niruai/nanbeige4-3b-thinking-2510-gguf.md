@@ -1,89 +1,79 @@
 # niruai/Nanbeige4-3B-Thinking-2510-GGUF
 
 ## Resumen
+Nanbeige4-3B-Thinking-2510-GGUF es la version cuantizada en formato GGUF del modelo Nanbeige4-3B-Thinking-2510, un modelo de lenguaje de aproximadamente 3.900 millones de parametros orientado a razonamiento paso a paso en matematicas, logica y programacion. La cuantizacion la publica niruai, un laboratorio independiente de IA de India centrado en modelos ligeros para dispositivos de borde (telefonos, portatiles y hardware de bajo coste), y deriva de los pesos originales publicados por el equipo Nanbeige bajo licencia Apache 2.0.
 
-Nanbeige4-3B-Thinking-2510-GGUF es la versión cuantizada en formato GGUF del modelo Nanbeige4-3B-Thinking-2510, un modelo de lenguaje de aproximadamente 3.900 millones de parámetros desarrollado por el equipo Nanbeige y orientado a razonamiento paso a paso en matemáticas, lógica y programación. Esta distribución concreta la publica NIRU AI, un laboratorio independiente con sede en India centrado en llevar modelos competentes a dispositivos de borde (teléfonos, portátiles y hardware de bajo coste).
+El modelo emplea un esquema de razonamiento con etiquetas think: genera una cadena de pensamiento interna antes de emitir la respuesta final, lo que produce salidas mas largas que las de un modelo de chat convencional. Con 3.933.637.120 parametros en los metadatos del Hub y un repositorio de 11,9 GB que agrupa varias cuantizaciones (Q8_0, Q6_K, Q4_K_M y Q3_K_M), esta pensado para ejecutarse con llama.cpp en CPU o con descarga parcial a GPU.
 
-El modelo base es un transformer tipo Llama de 3B parámetros que genera su cadena de razonamiento antes de emitir la respuesta final, de modo que produce salidas más largas que un modelo de chat convencional. Esta versión GGUF permite ejecutarlo con llama.cpp y herramientas compatibles, con cuatro niveles de cuantización que van de 1,8 GB (Q3_K_M) a 4,2 GB (Q8_0), lo que lo hace viable en equipos sin GPU dedicada.
+Su relevancia actual radica en que permite ejecutar un modelo de razonamiento de ~3B en equipos sin GPU dedicada o con VRAM limitada, manteniendo el modo de pensamiento del modelo original. El soporte de idiomas declarado se limita a ingles y chino.
 
-La relevancia actual del modelo reside en su relación entre capacidad de razonamiento y requisitos de hardware: un modelo de 3B con modo de pensamiento explícito que cabe en memoria de consumo y se distribuye bajo licencia Apache 2.0, lo que facilita su integración en productos comerciales y en pipelines locales sin depender de APIs externas.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (según tags del repo) |
-| Parámetros totales | 3.933.637.120 (~3,9B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Q8_0, Q6_K, Q4_K_M, Q3_K_M |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer tipo Llama (la model card etiqueta el modelo como "llama"); detalles internos no disponibles |
+| Parametros totales | 3.933.637.120 (~3,9B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, Q3_K_M |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (derivados de safetensors del modelo base) |
+| Formato de pesos | GGUF (generado con llama.cpp a partir de un F16 GGUF intermedio) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no detalla la arquitectura interna mas alla de la etiqueta "llama" del repositorio y del pipeline de text-generation. El modelo original Nanbeige4-3B-Thinking-2510 esta orientado al razonamiento: la model card indica que escribe su razonamiento entre marcadores de pensamiento antes de dar la respuesta final, comportamiento propio de modelos entrenados con cadenas de pensamiento. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
 
-El modelo base Nanbeige4-3B-Thinking-2510 es un transformer denso de aproximadamente 3.900 millones de parámetros con arquitectura de la familia Llama, según indican las etiquetas del repositorio. Está diseñado con un modo de razonamiento explícito: genera su cadena de pensamiento entre etiquetas think antes de producir la respuesta final, un patrón habitual en modelos entrenados para tareas de matemáticas, lógica y código.
-
-La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se especifican innovaciones técnicas adicionales como decodificación especulativa o atención lineal. Lo que sí se documenta es el proceso de cuantización: los pesos originales en safetensors se convirtieron primero a GGUF en F16 con llama.cpp y después se cuantizaron a cada formato publicado, con comprobaciones puntuales mediante diversos prompts para verificar la fiabilidad de las salidas.
+La cuantizacion se realizo con llama.cpp: primero se convirtieron los pesos originales de Hugging Face a un GGUF en F16 y despues se cuantizaron a cada formato publicado. El autor indica que las cuantizaciones se comprobaron con varias muestras de prompts y se consideraron fiables, aunque no se publican metricas de degradacion por cuantizacion.
 
 ## Capacidades
-
-- Razonamiento paso a paso con cadena de pensamiento explícita entre etiquetas think antes de la respuesta final.
-- Resolución de problemas matemáticos, como el ejemplo de la model card (cálculo de 17 × 23 con razonamiento intermedio).
-- Razonamiento lógico y tareas de deducción secuencial.
-- Generación de código y asistencia en programación, según la descripción del modelo base.
-- Conversación multi-turno en modo chat.
-- Soporte de inglés y chino.
-- Ejecución local en CPU y con offloading a GPU mediante llama.cpp.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento paso a paso mediante etiquetas think, con cadena de pensamiento previa a la respuesta final.
+- Resolucion de problemas matematicos y de logica (la model card cita matematicas, logica y programacion como dominios objetivo).
+- Generacion y asistencia en codigo.
+- Modo chat/conversacional, con la etiqueta "conversational" en el Hub.
+- Compatible con endpoints (etiqueta endpoints_compatible) y con herramientas GGUF como llama.cpp.
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes en la informacion disponible.
 
 ## Casos de uso
-
-- Asistencia matemática local: el modelo resuelve operaciones y problemas aritméticos mostrando el razonamiento intermedio, útil en herramientas educativas que se ejecutan en portátiles sin conexión.
-- Tutor de lógica y resolución de problemas: al exponer la cadena de pensamiento, permite al estudiante revisar cada paso del razonamiento y no solo el resultado final.
-- Generación de código en entornos con recursos limitados: con la cuantización Q4_K_M (2,3 GB) puede integrarse en editores o scripts de automatización que corren en máquinas sin GPU dedicada.
-- Prototipado de agentes de razonamiento: sirve como banco de pruebas para pipelines que necesitan un modelo con modo thinking antes de escalar a modelos mayores.
-- Despliegue en dispositivos de borde: NIRU AI orienta estas cuantizaciones a teléfonos, portátiles y hardware de bajo coste, donde el modelo cabe en 1,8-2,3 GB de RAM.
-- Procesamiento de texto en inglés y chino: adecuado para tareas de generación y análisis bilingüe en mercados que requieren ambos idiomas.
-- Experimentación académica: al ser Apache 2.0 y ejecutable con llama.cpp, facilita la reproducción de experimentos de razonamiento en hardware asequible.
+- Ejecucion local en portatiles sin GPU: con la cuantizacion Q4_K_M (2,3 GB) el modelo cabe en memoria RAM de equipos modestos y se ejecuta con llama-cli, lo que permite disponer de un asistente de razonamiento offline.
+- Dispositivos de borde y moviles: la cuantizacion Q3_K_M (1,8 GB) reduce el consumo de memoria para hardware de bajo coste, a costa de mayor perdida de calidad.
+- Apoyo a tareas de matematicas y logica en entornos sin conexion: el modo de pensamiento permite pedir resoluciones paso a paso de problemas aritmeticos o logicos sin depender de servicios en la nube.
+- Asistencia basica de programacion en local: generacion de fragmentos de codigo y explicaciones en ingles o chino mediante llama.cpp, integrable en editores o scripts de linea de comandos.
+- Prototipado de pipelines de razonamiento: util para investigadores que quieran evaluar cadenas de pensamiento en un modelo de ~3B antes de escalar a modelos mayores, con coste de hardware minimo.
+- Servicio de chat interno con endpoints compatibles: la etiqueta endpoints_compatible permite exponer el modelo a traves de servidores compatibles con la API de chat, por ejemplo para pruebas internas en ingles o chino.
+- Educacion y demostraciones: el ajuste de temperatura sugerido (0,6) y el formato de pensamiento lo hacen adecuado para talleres sobre modelos de razonamiento ejecutables en CPU.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: aproximadamente el tamaño del archivo más 1-2 GB para la ventana de contexto, según la model card. Q8_0: ~4,2 GB + contexto; Q6_K: ~3,2 GB + contexto; Q4_K_M: ~2,3 GB + contexto; Q3_K_M: ~1,8 GB + contexto.
-- GPU recomendadas: no se especifican modelos concretos; el modelo funciona en CPU y admite offloading a GPU si la compilación de llama.cpp lo incluye.
-- GPU de consumo: cabe en tarjetas con 6-8 GB de VRAM en cuantizaciones Q4_K_M o Q6_K, y en equipos con 4 GB en Q3_K_M, aunque la model card no confirma modelos concretos.
-- Opciones de despliegue: llama.cpp (llama-cli y herramientas asociadas); el repositorio incluye la etiqueta endpoints_compatible, lo que sugiere compatibilidad con endpoints de inferencia.
+- VRAM/RAM estimada: aproximadamente el tamano del archivo mas 1-2 GB para la ventana de contexto, segun el autor. Q8_0: ~4,2 GB; Q6_K: ~3,2 GB; Q4_K_M: ~2,3 GB; Q3_K_M: ~1,8 GB.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; el autor indica que funciona en CPU y que la descarga a GPU funciona si la compilacion de llama.cpp incluye soporte GPU.
+- Cabe en GPU de consumo: si, las cuantizaciones Q4_K_M y Q3_K_M son compatibles con GPU de consumo con 4-8 GB de VRAM mediante descarga parcial o total, aunque no se confirman modelos concretos.
+- Opciones de despliegue: llama.cpp (llama-cli y servidores GGUF compatibles); no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Razonamiento explícito | Licencia | Formato |
+| Modelo | Parametros | Contexto | Razonamiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Nanbeige4-3B-Thinking-2510 (GGUF, este repo) | ~3,9B | No disponible | Sí (etiquetas think) | Apache 2.0 | GGUF |
-| Modelos de razonamiento de ~3B de la familia Qwen | No disponible en esta ficha | No disponible | Habitualmente sí | Varía según versión | Safetensors, GGUF |
-| Modelos de razonamiento de ~3B de la familia Llama | No disponible en esta ficha | No disponible | Según variante | Llama license | Safetensors, GGUF |
+| Nanbeige4-3B-Thinking-2510-GGUF (este) | ~3,9B | no disponible | Si (etiquetas think) | Apache 2.0 | GGUF |
+| Nanbeige/Nanbeige4-3B-Thinking-2510 (original) | ~3,9B | no disponible | Si (etiquetas think) | Apache 2.0 | Pesos Hugging Face |
+| Otros modelos de ~3B con razonamiento | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de comparativas verificadas con alternativas concretas en la información proporcionada; la comparación anterior es estructural y no de rendimiento.
+La unica comparativa documentada en la informacion disponible es frente al modelo base sin cuantizar, del que este repositorio es una conversion GGUF con la misma licencia.
 
 ## Limitaciones y advertencias
-
-- Las salidas son más largas de lo habitual porque incluyen la cadena de razonamiento; hay que prever más tokens de generación y mayor latencia percibida.
-- Solo se documentan inglés y chino; el rendimiento en castellano no está verificado.
-- Riesgo de alucinación inherente a los modelos de 3B, especialmente en dominios especializados y en cadenas de razonamiento largas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
-- Las cuantizaciones Q3_K_M y Q4_K_M pueden degradar la calidad del razonamiento respecto a Q6_K y Q8_0; la model card recomienda empezar por Q6_K.
-- La licencia Apache 2.0 permite uso comercial, pero el crédito del modelo base corresponde al equipo Nanbeige; esta distribución solo añade la cuantización.
-- Los requisitos de memoria son estimaciones del autor de la cuantización y deben validarse en el hardware objetivo.
-- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en producción sin pruebas.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no se cuantifica; como modelo de 3B con razonamiento, las salidas de pensamiento pueden ser largas y no se garantiza su correccion.
+- Idiomas: solo ingles y chino; no hay soporte declarado de castellano.
+- Contexto: la longitud de contexto no esta publicada, lo que dificulta planificar despliegues con conversaciones largas.
+- Cuantizacion: las versiones Q3_K_M y Q4_K_M introducen perdida de calidad respecto al modelo original; el autor no publica metricas de degradacion.
+- Licencia: Apache 2.0 permite uso comercial, pero se recomienda conservar la atribucion al equipo Nanbeige.
+- Produccion: el autor advierte de que las estimaciones de memoria son aproximadas y deben verificarse en el hardware propio; la cuantizacion se valido solo con comprobaciones puntuales de prompts.
+- Salidas mas largas: el modo de pensamiento incrementa la longitud de las respuestas y, por tanto, el coste de inferencia frente a un modelo de chat estandar.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/niruai/Nanbeige4-3B-Thinking-2510-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4-3B-Thinking-2510
-- llama.cpp (herramienta de ejecución): no se incluye enlace en la información disponible
-- Paper, blog o demo oficial: no disponibles en la información proporcionada
+- Instagram de NIRU AI: https://www.instagram.com/niruailab

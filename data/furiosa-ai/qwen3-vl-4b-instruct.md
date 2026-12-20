@@ -2,54 +2,48 @@
 
 ## Resumen
 
-Qwen3-VL-4B-Instruct es un modelo denso de visión-lenguaje de 4.437.815.808 parámetros (aproximadamente 4,4 mil millones) desarrollado por el equipo Qwen (Alibaba). Combina un codificador visual con un decodificador transformer denso y está diseñado para tareas que requieren comprender imágenes y vídeos junto con texto: OCR, análisis de documentos y gráficos, razonamiento espacial y comprensión de vídeo. Esta ficha describe la distribución publicada por furiosa-ai, que empaqueta los pesos originales junto con un Furiosa Executable Bundle (FXB) para ejecutar el modelo en aceleradores FuriosaAI RNGD mediante la librería Furiosa-LLM.
+Qwen3-VL-4B-Instruct (repositorio `furiosa-ai/Qwen3-VL-4B-Instruct`) es un paquete de despliegue publicado por FuriosaAI que combina los pesos del modelo upstream `Qwen/Qwen3-VL-4B-Instruct` con un Furiosa Executable Bundle (FXB) compilado para ejecutarse en aceleradores FuriosaAI RNGD mediante la librería Furiosa-LLM. El modelo subyacente es un vision-language model denso de 4.400 millones de parámetros (4.437.815.808 según metadatos del Hub) de la serie Qwen3-VL, que empareja un codificador visual con un decodificador transformer denso.
 
-La relevancia de esta entrada concreta es de despliegue: permite servir el modelo sobre hardware específico de inferencia (RNGD) manteniendo los pesos en la misma precisión que el modelo original, sin cuantización aplicada. El modelo expone una API compatible con OpenAI, acepta mensajes multimodales con partes `image_url` y soporta tool calling mediante el parser `hermes`, lo que facilita su integración en aplicaciones existentes.
-
-Se trata de la edición Instruct (no-thinking) del modelo, publicada bajo licencia Apache 2.0. El mismo modelo puede ejecutarse con otros frameworks como vLLM, SGLang o Transformers, aunque la documentación de esta distribución se centra en Furiosa-LLM y en el hardware RNGD.
+El modelo resuelve tareas de comprensión visual (OCR, análisis de documentos y gráficos, razonamiento espacial, comprensión de vídeo) combinadas con generación de texto y soporte nativo de tool calling. Esta edición es la variante Instruct (no-thinking) y se distribuye bajo licencia Apache 2.0. Es relevante porque permite ejecutar un VLM de 4B en hardware no-GPU (RNGD) con una única tarjeta y sin cuantización adicional, manteniendo la precisión de los pesos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL densa (codificador visual + decodificador transformer denso), con Interleaved-MRoPE y DeepStack |
+| Arquitectura | Qwen3-VL densa (codificador visual + decodificador transformer denso) |
 | Parametros totales | 4.437.815.808 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | sin cuantizacion (misma precision que los pesos originales) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No se aplica cuantización; se ejecuta en la misma precisión que los pesos upstream |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 18,2 GB) más Furiosa Executable Bundle (FXB) |
+| Formato de pesos | safetensors + Furiosa Executable Bundle (FXB); librería `furiosa-llm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3-VL en variante densa: un codificador de visión acoplado a un decodificador transformer denso. Emplea embeddings posicionales Interleaved-MRoPE y fusión multinivel de características DeepStack, mecanismos que en la familia Qwen3-VL sirven para preservar información espacial y de detalle en la comprensión de imágenes y vídeo. La entrada es imagen más texto y la salida es texto.
+Arquitectura Qwen3-VL en su variante densa: un codificador de visión acoplado a un decodificador transformer denso, con embeddings posicionales Interleaved-MRoPE y fusión multi-nivel de características DeepStack. El modelo acepta imágenes y vídeo junto con texto como entrada y produce texto como salida. El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible en la model card proporcionada.
 
-No se dispone en la información proporcionada de datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La model card de esta distribución tampoco detalla innovaciones de decodificación (como decodificación especulativa) ni variantes de atención. La edición es la Instruct, es decir, sin modo de razonamiento explícito (thinking). En el plano del despliegue, la distribución de furiosa-ai aplica paralelismo tensorial de tamaño 8 PEs, que se corresponde con una única tarjeta RNGD (8 PEs por tarjeta).
+La innovación destacable de este repositorio concreto no está en el modelo, sino en el empaquetado: incluye un Furiosa Executable Bundle compilado para RNGD con estrategia de paralelismo tensorial de 8 PEs, que se mapea a una sola tarjeta RNGD (8 PEs por tarjeta). El mismo modelo puede ejecutarse en vLLM, SGLang y Transformers usando el repositorio upstream.
 
 ## Capacidades
 
-- Comprensión de imágenes: descripción, respuesta a preguntas visuales y análisis de contenido visual.
-- OCR y análisis de documentos y gráficos.
-- Razonamiento espacial sobre imágenes.
-- Comprensión de vídeo junto con texto.
-- Generación de texto conversacional en formato chat multimodal estilo OpenAI.
-- Tool calling / function calling mediante el parser `hermes`.
-- Entrada multimodal con partes `image_url` (URL remota, base64 inline o ruta local `file://` con el flag correspondiente).
-- Control de procesamiento de imagen: límite de imágenes por prompt, dominios permitidos, timeout de descarga HTTP y acotación de redimensionado con `min_pixels` y `max_pixels`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: no (esta es la edición Instruct).
+- Comprensión de imágenes y vídeo junto con texto (pipeline `image-text-to-text`).
+- OCR, análisis de documentos, gráficos y tablas.
+- Razonamiento espacial y comprensión de vídeo.
+- Generación de texto conversacional en formato chat.
+- Tool calling / function calling nativo, mediante el parser `hermes` (el usado por la serie Qwen3) y el flag `--enable-auto-tool-choice`.
+- Entrada multimodal estilo OpenAI con partes `image_url` (URL remota HTTP/HTTPS, data URL base64 o ruta local `file://` con `--allowed-local-media-path`).
+- Edición Instruct sin modo thinking (la variante thinking es otra edición del modelo).
 
 ## Casos de uso
 
-- Digitalización de documentos con OCR: el modelo puede extraer texto de imágenes de documentos y responder preguntas sobre su contenido, aprovechando su capacidad de OCR y análisis documental.
-- Análisis de gráficos e informes: útil para interpretar capturas de paneles, gráficas y tablas en flujos de business intelligence, dado su soporte de análisis de charts.
-- Moderación y descripción de imágenes en plataformas: generación automática de descripciones y etiquetas para catálogos o contenido subido por usuarios mediante peticiones `image_url`.
-- Asistentes con acceso a herramientas: con `--enable-auto-tool-choice --tool-call-parser hermes`, el modelo puede decidir cuándo invocar funciones externas (por ejemplo, consultas a APIs) en un asistente conversacional.
-- Comprensión de vídeo para resúmenes: análisis de clips con texto asociado para generar resúmenes o responder preguntas sobre su contenido.
-- Atención al cliente multimodal: el usuario adjunta una captura o foto de un producto o error y el modelo responde en una conversación multi-turno a través de la API compatible con OpenAI.
-- Despliegue en infraestructura RNGD: servir el modelo en aceleradores FuriosaAI con una sola tarjeta (8 PEs) para entornos que ya operan hardware Furiosa.
-- Procesamiento por lotes de imágenes con límites controlados: uso de `--image-limit-per-prompt`, dominios permitidos y límites de píxeles para pipelines con requisitos de seguridad y coste.
+- Digitalización de documentos: el modelo puede procesar imágenes de facturas, formularios o contratos y extraer texto estructurado mediante OCR, integrándose en un pipeline de ingestión documental con la API compatible con OpenAI que expone `furiosa-llm serve`.
+- Análisis de gráficos e informes: dado un gráfico o captura de dashboard, el modelo responde preguntas sobre tendencias y valores, útil en herramientas internas de business intelligence.
+- Atención al cliente con soporte visual: los usuarios envían fotos de productos o errores y el modelo responde en conversaciones multi-turno; el soporte de `image_url` permite adjuntar imágenes en cada turno.
+- Agentes con tool calling: con `--enable-auto-tool-choice --tool-call-parser hermes`, el modelo decide cuándo invocar funciones externas (búsqueda, cálculo, consultas a API), habilitando flujos multi-paso.
+- Comprensión de vídeo para moderación o etiquetado: el modelo analiza clips y genera descripciones o etiquetas, aprovechable en pipelines de clasificación de contenido.
+- Asistente de accesibilidad: descripción automática de imágenes para usuarios con discapacidad visual, desplegado en una única tarjeta RNGD con límites de imágenes por prompt configurables (`--image-limit-per-prompt`).
+- Verificación visual en entornos industriales: inspección de imágenes de cámaras con preguntas específicas, con control de resolución mediante `min_pixels` y `max_pixels` en el procesador multimodal.
 
 ## Benchmarks y rendimiento
 
@@ -57,40 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repo ocupa 18,2 GB en safetensors, pero no se detalla el desglose por precisión ni la memoria de trabajo necesaria.
-- GPU recomendadas: no disponibles. La distribución está orientada a FuriosaAI RNGD (una tarjeta, 8 PEs, paralelismo tensorial de tamaño 8).
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: Furiosa-LLM (`furiosa-llm serve furiosa-ai/Qwen3-VL-4B-Instruct`); el modelo original también puede ejecutarse con vLLM, SGLang y Transformers según la model card.
-- Latencia y throughput: no disponibles.
-- Opciones de servidor relevantes: `--enable-auto-tool-choice`, `--tool-call-parser hermes`, `--allowed-local-media-path`, `--allowed-media-domains`, `--image-limit-per-prompt`, `--media-io-kwargs`, `--mm-processor-kwargs`.
+- Hardware objetivo del repositorio: FuriosaAI RNGD, con tensor-parallel de 8 PEs que ocupa una única tarjeta RNGD.
+- No se aplica cuantización, por lo que los requisitos de memoria corresponden a los pesos en su precisión original (tamaño del repo: 21,3 GB, incluyendo pesos safetensors y el bundle FXB).
+- VRAM estimada para inferencia en GPU: no disponible en la información proporcionada.
+- GPU recomendadas: no disponible; el repositorio está orientado a RNGD, aunque el modelo upstream puede ejecutarse en vLLM, SGLang y Transformers sobre GPU.
+- Despliegue: `furiosa-llm serve Qwen/Qwen3-VL-4B-Instruct` (servidor con API compatible con OpenAI en el puerto 8000 por defecto). Alternativas en el upstream: vLLM, SGLang y Transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Tool calling | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| furiosa-ai/Qwen3-VL-4B-Instruct | 4.437.815.808 | no disponible | Si | Si (parser hermes) | Apache 2.0 | Distribucion con FXB para RNGD |
-| Qwen/Qwen3-VL-4B-Instruct | no disponible | no disponible | Si | Si | Apache 2.0 | Modelo base upstream |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| furiosa-ai/Qwen3-VL-4B-Instruct | 4,44B (denso) | No disponible | Apache 2.0 | Hugging Face, librería furiosa-llm, hardware RNGD |
+| Qwen/Qwen3-VL-4B-Instruct (upstream) | 4,44B (denso) | No disponible | Apache 2.0 | Hugging Face, vLLM, SGLang, Transformers |
+| Otras variantes Qwen3-VL | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información suficiente para comparar con otros modelos de la misma categoría en términos de rendimiento o contexto.
+La única diferencia documentada entre este repositorio y el upstream es el empaquetado: el bundle FXB y el soporte de Furiosa-LLM para RNGD. El modelo base, la licencia y las capacidades son idénticos.
 
 ## Limitaciones y advertencias
 
 - Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado en la información disponible; como modelo generativo de lenguaje, es susceptible de producir contenido incorrecto, especialmente en OCR de imágenes de baja calidad.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no se detallan en la información proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de la licencia original y de los componentes de terceros.
-- Dependencia de hardware: esta distribución está optimizada para FuriosaAI RNGD con Furiosa-LLM; su uso en otras plataformas requiere acudir al modelo upstream.
-- Seguridad en entrada multimodal: la carga de imágenes remotas o locales exige configurar `--allowed-media-domains` y `--allowed-local-media-path` para evitar accesos no deseados.
-- Precisión: al no aplicarse cuantización, los requisitos de memoria pueden ser mayores que en variantes cuantizadas, aunque no se dispone de cifras concretas.
-- Edición Instruct: no incluye modo de razonamiento explícito, lo que puede limitar tareas que requieran cadenas de pensamiento largas.
+- Riesgo de alucinación: no documentado en la model card; como todo VLM, puede generar descripciones incorrectas de imágenes, especialmente en OCR de baja resolución.
+- Longitud de contexto e idiomas soportados: no disponibles; conviene consultar la model card del upstream para esos datos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de atribución.
+- El repositorio está orientado a RNGD; para otros aceleradores hay que usar el repositorio upstream.
+- La edición es Instruct (no-thinking): no incluye modo de razonamiento extendido.
+- En producción conviene acotar las fuentes de imagen con `--allowed-local-media-path`, `--allowed-media-domains` y `--image-limit-per-prompt` para evitar riesgos de seguridad y consumo excesivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/furiosa-ai/Qwen3-VL-4B-Instruct
-- Modelo base upstream: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Repositorio Hugging Face: https://huggingface.co/furiosa-ai/Qwen3-VL-4B-Instruct
+- Modelo upstream: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- FuriosaAI: https://furiosa.ai
 - Documentación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/furiosa_llm/intro.html
-- Guía de instalación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/get_started/furiosa_llm.html#installing-furiosa-llm
 - Guía de modelos visión-lenguaje: https://developer.furiosa.ai/latest/en/furiosa_llm/vision-language.html
 - Guía de tool calling: https://developer.furiosa.ai/latest/en/furiosa_llm/toolcalling.html
-- FuriosaAI: https://furiosa.ai
+- Instalación de Furiosa-LLM: https://developer.furiosa.ai/latest/en/get_started/furiosa_llm.html#installing-furiosa-llm

@@ -2,110 +2,105 @@
 
 ## Resumen
 
-Deixis-0.8B es un modelo de visión-lenguaje de 0,85 mil millones de parámetros desarrollado por Eschatia Labs, especializado en GUI grounding: dado un captura de pantalla y una instrucción en lenguaje natural, devuelve la coordenada de clic, la caja delimitadora, un arrastre o una negativa explícita cuando el objetivo no está presente. Está afinado a partir de Hcompany/Holo-3.1-0.8B y se distribuye bajo licencia Apache-2.0 con pesos en safetensors, pensado para ejecutarse en dispositivo (edge) e incluso en navegador.
+Deixis-0.8B es un modelo de vision-lenguaje de pequeno tamano (852.985.920 parametros) desarrollado por Eschatia Labs, especializado en GUI grounding: dado un screenshot y una instruccion en lenguaje natural, devuelve una accion concreta sobre la pantalla (click, caja delimitadora, arrastre o rechazo cuando el objetivo no existe). Es un fine-tune de Hcompany/Holo-3.1-0.8B, con arquitectura de la familia Qwen3.5 segun las etiquetas del repositorio, orientado a agentes de computer-use, automatizacion de navegador, RPA y testing de interfaces.
 
-El modelo resuelve un problema concreto de la automatización de interfaces: localizar controles en pantallas reales sin depender exclusivamente del árbol de accesibilidad. Frente a su modelo base, eleva la precisión de clic del 30,6 % al 44,5 %, el IoU50 de caja del 1,3 % al 29,8 % y la tasa de rechazo de objetivos ausentes del 20,8 % al 63,3 %, manteniendo una tasa de falsos rechazos del 5,5 %. Soporta seis idiomas (inglés, turco, alemán, japonés, coreano y chino) y forma parte de un ecosistema completo que incluye el benchmark DeixisBench y la herramienta localdive.
+Su relevancia actual reside en que ofrece una alternativa abierta (Apache-2.0) y ejecutable en dispositivo, incluso en navegador, para una tarea donde los modelos capaces suelen superar los 4B-32B de parametros. El modelo responde en un formato JSON estricto sobre una rejilla normalizada de 0 a 1.000, lo que simplifica su integracion en pipelines de agentes. Soporta seis idiomas (ingles, turco, aleman, japones, coreano y chino) y se publica junto con el benchmark DeixisBench y el codigo de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (etiqueta qwen3_5), pipeline image-text-to-text |
-| Parametros totales | 852.985.920 (~0,85B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Vision-lenguaje basada en Qwen3.5 (etiqueta `qwen3_5`); detalles internos no disponibles |
+| Parametros totales | 852.985.920 |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos safetensors; distribucion via Ollama, LM Studio y Docker Hub) |
-| Idiomas soportados | Ingles, turco, aleman, japones, coreano, chino (en, tr, de, ja, ko, zh) |
+| Tipos de cuantizacion | No disponible en la model card; distribucion via Ollama, LM Studio y Docker Hub sugiere cuantizaciones GGUF |
+| Idiomas soportados | Ingles (en), turco (tr), aleman (de), japones (ja), coreano (ko), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tamano del repo: 5,2 GB) |
+| Formato de pesos | Safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-Deixis-0.8B es un ajuste fino (finetune) de Hcompany/Holo-3.1-0.8B, un modelo de visión-lenguaje de arquitectura transformer con etiqueta qwen3_5 en el Hub. El modelo recibe una captura de pantalla y una instrucción textual, y produce un objeto JSON sobre una rejilla normalizada de 0 a 1.000 que representa una de cuatro formas de respuesta: clic (`{"x": ..., "y": ...}`), caja (`{"box": [x1, y1, x2, y2]}`), arrastre (`{"start": {...}, "end": {...}}`) o negativa (`{"not_found": true}`). Para convertir a píxeles se multiplica la coordenada por el ancho o alto de la imagen dividido entre 1.000.
+Deixis-0.8B es un fine-tune de Hcompany/Holo-3.1-0.8B, un modelo de vision-lenguaje de 0,85B de parametros. Las etiquetas del repositorio lo asocian a la arquitectura `qwen3_5`, aunque la model card no detalla la configuracion interna (capas, atencion, resolucion de imagen). El pipeline declarado es `image-text-to-text` y el modelo procesa pares screenshot-instruccion para emitir un unico objeto JSON con coordenadas normalizadas en una rejilla de 0 a 1.000.
 
-El entrenamiento se realizó sobre capturas de pantalla en inglés, turco y alemán exclusivamente; las mejoras observadas en japonés, coreano y chino se atribuyen a transferencia, no a datos de entrenamiento directos. El modelo base Holo-3.1-0.8B se especializa en grounding visual y el ajuste de Eschatia Labs añade la capacidad de rechazo explícito de objetivos ausentes, una innovación clave para evitar clics erróneos en agentes de automatización. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se realizo sobre pantallas en ingles, turco y aleman, segun indica la propia model card; las mejoras observadas en japones, coreano y chino se atribuyen a transferencia. Frente a su modelo base, Deixis-0.8B eleva la precision de click del 30,6% al 44,5%, el box IoU50 del 1,3% al 29,8%, la precision de arrastre del 9,0% al 31,7% y el rechazo de objetivos ausentes del 20,8% al 63,3%, reduciendo ademas los falsos rechazos del 24,9% al 5,5%. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- GUI grounding: localización de controles en capturas de pantalla mediante clic, caja delimitadora o arrastre.
-- Rechazo de objetivos ausentes: devuelve `{"not_found": true}` cuando el elemento solicitado no aparece en la pantalla.
-- Cuatro formas de respuesta en JSON sobre rejilla normalizada 0-1.000.
-- Soporte multilingüe en seis idiomas: inglés, turco, alemán, japonés, coreano y chino.
-- Capacidad de agente de interfaz gráfica (GUI agent) y computer-use, orientada a automatización de escritorio y navegador.
-- Integración en pipelines de agentes web y de navegador (web-agent, browser-agent).
-- Uso en accesibilidad, RPA y pruebas de interfaz (UI testing).
-- Ejecución en dispositivo (on-device / edge) y en navegador por su tamaño reducido.
-- No se documentan capacidades de generación de texto libre, razonamiento general, código o matemáticas fuera del ámbito de grounding.
+- GUI grounding multimodal: recibe una captura de pantalla y una instruccion y devuelve un objeto JSON con cuatro formas de respuesta posibles: click (`{"x": ..., "y": ...}`), caja (`{"box": [x1, y1, x2, y2]}`), arrastre (`{"start": {...}, "end": {...}}`) y rechazo (`{"not_found": true}`).
+- Coordenadas normalizadas: todas las respuestas usan una rejilla de 0 a 1.000 sobre la captura, convertible a pixeles multiplicando por ancho/1000 y alto/1000.
+- Capacidad de rechazo: el modelo esta entrenado para indicar cuando el objetivo solicitado no aparece en la pantalla, con una tasa de falsos rechazos del 5,5% segun el autor.
+- Multilingue: instrucciones en ingles, turco, aleman, japones, coreano y chino.
+- Soporte para agentes de computer-use: pensado para integrarse en bucles de accion donde un orquestador decide y Deixis localiza el control.
+- Ejecucion en dispositivo: el modelo de 0,8B esta disenado para correr en un unico GPU de consumo e incluso en el navegador, segun la model card.
+- No se documenta soporte de tool calling ni function calling en el sentido de APIs estructuradas de herramientas; la salida estructurada es el propio JSON de grounding.
 
 ## Casos de uso
 
-- Automatización de escritorio (RPA): el modelo localiza botones y campos en capturas de pantalla y devuelve coordenadas de clic, permitiendo a un agente ejecutar flujos sobre aplicaciones sin árbol de accesibilidad fiable.
-- Agentes de navegador: integrado en un agente web, identifica enlaces, pestañas y controles a partir de la captura de la página y decide dónde hacer clic o arrastrar.
-- localdive y alternativas locales a Skydive: cuando el árbol de accesibilidad no expone un objetivo, Deixis-0.8B apunta o hace clic en el control nombrado por la instrucción, todo en la máquina del usuario.
-- Pruebas de interfaz (UI testing): genera acciones de clic, caja o arrastre sobre capturas para validar que los controles esperados existen y están en la posición correcta.
-- Accesibilidad: asiste a usuarios con dificultades motoras traduciendo instrucciones en lenguaje natural en coordenadas de interacción sobre la pantalla.
-- Automatización multilingüe: al soportar seis idiomas, permite instrucciones en turco, alemán, japonés, coreano o chino sobre interfaces en esos idiomas, útil en equipos internacionales.
-- Ejecución en dispositivo y entornos aislados: su tamaño de 0,85B permite desplegarlo en equipos con memoria limitada o en máquinas air-gapped, sin depender de la nube.
-- Formularios y hojas de cálculo: el modelo puede señalar celdas, campos y pestañas (por ejemplo, hacer clic en "Save" o arrastrar una pestaña) en capturas de aplicaciones de oficina.
+- Automatizacion de escritorio y RPA: un orquestador captura la pantalla y envia instrucciones como "pulsa Guardar" o "arrastra el archivo X a la carpeta Y"; Deixis devuelve las coordenadas exactas para que el controlador ejecute la accion. Es adecuado por su baja huella de memoria y su capacidad de rechazo cuando el control no esta visible.
+- Agentes de navegador web: integrado en un bucle de agente que navega por paginas, Deixis localiza enlaces, botones y campos de formulario a partir de la captura, complementando o sustituyendo al arbol de accesibilidad cuando este no expone el objetivo.
+- Testing de interfaces (UI testing): generacion automatica de acciones sobre capturas para validar flujos de usuario en aplicaciones de escritorio o web, con la ventaja de que el modelo devuelve cajas delimitadoras utiles para aserciones visuales.
+- Accesibilidad: asistencia a usuarios con dificultades motoras o visuales que dictan una instruccion en lenguaje natural y reciben la localizacion del control en pantalla, con soporte en seis idiomas.
+- Automatizacion local y air-gapped: despliegue en maquinas sin conexion o con memoria limitada, donde no es viable enviar capturas a APIs en la nube por motivos de privacidad o cumplimiento.
+- Asistente de escritorio integrado en el navegador: la model card indica que el 0,8B esta pensado para ejecutarse en el navegador, lo que habilita extensiones o aplicaciones web que localizan controles sin backend.
+- Automatizacion de hojas de calculo y editores: la model card muestra ejemplos de click en botones de guardar, seleccion de celdas y arrastre de pestanas en hojas de calculo, escenarios frecuentes en tareas administrativas repetitivas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en DeixisBench test v2 (dataset `eschatialabs/DeixisBench`, split test). No verificados de forma independiente.
+Resultados declarados por el autor en DeixisBench test v2 (dataset `eschatialabs/DeixisBench`, split `test`). Los valores no estan verificados de forma independiente (`verified: false`):
 
 | Metrica | Valor |
 |---|---|
-| Click accuracy (refusal prompt) | 44,5 % |
-| Box IoU50 | 29,8 % |
-| Drag accuracy | 31,7 % |
-| Absent targets refused | 63,3 % |
-| Present targets refused (false-refusal-rate, menor es mejor) | 5,5 % |
+| Click accuracy (con prompt de rechazo) | 44,5% |
+| Box IoU50 | 29,8% |
+| Drag accuracy | 31,7% |
+| Rechazo de objetivos ausentes | 63,3% |
+| Falsos rechazos sobre objetivos presentes (menor es mejor) | 5,5% |
 
-Mejoras declaradas frente al modelo base Holo-3.1-0.8B: clic de 30,6 % a 44,5 %, IoU50 de caja de 1,3 % a 29,8 %, precisión de arrastre de 9,0 % a 31,7 %, rechazo de ausentes de 20,8 % a 63,3 % y falsos rechazos de 24,9 % a 5,5 %. La precisión de clic mejora en los seis idiomas, entre 9,0 puntos (chino) y 21,2 puntos (turco).
+La model card tambien menciona comparaciones del modelo hermano Deixis-4B frente a nueve modelos externos (entre ellos Qwen3-VL-4B y dos variantes de UI-Venus-1.5), pero no se proporcionan en la informacion disponible las cifras completas de esos modelos comparados ni resultados de Deixis-0.8B frente a ellos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 0,85B de parámetros en safetensors (repo de 5,2 GB) es viable en GPU de consumo, aunque el dato exacto por cuantización no se publica.
-- GPU recomendadas: no se especifican modelos concretos; el autor indica que el modelo está pensado para ejecutarse en una única GPU de consumo y que la versión 0,8B está diseñada para funcionar en el navegador.
-- Cabe en GPU de consumo: sí, por su tamaño reducido (0,85B); no se detallan modelos concretos como RTX 4090 o similares.
-- Opciones de despliegue: transformers (librería declarada), Ollama (`mertkayacs/deixis-0.8b`), LM Studio (`mertkayaai/deixis-0.8b`), Docker Hub (`mertkayacs/deixis-0.8b`) y ModelScope (`mertkayaai/Deixis-0.8B`).
+- VRAM estimada: con 852.985.920 parametros, en precision completa (fp16/bf16) el peso ocupa aproximadamente 1,7 GB; en cuantizacion de 8 bits alrededor de 0,9 GB y en 4 bits alrededor de 0,5 GB, a lo que hay que sumar la memoria del codificador visual y del procesamiento de imagen (no detallada en la model card).
+- GPU recomendadas: cualquier GPU de consumo moderna con al menos 4 GB de VRAM deberia ser suficiente en cuantizacion; no se publican requisitos oficiales por modelo de GPU.
+- Cabe en GPU de consumo: si, es uno de los objetivos declarados del modelo ("small enough to run on one consumer GPU"). Tambien se indica que la variante 0,8B esta pensada para ejecutarse en el navegador.
+- Opciones de despliegue: `transformers` (libreria declarada), Ollama (`ollama.com/mertkayacs/deixis-0.8b`), LM Studio (`lmstudio.ai/mertkayaai/deixis-0.8b`), Docker Hub (`hub.docker.com/r/mertkayacs/deixis-0.8b`) y ModelScope (`modelscope.ai/models/mertkayaai/Deixis-0.8B`). No se mencionan vLLM ni TGI en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento GUI grounding | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Deixis-0.8B | 0,85B | No disponible | Clic 44,5 %, IoU50 29,8 %, arrastre 31,7 %, rechazo 63,3 % (DeixisBench test v2) | Apache-2.0 | Hugging Face, Ollama, LM Studio, Docker Hub, ModelScope |
-| Deixis-4B | 4B (aprox.) | No disponible | En subconjunto compartido de DeixisBench: IoU50 46,2 %, arrastre 37,0 %, rechazo 70,6 %, falsos rechazos 4,3 % | Apache-2.0 | Hugging Face |
-| Holo-3.1-0.8B (modelo base) | 0,8B (aprox.) | No disponible | Clic 30,6 %, IoU50 1,3 %, arrastre 9,0 %, rechazo 20,8 %, falsos rechazos 24,9 % | No disponible en la informacion | Hugging Face (Hcompany) |
-| Qwen3-VL-4B | 4B (aprox.) | No disponible | Rechazo 73,9 %, falsos rechazos 34,2 % (subconjunto compartido) | No disponible en la informacion | No disponible en la informacion |
-| UI-Venus-1.5 | No disponible | No disponible | Mayor precision de clic que Deixis segun el autor | No disponible en la informacion | No disponible en la informacion |
+| Deixis-0.8B | 852.985.920 | No disponible | GUI grounding, 4 formas de respuesta, 6 idiomas | Apache-2.0 | Hugging Face, Ollama, LM Studio, Docker Hub, ModelScope |
+| Deixis-4B | No disponible en esta ficha | No disponible | GUI grounding, mismo esquema de respuesta | Apache-2.0 (segun la model card del proyecto) | Hugging Face |
+| Holo-3.1-0.8B (modelo base) | No disponible en esta ficha | No disponible | Vision-lenguaje general | No disponible en esta ficha | Hugging Face |
+| Qwen3-VL-4B | No disponible en esta ficha | No disponible | Vision-lenguaje general | No disponible en esta ficha | No disponible en esta ficha |
 
-El autor señala que Deixis-4B supera en caja y arrastre a cualquier modelo abierto probado, incluidos modelos de hasta 32B, y que dos modelos UI-Venus-1.5 logran mayor precisión de clic. Los datos comparativos provienen del propio autor y no están verificados de forma independiente.
+La model card cita comparaciones de Deixis-4B con Qwen3-VL-4B y UI-Venus-1.5 en DeixisBench, pero no se incluyen en la informacion disponible los datos completos de esos modelos para Deixis-0.8B.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El entrenamiento se realizó solo con capturas en inglés, turco y alemán; el rendimiento en japonés, coreano y chino depende de transferencia y puede ser menos fiable.
-- No se documenta la longitud de contexto ni la resolución de imagen soportada, lo que limita la planificación de despliegues con capturas de alta resolución.
-- Riesgo de alucinación de coordenadas: el modelo puede devolver un punto o caja para un objetivo inexistente si no activa la negativa; la tasa de rechazo de ausentes es del 63,3 %, lo que implica que en torno a un 36,7 % de objetivos ausentes no se rechazan.
-- La tasa de falsos rechazos del 5,5 % implica que algunos objetivos presentes no se localizan.
-- El modelo está orientado exclusivamente a grounding visual; no es un modelo de propósito general para generación de texto, razonamiento o código.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Holo-3.1-0.8B de Hcompany, cuya licencia no se detalla en la información disponible.
-- El repositorio ocupa 5,2 GB, un tamaño considerable para un modelo de 0,85B, probablemente por incluir recursos adicionales; verificar el contenido antes de desplegar en entornos con almacenamiento limitado.
-- No se publican datos de latencia ni throughput, por lo que el rendimiento en producción debe medirse en el hardware objetivo.
+- Entrenamiento limitado en idiomas: las pantallas de entrenamiento son solo en ingles, turco y aleman; el rendimiento en japones, coreano y chino depende de transferencia y no de datos especificos, segun reconoce el autor.
+- Precision moderada: la precision de click del 44,5% y el box IoU50 del 29,8% implican que una fraccion significativa de acciones puede ser incorrecta; en produccion conviene acompanar el modelo con verificacion posterior o un orquestador que valide el estado de la pantalla.
+- Riesgo de alucinacion de coordenadas: como todo modelo de grounding, puede devolver una posicion plausible aunque el objetivo no exista; el mecanismo de rechazo reduce el problema (63,3% de rechazo en ausentes) pero no lo elimina.
+- Falsos rechazos: un 5,5% de objetivos presentes se rechazan, lo que puede bloquear flujos automatizados.
+- Longitud de contexto no documentada: se desconoce cuantas imagenes o instrucciones puede manejar en una misma conversacion, lo que limita el diseno de agentes multi-paso.
+- Licencia Apache-2.0: permite uso comercial, pero el benchmark DeixisBench se distribuye bajo CC BY 4.0, con obligacion de atribucion.
+- Verificacion de benchmarks: los resultados del model-index tienen `verified: false`, es decir, son declarados por el autor y no han sido validados de forma independiente.
+- Modelo pequeno: al tratarse de 0,85B de parametros, no debe esperarse razonamiento complejo ni comprension de interfaces muy densas o con texto muy pequeno; la model card no documenta resolucion maxima de imagen soportada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/eschatialabs/Deixis-0.8B
+- Modelo en Hugging Face: https://huggingface.co/eschatialabs/Deixis-0.8B
 - Dataset DeixisBench: https://huggingface.co/datasets/eschatialabs/DeixisBench
+- Modelo base: https://huggingface.co/Hcompany/Holo-3.1-0.8B
 - Modelo hermano Deixis-4B: https://huggingface.co/eschatialabs/Deixis-4B
-- Modelo base Holo-3.1-0.8B: https://huggingface.co/Hcompany/Holo-3.1-0.8B
-- Sitio web: https://deixisai.com
+- Repositorio GitHub: https://github.com/EschatiaLabs/Deixis
+- Proyecto localdive: https://github.com/EschatiaLabs/localdive
+- Sitio de localdive: https://localdive.info
+- Sitio del proyecto: https://deixisai.com
 - Demo: https://demo.deixisai.com
-- Paper (submision ICAIIC 2027): https://deixisai.com/research
-- GitHub: https://github.com/EschatiaLabs/Deixis
-- localdive (repositorio): https://github.com/EschatiaLabs/localdive
-- localdive (sitio): https://localdive.mertkayacs.com
+- Paper (ICAIIC 2027 submission): https://deixisai.com/research
 - Ollama: https://ollama.com/mertkayacs/deixis-0.8b
 - LM Studio: https://lmstudio.ai/mertkayaai/deixis-0.8b
 - Docker Hub: https://hub.docker.com/r/mertkayacs/deixis-0.8b

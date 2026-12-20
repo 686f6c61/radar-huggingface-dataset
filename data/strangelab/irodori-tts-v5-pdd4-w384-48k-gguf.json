@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Irodori-TTS-v5-PDD4-w384-48k-GGUF",
   "created_at": "2026-12-17T19:36:37.000Z",
-  "updated_at": "2026-12-18T19:39:24.000Z",
+  "updated_at": "2026-12-19T19:43:24.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1395,
+  "downloads_30d": 2637,
   "trending_score": 0,
   "parameters": 1220565460,
   "parameters_human": "1.22B",

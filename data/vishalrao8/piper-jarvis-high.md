@@ -2,98 +2,90 @@
 
 ## Resumen
 
-Piper TTS: J.A.R.V.I.S. (en_GB-jarvis-high) es un modelo de síntesis de voz neuronal (text-to-speech) desarrollado por el usuario vishalrao8 y publicado en Hugging Face bajo licencia MIT. Se trata de una voz entrenada para imitar el timbre, la cadencia pausada y la pronunciación británica refinada (Received Pronunciation) del asistente ficticio J.A.R.V.I.S. de la franquicia Iron Man. El modelo está diseñado específicamente para el motor Piper, un sistema de TTS offline ultraligero, y se integra de forma nativa con Home Assistant y Wyoming Satellite para asistentes de voz domésticos.
+Piper Jarvis High (identificador `en_GB-jarvis-high`) es un modelo de síntesis de voz neuronal (text-to-speech) desarrollado por el usuario vishalrao8 y publicado en Hugging Face bajo el framework Piper. Su objetivo es reproducir la voz del asistente ficticio J.A.R.V.I.S. de Iron Man, con acento británico de Received Pronunciation (RP), cadencia pausada y timbre característico. Está pensado para su uso en asistentes de voz locales, Home Assistant y Wyoming Satellite, sin necesidad de GPU.
 
-Técnicamente emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), un modelo generativo end-to-end que combina un encoder de texto, un decoder acústico y un vocoder en una sola red, lo que permite síntesis de alta calidad sin necesidad de GPUs. El repositorio ocupa aproximadamente 0,1 GB y se distribuye en formato ONNX junto con un fichero de configuración JSON. El modelo está pensado para ejecutarse en CPU, incluidas placas Raspberry Pi (3, 4 y 5) y dispositivos edge, con un factor de tiempo real (RTF) declarado de aproximadamente 0,08x en CPU moderna, es decir, más de 12 veces más rápido que el tiempo real.
+El modelo emplea la arquitectura VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech), cuantizada y exportada a ONNX para inferencia en CPU. El repositorio ocupa aproximadamente 0,1 GB, lo que lo hace apto para Raspberry Pi 3/4/5 y dispositivos edge. La fonemización se realiza con `espeak-ng` en la variante `en-gb-x-rp`, y el modelo declara un Real-Time Factor (RTF) de aproximadamente 0,08x en CPU moderno, es decir, más de 12 veces más rápido que el tiempo real.
 
-Su relevancia actual radica en que cubre un nicho concreto: asistentes de voz locales, privados y de bajísimo consumo, sin dependencia de la nube ni de aceleradores gráficos. Frente a soluciones TTS basadas en modelos grandes (XTTS, Bark, F5-TTS), este modelo prioriza latencia, huella de memoria y despliegue en hardware modesto, a costa de limitarse al idioma inglés y a una única voz.
+Su relevancia actual radica en que ofrece una alternativa offline, ligera y de licencia MIT para dar personalidad a asistentes domésticos y aplicaciones de voz, sin depender de servicios en la nube ni de hardware especializado. No obstante, conviene señalar que se trata de un proyecto de fans no afiliado a Marvel ni Disney, y que la voz sintetizada imita a un personaje con derechos de autor.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end TTS) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantización | no disponible (se distribuye directamente en ONNX) |
-| Idiomas soportados | inglés (en_GB, variante británica RP) |
+| Arquitectura | VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (exportado a ONNX; no se detallan niveles de cuantizacion) |
+| Idiomas soportados | en (inglés, variante en_GB con acento RP) |
 | Licencia | MIT |
 | Formato de pesos | ONNX (`en_GB-jarvis-high.onnx` + `en_GB-jarvis-high.onnx.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS, un sistema de TTS end-to-end que integra en una única red un encoder de texto basado en fonemas, un predictor de duración, un decoder generativo con flujo normalizador y un vocoder basado en HiFi-GAN. Esta integración elimina la necesidad de pipelines separados de alineamiento y vocoder, lo que reduce latencia y complejidad de despliegue. La fonemización se realiza mediante `espeak-ng` con el dialecto `en-gb-x-rp` (Received Pronunciation británica), lo que explica el acento refinado característico de la voz.
+El modelo se basa en VITS, una arquitectura end-to-end de síntesis de voz que combina un codificador variacional, un decodificador generativo y entrenamiento adversarial para producir audio directamente desde texto o fonemas. Piper es el runtime de inferencia que consume el modelo exportado a ONNX, y en este caso la fonemización se delega en `espeak-ng` con la variante `en-gb-x-rp`, lo que determina el acento británico de Received Pronunciation.
 
-No se han publicado en la información disponible detalles sobre el volumen de datos de entrenamiento, la composición del dataset, el número de tokens de audio ni si se aplicaron técnicas de RLHF, DPO o fine-tuning sobre una voz base de Piper. El autor declara que el modelo está optimizado para telemetría técnica y logs de código (microservicios, Docker, Kubernetes, latencia de bases de datos), para ritmo conversacional natural sin artefactos robóticos, y para articulación nítida de consonantes y gestión de silencios entre oraciones multi-cláusula. La model card incluye además parámetros de inferencia recomendados (`noise_scale=0.35`, `length_scale=1.10`, `noise_w=0.50`, `sentence_silence=0.25`) y un post-procesado opcional con filtro paso bajo analógico a 9,5 kHz y normalización de volumen RMS.
+No se dispone de información sobre el conjunto de datos de entrenamiento, el número de horas de audio utilizadas, la composición del dataset, ni si se aplicaron técnicas de ajuste fino, RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del propio pipeline VITS + ONNX + espeak-ng. La model card menciona que el modelo está optimizado para telemetría técnica y logs de código, ritmo conversacional natural y articulación nítida de consonantes, pero no aporta métricas objetivas que respalden estas afirmaciones.
 
 ## Capacidades
 
-- Síntesis de voz offline en inglés británico (en_GB, Received Pronunciation) con timbre y cadencia característicos de J.A.R.V.I.S.
-- Generación de audio a 22.050 Hz en formato WAV mono de 16 bits.
-- Ejecución en CPU sin GPU, con soporte para Raspberry Pi 3/4/5 y dispositivos edge.
-- Integración nativa con Piper CLI, Piper TTS (Python) y el ecosistema Wyoming de Home Assistant.
-- Control fino de prosodia mediante parámetros de inferencia: `noise_scale`, `length_scale`, `noise_w` y `sentence_silence`.
-- Adecuado para lectura de telemetría técnica, logs y respuestas de asistente con ritmo pausado.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step (es un modelo puramente TTS).
-- No soporta otros idiomas distintos del inglés.
-- No soporta clonación de voz ni zero-shot voice cloning (voz única fija).
-- No soporta visión, audio de entrada ni modalidades adicionales.
+- Síntesis de voz offline en inglés británico (RP) con timbre y cadencia inspirados en J.A.R.V.I.S.
+- Inferencia en CPU sin necesidad de GPU, apta para Raspberry Pi y dispositivos edge.
+- Integración con Piper CLI y con el ecosistema Wyoming Piper de Home Assistant.
+- Fonemización mediante `espeak-ng` (`en-gb-x-rp`).
+- Control de parámetros de síntesis como `noise_scale`, `length_scale`, `noise_w` y `sentence_silence`.
+- Salida de audio en formato WAV a 22.050 Hz (según el ejemplo de código de la model card).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales; es exclusivamente un modelo TTS.
+- No es multilingüe: solo inglés.
 
 ## Casos de uso
 
-- Asistente de voz doméstico con Home Assistant: el modelo se integra como motor Piper vía Wyoming, permitiendo respuestas habladas locales y privadas en un asistente domótico sin enviar audio a la nube. Su RTF de ~0,08x y su ejecución en CPU lo hacen viable en un Raspberry Pi dedicado.
-- Lectura de telemetría y logs de sistemas: el autor declara optimización específica para leer métricas de microservicios, Docker, Kubernetes y latencia de bases de datos, lo que permite construir un panel de monitorización por voz para operaciones (SRE/DevOps) con pronunciación clara de términos técnicos.
-- Notificaciones por voz en automatizaciones del hogar: alertas de sensores perimetrales, estados de seguridad o eventos de domótica con una voz calmada y británica, adecuada para mensajes largos multi-cláusula gracias al manejo de silencios entre oraciones.
-- Demos interactivas y showcases web: el autor publica un Hugging Face Space con visualizador de onda y HUD de Iron Man, lo que sirve como caso de uso para experiencias de marca, prototipos de interfaces conversacionales o demos de producto.
-- Prototipado de asistentes conversacionales: al ser ultraligero y MIT, permite iterar rápidamente en el desarrollo de un asistente de voz sin coste de infraestructura GPU, sustituyendo después por un TTS de mayor calidad si es necesario.
-- Accesibilidad y lectura de texto en dispositivos de bajo consumo: lectura de documentos, correos o notificaciones en inglés británico en dispositivos embebidos, sin conexión a internet.
-- Integración en pipelines de CI/CD con FFmpeg: el ejemplo de one-liner con `lowpass` y `dynaudnorm` permite generar avisos de audio post-procesados automáticamente en un pipeline de integración continua.
+- Asistente de voz para Home Assistant: el modelo se integra como voice en Wyoming Piper copiando los ficheros ONNX y JSON en `/share/piper`, lo que permite respuestas habladas locales con personalidad británica sin enviar audio a la nube.
+- Automatización doméstica con Raspberry Pi: al ejecutarse en CPU con RTF ~0,08x, puede generar avisos de sensores, apertura de puertas o estados de dispositivos en tiempo real en hardware de bajo coste.
+- Narración de telemetría y logs técnicos: la model card indica optimización para mensajes de microservicios, Docker, Kubernetes y latencia de bases de datos, por lo que encaja en paneles de monitorización que verbalizan alertas.
+- Prototipos de asistentes conversacionales offline: útil para desarrolladores que quieran probar pipelines de voz sin depender de APIs externas ni de GPUs.
+- Demos interactivas en navegador: la Hugging Face Space asociada permite probar la voz con visualizadores de onda y una interfaz tipo HUD de Iron Man, útil para validación rápida de calidad.
+- Generación de audio para contenidos creativos o fan projects: permite producir locuciones con acento RP para vídeos, juegos o experiencias interactivas, siempre respetando la advertencia legal sobre marcas de Marvel y Disney.
+- Sistemas de accesibilidad en entornos sin conexión: puede leer notificaciones o textos en dispositivos con recursos limitados donde no es viable un TTS en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento declarado por el autor es el Real-Time Factor (RTF) de aproximadamente 0,08x en CPU moderna, lo que equivale a más de 12 veces el tiempo real. No se aportan métricas MOS, WER, ni comparativas objetivas con otras voces Piper.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica objetiva aportada por la model card es el Real-Time Factor (RTF) de aproximadamente 0,08x en CPU moderno, lo que equivale a más de 12 veces el tiempo real. No hay datos de MOS (Mean Opinion Score), WER, ni comparativas numéricas con otros modelos TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para inferencia en CPU sin GPU.
-- GPU recomendadas: no aplica; no requiere GPU. Puede ejecutarse en cualquier CPU x86-64 o ARM.
-- Cabe en GPU consumer: sí, pero es innecesario; el modelo está pensado para CPU.
-- Hardware validado por el autor: CPUs modernas, Raspberry Pi 3/4/5 y dispositivos móviles/edge.
-- Tamaño del repositorio: ~0,1 GB, por lo que la huella en disco y en memoria es mínima.
-- Opciones de despliegue: Piper CLI (`pip install piper-tts`), Piper TTS en Python, add-on Wyoming Piper para Home Assistant, y post-procesado opcional con FFmpeg.
-- Latencia y throughput: RTF ~0,08x en CPU moderna (más de 12x tiempo real); el resto de métricas de latencia no están disponibles.
-- Audio de salida: 22.050 Hz, mono, 16 bits (WAV).
+- VRAM estimada: no aplica; el modelo está diseñado para inferencia en CPU y no requiere GPU.
+- GPU recomendadas: no disponibles ni necesarias; la model card indica compatibilidad con CPU, Raspberry Pi 3/4/5 y dispositivos móviles o edge.
+- Cabe en consumer GPU: sí, pero es innecesario; el modelo funciona en CPU.
+- Opciones de despliegue: Piper CLI (`piper-tts`), Wyoming Piper para Home Assistant, y cualquier runtime capaz de ejecutar ONNX.
+- Latencia y throughput estimados: RTF ~0,08x en CPU moderno (más de 12x tiempo real). No se detallan latencias absolutas ni throughput en tokens o caracteres por segundo.
+- Tamaño del repositorio: aproximadamente 0,1 GB, lo que facilita su distribución y almacenamiento en dispositivos con poca capacidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Ejecución en CPU | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|---|
-| Piper TTS: J.A.R.V.I.S. (en_GB-jarvis-high) | VITS | en_GB | Sí (RTF ~0,08x) | MIT | ONNX | Voz única estilo J.A.R.V.I.S. para Home Assistant |
-| Otras voces Piper (p. ej. en_GB-alan, en_US-lessac) | VITS | en_GB / en_US | Sí | MIT (mayoría) | ONNX | Voces genéricas de propósito general |
-| XTTS v2 (Coqui) | GPT + VITS-like | Multilingüe | Limitado (recomendado GPU) | Coqui Public Model License (no comercial) | safetensors | Clonación de voz zero-shot |
-| Bark (Suno) | Transformer autoregresivo | Multilingüe | Muy limitado | MIT | PyTorch | TTS generativo con expresión y audio no verbal |
+No se dispone de datos comparativos en la información proporcionada. Como referencia cualitativa, Piper dispone de otras voces en inglés británico (por ejemplo, variantes `en_GB-*` del propio proyecto Piper), pero no se han aportado parámetros, contexto ni rendimiento de esas alternativas en la información disponible. Tampoco se han incluido comparativas con otros sistemas TTS como Coqui TTS, VITS original o modelos comerciales.
 
-La comparativa es cualitativa: no se dispone de métricas objetivas (MOS, WER, latencia) en la información proporcionada para realizar una comparación numérica con las alternativas. Frente a XTTS v2 y Bark, este modelo sacrifica clonación de voz, multilingüismo y expresividad a cambio de latencia mínima, ejecución en CPU y licencia MIT plenamente permisiva.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Piper Jarvis High | no disponible | no aplica (TTS) | RTF ~0,08x en CPU | MIT | Hugging Face, Piper, Wyoming |
+| Otras voces Piper en_GB | no disponible | no aplica (TTS) | no disponible | MIT (según proyecto Piper) | Hugging Face, Piper |
+| Alternativas TTS (Coqui, VITS) | no disponible | no aplica (TTS) | no disponible | variable | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo monolingüe: solo inglés británico (en_GB). No soporta castellano ni otros idiomas.
-- Voz única fija: no permite clonación de voz ni selección de hablante.
-- Al ser un modelo TTS, no razona, no genera texto ni soporta tool calling; debe combinarse con un LLM y un STT en un pipeline de asistente.
-- Riesgo de pronunciación incorrecta de términos técnicos, siglas o nombres propios no vistos en entrenamiento; el autor declara optimización para jerga técnica, pero no se aportan métricas de WER.
-- No se han publicado datos sobre sesgos del dataset de entrenamiento ni sobre el volumen o la procedencia de los datos de audio.
-- La voz imita a un personaje con derechos de autor (J.A.R.V.I.S., Marvel/Disney). El autor incluye un aviso legal de no afiliación y describe el proyecto como tributo fan no comercial; el uso comercial de la voz o de la marca puede conllevar riesgos legales independientemente de la licencia MIT del modelo.
-- La licencia MIT cubre los pesos y el código, pero no otorga derechos sobre la propiedad intelectual del personaje.
-- El post-procesado recomendado (filtro paso bajo a 9,5 kHz) degrada el ancho de banda del audio; es una decisión estética, no una mejora de calidad objetiva.
-- No se dispone de información sobre el número de parámetros, por lo que no es posible estimar con precisión el consumo de memoria en tiempo de ejecución más allá del tamaño del repositorio (~0,1 GB).
+- Solo soporta inglés británico (en_GB, RP); no es multilingüe ni cubre otros acentos.
+- No se han publicado métricas objetivas de calidad (MOS, WER) ni detalles del dataset de entrenamiento, lo que dificulta evaluar su robustez en producción.
+- Riesgo de artefactos o pronunciaciones incorrectas en palabras técnicas, nombres propios o texto fuera del dominio de entrenamiento; la model card menciona optimización para telemetría y logs, pero no aporta evidencia cuantitativa.
+- La voz imita a J.A.R.V.I.S., personaje con derechos de autor de Marvel Characters, Inc. y The Walt Disney Company. El repositorio se declara como tributo de fans no comercial y no afiliado; el uso comercial de la voz o de la marca puede conllevar riesgos legales adicionales a la licencia MIT.
+- La licencia MIT cubre el código y los pesos del modelo, pero no otorga derechos sobre la propiedad intelectual del personaje.
+- No soporta tool calling, agentes ni razonamiento; cualquier pipeline de asistente debe combinarlo con un LLM externo.
+- La salida de audio es mono a 22.050 Hz; para aplicaciones de alta fidelidad puede requerir postprocesado (la model card incluye ejemplos con filtro low-pass y normalización dinámica).
+- No se documentan sesgos específicos del modelo, pero al estar entrenado presumiblemente con voces británicas RP podría no representar otras variantes dialectales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vishalrao8/piper-jarvis-high
 - Hugging Face Space (demo interactiva): https://huggingface.co/spaces/vishalrao8/jarvis-tts
-- Showcase a pantalla completa: https://vishalrao8-jarvis-tts.static.hf.space
-- Piper TTS (repositorio oficial): https://github.com/rhasspy/piper
-- Home Assistant Wyoming Piper: https://github.com/rhasspy/wyoming-piper
-- espeak-ng: https://github.com/espeak-ng/espeak-ng
-- VITS (paper original): https://arxiv.org/abs/2106.06103
+- Showcase fullscreen: https://vishalrao8-jarvis-tts.static.hf.space
+- Proyecto Piper (runtime): no se incluye enlace en la información proporcionada
+- Home Assistant Wyoming Piper: no se incluye enlace en la información proporcionada

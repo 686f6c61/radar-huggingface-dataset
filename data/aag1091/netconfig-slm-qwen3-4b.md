@@ -2,99 +2,101 @@
 
 ## Resumen
 
-NetConfig SLM Qwen3-4B es un modelo de lenguaje pequeno especializado en la generacion de configuraciones para dispositivos Cisco IOS XE a partir de intenciones expresadas en lenguaje natural. Lo desarrolla el autor independiente aag1091 dentro del proyecto NetConfig SLM, un trabajo construido en publico cuyo progreso se documenta en slm.aag1091.com. El modelo parte de Qwen/Qwen3-4B-Base, un transformer denso de 4.022 millones de parametros, y se ha ajustado a parametro completo (sin adaptadores LoRA) sobre un dataset propio de 5.000 pares intencion-configuracion.
+NetConfig SLM Qwen3-4B es un ajuste fino completo de Qwen/Qwen3-4B-Base (4.022 millones de parámetros) especializado en generar configuraciones de Cisco IOS XE a partir de intenciones expresadas en lenguaje natural. Lo desarrolla el usuario aag1091 como versión v0 de su proyecto NetConfig SLM, construido en público con registro de progreso en slm.aag1091.com.
 
-El problema que aborda es concreto: traducir instrucciones como "crea la VLAN 100 llamada USERS y asigna GigabitEthernet1/0/1 como puerto de acceso" en bloques de configuracion IOS XE sintacticamente validos y semanticamente correctos. Es relevante porque demuestra que un modelo de 4B, entrenado con un presupuesto minimo (3,19 dolares en una A100-large de Hugging Face Jobs), puede alcanzar una validacion semantica del 98,8% con Batfish en un dominio acotado, lo que abre la puerta a automatizacion de red con modelos pequenos desplegables en local.
+El modelo resuelve un problema acotado pero recurrente en automatización de redes: traducir una petición en inglés (por ejemplo, crear una VLAN y asignar un puerto en modo access) a sintaxis CLI válida de IOS XE. Al ser un modelo de 4B con licencia Apache-2.0, puede ejecutarse en GPU de consumo mediante GGUF Q4_K_M y desplegarse con llama.cpp u Ollama, lo que reduce el coste frente a modelos generalistas de mayor tamaño.
 
-La version publicada es la v0 del proyecto: cubre seis familias de configuracion (VLAN/L2, trunks y SVI, routing estatico, OSPF de area unica, BGP eBGP basico e interfaces y gestion) exclusivamente sobre IOS XE, con licencia Apache-2.0 y pesos disponibles en safetensors y GGUF Q4_K_M.
+La relevancia actual radica en su enfoque de validación: las métricas publicadas se obtienen con generaciones sin truncar y una escalera de validación que combina ciscoconfparse2, Batfish (validación semántica) y comprobación de intención, lo que aporta una señal de corrección más estricta que la simple coincidencia textual. El alcance está limitado a seis familias de configuración y exclusivamente a Cisco IOS XE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3), ajuste a parametro completo sobre Qwen/Qwen3-4B-Base |
+| Arquitectura | Transformer decoder-only (base Qwen3-4B-Base) |
 | Parametros totales | 4.022.468.096 (4,02B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la model card; el entrenamiento uso max length 1536 |
-| Tipos de cuantizacion | GGUF Q4_K_M incluido en el repo; safetensors en bf16 como pesos originales |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (entrenamiento con max length 1536) |
+| Tipos de cuantizacion | GGUF Q4_K_M incluido en el repo; safetensors en bf16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors y GGUF (netconfig-slm-qwen3-4b-q4_k_m.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Qwen3 con 4.022 millones de parametros, tomado como base en su variante Base (sin ajuste instructivo previo). Sobre esa base se realizo un fine-tune a parametro completo en bf16, sin adaptadores, con learning rate 1e-5, schedule coseno, 2 epocas, batch efectivo de 16 y longitud maxima de 1536 tokens. El entrenamiento se ejecuto en Hugging Face Jobs sobre una A100-large con un coste total de 3,19 dolares y una perdida final de entrenamiento de 0,0254.
+El modelo es un Qwen3-4B-Base denso de 4,02B parámetros, ajustado con fine-tuning de parámetros completos (sin adaptadores) en precisión bf16. El entrenamiento usó una tasa de aprendizaje de 1e-5 con schedule coseno, 2 épocas, batch efectivo de 16 y longitud máxima de 1536 tokens, ejecutado en Hugging Face Jobs sobre A100-large con un coste declarado de 3,19 dólares. La pérdida final de entrenamiento fue 0,0254.
 
-Los datos proceden del dataset aag1091/netconfig-slm-dataset v1.0, compuesto por 5.000 pares intencion-configuracion repartidos en seis familias: VLAN y switching L2, puertos trunk y SVI, routing estatico, OSPF de area unica, BGP eBGP basico e interfaces y gestion. Los splits son 4.496 de entrenamiento, 252 de validacion y 252 de test, estratificados con semilla 42. Cada completion de entrenamiento termina con la linea `end` de Cisco antes del token EOS, y el formato de prompt es ChatML con el identificador `<|im_start|>`. El `generation_config.json` del modelo ya incluye los EOS ids [151645, 151643].
+El dataset aag1091/netconfig-slm-dataset v1.0 contiene 5.000 pares intención→configuración repartidos en seis familias: VLAN/L2 switching, trunk ports y SVIs, routing estático, OSPF (área única), BGP (básicos eBGP) e interfaces y gestión. Los splits son 4.496 de entrenamiento, 252 de validación y 252 de test, estratificados con semilla 42. Todas las completions de entrenamiento terminan con la línea `end` de Cisco antes del token EOS. El prompt usa formato ChatML con el turno de sistema/usuario para la intención y el turno de asistente para la configuración; el `generation_config.json` del repo ya incluye los EOS ids [151645, 151643].
 
 ## Capacidades
 
-- Generacion de configuraciones Cisco IOS XE a partir de intenciones en lenguaje natural, en las seis familias cubiertas por el entrenamiento.
-- Produccion de bloques de configuracion completos y cerrados con la linea `end`, lo que facilita el parseo automatico posterior.
-- Generacion de configuracion L2: creacion de VLAN, asignacion de puertos de acceso, definicion de trunks y SVIs.
-- Generacion de routing estatico, OSPF de area unica y BGP eBGP basico.
-- Configuracion de interfaces y parametros de gestion del dispositivo.
-- Formato conversacional ChatML compatible con endpoints de Hugging Face (tag endpoints_compatible).
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento extendido (etiquetas think) segun la informacion disponible.
-- Capacidad multilingue limitada al ingles; no se documenta soporte de castellano ni de otros idiomas.
+- Generación de configuración CLI de Cisco IOS XE a partir de intenciones en inglés, en seis familias concretas (VLAN/L2, trunk y SVI, routing estático, OSPF, BGP e interfaces/gestión).
+- Generación de texto conversacional en formato ChatML.
+- Terminación controlada de la configuración con la línea `end` antes del EOS.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidad especial: no dispone de modo thinking ni visión; es un SLM de dominio específico para generación de configuración de red.
 
 ## Casos de uso
 
-- Aprovisionamiento automatizado de switches: un pipeline recibe la intencion del ingeniero de red en texto y el modelo genera la configuracion IOS XE lista para revisar y aplicar, reduciendo el trabajo manual en tareas repetitivas de VLAN y puertos de acceso.
-- Generacion de configuracion L2 en laboratorio: util para construir topologias de prueba con VLANs, trunks y SVIs de forma rapida antes de replicarlas en produccion.
-- Asistente de documentacion de red: dado un cambio descrito en lenguaje natural, el modelo produce el bloque de configuracion que se incorpora al runbook o al cambio planificado, con validacion previa mediante Batfish.
-- Formacion y onboarding de ingenieros junior: el modelo sirve como referencia interactiva que traduce intenciones a sintaxis IOS XE concreta en las seis familias cubiertas.
-- Automatizacion de routing basico: generacion de configuraciones de routing estatico, OSPF de area unica y eBGP para despliegues de laboratorio o entornos de sucursal sencillos.
-- Integracion en pipelines de CI/CD de red: al producir configuraciones cerradas con `end` y parseables por ciscoconfparse2, el modelo encaja en un flujo que valida cada cambio con Batfish antes de aplicarlo.
-- Despliegue en local con llama.cpp u Ollama: al incluir un GGUF Q4_K_M y caber en GPU de consumo, permite prototipar asistentes de configuracion sin dependencia de APIs externas.
+- Aprovisionamiento de VLAN y puertos access: el modelo recibe una frase como "crear VLAN 100 llamada USERS y asignar GigabitEthernet1/0/1 como access" y devuelve el bloque CLI de IOS XE listo para aplicar; es adecuado porque la familia VLAN/L2 está cubierta con 95,2% de validación Batfish en el test.
+- Configuración de trunk ports y SVIs: útil en pipelines que generan configuraciones de agregación de enlaces y gateways inter-VLAN; en el test esta familia alcanzó 100% en Batfish.
+- Routing estático entre dispositivos: el modelo traduce la intención de rutas estáticas a comandos `ip route`; la familia obtuvo 97,6% en Batfish.
+- Despliegue de OSPF en área única: permite generar bloques de configuración OSPF desde una descripción textual, con 100% de validación Batfish en el test.
+- Configuración básica de eBGP: útil para laboratorios y pruebas de conectividad entre sistemas autónomos; la familia BGP alcanzó 100% en Batfish.
+- Generación de configuración de interfaces y gestión: cubre hostname, direccionamiento de interfaces y parámetros básicos de administración, con 100% en Batfish.
+- Integración en herramientas de automatización de red: al ser un GGUF Q4_K_M ejecutable con llama.cpp u Ollama, puede incrustarse en scripts de provisión que validen la salida con ciscoconfparse2 o Batfish antes de aplicarla en un dispositivo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el split de test reservado de 252 filas, con generaciones crudas sin truncar y decodificacion greedy, usando la escalera de validacion del proyecto (ciscoconfparse2, Batfish y comprobacion de intencion):
+Evaluación sobre el split de test de 252 filas con generaciones crudas (sin truncar) y decodificación greedy, según la escalera de validación del proyecto:
 
 | Comprobacion | Resultado |
 |---|---|
-| Parse con ciscoconfparse2 | 100% (252/252) |
-| Validacion semantica con Batfish | 98,8% (249/252) |
-| Coincidencia de intencion (checker crudo) | 86,9% (219/252) |
-| Coincidencia de intencion (triada) | 92,5% (233/252) |
-| Tasa de parada limpia (clean-stop) | 94,8% (239/252) |
+| Parse (ciscoconfparse2) | 100% (252/252) |
+| Validacion semantica Batfish | 98,8% (249/252) |
+| Intent match (checker crudo) | 86,9% (219/252) |
+| Intent match (triaje) | 92,5% (233/252) |
+| Clean-stop rate | 94,8% (239/252) |
 
-Desglose por familia en Batfish: BGP 100%, interfaces y gestion 100%, OSPF 100%, trunk y SVI 100%, routing estatico 97,6%, VLAN/L2 95,2%. En la revision triada, 14 de las 26 senalaciones fueron artefactos del checker y 12 fueron discrepancias reales. No se han publicado comparaciones con otros modelos en la informacion disponible.
+Desglose por familia en Batfish: BGP 100%, interface y gestión 100%, OSPF 100%, trunk y SVI 100%, routing estático 97,6%, VLAN/L2 95,2%.
+
+Nota del autor: en el triaje, 14 de 26 banderas eran artefactos del checker y 12 eran desajustes reales. Estos resultados superaron el umbral de publicación pre-registrado del proyecto (Batfish ≥ 95% e intent-match ≥ 90%). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en bf16, aproximadamente 8 GB solo para pesos, mas overhead de contexto y activaciones; en GGUF Q4_K_M, alrededor de 2,5-3 GB de pesos, lo que permite ejecucion holgada en GPU de consumo.
-- GPU recomendadas: A100 o H100 para el fine-tune o inferencia en bf16 a maxima velocidad; RTX 4090, RTX 3090 o RTX 4080 para inferencia en bf16 o cuantizada.
-- Cabe en GPU de consumo: si, con la cuantizacion Q4_K_M incluida en el repo; el notebook de Colab del autor carga el GGUF con offload total a GPU (`n_gpu_layers=-1`).
-- Opciones de despliegue: llama.cpp y llama-cpp-python (usados en el notebook oficial), Ollama (formato GGUF), y endpoints compatibles de Hugging Face; vLLM o TGI serian viables con los pesos safetensors, aunque no se documentan en la model card.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con GGUF Q4_K_M; alrededor de 8 GB en bf16 (4,02B parámetros).
+- GPU recomendadas: A100-large se usó para el entrenamiento; para inferencia son suficientes GPU de consumo con 4-8 GB de VRAM.
+- Cabe en GPU de consumo: sí, con Q4_K_M cabe en tarjetas de 4 GB o superiores (por ejemplo, RTX 3050, RTX 4060, RTX 4090). El notebook de Colab incluido carga el GGUF con offload completo (`n_gpu_layers=-1`).
+- Opciones de despliegue: llama.cpp, Ollama y llama-cpp-python; el repo incluye un GGUF Q4_K_M y un notebook de Colab con instrucciones de instalación del build CUDA.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NetConfig SLM Qwen3-4B | 4,02B | no disponible | Apache-2.0 | Generacion de config IOS XE, 6 familias | Hugging Face (safetensors + GGUF) |
-| Qwen3-4B-Base | 4,02B | no disponible | Apache-2.0 | Modelo generalista base | Hugging Face |
-| Qwen3-4B (instruct) | 4,02B | no disponible | Apache-2.0 | Modelo generalista conversacional | Hugging Face |
+| NetConfig SLM Qwen3-4B | 4,02B | No disponible | Batfish 98,8%, intent-match 92,5% (triaje) | Apache-2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen3-4B-Base | 4,02B | No disponible | No especializado en IOS XE | Apache-2.0 | Hugging Face |
+| netconfig-yang-inkling-2-mini | No disponible | No disponible | Adapter para validación de esquema YANG de IOS XE | No disponible | Hugging Face (adapter) |
 
-La comparacion con alternativas especializadas en automatizacion de red no esta disponible en la informacion proporcionada. Frente a su modelo base, NetConfig SLM intercambia capacidad generalista por precision en el dominio IOS XE, con un entrenamiento de coste minimo y validacion semantica documentada.
+El modelo base Qwen3-4B-Base es el punto de partida y no está ajustado para generación de configuración de red. El adapter netconfig-yang-inkling-2-mini, del mismo autor, se orienta a razonamiento sobre el esquema YANG nativo de IOS XE y no a la generación directa de CLI, por lo que son complementarios más que equivalentes.
 
 ## Limitaciones y advertencias
 
-- Validacion exclusivamente en simulador: la correccion se establecio con Batfish, no sobre hardware fisico ni emulador; el alcance v0 no cubre pruebas en dispositivos reales.
-- Truncamiento en listas largas de puertos de acceso: 12 de las 13 generaciones sin parada limpia fueron truncamientos a mitad de configuracion, principalmente en listas largas de puertos VLAN/L2.
-- Errores ocasionales de hostname: 6 de las 252 generaciones de test emitieron un hostname incorrecto aunque el resto de la configuracion coincidia con la intencion.
-- Alcance limitado a seis familias de configuracion y exclusivamente a Cisco IOS XE; no cubre otros fabricantes ni areas funcionales.
-- Idioma: solo ingles; no se documenta soporte de castellano.
-- Riesgo de alucinacion en configuraciones fuera del dominio de entrenamiento; no debe aplicarse directamente en produccion sin validacion previa (parseo y Batfish) y revision humana.
-- La model card no documenta sesgos especificos ni evaluaciones de robustez frente a prompts adversarios.
-- Licencia Apache-2.0 permisiva para uso comercial, tanto del modelo como de la base Qwen3-4B-Base; no obstante, la ausencia de validacion en hardware real traslada al usuario la responsabilidad de verificar cada configuracion.
+- Validado únicamente con simulación (Batfish), no sobre hardware físico ni emulador; el alcance v0 no cubre esas comprobaciones.
+- Las listas largas de puertos access pueden truncarse en el límite de generación: 12 de las 13 generaciones con parada no limpia fueron truncamientos a mitad de configuración, principalmente en listas de puertos VLAN/L2.
+- Se producen errores ocasionales de hostname: 6 de 252 generaciones de test emitieron un hostname incorrecto aunque el resto coincidía con la intención.
+- El alcance se limita a las seis familias v0 y exclusivamente a Cisco IOS XE; no cubre otros fabricantes ni áreas de funcionalidad.
+- Idioma limitado al inglés: las intenciones deben formularse en inglés.
+- Riesgo de alucinación en configuraciones fuera de las seis familias cubiertas; la salida debe validarse con ciscoconfparse2 o Batfish antes de aplicarla en producción.
+- Licencia Apache-2.0, compatible con uso comercial; el modelo base Qwen3-4B-Base también es Apache-2.0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aag1091/netconfig-slm-qwen3-4b
 - Dataset de entrenamiento: https://huggingface.co/datasets/aag1091/netconfig-slm-dataset
+- Benchmark: https://huggingface.co/datasets/aag1091/netconfig-stateful-bench
+- Adapter YANG (trabajo más reciente): https://huggingface.co/aag1091/netconfig-yang-inkling-2-mini
+- Registro del proyecto: https://slm.aag1091.com
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Blog y registro de progreso del proyecto: https://slm.aag1091.com
-- Notebook de demostracion en Colab: https://colab.research.google.com/notebook#fileId=https%3A%2F%2Fhuggingface.co%2Faag1091%2Fnetconfig-slm-qwen3-4b%2Fresolve%2Fmain%2Fnetconfig-slm-qwen3-4b.ipynb
+- Notebook de demostración en Colab: https://colab.research.google.com/notebook#fileId=https%3A%2F%2Fhuggingface.co%2Faag1091%2Fnetconfig-slm-qwen3-4b%2Fresolve%2Fmain%2Fnetconfig-slm-qwen3-4b.ipynb

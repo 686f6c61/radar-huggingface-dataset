@@ -5,7 +5,7 @@
   "author": "showf",
   "url": "https://huggingface.co/showf/hebstt-he-v11-ct2",
   "created_at": "2026-12-14T00:34:45.000Z",
-  "updated_at": "2026-12-14T01:37:30.000Z",
+  "updated_at": "2026-12-20T06:25:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 70,
+  "downloads_30d": 75,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

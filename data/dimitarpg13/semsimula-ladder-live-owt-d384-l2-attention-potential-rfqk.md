@@ -2,110 +2,116 @@
 
 ## Resumen
 
-semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk es un modelo de lenguaje experimental de tipo "conservative language model" desarrollado por el usuario dimitarpg13, entrenado sobre OpenWebText y publicado bajo licencia CC-BY-4.0. Se enmarca en una línea de investigación denominada "semsimula", que explora arquitecturas no-transformer y libres de atención (attention-free) basadas en mecánica lagrangiana, campos de potencial escalar y un mecanismo de "Fock space" con registros virtuales y un canal inverso (reverse channel). El modelo tiene 77,4 millones de parámetros, una dimensión oculta de 384 y L=2 capas, y está entrenado con un presupuesto exacto de 532.480.000 tokens sobre OpenWebText, compartido con el resto de la escalera experimental (ladder study) para permitir comparaciones controladas.
+`semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk` es un modelo de lenguaje experimental de 77,4 millones de parámetros desarrollado por el usuario de Hugging Face `dimitarpg13` dentro de la familia SemSimula (Fock-PARFLM). Se trata de un modelo de investigación de tercera generación ("Gen 3") que explora una arquitectura no-transformer y sin atención clásica, basada en un campo de intercambio conservativo con potencial escalar y mecánica lagrangiana, entrenado sobre OpenWebText con un presupuesto fijo de 532,48 millones de tokens.
 
-La relevancia de este modelo es metodológica más que de rendimiento: forma parte de un estudio pre-registrado de ablación de mecanismos en el que cada variante aísla un componente concreto (campo de intercambio, ruta de registros, normalización QK del routing, clipping de gradientes). La variante concreta de esta ficha aplica una "hardening" del campo de intercambio mediante routing con similitudes coseno normalizadas (QK-normalised routing) y un clip de gradiente propio de 0,3 para los parámetros del campo. El resultado principal es que esta modificación recupera el 2,4% de perplejidad perdido por el campo sin hardening, pero el campo endurecido sigue sin aportar mejora medible frente al modelo sin campo (0,4%, dentro del ruido de evaluación).
+La variante concreta que nos ocupa añade dos mecanismos sobre el modelo base `attention_potential` de L=2: enrutamiento QK-normalizado (las puntuaciones de routing son similitudes coseno multiplicadas por una escala logit aprendida por cabeza, con 8 parámetros nuevos) y un recorte de gradiente propio para los parámetros del campo (clip 0,3). El objetivo declarado es estudiar cómo se comporta el campo de intercambio cuando se controla la magnitud de sus proyecciones de routing, que en la versión sin endurecer habían crecido entre 5 y 6 veces sin control.
 
-El modelo es de investigación, no está pensado para producción, y su perplejidad de validación asentada es 52,90 en el bloque 512 de OpenWebText, aproximadamente 1,062× la de GPT-2 en el mismo régimen.
+Su relevancia es puramente científica: forma parte de un estudio de ablación pre-registrado ("ladder study") que compara variantes con el mismo presupuesto de tokens, corpus, tokenizador y lotes de validación. El resultado principal es que el campo endurecido recupera un 2,4 % de perplejidad frente al modelo sin endurecer, pero sigue sin aportar una mejora medible (0,4 %, dentro del ruido de evaluación) respecto al modelo sin campo de intercambio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fock-PARFLM (conservative language model, no-transformer, attention-free) con campo de intercambio y routing QK-normalizado; L=2 capas, dimensión oculta 384 |
+| Arquitectura | No-transformer, sin atención clásica; Fock-PARFLM con campo de intercambio conservativo (potencial escalar, mecánica lagrangiana) y enrutamiento QK-normalizado |
 | Parametros totales | 77,4 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el bloque de evaluación es 512; la longitud máxima de entrenamiento no se especifica) |
+| Longitud de contexto | No disponible (las evaluaciones se realizan con bloques de 512 tokens) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Pesos PyTorch (librería pytorch; tamaño del repo 0,6 GB) |
+| Formato de pesos | PyTorch (librería `pytorch`; el repo ocupa 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia Fock-PARFLM ("Fock-space conservative language model"), una arquitectura no-transformer y attention-free que sustituye la atención estándar por un campo de potencial escalar de inspiración lagrangiana y por un mecanismo de registros virtuales con un canal inverso (reverse channel). La variante de esta ficha corresponde a la generación 3 del estudio ("everything live"), en la que todas las rutas de gradiente aplicables están activas. Sobre el modelo base `attention_potential` de L=2 se aplican dos cambios: (1) routing con similitudes coseno entre queries y keys L2-normalizadas, multiplicadas por una escala por cabeza σ = min(exp λ, 100) inicializada en 1/0,07, lo que añade 8 parámetros nuevos (uno por cabeza); y (2) un clip de gradiente específico de 0,3 para los parámetros del campo de intercambio. Ambos interruptores están desactivados por defecto y verificados como bit-idénticos al código comprometido cuando están apagados.
+El modelo pertenece a la familia Fock-PARFLM ("Fock-space PARFLM"), una propuesta de arquitectura de lenguaje no-transformer y sin atención ("attention-free") en la que el mecanismo de mezcla de información se modela como un campo de intercambio conservativo derivado de un potencial escalar y de mecánica lagrangiana. La configuración concreta tiene L=2 capas y dimensión d=384, con un mecanismo Fock activo, un "reverse channel" activado y una ruta de registros virtuales ("virtual-registers") operativa. Todos los caminos de gradiente aplicables están activos ("everything live", Gen 3).
 
-El entrenamiento usa exactamente 532.480.000 tokens (32.500 pasos × 32 × 512), el mismo presupuesto, corpus (OpenWebText), tokenizador y lotes de validación que el resto de modelos de la escalera, con el objetivo de que ningún modelo se entrene más que otro. La ejecución se realizó en una única sesión de Colab a 1,67 s/paso, con 0 watchdog, 0 spikes y un 1,4% de clip-hit (9 de 650 pasos registrados, norma máxima 1,08, todos entre los pasos 19.700 y 26.000). La norma global de gradiente subió de 0,44 a 0,87 durante la fase de learning rate constante y bajó a 0,71 en la fase de decaimiento. El estudio incluía dos predicciones pre-registradas, ambas falladas: se predijo una perplejidad asentada ≤ 52,1 (obtenida 52,90) y que el gradiente del campo de intercambio se mantuviera plano dentro de ±25% de su valor en el paso 5.000 (subió ~90%, de 0,43 a 0,82, impulsado por la proyección de valor W_v, que la normalización QK no toca).
+El entrenamiento se realizó sobre OpenWebText (split de entrenamiento) con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), idéntico al de todas las variantes de la escalera de ablación. La sesión fue única, en Colab, a 1,67 s/paso, con 0 avisos de watchdog, 0 picos de pérdida y un 1,4 % de pasos con recorte de gradiente (9 de 650 pasos registrados, norma máxima 1,08, todos entre los pasos 19.700 y 26.000). La norma global del gradiente subió de 0,44 a 0,87 durante la fase de learning rate constante y bajó a 0,71 en la fase de decaimiento.
+
+Respecto a la variante sin endurecer, se añadieron dos interruptores desactivados por defecto y verificados como bit-idénticos al código original cuando están apagados (logits, pérdida y todos los gradientes): el enrutamiento QK-normalizado (`RELAX_ATTN_QK_NORM`, etiqueta `rfqk`), que L2-normaliza queries y keys para que cada puntuación sea un coseno multiplicado por una escala por cabeza σ = min(exp λ, 100) inicializada en 1/0,07 (8 parámetros nuevos, uno por cabeza), y un recorte de gradiente propio para el campo (`RELAX_FIELD_CLIP = 0.3`, etiqueta `rfclip0p3`). El modelo incluye monitorización de causalidad SCAF: limpia en las siete auditorías (de 5k a 30k y 32,5k), con perturbación futura exactamente 0 y una "leak tax" ≤ 1,9e-4 nats.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline `text-generation`).
-- Modelo de investigación para ablación de mecanismos y estudios controlados de arquitectura.
-- Arquitectura attention-free con mecanismo Fock y registros virtuales; no usa atención estándar.
-- Monitor de causalidad (SCAF leak monitor) limpio en las siete auditorías (5k a 30k, 32,5k): perturbación futura exactamente 0 y leak tax ≤ 1,9e-4 nats.
-- Verificación independiente sobre los pesos finales: perturbación futura exactamente 0 en cinco puntos de corte, independencia de lote exactamente 0, leak tax solo-prefijo de −1,4e-4 nats.
-- No dispone de soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe: solo inglés.
+- Generación de texto autoregresiva en inglés, con causalidad verificada (perturbación futura exactamente 0 en cinco puntos de corte sobre los pesos finales).
+- Modelado de lenguaje a nivel de token con ventana de bloque de 512 tokens en las evaluaciones publicadas.
+- Razonamiento multi-paso y agentes: no disponible (no hay evidencia de soporte).
+- Tool calling / function calling: no disponible.
+- Capacidades multilingües: no, solo inglés.
+- Capacidades especiales: mecanismo Fock con registros virtuales, reverse channel y campo de intercambio conservativo con enrutamiento QK-normalizado; no hay modo "thinking", visión ni audio.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de comparación controlado (mismo presupuesto de tokens, corpus y tokenizador) para medir el efecto de componentes concretos como el campo de intercambio o la ruta de registros.
-- Estudios de ablación reproducibles: al estar pre-registrado y con interruptores bit-idénticos cuando están apagados, permite replicar experimentos de mecanismo con trazabilidad.
-- Evaluación de modelos energy-based y physics-informed: útil para investigadores que comparan modelos conservativos frente a modelos autorregresivos estándar en perplejidad de validación.
-- Análisis de causalidad y fuga de información futura: el monitor SCAF y las auditorías de perturbación futura lo hacen adecuado como banco de pruebas para metodologías de verificación de causalidad en modelos de lenguaje.
-- Docencia y formación en mecánica lagrangiana aplicada a NLP: el modelo ilustra cómo se traduce un formalismo físico (potencial escalar, espacio de Fock) en una arquitectura de generación de texto.
-- Benchmarking de routing normalizado: la variante QK-normalizada permite estudiar el efecto de normalizar queries y keys en un campo de intercambio aprendido, con y sin clip de gradiente dedicado.
-- No se recomienda su uso en aplicaciones de producción, atención al cliente, generación de código ni tareas que requieran instrucciones o diálogo, dada su naturaleza experimental y su perplejidad elevada.
+- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de datos en una escalera de ablación pre-registrada para medir el efecto de mecanismos conservativos frente a atención clásica con presupuesto de tokens idéntico.
+- Estudio de estabilidad de gradientes en modelos físicamente informados: la combinación de QK-normalización y clip propio del campo (0,3) permite analizar cómo controlar el crecimiento de proyecciones de routing (que sin endurecer crecieron 5-6×).
+- Reproducción de experimentos de ablación: al compartir corpus (OpenWebText), tokenizador, lotes de validación y presupuesto (532,48 M tokens) con el resto de la escalera, es adecuado para replicar comparativas controladas de perplejidad.
+- Auditoría de causalidad en arquitecturas no estándar: el modelo incluye monitorización SCAF con perturbación futura y "leak tax" medibles, útil para validar metodologías de detección de fugas de información futura.
+- Docencia e ilustración de modelos basados en energía y mecánica lagrangiana: su tamaño (77,4 M parámetros, repo de 0,6 GB) permite ejecutarlo en entornos modestos para demostrar conceptos de potencial escalar y campos conservativos en NLP.
+- Prototipado de investigación en registros virtuales y "reverse channel": permite comparar variantes con y sin ruta de registros (por ejemplo, frente a `...-rfqk-norc`, que sin registros empeora un 6,0 %).
 
 ## Benchmarks y rendimiento
 
 Datos declarados por el autor (no verificados, `verified: false`):
 
-| Modelo | Perplejidad asentada (OpenWebText, bloque 512) | vs este modelo | vs GPT-2 | Parámetros |
+| Metrica | Valor |
+|---|---|
+| Perplejidad de validación (OpenWebText, bloque 512, estabilizada) | 52,90 |
+| Perplejidad en el paso 3.000 | 113,52 |
+| Mejor perplejidad (paso 31.000) | 50,97 |
+| Perplejidad final | 52,81 |
+| Evaluaciones estabilizadas (últimas tres) | 52,83 / 53,05 / 52,81 |
+
+Comparativa declarada por el autor dentro de la escalera (mismo presupuesto de tokens):
+
+| Modelo | PPL estabilizada | Frente a este modelo | Frente a GPT-2 | Parámetros |
 |---|---:|---:|---:|---:|
-| **este modelo** (L=2) | **52,90** | — | 1,062× | 77,4 M |
-| no-exchange, Fock on, live, L=4 (Gen 3) | 50,10 | +5,6% | 1,006× | 76,8 M |
-| no-exchange, Fock on, live, L=2 (Gen 3) | 53,12 | −0,4% | 1,066× | 76,8 M |
-| attention_potential sin hardening, L=2 (Gen 3) | 54,21 | −2,4% | 1,088× | 77,4 M |
-| conservative-only, live, L=2 (Gen 3) | 57,76 | −8,4% | 1,160× | 76,6 M |
-| gpt2-matched (L=8) | 49,81 | +6,2% | 1,000× | 33,7 M |
+| Este modelo (L=2, rfqk) | 52,90 | — | 1,062× | 77,4 M |
+| No-exchange, Fock activo, live, L=4 (Gen 3) | 50,10 | +5,6 % | 1,006× | 76,8 M |
+| No-exchange, Fock activo, live, L=2 (Gen 3) | 53,12 | −0,4 % | 1,066× | 76,8 M |
+| attention_potential, live, L=2 (sin endurecer) | 54,21 | −2,4 % | 1,088× | 77,4 M |
+| Conservative-only, live, L=2 | 57,76 | −8,4 % | 1,160× | 76,6 M |
+| Brazo gpt2-matched (L=8) | 49,81 | +6,2 % | 1,000× | 33,7 M |
 
-Notas del autor: "asentada" es la media de las tres últimas evaluaciones (52,83; 53,05; 52,81); mejor 50,97 en el paso 31.000; final 52,81. Las evaluaciones consecutivas cerca del final difieren en torno a ±2 PPL. En el paso 3.000: 113,52, frente a 118,14 del modelo sin hardening (−3,9%) y 123,59 del modelo L=2 no-exchange live en el mismo paso. El campo endurecido sin ruta de registros (`rfqk-norc`) se asienta en 54,27, un 6,0% por debajo del modelo conservative-only.
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Notas del autor: las evaluaciones consecutivas cerca del final difieren en torno a ±2 PPL. El endurecimiento recupera un 2,4 % frente al modelo sin endurecer, pero el campo endurecido solo mejora un 0,4 % al modelo sin campo (dentro del ruido). Sin registros virtuales, el mismo campo vale mucho más: la variante `...-rfqk-norc` se estabiliza en 54,27, un 6,0 % por debajo del modelo conservative-only. Pre-registro: dos predicciones falladas (PPL estabilizada ≤ 52,1, obtenido 52,90; gradiente del campo plano en ±25 %, subió ~90 %, de 0,43 a 0,82, impulsado por la proyección de valor W_v).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 77,4 M de parámetros y pesos en PyTorch (repo de 0,6 GB), la inferencia en fp32 rondaría ~310 MB de pesos, más activaciones y overhead del runtime.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) debería poder cargarlo; el entrenamiento se realizó en una sesión de Colab a 1,67 s/paso.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con ≥ 2 GB de VRAM en fp32, aunque no hay datos oficiales de requisitos.
-- Opciones de despliegue: el modelo se distribuye como pesos PyTorch (`library_name: pytorch`); no hay conversiones documentadas a GGUF, ni soporte declarado en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles para inferencia; solo se conoce el tiempo de entrenamiento de 1,67 s/paso en Colab.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 77,4 M parámetros en FP32 (~310 MB de pesos) cabría en cualquier GPU consumer; en FP16/BF16 rondaría los 155 MB de pesos más activaciones y caché.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer moderna (RTX 3060 o superior) sería suficiente.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con ≥2 GB de VRAM.
+- Opciones de despliegue: no disponible; el repo es PyTorch puro (`library_name: pytorch`) y no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI. Dado que es una arquitectura no-transformer, es improbable que funcione en motores estándar sin código personalizado.
+- Latencia y throughput: no disponibles para inferencia; el entrenamiento corrió a 1,67 s/paso en una sesión de Colab con lote 32 y bloque 512.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad (OWT, bloque 512) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | PPL (OpenWebText val) | Licencia | Disponibilidad |
 |---|---:|---|---:|---|---|
-| semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk | 77,4 M | no disponible | 52,90 | CC-BY-4.0 | Hugging Face |
-| semsimula-ladder-live-owt-d384-l2-attention-potential | 77,4 M | no disponible | 54,21 | CC-BY-4.0 | Hugging Face |
-| semsimula-ladder-live-owt-d384-l2-none | 76,8 M | no disponible | 53,12 | CC-BY-4.0 | Hugging Face |
-| semsimula-ladder-live-owt-d384-l4-none | 76,8 M | no disponible | 50,10 | CC-BY-4.0 | Hugging Face |
-| semsimula-ladder-owt-d384-l2-gpt2-matched | 33,7 M | no disponible | 49,81 | CC-BY-4.0 | Hugging Face |
+| Este modelo (L=2, rfqk) | 77,4 M | No disponible (eval. a 512) | 52,90 | CC-BY-4.0 | Hugging Face |
+| semsimula-ladder-live-owt-d384-l2-none | 76,8 M | No disponible | 53,12 | CC-BY-4.0 | Hugging Face |
+| semsimula-ladder-live-owt-d384-l2-attention-potential | 77,4 M | No disponible | 54,21 | CC-BY-4.0 | Hugging Face |
+| semsimula-ladder-owt-d384-l2-gpt2-matched (L=8) | 33,7 M | No disponible | 49,81 | CC-BY-4.0 | Hugging Face |
 
-Las alternativas más directas son las otras variantes de la misma escalera experimental del autor, que comparten corpus, tokenizador y presupuesto de tokens. No se dispone de comparativas con modelos de la misma categoría fuera de esta familia en la información proporcionada.
+No se dispone de comparativas con modelos de la misma categoría fuera de la escalera SemSimula (por ejemplo, GPT-2 estándar); el autor reporta únicamente el cociente frente a GPT-2 (1,062× en perplejidad), sin detallar qué configuración de GPT-2 se usa como referencia.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está diseñado ni validado para uso en producción.
-- Perplejidad elevada (52,90 en OpenWebText, bloque 512) y aproximadamente 1,062× la de GPT-2 en el mismo régimen; la calidad de generación es limitada.
-- Solo inglés; no hay soporte multilingüe documentado.
-- Sin soporte documentado de instrucciones, chat, tool calling ni agentes.
-- Las dos predicciones pre-registradas del estudio fallaron (perplejidad asentada y estabilidad del gradiente del campo de intercambio), lo que indica que el comportamiento del mecanismo no se comprendía completamente antes del entrenamiento.
-- El campo de intercambio endurecido no aporta mejora medible frente al modelo sin campo (0,4%, dentro del ruido de evaluación); el autor lo reconoce explícitamente.
-- La longitud máxima de contexto no está documentada; las evaluaciones usan bloques de 512 tokens.
-- El modelo se entrenó en una única sesión de Colab, lo que limita la reproducibilidad del entorno de entrenamiento.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero al ser un artefacto de investigación sin garantías, su uso comercial no está respaldado por validación.
-- Riesgo de alucinación: no evaluado en la información disponible; por su tamaño y perplejidad, es esperable un riesgo alto en generación abierta.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
+- Modelo de investigación: no está pensado para producción, sino para un estudio de ablación pre-registrado; los resultados son de un único entrenamiento en Colab.
+- Solo inglés; no hay soporte multilingüe.
+- Perplejidad de 52,90 en OpenWebText, ligeramente peor que el brazo gpt2-matched (49,81) y que la variante L=4 sin campo (50,10).
+- El campo de intercambio endurecido no aporta mejora medible sobre el modelo sin campo (0,4 %, dentro del ruido de evaluación de ±2 PPL).
+- Las dos predicciones pre-registradas fallaron (PPL y comportamiento del gradiente del campo), lo que indica que la dinámica de entrenamiento no se comprendía del todo antes de la ejecución.
+- Norma de gradiente creciente durante la fase de learning rate constante (0,44 → 0,87); el gradiente del campo subió ~90 % en la fase estable.
+- Causalidad verificada con monitorización SCAF, pero la auditoría del paso 32.500 imprimió perplejidades como `nan` (aunque el test de perturbación futura dio 0).
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no ofrece garantías de calidad para aplicaciones reales.
+- No hay información sobre cuantizaciones, formato GGUF ni compatibilidad con motores de inferencia estándar; al ser una arquitectura no-transformer, la integración requerirá código propio.
+- Riesgo de alucinación no evaluado; no hay benchmarks de tareas downstream (MMLU, HumanEval, GSM8K, etc.).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk
-- Modelo base sin hardening: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential
-- Variante sin campo de intercambio (L=2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
-- Variante sin campo de intercambio (L=4): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l4-none
-- Variante conservative-only: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
-- Variante con campo endurecido sin registros: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk-norc
+- Modelo base sin endurecer: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential
+- Variante no-exchange L=2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
+- Variante no-exchange L=4: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l4-none
+- Variante conservative-only L=2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
+- Variante rfqk sin registros: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk-norc
 - Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
 - Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

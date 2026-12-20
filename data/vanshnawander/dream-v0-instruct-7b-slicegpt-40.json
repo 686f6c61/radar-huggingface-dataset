@@ -5,7 +5,7 @@
   "author": "vanshnawander",
   "url": "https://huggingface.co/vanshnawander/Dream-v0-Instruct-7B-SliceGPT-40",
   "created_at": "2026-12-19T13:47:17.000Z",
-  "updated_at": "2026-12-19T13:51:11.000Z",
+  "updated_at": "2026-12-19T14:35:32.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

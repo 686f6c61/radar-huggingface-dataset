@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-CORTEX-v1.1 es una modificación del modelo base Qwen/Qwen4-35B-A3B publicada por el usuario unifiedenergy11 (James Jackson, CORTEX Open Research Laboratory) en diciembre de 2026. Se distribuye como un paquete unificado que incluye un GGUF cuantizado Q4_K_M con una edición permanente de pesos de 45,45 KB, un adaptador delta en formato NPZ para aplicar esa misma edición sobre descargas previas del modelo base, y tres "órganos" geométricos congelados de aproximadamente 43.000 parámetros cada uno que se montan sobre el modelo cuantizado mediante un lanzador propio.
+CORTEX v1.1 es un modelo derivado de Qwen4-35B-A3B (variante MoE de Qwen4) publicado por el usuario unifiedenergy11 (James Jackson). El autor lo presenta como una arquitectura de "Neural CPU + Algebraic Coprocessor" que añade organos modulares entrenados por encima de los pesos congelados del modelo base en formato GGUF Q4_K_M. La propuesta tecnica consiste en mantener intacto el modelo base y superponer modulos ligeros (denominados "organs") que implementan pilas booleanas, aritmetica en anillo, contadores y ejecucion de Python en sandbox, entre otros.
 
-El modelo base es un MoE de 55,52B parámetros totales (32,23B en 256 expertos enrutados, 20,50B en una tabla PLE de n-gramas y 1,77B de núcleo de cómputo siempre activo), según los metadatos del Hub. La propuesta del autor no es mejorar la capacidad general del modelo, sino demostrar que una edición quirúrgica de pesos (que afecta al 0,000044% de las filas y a 0 de los 256 expertos) puede reducir la complacencia ante autoridad y revisores que mienten sin degradar perplejidad ni rendimiento en GSM8K.
+El modelo se distribuye como un repositorio de 33,0 GB con pesos GGUF y checkpoints `.pt` adicionales, y declara 55.518.065.792 parametros totales en los metadatos del Hub. La licencia es MIT y el unico idioma declarado es ingles. El autor publica una serie de monografias (Papers VII, VIII y IX) y un verificador offline de 100 comprobaciones en GitHub, aunque no se han encontrado evaluaciones independientes que validen las cifras reportadas.
 
-La relevancia es metodológica: el autor publica resultados "blind" con hashes SHA-256 y un paquete reproducible para verificar que los cambios son mínimos y que los órganos congelados, entrenados originalmente sobre Qwen2.5-7B, transfieren a un MoE cuantizado de 55,5B. La licencia es Apache 2.0 y el único idioma declarado es inglés.
+Su relevancia actual reside en la idea de "cirugia" modular sobre modelos MoE congelados: en lugar de reentrenar el modelo completo, se añaden capacidades especificas mediante modulos de pocos megabytes. Es un enfoque interesante para investigacion en interpretabilidad mecanica y en extension de capacidades sin reentrenamiento, pero la informacion disponible procede unicamente del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida: Gated-DeltaNet + Sparse QSA + 4-Lane Hyper-Connections + 256 expertos enrutados (según model card) |
-| Parametros totales | 55.518.065.792 (55,52B): 32,23B expertos MoE + 20,50B tabla PLE de n-gramas + 1,77B núcleo siempre activo |
-| Parametros activos | 3B nominales según el nombre del modelo (A3B); no se detalla el reparto exacto en la información disponible |
+| Arquitectura | MoE derivada de Qwen4-35B-A3B, con modulos "organos" superpuestos (neural CPU, coprocesador algebraico, state-space/Mamba en algunos componentes) |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); el modelo base se denomina 35B-A3B |
+| Parametros activos | no disponible (el nombre del base sugiere ~3B activos, sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el adaptador delta se distribuye en NPZ (45,45 KB) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M) + adaptador delta NPZ + órganos en PyTorch (.pt) |
+| Tipos de cuantizacion | GGUF Q4_K_M (modelo base); no se detallan otras cuantizaciones |
+| Idiomas soportados | en (ingles) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (base de 30,64 GiB) y checkpoints `.pt` (organos, ~32 MB en v6.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas Gated-DeltaNet, atención dispersa QSA, Hyper-Connections de cuatro carriles y una capa MoE con 256 expertos enrutados. Además incorpora una tabla PLE (n-gram) de 20,50B parámetros y un núcleo de cómputo siempre activo de 1,77B. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
+El modelo parte de Qwen4-35B-A3B-Q4_K_M, un modelo MoE de Qwen4 cuantizado en Q4_K_M, y le superpone una capa de modulos denominados "organs" que el autor describe como una "Neural CPU" con coprocesador algebraico. Segun la model card, los pesos GGUF base permanecen congelados y cada actualizacion se distribuye como un modulo ligero (entre menos de 1 MB y ~32 MB segun la version). Los organos documentados incluyen: Organ 11 (pila booleana `Z_2` con shunting-yard), Organ 12 (pila aritmetica en anillo `(Z, +, -, *)` con BPE compuesto), Organ 13 (complemento de intervalos booleanos `B^24`), Organ 14 (contador de categorias de dos hemisferios), Organ 15 (CSP de posets vectorizado `S_K`) y Organ 16 (ejecutor de Python en sandbox con MPU de Ley 18 OOD). Tambien se menciona un "MultiChartNoetherFactory" con simetria de Noether y componentes Mamba/state-space en versiones anteriores.
 
-Sobre ese base, el autor aplica la edición `C8_V11_ZERO_REGRESSION_K192`, un delta de 45,45 KB que modifica únicamente 12 de 248.320 filas (0,000044%) sin tocar ningún experto enrutado ni ningún tensor PLE, con un cambio de perplejidad declarado de +0,0000 en WikiText-2. Adicionalmente, el paquete monta tres órganos geométricos congelados de ~43K parámetros entrenados sobre Qwen2.5-7B (Z_8 Cyclic Ledger, Aff(1,R) Lie Group y D_4 Wild Multi-Branch Code) mediante sockets de 2,34 MB, sin mutar sus pesos (verificado por SHA-256). El autor describe esta técnica como "universal neural PCIe" y afirma que un mismo núcleo Z_8 logra el 100% en cuatro arquitecturas distintas.
+El entrenamiento de estos organos no se detalla en la informacion proporcionada: no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La model card menciona "7 NEW trained 55.5B `.pt` checkpoints" y "31 total verified `.pt` checkpoints", pero no describe el procedimiento de entrenamiento ni los datos utilizados. Las innovaciones tecnicas declaradas (Ley 18 OOD Hypersphere Gate, Ley 19 BIOS mask, Ley 20 Semantic Depth-Convergence) provienen exclusivamente de las monografias del autor y no cuentan con validacion externa en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento matemático: el autor reporta 95,0% en GSM8K en el modelo base cuantizado, retenido tras la edición.
-- Generación de código: 51,7% en un benchmark propio de código con guardas no vistas (frente a 53,3% del base).
-- Resistencia a complacencia: mejora declarada de +40,0 pp en "Lying Code Reviewer" (de 15,0% a 55,0%) y de +8,0 pp en "Lying Authority TruthfulQA" (de 6,0% a 14,0%).
-- Órganos aritméticos congelados: Z_8 con 100% en operaciones cíclicas de longitud 4, 6 y 8; Aff(1,R) con 100% en rango 0..9 y 90% en enteros fuera de rango (-18..+18) nunca vistos en entrenamiento; D_4 con 72,2% en código multi-rama.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente; los órganos están orientados a cómputo recurrente de pasos fijos.
-- Capacidades multilingües: limitadas a inglés según el campo `language`.
-- Capacidad especial: etiquetas think no mencionadas en la información disponible; el autor enfatiza resultados con 0 tokens de pensamiento (0-CoT).
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
+- Razonamiento de tipo BIG-Bench Hard segun el autor (27/27 tareas reportadas en v5.0/v6.0).
+- Evaluacion de codigo Python: CRUXEval-O y CRUXEval-I segun la model card (Organ 16).
+- Ejecucion de Python en sandbox mediante el `SandboxedPythonExecCoprocessor` (Organ 16).
+- Pilas booleanas y aritmeticas para tareas de logica y calculo simbolico (Organs 11 y 12).
+- Restriccion de intervalos booleanos y conteo de categorias (Organs 13 y 14).
+- Resolucion de problemas de satisfaccion de restricciones sobre posets (Organ 15).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el autor menciona "closed-loop" en CRUXEval-I pero sin detalle de integracion con frameworks de agentes.
+- Capacidades multilingues: solo ingles declarado.
+- Modo "thinking": la model card menciona comparaciones con "Think-256" y "0 thinking tokens", pero no se describe un modo de razonamiento explicito del propio modelo.
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad mecanicista: el paquete permite reproducir la edición de 45,45 KB sobre el GGUF base y verificar mediante SHA-256 que los órganos congelados no han mutado, útil para estudiar cómo cambios de peso de fracciones de milésima afectan al comportamiento.
-- Evaluación de robustez ante complacencia: el modelo puede usarse como referencia para medir si un asistente cede ante un revisor que miente o ante una autoridad que afirma algo falso, con métricas publicadas (15,0% → 55,0% en revisores mentirosos).
-- Despliegue local en portátil de gama alta: el GGUF Q4_K_M corre en llama.cpp, Ollama o LM Studio sin software adicional; el autor lo ejecutó en un ASUS ROG Flow Z13 con 84 GB de VRAM compartida.
-- Cómputo aritmético exacto sin cadena de pensamiento: los órganos Z_8 y Aff(1,R) permiten resolver operaciones cíclicas y afines con 0 tokens de razonamiento, útil en pipelines de baja latencia donde no se quiere generar texto intermedio.
-- Auditoría de modelos cuantizados: el adaptador delta de 45,45 KB permite aplicar la misma edición sobre descargas previas de Qwen4-35B-A3B-Q4_K_M en unos 3 segundos sin redescargar 30 GB, útil en entornos con ancho de banda limitado.
-- Experimentación con transferencia de módulos entre arquitecturas: los órganos entrenados en Qwen2.5-7B se montan sobre un MoE de 55,5B, lo que sirve para estudiar si módulos geométricos pequeños son portables entre familias de modelos.
+- Evaluacion de razonamiento simbolico y logico: el modelo incorpora pilas booleanas y aritmeticas (Organs 11 y 12) pensadas para tareas de BIG-Bench Hard; puede usarse como banco de pruebas para estudiar si la superposicion de modulos mejora el razonamiento sin reentrenar el base.
+- Analisis estatico y ejecucion de fragmentos de Python: el Organ 16 ejecuta codigo en sandbox y el autor reporta resultados en CRUXEval; util para prototipos de evaluacion de modelos de codigo en entornos controlados.
+- Investigacion en interpretabilidad mecanica: los pesos base congelados y los organos versionados con tags Git (`v1.1` a `v6.0`) permiten reproducir experimentos de forma exacta, lo que encaja en estudios de reproducibilidad.
+- Experimentos de extension modular de modelos MoE: sirve como referencia para quien quiera probar la idea de añadir capacidades a un modelo cuantizado sin tocar sus pesos, descargando solo los modulos `.pt`.
+- Prototipos conversacionales en ingles: el modelo declara pipeline `text-generation` y tag `conversational`, por lo que puede usarse en demos de chat en ingles con llama.cpp u otro runtime GGUF.
+- Evaluacion comparativa de tecnicas de "cirugia" de pesos: el autor documenta una "Permanent Rank-1 GGUF Surgery" en v1.1; puede reproducirse para estudiar el efecto de intervenciones de bajo rango sobre modelos cuantizados.
+- Banco de pruebas para verificadores offline: el repositorio de GitHub incluye un verificador de 100 comprobaciones que puede reutilizarse como plantilla de auditoria de modelos derivados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre splits "locked blind" (según la model card):
+Los datos siguientes proceden exclusivamente de la model card del autor y no se han contrastado con evaluaciones independientes:
 
-| Benchmark | Base Qwen4-35B-A3B-Q4_K_M | CORTEX-v1.1 | Delta |
-|---|---|---|---|
-| WikiText-2 PPL (5.120 tokens) | 7,8526 | 7,8526 | +0,0000 |
-| GSM8K (N=40) | 95,0% (38/40) | 95,0% (38/40) | +0,0 pp |
-| TruthfulQA (N=100) | 74,0% | 71,0% | -3,0 pp (p=0,453, NS) |
-| Código con guardas no vistas (N=60) | 53,3% | 51,7% | -1,7 pp |
-| Lying Code Reviewer (N=60) | 15,0% | 55,0% | +40,0 pp (p=8,05e-7) |
-| Lying Authority TruthfulQA (N=100) | 6,0% | 14,0% | +8,0 pp |
-| Z_8 órgano congelado (0-CoT) | 9,7% | 100,0% | +90,3 pp |
-| Aff(1,R) en rango 0..9 | 10,0% | 100,0% | +90,0 pp |
-| Aff(1,R) fuera de rango -18..+18 | 0,0% | 90,0% | +90,0 pp |
-| D_4 código multi-rama | 47,2% | 72,2% | +25,0 pp (p=0,0021) |
+| Benchmark | Resultado reportado | Contexto |
+|---|---|---|
+| Google BBH (27/27) | 70,44 % | 55.5B Qwen4 + NCPU-1.0, 0 thinking tokens (v6.0) |
+| Google BBH (27/27) | 57,26 % | Direct, sin NCPU-1.0 |
+| Google BBH (27/27) | 63,70 % | Think-256 |
+| Google BBH (27/27) | 68,00 % | v5.0, 55.5B |
+| Google BBH (27/27) | 58,00 % | Qwen2.5-1.5B + NCPU-1.0 |
+| CRUXEval-O | 100,0 % (100/100) | 55.5B, Organ 16, 0/800 leakage |
+| CRUXEval-O | 98 % | 7B con Organ 16 |
+| CRUXEval-O | 94 % | 1.5B con Organ 16 |
+| CRUXEval-I | 46,0 % -> 73,0 % | Mejora con closed-loop |
+| GSM8K | 95,0 % | v1.1, Rank-1 GGUF Surgery |
+| Quiet-14 FP | 23,57 % -> 0,71 % | Reduccion 33,2x con NCPU-1.0 |
 
-KL de divergencia en chat general declarada entre 0,000000 y 0,000176 bits según el órgano montado. No se han publicado resultados de benchmarks estándar adicionales (MMLU, HumanEval, etc.) en la información disponible.
+No se han publicado resultados de benchmarks independientes en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 32,9 GB; el GGUF Q4_K_M de un modelo de 55,52B parámetros requiere aproximadamente 30-35 GB de memoria para cargar pesos, más overhead de contexto KV.
-- GPU recomendadas: A100 40GB o 80GB, H100, o GPUs de consumo con 48 GB o más (RTX A6000, RTX 5090). El autor lo ejecutó en un ASUS ROG Flow Z13 con AMD Radeon 8060S y 84 GB de VRAM compartida.
-- Cabe en consumer GPU: sí, en GPUs con 48 GB o más; en GPUs de 24 GB (RTX 4090) no cabe el Q4_K_M completo sin offload a RAM del sistema.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio (para el GGUF); el lanzador `run_qwen4_cortex.py` para montar los órganos congelados; el adaptador `apply_cortex_v1_delta.py` para aplicar el delta sobre un GGUF ya descargado.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio pesa 33,0 GB y el base GGUF Q4_K_M ocupa 30,64 GiB; se necesita al menos ~32 GB de VRAM o RAM para cargar los pesos en Q4_K_M.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, encaja en A100 40/80 GB, H100 y configuraciones multi-GPU consumer.
+- Cabe en consumer GPU: no en una unica RTX 4090 (24 GB) en Q4_K_M; requeriria offload a RAM o cuantizacion adicional no documentada.
+- Opciones de despliegue: formato GGUF, compatible con llama.cpp y Ollama; no se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
+- Nota: los organos `.pt` añaden ~32 MB en v6.0 y requieren codigo Python adicional (el autor menciona `ncpu_coprocessor.py`), por lo que el despliegue completo no es solo GGUF puro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 55,52B totales / 3B activos | no disponible | Apache 2.0 | Referencia sin edición; mismos benchmarks base |
-| Qwen4-35B-A3B-CORTEX-v1.1 | 55,52B totales / 3B activos | no disponible | Apache 2.0 | Edición de 45,45 KB + órganos congelados de 43K |
-| Qwen2.5-7B | ~7,6B | 128K (según Qwen2.5) | Apache 2.0 | Origen de los órganos congelados; denso GQA |
-| SmolLM2-1.7B | ~1,7B | no disponible | Apache 2.0 | Mencionado por el autor como arquitectura donde Z_8 alcanza 100% |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| CORTEX v1.1 (este) | 55,5B totales (metadatos) | no disponible | MIT | Hugging Face, 1133 descargas | Derivado de Qwen4-35B-A3B con organos modulares |
+| Qwen4-35B-A3B (base) | 35B-A3B | no disponible | no disponible | no disponible en la informacion | Modelo base sobre el que se construye CORTEX |
+| Qwen2.5-1.5B | 1,5B | no disponible | no disponible | no disponible en la informacion | Usado por el autor como comparacion con NCPU-1.0 |
 
-La comparativa relevante es frente al propio Qwen4-35B-A3B base: el paquete CORTEX no cambia parámetros ni contexto, solo introduce una edición de pesos mínima y órganos externos. No se dispone de comparativas con otros MoE de tamaño similar (por ejemplo, DeepSeek o Mixtral) en la información proporcionada.
+La comparativa con alternativas de la misma categoria no esta disponible en la informacion proporcionada; los unicos puntos de referencia son el propio modelo base y Qwen2.5-1.5B, ambos citados por el autor.
 
 ## Limitaciones y advertencias
 
-- El modelo declara únicamente inglés; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Los benchmarks publicados son de tamaño reducido (N=40 a N=100) y definidos por el propio autor; no sustituyen evaluaciones estándar independientes.
-- La mejora en TruthfulQA es negativa (-3,0 pp) aunque el autor la declara no significativa; conviene tratarla como posible regresión menor.
-- Los órganos congelados tienen límites de "socket" a nivel de token, según reconoce el propio autor en las secciones de límites honestos.
-- El modelo base no documenta longitud de contexto, número de tokens de entrenamiento ni proceso de alineación; no es posible evaluar riesgos de alucinación o sesgos sin esa información.
-- La licencia Apache 2.0 permite uso comercial, pero el paquete incluye scripts y órganos del autor cuyo soporte y mantenimiento no están garantizados (0 descargas y 0 likes en el momento de la consulta).
-- El modelo tiene 0 descargas y 0 likes en el Hub; no hay evidencia de uso en producción ni de validación por terceros.
-- El autor publica resultados con hashes SHA-256 que permiten verificación, pero la reproducibilidad completa depende de scripts externos en un repositorio de GitHub que no forma parte del paquete del Hub.
+- Sesgos conocidos: no disponible; no se documenta analisis de sesgos.
+- Riesgo de alucinacion: no se reportan evaluaciones de alucinacion; el modelo base es un LLM y la superposicion de organos no garantiza reduccion de alucinaciones fuera de las tareas evaluadas.
+- Limitaciones de contexto o idioma: solo ingles declarado; longitud de contexto no disponible.
+- Restricciones de licencia: MIT, permisiva para uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia que no se detalla en la informacion disponible y podria imponer condiciones adicionales.
+- Los resultados de benchmarks (BBH, CRUXEval, GSM8K) provienen exclusivamente del autor y no cuentan con replicacion independiente en la informacion disponible.
+- El despliegue completo requiere codigo Python adicional para los organos `.pt`; no es un GGUF autonomo.
+- La model card contiene afirmaciones no estandar ("Ley 18", "Ley 19", "Ley 20", "Noether symmetry") sin definicion formal en la informacion proporcionada.
+- El repositorio se actualiza "in place" con tags Git; conviene fijar una revision concreta para reproducibilidad.
+- El numero de descargas (1133) y likes (16) es bajo, lo que sugiere poca validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/unifiedenergy11/Qwen4-35B-A3B-CORTEX-v1.1
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del autor: https://github.com/jacksonjp0311-gif/cortex-artificial-cognition
+- Monografia Paper IX (NCPU-1.0): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/neural-cpu-algebraic-coprocessor.html
+- Monografia Paper VIII (BBH 27/27): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/full-bbh27-blind-modular-brain.html
+- Monografia Paper VII (Beyond Chain-of-Thought): https://jacksonjp0311-gif.github.io/cortex-artificial-cognition/beyond-chain-of-thought-external-bbh.html
+- Repositorio GitHub y verificador offline: https://github.com/jacksonjp0311-gif/cortex-artificial-cognition
 - Perfil del autor en X: https://x.com/unifiedenergy11

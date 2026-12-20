@@ -2,110 +2,105 @@
 
 ## Resumen
 
-Babelfish-30B-A3B-AX8860-llama.cpp es una conversión y cuantización del modelo Babelfish-30B-A3B (desarrollado por Timekettle, repositorio base `timekettle/Babelfish-SimulST`), un modelo multimodal de traducción simultánea de voz a texto entre inglés y chino. AXERA-TECH publica esta variante optimizada para ejecutarse en el NPU de cuatro núcleos del chip Axera AX8860 mediante el backend `ggml-axera` integrado en `llama.cpp`.
+Babelfish-30B-A3B-AX8860-llama.cpp es una conversión cuantizada en formato GGUF del modelo Babelfish-30B-A3B (base: timekettle/Babelfish-SimulST), publicada por AXERA-TECH para ejecutarse sobre el SoC de inferencia AX8860 de Axera Semiconductor mediante el backend `ggml-axera` de llama.cpp. El modelo original es un sistema de traducción simultánea de voz bidireccional inglés-chino (SimulST) de tipo audio-text-to-text, construido sobre una arquitectura MoE derivada de Qwen3-Omni: 48 capas GQA con 128 expertos y Top-8, más un codificador de audio Whisper-Conv de 32 capas.
 
-El modelo combina un transformer MoE de 48 capas con GQA, 128 expertos y enrutamiento top-8 (aproximadamente 30.500 millones de parámetros totales, de ahí el sufijo 30B-A3B), junto con un codificador de audio de 32 capas basado en Whisper-Conv. Soporta hasta 65.536 tokens de contexto y servicio concurrente de hasta N=8 peticiones con caché de prompt por slot.
+La relevancia de esta ficha radica en que demuestra la viabilidad de ejecutar un modelo MoE de 30.532.665.537 parámetros con capacidades de audio en un chip de borde (edge) con 4 núcleos NPU y DDR a 8533 MT/s, alcanzando velocidades de decodificación cercanas a 49 tokens/s en texto y 45-47 tokens/s en traducción de voz con un TTFT de 260 ms. El repositorio incluye binarios estáticos, kernels `.axmodel` precompilados y scripts de despliegue con servidor compatible con OpenAI para hasta 8 peticiones concurrentes y 65.536 tokens de contexto.
 
-La relevancia de esta ficha radica en que demuestra el despliegue de un modelo MoE multimodal de gran tamaño en hardware edge/NPU especializado (AX8860), con pesos cuantizados en formato NVFP4 (17,4 GB) y kernels `.axmodel` compilados para el NPU, lo que permite inferencia local de traducción de voz sin depender de GPUs de datacenter.
+La licencia Apache-2.0 y la disponibilidad de pesos en GGUF (17,4 GB) lo convierten en una opción práctica para integración en dispositivos de traducción simultánea, asistentes de voz multilingües y pipelines de subtitulado en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (48 capas GQA, 128 expertos, top-8) + codificador de audio Whisper-Conv de 32 capas |
-| Parametros totales | 30.532.665.537 (~30,5 B) |
-| Parametros activos | No disponible de forma explícita (MoE top-8 sobre 128 expertos; el sufijo A3B sugiere ~3 B activos) |
-| Longitud de contexto | Hasta 65.536 tokens (KV Cache BF16 paginado en bloques de 256 tokens) |
-| Tipos de cuantizacion | NVFP4 (con tensores `.scale` asociados) para el LM; F16 para el `mmproj` de audio |
+| Arquitectura | MoE transformer con GQA (48 capas, 128 expertos, Top-8) + codificador de audio Whisper-Conv de 32 capas |
+| Parametros totales | 30.532.665.537 |
+| Parametros activos | No disponible (Top-8 de 128 expertos; no se explicita el número de parámetros activos) |
+| Longitud de contexto | 65.536 tokens (KV cache BF16 paginado a 256 tokens) |
+| Tipos de cuantizacion | NVFP4 (formato propietario de `ggml-axera` con layout `.scale`); el codificador de audio se distribuye en F16 |
 | Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`Babelfish-30B-A3B-NVFP4.gguf`, 17,4 GB) + `mmproj-Babelfish-30B-A3B-F16.gguf` (1,3 GB) + kernels `.axmodel` |
-| Pipeline | audio-text-to-text |
-| Libreria | llama.cpp (backend `ggml-axera`) |
-| Hardware objetivo | Axera AX8860 (4 núcleos NPU, DDR 8533 MT/s, CMM recomendado ≥ 24 GiB) |
-| Software requerido | AX8860 Linux SDK V0.9.0 o superior |
+| Formato de pesos | GGUF (`Babelfish-30B-A3B-NVFP4.gguf`, 17,4 GB) + `mmproj-Babelfish-30B-A3B-F16.gguf` (1,3 GB, no incluido en el repo) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer de mezcla de expertos (MoE) con 48 capas, atención GQA y 128 expertos con enrutamiento top-8, complementado por un codificador de audio de 32 capas de tipo Whisper-Conv que procesa la señal de voz. El modelo está diseñado para traducción simultánea de voz a texto (SimulST), es decir, traducir mientras se habla, con soporte bidireccional inglés↔chino. Los metadatos del Hub indican un total de 30.532.665.537 parámetros, y el nombre del modelo (30B-A3B) sugiere aproximadamente 3.000 millones de parámetros activos por token, aunque el dato exacto de parámetros activos no está publicado en la información disponible.
+El modelo sigue una arquitectura MoE de tipo transformer con atención GQA en 48 capas y 128 expertos con enrutamiento Top-8, sobre la base del modelo Qwen3-Omni, según las etiquetas del repositorio. La parte de audio se resuelve mediante un codificador Whisper-Conv de 32 capas que se ejecuta como kernel `.axmodel` en los 4 núcleos NPU del AX8860 (3,9 MB, 31,8 ms para un WAV de 4,32 s). El modelo base es timekettle/Babelfish-SimulST, orientado a traducción simultánea de voz (SimulST).
 
-No se dispone de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card de esta conversión no los documenta y el repositorio base no se ha inspeccionado en esta ficha. La innovación técnica destacable de esta variante es la cuantización NVFP4 con escalas por tensor para el LM y la compilación de kernels específicos para el NPU de AX8860: cuatro kernels `.axmodel` cubren el codificador de audio (`audio.enc`, 32 capas), el prefill MoE reutilizable de 4096 filas, el decode de 48 capas con LM Head y un decode fusionado con batch B=8 para concurrencia. El backend `ggml-axera` ejecuta estas operaciones sobre el NPU de cuatro núcleos con un tiempo de carga de los cuatro kernels de 1,32 s.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF, DPO u otras técnicas de alineación. La innovación técnica destacable en esta publicación es la cuantización NVFP4 específica para el backend `ggml-axera`, con kernels de prefill y decode fusionados, caché KV paginada y soporte de prompt caching para concurrencia.
 
 ## Capacidades
 
-- Traducción simultánea de voz a texto bidireccional inglés↔chino (pipeline `audio-text-to-text`).
-- Codificación de audio mediante el codificador Whisper-Conv de 32 capas (procesa WAV de varios segundos; el ejemplo de 4,32 s se codifica en 32,1 ms en el NPU).
-- Generación de texto conversacional en inglés y chino.
-- Servicio concurrente de hasta N=8 peticiones con caché de prompt por slot y KV Cache paginado.
-- Soporte de contexto largo de hasta 65.536 tokens (con `-np 8 -c 32768`, 4096 tokens por slot).
-- Interfaz compatible con la API de OpenAI mediante `llama-server` (endpoints `/v1`), lo que permite integrarlo en clientes existentes.
-- Modo CLI multimodal (`llama-mtmd-cli`) para traducción offline de archivos WAV.
-- Inferencia con temperatura configurable (el benchmark publicado usa `--temp 0`).
-- No se documentan capacidades de tool calling, agentes, visión ni modo de razonamiento explícito en la información disponible.
+- Traducción simultánea de voz bidireccional inglés-chino (entrada de audio, salida de texto traducido).
+- Generación de texto puro (modo `-t` sin necesidad del codificador de audio).
+- Razonamiento y respuesta a instrucciones en inglés y chino.
+- Procesamiento multimodal audio-texto (`input_audio` en la API compatible con OpenAI).
+- Servidor HTTP compatible con OpenAI para integración en aplicaciones existentes.
+- Concurrencia de hasta 8 peticiones (modo `-np 8`), con mezcla de audio y texto y reutilización de caché de prompt (`-kvu`).
+- Contexto largo de hasta 65.536 tokens con KV cache paginada.
+- Modo de decodificación con temperatura 0 recomendado para traducción determinista.
+- No se documentan capacidades de visión, tool calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Traducción simultánea en dispositivos edge: el modelo puede ejecutarse en una placa AX8860 con NPU de cuatro núcleos y traducir voz inglés↔chino en tiempo real (45,52 tokens/s en decode multimodal N=1), lo que lo hace adecuado para dispositivos de traducción portátiles o kioscos sin conexión a la nube.
-- Atención al cliente bilingüe automatizada: con el servidor OpenAI-compatible y N=8 concurrentes, se pueden atender hasta ocho conversaciones simultáneas con caché de prompt por slot, reduciendo el TTFT a 56,3–65,3 ms en caso de hit de caché.
-- Subtitulado y transcripción-traducción de reuniones: el contexto de hasta 65.536 tokens permite mantener el hilo de una reunión larga y traducir intervenciones sucesivas sin perder contexto previo.
-- Integración en pipelines de transcripción: mediante `llama-mtmd-cli` se puede procesar por lotes archivos WAV (por ejemplo, grabaciones de 4,32 s como el ejemplo `en_birds.wav`) y generar traducciones en un flujo offline reproducible.
-- Servicio de traducción en entornos sin GPU: al ejecutarse sobre NPU con pesos NVFP4 de 17,4 GB y CMM ≥ 24 GiB, es una alternativa a servidores con GPU para despliegues de bajo consumo energético.
-- Prototipado de aplicaciones multilingües: la compatibilidad con la API de OpenAI permite sustituir un backend en la nube por este modelo local cambiando únicamente `base_url`, útil para pruebas de concepto y entornos con requisitos de privacidad de datos.
-- Evaluación de cuantización NVFP4 en NPU: investigadores pueden usar los kernels y el `manifest.json` para estudiar el rendimiento de MoE top-8 en hardware especializado y comparar con implementaciones en GPU.
+- Dispositivos de traducción simultánea de voz: el modelo está diseñado para ejecutar SimulST en el SoC AX8860 con TTFT de 260 ms y velocidad de 45-47 t/s, adecuado para conversaciones cara a cara en inglés-chino con latencia subsegundo.
+- Subtitulado en tiempo real en streaming: la combinación de codificador de audio Whisper-Conv (31,8 ms) y decodificación rápida permite transcribir y traducir audio en vivo en aplicaciones de vídeo o reuniones.
+- Atención al cliente multilingüe en el borde: el servidor OpenAI-compatible con 8 slots concurrentes permite atender varias conversaciones simultáneas en inglés y chino sin salida a la nube.
+- Integración en pipelines CI/CD de pruebas de traducción: el modo texto puro (`-t`) y la API HTTP permiten automatizar evaluaciones de calidad de traducción sobre corpus de referencia.
+- Asistentes de voz embebidos en hardware: la licencia Apache-2.0 y los binarios estáticos permiten distribuir el modelo en dispositivos con NPU AX8860 sin dependencias externas.
+- Investigación en cuantización NVFP4 y backends de NPU: el repositorio publica kernels, checksums y scripts reproducibles, útil para estudiar despliegues MoE de bajo bit en hardware de borde.
+- Sistemas de traducción de documentos técnicos con contexto largo: los 65.536 tokens de ventana permiten traducir fragmentos extensos manteniendo coherencia terminológica.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a mediciones en placa AX8860 (4 núcleos NPU, DDR 8533 MT/s):
+Los únicos datos de rendimiento publicados corresponden a mediciones de inferencia en el AX8860 (4 núcleos NPU, DDR 8533 MT/s, `-ngl 99 --temp 0`, `cache_prompt=False`, `GGML_AXERA_ASYNC=1`):
 
-| Escenario | Configuración | Rendimiento medido |
+| Escenario | Métrica | Valor |
 |---|---|---|
-| Codificador de audio (`audio.enc`) | WAV de 4,32 s (65 tokens), 4 núcleos NPU | 32,1 ms |
-| Decode texto N=1 (`llama-server`) | `-ngl 99 -c 16384 --temp 0` | 47,64 tokens/s (21,0 ms/token) |
-| Decode multimodal audio N=1 | `en_birds.wav` + prompt de 80 tokens, `-ngl 99` | 45,52 tokens/s (22,0 ms/token) |
-| Decode texto concurrente N=4 | `-ngl 99 -np 8 -c 32768 -kvu` | 149,08 tokens/s agregado (37,27 tokens/s por vía) |
-| Decode texto concurrente N=8 | `-ngl 99 -np 8 -c 32768 -kvu` | 172,63 tokens/s agregado (21,58 tokens/s por vía) |
-| Concurrencia mixta N=8 (4 audio + 4 texto) | `-ngl 99 -np 8 -c 32768 -kvu` | 172,68–173,79 tokens/s agregado |
-| Hit de caché de prompt N=8 | Caché de prompt activada por defecto | TTFT 56,3–65,3 ms; 179,24 tokens/s agregado |
-| Carga de 4 kernels `.axmodel` | `audio.enc` + prefill + decode + decode.batch | 1,32 s |
-| Arranque en frío del servidor | 17,4 GB NVFP4 + 1,3 GB F16 mmproj | ~27 s |
+| Texto puro (N=1, prompt p=19/150/439) | Velocidad / TTFT | 48,71-48,95 t/s / 167,0-365,5 ms |
+| Traducción de voz (N=1, `zh_birds_and_dinosaurs.wav`) | Velocidad / TTFT / E2E | 45,10-47,15 t/s / 259,9 ms / 490 ms |
+| Codificador de audio (`en_birds.wav`, 4,32 s, 65 tokens) | Tiempo NPU | 31,8 ms |
+| Prefill largo (p=1.210 / 2.510 / 4.200) | Velocidad | 1.303,4 / 1.422,9 / 1.305,6 t/s |
+| Texto concurrente (N=4) | Media por usuario / agregado / TTFT | 35,51 t/s / 142,04 t/s / 449 ms |
+| Texto concurrente (N=8) | Media por usuario / agregado / TTFT | 23,83 t/s / 190,62 t/s / 653 ms |
+| Audio+texto concurrente (N=8, 4A+4T) | Media por usuario / agregado / TTFT | 28,34 t/s / 226,74 t/s / 1.389 ms |
+| Arranque en frío | Multimodal / CLI / carga de kernels | 13,75 s / 9,63 s / 1,53-1,55 s |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, BLEU, etc.) en la información disponible; las cifras anteriores son métricas de rendimiento de inferencia en hardware AX8860.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, BLEU u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/CMM estimada: el modelo NVFP4 ocupa 17,4 GB y el `mmproj` F16 1,3 GB, por lo que se recomienda un CMM disponible ≥ 24 GiB en la placa AX8860 para dejar margen al KV Cache y a los kernels.
-- GPU recomendadas: no aplica; el despliegue está orientado exclusivamente al NPU del Axera AX8860 (4 núcleos). No se documenta soporte para GPU NVIDIA/AMD en esta conversión.
-- ¿Cabe en GPU consumer?: no disponible; esta variante está compilada para el backend `ggml-axera` y no se indica compatibilidad con CUDA, ROCm ni Metal.
-- Opciones de despliegue: `llama-server` (servidor HTTP compatible con OpenAI, N=1..8), `llama-mtmd-cli` (CLI multimodal audio/texto) y `llama-completion` (CLI de texto puro), todos estáticos y sin `.so` personalizadas; también `run.sh` como script de arranque.
-- Latencia y throughput estimados: 21,0 ms/token en decode N=1 de texto; 22,0 ms/token en decode multimodal N=1; agregado de 172,63 tokens/s en N=8; TTFT de 56,3–65,3 ms con hit de caché de prompt; arranque en frío ~27 s.
-- Software: AX8860 Linux SDK V0.9.0 o superior; verificar con `cat /proc/ax_proc/version`.
+- VRAM/CMM: la memoria compartida del AX8860 debe ser ≥ 24 GiB según las recomendaciones del autor; el GGUF NVFP4 ocupa 17,4 GB y el codificador de audio F16, 1,3 GB.
+- GPU/NPU recomendada: exclusivamente SoC Axera AX8860 con 4 núcleos NPU y DDR a 8533 MT/s; el modelo requiere el backend `ggml-axera` y los kernels `.axmodel` incluidos.
+- No cabe en GPU de consumo (RTX 4090, etc.) con el formato NVFP4 propietario de `ggml-axera`; el repositorio no publica pesos estándar para CUDA.
+- Despliegue: binarios estáticos `llama-mtmd-cli`, `llama-server` y `llama-completion` incluidos en el repo, con `run.sh` como entrada; requiere Linux SDK V0.9.0 o superior y exclusividad sobre los 4 núcleos NPU.
+- Latencia y throughput: 48,7-49,0 t/s en texto (N=1), 45,1-47,2 t/s en voz (N=1), 190,6 t/s agregados en texto con N=8 y 226,7 t/s agregados en mezcla audio+texto con N=8.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base `timekettle/Babelfish-SimulST` es la única alternativa documentada directamente en los metadatos, pero no se han publicado cifras comparativas en esta ficha.
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Babelfish-30B-A3B (AX8860, esta ficha) | 30,53 B (MoE 128 expertos, Top-8) | 65.536 | Audio-texto (SimulST en/zh) | Apache-2.0 | GGUF NVFP4 para `ggml-axera`; binarios y kernels en el repo |
+| timekettle/Babelfish-SimulST (base) | 30,53 B (MoE) | No disponible | Audio-texto (SimulST en/zh) | Apache-2.0 | GGUF y mmproj F16 en Hugging Face |
+| Qwen3-Omni (arquitectura base) | No disponible | No disponible | Audio-texto | No disponible | No disponible |
+| Whisper-large-v3 (referencia ASR) | ~1,55 B | No disponible | Audio-texto (transcripción) | MIT | Disponible en múltiples formatos |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Babelfish-30B-A3B-AX8860-llama.cpp (esta ficha) | ~30,5 B totales (MoE top-8) | 65.536 | Apache-2.0 | GGUF NVFP4 + kernels AX8860 |
-| timekettle/Babelfish-SimulST (base) | No disponible | No disponible | Apache-2.0 | Repositorio Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+La comparativa se limita a los modelos referenciados en la información proporcionada; no se dispone de datos de benchmarks cruzados entre ellos.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; no se documenta soporte para otras lenguas.
-- El modelo está compilado y optimizado específicamente para el NPU Axera AX8860; no es portable directamente a GPU o CPU sin recompilar el backend.
-- La cuantización NVFP4 puede degradar la calidad respecto al modelo FP16 original; no se han publicado evaluaciones de calidad (BLEU, COMET, etc.) en la información disponible.
-- El `mmproj` de audio (1,3 GB) no está incluido en este repositorio y debe descargarse del repositorio upstream `timekettle/Babelfish-SimulST`; sin él, el pipeline multimodal no funciona.
-- El consumo de CMM crece con `-c` (contexto); configuraciones con contexto alto o N=8 pueden exceder la memoria disponible en placas con menos de 24 GiB.
-- Riesgo de alucinación inherente a modelos generativos; no se documentan mecanismos de mitigación específicos.
-- No se documentan sesgos conocidos ni evaluaciones de robustez en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base y de los kernels `.axmodel` distribuidos.
-- El repositorio tiene pocas descargas (35) y likes (2) en el momento de la consulta, lo que sugiere una adopción limitada y poca validación comunitaria.
-- Los binarios de `bin/` requieren permisos de ejecución; el script `run.sh` los añade automáticamente, pero una invocación directa puede fallar.
+- Solo soporta inglés y chino; no se documenta cobertura de otros idiomas.
+- El formato NVFP4 con layout `.scale` es propietario de `ggml-axera`; los pesos no son portables a otros backends sin reconversión.
+- Requiere exclusividad sobre los 4 núcleos NPU del AX8860; no se puede ejecutar concurrentemente con otras tareas NPU.
+- El codificador de audio (`mmproj-Babelfish-30B-A3B-F16.gguf`) no se distribuye en este repo y debe descargarse del modelo base; sin él, el modo multimodal no funciona.
+- El consumo de CMM crece con `-c`; en concurrencia se recomienda `-kvu` y planificar ≥ 24 GiB de memoria compartida.
+- No se han publicado benchmarks de calidad (BLEU, MMLU, etc.), por lo que no hay evidencia cuantitativa de precisión de traducción en la información disponible.
+- Riesgo de alucinación y sesgos no documentados en la model card; al ser un modelo de traducción simultánea, la calidad puede degradarse en audio con ruido, acentos marcados o solapamiento de hablantes.
+- La licencia Apache-2.0 permite uso comercial, pero el software y kernels incluidos deben verificarse contra los avisos `LICENSE`/`NOTICE` del repositorio.
+- Los binarios están compilados para el SDK Linux V0.9.0+ del AX8860; versiones anteriores pueden no ser compatibles.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/Babelfish-30B-A3B-AX8860-llama.cpp
-- Repositorio upstream (modelo base): https://huggingface.co/timekettle/Babelfish-SimulST
-- Descarga directa del `mmproj` de audio: https://huggingface.co/timekettle/Babelfish-SimulST/blob/main/Babelfish-30B-A3B-GGUF/mmproj-Babelfish-30B-A3B-F16.gguf
-- Enlace directo de descarga (resolve): https://huggingface.co/timekettle/Babelfish-SimulST/resolve/main/Babelfish-30B-A3B-GGUF/mmproj-Babelfish-30B-A3B-F16.gguf
+- Modelo base: https://huggingface.co/timekettle/Babelfish-SimulST
+- Codificador de audio (mmproj F16): https://huggingface.co/timekettle/Babelfish-SimulST/blob/main/Babelfish-30B-A3B-GGUF/mmproj-Babelfish-30B-A3B-F16.gguf
+- Axera Semiconductor (web corporativa): https://www.axera-tech.com/en
+- Axera Semiconductor (sobre la empresa): https://www.axera-tech.com/en/about

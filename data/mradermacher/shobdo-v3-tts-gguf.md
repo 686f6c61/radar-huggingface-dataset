@@ -2,86 +2,89 @@
 
 ## Resumen
 
-shobdo-v3-tts-GGUF es la version cuantizada en formato GGUF del modelo de sintesis de voz (TTS) con clonacion de voz shobdo-v3-tts, desarrollado originalmente por muhib-karim y cuantizado por mradermacher. Se trata de un modelo de audio orientado a la generacion de habla y a la clonacion de voz, con 602.341.376 parametros (aproximadamente 602 millones), distribuido bajo licencia Apache 2.0 y con soporte para diez idiomas: chino, ingles, japones, coreano, aleman, frances, ruso, portugues, espanol e italiano.
+Shobdo v3 TTS es un modelo de síntesis de voz (text-to-speech) orientado a bengalí (bangla), bengalí romanizado (banglish) e inglés, desarrollado originalmente por muhib-karim y distribuido en formato GGUF por mradermacher. El modelo está construido sobre la arquitectura Qwen3-TTS, con unos 602 millones de parámetros, y ofrece capacidades de clonación de voz y síntesis zero-shot a 24 kHz. Su entrenamiento se apoya en los conjuntos de datos SUBAK.KO (SUST-CSE-Speech) e IndicTTS_Bengali (SPRINGLab).
 
-El modelo resuelve el problema de convertir texto en audio con voces personalizables (voice cloning) en entornos donde el despliegue local y el consumo reducido de memoria son prioritarios. Su relevancia actual radica en que la cuantizacion GGUF permite ejecutar un modelo TTS de 602 millones de parametros en hardware de consumo, con variantes desde 0,3 GB (Q2_K) hasta 1,3 GB (f16), lo que facilita la integracion en aplicaciones de escritorio, pipelines offline y sistemas embebidos.
+La relevancia de esta ficha radica en que se trata de una de las pocas alternativas open source específicamente optimizadas para bengalí, un idioma con escasa cobertura en los sistemas TTS comerciales. La versión GGUF permite ejecutar el modelo en hardware de consumo mediante llama.cpp, con cuantizaciones desde Q2_K (0,3 GB) hasta f16 (1,3 GB), lo que facilita el despliegue local en entornos sin GPU dedicada.
 
-Al estar cuantizado por mradermacher, el repositorio ofrece 13 variantes GGUF (incluyendo dos ficheros mmproj multimodales) y esta etiquetado como compatible con endpoints, lo que simplifica su uso en herramientas que consumen GGUF como llama.cpp u Ollama.
+La licencia Apache 2.0 y la disponibilidad de hasta 11 tipos de cuantización convierten este modelo en una opción práctica para aplicaciones de accesibilidad, doblaje y asistentes de voz en bengalí, aunque con las limitaciones propias de un modelo de 600 millones de parámetros y de un ecosistema de cuantización GGUF pensado principalmente para inferencia local.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de audio/TTS; la model card no detalla la arquitectura interna) |
-| Parametros totales | 602.341.376 (aproximadamente 602 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Qwen3-TTS (transformer, text-to-speech) |
+| Parámetros totales | 602.341.376 (~0,6 B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
-| Idiomas soportados | zh, en, ja, ko, de, fr, ru, pt, es, it |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Bengalí (bn), inglés (en); etiquetas adicionales: bangla, bengali, banglish |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien existe el modelo base en formato transformers) |
+| Formato de pesos | GGUF (cuantizaciones estáticas); modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura interna del modelo base shobdo-v3-tts (no se indica si es un transformer encoder-decoder, un modelo basado en difusion, un modelo autoregresivo de codigos de audio o una arquitectura hibrida). Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo se basa en la arquitectura Qwen3-TTS, un diseño de text-to-speech de tipo transformer adaptado para síntesis de voz con capacidad de clonación zero-shot. Con 602 millones de parámetros, el modelo opera a una frecuencia de muestreo de 24 kHz y está orientado a la generación de voz natural en bengalí e inglés. La model card no proporciona detalles sobre el número de tokens de entrenamiento ni sobre el proceso de ajuste (RLHF/DPO), por lo que estos datos deben considerarse no disponibles.
 
-Lo que si se conoce es que el modelo esta orientado a tareas de texto-a-voz (TTS) y clonacion de voz (voice-clone), segun las etiquetas del repositorio. La cuantizacion GGUF realizada por mradermacher es de tipo estatico (quantize_version 2, output_tensor_quantised 1, convert_type hf), lo que implica que las variantes se generaron mediante cuantizacion post-entrenamiento sin recalibracion con imatrix (el autor indica que las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de publicar). El repositorio incluye ficheros mmproj (multi-modal supplement) en Q8_0 y f16, lo que sugiere que el modelo base incorpora algun componente multimodal o de proyeccion asociado al audio.
+El entrenamiento se apoya en dos conjuntos de datos: SUBAK.KO (de SUST-CSE-Speech) e IndicTTS_Bengali (de SPRINGLab), ambos orientados a voz en bengalí. La distribución GGUF realizada por mradermacher es una conversión estática del modelo base `muhib-karim/shobdo-v3-tts`; no se dispone de cuantizaciones ponderadas o con imatrix en el momento de la publicación, según indica la propia model card.
 
 ## Capacidades
 
-- Sintesis de texto a voz (TTS) en diez idiomas: chino, ingles, japones, coreano, aleman, frances, ruso, portugues, espanol e italiano.
-- Clonacion de voz (voice cloning), segun las etiquetas del repositorio.
-- Generacion de audio a partir de texto, con salida en formato de audio.
-- Soporte multimodal mediante ficheros mmproj incluidos en el repositorio.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento (thinking), al tratarse de un modelo de audio y no de un modelo de lenguaje generativo general.
+- Síntesis de voz (text-to-speech) en bengalí, bengalí romanizado (banglish) e inglés.
+- Clonación de voz zero-shot: el modelo puede imitar una voz de referencia sin reentrenamiento.
+- Generación de audio a 24 kHz.
+- Soporte multilingüe limitado a bengalí e inglés (aunque los metadatos del Hub listan otros idiomas, la model card solo declara bn y en).
+- Compatible con endpoints de inferencia (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, al tratarse de un modelo TTS.
 
 ## Casos de uso
 
-- Narracion de contenido en varios idiomas: el modelo puede generar locuciones en espanol, ingles, frances, aleman, etc., para audiolibros, videos o podcasts, aprovechando su soporte multilingue de diez idiomas y su tamano reducido (0,3-0,7 GB en cuantizaciones bajas) para ejecutarse en local.
-- Clonacion de voz para accesibilidad: permite generar voces personalizadas para personas que han perdido el habla, mediante la capacidad de voice cloning etiquetada en el repositorio.
-- Asistentes de voz offline: al caber en GPU de consumo (0,4-0,5 GB en Q4_K_S/Q4_K_M), puede integrarse en aplicaciones de escritorio o moviles que requieran TTS sin conexion a servicios en la nube.
-- Generacion de audio para videojuegos y animacion: la clonacion de voz y el soporte de varios idiomas permiten crear dialogos de personajes con voces consistentes en pipelines de produccion.
-- Sistemas de atencion telefónica automatizada: el modelo puede sintetizar respuestas habladas en tiempo real en centros de llamadas, aunque no se dispone de datos de latencia para confirmar requisitos de tiempo real.
-- Traduccion y doblaje automatizado: combinado con un traductor de texto, el modelo puede generar pistas de audio dobladas a los diez idiomas soportados, manteniendo una voz clonada consistente.
-- Prototipado rapido de interfaces de voz: gracias a las variantes GGUF ligeras (Q2_K de 0,3 GB), los desarrolladores pueden probar integraciones TTS en entornos con recursos limitados antes de escalar a produccion.
+- Accesibilidad para personas con discapacidad visual: el modelo puede leer en voz alta contenido en bengalí o inglés a 24 kHz, integrándose en lectores de pantalla y aplicaciones de asistencia.
+- Doblaje y locución automatizada: permite generar narraciones en bengalí para vídeos, audiolibros o contenidos educativos sin necesidad de un locutor humano, usando clonación de voz para mantener una voz consistente.
+- Asistentes de voz para atención al cliente: puede integrarse en sistemas IVR o chatbots de voz para responder en bengalí, un idioma con poca cobertura en soluciones comerciales.
+- Sistemas de megafonía y avisos públicos: generación de anuncios en bengalí e inglés para transporte, aeropuertos o comercios, con despliegue local en hardware modesto gracias a las cuantizaciones GGUF.
+- Aplicaciones educativas de aprendizaje de idiomas: síntesis de pronunciación en bengalí y banglish para plataformas de enseñanza, con la ventaja de poder ejecutarse en el dispositivo del usuario.
+- Prototipado de productos de voz en local: gracias a las cuantizaciones Q4_K_S (0,4 GB) y Q8_0 (0,7 GB), los desarrolladores pueden probar el modelo en portátiles sin GPU dedicada mediante llama.cpp.
+- Generación de audiolibros y pódcast en bengalí: la clonación zero-shot permite mantener una voz de narrador coherente a lo largo de horas de contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,3 GB (Q2_K) y 1,3 GB (f16) para los pesos del modelo; los ficheros mmproj anaden 0,7 GB (Q8_0) o 0,9 GB (f16) si se usan componentes multimodales.
-- GPU recomendadas: al tratarse de un modelo de 602 millones de parametros, cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en GPUs integradas con suficiente memoria compartida. Para produccion con alta concurrencia se recomiendan A100, H100 o L40S, aunque no se dispone de datos de throughput especificos.
-- Cabe en consumer GPU: si, en practicamente todas las GPU consumer actuales, dado que la variante recomendada Q4_K_M ocupa 0,5 GB.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (si soporta el tipo de modelo de audio), y potencialmente otros runners compatibles con GGUF. El modelo base en formato transformers puede desplegarse con la libreria transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 0,3 GB (Q2_K) y 1,3 GB (f16) para los pesos; el consumo real depende del runtime y del búfer de audio.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; no se requiere hardware de gama alta. En CPU, las cuantizaciones Q4_K_S y Q8_0 son las más adecuadas.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna (RTX 3060, RTX 4090, incluso iGPU con memoria compartida) y en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (formato GGUF), transformers (modelo base), y compatibilidad con endpoints de inferencia del Hub. No se documenta soporte específico para vLLM, TGI u Ollama en la información disponible.
+- Latencia y throughput estimados: no disponibles. Al tratarse de un modelo de 0,6 B de parámetros, se espera una inferencia rápida en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| shobdo-v3-tts-GGUF | 602 M | no disponible | 10 | Apache 2.0 | GGUF | Cuantizado por mradermacher; voice clone |
-| Modelo base shobdo-v3-tts | 602 M | no disponible | 10 | Apache 2.0 | transformers | Version original sin cuantizar |
-| Alternativas TTS open source | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Shobdo v3 TTS (este) | 602 M | no disponible | bn, en | Apache 2.0 | GGUF, safetensors |
+| Qwen3-TTS (base) | no disponible | no disponible | multilingüe | no disponible | transformers |
+| IndicTTS / modelos Indic | no disponible | no disponible | idiomas índicos | no disponible | no disponible |
 
-No se dispone de informacion suficiente sobre modelos comparables de la misma categoria (TTS con clonacion de voz) en la informacion proporcionada, por lo que no se puede realizar una comparativa cuantitativa fiable.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas. La principal ventaja diferencial de Shobdo v3 TTS es su especialización en bengalí y la disponibilidad de cuantizaciones GGUF para despliegue local.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card; al ser un modelo TTS multilingue, puede heredar sesgos de los datos de entrenamiento en cuanto a acentos, genero o calidad de voz por idioma.
-- Riesgo de alucinacion: en modelos TTS el riesgo se manifiesta como pronunciacion incorrecta, entonacion anomala o artefactos de audio, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S) o en idiomas con menos datos de entrenamiento.
-- Limitaciones de contexto o idioma: no se especifica la longitud maxima de texto de entrada; el soporte de diez idiomas no garantiza la misma calidad en todos ellos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se incluya el aviso de licencia y se indique si se han realizado cambios.
-- Caveats para produccion: las cuantizaciones estaticas sin imatrix pueden degradar la calidad del audio respecto al modelo base; el autor recomienda Q4_K_S o Q4_K_M por equilibrio entre velocidad y calidad, y Q8_0 para mejor calidad. No se dispone de datos de latencia ni de pruebas de calidad subjetiva (MOS) para validar el rendimiento en produccion. La clonacion de voz plantea consideraciones eticas y legales sobre consentimiento y uso indebido.
+- Sesgos conocidos: no documentados en la model card; al entrenarse con datasets específicos de bengalí (SUBAK.KO, IndicTTS_Bengali), puede heredar sesgos de dichos corpus.
+- Riesgo de alucinación: en TTS, el riesgo se manifiesta como pronunciación incorrecta o artefactos de audio en texto fuera de dominio; no hay evaluación publicada al respecto.
+- Limitaciones de contexto o idioma: la model card declara solo bengalí e inglés, aunque los metadatos del Hub listan otros idiomas (zh, ja, ko, de, fr, ru, pt, es, it); no hay evidencia de que esos idiomas funcionen correctamente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los datasets de entrenamiento (SUBAK.KO e IndicTTS_Bengali), que no se detallan en la información disponible.
+- Caveats para producción: las cuantizaciones son estáticas (no ponderadas/imatrix), lo que puede degradar la calidad del audio en cuantizaciones bajas (Q2_K, Q3_K_M). La model card recomienda Q4_K_S, Q4_K_M y Q8_0 para un equilibrio calidad/velocidad.
+- El modelo base (`muhib-karim/shobdo-v3-tts`) no está incluido en esta ficha; la información sobre su entrenamiento y evaluación es limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/shobdo-v3-tts-GGUF
-- Modelo base original: https://huggingface.co/muhib-karim/shobdo-v3-tts
-- Pagina de descargas del autor: https://hf.tst.eu/model#shobdo-v3-tts-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/shobdo-v3-tts-GGUF
+- Modelo base: https://huggingface.co/muhib-karim/shobdo-v3-tts
+- Página de overview de cuantizaciones: https://hf.tst.eu/model#shobdo-v3-tts-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Dataset SUBAK.KO: https://huggingface.co/datasets/SUST-CSE-Speech/SUBAK.KO
+- Dataset IndicTTS_Bengali: https://huggingface.co/datasets/SPRINGLab/IndicTTS_Bengali

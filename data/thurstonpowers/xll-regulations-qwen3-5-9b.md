@@ -2,98 +2,110 @@
 
 ## Resumen
 
-XLL Regulations Qwen3.5-9B es un ajuste fino completo (full fine-tune, no un adaptador LoRA) del modelo Qwen/Qwen3.5-9B, desarrollado por el usuario thurstonpowers. Su tarea es muy específica: convertir una sección de regulación federal o estatal de EE. UU. (indexada y con estructura visible) en una secuencia ordenada de eventos estructurales alineados con el texto original, mediante un formato propio denominado XLL (eventos `open`/`close` con offsets en puntos de código Unicode).
+XLL Regulations Qwen3.5-9B es un ajuste fino completo (full fine-tune) del modelo Qwen/Qwen3.5-9B desarrollado por el usuario thurstonpowers. Su tarea no es la generacion de texto libre, sino la prediccion de la estructura jerarquica de secciones de normativa estadounidense: a partir de un texto indexado con desplazamientos Unicode, el modelo devuelve un arbol JSON de spans anidados (etiquetas tipo `g:section`, `g:paragraph`, `g:num`, `g:content`) que un renderizador posterior utiliza para reconstruir la prosa legal original. El proyecto se denomina XLL y trabaja con los formatos USLM del GPO y de la Camara de Representantes de EE. UU., asi como XHTML.
 
-El modelo resuelve un problema de extracción de estructura legal: a partir de texto normativo con numeración, apartados y jerarquía, predice el árbol visible (etiquetas y atributos) en lugar de generar XML USLM completo o interpretar jurídicamente el contenido. La versión 2.0.0 cambia el formato de entrada y salida respecto a la v1.0.0, e incluye un protocolo de prompt, un script de inferencia y un conjunto de evaluación emparejado de 100 secciones (50 federales y 50 estatales) con resultados publicados de F1 de nodos de 0,963.
+El checkpoint v3.0.0, con 9.409.813.744 parametros, es relevante porque aborda un problema de extraccion estructural legal donde los modelos generalistas fallan de forma sistematica: segun la propia model card, en 108 secciones reservadas el modelo iguala 54/54 arboles federales exactos y 49/54 estatales (103/108 global, 95,4 %), frente a 0/108 del modelo comparado sin guia. La ficha se limita a describir el modelo; los datos de rendimiento proceden del autor y no han sido verificados de forma independiente.
 
-Es relevante porque demuestra un caso de uso vertical de un modelo de ~9.400 millones de parámetros con contexto de 32.768 tokens, licencia Apache 2.0 y un pipeline de evaluación reproducible, aunque con advertencias claras sobre los términos de las fuentes de datos (por ejemplo, la cláusula CC BY-NC-SA 4.0 de Maryland).
+La licencia es Apache 2.0, el idioma declarado es unicamente ingles y el repositorio ocupa 74,5 GB, lo que refleja que se distribuyen pesos en precision completa (safetensors) de un modelo de ~9,4 mil millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5; detalles internos no disponibles) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-9B; detalles internos no disponibles) |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (se reservan 8.192 para la finalización en el ejemplo) |
-| Tipos de cuantizacion | No disponible (el autor evalua en BF16; no se publican GGUF ni cuantizaciones alternativas) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 (el modelo no prevalece sobre los terminos especificos de las fuentes de datos) |
-| Formato de pesos | Safetensors (libreria `transformers`; tamano del repo 36,9 GB) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors en precision completa; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
+
+Datos adicionales del Hub: pipeline `text-generation`, tags `image-text-to-text`, `qwen3_5`, `regulations`, `uslm`, `xll`, `legal-structure`, `full-fine-tune`, `conversational`; modelo base Qwen/Qwen3.5-9B (revision c202236235762e1c871ad0ccb60c8ee5ba337b9a); dataset de entrenamiento thurstonpowers/xll-regulations-dataset; 198 descargas y 1 like en el momento de la consulta; creado el 2026-09-29 y actualizado el 2026-12-20.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B (revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`) y se somete a un ajuste fino completo, no a un adaptador. La arquitectura subyacente es la de Qwen3.5, un transformer con capacidad declarada de `image-text-to-text` en los metadatos del Hub, aunque la tarea entrenada es de generacion de texto estructurado. El contexto de trabajo es de 32.768 tokens, con 8.192 reservados para la finalizacion en el ejemplo de inferencia.
+El modelo parte de Qwen/Qwen3.5-9B y se somete a un ajuste fino completo sobre el dataset thurstonpowers/xll-regulations-dataset. La arquitectura concreta del backbone (atencion, capas, cabezas, mecanismos de atencion lineal o decodificacion especulativa) no se detalla en la informacion disponible; el tag `qwen3_5` y la etiqueta `image-text-to-text` sugieren que el modelo base admite entrada multimodal, aunque la tarea descrita en la model card es exclusivamente textual y estructural.
 
-El entrenamiento utilizo 20.000 secciones (20.693 peticiones) durante dos epocas, con 10.348 actualizaciones del optimizador y cero actualizaciones omitidas. Se empleo Adafactor, un batch efectivo de 4, una tasa de aprendizaje maxima de 5e-6 y semilla 102301. Solo se supervisaron las finalizaciones del asistente, con ponderacion por seccion. El checkpoint final en FP32 se exporto a BF16 y se verifico tensor a tensor tras la exportacion y recarga, con hashes registrados en `EXPORT.json`. El dataset de entrenamiento (`thurstonpowers/xll-regulations-dataset` v2.0.0) incluye las peticiones exactas, datos de validacion separados, referencias de benchmark y atribucion de fuentes.
-
-La innovacion tecnica principal es el formato de salida: eventos `[offset,"open",tag,attributes]` y `[offset,"close",tag]`, con offsets zero-based en puntos de codigo Unicode del texto propietario y offsets de cierre exclusivos. Para entradas multi-ventana se suma el inicio de cada ventana a sus offsets y se usa una unica pila; los eventos en los cortes pertenecen a la ventana siguiente, salvo al final del documento. El modelo no genera un bloque de razonamiento (etiquetas think): la finalizacion comienza inmediatamente despues de `<|im_start|>assistant` y un salto de linea, y se detiene en el token 248044 o 248046.
+La innovacion principal es el protocolo de entrada y salida. El modelo no recibe el texto crudo, sino un indice de fragmentos con desplazamientos absolutos en Unicode (`start:end|JSON-string`), donde las posiciones no listadas se interpretan como espacios ASCII. El prompt de sistema v3 instruye a devolver exclusivamente `{"tree":[tag,start,end,attributes,children]}` con spans anidados ordenados, sin emitir texto legal ni XML, y con atributos vacios. El renderizador posterior recupera la prosa original a partir de los offsets. Se distinguen prefijos de etiqueta para tres fuentes: `g:` (GPO USLM), `u:` (House USLM) y `h:` (XHTML). No se informa del numero de tokens de entrenamiento, de la composicion del dataset ni de si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto estructurado en formato XLL: prediccion de eventos `open`/`close` con offsets y atributos alineados al texto original.
-- Extraccion de estructura legal visible: numeracion, apartados, jerarquia y etiquetas de secciones regulatorias federales y estatales de EE. UU.
-- Procesamiento de secciones indexadas con contexto y limites de ventana explicitos en el turno del usuario.
-- Soporte de entradas multi-ventana con fusion de offsets mediante pila unica, segun el protocolo descrito.
-- Capacidad conversacional declarada en los metadatos (`conversational`), aunque el uso previsto es de una unica peticion por seccion.
-- Capacidad `image-text-to-text` declarada en los metadatos del modelo base; no se documenta su uso en la tarea de regulaciones.
-- No se documenta soporte de tool calling ni de agentes multi-paso.
-- Capacidades multilingues limitadas al ingles (`en`).
+- Prediccion de estructura legal jerarquica: genera arboles JSON de spans anidados con etiquetas, offsets de inicio y fin (fin exclusivo), atributos y hijos.
+- Trabajo sobre texto indexado: consume fragmentos `start:end|JSON-string` y reconstruye la estructura sin emitir el texto original.
+- Soporte de modo documento completo (`mode: whole`) y de fragmentos (`chunks`), completando la raiz suministrada sin reabrir ancestros.
+- Manejo de tres esquemas de marcado legal: GPO USLM (`g:`), House USLM (`u:`) y XHTML (`h:`).
+- Salida estrictamente estructurada en JSON, apta para validacion automatica y renderizado posterior.
+- Capacidad conversacional y de generacion de texto heredada del modelo base, aunque no es el proposito declarado del checkpoint.
+- Capacidad multimodal potencial heredada del modelo base (tag `image-text-to-text`), no documentada para esta tarea.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Multilingue: limitado a ingles segun el campo `language`.
 
 ## Casos de uso
 
-- Extraccion de arbol estructural de reglamentos federales: dado un texto de seccion indexado, el modelo emite los eventos `open`/`close` con offsets que permiten reconstruir la jerarquia visible para su posterior conversion a USLM u otro esquema, sin necesidad de escribir reglas ad hoc por agencia.
-- Procesamiento de normativa estatal en pipelines de publicacion: el modelo fue evaluado con referencias de nueve estados (MD, MN, NM, OH, PA, SD, VA, WA, WI), por lo que encaja en flujos de normalizacion de documentos regulatorios estatales antes de su publicacion o archivado.
-- Alineacion de texto con estructura para busqueda y citacion: los offsets en puntos de codigo Unicode permiten mapear cada nodo a su fragmento exacto del documento, util en sistemas de recuperacion legal que necesitan citar apartados concretos.
-- Validacion de integridad estructural en ingestion documental: el script de inferencia comprueba el anidamiento de eventos y rechaza planes incompletos, anidamientos invalidos y cortes por limite de generacion, lo que sirve como control de calidad en pipelines de ingestion.
-- Conversion por ventanas de secciones largas: con el protocolo multi-ventana (suma del inicio de ventana a los offsets y pila unica), el modelo puede aplicarse a documentos que exceden el contexto de 32.768 tokens sin truncar silenciosamente.
-- Generacion de referencias plateadas para anotacion: el dataset publicado incluye referencias derivadas de editoras y atribucion de fuentes, lo que permite usar el modelo como preanotador en tareas de etiquetado estructural supervisado por humanos.
-- Integracion en entornos de investigacion juridica computacional: al ser un fine-tune completo con licencia Apache 2.0 y pesos safetensors, puede desplegarse en infraestructura propia para experimentos reproducibles con Transformers 5.15.1 y PyTorch 2.13.0.
+- Extraccion de estructura de normativa federal de EE. UU.: el modelo convierte secciones del eCFR indexadas en arboles USLM con offsets exactos, lo que permite alimentar bases de datos juridicas estructuradas sin parseo manual de la jerarquia.
+- Normalizacion de normativa estatal: con 49/54 arboles estatales exactos en la evaluacion del autor, es adecuado para pipelines que ingieren codigos estatales y necesitan una representacion homogenea de secciones, parrafos y subapartados.
+- Construccion de indices de busqueda juridica: los spans anidados permiten indexar por unidad legal (seccion, parrafo, inciso) en lugar de por documento completo, mejorando la precision de recuperacion en sistemas RAG legales.
+- Renderizado y conversion de formatos: el arbol generado se pasa a un renderizador que reconstruye la prosa original y puede emitir XML USLM o XHTML, facilitando la migracion entre esquemas de marcado.
+- Validacion y control de calidad de corpus legales: comparar el arbol predicho con el arbol de referencia detecta secciones mal parseadas o con jerarquia incompleta antes de publicar un corpus.
+- Extraccion de metadatos estructurales para cumplimiento normativo: identificar chapeau, numeracion y contenido de cada parrafo permite mapear obligaciones y referencias cruzadas en flujos de auditoria.
+- Procesamiento por fragmentos de documentos largos: el modo `chunks` permite procesar secciones que exceden la ventana del modelo completando la raiz suministrada sin reabrir ancestros, util en ingestiones por lotes.
 
 ## Benchmarks y rendimiento
 
-Evaluacion emparejada de seccion completa (inferencia greedy en BF16, batches de hasta 16, timeout de 1.200 segundos):
+Los datos siguientes proceden de la model card del autor y miden la concordancia con el formato de referencia XLL sobre 108 secciones reservadas (54 federales y 54 estatales). No se han verificado de forma independiente.
 
-| Secciones | Validas | Exactas | F1 de nodos | F1 padre-hijo |
-|---|---:|---:|---:|---:|
-| Federales | 49/50 | 49/50 | 0,955 | 0,953 |
-| Estatales | 49/50 | 48/50 | 0,968 | 0,967 |
-| Todas | 98/100 | 97/100 | 0,963 | 0,962 |
+| Metrica | XLL 9B | GPT-6.3 Astra Low | GPT-6.3 Astra Low guided |
+|---|---:|---:|---:|
+| Arboles federales exactos | 54/54 (100,0 %) | 0/54 (0,0 %) | 54/54 (100,0 %) |
+| Arboles estatales exactos | 49/54 (90,7 %) | 0/54 (0,0 %) | 12/54 (22,2 %) |
+| Arboles exactos globales | 103/108 (95,4 %) | 0/108 (0,0 %) | 66/108 (61,1 %) |
+| Arboles XLL validos | 106/108 (98,1 %) | 35/108 (32,4 %) | 108/108 (100,0 %) |
+| Node F1 | 98,0 % | 17,6 % | 94,9 % |
+| Parent-child edge F1 | 98,0 % | 10,3 % | 94,5 % |
+| Jerarquia numerada exacta | 60/62 (96,8 %) | 20/62 (32,3 %) | 62/62 (100,0 %) |
 
-Notas de la evaluacion: "exacta" significa que todo el arbol de referencia visible coincide, incluidos offsets y atributos. El F1 agrega nodos o aristas emparejados entre secciones; los fallos aportan caracteristicas de referencia y ninguna prediccion. El modelo federal anterior (v1) acerto 49/100 de forma exacta en las mismas secciones con su propio protocolo de entrada. Las 100 referencias plateadas derivadas de editoras cubren regulaciones federales y nueve estados y se cribaron contra secciones de ajuste fino, grupos, texto normalizado y fragmentos compartidos de 64 tokens; esto no establece independencia respecto al preentrenamiento del modelo base. El conjunto emparejado se uso para desarrollo del modelo. Fallos registrados: una seccion federal invalida, un timeout en Maryland y una estructura de Virginia con etiquetas de referencia adicionales. El benchmark no establece precision en secciones largas arbitrarias, texto OCR ni otros estados.
+Notas del autor: las tres ejecuciones usaron las mismas 108 entradas indexadas; la variante guiada empleo un esquema JSON recursivo estricto e instrucciones ampliadas sobre anidamiento, etiquetas y espacios en blanco, y no se midio el efecto individual de cada cambio. Las puntuaciones miden acuerdo con el formato de referencia XLL, no calidad juridica del contenido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 9.409.813.744 parametros en BF16, el peso del modelo ocupa aproximadamente 18,8 GB, mas memoria para activaciones y KV cache. El autor indica que se requiere una GPU CUDA con capacidad BF16.
-- GPU recomendadas: no se especifican modelos concretos; el autor solo exige CUDA con soporte BF16. Por tamano de pesos, encajan GPU de 24 GB o mas (por ejemplo, RTX 4090) para BF16 ajustado, y A100/H100 para lotes mayores.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en BF16 con margen limitado; no confirmado por el autor.
-- Opciones de despliegue: Transformers 5.15.1 con PyTorch 2.13.0 y el script `inference.py` proporcionado; no se documentan vLLM, llama.cpp, Ollama ni TGI, ni formatos GGUF.
-- Latencia y throughput estimados: no disponibles; la evaluacion uso batches de hasta 16 y un timeout de 1.200 segundos por peticion.
+- VRAM estimada para inferencia: con 9,41 mil millones de parametros en precision completa (fp16/bf16), el peso ocupa aproximadamente 18,8 GB, por lo que se necesitan alrededor de 20-24 GB de VRAM incluyendo cache KV y overhead. En cuantizacion de 8 bits serian unos 9,4 GB y en 4 bits unos 4,7 GB, pero el autor no publica versiones cuantizadas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para inferencia en precision completa sin problemas de memoria; A10G o L4 con cuantizacion.
+- GPU de consumo: una RTX 4090 (24 GB) puede cargar el modelo en bf16 de forma ajustada; una RTX 3090 (24 GB) tambien. Tarjetas de 16 GB requeririan cuantizacion, no distribuida por el autor.
+- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles segun el tag `endpoints_compatible`; vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible, aunque vLLM y TGI podrian servir los pesos safetensors si el modelo base es compatible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados frente a otros modelos de la misma categoria en la informacion proporcionada. La unica comparacion disponible es interna: el modelo v1.0.0 (interfaz de arbol federal anterior) acerto 49/100 de forma exacta en las mismas secciones, frente a 97/100 de la v2.0.0.
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| XLL Regulations Qwen3.5-9B v3.0.0 | 9,41 B | no disponible | 103/108 arboles exactos; Node F1 98,0 % | Apache 2.0 | Hugging Face |
+| GPT-6.3 Astra Low (sin guia) | no disponible | no disponible | 0/108 arboles exactos; Node F1 17,6 % | no disponible | no disponible |
+| GPT-6.3 Astra Low (guiado con esquema) | no disponible | no disponible | 66/108 arboles exactos; Node F1 94,9 % | no disponible | no disponible |
+| Qwen/Qwen3.5-9B (base) | 9,41 B | no disponible | no evaluado en la model card para esta tarea | no disponible en la informacion | Hugging Face |
 
-| Modelo | Parametros | Contexto | Exactas (100 secciones) | Licencia |
-|---|---|---|---|---|
-| xll-regulations-qwen3.5-9b v2.0.0 | 9.409.813.744 | 32.768 tokens | 97/100 | Apache 2.0 |
-| xll-regulations-qwen3.5-9b v1.0.0 | No disponible | No disponible | 49/100 (solo federales) | Apache 2.0 |
+La comparativa se limita a los modelos citados por el autor; no se dispone de datos de otros sistemas de extraccion estructural legal (por ejemplo, parsers deterministas de USLM) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo predice estructura visible, no XML USLM autonomo, interpretacion legal ni metadatos del documento.
-- El benchmark no establece precision en secciones largas arbitrarias, texto OCR ni estados distintos de los nueve evaluados.
-- Las referencias plateadas no son independientes del preentrenamiento del modelo base y el conjunto emparejado se uso para desarrollo del modelo.
-- La licencia Apache 2.0 del modelo no prevalece sobre los terminos especificos de las fuentes de datos, incluida la atribucion y las restricciones CC BY-NC-SA 4.0 de Maryland.
-- Riesgo de alucinacion estructural: el modelo puede emitir planes incompletos, anidamientos invalidos o alcanzar el limite de generacion; el script de inferencia recomienda rechazar estos casos y no truncar silenciosamente.
-- Solo soporta ingles; no se documentan capacidades multilingues.
-- La version 2.0.0 cambia el formato de entrada y salida respecto a la v1.0.0; el prompt de sistema de `PROMPT_TRAINED.txt` y el JSON compacto de `example.json` forman parte del contrato y deben respetarse.
-- Requiere preservar el espacio en blanco original del texto de entrada.
-- No se documentan cuantizaciones ni despliegue fuera de Transformers; el uso en produccion con otros runtimes no esta validado por el autor.
+- Sesgos conocidos: no se documentan sesgos especificos; el modelo esta entrenado exclusivamente con normativa estadounidense y en ingles, por lo que su comportamiento fuera de ese dominio no esta caracterizado.
+- Riesgo de alucinacion estructural: aunque la salida es JSON validable, el modelo puede generar spans con offsets incorrectos o etiquetas inexistentes; la model card reporta 2 de 108 arboles invalidos en la evaluacion, por lo que se recomienda validacion automatica en produccion.
+- Limitaciones de contexto e idioma: la longitud de contexto no se publica; el soporte multilingue es inexistente segun el campo `language: [en]`.
+- Cambio incompatible: la version v3.0.0 introduce un cambio rupturista respecto a v2.0.0; quien necesite eventos locales a ventana debe fijar la revision v2.0.0.
+- Dependencia del formato de entrada: el modelo espera el indice `xll-indexed-structure-v1` con desplazamientos Unicode absolutos y espacios ASCII en posiciones no listadas; desviarse del protocolo degrada la salida.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantia; el modelo base Qwen/Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
+- Caveat de evaluacion: los benchmarks son autoinformados por el autor, con 108 secciones y sin verificacion independiente; las puntuaciones miden acuerdo con el formato XLL, no correccion juridica.
+- Tamano del repositorio: 74,5 GB, lo que implica costes de almacenamiento y descarga elevados y ausencia de variantes cuantizadas oficiales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thurstonpowers/xll-regulations-qwen3.5-9b
-- Version anterior v1.0.0: https://huggingface.co/thurstonpowers/xll-regulations-qwen3.5-9b/tree/v1.0.0
-- Dataset de entrenamiento v2.0.0: https://huggingface.co/datasets/thurstonpowers/xll-regulations-dataset/tree/v2.0.0
+- Dataset de entrenamiento: https://huggingface.co/datasets/thurstonpowers/xll-regulations-dataset
+- Dataset v3.0.0: https://huggingface.co/datasets/thurstonpowers/xll-regulations-dataset/tree/v3.0.0
+- Secciones de referencia del benchmark: https://huggingface.co/datasets/thurstonpowers/xll-regulations-dataset/blob/v3.0.0/benchmark108.jsonl
+- Puntuaciones por seccion (evaluation.json): https://huggingface.co/thurstonpowers/xll-regulations-qwen3.5-9b/blob/main/evaluation.json
+- Prompt y esquema guiado: https://huggingface.co/thurstonpowers/xll-regulations-qwen3.5-9b/blob/main/guided-protocol.json
+- Revision v2.0.0: https://huggingface.co/thurstonpowers/xll-regulations-qwen3.5-9b/tree/v2.0.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Ejemplo de seccion citada (eCFR): https://www.ecfr.gov/current/title-33/section-87.03

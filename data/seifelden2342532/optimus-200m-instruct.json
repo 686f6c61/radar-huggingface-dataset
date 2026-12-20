@@ -60,15 +60,15 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "HuggingFaceTB/smoltalk (all, held-out 1,000-conversation SFT split)",
+      "dataset": "HuggingFaceTB/smoltalk (all + everyday-conversations held-out SFT split)",
       "metric": "SFT Validation Loss",
-      "value": 1.8644
+      "value": 1.8753
     },
     {
       "task": null,
-      "dataset": "HuggingFaceTB/smoltalk (all, held-out 1,000-conversation SFT split)",
+      "dataset": "HuggingFaceTB/smoltalk (all + everyday-conversations held-out SFT split)",
       "metric": "SFT Validation Perplexity",
-      "value": 6.452
+      "value": 6.5226
     }
   ],
   "sources": []

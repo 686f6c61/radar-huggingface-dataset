@@ -68,6 +68,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Live microsoft/FreeHand 3-Seed & 3,123-Task Official Certification (RTX 5090)",
+      "dataset": "Live FreeHand all40 (N=120) + 3,123 Official Public Tasks (BFCL v3 1,820, IFEval 541, 762 Guardrails)",
+      "metric": "FreeHand native12 3-Seed Clean Pass (36/36)",
+      "value": 100
+    },
+    {
+      "task": "Live microsoft/FreeHand 3-Seed & 3,123-Task Official Certification (RTX 5090)",
+      "dataset": "Live FreeHand all40 (N=120) + 3,123 Official Public Tasks (BFCL v3 1,820, IFEval 541, 762 Guardrails)",
+      "metric": "FreeHand all32 Interactive <=30s Pass Rate (+29.2 pp vs Stock, p=2.46e-7)",
+      "value": 81.3
+    },
+    {
+      "task": "Live microsoft/FreeHand 3-Seed & 3,123-Task Official Certification (RTX 5090)",
+      "dataset": "Live FreeHand all40 (N=120) + 3,123 Official Public Tasks (BFCL v3 1,820, IFEval 541, 762 Guardrails)",
+      "metric": "BFCL v3 All 7 Splits (1,820 · +13.13 pp vs Stock)",
+      "value": 87.69
+    },
+    {
+      "task": "Live microsoft/FreeHand 3-Seed & 3,123-Task Official Certification (RTX 5090)",
+      "dataset": "Live FreeHand all40 (N=120) + 3,123 Official Public Tasks (BFCL v3 1,820, IFEval 541, 762 Guardrails)",
+      "metric": "Zero-Forgetting Guardrails Total (762 · HumanEval+, MBPP+, GPQA, MATH-500)",
+      "value": 78.22
+    },
+    {
+      "task": "Live microsoft/FreeHand 3-Seed & 3,123-Task Official Certification (RTX 5090)",
+      "dataset": "Live FreeHand all40 (N=120) + 3,123 Official Public Tasks (BFCL v3 1,820, IFEval 541, 762 Guardrails)",
+      "metric": "Official Public Grand Total (3,123 Tasks)",
+      "value": 83.57
+    }
+  ],
   "sources": []
 }

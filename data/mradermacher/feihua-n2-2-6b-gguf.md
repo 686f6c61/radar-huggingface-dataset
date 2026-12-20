@@ -2,81 +2,95 @@
 
 ## Resumen
 
-Feihua-n2-2.6B-GGUF es la versión cuantizada en formato GGUF del modelo Feihua-n2-2.6B, publicado por el usuario mradermacher como "static quants" del repositorio original de ZZRI. Se trata de un modelo de lenguaje de 2.600 millones de parámetros (2.6B) orientado a inferencia local mediante llama.cpp y entornos compatibles con GGUF, como Ollama o LM Studio.
+Feihua-n2-2.6B es un modelo de lenguaje de 2.697 millones de parametros (aproximadamente 2,6 B) desarrollado por ZZRI y distribuido en formato GGUF por mradermacher. Se trata de una cuantizacion estatica del modelo base ZZRI/Feihua-n2-2.6B, orientada a su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles con GGUF. La model card lo etiqueta con las capacidades de tool calling y reasoning, y con soporte para chino (zh) e ingles (en).
 
-La relevancia de esta ficha radica en que el repositorio original no está documentado en la información disponible: no se especifican arquitectura, datos de entrenamiento, idiomas ni licencia. El único valor añadido verificable de este repositorio es la disponibilidad de un conjunto amplio de cuantizaciones GGUF (desde Q2_K hasta Q8_0 e IQ4_XS) que permiten ejecutar el modelo en hardware de consumo con distintos compromisos de calidad y memoria.
+El modelo esta construido sobre la arquitectura LFM2 (Liquid Foundation Model 2), segun indican las etiquetas `lfm2` y la referencia a la licencia LFM1.0 de LiquidAI. Su entrenamiento se realizo sobre el dataset ZZRI/Feihua-dataset-v4. Es relevante ahora porque ofrece una alternativa compacta (por debajo de 2 GB en cuantizaciones Q4) para tareas de razonamiento y llamada a herramientas en espanol o en entornos multilingues con chino e ingles, con una huella de memoria muy reducida.
 
-El modelo no presenta descargas ni likes en el momento de la consulta, lo que sugiere un proyecto reciente o de baja difusión. Cualquier evaluación de producción debería contrastarse con la model card del repositorio base.
+La ficha describe la version GGUF cuantizada por mradermacher; los detalles de arquitectura interna, contexto y datos de entrenamiento del modelo original no estan disponibles en la informacion proporcionada y se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 2.6B (según el nombre del modelo) |
+| Arquitectura | LFM2 (Liquid Foundation Model 2), segun etiquetas del repo |
+| Parametros totales | 2.697.198.592 (aproximadamente 2,6 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas con quantize_version 2, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | chino (zh) e ingles (en) segun la model card; no se detallan otros |
+| Licencia | lfm1.0 (other), enlace a la licencia de LiquidAI LFM2.5-2.6B |
+| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base esta en formato transformers |
+| Tamano del repo | 24,3 GB |
+| Cuantizado por | mradermacher |
+| Modelo base | ZZRI/Feihua-n2-2.6B |
+| Dataset de entrenamiento | ZZRI/Feihua-dataset-v4 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. El nombre "Feihua-n2" sugiere una familia de modelos denominada Feihua, versión n2, pero no se especifica si emplea un transformer estándar, una arquitectura híbrida o mecanismos de atención lineal. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La informacion disponible indica que el modelo pertenece a la familia LFM2 de LiquidAI, una arquitectura de tipo Liquid Foundation Model, aunque no se detallan en la model card proporcionada las caracteristicas internas (atencion, capas, mecanismos de estado, etc.). El modelo base fue entrenado por ZZRI sobre el dataset ZZRI/Feihua-dataset-v4, del que no se especifica numero de tokens, composicion ni si hubo fases de RLHF o DPO.
 
-El repositorio de mradermacher es únicamente un conjunto de cuantizaciones estáticas del modelo original alojado en ZZRI/Feihua-n2-2.6B. Los metadatos de conversión indican `convert_type: hf` y `quantize_version: 2`, lo que confirma que los pesos se convirtieron desde el formato Hugging Face antes de cuantizarse a GGUF.
+La version descrita aqui es una cuantizacion estatica generada por mradermacher a partir del modelo base en formato transformers. El autor indica que no dispone de cuantizaciones ponderadas o imatrix en el momento de publicar la ficha, y que estas podrian solicitarse mediante una discusion comunitaria. Las etiquetas del repositorio destacan el soporte de tool calling y reasoning, lo que sugiere que el modelo base fue ajustado para tareas de llamada a funciones y razonamiento, aunque no se aportan detalles tecnicos del proceso de ajuste.
 
 ## Capacidades
 
-- Generación de texto: capacidad básica esperable en un modelo de lenguaje de 2.6B, aunque no está documentada explícitamente.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en chino e ingles, segun las etiquetas y la model card.
+- Tool calling / function calling, indicado explicitamente en las etiquetas del repositorio.
+- Razonamiento (reasoning) como capacidad etiquetada; no se especifica si emplea etiquetas think ni como se activa.
+- Uso conversacional (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de vision, audio, agentes multi-paso ni matematica avanzada en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de sobremesa: al disponer de cuantizaciones Q4_K_M y Q5_K_M, el modelo puede ejecutarse en GPUs de consumo con 4-8 GB de VRAM mediante llama.cpp u Ollama, lo que lo hace adecuado para prototipos y pruebas sin conexión.
-- Despliegue en dispositivos con recursos limitados: las variantes Q2_K y Q3_K reducen el peso a aproximadamente 1-2 GB, permitiendo ejecución en CPU o en GPUs integradas para tareas de generación de texto de baja latencia.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes de cuantización del mismo modelo, lo que permite medir empíricamente la degradación de calidad entre Q2_K y Q8_0 en una tarea concreta.
-- Integración en pipelines de llama.cpp: al ser GGUF estándar, puede cargarse directamente en servidores compatibles con la API de llama.cpp para servir peticiones HTTP.
-- Experimentación académica con modelos pequeños: útil como línea base de 2.6B en estudios sobre destilación, cuantización o ajuste fino, siempre que se verifique la licencia del modelo base.
-- Aplicaciones de generación de texto en entornos air-gapped: al no requerir conexión a servicios en la nube, puede emplearse en entornos con restricciones de red, sujeto a la licencia del modelo original.
+- Asistente conversacional ligero en local: con cuantizaciones Q4_K_M de 1,8 GB, el modelo puede ejecutarse en portatiles y equipos de sobremesa sin GPU dedicada, gestionando dialogos en chino e ingles con un consumo de memoria inferior a 2 GB.
+- Integracion en pipelines de tool calling: al estar etiquetado para function calling, puede emplearse como componente de enrutamiento de llamadas a APIs en aplicaciones de escritorio o edge, donde el modelo decide que funcion invocar a partir de la entrada del usuario.
+- Prototipado rapido de agentes de razonamiento: su tamano reducido permite iterar sobre prompts de razonamiento en entornos de desarrollo con llama.cpp u Ollama, sin necesidad de infraestructura GPU.
+- Aplicaciones embebidas y edge computing: el formato GGUF y las cuantizaciones Q2_K (1,2 GB) o Q3_K_S (1,4 GB) permiten desplegar el modelo en dispositivos con 2-4 GB de RAM, como Raspberry Pi de gama alta o mini-PC.
+- Procesamiento de texto en chino e ingles en entornos con restricciones de privacidad: al ejecutarse localmente, el modelo permite clasificar, resumir o responder consultas sin enviar datos a servicios externos.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece doce variantes de cuantizacion, lo que facilita medir el impacto de la cuantizacion en calidad y velocidad para un modelo de 2,6 B antes de fijar una configuracion de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para Q2_K, 2-2,5 GB para Q3_K_M, 2,5-3 GB para Q4_K_M, 3,5-4 GB para Q5_K_M, 4,5-5 GB para Q6_K y 5,5-6 GB para Q8_0 (estimaciones basadas en el tamaño de 2.6B parámetros; no confirmadas por el autor).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090, A100 o H100 para despliegues de mayor concurrencia; el modelo cabe holgadamente en cualquier GPU con 6 GB o más.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 6 GB o más usando cuantizaciones Q4_K_M o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM estimada segun cuantizacion: Q2_K aproximadamente 1,2 GB; Q4_K_M aproximadamente 1,8 GB; Q8_0 aproximadamente 3,0 GB; f16 aproximadamente 5,5 GB (tamanos de fichero indicados por el autor; el consumo real en ejecucion es algo superior).
+- GPU recomendadas: no se especifican; por tamano, el modelo cabe en cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) usando cuantizaciones Q4 o inferiores.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con cuantizaciones Q4_K_M o menores; en CPU tambien es viable.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base ni sobre sus benchmarks para establecer una comparativa rigurosa con alternativas de la misma categoría (por ejemplo, Qwen2.5-3B, Llama-3.2-3B o Gemma-2-2B). Los datos de parámetros, contexto, rendimiento y licencia de Feihua-n2-2.6B no están publicados en la información disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Feihua-n2-2.6B (GGUF) | 2,6 B | no disponible | lfm1.0 | GGUF | Tool calling y reasoning; zh/en |
+| Qwen2.5-3B | 3 B | 32K (segun documentacion publica de Qwen) | Apache 2.0 (segun documentacion publica) | safetensors, GGUF | Multilingue amplio; referencia comun en este rango |
+| Llama 3.2 3B | 3,2 B | 128K (segun documentacion publica de Meta) | Llama 3.2 Community License | safetensors, GGUF | Multilingue; ecosistema amplio |
+| LiquidAI LFM2.5-2.6B | 2,6 B | no disponible | lfm1.0 | safetensors | Modelo de la misma familia LFM2 referenciado en la licencia |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Feihua-n2-2.6B-GGUF | 2.6B | no disponible | no disponible | Hugging Face (mradermacher) |
-| Alternativas de ~3B | no disponible | no disponible | no disponible | no disponible |
+Los datos de Qwen2.5-3B y Llama 3.2 3B provienen de documentacion publica general y no de la informacion proporcionada en esta busqueda; se incluyen como referencia de categoria. No hay benchmarks disponibles para comparar rendimiento de forma objetiva.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no haber model card del modelo base, no se puede evaluar el sesgo.
-- Riesgo de alucinación: no cuantificado; los modelos de 2.6B suelen presentar mayor tasa de alucinación que modelos de mayor tamaño, pero no hay datos específicos.
-- Limitaciones de contexto o idioma: no disponible; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia para uso comercial: la licencia no está indicada en el repositorio; es imprescindible consultar la licencia del modelo original en ZZRI/Feihua-n2-2.6B antes de cualquier uso comercial.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria. Las cuantizaciones de baja precisión (Q2_K, Q3_K) pueden degradar notablemente la calidad. No se han publicado evaluaciones de seguridad ni de robustez.
-- El modelo no incluye información sobre tool calling, agentes ni capacidades multimodales, por lo que no debe asumirse su disponibilidad.
+- La model card solo declara soporte para chino e ingles; no se garantiza un buen rendimiento en espanol u otros idiomas.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad en razonamiento, codigo o tool calling.
+- La licencia lfm1.0 es una licencia "other" con enlace a la licencia de LiquidAI LFM2.5-2.6B; es necesario revisar sus terminos antes de uso comercial, ya que puede incluir restricciones especificas.
+- El modelo es una cuantizacion estatica; las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad, especialmente en tareas de razonamiento y tool calling.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento ni filtros de seguridad del modelo base.
+- Riesgo de alucinacion inherente a modelos de 2,6 B; no se documentan mecanismos de mitigacion.
+- La longitud de contexto no esta disponible, lo que dificulta planificar casos de uso con conversaciones largas.
+- El autor de la cuantizacion indica que no hay cuantizaciones ponderadas/imatrix disponibles, lo que puede afectar la calidad relativa de las cuantizaciones de baja precision.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Feihua-n2-2.6B-GGUF
-- Modelo original: https://huggingface.co/ZZRI/Feihua-n2-2.6B
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo base: https://huggingface.co/ZZRI/Feihua-n2-2.6B
+- Dataset: https://huggingface.co/datasets/ZZRI/Feihua-dataset-v4
+- Licencia LFM1.0: https://huggingface.co/LiquidAI/LFM2.5-2.6B/blob/main/LICENSE
+- Pagina de resumen de cuantizaciones del autor: https://hf.tst.eu/model#Feihua-n2-2.6B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,90 +2,105 @@
 
 ## Resumen
 
-`muhib-karim/shobdo-v3-asr` es un adaptador LoRA (PEFT) publicado sobre el modelo base `openai/whisper-large-v3-turbo`, orientado a reconocimiento automático del habla (ASR). El repositorio contiene únicamente los pesos del adaptador en formato safetensors junto con la configuración de PEFT, no los pesos completos del modelo base, que deben descargarse por separado desde el repositorio de OpenAI. El nombre del modelo sugiere un ajuste orientado al idioma bengalí ("shobdo" significa "palabra" o "sonido" en bengalí), aunque la model card no lo confirma de forma explícita.
+Shobdo-ASR-v3 (`muhib-karim/shobdo-v3-asr`) es un adaptador LoRA PEFT sobre `openai/whisper-large-v3-turbo` disenado especificamente para reconocimiento automatico del habla en bengali (bangla), incluyendo las variantes de Bangladesh (`bn-BD`) e India (`bn-IN`), dialectos regionales bangladesies, habla code-mixed bangla-ingles (banglish) y audio telefonico degradado (`300-3400 Hz`, relacion senal-ruido de 5 dB). El modelo lo desarrolla el autor independiente muhib-karim y se publica bajo licencia Apache 2.0.
 
-El modelo se publica con la librería `peft` y la etiqueta `lora`, lo que implica que la inferencia requiere cargar primero `openai/whisper-large-v3-turbo` y aplicar después el adaptador. La model card es una plantilla sin rellenar: todos los campos de descripción, datos de entrenamiento, evaluación y licencia figuran como "[More Information Needed]". El repositorio ocupa 1,0 GB, coherente con un adaptador LoRA de rango relativamente alto sobre un modelo de aproximadamente 809 millones de parámetros.
+La propuesta no es un Whisper generalista de 99 idiomas, sino una adaptacion de las proyecciones de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `out_proj`, `fc1`, `fc2`) para la fonetica del bangla, la degradacion telefonica y la robustez frente a `SpecAugment`. El repositorio incluye, ademas del adaptador, exportaciones fusionadas en GGML/GGUF para whisper.cpp, CTranslate2 INT8 para faster-whisper y ONNX, lo que permite despliegue offline en movil y escritorio.
 
-La relevancia de esta ficha es limitada por la ausencia casi total de documentación: se trata de un adaptador de bajo uso (1 descarga, 0 likes) sin métricas publicadas ni licencia declarada, por lo que cualquier evaluación en producción exige validación propia.
+Su relevancia actual es practica: cubre un hueco poco atendido (ASR en bangla con enfasis en telefonia y dialectos) y ofrece artefactos cuantizados listos para produccion, con tamanos que van de 452 MB (q4_k) a 1,55 GB (f16), lo que hace viable la inferencia en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) con adaptador LoRA |
-| Parametros totales | No disponible (modelo base Whisper large-v3-turbo: aproximadamente 809 M; adaptador LoRA: no disponible) |
+| Arquitectura | Transformer encoder-decoder (Whisper), adaptado mediante LoRA PEFT sobre `openai/whisper-large-v3-turbo` |
+| Parametros totales | No disponible (el recuento del adaptador no permite inferir el tamano del modelo fusionado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper large-v3-turbo procesa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; el modelo base admite fp16/bf16 e int8) |
-| Idiomas soportados | No disponible (el modelo base Whisper large-v3-turbo cubre multitud de idiomas; el ajuste específico no está documentado) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base `openai/whisper-large-v3-turbo` |
-| Libreria | peft (PEFT 0.22.0) |
-| Tamano del repositorio | 1,0 GB |
-| Fecha de creacion | 2026-12-17 |
-| Descargas / likes | 1 / 0 |
+| Longitud de contexto | No disponible (ventana de audio de Whisper; no se especifica en la informacion proporcionada) |
+| Tipos de cuantizacion | `f16`, `q4_k`, `q5_0`, `q8_0` (GGML/GGUF) e `int8` (CTranslate2) |
+| Idiomas soportados | `bn` (bn-BD, bn-IN, dialectos regionales), `en` (code-mixed banglish) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT LoRA), GGML/GGUF, CTranslate2 INT8, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (Low-Rank Adaptation) aplicado sobre `openai/whisper-large-v3-turbo`, un modelo de reconocimiento automático del habla de arquitectura transformer encoder-decoder con aproximadamente 809 millones de parámetros. Whisper procesa audio en ventanas de 30 segundos convertidas a espectrogramas mel y genera transcripciones y traducciones de forma autoregresiva. La variante "turbo" reduce el número de capas del decoder respecto a large-v3 para acelerar la inferencia manteniendo la calidad de transcripción.
+El modelo parte de `openai/whisper-large-v3-turbo`, un transformer encoder-decoder de la familia Whisper, y aplica un adaptador LoRA PEFT (libreria `peft`) que modifica las proyecciones de atencion y MLP (`q_proj`, `k_proj`, `v_proj`, `out_proj`, `fc1`, `fc2`). El autor indica que esta adaptacion se orienta a fonetica bangla, degradacion telefonica y robustez frente a `SpecAugment`. El checkpoint mas reciente corresponde al paso `2800`, y el mejor checkpoint en `fleurs_bn_test` es el paso `2400`.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o horas de audio utilizadas, la composición del dataset, el rango y los módulos objetivo del adaptador LoRA, ni sobre si se aplicaron técnicas de ajuste fino supervisado, destilación o preferencias. La model card no documenta hiperparámetros de entrenamiento, régimen de precisión (fp16, bf16, fp32) ni infraestructura de cómputo. Tampoco se indica si el adaptador modifica el encoder, el decoder o ambos.
+El entrenamiento se ha realizado sobre una mezcla de corpus publicos y propios declarados en la model card: `muhib-karim/shobdo-v3-asr-corpus`, `amithm3/shrutilipi`, `SUST-CSE-Speech/SUBAK.KO`, `fsicoli/common_voice_22_0`, `SPRINGLab/IndicTTS_Bengali`, `bengaliAI/Ben-10`, `fsicoli/common_voice_17_0` y `google/fleurs`. El autor declara una evaluacion con "zero-leakage": los hashes normalizados de los splits de test de FLEURS (`bn_in/test`), SUBAK.KO (`test`), Ben-10 y Common Voice 17 (`bn/test`), asi como el split de YouTube de SUBAK.KO, se excluyeron de todos los shards de entrenamiento. No se especifican el numero total de tokens de audio, la composicion exacta del dataset ni si se aplico RLHF/DPO (en un modelo ASR no seria lo habitual).
 
 ## Capacidades
 
-- Transcripción de voz a texto (ASR) heredada del modelo base Whisper large-v3-turbo.
-- Traducción de audio a texto en inglés, capacidad nativa de Whisper (no confirmada para este adaptador concreto).
-- Detección de idioma y transcripción multilingüe, en la medida en que el ajuste LoRA no haya degradado esas capacidades; no hay evaluación publicada al respecto.
-- Procesamiento de audio en ventanas de hasta 30 segundos por segmento, con encadenamiento para audios más largos.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento, ya que no son capacidades propias de un modelo ASR.
-- No se documentan capacidades de visión, audio generativo ni síntesis de voz.
+- Reconocimiento automatico del habla en bangla (`bn-BD`, `bn-IN`) y dialectos regionales bangladesies, con transcripcion a bangla Unicode NFC (`language="bn"`, `task="transcribe"`).
+- Transcripcion de habla code-mixed bangla-ingles (banglish).
+- Robusta frente a audio telefonico degradado (`300-3400 Hz`, SNR de 5 dB) y aumentacion tipo `SpecAugment`.
+- Exportaciones para despliegue offline: whisper.cpp (GGML/GGUF), faster-whisper (CTranslate2 INT8) y ONNX.
+- No es un reemplazo generalista de Whisper para otros idiomas: para lenguas no relacionadas debe usarse el modelo base sin modificar.
+- Soporte de tool calling / function calling: no disponible (modelo ASR).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, vision, audio generativo): no disponibles.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas: el adaptador se aplicaría sobre Whisper large-v3-turbo para transcribir audio de forma local; es adecuado si el ajuste LoRA mejora la precisión en el dominio o idioma objetivo, algo que debe validarse con datos propios antes de usarlo en producción.
-- Subtitulado automático de vídeo: se segmentaría el audio en ventanas de 30 segundos y se generarían transcripciones con marcas temporales; la variante turbo del modelo base reduce la latencia frente a large-v3.
-- Dictado por voz en aplicaciones de escritorio o móviles: el tamaño del modelo base (aproximadamente 809 M de parámetros) permite ejecución en GPU de consumo con cuantización, y el adaptador añade un coste mínimo de memoria.
-- Anonimización y análisis de grabaciones de atención al cliente: transcripción previa a pipelines de búsqueda, clasificación o cumplimiento normativo; requiere validar la tasa de error en el dominio concreto.
-- Generación de actas y resúmenes a partir de audio: la transcripción alimentaría un modelo de lenguaje posterior; el adaptador solo cubre la etapa ASR.
-- Investigación en ajuste fino de ASR para idiomas de bajos recursos: el repositorio sirve como ejemplo de adaptador LoRA sobre Whisper, aunque la falta de documentación limita su reproducibilidad.
+- Atencion al cliente telefonica automatizada: el modelo esta entrenado especificamente para audio telefonico de banda estrecha (`300-3400 Hz`) y baja relacion senal-ruido (5 dB), por lo que puede transcribir llamadas de centros de contacto en bangla antes de pasarlas a un sistema de analisis o enrutado.
+- Transcripcion de contenido audiovisual en bangla: videos, podcasts y programas de YouTube en bangla o banglish, usando la exportacion CTranslate2 INT8 para procesar grandes volumenes en CPU o GPU de forma economica.
+- Subtitulado y accesibilidad: generacion de subtitulos para contenido en bangla (incluido code-mixed banglish) en plataformas educativas o medios locales.
+- Dictado offline en movil y escritorio: con los artefactos GGML `q4_k` (452 MB) o `q5_0` (547 MB) se puede integrar dictado en bangla en iOS, Android, macOS, Linux y Windows mediante whisper.cpp, sin conexion a red.
+- Analisis de llamadas para calidad y cumplimiento: transcripcion masiva de grabaciones telefonicas para auditoria, deteccion de fraude o analisis de sentimiento en mercados de Bangladesh.
+- Investigacion linguistica y dialectologia: evaluacion y estudio de dialectos regionales bangladesies (el split Ben-10 mide rendimiento en dialectos, con WER de 73,31 %, lo que permite caracterizar donde falla el modelo).
+- Sistemas de voz a texto en entornos con recursos limitados: despliegue en servidores CPU mediante faster-whisper INT8 (776,3 MB) para reducir costes de infraestructura frente a GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de WER (Word Error Rate), CER ni comparaciones con el modelo base u otros sistemas ASR.
+Datos declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`). El checkpoint mas reciente es el paso `2800`; el mejor checkpoint en `fleurs_bn_test` es el paso `2400`.
+
+| Split de evaluacion | WER | CER |
+|---|---|---|
+| FLEURS `bn_in` test | 24,54 % | 7,63 % |
+| SUBAK.KO `bn-BD` test | 21,76 % | 6,18 % |
+| SUBAK.KO Telephony 5 dB (`noisy_5db`) | 37,23 % | 12,82 % |
+| Ben-10 Regional BD Dialect test | 73,31 % | 43,78 % |
+| Common Voice `bn` test | 31,84 % | 8,26 % |
+
+La model card menciona ademas un WER base (step 0) de 29,69 % en FLEURS `bn_in` test (N=100), frente al 24,54 % del mejor checkpoint, lo que supone una mejora de aproximadamente 5,15 puntos porcentuales en ese split. No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos mismos splits.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Whisper large-v3-turbo (aproximadamente 809 M de parámetros) ocupa en torno a 1,6 GB en fp16 y alrededor de 3,2 GB en fp32; con cuantización int8 puede bajar de 1 GB. El adaptador LoRA añade una cantidad de memoria no especificada, acorde con el tamaño del repositorio (1,0 GB).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para el modelo base en fp16; RTX 3060, RTX 4090, A100 o H100 son suficientes y sobradas para este tamaño de modelo.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060), siempre que se cargue el modelo base junto con el adaptador.
-- Opciones de despliegue: transformers con PEFT para cargar el adaptador; el modelo base puede servirse con vLLM (soporte de Whisper), Faster-Whisper o whisper.cpp si se exporta a GGUF, aunque la conversión del adaptador LoRA a esos formatos no está documentada.
-- Latencia y throughput estimados: no disponibles; dependen de la GPU, de la duración del audio y de si se usa la variante turbo del modelo base.
+- VRAM estimada para inferencia: no disponible de forma explicita; segun los tamanos de los artefactos publicados, las exportaciones GGML ocupan entre 452 MB (`q4_k`) y 1.549,3 MB (`f16`), y la exportacion CTranslate2 INT8 ocupa 776,3 MB.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano de los artefactos, cabe en GPU de consumo (por ejemplo, tarjetas con 4-8 GB de VRAM) usando cuantizaciones `q4_k`/`q5_0`/`int8`; el modelo base `whisper-large-v3-turbo` sin cuantizar requiere mas memoria, pero no se da una cifra concreta.
+- Cabe en GPU de consumo: si, con las exportaciones cuantizadas (GGML `q4_k`, `q5_0`, `q8_0` y CTranslate2 INT8). No se especifican modelos concretos de GPU.
+- Opciones de despliegue: whisper.cpp (GGML/GGUF), faster-whisper (CTranslate2 INT8), ONNX, y el adaptador PEFT original con la libreria `peft`. El autor enlaza una guia de dictado offline para iOS, Android, macOS, Linux y Windows.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| muhib-karim/shobdo-v3-asr | Adaptador LoRA sobre Whisper large-v3-turbo (aproximadamente 809 M en el base) | Ventanas de 30 s | No disponible | Hugging Face (1 descarga) |
-| openai/whisper-large-v3-turbo | Aproximadamente 809 M | Ventanas de 30 s | MIT (según el repositorio de OpenAI) | Hugging Face, ampliamente usado |
-| openai/whisper-large-v3 | Aproximadamente 1,55 B | Ventanas de 30 s | MIT (según el repositorio de OpenAI) | Hugging Face |
-| faster-whisper (implementación de Whisper) | Según el modelo base elegido | Ventanas de 30 s | MIT | Repositorio de GitHub |
+| Modelo | Parametros | Contexto / audio | Rendimiento en bangla | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Shobdo-ASR-v3 | No disponible (adaptador sobre whisper-large-v3-turbo) | No disponible | WER 21,76-73,31 % segun split (datos del autor) | Apache 2.0 | Hugging Face, GGUF/GGML, CTranslate2, ONNX |
+| `openai/whisper-large-v3-turbo` (base) | No disponible en la informacion | No disponible | WER base 29,69 % en FLEURS `bn_in` test (segun el autor) | Apache 2.0 (modelo base de OpenAI) | Hugging Face |
+| Otros modelos ASR en bangla | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento del adaptador que permitan compararlo cuantitativamente con el modelo base ni con otras variantes de Whisper.
+No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos en los mismos splits, por lo que la comparativa se limita al modelo base declarado por el autor.
 
 ## Limitaciones y advertencias
 
-- La model card está sin completar: no hay información sobre datos de entrenamiento, evaluación, licencia ni uso previsto, lo que impide verificar la calidad y la procedencia del ajuste.
-- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor y verificar la licencia del modelo base (Whisper se distribuye bajo MIT en el repositorio de OpenAI).
-- Riesgo de alucinación en ASR: Whisper puede generar texto plausible en segmentos con silencio, ruido o audio de baja calidad; este riesgo no está evaluado para el adaptador.
-- Sesgos desconocidos: no se documenta la composición del dataset de ajuste, por lo que pueden existir sesgos de acento, género, edad o dominio.
-- Cobertura de idiomas no confirmada: aunque el modelo base es multilingüe, el ajuste LoRA podría degradar el rendimiento en idiomas distintos del objetivo; debe validarse por idioma.
-- Requiere el modelo base: el repositorio no es autocontenido; sin `openai/whisper-large-v3-turbo` el adaptador no puede ejecutarse.
-- Uso en producción: con 1 descarga y 0 likes, no hay evidencia comunitaria de robustez; se recomienda evaluar con un conjunto de validación propio antes de desplegarlo.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar entrenado con corpus de Bangladesh e India, el rendimiento puede degradarse en otras variantes del bangla.
+- Riesgo de alucinacion: como todo modelo ASR basado en Whisper, puede generar transcripciones plausibles pero incorrectas en audio muy ruidoso o con vocabulario fuera de dominio; el WER de 37,23 % en telefono a 5 dB y de 73,31 % en dialectos regionales indica margen de error elevado en esos escenarios.
+- Limitaciones de contexto o idioma: no es un reemplazo generalista de Whisper para 99 idiomas; para lenguas distintas del bangla debe usarse el modelo base sin modificar.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y sin garantias; el modelo base `openai/whisper-large-v3-turbo` tambien es Apache 2.0.
+- Caveats para produccion: los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`); el recuento de parametros del adaptador no permite inferir el tamano del modelo fusionado; el rendimiento en dialectos regionales (Ben-10, WER 73,31 %) es bajo y desaconseja su uso sin validacion en esos casos; no se especifican latencia ni throughput.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/muhib-karim/shobdo-v3-asr
+- Demo en vivo (Shobdo v3 Bangla Studio, HF Space): https://huggingface.co/spaces/muhib-karim/shobdo-v3-studio
+- Guia de dictado offline para movil y escritorio: https://github.com/muhib-karim/shobdo/blob/main/docs/OFFLINE_MOBILE_DICTATION.md
+- Repositorio GitHub: https://github.com/muhib-karim/shobdo
+- Archivos del modelo: https://huggingface.co/muhib-karim/shobdo-v3-asr/tree/main
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Paper de PEFT (referenciado en los tags, arXiv:1910.09700): https://arxiv.org/abs/1910.09700
-- Paper de Whisper (referencia del modelo base): https://arxiv.org/abs/2212.04356
-- Repositorio de Whisper en OpenAI: https://github.com/openai/whisper
+- Dataset propio: https://huggingface.co/datasets/muhib-karim/shobdo-v3-asr-corpus
+- Dataset Shrutilipi: https://huggingface.co/datasets/amithm3/shrutilipi
+- Dataset SUBAK.KO: https://huggingface.co/datasets/SUST-CSE-Speech/SUBAK.KO
+- Dataset Common Voice 22.0: https://huggingface.co/datasets/fsicoli/common_voice_22_0
+- Dataset IndicTTS Bengali: https://huggingface.co/datasets/SPRINGLab/IndicTTS_Bengali
+- Dataset Ben-10: https://huggingface.co/datasets/bengaliAI/Ben-10
+- Dataset Common Voice 17.0: https://huggingface.co/datasets/fsicoli/common_voice_17_0
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs

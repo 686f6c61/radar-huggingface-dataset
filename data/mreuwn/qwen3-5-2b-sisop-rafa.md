@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Qwen3.5-2B-Sisop-Rafa es un ajuste fino (fine-tune) del modelo Qwen3.5-2B de Qwen Team (Alibaba) especializado en la ensenanza de Sistemas Operativos en indonesio. Lo desarrolla Prafasta Raditya Mahendra (usuario de Hugging Face mreuwn) mediante LoRA/SFT y destilacion a nivel de secuencia, no como entrenamiento desde cero. El modelo cubre temas como procesos e hilos, sincronizacion, interbloqueos, planificacion de CPU, paginacion y memoria virtual, sistemas de ficheros y programacion de shell Bash.
+Qwen3.5-2B-Sisop-Rafa es un modelo de lenguaje de 2.000 millones de parámetros (etiquetado como 4,2B en la model card, dato no verificado) especializado en la enseñanza de Sistemas Operativos en indonesio. Lo desarrolla Prafasta Raditya Mahendra (usuario `mreuwn`) mediante fine-tuning LoRA/SFT y destilación a nivel de secuencia sobre el modelo base Qwen/Qwen3.5-2B de Alibaba, con licencia Apache-2.0. El modelo cubre desde procesos e hilos, sincronización, interbloqueos, planificación de CPU, paginación y memoria virtual hasta sistemas de ficheros y scripting en Bash.
 
-El modelo parte de la arquitectura `qwen35` (hibrida Gated DeltaNet + GQA) del Qwen3.5-2B base, con 4,2B parametros totales segun la model card, contexto de entrenamiento de 2.048 tokens y `num_ctx` configurado en Ollama a 8.192. Se distribuye unicamente en formato GGUF cuantizado Q8_0 (1,87 GiB) junto con un `Modelfile` para Ollama. Es relevante como ejemplo de ajuste fino educativo de bajo coste (entrenado en Kaggle con 2x T4 en unos 40 minutos) y por su enfoque de destilacion desde un modelo mayor (Qwen4-35B-A3B) para generar datos sinteticos.
-
-La identidad del modelo es explicita: no es un modelo oficial de Qwen Team, sino una variante con identidad propia creada por el fine-tuner, disenada para responder en indonesio y asistir en el estudio de Sistemas Operativos.
+Su relevancia radica en ser un ejemplo de adaptación de bajo coste de un modelo pequeño con fines educativos: el entrenamiento completo se realizó en Kaggle con dos GPU T4 en menos de una hora, y el resultado se distribuye en formato GGUF Q8_0 (1,87 GiB) listo para Ollama. El contexto de entrenamiento es de 2.048 tokens, aunque el `Modelfile` de Ollama configura `num_ctx` a 8.192. La arquitectura base es híbrida Gated DeltaNet + GQA (etiqueta `qwen35`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen35` hibrida (Gated DeltaNet + GQA), segun model card |
-| Parametros totales | 4,2B (segun model card del Qwen3.5-2B base; el recuento de parametros en HF esta sin verificar) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens de entrenamiento; `num_ctx` 8.192 en Ollama |
-| Tipos de cuantizacion | Q8_0 (unica publicada) |
-| Idiomas soportados | indonesio (id), ingles (en) |
+| Arquitectura | Transformer híbrido Gated DeltaNet + GQA (etiqueta `qwen35`) |
+| Parametros totales | 2B (según nombre y repo; la model card indica 4,2B, no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens en entrenamiento; `num_ctx` 8.192 en Ollama |
+| Tipos de cuantizacion | GGUF Q8_0 (única publicada, 1,87 GiB) |
+| Idiomas soportados | Indonesio (id) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (Q8_0) + Modelfile para Ollama |
+| Formato de pesos | GGUF Q8_0 + `Modelfile` para Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura `qwen35` del Qwen3.5-2B base, descrita en la model card como hibrida Gated DeltaNet + GQA (Grouped Query Attention). El ajuste se realizo con LoRA sobre pesos base cuantizados (Q8_0 packed), con rango r=32, alpha=32, dropout 0, y objetivos de proyeccion `q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj,in_proj_qkv,in_proj_z,out_proj`. Se uso `max_seq_length=2048`, batch 2 con acumulacion de gradiente 4, learning rate 1,5e-4, 3 epocas, warmup 10, optimizador `adamw_8bit` y semilla 3407, en Kaggle con 2x T4 (peak VRAM 9,37 GB, 588 pasos, 40,48 minutos).
+El modelo parte de Qwen/Qwen3.5-2B, una arquitectura híbrida que combina Gated DeltaNet con atención GQA. El fine-tuning se realizó con Unsloth QLoRA sobre GPU Kaggle T4 x2, con rango LoRA r=32, alpha=32, dropout 0, `max_seq_length=2048`, batch 2 con acumulación de gradiente 4, learning rate 1,5e-4, optimizador `adamw_8bit`, 3 épocas y semilla 3407. Los módulos objetivo del adaptador incluyen `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`, `in_proj_qkv`, `in_proj_z` y `out_proj`.
 
-El dataset final (v3) contiene 1.338 ejemplos (1.270 train / 68 validacion) en indonesio, construidos a partir de 6 modulos de practicas de Sistemas Operativos, el libro *Operating System Concepts* de Silberschatz (2018, capitulos 1-21), Q&A generados por subagentes con verificacion en Python/Bash y destilacion a nivel de secuencia desde el modelo maestro `qwen4:35b-a3b` (MoE de 35B totales / 3B activos) ejecutado via Ollama. No se empleo destilacion de logits (logit KD), sino generacion de respuestas del maestro. El autor documento cuatro iteraciones (v1 a v4); la version publicada es la v3, sin sufijo de version en el nombre.
+El dataset final (v3) consta de 1.338 ejemplos (1.270 de entrenamiento y 68 de validación), construidos en tres iteraciones: 708 ejemplos iniciales extraídos de seis módulos de prácticas en PDF y del libro *Operating System Concepts* de Silberschatz (capítulos 1-21), ampliados con 415 Q&A verificados con Python/Bash, y finalmente 100 ejemplos generados por destilación a nivel de secuencia desde `qwen4:35b-a3b` (Qwen4-35B-A3B MoE, 35B totales / 3B activos) más 115 Q&A curados por subagentes. El entrenamiento final duró 40,48 minutos con un pico de VRAM de 9,37 GB en 588 pasos. No se aplicó RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas sobre Sistemas Operativos en indonesio.
-- Razonamiento tecnico sobre procesos, hilos, IPC, sincronizacion, semaforos, interbloqueos y algoritmo del banquero.
-- Planificacion de CPU (SRTF, SJF, etc.) con ejemplos de calculo.
-- Paginacion, memoria virtual, sistemas de ficheros y gestion de disco.
-- Programacion de shell Bash: redirecciones, pipes, subshells, awk, sed, grep, find, xargs y scripting.
-- Identidad propia consistente (asistente de estudio de Sistemas Operativos creado por Prafasta Raditya Mahendra).
-- Soporte conversacional multi-turno con system prompt definido en el `Modelfile`.
-- Capacidad de decir "no lo se" cuando no conoce la respuesta (segun el system prompt).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking funcional. La model card advierte explicitamente de usar `--think=false` porque el modo thinking por defecto de Qwen3.5 no fue entrenado en este ajuste y tiende a ralentizarse o entrar en bucle en CPU.
+- Generación de texto conversacional en indonesio centrada en Sistemas Operativos.
+- Explicación de conceptos: procesos e hilos, sincronización, interbloqueos (incluido el algoritmo del banquero), planificación de CPU, paginación y memoria virtual, sistemas de ficheros y discos.
+- Generación y explicación de comandos y scripts Bash: redirecciones, pipes, subshells, awk, sed, grep, find y xargs.
+- Resolución de ejercicios con pasos intermedios (la destilación incluyó "langkah pengerjaan", pasos de resolución).
+- Identidad propia definida mediante system prompt en el `Modelfile`.
+- Capacidad multilingüe limitada a indonesio e inglés.
+- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso.
+- Modo thinking: la model card advierte explícitamente de usar `--think=false`, ya que el modo thinking no fue entrenado y tiende a bucles lentos en CPU.
 
 ## Casos de uso
 
-- Asistente de estudio de Sistemas Operativos en indonesio: el modelo responde preguntas de alumnos sobre procesos, sincronizacion, interbloqueos o memoria virtual con un system prompt que fomenta respuestas concisas y honestas cuando no sabe.
-- Generacion de ejercicios de planificacion de CPU: el modelo puede resolver y explicar paso a paso problemas de SRTF, SJF y similares, utiles para practicas de asignatura.
-- Ayuda con programacion Bash: explicar redirecciones, pipes, subshells y combinaciones de awk/sed/grep/find/xargs en indonesio, con ejemplos concretos.
-- Simulacion de preguntas de examen: el modelo sirve como companero de repaso para preguntas de teoria de Sistemas Operativos, aprovechando su contexto de 8.192 tokens en Ollama para conversaciones multi-turno.
-- Soporte educativo en entornos con recursos limitados: al ser un GGUF Q8_0 de 1,87 GiB, puede ejecutarse en portatiles o CPUs modestas via Ollama o llama.cpp, lo que lo hace adecuado para aulas o laboratorios sin GPU.
-- Prototipado de asistentes docentes especializados: sirve como plantilla de bajo coste para replicar el flujo de fine-tune (LoRA + destilacion desde un maestro mayor) en otras asignaturas.
-- Documentacion y resumen de conceptos: el modelo puede explicar de forma resumida conceptos de sistemas operativos a partir de los materiales de entrenamiento.
+- Tutor de Sistemas Operativos en indonesio: el modelo responde preguntas conceptuales y ejercicios sobre procesos, sincronización y memoria virtual, adecuado por su especialización temática y su tamaño reducido para despliegue local en aulas o entornos educativos.
+- Asistente de prácticas de laboratorio: genera y explica comandos Bash (redirecciones, pipes, awk/sed/grep/find/xargs) verificados durante la construcción del dataset, útil para estudiantes que practican en terminal.
+- Resolución guiada de problemas de planificación de CPU y algoritmos de sincronización: el entrenamiento incluyó 55 ejemplos de planificación y 50 de semáforos, por lo que puede acompañar ejercicios paso a paso.
+- Ejercicios de interbloqueos y algoritmo del banquero: el dataset incluye 50 ejemplos específicos, lo que lo hace adecuado para practicar detección y prevención de deadlocks.
+- Despliegue offline en equipos modestos: al ser un GGUF Q8_0 de 1,87 GiB, puede ejecutarse en portátiles sin GPU mediante Ollama o llama.cpp, útil en entornos educativos con conectividad limitada.
+- Chatbot de apoyo en una plataforma LMS: integrable vía API compatible con Ollama (`endpoints_compatible`) para responder dudas frecuentes de un curso de Sistemas Operativos con `temperature 0.2` para respuestas deterministas.
+- Generación de material de estudio en indonesio: puede producir resúmenes y Q&A adicionales sobre los temas del dataset, aunque con riesgo de alucinación en temas fuera de su especialización.
 
 ## Benchmarks y rendimiento
 
-La model card reporta un benchmark propio de 10 preguntas en indonesio ("benchmark3"): la ejecucion v3 original obtuvo 5/10 en letra (8/20 puntos) y el reentrenamiento de reproduccion obtuvo 4/10 en letra (5/20 puntos). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La model card reporta un benchmark interno propio (denominado "benchmark3") con resultados variables entre ejecuciones:
 
-| Benchmark | Resultado | Notas |
+| Ejecución | Aciertos (letras) | Puntuación |
 |---|---|---|
-| Benchmark propio (10 preguntas, indonesio) | 5/10 (8/20 puntos) en v3; 4/10 (5/20) en reentrenamiento | Variacion de +-1 pregunta por muestreo de entrenamiento, segun el autor |
+| Run v3 inicial (36,5 min) | 5/10 | 8/20 puntos |
+| Retrain v3 final (40,5 min) | 4/10 | 5/20 puntos |
+
+El autor señala que la variación de ±1 pregunta se debe al muestreo del entrenamiento. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF Q8_0 ocupa 1,87 GiB; con overhead de contexto (8.192 tokens) se puede ejecutar en torno a 2,5-4 GB de VRAM/RAM, aunque el autor no publica una cifra exacta.
-- GPU recomendadas: el autor entreno en Kaggle con 2x T4 (peak VRAM 9,37 GB durante el entrenamiento, no inferencia). Para inferencia, cualquier GPU consumer con 4-6 GB es suficiente.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060 6 GB, RTX 4060 8 GB o superiores; tambien en CPU via llama.cpp u Ollama.
-- Opciones de despliegue: Ollama (formato principal, con `Modelfile` incluido), llama.cpp (tags `gguf` y `llama.cpp`). No se documenta soporte para vLLM ni TGI.
-- Latencia y throughput: no disponibles. La model card advierte que con `--think=true` el modelo puede ser lento o entrar en bucle en CPU; recomienda `--think=false`.
+- VRAM estimada para inferencia: aproximadamente 2,1-2,5 GB con Q8_0 (1,87 GiB de pesos más overhead de contexto). Con cuantizaciones menores no publicadas (Q4_K_M) bajaría a ~1,2-1,5 GB.
+- GPU recomendadas: cualquier GPU con ≥3 GB de VRAM; el entrenamiento se realizó en T4 x2 con pico de 9,37 GB (incluyendo optimizador y activaciones).
+- Cabe en GPU de consumo: sí, en GTX 1650 4 GB, RTX 3050 4 GB, RTX 3060 6 GB o superiores; también en CPU con llama.cpp.
+- Opciones de despliegue: Ollama (formato nativo con `Modelfile` incluido), llama.cpp (GGUF Q8_0), y cualquier runtime compatible con GGUF. No se distribuyen pesos safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada. La model card advierte que el modo thinking en CPU es lento y propenso a bucles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Especialización |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-Sisop-Rafa | 4,2B (base) | 2.048 entreno / 8.192 Ollama | Apache-2.0 | GGUF Q8_0 | Fine-tune educativo en indonesio |
-| Qwen3.5-2B (base) | 4,2B | no disponible | Apache-2.0 | safetensors, GGUF | Modelo base; sin especializacion en Sistemas Operativos |
-| Qwen4-35B-A3B (maestro) | 35B total / 3B activos | no disponible | no disponible | no disponible | Modelo maestro usado para destilacion; mucho mayor |
+| Qwen3.5-2B-Sisop-Rafa | 2B | 2.048 (entrenamiento) / 8.192 (Ollama) | Apache-2.0 | GGUF Q8_0 | Sistemas Operativos en indonesio |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | Apache-2.0 | Safetensors/GGUF | Propósito general |
+| Qwen4-35B-A3B (profesor) | 35B total / 3B activos | No disponible | No disponible | No disponible | Propósito general (MoE) |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
+El modelo se diferencia del base por su especialización temática y su identidad propia, a costa de un contexto de entrenamiento reducido y capacidades generales potencialmente degradadas fuera del dominio. No se dispone de datos comparativos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; el dataset se basa en un libro de texto (Silberschatz) y modulos de practicas, por lo que puede reflejar el enfoque de esos materiales.
-- Riesgo de alucinacion: presente, como en cualquier modelo de 2B; el system prompt pide honestidad cuando no se sabe, pero no hay garantia.
-- Limitaciones de contexto: contexto de entrenamiento de solo 2.048 tokens; aunque Ollama configure `num_ctx` 8.192, el modelo puede degradarse en contextos largos.
-- Limitaciones de idioma: entrenado principalmente en indonesio; el soporte de ingles es limitado y no hay soporte documentado de castellano.
-- Restricciones de licencia: Apache-2.0, permite uso comercial, pero la identidad del modelo es de Prafasta Raditya Mahendra y no de Qwen Team; la model card lo aclara explicitamente.
-- Caveat de produccion: usar `--think=false`; el modo thinking por defecto no fue entrenado y puede causar lentitud o bucles en CPU.
-- Variabilidad de rendimiento: el autor documenta variacion de +-1 pregunta en su benchmark propio entre ejecuciones de entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; el modelo es muy reciente (creado el 17 de diciembre de 2026) y no ha sido validado por la comunidad.
-- El recuento de parametros en Hugging Face esta sin verificar; el dato de 4,2B proviene de la model card del modelo base.
+- Sesgos conocidos: no documentados, pero el dataset se limita a un libro de texto (Silberschatz) y módulos de prácticas, lo que puede sesgar las respuestas hacia esa terminología y enfoque.
+- Riesgo de alucinación: alto fuera del dominio de Sistemas Operativos; el system prompt pide responder "tidak tahu" cuando no sabe, pero no hay garantía.
+- Limitaciones de contexto: 2.048 tokens en entrenamiento; usar contextos mucho mayores puede degradar la calidad aunque `num_ctx` esté a 8.192.
+- Limitaciones de idioma: solo indonesio e inglés; no se garantiza calidad en castellano u otros idiomas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-2B también debe cumplir su licencia.
+- Modo thinking: no entrenado; la model card recomienda `--think=false` para evitar bucles y lentitud.
+- Identidad: el modelo no es de Qwen Team; fue fine-tuneado por Prafasta Raditya Mahendra, y la model card insiste en no atribuirle autoría a Alibaba.
+- Variabilidad de rendimiento: el benchmark interno varía ±1 pregunta entre ejecuciones de entrenamiento.
+- Tamaño del repo: 2,0 GB, con un único GGUF Q8_0; no hay versiones cuantizadas adicionales publicadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mreuwn/qwen3.5-2b-sisop-rafa
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Repositorio GitHub del autor (logo y assets): https://github.com/MrEuwn/qwen3.5-2b-sisop-rafa

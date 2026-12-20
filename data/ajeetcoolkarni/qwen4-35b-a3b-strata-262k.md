@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Strata-262K es una release de inferencia derivada del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario ajeetcoolkarni. No se trata de un checkpoint entrenado desde cero ni de un conjunto GGUF estandar: es un empaquetado GGUF personalizado con bancos de expertos residuales y dos motores de inferencia binarios (strata-lo14 y strata-hi20b) compilados especificamente para esta release. El modelo emplea una arquitectura de mezcla de expertos (MoE) con 32.212.254.720 parametros totales en pesos y una ventana de contexto de 262.144 tokens.
+Qwen4-35B-A3B-Strata-262K es un empaquetado de inferencia publicado por el usuario ajeetcoolkarni sobre el modelo base Qwen/Qwen4-35B-A3B, una arquitectura Mixture-of-Experts con 32.212.254.720 parámetros totales. No se trata de un checkpoint reentrenado, sino de una distribución derivada que incluye motores de inferencia propios (strata-lo14 y strata-hi20b), pesos GGUF con empaquetado personalizado y bancos de expertos residuales, todo orientado a ejecutar el modelo con 262.144 tokens de contexto.
 
-La relevancia de esta ficha radica en que ilustra un patron creciente de releases comunitarias que no son modelos nuevos sino recetas de cuantizacion y despliegue optimizadas para hardware concreto. La release ofrece dos perfiles (LOW y HIGH) con distintos niveles de cuantizacion del trunk y del banco residual, pensados para ejecutarse en GPUs NVIDIA de compute capability 8.0 o superior (Ampere, RTX 30/40/50) con CUDA 13 y Linux x86_64. El repositorio ocupa 53,3 GB y requiere entre 36 y 38 GiB libres en disco segun el perfil.
+La relevancia del paquete radica en su enfoque de despliegue: ofrece dos perfiles (LOW y HIGH) con presupuestos de memoria simulados de 15 GiB y 18 GiB de banda de memoria del sistema, y binarios multi-arquitectura que cubren Ampere/A100 (sm_80), RTX 30 (sm_86), RTX 40 (sm_89) y RTX 50 (sm_120). El repositorio ocupa 53,3 GB e incluye un instalador `ep03.py` que descarga y verifica todos los artefactos.
 
-Es importante senalar que la model card describe un runtime propietario con un endpoint de chat loopback autenticado por bearer token, no un despliegue estandar via llama.cpp, vLLM u Ollama. La licencia es "other" y no se detallan los idiomas soportados en los metadatos del Hub.
+La licencia es "other", sin idiomas declarados en los metadatos del Hub, y el pipeline no está disponible. El modelo está pensado para razonamiento con una reserva de 92.000 posiciones de finalización dentro de la ventana de contexto (80.000 para razonamiento y 12.000 para respuesta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), derivada de Qwen/Qwen4-35B-A3B |
+| Arquitectura | Mixture-of-Experts (MoE) derivada de Qwen4-35B-A3B; empaquetado GGUF personalizado con bancos de expertos residuales |
 | Parametros totales | 32.212.254.720 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (con 92.000 posiciones reservadas para finalizacion: 80.000 de razonamiento y 12.000 de respuesta) |
-| Tipos de cuantizacion | Perfil LOW: trunk contiguo V3 + banco residual IQ2_XXS, KV q4_0. Perfil HIGH: expertos GSQ, trunk Q8_0 + banco residual Q2_K, KV q8_0 |
+| Longitud de contexto | 262.144 tokens (con reserva de 92.000 posiciones de finalizacion: 80.000 de razonamiento + 12.000 de respuesta) |
+| Tipos de cuantizacion | IQ2_XXS (banco residual LOW), Q2_K (banco residual HIGH), Q8_0 (tronco HIGH), q4_0 (KV LOW), q8_0 (KV HIGH) |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | GGUF (empaquetado personalizado con banco residual y shard PLE alojado externamente) |
+| Formato de pesos | GGUF (con empaquetado Strata/Polystrata propio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos con 32.212.254.720 parametros totales en pesos. Esta release no entrena pesos nuevos: redistribuye el checkpoint base en un formato GGUF propio denominado Strata, con un trunk contiguo y un banco de expertos residual separado que debe cargarse junto al motor correspondiente. El perfil LOW usa cuantizacion IQ2_XXS para el banco residual y KV cache q4_0; el perfil HIGH usa expertos GSQ con trunk Q8_0, banco residual Q2_K y KV cache q8_0.
+El modelo base es Qwen4-35B-A3B, una arquitectura Mixture-of-Experts de Qwen con algo más de 32.000 millones de parámetros totales. Este repositorio no entrena un checkpoint nuevo: redistribuye los pesos del modelo base en un formato GGUF propietario denominado Strata/Polystrata, acompañado de bancos de expertos residuales y de dos motores de inferencia compilados específicamente para esta release.
 
-La innovacion tecnica destacable es el empaquetado multi-arch fatbin de los dos motores binarios (strata-lo14 y strata-hi20b), que embebe 97 cubins y 24 modulos PTX por binario para cubrir sm_80 (Ampere/A100), sm_86 (RTX 30), sm_89 (RTX 40) y sm_120 (RTX 50, mas PTX compute_120 forward-compatible). El runtime EP03 sirve una sola peticion a la vez (n=1) con razonamiento retenido de alto esfuerzo, como endpoint de chat completion no streaming, solo en loopback y autenticado por bearer token. No se proporcionan datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+Cada perfil combina un tronco y un banco residual en cuantizaciones distintas. El perfil LOW usa un tronco contiguo V3 con banco residual IQ2_XXS y KV en q4_0, con una banda de memoria simulada de 15 GiB. El perfil HIGH usa expertos GSQ, tronco Q8_0, banco residual Q2_K y KV en q8_0, con 18 GiB de banda simulada. Los binarios `strata-lo14` y `strata-hi20b` se recompilaron como fatbins multi-arquitectura (97 cubins y 24 módulos PTX embebidos cada uno) para cubrir sm_80, sm_86, sm_89 y sm_120. El runtime EP03 sirve una única petición a la vez (n=1) como endpoint de chat completion no streaming, autenticado con bearer y ligado a loopback. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de alto esfuerzo, con hasta 80.000 posiciones reservadas para razonamiento dentro de la ventana de 262.144 tokens.
-- Modo de razonamiento retenido con etiquetas think, segun la descripcion del runtime EP03.
-- Razonamiento multi-paso y cadenas de pensamiento largas, favorecidas por la reserva de 80.000 posiciones de razonamiento.
-- Capacidades multilingues: no disponibles en los metadatos del Hub.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
-- Endpoint de chat completion local, no streaming, con autenticacion bearer y restriccion a loopback.
+- Generación de texto con modo de razonamiento de alto esfuerzo, con reserva explícita de 80.000 posiciones para razonamiento y 12.000 para la respuesta final.
+- Ventana de contexto de 262.144 tokens, adecuada para documentos extensos y conversaciones de muchos turnos.
+- Empaquetado GGUF con cuantizaciones agresivas (IQ2_XXS, Q2_K) para reducir el consumo de memoria.
+- Ejecución en GPU NVIDIA de compute capability 8.0 o superior mediante motores propios multi-arquitectura.
+- Endpoint local de chat completion con autenticación bearer, pensado para uso en loopback.
+- Soporte de tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Razonamiento de contexto largo en local: la ventana de 262.144 tokens permite procesar documentos extensos, bases de codigo completas o transcripciones largas en una sola pasada, con la reserva de 92.000 posiciones de finalizacion garantizando espacio para cadenas de razonamiento extensas.
-- Analisis de codigo en repositorios grandes: con 262.144 tokens de contexto se pueden cargar varios modulos o un monorepo pequeno y pedir refactorizaciones o auditorias de seguridad sin trocear el contexto.
-- Asistente de investigacion con razonamiento profundo: el perfil HIGH con trunk Q8_0 y KV q8_0 prioriza fidelidad numerica para tareas de matematicas o analisis tecnico donde la cuantizacion agresiva degrada resultados.
-- Despliegue en estacion de trabajo con RTX 40/50: los motores fatbin cubren sm_89 y sm_120, permitiendo ejecutar el modelo en una GPU consumer de gama alta con 36-38 GiB de disco y memoria del sistema en la banda simulada de 15-18 GiB Z2.
-- Prototipado de agentes con razonamiento multi-paso: el runtime EP03 con razonamiento retenido de alto esfuerzo y n=1 es adecuado para entornos de un solo usuario donde la latencia no es critica y se prioriza la profundidad de razonamiento.
-- Evaluacion comparativa de cuantizaciones: los perfiles LOW y HIGH sobre el mismo modelo base permiten medir el impacto de IQ2_XXS frente a Q8_0/Q2_K en tareas de razonamiento, util para decidir el compromiso calidad-memoria en produccion.
-- Inferencia aislada en red local: el endpoint loopback con bearer token y sin streaming encaja en entornos de confidencialidad donde no se permite salida a Internet.
+- Razonamiento sobre documentos largos: con 262.144 tokens de contexto, el modelo puede ingerir informes técnicos, contratos o bases de código completas y razonar sobre ellas en una sola pasada, reservando hasta 80.000 posiciones para la cadena de razonamiento.
+- Asistente local de desarrollo en estación de trabajo: el perfil LOW (15 GiB de banda simulada) permite ejecutar el modelo en una GPU de 16 GiB como la RTX 5070 Ti, sirviendo un endpoint de chat en loopback para consultas de código y explicaciones técnicas sin salida a la nube.
+- Análisis de registros y trazas extensas: la ventana de 262K tokens permite cargar ficheros de log o trazas de sistema completos y pedir resúmenes o detección de anomalías con contexto íntegro.
+- Evaluación de razonamiento en entornos aislados: el instalador `ep03.py` verifica hashes SHA-256 y descarga artefactos desde una revisión inmutable, lo que facilita reproducir experimentos de razonamiento en máquinas sin acceso a Hugging Face tras la descarga inicial.
+- Prototipado de agentes de un solo hilo: el runtime EP03 sirve una petición cada vez (n=1) con razonamiento retenido de alto esfuerzo, adecuado para pipelines secuenciales donde la latencia importa menos que la profundidad del razonamiento.
+- Despliegue en clústeres con A100 o RTX 30/40/50: los fatbins multi-arquitectura permiten usar el mismo binario en sm_80, sm_86, sm_89 y sm_120, simplificando la gestión de imágenes en flotas heterogéneas.
+- Investigación sobre cuantización extrema: los perfiles LOW y HIGH con bancos residuales IQ2_XXS y Q2_K sirven para estudiar el impacto de cuantizaciones de 2 bits en modelos MoE de 32B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; la model card indica bandas de memoria del sistema simuladas de 15 GiB Z2 (perfil LOW) y 18 GiB Z2 (perfil HIGH), lo que sugiere que parte de los expertos residuales se descargan a memoria del host.
-- GPU recomendadas: NVIDIA con compute capability 8.0 o superior. Los binarios fatbin incluyen imagenes para Ampere/A100 (sm_80), RTX 30 (sm_86), RTX 40 (sm_89) y RTX 50 (sm_120, mas PTX compute_120).
-- Cabe en GPU consumer: si, en RTX 30/40/50 de gama alta; la model card cita pruebas en una RTX 5070 Ti.
-- Opciones de despliegue: runtime propietario EP03 con motores strata-lo14 y strata-hi20b, lanzador ep03.py que descarga binarios precompilados, crea un venv privado e instala tres wheels con hash bloqueado. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Requisitos de sistema: Linux x86_64 con glibc >= 2.38 y GLIBCXX_3.4.32 (probado en Ubuntu 24.04), CPython 3.10-3.13 con venv, driver NVIDIA compatible (probado en 595.112.07) y librerias CUDA 13 (libcudart.so.13, libcublas.so.13).
-- Disco: al menos 36 GiB libres para LOW y 38 GiB para HIGH en el sistema de ficheros del directorio home.
-- Latencia y throughput: no disponibles; el runtime sirve n=1 sin streaming, por lo que no esta optimizado para throughput concurrente.
+- VRAM estimada: el perfil LOW declara una banda de memoria simulada de 15 GiB y el HIGH de 18 GiB; el autor reporta pruebas en una GPU de 16 GiB (RTX 5070 Ti) para ambos perfiles.
+- GPU recomendadas: NVIDIA con compute capability 8.0 o superior. Los binarios incluyen imágenes para Ampere/A100 (sm_80), RTX 30 (sm_86), RTX 40 (sm_89) y RTX 50 (sm_120, más PTX compute_120).
+- Cabe en GPU de consumo: sí, en RTX 5070 Ti de 16 GiB según las pruebas del autor; el perfil HIGH con 18 GiB de banda simulada requiere gestión de memoria del sistema.
+- Espacio en disco: al menos 36 GiB libres para LOW y 38 GiB para HIGH en el sistema de ficheros del directorio home; el repositorio completo ocupa 53,3 GB.
+- Requisitos de software: Linux x86_64 con glibc >= 2.38 y GLIBCXX_3.4.32 (probado en Ubuntu 24.04), CPython 3.10–3.13 con venv, driver NVIDIA con libcuda.so.1 (probado en 595.112.07) y CUDA 13 runtime (libcudart.so.13, libcublas.so.13).
+- Opciones de despliegue: motores propios `strata-lo14` y `strata-hi20b` distribuidos en el repositorio, lanzados mediante `ep03.py`; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; el runtime sirve una petición a la vez (n=1) y no es streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Strata-262K | 32.212.254.720 | 262.144 | other | GGUF personalizado + runtime propietario | Hub de Hugging Face, 114 descargas |
-| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible | no disponible | Hub de Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Strata-262K | 32.212.254.720 | 262.144 | other | GGUF con motores propios |
+| Qwen/Qwen4-35B-A3B (base) | no disponible en la ficha | no disponible en la ficha | no disponible en la ficha | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de terceros de forma cuantitativa.
+La única comparación directa disponible es con el modelo base Qwen/Qwen4-35B-A3B, del que este repositorio deriva. No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y no se detallan los terminos; es imprescindible revisar el texto completo antes de cualquier uso comercial.
-- No es un GGUF estandar ni un drop-in: requiere el motor Strata correspondiente, el banco residual y el shard PLE alojado externamente, y debe usarse todo junto.
-- El runtime EP03 sirve una sola peticion a la vez (n=1), sin streaming y solo en loopback; no es apto para produccion con concurrencia.
-- La model card advierte explicitamente que la validacion realizada no cubre una ejecucion completa de descarga en frio de los GGUF hasta inferencia, ni una prueba de generacion a ventana completa, ni constituye una afirmacion general de compatibilidad Linux/NVIDIA.
-- La reserva de 92.000 posiciones de finalizacion forma parte del contexto, no se suma a el; con razonamiento de alto esfuerzo, el espacio efectivo para la respuesta puede reducirse.
-- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingue.
-- El repositorio ocupa 53,3 GB y requiere 36-38 GiB libres adicionales; el pre-flight de hardware falla con codigo 4 en hosts sin GPU compatible antes de descargar nada.
-- Dependencia fuerte de versiones: glibc >= 2.38, CUDA 13 y driver NVIDIA concreto (probado en 595.112.07); versiones distintas pueden no funcionar.
-- La release tiene 114 descargas y 0 likes, lo que indica una validacion comunitaria muy limitada.
+- Licencia "other": las condiciones exactas de uso comercial no están detalladas en la información disponible; es necesario consultar el fichero de licencia del repositorio antes de un despliegue en producción.
+- No es un GGUF estándar: el autor advierte explícitamente de que no es un "stock drop-in GGUF set" y de que deben usarse conjuntamente el motor, el modelo y el banco residual correspondientes.
+- Runtime limitado: sirve una sola petición a la vez (n=1), sin streaming, lo que restringe su uso a cargas secuenciales.
+- Compatibilidad restringida: solo Linux x86_64 con glibc >= 2.38, CUDA 13 y GPU NVIDIA sm_80 o superior; no hay soporte para macOS, Windows ni GPU AMD.
+- Alcance de la validación: el autor indica que la cualificación se limitó a un contenedor Ubuntu 24.04 limpio y a sesiones interactivas en una RTX 5070 Ti; no es una prueba completa de descarga en frío de todos los GGUF ni de generación a ventana completa.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Idiomas soportados: no declarados en los metadatos del Hub.
+- El instalador `ep03.py` descarga y ejecuta binarios y wheels desde terceros; conviene verificar el SHA-256 publicado antes de ejecutarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ajeetcoolkarni/Qwen4-35B-A3B-Strata-262K
+- Repositorio en Hugging Face: https://huggingface.co/ajeetcoolkarni/Qwen4-35B-A3B-Strata-262K
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision inmutable de la release: https://huggingface.co/ajeetcoolkarni/Qwen4-35B-A3B-Strata-262K/tree/3fa9737352522f3268ef4ecf3c17e90b7ce1f2a6
-- Lanzador ep03.py: https://huggingface.co/ajeetcoolkarni/Qwen4-35B-A3B-Strata-262K/resolve/main/ep03.py
-- Instrucciones del runtime: runtime/README.md dentro del repositorio del modelo
+- Revisión inmutable de la release: https://huggingface.co/ajeetcoolkarni/Qwen4-35B-A3B-Strata-262K/tree/3fa9737352522f3268ef4ecf3c17e90b7ce1f2a6
+- Instalador: https://huggingface.co/ajeetcoolkarni/Qwen4-35B-A3B-Strata-262K/resolve/main/ep03.py
+- Instrucciones del runtime: runtime/README.md (dentro del repositorio)
+- Vídeo explicativo (YouTube, 10 min): https://youtu.be/1cXJxAHDPFc
+- Vista previa corta: https://youtube.com/shorts/8eUleY2D5Kw

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Incandescent-Sunlight-26B-A4B-i1-GGUF es la version cuantizada en formato GGUF del modelo Incandescent-Sunlight-26B-A4B, un modelo de lenguaje de tipo Mixture of Experts (MoE) con 26.000 millones de parametros totales y aproximadamente 4.000 millones de parametros activos por token (de ahi la nomenclatura A4B). La cuantizacion ha sido realizada por mradermacher, un autor conocido en el ecosistema de Hugging Face por publicar versiones GGUF optimizadas de modelos populares, en este caso utilizando cuantizacion con imatrix (importance matrix) para preservar la calidad del modelo original.
+Incandescent-Sunlight-26B-A4B-i1-GGUF es la version cuantizada en formato GGUF del modelo Incandescent-Sunlight-26B-A4B, publicada por el usuario mradermacher. El modelo original es un merge de tipo MoE (Mezcla de Expertos) con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones de parametros activos, segun se deduce de la nomenclatura "26B-A4B". El autor original del modelo base es Sorihon.
 
-El modelo original fue publicado por Sorihon, y esta version GGUF esta pensada para su despliegue en entornos de inferencia local y servidores compatibles con llama.cpp y derivados. La disponibilidad de multiples niveles de cuantizacion (desde Q2_K hasta Q6_K, pasando por IQ variantes) permite ajustar el modelo a diferentes presupuestos de memoria y capacidad de computo, desde GPUs de consumo hasta hardware mas limitado.
+Se trata de una cuantizacion con imatrix (importance matrix) que genera archivos GGUF en una amplia variedad de niveles de compresion, desde IQ1_S (8,6 GB) hasta Q6_K (23,3 GB), lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta servidores. La model card indica que el modelo base es un modelo de vision, por lo que los archivos mmproj necesarios para el procesamiento multimodal se encuentran en el repositorio de cuantizaciones estaticas del mismo autor.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente un modelo MoE de tamano medio con cuantizaciones GGUF listas para produccion, aunque la informacion publicada sobre el modelo original y sobre esta cuantizacion es muy limitada, lo que se refleja en los campos marcados como no disponibles.
+La relevancia de esta ficha radica en que permite evaluar rapidamente un modelo MoE de ~26B con solo ~4B de parametros activos, lo que ofrece un equilibrio interesante entre calidad y eficiencia computacional para despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer (no confirmado explicitamente en la model card) |
-| Parametros totales | 25.971.339.550 (aproximadamente 26B) |
-| Parametros activos | Aproximadamente 4B (segun nomenclatura A4B) |
+| Arquitectura | MoE (Mezcla de Expertos), segun nomenclatura 26B-A4B; detalles especificos no disponibles |
+| Parametros totales | 25.971.339.550 (~26B) |
+| Parametros activos | ~4B (deducido de la nomenclatura A4B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | Ingles (segun la model card: "en") |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix) |
+| Formato de pesos | GGUF (imatrix cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de tipo Mixture of Experts (MoE), segun indica la nomenclatura "26B-A4B": 26.000 millones de parametros totales con aproximadamente 4.000 millones activos por token. Esta configuracion permite un rendimiento computacional cercano al de un modelo denso de 4B mientras se dispone de la capacidad representacional de un modelo de 26B, lo que reduce el coste de inferencia frente a un modelo denso equivalente.
+La informacion disponible no detalla la arquitectura interna del modelo base. La nomenclatura "26B-A4B" indica un modelo de tipo Mezcla de Expertos (MoE) con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones de parametros activos por token, lo que reduce el coste computacional durante la inferencia. El modelo base fue creado mediante mergekit, una herramienta de fusion de modelos, y el resultado es un modelo de tipo conversacional orientado a vision (la model card indica explicitamente "This is a vision model").
 
-La model card de esta cuantizacion no proporciona detalles sobre la arquitectura exacta (numero de capas, dimensiones, numero de expertos, mecanismo de routing), ni sobre el dataset de entrenamiento, el numero de tokens procesados, ni si se aplicaron tecnicas de RLHF, DPO u otros metodos de alineacion. Tampoco se especifica si el modelo original emplea innovaciones tecnicas como atencion lineal, decodificacion especulativa o tecnicas de thinking mode. La cuantizacion GGUF ha sido generada con imatrix (importance matrix), una tecnica que pondera los tensores segun su importancia para reducir la perdida de calidad en cuantizaciones agresivas (especialmente en IQ2 e IQ3).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion utiliza una importance matrix (imatrix) generada especificamente para este modelo, lo que mejora la calidad de las cuantizaciones de baja precision respecto a las cuantizaciones estaticas. El autor proporciona ademas cuantizaciones estaticas en un repositorio separado.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun indica el tag "conversational" del repositorio.
+- Generacion de texto conversacional (el tag "conversational" esta presente en los metadatos).
+- Procesamiento de vision: la model card indica que es un modelo de vision; los archivos mmproj necesarios estan en el repositorio de cuantizaciones estaticas.
 - Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que el modelo puede desplegarse en infraestructuras compatibles con la API de endpoints de Hugging Face.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en entornos de soporte, aprovechando su naturaleza conversacional y su arquitectura MoE para mantener costes de inferencia reducidos frente a modelos densos de tamano similar.
-- Despliegue local en estaciones de trabajo: gracias a las multiples cuantizaciones GGUF (desde Q2_K hasta Q6_K), el modelo puede ejecutarse en GPUs de consumo con llama.cpp u Ollama, lo que permite prototipar aplicaciones conversacionales sin depender de la nube.
-- Generacion de texto en pipelines de bajo presupuesto: la combinacion de 4B parametros activos y cuantizaciones agresivas (IQ2, Q3) permite ejecutar el modelo en hardware con VRAM limitada, adecuado para entornos de desarrollo o pruebas.
-- Prototipado de agentes conversacionales: el tag "endpoints_compatible" facilita integrar el modelo en infraestructuras de inferencia gestionada, util para validar flujos de agentes antes de escalar a modelos mayores.
-- Investigacion sobre cuantizacion: la disponibilidad de 24 variantes de cuantizacion con imatrix permite estudiar el impacto de la precision en la calidad de salida de un modelo MoE, comparando Q2_K frente a Q6_K en tareas conversacionales.
-- Evaluacion comparativa de MoE frente a densos: al ser un modelo de 26B con 4B activos, sirve para medir en la practica la relacion calidad-coste de esta arquitectura frente a modelos densos de 4B o 7B en tareas de generacion de texto.
+- **Asistente conversacional local en ingles**: el modelo puede gestionar conversaciones multi-turno en ingles gracias a su naturaleza conversacional y su arquitectura MoE, que reduce el coste computacional al activar solo ~4B de parametros por token, permitiendo su ejecucion en GPUs de consumo con cuantizaciones Q4_K_M (17,3 GB).
+- **Procesamiento de imagenes con descripcion textual**: al ser un modelo de vision, puede utilizarse para tareas de image captioning o analisis visual combinado con texto, siempre que se descarguen los archivos mmproj del repositorio de cuantizaciones estaticas.
+- **Prototipado rapido de aplicaciones de IA generativa**: la disponibilidad de cuantizaciones desde IQ1_S (8,6 GB) hasta Q6_K (23,3 GB) permite adaptar el modelo a distintos presupuestos de memoria y calidad, facilitando experimentacion en entornos de desarrollo con recursos limitados.
+- **Despliegue en entornos con GPU de gama media**: la cuantizacion Q4_K_S (16,0 GB) o Q4_K_M (17,3 GB) cabe en GPUs con 24 GB de VRAM (como la RTX 4090) y ofrece un equilibrio razonable entre calidad y velocidad, adecuado para aplicaciones de inferencia local.
+- **Evaluacion de modelos MoE fusionados**: investigadores interesados en estudiar el comportamiento de modelos creados mediante mergekit pueden utilizar estas cuantizaciones para comparar el rendimiento del modelo fusionado frente a sus componentes originales.
+- **Integracion en pipelines con llama.cpp u Ollama**: el formato GGUF es compatible con las principales herramientas de inferencia local, lo que permite integrar el modelo en aplicaciones existentes que ya utilizan estos runtimes sin necesidad de infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Para Q4_K_M, aproximadamente 15-17 GB; para Q2_K, aproximadamente 9-10 GB; para Q6_K, aproximadamente 21-22 GB. Estas cifras son estimaciones basadas en el tamano de 26B parametros y no estan confirmadas en la informacion proporcionada.
-- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, se recomienda una GPU con al menos 16-24 GB de VRAM (RTX 4090, RTX 3090, A10G). Para cuantizaciones Q2/Q3, podria ejecutarse en GPUs de 12 GB (RTX 3060 12GB, RTX 4070).
-- Cabe en consumer GPU: si, en funcion de la cuantizacion elegida; las variantes Q2 y Q3 son las mas adecuadas para GPUs de consumo con 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). El tag "endpoints_compatible" sugiere compatibilidad con infraestructuras de endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada para inferencia**: depende de la cuantizacion. La cuantizacion Q4_K_M (17,3 GB) requiere aproximadamente 18-20 GB de VRAM incluyendo overhead; la Q6_K (23,3 GB) requiere aproximadamente 24-26 GB; las cuantizaciones IQ2 (9,6-10,8 GB) pueden ejecutarse en GPUs de 12 GB.
+- **GPU recomendadas**: para cuantizaciones Q4_K_M o superiores, se recomienda una RTX 4090 (24 GB) o superior; para cuantizaciones de baja precision (IQ2-IQ3), una RTX 3060 (12 GB) o RTX 4070 (12 GB) puede ser suficiente. En entornos de servidor, A100 (40/80 GB) o H100 permiten ejecutar las cuantizaciones de mayor calidad con margen.
+- **Cabe en GPU de consumo**: si, en cuantizaciones Q4_K_M o inferiores en GPUs de 24 GB (RTX 4090, RTX 3090). Las cuantizaciones IQ2/IQ3 caben en GPUs de 12 GB.
+- **Opciones de despliegue**: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El repositorio incluye el archivo imatrix para generar cuantizaciones personalizadas.
+- **Latencia y throughput estimados**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Incandescent-Sunlight-26B-A4B (esta ficha) | ~26B | ~4B | no disponible | no disponible | GGUF en HF |
-| Mixtral 8x7B | ~46.7B | ~12.9B | 32K | Apache 2.0 | GGUF, safetensors |
-| Qwen2-57B-A14B | ~57B | ~14B | 32K | Apache 2.0 | GGUF, safetensors |
-| DeepSeek-V2-Lite | ~15.7B | ~2.4B | 32K | MIT | GGUF, safetensors |
-
-La comparativa se ofrece como referencia de categoria (modelos MoE de tamano medio), pero no se dispone de datos de rendimiento del modelo de esta ficha para establecer comparaciones cuantitativas. Los datos de los modelos alternativos son de conocimiento general y no provienen de la informacion proporcionada.
+No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables para establecer una comparativa rigurosa. La informacion disponible no incluye datos de rendimiento, contexto ni licencia que permitan una comparacion significativa con otros modelos MoE de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se ha publicado informacion sobre sesgos del modelo original.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como todo modelo de lenguaje, existe riesgo de generar contenido incorrecto.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan especificados, lo que impide garantizar su uso en escenarios multilingues o de contexto largo.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede confirmar si el uso comercial esta permitido; se recomienda contactar con el autor del modelo original (Sorihon) antes de usarlo en produccion.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad. La cuantizacion con imatrix puede degradar la calidad en niveles muy agresivos (IQ1, IQ2). No hay benchmarks publicados que permitan estimar su rendimiento real.
-- La model card no incluye informacion sobre el proceso de entrenamiento, datos utilizados ni metodos de alineacion, lo que limita la evaluacion de su robustez y seguridad.
+- **Licencia no disponible**: la licencia del modelo no esta especificada en la informacion proporcionada, lo que impide confirmar si se permite uso comercial. Es imprescindible consultar la licencia del modelo base (Sorihon/Incandescent-Sunlight-26B-A4B) antes de cualquier uso en produccion.
+- **Idioma**: el modelo esta etiquetado unicamente para ingles ("en"), por lo que su rendimiento en castellano u otros idiomas no esta garantizado.
+- **Modelo de vision**: los archivos mmproj necesarios para el procesamiento multimodal no estan en este repositorio, sino en el repositorio de cuantizaciones estaticas; sin ellos, el modelo no puede procesar imagenes.
+- **Riesgo de alucinacion**: no se dispone de datos especificos sobre el comportamiento del modelo en tareas de generacion, pero al ser un modelo fusionado mediante mergekit, existe riesgo de alucinacion y de comportamientos inconsistentes.
+- **Cuantizaciones de baja precision**: las cuantizaciones IQ1 e IQ2 tienen calidad reducida (la model card las etiqueta como "for the desperate" y "mostly desperate"), por lo que no son recomendables para uso en produccion.
+- **Contexto**: se desconoce la longitud de contexto soportada, lo que limita la planificacion de aplicaciones que requieran ventanas largas.
+- **Fecha de creacion**: el modelo fue creado en diciembre de 2026 segun los metadatos, lo que puede indicar que se trata de un modelo reciente con poca validacion comunitaria (0 likes).
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/Incandescent-Sunlight-26B-A4B-i1-GGUF
-- Modelo original: https://huggingface.co/Sorihon/Incandescent-Sunlight-26B-A4B
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/Incandescent-Sunlight-26B-A4B-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Incandescent-Sunlight-26B-A4B-GGUF
+- Modelo base: https://huggingface.co/Sorihon/Incandescent-Sunlight-26B-A4B
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Incandescent-Sunlight-26B-A4B-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

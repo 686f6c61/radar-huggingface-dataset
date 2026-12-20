@@ -2,86 +2,73 @@
 
 ## Resumen
 
-PicoVLA-D ClawGrab BC es un modelo de política visomotora (VLA, Vision-Language-Action) de la familia PicoVLA-D desarrollado por aegean-ai. Se ha entrenado mediante clonación de comportamiento (*behavioral cloning*) sobre demostraciones del operador ClawGrab, con condicionamiento FiLM activado. El repositorio contiene pesos en formato safetensors bajo licencia Apache 2.0.
+PicoVLA-D (variante clawgrab-bc) es un modelo de vision-lenguaje-accion (VLA) de muy pequeno tamano (aproximadamente 916 parametros segun los metadatos del Hub) desarrollado por aegean-ai. Se ha entrenado mediante clonacion de comportamiento (behavioral cloning) sobre las demostraciones expertas del conjunto de datos ClawGrab, con la tecnica FiLM (Feature-wise Linear Modulation) activada. Su proposito es aprender una politica de control a partir de trayectorias expertas para una tarea de agarre con pinza (claw grab).
 
-El interés del modelo reside en su tamaño extremadamente reducido: los metadatos del Hub indican 915.853 parámetros en los pesos, lo que lo sitúa en la categoría de políticas ligeras para control robótico o agentes de manipulación, aptas para ejecutarse en hardware de bajos recursos o embebido. El autor reporta una pérdida final de entrenamiento de 1,2607 y un tiempo de entrenamiento de aproximadamente 106 segundos.
-
-La información pública disponible es muy limitada: no se documentan la arquitectura interna, el número de tokens de contexto, los idiomas ni los resultados de evaluación, por lo que esta ficha refleja únicamente los datos verificables del repositorio y marca el resto como no disponible.
+El modelo forma parte del material docente del curso de VLA de aegean.ai y esta publicado con licencia Apache 2.0 en formato safetensors. Por su escala minima y su entrenamiento especifico en una unica tarea, debe entenderse como una pieza didactica o un experimento de referencia, no como un modelo de proposito general. Con 251 descargas y 0 likes en el momento de la consulta, su adopcion es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (VLA de la familia PicoVLA-D; condicionamiento FiLM activado) |
-| Parametros totales | 915.853 (según metadatos de pesos del Hub) |
-| Parametros activos | no disponible |
+| Arquitectura | VLA (vision-lenguaje-accion) con modulacion FiLM; backbone concreto no disponible |
+| Parametros totales | 915.853 (segun metadatos del Hub) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponibles |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia PicoVLA-D de aegean-ai, orientada a políticas visomotoras de tipo Vision-Language-Action. La model card indica que el entrenamiento se realizó mediante clonación de comportamiento sobre demostraciones del operador ClawGrab y que el condicionamiento FiLM (Feature-wise Linear Modulation) está activado, lo que sugiere que la política condiciona sus representaciones internas mediante modulación afín de características, probablemente a partir de la observación visual y/o de instrucciones.
+El modelo es un VLA de escala reducida entrenado por clonacion de comportamiento sobre el dataset `aegean-ai/clawgrab-operator-demos@v5`. La configuracion de entrenamiento reportada incluye un batch de 512, 8000 pasos, semilla 0 y FiLM activado (`use_film: True`). FiLM introduce modulaciones afines (escala y desplazamiento) condicionadas por la entrada sobre las activaciones de la red, lo que permite condicionar la politica por observaciones o instrucciones sin aumentar significativamente el numero de parametros.
 
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas concretas más allá del mencionado FiLM. El autor reporta una pérdida de 1,2607122831808117 tras 105,94694018363953 segundos de entrenamiento, sin especificar hardware, número de épocas ni tamaño del conjunto de demostraciones.
+No se dispone de informacion sobre el backbone visual, el codificador de lenguaje, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El entrenamiento completo se ejecuto en 614 segundos, lo que concuerda con un modelo de menos de mil parametros y un dataset de demostraciones acotado.
 
 ## Capacidades
 
-- Generación de acciones de control para tareas de manipulación robótica aprendidas por imitación del operador ClawGrab.
-- Condicionamiento mediante FiLM sobre las representaciones de la política.
-- Ejecución de políticas visomotoras de muy bajo coste computacional (menos de 1 millón de parámetros).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo de razonamiento, visión, audio): no documentadas; la naturaleza VLA implica entrada visual, pero no se detalla en la model card.
+- Generacion de acciones de control para una tarea de agarre con pinza (claw grab) a partir de observaciones, segun el dataset de demostraciones.
+- Condicionamiento mediante FiLM sobre las activaciones de la red.
+- No se ha documentado soporte de tool calling ni de function calling.
+- No se ha documentado soporte de agentes ni de razonamiento multi-paso.
+- Capacidades multilingues: no disponibles.
+- No se ha documentado modo de razonamiento (thinking), vision general ni audio.
 
 ## Casos de uso
 
-- Control de pinza robótica en tareas de agarre: el modelo se entrenó específicamente sobre demostraciones del operador ClawGrab, por lo que su uso más directo es replicar la política de agarre en un brazo robótico equipado con pinza, ejecutando la política en un microcontrolador o SBC por su reducido tamaño.
-- Prototipado rápido de políticas de imitación: con 915.853 parámetros y un entrenamiento de ~106 segundos, sirve como base para experimentar con clonación de comportamiento y condicionamiento FiLM antes de escalar a modelos mayores.
-- Investigación en VLA de bajo coste: útil en laboratorios con presupuesto reducido de GPU para estudiar el efecto de FiLM en políticas visomotoras pequeñas.
-- Evaluación comparativa de políticas ligeras: puede emplearse como línea base (*baseline*) en estudios de políticas VLA compactas frente a modelos de mayor tamaño.
-- Despliegue en robótica educativa: su tamaño permite integrarlo en plataformas de aprendizaje con hardware embebido (Jetson Nano, Raspberry Pi con acelerador) para demostraciones de imitación.
-- Integración en pipelines de simulación: al ser safetensors y Apache 2.0, puede cargarse en entornos de simulación robótica (por ejemplo, MuJoCo o Isaac Sim) para validar la política antes de transferirla a hardware real.
+- Docencia y formacion en VLA: el modelo sirve como ejemplo minimo y reproducible de un pipeline de clonacion de comportamiento con FiLM, util en cursos y talleres.
+- Reproduccion de experimentos: con 8000 pasos, batch 512 y semilla 0 documentados, permite replicar el entrenamiento y comparar variantes (por ejemplo, con y sin FiLM).
+- Prototipado de politicas de agarre: puede emplearse como linea base para tareas de manipulacion con pinza en entornos simulados antes de escalar a modelos mayores.
+- Evaluacion de tecnicas de condicionamiento: al ser un modelo de menos de mil parametros, es adecuado para estudiar el efecto de FiLM sobre el rendimiento en tareas concretas.
+- Integracion en pipelines de investigacion: su formato safetensors y su licencia permisiva facilitan cargarlo en scripts de evaluacion propios.
+- Referencia de comparacion: sirve como punto de partida de bajo coste computacional para medir mejoras al introducir backbones mas grandes o datasets mas amplios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de entrenamiento:
-
-| Metrica | Valor |
-|---|---|
-| Loss (entrenamiento) | 1,2607122831808117 |
-| Tiempo de entrenamiento (s) | 105,94694018363953 |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la perdida de entrenamiento (`loss: 1.22`) y el tiempo de entrenamiento (614 segundos).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 10 MB en precisión completa (915.853 parámetros × 4 bytes ≈ 3,7 MB), más el coste del codificador visual si forma parte del pipeline, que no se documenta.
-- GPU recomendadas: cualquier GPU consumer moderna es sobrada; el modelo cabe en CPU y en aceleradores embebidos.
-- Cabe en GPU consumer: sí, en cualquier RTX o incluso en iGPU y CPU.
-- Opciones de despliegue: carga directa con `safetensors` en PyTorch; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no son formatos orientados a políticas VLA).
-- Latencia y throughput estimados: no disponibles; el tamaño sugiere latencias de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 MB para los pesos en precision completa, dado el tamano de 915.853 parametros; el consumo real vendra determinado por el backbone y el entorno de simulacion, no disponibles.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente para el modelo en si; no se especifican requisitos del entorno de control.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU, e incluso en CPU.
+- Opciones de despliegue: no se documentan; al estar en safetensors, es compatible con cargadores de PyTorch y bibliotecas estandar, pero no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría (políticas VLA de menos de 1 millón de parámetros entrenadas por clonación de comportamiento). Los datos públicos de modelos comparables como OpenVLA, Octo o Diffusion Policy no son directamente equiparables en tamaño ni en tarea, y no se han proporcionado métricas de evaluación de este modelo.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| PicoVLA-D ClawGrab BC | 915.853 | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Los VLA publicos habituales (por ejemplo, familias de modelos de manipulacion robotica) tienen ordenes de magnitud mas de parametros y no son directamente comparables con este modelo de menos de mil parametros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse por imitación de un único operador (ClawGrab), la política hereda los sesgos y estilo de ese demostrador.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de generalización pobre fuera de la distribución de las demostraciones de entrenamiento.
-- Limitaciones de contexto o idioma: no se documenta ventana de contexto ni idiomas; la model card no incluye información al respecto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios.
-- Caveats para producción: el repositorio tiene 54 descargas y 0 likes, con tamaño de repo de 0,0 GB y sin pipeline declarado; no hay evaluación publicada, ni dataset, ni código de inferencia documentado. El uso en producción requeriría validación propia y reconstruir el pipeline de observación (cámara, estado del robot) que el autor no detalla.
-- La métrica de pérdida reportada (1,2607) no es interpretable sin conocer la función de pérdida y el conjunto de validación.
+- Sesgos conocidos: no disponibles; al entrenarse solo con demostraciones de ClawGrab, la politica estara sesgada hacia esa tarea y ese entorno.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero la politica puede producir acciones fuera de distribucion ante observaciones no vistas.
+- Limitaciones de contexto o idioma: no disponibles; no se documenta ningun componente linguistico.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; no obstante, el modelo es un artefacto de investigacion y no se recomienda su uso en produccion sin validacion.
+- Caveats para produccion: escala minima (menos de mil parametros), entrenamiento en una unica tarea, ausencia de benchmarks y de documentacion sobre el backbone; no debe emplearse como componente critico de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aegean-ai/picovla-d-clawgrab-bc
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/aegean-ai/picovla-d-clawgrab-bc
+- Pagina del curso: https://aegean.ai/aiml-common/lectures/vla/picovla
+- Dataset de demostraciones: aegean-ai/clawgrab-operator-demos@v5 (referenciado en la model card; no se proporciona URL directa)

@@ -2,94 +2,97 @@
 
 ## Resumen
 
-geos-reasoner-v0 es un ajuste fino (LoRA fusionado en el export) de Qwen/Qwen2.5-1.5B-Instruct desarrollado por el usuario tdw419. El modelo actúa como juez de razonamiento espacial para el compositor "Geometry OS": recibe un escenario renderizado que describe una de cinco leyes espaciales (contención, disjunción, fijado, nivel de detalle/zoom y banda de capacidad) y emite un veredicto estricto True/False sobre si la operación propuesta es legal, escribiendo antes líneas CHECK por sub-test.
+geos-reasoner-v0 es un ajuste fino (LoRA fusionado en el export) de Qwen/Qwen2.5-1.5B-Instruct publicado por el usuario tdw419, orientado a razonamiento espacial y de maquetacion para el compositor Geometry OS. Su tarea concreta es actuar como juez de legalidad de operaciones sobre paneles: recibe un escenario renderizado que describe una de cinco leyes espaciales (containment, disjointness, pinning, lod_zoom, capability_band) y devuelve un veredicto estricto True/False tras emitir lineas CHECK de subtest.
 
-Su relevancia radica en el diseño de seguridad del sistema: el modelo es explícitamente advisory y su veredicto se compara contra un oráculo lógico determinista que posee la verdad de referencia, nunca la sustituye. El entrenamiento se realizó con 30.000 filas sintéticas generadas por ese oráculo, con un bloqueo de integridad científica que elimina frases literales del conjunto de evaluación.
+El modelo no es un solucionador de geometria autonomo: su contrato de rol es advisory. La verdad de referencia la posee un oraculo deterministico (logic solver) y el veredicto del modelo se compara contra el, nunca se sustituye por el. Esta diseno lo hace relevante como componente de verificacion en pipelines de UI generativa o agentes que manipulan layouts, donde se necesita un filtro rapido y barato antes de aplicar una operacion.
 
-Con 1.5B parámetros y una ventana de contexto heredada de Qwen2.5, el modelo está pensado para despliegue ligero (incluye un GGUF q8_0 en el repositorio) y para tareas de verificación booleana en pipelines de composición espacial, no para generación abierta.
+Se entrena sobre 30.000 filas sinteticas generadas por el oraculo (2 epocas), con etiquetas derivadas del solver logico y no de un LLM. El modelo esta publicado bajo Apache 2.0 y solo declara soporte de ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste LoRA fusionado sobre Qwen2.5-1.5B-Instruct |
-| Parametros totales | 1.5B (heredados del modelo base Qwen2.5-1.5B-Instruct) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada de Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | q8_0 GGUF incluido en el repositorio; soporte de cuantizaciones estándar de llama.cpp |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) y GGUF (q8_0) |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste LoRA fusionado sobre Qwen/Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.5B (heredados del modelo base; no se publica recuento verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | safetensors (pesos completos) y GGUF (tags del repo) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parámetros, y se ajusta mediante LoRA que se fusiona en el export final. El entrenamiento utiliza 30.000 filas sintéticas durante 2 épocas, generadas íntegramente por un oráculo espacial determinista: cada estado se muestrea de nuevo y las etiquetas de verdad de referencia provienen del solver lógico del oráculo, nunca de un LLM.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parametros, y aplica un ajuste LoRA que se fusiona en el export final. El entrenamiento usa 30.000 filas sinteticas durante 2 epocas, generadas por un oraculo espacial deterministico: cada estado se muestrea de nuevo y las etiquetas de verdad provienen del solver logico del oraculo, nunca de un LLM.
 
-El autor aplica un "bloqueo de integridad científica": las filas de entrenamiento usan 5 aperturas parafraseadas distintas por ley y vocabulario de cuerpo diferenciado, con cero coincidencias literales con las frases del conjunto de evaluación (verificado por censo automatizado: 0 coincidencias en 30.000 filas). El modelo cubre cinco leyes espaciales: containment, disjointness, pinning, lod_zoom y capability_band. No se menciona RLHF ni DPO en la información disponible.
+El autor declara un bloqueo de integridad cientifica: las filas de entrenamiento usan 5 aperturas parafraseadas distintas por ley y vocabulario de cuerpo sin solapamiento con la evaluacion, con cero coincidencias verificadas por censo automatizado sobre las 30.000 filas. El historial publicado reconoce que ciclos anteriores (c13-c15) contenian contaminacion por aperturas literales del eval y sus puntuaciones fueron retiradas; el modelo publicado es el entrenado bajo el bloqueo de integridad. No se menciona RLHF ni DPO en el modelo final, aunque si se evaluo una variante con DPO (c20) que rindio peor que el checkpoint SFT.
 
 ## Capacidades
 
-- Verificación booleana estricta (True/False) de legalidad de operaciones espaciales sobre paneles y rectángulos.
-- Generación de líneas CHECK por sub-test con marcado OK o FAIL antes del veredicto final.
-- Razonamiento sobre cinco leyes espaciales: contención tras traslación, disjunción tras redimensionado, consistencia de movimiento con estado de bloqueo, legibilidad/interactividad según magnificación de cámara y límites de banda de memoria en escrituras por rango de bytes.
-- Formato conversacional con plantilla ChatML (etiquetas im_start/im_end).
-- Generalización a superficies de fraseo no vistas (segundo split post-hoc con registro narrativo distinto).
-- Salida exclusivamente booleana; no produce valores numéricos.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Veredicto booleano estricto (True/False) sobre legalidad de operaciones espaciales en cinco leyes: containment, disjointness, pinning, lod_zoom y capability_band.
+- Generacion de lineas CHECK de subtest como andamiaje de razonamiento antes del veredicto (protocolo entrenado).
+- Razonamiento sobre escenarios renderizados en JSON canonico generado por el oraculo.
+- Interpretacion de superficies narrativas en ingles abierto (con degradacion medida frente al regimen canonico).
+- Capacidad de operar como juez en un bucle de dos niveles junto a un modelo front-door mayor.
+- No dispone de tool calling, function calling, vision, audio ni modo thinking documentados.
+- Soporte multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Validación de operaciones de layout en un compositor gráfico: el modelo recibe el escenario con rectángulos y la acción propuesta (por ejemplo, un translate) y devuelve si respeta la ley de contención, integrándose como filtro previo en el pipeline de composición.
-- Control de redimensionado seguro: comprueba que un resize mantiene el panel dentro del lienzo y separado de su par (disjointness), útil para evitar solapamientos en interfaces de edición colaborativa.
-- Gestión de estados de bloqueo: verifica que una petición de movimiento es coherente con el estado de lock del panel y el espacio de trabajo (pinning) antes de aplicarla.
-- Ajuste de nivel de detalle por zoom: determina si un panel es legible o interactivo a una magnificación de cámara dada (lod_zoom), para decidir cuándo simplificar o deshabilitar interacción.
-- Protección de rangos de memoria: comprueba que una escritura por rango de bytes permanece dentro de la banda de memoria asignada al panel (capability_band), como salvaguarda en sistemas con recursos acotados.
-- Auditoría y evaluación de sistemas de razonamiento espacial: al ser advisory y compararse contra un oráculo determinista, sirve como componente de verificación en experimentos sobre fiabilidad de jueces LLM en dominios geométricos.
-- Despliegue en entornos con recursos limitados: gracias al GGUF q8_0 y a sus 1.5B parámetros, puede servirse con llama.cpp u Ollama en hardware modesto para tareas de verificación booleana de baja latencia.
+- Validacion de operaciones de layout en un compositor: antes de aplicar un translate, resize o move sobre un panel, el modelo emite su veredicto y un oraculo deterministico decide; el modelo actua como filtro barato que descarta operaciones ilegales evidentes.
+- Bucle de dos niveles con front-door semantico: un modelo mayor (por ejemplo qwen2.5-coder:14b) extrae el escenario a JSON canonico y geos-reasoner-v0 emite el veredicto; el autor reporta 99,3% (147/148) en el conjunto noun-blind Eval B con esta arquitectura.
+- Control de zoom y legibilidad (ley lod_zoom): decidir si un panel sigue siendo legible o interactivo a una magnificacion de camara dada, util en motores de canvas con niveles de detalle.
+- Verificacion de escrituras de memoria en rangos de bytes (ley capability_band): comprobar que una escritura queda dentro de la banda de memoria asignada a un panel antes de ejecutarla.
+- Gestion de bloqueos y estados de lock (ley pinning): comprobar que una peticion de movimiento es coherente con el estado de bloqueo del panel y su workspace.
+- Generacion asistida de tests de regresion geometrica: usar el modelo para producir lineas CHECK que documenten el razonamiento de cada veredicto en un pipeline de CI, comparando despues contra el oraculo.
+- Filtrado previo en agentes que manipulan interfaces: reducir el numero de llamadas al solver deterministico en operaciones de bajo riesgo y escalar solo los casos ambiguos.
 
 ## Benchmarks y rendimiento
 
-Protocolo STRICT: cualquier respuesta no parseable puntúa como incorrecta.
+| Split | n | Protocolo | Resultado |
+|---|---|---|---|
+| Eval congelado pre-hoc (`spatial_grammar_shift_pairs`) | 200 | veredicto directo | 117/200 = 58,5% |
+| Fraseo no visto post-hoc | 200 | veredicto directo | 112/200 = 56,0% |
+| Fraseo no visto post-hoc | 200 | protocolo CHECK entrenado | 173/200 = 86,5% |
+| Eval B noun-blind (148 lados validos) | 148 | SFT c19, protocolo CHECK | 70,9% |
+| Eval B noun-blind (148 lados validos) | 148 | SFT + DPO (c20) | 66,9% |
+| Eval B noun-blind (148 lados validos) | 148 | bucle de dos niveles (14B front-door + este juez) | 99,3% (147/148; 0 falsos aprueba, 1 falso deniega) |
 
-| Split | n | Resultado |
-|---|---|---|
-| Evaluación congelada pre-hoc (`spatial_grammar_shift_pairs`, 100 pares / 200 lados) | 200 | 117/200 = 58.5 (protocolo de veredicto directo) |
-| Split post-hoc con familia de fraseo no vista (100 pares / 200 lados, superficie narrativa en segunda persona escrita tras congelar los datos; estados muestreados de nuevo por el oráculo) | 200 | 112/200 = 56.0 (mismo protocolo) |
-
-El autor indica que el 92.5% histórico se midió con el protocolo completo de juez con líneas CHECK (formato largo y luego veredicto) tras el router en producción, y que no es directamente comparable con las cifras anteriores, que usan el protocolo de veredicto directo ("Answer with ONLY True or False"). También declara que los ciclos de entrenamiento anteriores (c13-c15), puntuados entre 71 y 81, se retiraron por contaminación con el fraseo literal de la evaluación (anchor contamination).
+Notas del autor: la cifra historica de 92,5% se midio con el protocolo completo de juez CHECK detras del router en produccion y no es directamente comparable con las cifras de veredicto directo. En el protocolo entrenado, la polaridad de fallos esta casi equilibrada (19 falsos aprueba / 8 falsos deniega). En Eval B se anularon 52 lados por defectos del renderizador de memo; los 148 restantes coinciden exactamente con el oraculo congelado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1.5B parámetros en bfloat16 el peso ronda los 3 GB, y la cuantización q8_0 incluida reduce el requisito por debajo de 2 GB (estimación basada en el tamaño del modelo, no en datos publicados).
-- GPU recomendadas: no se especifican en la información proporcionada; por tamaño, cualquier GPU consumer con al menos 4 GB de VRAM es suficiente en bfloat16 y con menos en q8_0.
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; no hay cifras oficiales publicadas.
-- Opciones de despliegue: transformers (código de ejemplo en la model card), llama.cpp y Ollama mediante el GGUF q8_0 incluido; los tags incluyen text-generation-inference y endpoints_compatible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. Como referencia del modelo base de 1.5B, la inferencia en fp16 requiere del orden de 3-4 GB de VRAM, y en cuantizacion GGUF Q4 puede bajar a ~1-2 GB; son estimaciones basadas en el tamano del base, no datos publicados por el autor.
+- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) deberia poder ejecutarlo con holgura en cuantizacion o fp16.
+- Cabe en GPU consumer: si, por el tamano del modelo base (1.5B).
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (`endpoints_compatible`), GGUF para llama.cpp/Ollama (tag `gguf` presente en el repo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables publicados en la información proporcionada. Como referencia estructural, el propio modelo base Qwen2.5-1.5B-Instruct comparte arquitectura, tamaño y licencia Apache 2.0, pero es un modelo de propósito general sin el ajuste específico para verificación de leyes espaciales.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| geos-reasoner-v0 | 1.5B | no disponible | Juez de legalidad espacial (5 leyes) | Apache 2.0 | Hugging Face, 2082 descargas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | no disponible en la info | Generacion de texto general | Apache 2.0 | Hugging Face |
+| qwen2.5-coder:14b (usado como front-door) | 14B | no disponible en la info | Extraccion semantica a JSON canonico | no disponible en la info | Ollama / Hugging Face |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| geos-reasoner-v0 | 1.5B | No disponible | Juez booleano de leyes espaciales (advisory) | Apache 2.0 |
-| Qwen2.5-1.5B-Instruct (base) | 1.5B | No disponible | Instrucciones generales | Apache 2.0 |
-| Alternativas específicas de razonamiento geométrico | No disponible | No disponible | No disponible | No disponible |
+No se dispone de comparativas publicadas contra otros modelos especializados en razonamiento espacial o jueces de layout en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Capacidad de 1.5B: escenas con múltiples mosaicos y restricciones interactuantes pueden exceder el alcance operativo del modelo; el autor remite al desglose por ley para ver dónde falla.
-- Los veredictos son únicamente advisory: los sistemas downstream deben verificarlos contra el oráculo determinista antes de actuar.
-- Formato de salida restringido a veredicto booleano; no genera valores numéricos.
-- Rendimiento moderado en el protocolo de veredicto directo (56-58.5 sobre 200), lo que limita su uso como juez autónomo.
-- Solo inglés; no hay soporte multilingüe documentado.
-- Riesgo de alucinación en el sentido de respuestas no parseables, que el protocolo STRICT penaliza como incorrectas.
-- El historial de entrenamiento incluye ciclos retirados por contaminación con el fraseo de evaluación; las cifras publicadas corresponden únicamente al modelo entrenado bajo el bloqueo de integridad.
-- Licencia Apache 2.0 con atribución al modelo base; sin restricciones comerciales conocidas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de uso en producción.
+- Contrato advisory: el veredicto del modelo no es verdad de referencia; debe compararse siempre contra el oraculo deterministico y nunca sustituirlo en produccion.
+- Brecha de dominio abierto: en fraseo ingles no visto y sin protocolo CHECK, la precision cae a 56-58,5%; el 86,5% solo se alcanza con el andamiaje CHECK entrenado.
+- Eval B standalone: 70,9% en el conjunto noun-blind, insuficiente para uso autonomo sin el front-door de 14B.
+- Ceguera parcial de vocabulario: en la evaluacion post-hoc, el termino `canvas` aparece 5.662 veces en las filas de entrenamiento (vocabulario compartido del oraculo), por lo que esa medicion no es completamente ciega a sustantivos; el autor lo reconoce y publica Eval B como sustituto.
+- Contaminacion historica: los ciclos c13-c15 se retiraron por contener fraseo literal del eval en entrenamiento; las cifras de esa epoca no son validas.
+- Idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta medido.
+- Contexto: la longitud de contexto no se detalla en la ficha; depende del modelo base.
+- Riesgo de alucinacion en el veredicto: al ser un clasificador binario generativo, puede emitir respuestas no parseables; el protocolo estricto las puntua como incorrectas.
+- Uso comercial: permitido bajo Apache 2.0 con atribucion al modelo base Qwen2.5-1.5B-Instruct.
+- El modelo no incluye capacidades de vision, audio ni tool calling; no debe emplearse para tareas fuera de la verificacion de las cinco leyes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tdw419/geos-reasoner-v0
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

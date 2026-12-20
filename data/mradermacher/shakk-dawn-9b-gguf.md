@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Shakk-Dawn-9B-GGUF es la versión cuantizada en formato GGUF del modelo multimodal Fluqxo/Shakk-Dawn-9B, publicada por el usuario mradermacher. El modelo base es un transformer de aproximadamente 9.197 millones de parámetros (9,2 B) con capacidades de visión, tool calling y conversación multi-turno, según las etiquetas de la model card. Incluye soporte para seis idiomas (portugués, inglés, español, alemán, francés y chino) y se distribuye bajo licencia Apache 2.0.
+Shakk-Dawn-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal Fluqxo/Shakk-Dawn-9B, publicada por mradermacher. El modelo base tiene 9.197.093.888 parametros (aproximadamente 9,2 mil millones) y combina capacidades de vision, tool calling y conversacion multilingue, segun las etiquetas de la model card. La cuantizacion la realiza mradermacher, un autor conocido en el ecosistema por generar versiones GGUF e imatrix de modelos open source para su uso con llama.cpp y herramientas compatibles.
 
-La relevancia de esta publicación radica en que facilita el despliegue local del modelo mediante llama.cpp, Ollama y otros runtimes compatibles con GGUF, ofreciendo cuantizaciones estáticas que van desde Q2_K hasta Q8_0 y f16. El repositorio ocupa 56,0 GB e incluye ficheros mmproj (proyección multimodal) separados en Q8_0 y f16, necesarios para habilitar las capacidades de visión junto con el modelo de lenguaje.
+El repositorio ofrece un abanico de cuantizaciones estaticas que van desde Q2_K (4,1 GB) hasta f16 (18,5 GB), ademas de ficheros mmproj para el componente multimodal (vision). Esta pensado para desarrolladores que quieren ejecutar el modelo en hardware local o en entornos con memoria limitada sin depender del formato original de Transformers. La licencia Apache 2.0 facilita el uso comercial y la modificacion.
 
-No se dispone de información detallada sobre la arquitectura interna, el dataset de entrenamiento ni resultados de benchmarks en la documentación proporcionada, por lo que esta ficha se centra en lo que sí está documentado: parámetros, cuantizaciones disponibles, idiomas y licencia.
+La relevancia actual de este repositorio radica en que permite desplegar un modelo multimodal de 9B con soporte de tool calling en GPUs de consumo mediante cuantizaciones Q4_K_M (5,9 GB) o Q5_K_M (6,8 GB), manteniendo un equilibrio razonable entre calidad y requisitos de memoria.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (detalles internos no disponibles) |
-| Parámetros totales | 9.197.093.888 (9,2 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS; mmproj en Q8_0 y f16 |
-| Idiomas soportados | pt, en, es, de, fr, zh |
+| Arquitectura | no disponible (modelo base multimodal con vision; arquitectura concreta no especificada en la informacion disponible) |
+| Parametros totales | 9.197.093.888 (aproximadamente 9,2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | portugues, ingles, espanol, aleman, frances, chino |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado desde safetensors del modelo base) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato Transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base más allá de las etiquetas "multimodal", "vision", "tool-calling" y "dpo". La etiqueta DPO indica que se aplicó entrenamiento con optimización directa de preferencias, aunque no se especifican los datasets, el número de tokens de entrenamiento ni los detalles del proceso de alineación.
+La informacion disponible no detalla la arquitectura interna del modelo base Fluqxo/Shakk-Dawn-9B: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones de atencion o mecanismo de atencion empleado. Las etiquetas indican que es un modelo multimodal con vision y que ha pasado por una fase de DPO (Direct Preference Optimization), lo que sugiere un ajuste por preferencias tras el entrenamiento supervisado. Tambien aparece la etiqueta "pt" (probablemente pretraining o portugues, el contexto no lo aclara).
 
-La publicación de mradermacher es una cuantización estática (quantize_version 2, output_tensor_quantised 1, convert_type hf) generada directamente desde el modelo base Fluqxo/Shakk-Dawn-9B. No se han generado cuantizaciones con imatrix o ponderadas para esta versión, según indica el propio autor. La proyección multimodal (mmproj) se distribuye como ficheros separados, lo que permite cargar el modelo de visión junto con el modelo de lenguaje en runtimes compatibles con GGUF.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). El repositorio cuantizado no incluye informacion adicional sobre el proceso de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Capacidades de visión (multimodal), habilitadas mediante los ficheros mmproj.
-- Tool calling / function calling, según las etiquetas del modelo.
-- Soporte multilingüe en seis idiomas: portugués, inglés, español, alemán, francés y chino.
-- Alineación mediante DPO (optimización directa de preferencias).
-- Compatible con endpoints (etiqueta endpoints_compatible).
-- No se documentan capacidades de razonamiento extendido, modo thinking, audio ni generación de código específica.
+- Generacion de texto conversacional en seis idiomas (portugues, ingles, espanol, aleman, frances y chino).
+- Capacidades multimodales de vision: el repositorio incluye ficheros mmproj (Q8_0 y f16) necesarios para procesar imagenes con llama.cpp.
+- Tool calling / function calling, segun las etiquetas del modelo.
+- Ajuste mediante DPO, orientado a alinear las respuestas con preferencias humanas.
+- Uso conversacional multi-turno (etiqueta "conversational").
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- No se especifican capacidades de razonamiento extendido, modo thinking, audio ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente multilingüe: el modelo puede gestionar conversaciones en seis idiomas con soporte de tool calling, integrándose en sistemas de tickets o chat que requieran llamar a APIs de pedidos o consultas.
-- Análisis de imágenes con descripción textual: gracias a la proyección multimodal (mmproj), puede procesar capturas, documentos escaneados o fotografías y generar descripciones o extraer información en español, inglés o portugués.
-- Asistentes de escritorio locales: al distribuirse en GGUF, puede ejecutarse en estaciones de trabajo sin conexión mediante llama.cpp u Ollama, útil en entornos con requisitos de privacidad.
-- Automatización de flujos con agentes: el soporte de tool calling permite encadenar llamadas a funciones en pipelines de automatización (por ejemplo, consultas a bases de datos o envío de correos).
-- Traducción y resumen multilingüe: la cobertura de seis idiomas lo hace adecuado para tareas de traducción indirecta o resumen de documentos en contextos empresariales europeos y latinoamericanos.
-- Prototipado de aplicaciones multimodales: los ficheros mmproj separados permiten cargar solo el componente de visión cuando se necesita, facilitando pruebas de concepto con presupuestos de VRAM reducidos.
-- Clasificación y extracción de información de documentos: combinando visión y texto, puede etiquetar facturas, formularios o contratos en distintos idiomas.
+- Asistente conversacional multilingue en local: el modelo cubre seis idiomas y puede desplegarse con llama.cpp u Ollama usando Q4_K_M (5,9 GB), adecuado para atencion al cliente o asistentes personales en entornos sin conexion.
+- Procesamiento de documentos con imagenes: gracias a los ficheros mmproj, puede extraer informacion de capturas, formularios o graficos en flujos de automatizacion documental.
+- Integracion en pipelines con tool calling: la etiqueta de tool-calling permite conectar el modelo a APIs externas para consultas a bases de datos, busquedas o acciones automatizadas.
+- Prototipado de agentes en GPU de consumo: con Q4_K_S (5,6 GB) o Q5_K_M (6,8 GB) cabe en GPUs de 8-12 GB, lo que facilita experimentar con agentes conversacionales sin infraestructura cloud.
+- Generacion de respuestas en aplicaciones de escritorio o edge: el formato GGUF y el rango de cuantizaciones permiten embeber el modelo en aplicaciones locales con requisitos moderados de memoria.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, util para medir el impacto de la compresion en calidad y latencia antes de elegir una para produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (9,2 B parámetros): aproximadamente 2,5-3 GB en Q2_K, 4-5 GB en Q4_K_M, 6-7 GB en Q6_K y 9-10 GB en Q8_0, más el coste adicional del mmproj (0,7-1,0 GB) si se usa visión.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para cuantizaciones altas con visión; A100/H100 para despliegues en producción con mayor concurrencia; GPUs de 8-12 GB (RTX 3060, RTX 4070) para Q4_K_M en modo texto.
-- Cabe en GPU de consumo: sí, en cuantizaciones Q2_K a Q5_K_M según la VRAM disponible; Q8_0 requiere al menos 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF; también transformers si se usa el modelo base en safetensors.
-- Latencia y throughput: no disponibles en la documentación proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~4,1 GB; Q3_K_M ~4,9 GB; IQ4_XS ~5,5 GB; Q4_K_S ~5,6 GB; Q4_K_M ~5,9 GB; Q5_K_M ~6,8 GB; Q6_K ~7,7 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB. A esto hay que sumar el fichero mmproj (0,7-1,0 GB) si se usa vision y la memoria para la cache KV.
+- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible. Por tamano, Q4_K_M cabe en GPUs de 8 GB (RTX 3070/4060) con contexto moderado; Q5_K_M y Q6_K encajan en 12-16 GB (RTX 4070/4080); Q8_0 y f16 requieren 16-24 GB (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q5_K_M para GPUs de 6-12 GB, dependiendo de la longitud de contexto.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (LM Studio, kobold.cpp, etc.). El modelo base es compatible con Transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Shakk-Dawn-9B-GGUF | 9,2 B | No disponible | Sí (mmproj) | Apache 2.0 | GGUF en HF |
-| Fluqxo/Shakk-Dawn-9B (base) | 9,2 B | No disponible | Sí | Apache 2.0 | Safetensors en HF |
-| Alternativas de ~9 B con visión | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de rendimiento del modelo ni de modelos comparables identificados en la informacion proporcionada. Como referencia estructural, se trata de un modelo multimodal de ~9B con licencia Apache 2.0 y cuantizaciones GGUF, categoria en la que existen alternativas de tamano similar, pero no se aportan datos verificables para comparar parametros, contexto o rendimiento.
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con modelos de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
+|---|---|---|---|---|---|
+| Shakk-Dawn-9B-GGUF | ~9,2B | no disponible | Apache 2.0 | GGUF | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
-- Riesgo de alucinación: no cuantificado; al ser un modelo conversacional de 9 B, es esperable un riesgo moderado en tareas factuales.
-- La longitud de contexto no está documentada, lo que impide garantizar el rendimiento en conversaciones largas.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K) degradan la calidad; el autor recomienda IQ-quants sobre cuantizaciones no-IQ de tamaño similar.
-- No hay cuantizaciones imatrix o ponderadas disponibles para esta versión, lo que puede afectar a la calidad en comparación con otras publicaciones.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes de visión.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del rendimiento.
-- Los ficheros mmproj deben cargarse junto con el modelo para habilitar visión; sin ellos, el modelo solo procesa texto.
+- No hay informacion sobre sesgos conocidos del modelo base.
+- Riesgo de alucinacion: no cuantificado; como todo modelo generativo, puede producir contenido incorrecto, especialmente en tareas de vision o tool calling.
+- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones con ventanas largas.
+- El soporte de espanol esta listado, pero no hay evaluaciones publicadas de calidad por idioma.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene verificar las condiciones del modelo base Fluqxo/Shakk-Dawn-9B por si hubiera restricciones adicionales no reflejadas en las etiquetas.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S/Q4_K_M como opciones rapidas.
+- El repositorio ocupa 85,6 GB en total por incluir todas las variantes; descargar solo el fichero necesario.
+- Para usar vision es imprescindible descargar tambien el fichero mmproj correspondiente; sin el, el modelo funciona solo como texto.
+- No hay datos de latencia ni throughput, por lo que el dimensionamiento en produccion requiere pruebas propias.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Shakk-Dawn-9B-GGUF
 - Modelo base: https://huggingface.co/Fluqxo/Shakk-Dawn-9B
-- Página de descargas del autor: https://hf.tst.eu/model#Shakk-Dawn-9B-GGUF
-- Guía de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantización del autor: https://huggingface.co/mradermacher/model_requests
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones imatrix (weighted): https://huggingface.co/mradermacher/Shakk-Dawn-9B-i1-GGUF
+- Pagina de resumen y descargas: https://hf.tst.eu/model#Shakk-Dawn-9B-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

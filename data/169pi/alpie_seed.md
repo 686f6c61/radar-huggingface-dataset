@@ -2,102 +2,130 @@
 
 ## Resumen
 
-Alpie Seed 9B es un modelo multimodal (texto, imagen y vídeo) desarrollado por 169Pi AI, construido sobre la arquitectura Qwen3.5-9B y sometido a un post-entrenamiento con SFT y GRPO para reforzar razonamiento, seguimiento de instrucciones, generación de código y comprensión visual. Con 9.409.813.744 parámetros, una ventana de contexto nativa de 262K tokens y soporte para once idiomas (inglés y diez lenguas índicas), se posiciona como una alternativa abierta y desplegable en hardware modesto.
+Alpie Seed 9B es un modelo multimodal de razonamiento de 9.409.813.744 parametros desarrollado por 169Pi Research, obtenido mediante fine-tuning supervisado y GRPO sobre Qwen3.5-9B de Qwen. Mantiene la arquitectura del modelo base (sin cambios estructurales) y anade capacidades de vision, comprension de video, razonamiento, generacion de codigo, uso de herramientas y soporte para diez idiomas de la India, con una ventana de contexto nativa de 262K tokens.
 
-Su relevancia actual radica en la combinación de licencia Apache 2.0, pesos FP16 y builds GGUF de 1, 2, 3 y 4 bits, además de distribución en Ollama y Kaggle. Esto permite ejecutar el modelo en GPU de consumo, Apple Silicon, CPU e incluso dispositivos móviles mediante PocketPal, algo poco habitual en modelos con capacidad de vídeo y contexto largo.
+Su relevancia practica reside en que esta disenado para ejecutarse en hardware propio: el autor reporta despliegues offline en estaciones de trabajo, portatiles y telefonos (iPhone 17 Pro, Samsung Galaxy Z Flip8), con builds GGUF cuantizados que van de 3.0 a 5.6 GB. Se publica bajo licencia Apache 2.0, lo que facilita su adopcion comercial y su integracion en pipelines existentes de Qwen3.5.
 
-El modelo está orientado a investigadores y desarrolladores que necesitan un VLM de tamaño medio, con modo de razonamiento activable y desactivado, para tareas de análisis documental, visión por computador aplicada y procesamiento multilingüe de lenguas índicas.
+El pipeline declarado es image-text-to-text y el modelo base es Qwen/Qwen3.5-9B. La ficha se apoya en los datos publicados en el repositorio de Hugging Face y en la model card; cualquier dato no presente en esa informacion se marca como no disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con vision encoder; layout híbrido 8 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Parámetros totales | 9.409.813.744 (9B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262K tokens nativos (256K en las builds de Ollama) |
-| Tipos de cuantización | FP16 y GGUF de 1, 2, 3 y 4 bits |
-| Idiomas soportados | en, hi, bn, mr, gu, te, ml, pa, kn, or, ta |
+| Arquitectura | Transformer multimodal (herencia directa de Qwen3.5-9B, arquitectura sin cambios) |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262K tokens nativos |
+| Tipos de cuantizacion | BF16 (repositorio principal); GGUF en Q4_K_M, Q3_K_M, IQ2_M, IQ1_M; build :vision de 6.6 GB |
+| Idiomas soportados | Ingles y diez idiomas de la India: hindi, bengali, marati, gujarati, telugu, malayalam, punyabi, kannada, oriya y tamil |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers), GGUF |
+| Formato de pesos | Safetensors (repo principal, 18.8 GB); GGUF en repositorio separado |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Metodo de post-entrenamiento | Supervised fine-tuning y GRPO |
+| Modalidades de entrada | Texto, imagen y video |
+| Modos de razonamiento | Thinking on / off (etiquetas think) |
 
 ## Arquitectura y entrenamiento
 
-Alpie Seed 9B parte del modelo base Qwen/Qwen3.5-9B y añade un encoder de visión para entrada multimodal. El backbone utiliza una disposición híbrida de 32 capas con dimensión oculta de 4096 y embedding de tokens de 248.320 (con padding). Cada bloque combina tres capas de Gated DeltaNet (atención lineal con 32 cabezas para V y 16 para QK, dimensión de cabeza 128) con una capa de Gated Attention clásica (16 cabezas para Q, 4 para KV, dimensión de cabeza 256) y Rotary Position Embedding. Esta mezcla reduce el coste computacional del contexto largo frente a una atención completa en todas las capas.
+Alpie Seed 9B reutiliza integramente la arquitectura de Qwen3.5-9B, un transformer multimodal de unos 9.400 millones de parametros. No se ha modificado la estructura, por lo que el modelo es compatible con las mismas herramientas y formatos de prompt que el modelo base. Segun la model card, el post-entrenamiento se realizo con supervised fine-tuning seguido de GRPO (Group Relative Policy Optimization), un metodo de aprendizaje por refuerzo que optimiza respuestas frente a un grupo de muestras generadas.
 
-El post-entrenamiento se realizó en dos fases: supervised fine-tuning (SFT) y GRPO (Group Relative Policy Optimization), con diseño de recompensas documentado en el informe técnico. El modelo soporta modo de razonamiento y modo directo, mediante etiquetas think. No se han publicado en la información disponible el número exacto de tokens de entrenamiento ni la composición detallada del dataset.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni los detalles del esquema de recompensa de GRPO. Si se indica que el modelo soporta modos con y sin razonamiento explicito mediante etiquetas think, y que las evaluaciones publicadas se realizaron con thinking activado, max_tokens de 65536 y temperatura 0.0 sobre el build de 16 bits. Los builds cuantizados no fueron evaluados por el autor, por lo que sus cifras de rendimiento no estan respaldadas por benchmarks propios.
 
 ## Capacidades
 
-- Generación de texto con razonamiento explícito en modo thinking y respuestas directas en modo non-thinking.
-- Comprensión de imagen (pipeline image-text-to-text) y de vídeo, según los tags del modelo.
-- Generación y razonamiento sobre código, reforzados mediante GRPO.
-- Razonamiento matemático y resolución de problemas multi-paso.
-- Soporte multilingüe para inglés y diez idiomas índicos: hindi, bengalí, maratí, guyaratí, télugu, malayo, panyabí, canarés, oriya y tamil.
-- Contexto de 262K tokens para documentos extensos y conversaciones largas.
-- Conversación multi-turno.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades de tool calling y agentes: no disponibles de forma explícita en la información proporcionada.
+- Razonamiento de multiples pasos con modo thinking activable o desactivable.
+- Generacion de codigo y resolucion de tareas de ingenieria de software, incluyendo tareas de tipo SWE-Bench y LiveCodeBench.
+- Comprension de imagenes: OCR, analisis de documentos y preguntas sobre escenas reales.
+- Comprension de video, evaluada en VideoMME sin subtitulos.
+- Uso de herramientas y function calling, con resultados publicados en BFCL v4 y tau2-Bench.
+- Comportamiento agente con razonamiento multi-paso y ejecucion de tareas.
+- Capacidades multilingues en ingles y diez idiomas de la India.
+- Seguimiento estricto de instrucciones (IFEval a nivel de instruccion).
+- Contexto largo de 262K tokens para documentos extensos y conversaciones largas.
+- Despliegue on-device: el autor reporta ejecuciones offline en portatiles, estaciones de trabajo y telefonos.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: el contexto de 262K tokens permite cargar informes completos, contratos o expedientes y hacer preguntas sobre ellos sin troceado previo, lo que simplifica pipelines RAG en dominios legales o financieros.
-- Atención al cliente en idiomas índicos: el soporte para hindi, bengalí, tamil, télugu y otros siete idiomas permite desplegar asistentes conversacionales en mercados del sur de Asia con un único modelo, reduciendo la necesidad de modelos específicos por idioma.
-- Inspección visual de calidad en industria: el encoder de visión permite analizar imágenes de producto o de línea de producción y generar informes textuales; con cuantización de 4 bits puede ejecutarse en una RTX 4090 o en un equipo de borde.
-- Comprensión de vídeo para moderación o resumen: los tags de video-understanding indican capacidad de procesar secuencias de vídeo, útil para resumir grabaciones de vigilancia o generar descripciones automáticas de contenido.
-- Asistente de programación offline: el post-entrenamiento con GRPO sobre código y la distribución en GGUF de 1 a 4 bits permiten ejecutar el modelo en un portátil sin conexión, útil en entornos con restricciones de confidencialidad.
-- Despliegue en dispositivos móviles: la demo oficial en PocketPal muestra inferencia totalmente offline en un móvil con el modelo cuantizado, escenario aplicable a asistentes personales sin nube.
-- Evaluación de modelos y benchmarking de lenguas índicas: el informe técnico incluye resultados en tareas de razonamiento, código, multimodal e idiomas índicos, lo que lo convierte en una referencia para investigadores que trabajan en multilingüismo de bajos recursos.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con hasta 262K tokens de contexto, lo que permite arrastrar el historial completo de un cliente y documentacion de producto sin truncar, y responder en ingles o en cualquiera de los diez idiomas indios soportados.
+- Generacion y revision de codigo en produccion: con soporte de tool calling y resultados de 61.20 en SWE-Bench Verified y 72.99 en LiveCodeBench v6, puede integrarse en pipelines de CI/CD para revisar parches, generar tests o resolver incidencias acotadas mediante agentes.
+- Procesamiento de documentos escaneados: la puntuacion de 90.30 en OCRBench y 79.88 en HallusionBench indica que es adecuado para extraer texto y responder preguntas sobre facturas, formularios y PDFs escaneados sin enviar datos a la nube.
+- Analisis de video offline: con 77.42 en VideoMME sin subtitulos, sirve para resumir grabaciones, detectar eventos en material de vigilancia o transcribir y anotar contenido audiovisual en entornos sin conexion.
+- Asistentes locales para desarrolladores: los builds GGUF de 3.0 a 5.6 GB permiten ejecutar el modelo en un portatil o en un telefono, de modo que el codigo y los documentos del usuario no salen del dispositivo.
+- Agentes de automatizacion de tareas: los resultados en tau2-Bench (79.40) y BFCL v4 (66.12) lo hacen apto para orquestar llamadas a APIs y herramientas en flujos multi-paso, como reservas, consultas a bases de datos o gestion de tickets.
+- Aplicaciones multilingues para el mercado indio: con MMLU Indic de 73.67 y MILU de 73.01 en diez idiomas, puede usarse en educacion, soporte publico o comercio electronico dirigido a usuarios de hindi, bengali, tamil, telugu y el resto de idiomas cubiertos.
+- Analisis de imagenes medicas o tecnicas en entornos aislados: la combinacion de vision y ejecucion local permite desplegar el modelo en hospitales o plantas industriales donde no se permite enviar imagenes a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el informe técnico incluye evaluaciones en razonamiento, código, multimodal e idiomas índicos, pero los valores numéricos no aparecen en los datos proporcionados.
+Los resultados publicados corresponden al build de 16 bits con thinking activado, max_tokens de 65536 y temperatura 0.0. No aplican a los builds cuantizados.
+
+| Benchmark | Alpie Seed 9B | Qwen3.5-9B (base) | Diferencia |
+|---|---|---|---|
+| GPQA Diamond | 84.32 | no disponible en la ficha | +2.6 frente al base |
+| MMLU-Pro | 82.54 | no disponible en la ficha | dentro de 1.5 puntos |
+| AIME 2026 | 83.33 | no disponible en la ficha | +13.9 frente al base |
+| SWE-Bench Verified | 61.20 | no disponible en la ficha | dentro de 1.5 puntos |
+| LiveCodeBench v6 | 72.99 | no disponible en la ficha | +7.4 frente al base |
+| Terminal-Bench 2.1 | 30.22 | no disponible en la ficha | no disponible |
+| OCRBench | 90.30 | no disponible en la ficha | dentro de 1.5 puntos |
+| RealWorldQA | 80.39 | no disponible en la ficha | dentro de 1.5 puntos |
+| HallusionBench | 79.88 | no disponible en la ficha | +10.6 frente al base |
+| MathVision | no disponible | no disponible en la ficha | -2.1 frente al base |
+| VideoMME (sin subtitulos) | 77.42 | no disponible en la ficha | no disponible |
+| IFEval (instruction-level strict) | 93.24 | no disponible en la ficha | no disponible |
+| tau2-Bench | 79.40 | no disponible en la ficha | dentro de 1.5 puntos |
+| BFCL v4 | 66.12 | no disponible en la ficha | no disponible |
+| MMLU Indic | 73.67 | no disponible en la ficha | no disponible |
+| MILU (10 idiomas) | 73.01 | no disponible en la ficha | no disponible |
+| LongBench v2 | 55.45 | no disponible en la ficha | no disponible |
+
+Notas de evaluacion publicadas por el autor: las cifras de otros modelos provienen de sus model cards y no se reejecutaron; los arneses, prompts y versiones de benchmark difieren, por lo que las comparaciones son indicativas. AIME 2026 y AIME 2025 son conjuntos de problemas distintos y no deben compararse entre anos. SWE-Bench Verified es la tasa de resolucion con Mini-SWE-agent y reintentos desactivados. GPT-OSS 20B y Sarvam 30B son modelos MoE y sus parametros son totales. Algunas cifras de Qwen3.5-9B y Gemma 4 estan compiladas de fuentes de terceros y se marcan como indicativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 18,8 GB de pesos, por lo que se necesita del orden de 20-22 GB de VRAM para cargar el modelo completo con overhead de contexto.
-- Cuantización de 4 bits: alrededor de 5,6 GB de pesos (tamaño de la build `alpie-seed:latest` en Ollama), viable en una RTX 4090 (24 GB), RTX 3090 (24 GB) o RTX 4080 (16 GB).
-- Cuantización de 2 bits: 3,8 GB (`alpie-seed:q2`), ejecutable en GPU de 8 GB o en Apple Silicon con 8-16 GB de memoria unificada.
-- Cuantización de 3 bits: 4,6 GB (`alpie-seed:q3`).
-- Build con visión: 6,6 GB (`alpie-seed:vision`), con contexto de 256K y entrada de texto e imagen.
-- GPU recomendadas para FP16: A100 40/80 GB, H100, L40S. Para cuantizado: RTX 4090, RTX 3090, Apple M2/M3/M4 con 16 GB o más.
-- Cabe en GPU de consumo: sí, en RTX 4090 y modelos superiores con cuantización de 4 bits; en GPUs de 8 GB con cuantización de 2 bits.
-- Opciones de despliegue: transformers, Ollama (`ollama run 169pi/alpie-seed`), GGUF (llama.cpp), PocketPal para móvil, Kaggle. No se menciona compatibilidad explícita con vLLM ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- BF16 (repositorio principal): unos 17.5 GB de pesos; se recomienda GPU con al menos 24 GB de VRAM (RTX 4090, A6000, L40S) o A100/H100 de 40-80 GB para contexto largo.
+- GGUF Q4_K_M: 5.6 GB; cabe en GPU consumer de 8-12 GB (RTX 3060 12 GB, RTX 4070) y en portatiles con 16 GB de RAM unificada.
+- GGUF Q3_K_M: 4.6 GB; apto para GPUs de 6-8 GB y equipos con 8-12 GB de RAM.
+- GGUF IQ2_M: 3.7 GB; para dispositivos pequenos con 8 GB de memoria.
+- GGUF IQ1_M: 3.0 GB; el autor advierte de una caida clara de calidad.
+- Build :vision: 6.6 GB; necesario para entrada de imagen.
+- Despliegue: transformers (repositorio principal), llama.cpp y Ollama (builds GGUF), vLLM y TGI presumiblemente compatibles al mantener la arquitectura de Qwen3.5, aunque no se documenta explicitamente en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El autor reporta ejecucion offline en iPhone 17 Pro y Samsung Galaxy Z Flip8, sin cifras de rendimiento asociadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Alpie Seed 9B | 9B | 262K | Texto, imagen, vídeo | Apache 2.0 | Hugging Face, Ollama, Kaggle, GGUF 1-4 bits |
-| Qwen3.5-9B (base) | 9B | no disponible | Texto | Apache 2.0 | Hugging Face |
-| Alternativas VLM ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Puntos fuertes publicados |
+|---|---|---|---|---|
+| Alpie Seed 9B | 9.4B | 262K | Apache 2.0 | GPQA Diamond 84.32, AIME 2026 83.33, LiveCodeBench v6 72.99, OCRBench 90.30 |
+| Qwen3.5-9B (modelo base) | 9B | no disponible | no disponible | Referencia de comparacion; Alpie Seed supera en AIME 2026 (+13.9), HallusionBench (+10.6), LiveCodeBench v6 (+7.4) y GPQA Diamond (+2.6), y queda por detras en MathVision (-2.1) |
+| Gemma 4 | no disponible | no disponible | no disponible | Comparado en las graficas de la model card; cifras no disponibles en el texto |
+| GPT-OSS 20B | 20B (MoE) | no disponible | no disponible | Comparado en razonamiento, codigo y agentes; reporta AIME 2025 |
+| Sarvam 30B | 30B (MoE) | no disponible | no disponible | Comparado en razonamiento, codigo y agentes; reporta AIME 2025 |
+| Qwen3-VL | no disponible | no disponible | no disponible | Comparado en benchmarks de vision |
+| GPT-5-Nano | no disponible | no disponible | no disponible | Comparado en benchmarks de vision |
+| Gemini 2.5 Flash-Lite | no disponible | no disponible | no disponible | Comparado en benchmarks de vision |
 
-La información disponible solo permite comparar con el modelo base Qwen3.5-9B, del que Alpie Seed hereda arquitectura y parámetros pero añade el encoder de visión, el post-entrenamiento específico y los formatos cuantizados. No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con otros modelos de la misma categoría.
+La comparativa con Qwen3.5-9B es la mas solida porque el autor publica diferencias explicitas frente a su modelo base. El resto de comparaciones procede de graficas y notas del autor, con la advertencia de que los arneses y versiones de benchmark no son homogeneos.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación inherente a los modelos de lenguaje de 9B parámetros, especialmente en tareas de razonamiento complejo o con contexto muy largo.
-- Los datos de benchmarks no están disponibles en la información proporcionada, por lo que no es posible verificar el rendimiento real frente a modelos competidores.
-- El soporte multilingüe se centra en inglés e idiomas índicos; el español no figura entre los idiomas declarados, por lo que el rendimiento en castellano no está garantizado.
-- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo se distribuye sin garantía y el autor no asume responsabilidad por el uso.
-- Las builds GGUF de 1 y 2 bits pueden degradar significativamente la calidad de razonamiento y la fidelidad visual; se recomienda validar en el caso de uso concreto antes de producción.
-- El modelo es un fine-tune de Qwen3.5-9B; los sesgos del modelo base pueden persistir.
-- La model card no detalla la composición del dataset de entrenamiento ni el número de tokens, lo que dificulta evaluar la cobertura y los posibles sesgos de los datos.
-- El contexto de 262K puede requerir memoria adicional considerable en GPUs de consumo; las builds de Ollama limitan a 256K.
-- La información sobre tool calling y uso en agentes no está confirmada en la documentación disponible.
+- Los benchmarks publicados corresponden exclusivamente al build de 16 bits con thinking activado; no hay evaluacion de los builds cuantizados, que pueden degradar notablemente el rendimiento, especialmente IQ1_M e IQ2_M.
+- El autor advierte de una caida clara de calidad en el build IQ1_M de 3.0 GB.
+- Riesgo de alucinacion: no se publican tasas especificas de alucinacion; HallusionBench (79.88) sugiere que el modelo aun comete errores en tareas visuales con preguntas enganosas.
+- Cobertura linguistica limitada a ingles y diez idiomas de la India; no se declara soporte para castellano ni para otras lenguas europeas.
+- Las comparaciones con modelos de terceros no son homogeneas: distintos arneses, prompts y versiones de benchmark, y anos de AIME diferentes (2026 frente a 2025).
+- Algunas cifras del modelo base y de Gemma 4 proceden de fuentes de terceros y se marcan como indicativas.
+- No se documenta el dataset de entrenamiento ni el numero de tokens, lo que dificulta evaluar sesgos heredados del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y las condiciones del modelo base Qwen3.5-9B.
+- La ficha no documenta explicitamente el soporte de vLLM o TGI; la compatibilidad se infiere de mantener la arquitectura de Qwen3.5, no de una declaracion del autor.
+- El repositorio principal pesa 18.8 GB, por encima de los 17.5 GB de pesos en BF16, lo que hay que tener en cuenta al planificar el almacenamiento.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/169Pi/Alpie_seed
-- Hugging Face (GGUF): https://huggingface.co/169Pi/Alpie_Seed_GGUF
-- Informe técnico (PDF): https://huggingface.co/169Pi/Alpie_seed/resolve/main/Alpie%20Seed%20Final%20Technical%20Report.pdf
-- Demo en vídeo (móvil offline): https://huggingface.co/169Pi/Alpie_seed/resolve/main/alpie_offline_mobile_demo_fast.mp4
-- Ollama: https://ollama.com/169pi/alpie-seed
-- Kaggle: https://www.kaggle.com/models/alpie/alpie-seed-9b
-- GitHub: https://github.com/169Pi
-- X: https://x.com/169Pi_ai
-- LinkedIn: https://www.linkedin.com/company/169pi
-- YouTube: https://www.youtube.com/@169pi
-- Instagram: https://www.instagram.com/169pi.ai/
-- PocketPal (demo móvil): https://github.com/a-ghorbani/pocketpal-ai
+- Repositorio principal en Hugging Face: https://huggingface.co/169Pi/Alpie_seed
+- Repositorio GGUF: https://huggingface.co/169Pi/Alpie_Seed_GGUF
+- Pagina de Ollama: https://ollama.com/169pi/alpie-seed
+- Modelo en Kaggle: https://www.kaggle.com/models/alpie/alpie-seed-9b
+- Informe tecnico (PDF): https://huggingface.co/169Pi/Alpie_seed/resolve/main/Alpie%20Seed%20Final%20Technical%20Report.pdf
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -2,51 +2,49 @@
 
 ## Resumen
 
-tiny-extract-0.8b es un modelo de lenguaje de 752.393.024 parametros (aproximadamente 0,75 mil millones) desarrollado por ScriptBoyDK7 y cuantizado en formato GGUF por mradermacher. El nombre del modelo sugiere una orientacion hacia tareas de extraccion de informacion estructurada a partir de texto, aunque la model card original no detalla explicitamente el proposito ni el proceso de entrenamiento. Esta ficha documenta la version cuantizada publicada por mradermacher, que facilita el despliegue en hardware de consumo mediante llama.cpp y herramientas compatibles con GGUF.
+tiny-extract-0.8b-GGUF es la version cuantizada en formato GGUF del modelo tiny-extract-0.8b, publicado por el usuario mradermacher a partir del modelo base ScriptBoyDK7/tiny-extract-0.8b. Se trata de un modelo pequeno de aproximadamente 752 millones de parametros, orientado a la extraccion estructurada de informacion y a la generacion de salidas JSON, con soporte multimodal (incluye ficheros mmproj para el proyector visual) y etiquetado como compatible con transformers y endpoints.
 
-El modelo base se distribuye bajo la libreria transformers y esta etiquetado para el idioma ingles. La cuantizacion incluye un rango amplio de tipos (desde Q2_K hasta f16, pasando por IQ4_XS y Q8_0), lo que permite ajustar el equilibrio entre tamano y calidad segun los recursos disponibles. El repositorio incluye ademas ficheros mmproj (multi-modal supplement), lo que indica que el modelo base podria tener capacidades multimodales, aunque no se especifica que modalidad adicional soporta.
+El modelo esta disenado para tareas de "system-1": extraccion rapida y directa de datos estructurados a partir de entradas de texto o multimodal, en lugar de razonamiento profundo de multiples pasos. Su tamano reducido lo hace adecuado para despliegues en entornos con recursos limitados, incluidas GPU de consumo, y su licencia Apache 2.0 facilita el uso comercial.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente un modelo pequeno y cuantizado para tareas de extraccion o procesamiento de texto en entornos con recursos limitados. No obstante, la ausencia de informacion sobre licencia, contexto, datos de entrenamiento y benchmarks obliga a tratar muchos apartados como no disponibles.
+La relevancia actual de esta ficha radica en que ofrece una alternativa ligera y cuantizable para pipelines de extraccion de datos, validacion de JSON y procesamiento documental, donde modelos de mayor tamano resultan sobredimensionados o demasiado costosos de ejecutar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformers; probablemente transformer decoder-only, sin confirmar) |
-| Parametros totales | 752.393.024 (dato real de safetensors) |
-| Parametros activos | no aplica (no es MoE, segun la informacion disponible) |
+| Arquitectura | no disponible (etiquetado como qwen3.5 en los tags) |
+| Parametros totales | 752.393.024 (aproximadamente 0,75B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; ademas mmproj-f16 y mmproj-Q8_0 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base ScriptBoyDK7/tiny-extract-0.8b. Por el nombre, la libreria declarada (transformers) y el tamano (0,75 mil millones de parametros), es plausible que se trate de un transformer decoder-only de pequena escala, pero la model card no confirma ni la familia arquitectonica ni si incorpora innovaciones como atencion lineal, decodificacion especulativa o mezcla de expertos. Tampoco se documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna mas alla de los tags de la model card, que mencionan qwen3.5, multimodal, grpo, sft y system-1. Esto sugiere que el modelo base fue entrenado combinando ajuste supervisado (SFT) y aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), una tecnica habitual para mejorar el cumplimiento de formatos y la precision en tareas estructuradas. El tag "multimodal" y la presencia de ficheros mmproj indican soporte para entradas visuales junto con texto.
 
-La informacion disponible se limita al proceso de cuantizacion realizado por mradermacher: cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) y la generacion de ficheros mmproj, que en el ecosistema llama.cpp se asocian a modelos multimodales (tipicamente vision-lenguaje). No se especifica que modalidad adicional cubre el mmproj ni como se entreno esa parte. Los quants ponderados o con imatrix no estaban disponibles en el momento de la publicacion.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni detalles sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Esta ficha corresponde a la version cuantizada realizada por mradermacher mediante cuantizacion estatica y conversion desde el formato Hugging Face del modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta "conversational" del repositorio.
-- Extraccion de informacion: el nombre del modelo sugiere especializacion en tareas de extraccion estructurada, aunque no se documenta formalmente.
-- Posible soporte multimodal: la presencia de ficheros mmproj indica que el modelo base podria procesar entradas adicionales (probablemente imagenes), sin confirmacion en la model card.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere integracion con infraestructura de inferencia tipo Hugging Face Endpoints o APIs compatibles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Modo thinking, vision o audio: no confirmado; solo se intuye una posible componente multimodal por los ficheros mmproj.
+- Extraccion estructurada de informacion y generacion de salidas JSON.
+- Procesamiento multimodal (texto e imagen) mediante el proyector mmproj incluido.
+- Generacion de texto conversacional (tag conversational).
+- Orientado a tareas de "system-1": respuestas rapidas y directas sin cadenas de razonamiento extensas.
+- Compatible con endpoints de inferencia (tag endpoints_compatible).
+- Soporte de cuantizacion amplio para despliegue en CPU y GPU.
+- No se documentan capacidades de tool calling, agentes multi-paso ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Extraccion de campos estructurados de documentos: dado el nombre y el tamano reducido, el modelo podria emplearse para convertir texto no estructurado (correos, facturas, formularios) en JSON con campos predefinidos, desplegado en CPU o GPU de gama baja.
-- Clasificacion y etiquetado de texto a gran escala: con 0,75 mil millones de parametros y cuantizacion Q4_K_M (0,6 GB), es viable procesar lotes grandes en una sola GPU de consumo o incluso en CPU, lo que abarata el etiquetado masivo.
-- Prototipado rapido de pipelines de NLP: al ser un GGUF pequeno, permite validar ideas en llama.cpp u Ollama antes de invertir en modelos mayores, reduciendo el coste de iteracion.
-- Despliegue en dispositivos con recursos limitados: portatiles sin GPU dedicada, Raspberry Pi de gama alta o entornos edge donde un modelo de 0,6-0,9 GB cabe en RAM.
-- Asistente conversacional ligero en ingles: la etiqueta "conversational" sugiere uso en chatbots de dominio acotado donde la latencia y el coste importan mas que la profundidad de razonamiento.
-- Preprocesamiento en pipelines multimodales: si el mmproj confirma capacidades de vision, podria usarse para extraer texto o descripciones de imagenes antes de pasarlas a un modelo mayor.
-- Filtrado y enrutamiento en sistemas RAG: un modelo pequeno puede decidir que fragmentos son relevantes o extraer metadatos antes de invocar un modelo de mayor tamano, reduciendo costes de inferencia.
+- Extraccion de campos de facturas o recibos: el modelo puede recibir una imagen o texto y devolver un JSON con los campos relevantes, aprovechando su soporte multimodal y su entrenamiento en structured-output.
+- Validacion y normalizacion de formularios: en pipelines de ingestion de datos, se usaria para convertir texto libre en esquemas JSON estrictos antes de insertarlos en bases de datos.
+- Procesamiento de documentos en el borde (edge): gracias a su tamano de 0,75B y a las cuantizaciones Q4_K_S o Q4_K_M (0,6 GB), puede ejecutarse en dispositivos con poca memoria para extraer metadatos localmente.
+- Clasificacion y etiquetado de contenido: el modelo puede asignar categorias estructuradas a textos o imagenes en tareas de moderacion o enrutamiento.
+- Automatizacion de extraccion en lotes: con cuantizaciones pequenas y baja latencia esperada, es adecuado para procesar grandes volumenes de documentos en servidores modestos.
+- Asistente de extraccion en herramientas internas: integrado via llama.cpp u Ollama, puede servir como motor de extraccion para aplicaciones de escritorio o entornos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-0,6 GB con Q4_K_M o Q4_K_S; 0,9 GB con Q8_0; 1,6 GB con f16. Los ficheros mmproj anaden 0,2-0,3 GB si se usa la componente multimodal.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060) es suficiente para los quants pequenos; en entornos profesionales, A100 o H100 no aportan ventaja significativa por el tamano reducido del modelo.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp, Ollama (mediante importacion del GGUF), LM Studio, text-generation-webui, y servidores compatibles con la API de llama.cpp. Para el modelo base en safetensors, transformers con PyTorch.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera una latencia muy baja en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente 0,5-0,6 GB con Q2_K o Q3_K, 0,6 GB con Q4_K_S/IQ4_XS/Q4_K_M, 0,7 GB con Q5/Q6, 0,9 GB con Q8_0 y 1,6 GB con f16. El proyector multimodal anade 0,2-0,3 GB.
+- GPU recomendadas: cualquier GPU de consumo con 2 GB o mas de VRAM es suficiente; tambien funciona en CPU.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el modelo base es compatible con transformers y endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| tiny-extract-0.8b (este) | 752 M | no disponible | no disponible | GGUF, safetensors | Cuantizado por mradermacher; posible multimodal por mmproj |
-| Qwen2.5-0.5B | 494 M | 32 K (segun version) | Apache 2.0 (tipico) | safetensors, GGUF | Alternativa pequena con licencia permisiva y contexto documentado |
-| Llama 3.2 1B | 1,24 B | 128 K | Llama 3.2 Community License | safetensors, GGUF | Mayor tamano y contexto amplio, con restricciones de licencia |
-| SmolLM2-360M | 362 M | 8 K (tipico) | Apache 2.0 | safetensors, GGUF | Modelo pequeno orientado a eficiencia en edge |
+| tiny-extract-0.8b-GGUF | 0,75B | no disponible | Apache 2.0 | GGUF | Extraccion estructurada y multimodal |
+| Modelos Qwen de ~0,5-1B | ~0,5-1B | no disponible | variable | safetensors/GGUF | Alternativas generalistas de tamano similar; no se dispone de datos concretos en esta ficha |
+| Otros modelos de extraccion JSON pequenos | no disponible | no disponible | variable | GGUF | No se dispone de comparativa cuantitativa en la informacion proporcionada |
 
-La comparativa es orientativa: no se dispone de datos de rendimiento del modelo evaluado para contrastar con las alternativas, y las cifras de contexto y licencia de los modelos comparables deben verificarse en sus fichas oficiales.
+No se dispone de datos de benchmarks ni de comparativas detalladas con modelos concretos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor del modelo base antes de usarlo en produccion.
-- Ausencia de benchmarks: no hay evidencia publicada sobre calidad en tareas de extraccion, razonamiento o generacion, por lo que su rendimiento real es incierto.
-- Idioma limitado al ingles: no se declara soporte de castellano ni de otros idiomas, lo que restringe su uso en entornos hispanohablantes.
-- Contexto desconocido: se desconoce la ventana de contexto, lo que impide planificar tareas con documentos largos.
-- Riesgo de alucinacion: como cualquier modelo generativo de pequeno tamano, es propenso a inventar informacion, especialmente en tareas de extraccion donde la precision es critica.
-- Posible multimodalidad no documentada: los ficheros mmproj sugieren vision, pero no se especifica que modalidad ni con que calidad; no debe asumirse su funcionamiento sin pruebas.
-- Cuantizaciones de baja calidad (Q2_K, Q3_K_S) pueden degradar notablemente la coherencia; se recomienda Q4_K_M o superior para uso real.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria ni casos de uso reportados.
-- Fecha de creacion atipica (2026-12-10) en los metadatos: conviene verificar la integridad y procedencia del repositorio.
+- Solo soporta ingles (idioma declarado: en); el rendimiento en castellano u otros idiomas no esta garantizado.
+- Modelo de 0,75B: capacidad de razonamiento limitada; no es adecuado para tareas complejas de multiples pasos.
+- Riesgo de alucinacion en la extraccion de campos inexistentes o ambiguos; conviene validar las salidas JSON con esquemas.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar la calidad de la extraccion; se recomienda Q4_K_M o superior para produccion.
+- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base y de los datos de entrenamiento originales.
+- No hay informacion sobre la longitud de contexto soportada, lo que limita la planificacion de entradas largas.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/tiny-extract-0.8b-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/tiny-extract-0.8b-GGUF
 - Modelo base: https://huggingface.co/ScriptBoyDK7/tiny-extract-0.8b
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#tiny-extract-0.8b-GGUF
-- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Analisis de calidad de quants (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Grafico comparativo de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Pagina de resumen del modelo: https://hf.tst.eu/model#tiny-extract-0.8b-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia sobre uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

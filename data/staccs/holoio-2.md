@@ -2,99 +2,109 @@
 
 ## Resumen
 
-HOLOIO-2 es un modelo de generacion de texto de tipo byte-level desarrollado por el autor independiente staccs. Con 14,37 millones de parametros aprendidos (dim 384, 8 capas, 6 cabezas, FF 1024, longitud maxima 176), esta disenado especificamente para tareas de E/S (I/O) a nivel de byte: conversion de nombres de dominio a QNAME de DNS, generacion de peticiones y respuestas HTTP/1.0, y creacion de diccionarios de handshake extendido BitTorrent. No utiliza tokenizador: opera directamente sobre bytes con un vocabulario de 272 simbolos (256 tokens de byte mas 16 tokens de control).
+HoloIO-2 es un modelo de lenguaje de tipo transformer "byte-native" desarrollado por el autor staccs dentro del proyecto HoloIO Lab. Con 14.371.200 parámetros, está diseñado específicamente para tareas de E/S (I/O) a nivel de byte: protocolos de red como DNS, HTTP, BitTorrent, TCP ack, framing con prefijo de longitud o codificación bencode. No es un modelo de propósito general, sino un especialista compacto entrenado sobre un corpus cerrado de familias de tareas de protocolo.
 
-El modelo se entrena desde cero sobre transcripciones sinteticas de bytes, sin partir de ningun modelo frontera. Su relevancia radica en que demuestra un enfoque alternativo a los LLM convencionales: en lugar de predecir tokens de lenguaje natural, aprende protocolos de red en su representacion binaria exacta, con una evaluacion held-out de 89,68% de coincidencia exacta (391/436 ejemplos). La revision incluye un pulido de 2000 pasos en GPU AMD Radeon 8060S mediante torch-directml, ademas de circuitos compilados en pesos y un organo holografico FHRR/VSA independiente.
+El modelo combina un transformer estándar de 8 capas (dimensión 384, 6 cabezas, feed-forward 1024, longitud máxima 176) con un vocabulario de 272 tokens (256 bytes crudos más 16 tokens de control). Sobre esa base se empaquetan circuitos "in-weight" (`circ.*`), tensores holográficos FHRR/VSA (`holo.*`) y un componente DeltaRAM (`delta_ram.weight`) dentro de un único checkpoint safetensors de 97 tensores.
+
+Su relevancia es experimental: demuestra un enfoque de memoria en pesos y representaciones vectoriales simbólicas (VSA/HRR) orientado a I/O verificable, con recibos Ed25519 y anclaje en Solana. El autor declara resultados auto-evaluados (90,37% exacto en semilla 7007) y reconoce explícitamente que no existe verificador externo ni benchmark de rendimiento en hardware real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | holoio_byte_llama (transformer byte-level con organos compilados) |
-| Parametros totales | 14.371.200 aprendidos (15.719.300 en metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 176 tokens de byte (max_len) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo byte-level, sin tokenizador) |
+| Arquitectura | Transformer byte-native (8 capas, dim 384, 6 cabezas, FF 1024) con circuitos in-weight, tensores holograficos FHRR/VSA y DeltaRAM |
+| Parametros totales | 14.371.200 (metadatos Hub: 15.719.300) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 176 tokens (max_len) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (operacion a nivel de byte, no orientada a lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (97 tensores, 62,9 MB) |
+| Formato de pesos | safetensors (`model.safetensors`, 97 tensores, 62.886.874 bytes) |
+
+Vocabulario: 272 tokens (256 bytes crudos + 16 tokens de control). Checkpoint sha256: `a25e76defa24ef5ab4e678c726c262b7fcf8f97a281f52bc1fe0baa123434890`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de tipo byte-level con dimension 384, 8 capas, 6 cabezas de atencion, 6 cabezas KV y capa feed-forward de 1024. El vocabulario es de 272 simbolos (256 tokens de byte mas 16 de control) y no emplea tokenizador. El checkpoint incluye pesos aprendidos, circuitos compilados (`circ.*`), un organo holografico FHRR/VSA independiente (`holo.*`) y una matriz `delta_ram.weight` de 1024x32. Los circuitos compilados, el holograma y DeltaRAM son organos de pesos fijos, no aprendidos por gradiente.
+HoloIO-2 es un transformer byte-native de 8 capas con dimensión 384, 6 cabezas de atención y feed-forward de 1024. El vocabulario de 272 tokens (256 bytes más 16 de control) permite operar directamente sobre bytes sin tokenizador subword, lo que encaja con su dominio objetivo: manipulación exacta de tramas binarias y mensajes de protocolo. El checkpoint empaqueta 97 tensores: 75 pesos del modelo más 22 tensores extras de circuitos (`circ.*`), hologramas (`holo.*`) y DeltaRAM (`delta_ram.weight`), que actúan como memoria en pesos y representaciones vectoriales simbólicas.
 
-El entrenamiento se realizo en tres fases: una fase 1 en un Mac M5 Pro con 8000 pasos sobre el corpus v2 (batch 48, max_len 176, perdida 0,005); un pulido 1 en una AMD Radeon 8060S via torch-directml con 2000 pasos (63,4 muestras/s, batch 16, lr 8e-5, 504,6 s) dirigido a las tareas debiles (dns_q, http_resp, frame, ctx); y un pulido 2 focalizado en ctx/dns_q/frame/bt_msg que seguia en entrenamiento al empaquetar esta revision. No se realizo barrido de hiperparametros. El autor declara explicitamente que no esta construido sobre leCore ni cuenta con su respaldo.
+El entrenamiento se realizó en tres fases: una fase inicial de 8.000 pasos sobre un Mac M5 Pro con corpus v2 y semilla de datos 1101; una fase de pulido (polish1) de 2.000 pasos con lr 8e-5 en una AMD Radeon 8060S vía DirectML; y una segunda fase de pulido (polish2) de 1.500 pasos con lr 5e-5, enfocada en las familias `dns_q`, `ctx`, `frame`, `http_resp` y `bt`. En total, 11.500 pasos de optimizador. El corpus v2 cubre las familias `ack`, `bt_ext`, `bt_hs`, `bt_msg`, `ctx`, `dns_q`, `echo`, `frame`, `http_req`, `http_resp` y `tracker`. No se menciona RLHF, DPO ni datos de entrenamiento de propósito general.
 
 ## Capacidades
 
-- Generacion de bytes exactos para tareas de red: DNS QNAME, peticiones HTTP/1.0 GET, respuestas HTTP/1.0 200 OK y handshake extendido BitTorrent (ut_metadata).
-- Tareas v1 de byte: ack, echo, frame, tracker, bt_hs, bt_msg y ctx (recall de clave/valor en contexto).
-- Comandos de runtime: `CMD_DNS_Q=0x14`, `CMD_HTTP_REQ=0x15`, `CMD_HTTP_RESP=0x16`, `CMD_BT_EXT=0x17`, ademas de los comandos v1.
-- Circuitos compilados en pesos para SHA, Ed25519, Tor y wire.
-- Organo holografico FHRR/VSA y DeltaRAM para memoria asociativa.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (operacion a nivel de byte, sin modelado linguistico).
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto a nivel de byte para tareas de protocolo de red y E/S binaria.
+- Resolución exacta de familias concretas: TCP ack, handshake de extensión BitTorrent, handshake de 68 bytes, framing peer wire, copia con prefijo de longitud, petición y respuesta HTTP/1.0 con cuerpo, y tracker bencode.
+- Recuerdo de clave/valor dentro de la ventana de contexto (familia `ctx`), aunque con rendimiento débil (47,5% exacto).
+- Generación de consultas DNS (familia `dns_q`), también con rendimiento parcial (50% exacto).
+- Capacidad de eco de bytes (familia `echo`, 97,5% exacto).
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento.
+- Capacidades multilingües: no disponibles; el modelo opera sobre bytes, no sobre texto natural.
+- Integración con un sistema de recibos verificables Ed25519 y anclaje en Solana (HoloIO RPC), fuera del modelo en sí.
 
 ## Casos de uso
 
-- Generacion de consultas DNS en un resolver o proxy: el modelo convierte un nombre de dominio ASCII en su representacion QNAME wire (etiquetas con prefijo de longitud y cero raiz) en un solo paso, util para construir paquetes DNS sinteticos en pruebas de red.
-- Construccion de peticiones HTTP/1.0 en herramientas de diagnostico: a partir de una ruta en bytes, emite la peticion GET completa, adecuado para clientes ligeros o generadores de trafico de prueba.
-- Sintesis de respuestas HTTP/1.0 200 OK para servidores de simulacion: genera respuestas validas a partir de un cuerpo en bytes, util en entornos de test y fuzzing de parsers.
-- Generacion de handshakes extendidos BitTorrent: convierte un peer_id de 20 bytes en el diccionario bencode de ut_metadata, aplicable en clientes o simuladores de BitTorrent.
-- Evaluacion de parsers y validadores de protocolo: al producir trafico de red byte-exacto, sirve como generador de casos para probar robustez de implementaciones DNS, HTTP o BitTorrent.
-- Demostracion de modelos byte-level sin tokenizador: util en investigacion para estudiar el aprendizaje de protocolos binarios con modelos pequenos (14,37 M de parametros) entrenados desde cero.
-- Daemon de red local: el runtime expone un daemon UDP/TCP (`--udp-port 17410 --tcp-port 17411`) que puede desplegarse como servicio de generacion de bytes de protocolo en una maquina local.
+- Generación y validación de mensajes HTTP/1.0: el modelo produce peticiones y respuestas HTTP con cuerpo de forma exacta (40/40 en ambas familias en la semilla 7007), útil como generador de tramas de prueba en suites de fuzzing de servidores y proxies.
+- Simulación de handshakes BitTorrent: genera handshakes de 68 bytes, handshakes de extensión y framing peer wire de forma exacta, adecuado para construir clientes o simuladores de pares en entornos de test sin depender de implementaciones completas.
+- Construcción de consultas DNS: aunque con precisión del 50% (20/40), puede usarse como generador de consultas candidatas en pruebas de parsers DNS, siempre con validación posterior obligatoria.
+- Framing con prefijo de longitud: la familia `frame` obtiene 40/40, por lo que el modelo sirve para generar tramas de longitud-prefijo en protocolos binarios personalizados durante pruebas de integración.
+- Codificación de trackers bencode: la familia `tracker` obtiene 40/40, lo que permite generar respuestas de tracker en formato bencode para tests de clientes BitTorrent.
+- Recuerdo de clave/valor en contexto corto: la familia `ctx` (19/40) puede emplearse como banco de pruebas para investigar mecanismos de memoria en pesos (DeltaRAM, hologramas FHRR/VSA) en modelos pequeños, no como componente de producción.
+- Investigación en memoria en pesos y VSA/HRR: el empaquetado de circuitos `circ.*`, tensores `holo.*` y DeltaRAM en un único checkpoint lo convierte en una plataforma experimental para estudiar representaciones vectoriales simbólicas en transformers.
 
 ## Benchmarks y rendimiento
 
-Evaluacion held-out sobre corpus v2 (semilla 3003, 436 ejemplos): 391/436 coincidencia exacta = 89,68%; perdida objetivo 0,00742 nats, perplejidad 1,00744, precision de token objetivo 99,71%.
+Resultados auto-evaluados en semilla retenida 7007 (per_task=40), según la model card:
 
-| Tarea | Exacto | Tarea | Exacto |
-|---|---:|---|---:|
-| ack | 40/40 | http_req | 40/40 |
-| bt_ext | 40/40 | http_resp | 40/40 |
-| bt_hs | 40/40 | tracker | 40/40 |
-| echo | 40/40 | bt_msg | 35/36 (97,2%) |
-| frame | 39/40 (97,5%) | ctx | 20/40 (50%) |
-| dns_q | 17/40 (42,5%) | | |
+| Tarea | Exacto | Notas |
+|---|---:|---|
+| ack | 40/40 | Aritmética de TCP ack |
+| bt_ext | 40/40 | Handshake de extensión BitTorrent |
+| bt_hs | 40/40 | Handshake de 68 bytes |
+| bt_msg | 36/36 | Framing peer wire |
+| ctx | 19/40 | 47,5%, recuerdo clave/valor débil |
+| dns_q | 20/40 | 50%, error off-by-one en longitud de etiqueta |
+| echo | 39/40 | 97,5%, un byte perdido |
+| frame | 40/40 | Copia con prefijo de longitud |
+| http_req | 40/40 | Petición HTTP/1.0 |
+| http_resp | 40/40 | Respuesta HTTP/1.0 con cuerpo |
+| tracker | 40/40 | Tracker bencode |
+| **Total** | **394/436 = 90,37%** | byte loss 0,00775 nats, ppl 1,00778, precisión de token objetivo 99,673% |
 
-Las pruebas unitarias de runtime v2 pasan 5/5 sobre el snapshot del pulido 1 (`evidence/v2_unit_tests.json`). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La versión inicial pre-polish (semilla 3003) obtuvo 391/436 = 89,68%. El autor indica que los resultados son auto-evaluados y que no existe verificador externo. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 62,9 MB en safetensors; con 14,37 M de parametros, la inferencia cabe holgadamente en menos de 1 GB de memoria, incluso en CPU.
-- GPU recomendadas: no se requieren GPU dedicadas; el autor entreno el pulido en una AMD Radeon 8060S via torch-directml y ejecuta en macOS con MLX.
-- Cabe en cualquier GPU consumer y en CPU: si, por el tamano reducido del modelo.
-- Opciones de despliegue: runtime propio HOLOIO (`python -m holoio.daemon`), MLX en macOS, NumPy puro en Windows/AMD. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: durante el entrenamiento se registraron 63,4 muestras/s en AMD Radeon 8060S (batch 16); no se publican cifras de latencia de inferencia.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 14,37M de parámetros y un checkpoint de 62,9 MB, la huella en memoria es mínima y cabe en cualquier GPU consumer o incluso en CPU.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en un Mac M5 Pro y en una AMD Radeon 8060S vía DirectML, lo que indica soporte para hardware Apple y AMD.
+- Cabe en GPU consumer: sí, por tamaño (menos de 100 MB de pesos en precisión nativa).
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; la librería es `custom` y el autor menciona un entorno propio ("HoloIO Userland") y un RPC en `rpc.holosol.xyz`.
+- Latencia y throughput estimados: no disponibles; el autor reconoce que el benchmark de throughput en Vulkan sobre hardware real está pendiente.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la informacion proporcionada. HOLOIO-2 es un modelo byte-level especializado en protocolos de red de 14,37 M de parametros, sin equivalentes directos documentados en la ficha. Como referencia de la misma familia, el autor menciona HOLOIO-1 (modelo anterior de la misma linea, con runtime compartido), pero no se aportan especificaciones comparativas detalladas.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HOLOIO-2 | 14,37 M | 176 | MIT | Hugging Face (staccs/HoloIO-2) |
-| HOLOIO-1 | no disponible | no disponible | MIT (segun coleccion) | Hugging Face (coleccion holoio-lab) |
-| Alternativas byte-level | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (transformers byte-native especializados en protocolos de red con memoria en pesos y VSA/HRR). El propio autor lista otros modelos de su colección (HoloIO-1, HoloIO-3, HoloIO-4, Qwen4-35B-A3B-HoloIO-Specialists, Qwen3.5-0.8B-HoloIO-Specialists), pero no se aportan datos de rendimiento de esos modelos para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Tareas debiles declaradas por el autor: ctx (recall de clave/valor en contexto) con 50% y dns_q con 42,5% de coincidencia exacta; no deben usarse en produccion sin validacion adicional.
-- El pulido 2 estaba en entrenamiento al empaquetar la revision; las metricas publicadas corresponden al pulido 1 y pueden cambiar.
-- Entrenado exclusivamente sobre transcripciones sinteticas de bytes (tareas v1 y v2); no se ha fine-tuneado desde un modelo frontera, por lo que su generalizacion fuera de las tareas de protocolo es limitada.
-- Longitud de contexto muy reducida (176 tokens de byte), insuficiente para conversaciones o documentos largos.
-- Sin tokenizador ni modelado linguistico: no es adecuado para generacion de texto en lenguaje natural ni tareas multilingues.
-- Los circuitos compilados, el holograma FHRR/VSA y DeltaRAM son organos de pesos fijos no aprendidos por gradiente; su comportamiento no se deriva del entrenamiento.
-- El autor declara explicitamente que no debe reclamarse SOTA ni compatibilidad con leCore.
-- Licencia MIT: permite uso comercial, pero el modelo no incluye garantias de correccion en protocolos reales; validar siempre las salidas byte-exactas antes de integrarlas en sistemas de red.
-- Riesgo de alucinacion en tareas fuera de distribucion: al generar bytes directamente, las salidas incorrectas pueden producir paquetes malformados sin aviso.
+- Resultados auto-evaluados: el autor declara explícitamente "No outside verifier yet · Coin not minted" y que las gates 1-5 y 7 son auto-ejecutadas, con la gate 6 medida y descartada.
+- Precisión no exacta en varias familias: `ctx` (47,5%) y `dns_q` (50%) tienen tasas de acierto bajas, con errores off-by-one en longitud de etiqueta DNS y recuerdo clave/valor débil. El autor admite "not exact (weak families remain)".
+- Ventana de contexto muy corta: 176 tokens, insuficiente para conversaciones multi-turno o documentos largos.
+- Dominio muy restringido: no es un modelo de propósito general; no se documentan capacidades de lenguaje natural, razonamiento, código general ni matemáticas.
+- Idiomas soportados: no disponibles; opera a nivel de byte.
+- Riesgo de alucinación: no evaluado de forma estándar; en tareas de protocolo, los errores de byte producen tramas inválidas, lo que exige validación externa en cualquier uso real.
+- Licencia MIT: permite uso comercial, pero el modelo depende de un ecosistema propietario/experimental (RPC `rpc.holosol.xyz`, anclaje en Solana) cuyas condiciones no se detallan.
+- Benchmark de rendimiento en hardware real pendiente (Vulkan), según el propio autor.
+- Estado del proyecto: el reindexado de especificaciones se reporta como 234 pass / 55 partial / 22 miss / 2 blocked, lo que indica componentes incompletos.
+- No se documentan sesgos conocidos ni evaluación de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/staccs/HoloIO-2
-- Coleccion HoloIO Lab: https://huggingface.co/collections/staccs/holoio-lab-6b23317ef521ad6f1d8c5e5e
-- Documentacion de procedencia (referenciada): `docs/LECORE_PROVENANCE.md` en HoloIO-1
-- Evidencia de pruebas unitarias (referenciada): `evidence/v2_unit_tests.json`
+- Modelo en Hugging Face: https://huggingface.co/staccs/HoloIO-2
+- Colección HoloIO Lab: https://huggingface.co/collections/staccs/holoio-lab-6b23317ef521ad6f1d8c5e5e
+- HoloIO-1: https://huggingface.co/staccs/HoloIO-1
+- HoloIO-3: https://huggingface.co/staccs/HoloIO-3
+- HoloIO-4: https://huggingface.co/staccs/HoloIO-4
+- Qwen4 Specialists: https://huggingface.co/staccs/Qwen4-35B-A3B-HoloIO-Specialists
+- Qwen3.5 Specialists: https://huggingface.co/staccs/Qwen3.5-0.8B-HoloIO-Specialists
+- RPC de verificación HoloIO: https://rpc.holosol.xyz/holoio/v1/run?task=ack&src=000000070040
+- Script de verificación (referenciado en la model card): `scripts/verify_holoio1.py`
+- Sitio del autor (radio y player): https://fullstacc.fun

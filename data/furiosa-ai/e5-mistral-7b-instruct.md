@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`furiosa-ai/e5-mistral-7b-instruct` es un repositorio que empaqueta el modelo de embeddings de texto `intfloat/e5-mistral-7b-instruct` junto con un Furiosa Executable Bundle (FXB) para ejecutarlo sobre aceleradores FuriosaAI RNGD mediante la librería Furiosa-LLM. No se trata de un modelo nuevo: el autor (furiosa-ai) redistribuye los pesos originales en FP16 del modelo de Intel/Intfloat y añade los artefactos necesarios para su despliegue en hardware propietario. El modelo base es un ajuste fino del backbone decoder denso Mistral-7B-v0.1 orientado a generar embeddings de 4.096 dimensiones mediante last-token pooling y normalización L2.
+`furiosa-ai/e5-mistral-7b-instruct` es un paquete de despliegue publicado por FuriosaAI que empaqueta el modelo de embeddings `intfloat/e5-mistral-7b-instruct` junto con un Furiosa Executable Bundle (FXB) para ejecutarlo en el acelerador FuriosaAI RNGD mediante la librería Furiosa-LLM. No se trata de un modelo nuevo: los pesos son los del modelo upstream, en FP16 y sin cuantización, y el valor añadido del repositorio es la compilación lista para el hardware de FuriosaAI.
 
-El problema que resuelve es el de la recuperación semántica y la similitud de textos de alta calidad: E5-Mistral-7B-Instruct es un modelo *instruction-aware*, lo que significa que las consultas se prefijan con una descripción de tarea en el formato `Instruct: ...\nQuery: ...`, mientras que los documentos se indexan sin instrucción. Con 7.110.660.096 parámetros y pesos safetensors, se posiciona en la gama de modelos de embeddings de 7B, un segmento que prioriza calidad de recuperación sobre latencia y coste.
+El modelo subyacente es un encoder de texto basado en el backbone decoder denso Mistral-7B-v0.1, afinado para tareas de recuperación y similitud semántica. Genera embeddings densos de 4.096 dimensiones mediante last-token pooling y normalización L2, y es instruction-aware: las consultas se prefijan con una descripción de tarea en formato `Instruct: ...\nQuery: ...`, mientras que los documentos se indexan sin instrucción.
 
-La relevancia de esta ficha concreta es operativa: permite ejecutar el modelo sobre RNGD con un único acelerador (tensor-parallel de 8 PEs, es decir, una tarjeta completa) y exponerlo mediante un servidor compatible con la API de OpenAI (`/v1/embeddings`). Está publicado bajo licencia MIT ydeclara soporte únicamente para inglés, aunque el modelo subyacente fue ajustado con datos multilingües.
+Su relevancia actual es acotada pero específica: permite servir un modelo de embeddings de 7B con una API compatible con OpenAI (`/v1/embeddings`) sobre RNGD, con paralelismo tensorial de 8 PEs que cabe en una sola tarjeta. Para quien no use hardware FuriosaAI, la referencia correcta es el repositorio upstream.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral (backbone decoder denso), clase `MistralModel` |
-| Parámetros totales | 7.110.660.096 |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantización | ninguno; se usan los pesos FP16 originales del modelo upstream |
-| Idiomas soportados | inglés (declarado); el modelo upstream se ajustó con datos multilingües pero se recomienda para inglés |
+| Arquitectura | Mistral (backbone decoder denso), `MistralModel` |
+| Parametros totales | no disponible en la informacion proporcionada (el nombre del modelo indica 7B; el recuento no esta verificado) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | sin cuantizacion; pesos upstream en FP16 |
+| Idiomas soportados | ingles (el modelo upstream se afinó con datos multilingues, pero recomienda uso principal en ingles) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (más FXB, Furiosa Executable Bundle, para RNGD) |
-| Dimensión de embedding | 4.096 |
-| Pooling | last-token pooling con normalización L2 |
-| Pipeline | feature-extraction |
-| Hardware soportado | FuriosaAI RNGD (8 PEs por tarjeta, tensor-parallel size 8) |
-| Tamaño del repositorio | 28,8 GB |
+| Formato de pesos | safetensors, mas Furiosa Executable Bundle (FXB); tamano del repo 28,8 GB |
+| Dimension de embedding | 4.096 |
+| Pooling | last-token pooling con normalizacion L2 |
+| Pipeline | feature-extraction (text-embeddings-inference, endpoints compatibles) |
+| Hardware soportado | FuriosaAI RNGD |
+| Motor de inferencia | Furiosa-LLM |
+| Estrategia de paralelismo | tensor-parallel de 8 PEs, equivalente a una tarjeta RNGD |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder denso basado en Mistral-7B-v0.1, reutilizado como extractor de representaciones en lugar de como generador autoregresivo. La representación se obtiene tomando el estado oculto del último token y aplicando normalización L2, lo que produce vectores de 4.096 dimensiones cuyo producto escalar equivale a la similitud coseno. El ajuste fino del modelo upstream se realizó sobre datos multilingües supervisados con formato de instrucción, de modo que el modelo aprende a condicionar el embedding de la consulta a una descripción explícita de la tarea de recuperación.
+El backbone es Mistral-7B-v0.1, un transformer decoder denso con atención de ventana deslizante y grouped-query attention en su configuración original. Sobre ese backbone, el modelo upstream aplica un ajuste fino supervisado orientado a instrucciones para convertir el decoder en un encoder de frases: la representación se extrae del último token y se normaliza en L2, de modo que el producto escalar entre vectores equivale a la similitud coseno.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni la presencia de etapas de RLHF o DPO en el ajuste del modelo base. La innovación técnica relevante en este repositorio no está en el entrenamiento, sino en el empaquetado: el FXB precompilado permite ejecutar el modelo en RNGD sin recompilación, con una estrategia de paralelismo de tensor de 8 PEs que ocupa una tarjeta completa y sin aplicar cuantización, manteniendo los pesos en FP16.
+El repositorio de FuriosaAI no aporta información sobre el conjunto de datos de entrenamiento, el número de tokens vistos, la composición del corpus ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco documenta innovaciones de decodificación especulativa ni mecanismos de atención lineal. El único detalle técnico propio del paquete es la compilación a FXB para RNGD y el mapeo de paralelismo tensorial a 8 PEs por tarjeta.
 
 ## Capacidades
 
-- Generación de embeddings densos de 4.096 dimensiones para textos y consultas.
-- Recuperación semántica (*retrieval*) instruction-aware: prefijo de tarea en consultas, documentos sin instrucción.
-- Similitud semántica entre pares de textos mediante producto escalar de vectores normalizados.
-- Clasificación y clustering de textos a partir de representaciones vectoriales.
-- Indexación de documentos para motores de búsqueda vectorial.
-- Servicio HTTP compatible con la API de OpenAI (`/v1/embeddings`), lo que facilita la integración con clientes existentes.
+- Generación de embeddings densos de 4.096 dimensiones para texto, con normalización L2 y producto escalar equivalente a similitud coseno.
+- Recuperación de pasajes (retrieval) y búsqueda semántica sobre corpus documentales.
+- Similitud semántica y clasificación de pares de frases.
+- Modelo instruction-aware: acepta una descripción de tarea en la consulta mediante el formato `Instruct: ...\nQuery: ...`, lo que permite adaptar el comportamiento del encoder a distintas tareas de recuperación sin reentrenamiento.
+- Soporte de servidor con API compatible con OpenAI, incluido el endpoint `/v1/embeddings`.
 - Uso offline mediante la API Python de Furiosa-LLM (`LLM(...).embed(...)`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de embeddings.
-- Capacidad multilingüe no garantizada: la model card declara únicamente inglés como idioma soportado.
+- Compatibilidad con Sentence Transformers y Transformers a través del modelo upstream.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso, y no tiene capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: se indexan los fragmentos con el modelo sin instrucción y se consulta con el prefijo `Instruct: Given a web search query, retrieve relevant passages that answer the query`, obteniendo recuperación por similitud coseno sobre vectores de 4.096 dimensiones.
-- Motor RAG (retrieval-augmented generation): el modelo actúa como retriever en pipelines que alimentan a un LLM generador; su salida normalizada permite usar índices vectoriales con distancia coseno o producto interno sin post-procesado.
-- Deduplicación y clustering de corpus: se generan embeddings de artículos o tickets y se agrupan por similitud para detectar contenido duplicado o temas recurrentes en soporte.
-- Sistemas de recomendación de contenido: se representan ítems y perfiles de usuario en el mismo espacio vectorial para recuperar ítems afines por vecindad.
-- Filtrado y moderación semántica: se compara el embedding de un texto entrante con el de una lista de políticas o ejemplos de referencia para marcar casos próximos.
-- Evaluación de calidad de respuestas: se mide la similitud entre una respuesta generada y una respuesta de referencia para métricas automáticas de fidelidad semántica.
-- Despliegue en infraestructura FuriosaAI: organizaciones con aceleradores RNGD pueden servir el modelo con `furiosa-llm serve` y consumirlo con el cliente OpenAI sin adaptar su código de aplicación.
+- Búsqueda semántica en documentación técnica: indexar manuales y fragmentos de código con el modelo sin instrucción y consultar con el prefijo `Instruct: Given a web search query, retrieve relevant passages that answer the query`, obteniendo recuperación sensible a la intención de la consulta.
+- RAG sobre base de conocimiento interna: generar embeddings de 4.096 dimensiones para trozos de documentos y almacenarlos en un índice vectorial; la normalización L2 permite usar similitud coseno directamente en la búsqueda.
+- Deduplicación y agrupación de contenido: calcular similitud entre titulares, descripciones de producto o tickets para detectar duplicados y clusters temáticos sin reglas manuales.
+- Enrutado de consultas en atención al cliente: comparar la consulta del usuario con un conjunto de intenciones predefinidas y derivar al flujo o departamento correspondiente; el formato instruction-aware permite describir la tarea de clasificación en la propia consulta.
+- Filtrado de candidatos en pipelines de recomendación: precomputar embeddings de catálogo y recuperar los ítems más afines a la consulta o al historial antes de aplicar un ranking más costoso.
+- Evaluación de calidad de respuestas: medir la similitud semántica entre una respuesta generada y una referencia para construir métricas automáticas en procesos de evaluación de sistemas RAG.
+- Despliegue en infraestructura FuriosaAI: servir el modelo con `furiosa-llm serve` en una sola tarjeta RNGD y exponerlo a aplicaciones existentes que ya hablan el protocolo de OpenAI, sin cambiar el código cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio no incluye métricas MTEB ni comparativas numéricas, pese a que las etiquetas del repositorio mencionan `mteb` y `eval-results`.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results` y referencias a MTEB, pero no se proporcionan cifras concretas de MMLU, MTEB ni de ninguna otra evaluación en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 28,8 GB, coherente con pesos FP16 de 7,1B parámetros (aproximadamente 14,2 GB de pesos más artefactos del bundle). No se indica el consumo de memoria en ejecución.
-- GPU/acelerador recomendado: FuriosaAI RNGD, una tarjeta completa (8 PEs) con tensor-parallel size 8.
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada para el bundle Furiosa; el modelo upstream puede ejecutarse en otros frameworks (Sentence Transformers, Transformers), pero sus requisitos no se detallan aquí.
-- Opciones de despliegue: Furiosa-LLM (`furiosa-llm serve` para servidor compatible con OpenAI; API Python `LLM` para uso offline). El modelo upstream es compatible con Sentence Transformers y Transformers.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la información proporcionada. El tamaño del repositorio es de 28,8 GB, lo que incluye pesos en FP16 más el Furiosa Executable Bundle; no se debe inferir de ese dato un requisito exacto de memoria.
+- Hardware objetivo: FuriosaAI RNGD, con tensor-parallel de 8 PEs que se mapea en una única tarjeta (8 PEs por tarjeta).
+- GPU consumer: no hay datos sobre ejecución en GPUs NVIDIA o AMD en la información proporcionada. El uso en esas plataformas requeriría el modelo upstream con Transformers o Sentence Transformers.
+- Opciones de despliegue documentadas: `furiosa-llm serve` (servidor compatible con OpenAI en el puerto 8000 por defecto) y la API Python `furiosa_llm.LLM` con el método `embed`.
+- Frameworks alternativos mencionados: Sentence Transformers y Transformers, a través del repositorio upstream.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Dimensión de embedding | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| furiosa-ai/e5-mistral-7b-instruct | 7,1B | 4.096 | no disponible | MIT | Bundle para RNGD con servidor OpenAI-compatible |
-| intfloat/e5-mistral-7b-instruct | 7,1B | 4.096 | no disponible | MIT | Modelo upstream; ejecutable en Sentence Transformers y Transformers |
-| Alternativas de menor tamaño (p. ej. modelos de embeddings de 300M-1B) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| furiosa-ai/e5-mistral-7b-instruct | no disponible (nombre indica 7B) | no disponible | 4.096 | MIT | Hugging Face, compilado para RNGD |
+| intfloat/e5-mistral-7b-instruct | no disponible en la informacion | no disponible | 4.096 | MIT | Hugging Face, upstream |
+| Otros modelos de embeddings de la familia E5 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con alternativas de la misma categoría no puede completarse con datos verificados a partir de la información disponible.
+La única comparación documentada es con el modelo upstream, del que este repositorio es un empaquetado: mismos pesos, misma dimensión de embedding y misma licencia MIT, con la diferencia de que el paquete de FuriosaAI añade el FXB para RNGD y la integración con Furiosa-LLM. No se dispone de datos para comparar con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- El repositorio declara soporte únicamente para inglés; el uso en otros idiomas no está garantizado aunque el ajuste upstream usara datos multilingües.
-- Es un modelo de embeddings, no un generador: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- El formato de instrucción es obligatorio para consultas (`Instruct: ...\nQuery: ...`); omitirlo o aplicarlo también a los documentos degrada la calidad de recuperación.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de recuperación de pasajes semánticamente próximos pero irrelevantes; conviene combinar con re-ranking.
-- El bundle FXB está atado al hardware FuriosaAI RNGD; fuera de esa plataforma debe usarse el modelo upstream con otro runtime.
-- No se han publicado métricas de rendimiento ni evaluaciones MTEB en este repositorio, por lo que no es posible verificar la calidad frente a alternativas con datos propios.
-- La licencia MIT permite uso comercial, pero debe verificarse la procedencia y condiciones de los datos de entrenamiento del modelo upstream para cumplimiento normativo.
-- El repositorio tiene un volumen de descargas bajo (474) y ningún "like", lo que sugiere poca validación comunitaria del bundle.
+- No es un modelo generativo: no debe usarse para completar texto, responder preguntas ni ejecutar herramientas; su única salida son vectores.
+- El modelo upstream recomienda uso principal en inglés pese a haberse afinado con datos multilingües; el rendimiento en castellano u otros idiomas no está documentado en la información disponible.
+- El uso correcto exige respetar el formato instruction-aware: la instrucción se añade a las consultas y no a los documentos. Omitirla o aplicarla de forma incorrecta degrada la recuperación.
+- No se documentan sesgos conocidos ni tasas de error en la información proporcionada; al ser un encoder de similitud, hereda los sesgos de su corpus de entrenamiento, que no se detalla.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo upstream y de las dependencias de Furiosa-LLM antes de desplegar en producción.
+- El paquete está orientado a hardware FuriosaAI RNGD; fuera de esa plataforma hay que usar el repositorio upstream, y no se documentan requisitos de memoria ni latencias para otros aceleradores.
+- El tamaño de 28,8 GB del repositorio incluye artefactos de compilación, por lo que no debe interpretarse como el peso en memoria del modelo durante la inferencia.
+- Los recuentos de parámetros y descargas de la ficha de Hugging Face no están verificados y no deben usarse para dimensionar infraestructura.
 
 ## Enlaces
 

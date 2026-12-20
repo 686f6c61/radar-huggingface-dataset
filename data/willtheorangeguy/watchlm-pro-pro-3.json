@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "willtheorangeguy/WatchLM-Pro-Pro-3",
+  "slug": "willtheorangeguy-watchlm-pro-pro-3",
+  "author": "willtheorangeguy",
+  "url": "https://huggingface.co/willtheorangeguy/WatchLM-Pro-Pro-3",
+  "created_at": "2026-12-20T15:52:41.000Z",
+  "updated_at": "2026-12-20T15:52:43.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "watchlm",
+    "gru",
+    "text-generation",
+    "quantized",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 154176,
+  "parameters_human": "154176",
+  "storage_bytes": 1303704,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

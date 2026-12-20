@@ -2,48 +2,53 @@
 
 ## Resumen
 
-`molmoweb2_4B-i1-GGUF` es una coleccion de cuantizaciones GGUF del modelo base `allenai/molmoweb2_4B`, publicada por el usuario mradermacher. El modelo original pertenece a la familia MolmoWeb de AI2 (Allen Institute for AI), orientada a tareas de agentes web y navegacion automatizada. Esta publicacion no es un modelo nuevo, sino un empaquetado en formato GGUF con cuantizaciones de tipo imatrix/weighted, pensado para ejecucion local con llama.cpp y herramientas derivadas.
+molmoweb2_4B-i1-GGUF es la colección de cuantizaciones GGUF con calibración imatrix del modelo allenai/molmoweb2_4B, publicada por mradermacher. El modelo base, desarrollado por el Allen Institute for AI (Ai2), es un modelo multimodal de 4.205.751.296 parámetros (~4,2 mil millones) orientado a tareas de agente web, computer-use y automatización de navegador. Esta versión GGUF permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-El repositorio ofrece un amplio abanico de niveles de cuantizacion, desde IQ1_S e IQ1_M (extremos de baja precision) hasta Q6_K, pasando por Q2_K, IQ2_XXS, IQ3_M, Q4_K_M, Q4_K_S, Q5_K_M e IQ4_XS, entre otros. Esta granularidad permite ajustar el compromiso entre calidad y huella de memoria en funcion del hardware disponible.
+La relevancia de esta publicación radica en que facilita el despliegue local de un agente web multimodal: las cuantizaciones i1 (generadas con imatrix) ofrecen una relación calidad/tamaño superior a las cuantizaciones estáticas tradicionales, con opciones desde 1,6 GB (IQ1_S) hasta 3,6 GB (Q6_K). El repositorio incluye el archivo imatrix para que los usuarios puedan generar sus propias cuantizaciones.
 
-La relevancia practica de esta ficha reside en que permite desplegar un modelo de 4B parametros especializado en interaccion web en equipos de consumo, sin depender de infraestructura en la nube. No obstante, la informacion publicada en el repositorio es muy escasa: no se declaran licencia, idiomas, pipeline ni resultados de evaluacion, por lo que muchos campos deben marcarse como no disponibles.
+El modelo está licenciado bajo Apache 2.0 y su idioma declarado es inglés. Los archivos mmproj (proyector multimodal) no se incluyen en este repositorio, sino en el repositorio estático hermano de mradermacher.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: allenai/molmoweb2_4B) |
-| Parametros totales | ~4B (denominacion del modelo base); metadatos del Hub: 1.550.888 |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo multimodal de tipo transformer; detalles concretos no publicados en la informacion disponible) |
+| Parametros totales | 4.205.751.296 (~4,2B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones generadas con quantize_version 2, convert_type hf, output_tensor_quantised 1) |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | ingles (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); archivo imatrix incluido |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base `allenai/molmoweb2_4B` en los datos proporcionados. La model card del repositorio GGUF unicamente indica que se trata de cuantizaciones "weighted/imatrix" del modelo original, con metadatos de conversion que senalan `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`. No se detallan numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+No se dispone de detalles arquitectonicos completos en la informacion proporcionada. El modelo base allenai/molmoweb2_4B es un modelo multimodal (vision + texto) disenado para computer-use y automatizacion de navegador. Los datasets declarados en los metadatos son allenai/MolmoWebMix2, allenai/MolmoWebMix2-VQA y allenai/MolmoWebMix2-Grounding, lo que sugiere un entrenamiento orientado a comprension visual de paginas web (VQA) y localizacion de elementos en pantalla (grounding).
 
-El proceso de cuantizacion empleado (imatrix/weighted) es una tecnica habitual en el ecosistema GGUF que utiliza matrices de importancia para asignar mayor precision a los pesos mas sensibles, lo que suele preservar mejor la calidad en niveles bajos de bits que una cuantizacion uniforme. No obstante, no se aportan curvas de perplejidad ni comparativas de calidad entre los distintos niveles publicados.
+Esta publicacion concreta es una cuantizacion GGUF generada por mradermacher con cuantizacion ponderada/imatrix (quantize_version 2, output_tensor_quantised 1), lo que mejora la calidad respecto a cuantizaciones sin calibracion para el mismo tamano. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion detallada del dataset ni tecnicas de alineacion (RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no se documenta en la informacion disponible.
-- Interaccion web y agentes: el nombre del modelo base (MolmoWeb) sugiere especializacion en tareas de navegacion web y agentes, si bien no se detalla el alcance exacto.
-- Razonamiento multi-paso: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Comprension multimodal de capturas de pantalla y paginas web (vision + texto).
+- Ejecucion de tareas de agente web y computer-use: interpretacion de interfaz y generacion de acciones.
+- Localizacion visual de elementos (grounding) sobre imagenes de paginas web, segun el dataset MolmoWebMix2-Grounding.
+- Respuesta a preguntas visuales sobre contenido web (VQA).
+- Automatizacion de navegador en flujos de varios pasos.
+- Conversacion (tag "conversational" en los metadatos).
+- Compatible con endpoints (tag "endpoints_compatible").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el modelo declara unicamente ingles.
+- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local de un modelo de 4B en equipos de consumo: gracias a las cuantizaciones Q4_K_M o Q4_K_S, el modelo puede cargarse en GPUs con 4-8 GB de VRAM o incluso en CPU con llama.cpp, lo que facilita prototipado sin coste de API.
-- Agentes web en entornos controlados: si el modelo base mantiene las capacidades de MolmoWeb, podria emplearse para automatizar tareas de navegacion (rellenado de formularios, extraccion de datos) en pipelines internos, siempre que se validen las capacidades reales del modelo.
-- Evaluacion comparativa de cuantizaciones: el repositorio publica mas de veinte niveles de cuantizacion, lo que lo convierte en un banco de pruebas para medir el impacto de la precision en tareas concretas antes de fijar un despliegue.
-- Despliegue en entornos con memoria limitada: las variantes IQ2_XXS, IQ2_XS o IQ1_S permiten ejecutar el modelo en dispositivos con 2-3 GB de RAM, a costa de una degradacion de calidad que debe medirse.
-- Integracion en herramientas de escritorio: al ser GGUF, puede embeberse en aplicaciones tipo Ollama, LM Studio o llama.cpp para asistentes locales sin conexion.
-- Filtrado y clasificacion de texto en local: para tareas de moderacion o etiquetado en entornos con requisitos de privacidad, un modelo de 4B cuantizado a Q4_K_M ofrece un equilibrio razonable entre velocidad y consumo.
+- Automatizacion de navegador local: desplegar el modelo con llama.cpp y un proyector mmproj para que un agente interprete capturas de pantalla y decida clics, escritura o navegacion en tareas repetitivas, aprovechando que las cuantizaciones Q4_K_M (2,8 GB) caben en GPU de consumo.
+- Rellenado de formularios web: el modelo puede analizar la captura del formulario, localizar campos (grounding) y generar los valores a introducir en un pipeline de automatizacion de back-office.
+- Extraccion de datos de paginas web: usar la capacidad VQA para responder preguntas estructuradas sobre el contenido visible de una pagina, integrándolo en un scraper asistido por vision.
+- Agente de soporte para tareas de escritorio: con la cuantizacion Q5_K_M o Q6_K (3,1-3,6 GB) en una RTX 4090 o similar, ejecutar un asistente que observe la pantalla y guie al usuario paso a paso.
+- Testing de interfaces web: automatizar comprobaciones de regresion visual donde el agente verifica que elementos esperados aparecen y son interactuables.
+- Prototipado de computer-use en entornos sin conexion: al ser GGUF y Apache 2.0, permite experimentar con agentes de navegador en maquinas locales sin depender de APIs externas.
+- Investigacion academica en agentes multimodales: el archivo imatrix y el rango de cuantizaciones permiten estudiar el impacto de la cuantizacion en tareas de grounding y VQA.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa para un modelo de 4B en GGUF, Q4_K_M suele ocupar del orden de 2,5-3 GB de pesos, Q6_K en torno a 3,5 GB e IQ1/IQ2 por debajo de 2 GB. Estas cifras son estimaciones generales del ecosistema GGUF, no datos publicados por el autor.
-- GPU recomendadas: no disponibles. Por tamano, cabria esperar funcionamiento en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 y GPUs de datacenter (A100, H100) sin problemas de memoria, pero no hay validacion publicada.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM usando cuantizaciones Q4 o inferiores; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF (por ejemplo, llama-cpp-python o text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: entre ~1,6 GB (IQ1_S) y ~3,6 GB (Q6_K) solo para los pesos; hay que sumar el proyector multimodal (mmproj, en el repositorio estatico) y la cache KV, cuyo tamano depende del contexto, no disponible.
+- Cuantizacion recomendada: Q4_K_M (2,8 GB) por equilibrio velocidad/calidad; IQ4_XS (2,7 GB) como alternativa de calidad similar.
+- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM o mas para cuantizaciones Q4-Q6; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. Las cuantizaciones IQ2-IQ3 permiten incluso GPUs de 2-3 GB o ejecucion parcial en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM para Q4_K_M; las variantes IQ1/IQ2 caben en 2 GB.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python. Para el modelo base en safetensors se usaria transformers/vLLM, pero esta publicacion es exclusivamente GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que no es posible establecer una comparativa rigurosa. Como referencia estructural, se podria comparar con otros modelos de ~4B en GGUF (por ejemplo, Qwen2.5-3B, Llama-3.2-3B o Phi-3.5-mini), pero no hay informacion publicada que permita afirmar superioridad o inferioridad en ninguna tarea.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| molmoweb2_4B-i1-GGUF | ~4B (base) | no disponible | no disponible | GGUF | no disponible |
-| Alternativas ~3-4B en GGUF | ~3-4B | variable | variable | GGUF | no disponible en esta ficha |
+| molmoweb2_4B-i1-GGUF | ~4,2B | no disponible | Agente web multimodal (GGUF imatrix) | Apache 2.0 | Hugging Face (este repo) |
+| allenai/molmoweb2_4B | ~4,2B | no disponible | Agente web multimodal (pesos originales) | Apache 2.0 | Hugging Face |
+| molmoweb2_4B-GGUF (estatico) | ~4,2B | no disponible | Agente web multimodal (GGUF sin imatrix) | Apache 2.0 | Hugging Face (mradermacher) |
+
+No se dispone de datos de rendimiento ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta el dataset de entrenamiento ni procesos de mitigacion.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada; en modelos de 4B es habitual un riesgo apreciable en tareas factuales.
-- Limitaciones de contexto o idioma: no se declara longitud de contexto ni idiomas soportados, lo que impide garantizar su uso en castellano o en conversaciones largas.
-- Restricciones de licencia para uso comercial: la licencia no esta declarada en el repositorio GGUF; es imprescindible consultar la licencia del modelo base `allenai/molmoweb2_4B` antes de cualquier uso comercial.
-- Caveat de produccion: el repositorio tiene 0 descargas y 0 likes, y el tamano del repo figura como 0.0 GB, lo que sugiere que los archivos pueden no estar subidos o que el repositorio esta incompleto. Verificar la disponibilidad real de los ficheros GGUF antes de integrarlo en cualquier pipeline.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) pueden degradar significativamente la calidad; no hay evaluaciones publicadas que cuantifiquen esa perdida.
-- El campo de parametros del Hub (1.550.888) no coincide con la denominacion "4B" del modelo base; probablemente se refiere a otra metrica (por ejemplo, tensores o capas), pero no se aclara.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a modelos de ~4B; en tareas de grounding y VQA puede producir coordenadas o respuestas incorrectas, por lo que conviene validar acciones antes de ejecutarlas en produccion.
+- Limitaciones de contexto o idioma: el modelo declara unicamente ingles; el contexto maximo no esta publicado.
+- Las cuantizaciones IQ1/IQ2 (1,6-1,9 GB) tienen calidad degradada segun la propia model card ("for the desperate", "very low quality"); no se recomiendan para produccion.
+- El proyector multimodal (mmproj) no esta en este repositorio: hay que descargarlo del repositorio estatico molmoweb2_4B-GGUF para usar la vision.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base allenai/molmoweb2_4B por si anade condiciones adicionales.
+- Al ser una cuantizacion de terceros, la calidad puede diferir del modelo original; para evaluaciones de referencia usar los pesos safetensors del modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/molmoweb2_4B-i1-GGUF
+- Repositorio Hugging Face (esta publicacion): https://huggingface.co/mradermacher/molmoweb2_4B-i1-GGUF
 - Modelo base: https://huggingface.co/allenai/molmoweb2_4B
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/molmoweb2_4B-GGUF
+- Pagina de descargas de mradermacher: https://hf.tst.eu/model#molmoweb2_4B-i1-GGUF
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Kadabra/Qwen4-35B-A3B-Gascon-LoRA-Q8_0",
+  "slug": "kadabra-qwen4-35b-a3b-gascon-lora-q8_0",
+  "author": "Kadabra",
+  "url": "https://huggingface.co/Kadabra/Qwen4-35B-A3B-Gascon-LoRA-Q8_0",
+  "created_at": "2026-12-20T15:38:07.000Z",
+  "updated_at": "2026-12-20T15:38:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "base_model:adapter:unsloth/Qwen4-35B-A3B",
+    "lora",
+    "transformers",
+    "unsloth",
+    "text-generation",
+    "conversational",
+    "arxiv:1910.09700",
+    "base_model:unsloth/Qwen4-35B-A3B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3440640,
+  "parameters_human": "3.4M",
+  "storage_bytes": 52132300,
+  "storage_human": "52 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kadabra — Poképédia",
+      "url": "https://www.pokepedia.fr/Kadabra",
+      "snippet": "Kadabra est une créature humanoïde jaune. Il a deux grandes oreilles pointues au-dessus de sa tête, une étoile rouge sur son front …Read more"
+    },
+    {
+      "title": "Kadabra Pokédex: stats, moves, evolution & locations",
+      "url": "https://pokemondb.net/pokedex/kadabra",
+      "snippet": "Pokédex entry for #64 Kadabra containing stats, moves learned, evolution chain, location and more!"
+    },
+    {
+      "title": "Pokédex de tous les jeux Pokémon - Fiche de Kadabra",
+      "url": "https://www.pokebip.com/pokedex/pokemon/kadabra",
+      "snippet": "KADABRA tient une cuillère en argent dans la main. Elle est utilisée pour amplifier les ondes alpha de son cerveau. Sans elle, on …Read more"
+    },
+    {
+      "title": "Kadabra - Pokédex",
+      "url": "https://www.pokemon.com/fr/pokedex/kadabra",
+      "snippet": "Ses pouvoirs psychiques lui permettent de léviter en dormant. Il utilise alors sa queue très souple comme un oreiller."
+    },
+    {
+      "title": "Kadabra (Pokémon) - Bulbapedia, the community-driven Pokémon …",
+      "url": "https://bulbapedia.bulbagarden.net/wiki/Kadabra_(Pok%C3%A9mon)",
+      "snippet": "Sep 4, 2026 · Kadabra is a primarily yellow, slightly humanoid Pokémon with mammalian features. It has two long, pointed ears on …Read more"
+    }
+  ]
+}

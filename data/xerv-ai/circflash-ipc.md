@@ -2,102 +2,100 @@
 
 ## Resumen
 
-Torus es un modelo de lenguaje causal de 128,6 millones de parámetros desarrollado por Xerv-AI, entrenado con Incremental Predictive Coding (iPC), una alternativa biológicamente inspirada a la retropropagación global extremo a extremo. Combina recurrencia circular con pesos atados, FlashAttention con máscara causal, salida temprana condicionada por confianza y aprendizaje continuo en línea mediante el paso `ipc_step`. La arquitectura consta de 6 bloques Transformer únicos que se reutilizan en 2 bucles, dando 12 capas efectivas, con una dimensión oculta de 1024 y una ventana de contexto de 512 tokens.
+Torus es un modelo de lenguaje causal de 128.607.232 parámetros desarrollado por Xerv-AI, entrenado con Incremental Predictive Coding (iPC), una alternativa biológicamente inspirada a la retropropagación global extremo a extremo. Combina recurrencia circular con pesos compartidos, FlashAttention con máscara causal, salida temprana controlada por confianza y aprendizaje continuo en línea mediante `ipc_step`.
 
-El modelo se presenta como una prueba de concepto de investigación más que como un modelo de producción: su objetivo es demostrar que las reglas de aprendizaje locales por bloque pueden aproximarse al rendimiento de la retropropagación estándar con menor huella de memoria. Todo el entrenamiento y las evaluaciones se ejecutaron en una única GPU AMD Instinct MI300X VF (196,3 GB de HBM3) con PyTorch 2.13.0+rocm7.1 en bfloat16, midiendo el consumo energético real desde el socket.
+La arquitectura consta de 6 bloques Transformer únicos que se ejecutan en dos bucles (12 capas efectivas), con dimensión oculta de 1024, 16 cabezas de atención y FFN SwiGLU de 2816. El vocabulario es de 50.304 tokens (tokenizador `tiktoken` gpt2 con padding para alineación de tensor cores) y la ventana de contexto es de 512 tokens. Todo el entrenamiento, las ablaciones y los benchmarks de energía se ejecutaron en una única AMD Instinct MI300X VF en `bfloat16` con ROCm.
 
-Es relevante ahora porque documenta de forma transparente el proceso de ablación (versiones V1 a V4), incluye registros JSON sin procesar y reconoce explícitamente cuándo su regla local degenera en retropropagación por bloques. Está publicado bajo licencia Apache 2.0 y solo soporta inglés.
+Su relevancia radica en explorar reglas de aprendizaje locales que reducen el grafo de autograd entre capas y permiten aprendizaje continuo en tiempo de inferencia, además de ofrecer salida temprana para ahorrar cómputo cuando la confianza del modelo es alta. Es un modelo de investigación con licencia Apache 2.0, orientado a experimentación más que a producción a gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con recurrencia circular (6 bloques únicos en 2 bucles, 12 capas efectivas), RMSNorm pre-norm, RoPE, SwiGLU, FlashAttention con `is_causal=True` |
+| Arquitectura | Transformer causal con recurrencia circular (6 bloques únicos × 2 bucles, 12 capas efectivas), RMSNorm pre-norm, RoPE, Flash SDPA y SwiGLU |
 | Parametros totales | 128.607.232 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Formato de pesos | PyTorch / safetensors (tamaño del repo: 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El backbone está formado por 6 bloques Transformer únicos que se ejecutan dos veces en secuencia, con compuertas residuales aprendidas por bucle y por bloque (`loop_gates[n_loops, n_unique, d_model]`). Cada bloque usa RMSNorm con `eps = 1e-6`, RoPE con `theta = 10000`, atención Flash SDPA causal y FFN SwiGLU con `d_ff = 2816`. La dimensión oculta es 1024 con 16 cabezas de atención de dimensión 64, y el tokenizador es tiktoken (variante gpt2) con vocabulario de 50.257 tokens ampliado a 50.304 por alineación con tensor cores, con cabeza LM atada a los embeddings. La salida temprana se activa cuando la probabilidad máxima supera un umbral tau, devolviendo el resultado tras el primer bucle de 6 capas.
+El modelo emplea 6 bloques Transformer únicos que se recorren dos veces, dando lugar a 12 capas efectivas. Cada bloque incluye RMSNorm, RoPE (theta = 10000), atención con Flash SDPA causal y FFN SwiGLU con `d_ff = 2816`. La especialización circular se implementa mediante compuertas residuales aprendidas por bucle y por bloque (`loop_gates[n_loops, n_unique, d_model]`). La cabeza de lenguaje está atada a los embeddings y el vocabulario se rellena a 50.304 tokens para alineación con tensor cores.
 
-El entrenamiento usa Incremental Predictive Coding: cada bloque recibe un estado de actividad separado del grafo (`detach`) y se actualiza con errores de predicción locales amortiguados (`gamma_x` entre 0,85 y 0,90), sin grafo de autograd entre capas. Los datos provienen de `HuggingFaceFW/fineweb-edu` (muestra sample-10BT) y `yahma/alpaca-cleaned` para el pulido SFT, con un total de 1.050 millones de tokens en la fase de escalado. La model card reconoce que con `gamma_x = 1.0` y una sola pasada la regla se reduce matemáticamente a retropropagación por bloques, por lo que se excluyó como victoria de iPC. La ablación documenta cuatro versiones: V1 (perplejidad de validación 2116,01), V2 (273,44), V3 (145,39) y V4 con iPC local verdadera (162,08), esta última con un 24,6 % menos de VRAM (19,91 GB frente a 26,41 GB) pero un 18 % más lenta (2,19 kJ por millón de tokens).
+El entrenamiento usa Incremental Predictive Coding (`ipc_step`): cada bloque recibe un estado de actividad desacoplado (`detach`) y no se retiene el grafo de autograd entre capas. La señal de error de la capa superior proviene de la entropía cruzada y se propaga hacia abajo de forma amortiguada con `gamma_x = 0.90`, actualizando cada bloque localmente. El autor documenta que con `gamma_x = 1.0` y `autograd.grad` en una sola pasada el método se reduce matemáticamente a retropropagación por bloques, por lo que mantiene `gamma_x ∈ [0.85, 0.90]` para preservar la amortiguación. Los datos de entrenamiento provienen de `HuggingFaceFW/fineweb-edu` (muestra `sample-10BT`) y `yahma/alpaca-cleaned` para el ajuste supervisado. El autor reporta una iteración de escalado a 1.050 millones de tokens más pulido SFT, y una comparativa controlada frente a un Transformer causal de clase 50M con 32,77 millones de tokens.
 
 ## Capacidades
 
 - Generación de texto causal en inglés con ventana de 512 tokens.
-- Salida temprana condicionada por confianza: puede responder tras 6 capas efectivas cuando la probabilidad máxima supera el umbral, reduciendo coste de inferencia.
-- Aprendizaje continuo en línea mediante `ipc_step`, que permite ajustar el modelo con nuevos datos sin reiniciar el entrenamiento completo.
-- Razonamiento de un solo paso y continuación de texto; no se documentan capacidades de razonamiento multi-paso ni modo thinking.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes.
-- Capacidades multilingües limitadas al inglés.
-- No se documentan capacidades de visión ni audio.
+- Razonamiento y generación de código y matemáticas dentro de los límites de un modelo de 128M de parámetros.
+- Salida temprana controlada por confianza: si `max P(y|x) >= tau` tras el primer bucle, se emite la predicción con 6 capas efectivas en lugar de 12.
+- Aprendizaje continuo en línea en tiempo de inferencia mediante `ipc_step`.
+- Recurrencia circular con pesos compartidos y compuertas por bucle.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito con etiquetas think.
+- Capacidad multilingüe limitada al inglés según los metadatos del modelo.
 
 ## Casos de uso
 
-- Investigación en reglas de aprendizaje local: el modelo sirve como banco de pruebas reproducible para comparar iPC con retropropagación por bloques, gracias a los registros JSON incluidos en `results/` y a las cuatro versiones de ablación documentadas.
-- Experimentos de eficiencia energética: al medir vatios reales desde el socket en una MI300X, permite evaluar el coste energético por millón de tokens de la salida temprana frente a la inferencia completa.
-- Aprendizaje continuo en dominios acotados: `ipc_step` permite adaptar el modelo a un corpus nuevo (por ejemplo, documentación interna en inglés) sin reentrenar desde cero, útil en entornos con recursos limitados.
-- Generación de texto de bajo coste en inglés: con 128,6 M de parámetros y salida temprana, encaja en tareas de continuación de texto o resumen corto donde la latencia importa más que la calidad punta.
-- Educación y divulgación: la arquitectura circular con compuertas por bucle y la formulación matemática explícita lo hacen adecuado para explicar predictive coding en cursos o talleres.
-- Prototipado en hardware AMD: al estar validado en ROCm 7.1 y gfx942, sirve para probar pipelines de PyTorch en GPUs Instinct sin depender de CUDA.
-- Evaluación de salida temprana: permite medir empíricamente cuántas muestras se resuelven en el primer bucle y cuánta calidad se pierde al bajar el umbral tau.
+- Experimentación en reglas de aprendizaje local: el modelo sirve como banco de pruebas para investigar iPC frente a retropropagación por bloques, comparando perplejidad y consumo de VRAM con registros JSON incluidos en el repositorio.
+- Aprendizaje continuo en dominio: mediante `ipc_step` se puede adaptar el modelo en línea a un corpus específico sin reentrenamiento completo, útil para escenarios de deriva de datos.
+- Inferencia con presupuesto de cómputo variable: la salida temprana por confianza permite servir respuestas rápidas en el primer bucle y recurrir al segundo solo cuando la confianza es baja, reduciendo energía por token.
+- Prototipado de asistentes de texto en inglés de bajo coste: con 128M de parámetros y 0,5 GB de pesos, cabe en GPUs de consumo para demos y pruebas de concepto.
+- Evaluación de eficiencia energética en aceleradores AMD: el autor publica mediciones de potencia con `amd-smi` en MI300X, útil para estudios de consumo en ROCm.
+- Generación de texto acotada a contextos cortos (≤512 tokens) en tareas de completado, resumen breve o clasificación generativa.
+- Investigación en arquitecturas con pesos compartidos y recurrencia: permite estudiar el efecto de las compuertas por bucle en la especialización de capas.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona perplejidad de validación sobre `fineweb-edu` (sample-10BT) para las distintas variantes de entrenamiento, no benchmarks estándar como MMLU o HumanEval.
+El autor publica resultados de perplejidad de validación sobre `HuggingFaceFW/fineweb-edu` (`sample-10BT`) para distintas iteraciones del método:
 
-| Variante | Perplejidad de validación | VRAM | Notas |
-|---|---|---|---|
-| `ipc_v1` | 2116,01 | 19,92 GB | Error de escala 1/(B*T) entre CE y MSE local |
-| `ipc_v2` | 273,44 | no disponible | Normalización corregida, skip-error desalineado |
-| `ipc_v3` | 145,39 | no disponible | Equivale a retropropagación por bloques con `gamma_x = 1.0` |
-| `ipc_v4_true_local` | 162,08 | 19,91 GB | iPC local verdadera, 18 % más lenta (2,19 kJ/1M tok) |
-| `alt_sparse_ipc` | 1307,58 | no disponible | Fallo al saltar la mitad de bloques inferiores |
-| Transformer de referencia | 4,9794 | 26,41 GB | Coincidencia a 4 decimales con `ipc_v3` |
+| Iteración | val_ppl | Notas |
+|---|---|---|
+| ipc_v1 | 2116,01 | MSE local puro; desajuste de escala 1/(B*T); 24,6 % menos VRAM (19,92 GB vs 26,41 GB) |
+| ipc_v2 | 273,44 | Normalización de escala corregida; skip-error directo con `skip_alpha = 0.25` |
+| ipc_v3 | 145,39 | Elimina la doble pasada; con `gamma_x = 1.0` iguala al Transformer (4,9794) |
+| ipc_v4_true_local | 162,08 | iPC local con MSE real, `skip_alpha = 0.0`; 24,6 % menos VRAM (19,91 GB), 18 % más lento (2,19 kJ/1M tok) |
+| alt_sparse_ipc | 1307,58 | Saltar la mitad de bloques inferiores por paso; falla |
+| ipc_v4_nsettle2 | No disponible | `gamma_x = 0.7, n_settle = 2`; datos truncados en la información disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo en bfloat16 ocupa aproximadamente 0,5 GB (tamaño del repositorio), por lo que cabe holgadamente en cualquier GPU consumer con 4 GB o más.
-- GPU recomendadas: AMD Instinct MI300X VF (196,3 GB HBM3, 304 CUs, gfx942) es el hardware de referencia validado; cualquier GPU NVIDIA con soporte CUDA debería funcionar al ser PyTorch estándar, aunque no está validado en la model card.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o equivalentes; el cuello de botella no es la memoria sino la ventana de contexto de 512 tokens.
-- Opciones de despliegue: PyTorch nativo con ROCm 7.1 o CUDA; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y la arquitectura circular con compuertas por bucle probablemente requiera código personalizado.
-- Latencia y throughput: no se publican valores absolutos de tokens por segundo; solo se reporta el coste energético de 2,19 kJ por millón de tokens para la variante iPC local verdadera.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 128,6M de parámetros en `bfloat16` los pesos ocupan aproximadamente 0,26 GB, y el repositorio completo pesa 0,5 GB.
+- GPU recomendadas: el autor entrenó y evaluó en AMD Instinct MI300X VF (196,3 GB HBM3, 304 CUs, gfx942) con PyTorch 2.13.0+rocm7.1.
+- Cabe en GPU de consumo: sí, por tamaño de pesos; no se documentan requisitos mínimos concretos ni pruebas en GPUs consumer.
+- Opciones de despliegue: la model card menciona un quickstart para Colab e inferencia local con PyTorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor reporta consumo energético de 2,19 kJ por millón de tokens para `ipc_v4_true_local` y una penalización de velocidad del 18 % frente a la variante sin doble pasada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Torus (Xerv-AI/CircFlash-iPC) | 128,6 M | 512 | Apache 2.0 | Recurrencia circular + predictive coding + salida temprana |
-| GPT-2 small | 124 M | 1024 | MIT | Transformer causal estándar |
-| Pythia-160M | 160 M | 2048 | Apache 2.0 | Transformer causal con suite de interpretabilidad |
-| SmolLM-135M | 135 M | 2048 | Apache 2.0 | Transformer causal entrenado en datos curados |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Torus (Xerv-AI/CircFlash-iPC) | 128,6M | 512 | iPC, recurrencia circular, salida temprana | Apache 2.0 | Hugging Face |
+| Transformer causal de clase 50M (referencia del autor) | ~50M | No disponible | Retropropagación estándar | No disponible | Solo como baseline en la model card |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación directa de rendimiento no es posible porque Torus solo publica perplejidad sobre fineweb-edu y los modelos alternativos no reportan esa métrica en las mismas condiciones. En términos de contexto, Torus queda por debajo (512 frente a 1024-2048 tokens) y en madurez de ecosistema también, al no tener integraciones con runtimes de inferencia populares.
+La información disponible solo permite comparar Torus con el baseline de 50M del propio autor (32,77M tokens de entrenamiento); no se proporcionan otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- Ventana de contexto muy corta (512 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
-- Modelo de investigación con 130 descargas y 0 likes; no hay evidencia de uso en producción ni validación externa.
-- La propia model card reconoce que con `gamma_x = 1.0` la regla iPC degenera en retropropagación por bloques, lo que limita la novedad teórica del enfoque.
-- Riesgo de alucinación alto por tamaño reducido y datos de entrenamiento limitados (1,05 B de tokens en la fase de escalado).
-- La salida temprana puede degradar la calidad si el umbral tau se ajusta de forma agresiva; no se documentan curvas de calidad frente a tau.
-- No se documentan sesgos específicos, pero al entrenar sobre fineweb-edu y alpaca-cleaned hereda los sesgos de esos corpus.
-- La arquitectura circular con compuertas por bucle no es compatible con runtimes estándar como vLLM o llama.cpp sin adaptación.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de benchmarks estándar y de validación externa desaconseja su uso en producción sin evaluación propia.
+- Ventana de contexto muy corta (512 tokens), insuficiente para tareas de contexto largo.
+- Solo inglés; no hay soporte multilingüe documentado.
+- Tamaño reducido (128,6M de parámetros): capacidad limitada de razonamiento, código y matemáticas frente a modelos de mayor escala.
+- Riesgo de alucinación propio de un modelo pequeño entrenado sobre `fineweb-edu` y `alpaca-cleaned`.
+- El propio autor advierte que con `gamma_x = 1.0` el método se reduce a retropropagación por bloques, por lo que el beneficio atribuible a iPC depende de mantener la amortiguación.
+- La variante `alt_sparse_ipc` falla con perplejidad de 1307,58; la variante local real es un 18 % más lenta y consume 2,19 kJ/1M tokens.
+- No se documentan cuantizaciones ni formatos GGUF, lo que limita el despliegue en herramientas de inferencia populares.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo es de investigación y no se documentan garantías de robustez en producción.
+- El aprendizaje continuo en línea puede introducir deriva si se aplica sin control sobre datos ruidosos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xerv-AI/CircFlash-iPC
-- Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Hugging Face: https://huggingface.co/Xerv-AI/CircFlash-iPC
+- Resultados y registros JSON: carpeta `results/` dentro del repositorio del modelo
+- Quickstart (Colab e inferencia local): sección "Quickstart: Colab & Local Inference + Continual Learning" de la model card
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset de SFT: https://huggingface.co/datasets/yahma/alpaca-cleaned
-- Registros de resultados: https://huggingface.co/Xerv-AI/CircFlash-iPC/tree/main/results
-- Banner del modelo: https://huggingface.co/Xerv-AI/CircFlash-iPC/blob/main/charts/torus_01_banner.jpg

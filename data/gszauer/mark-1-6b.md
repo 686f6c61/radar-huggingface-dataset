@@ -2,84 +2,87 @@
 
 ## Resumen
 
-Mark-1.6B es un modelo de lenguaje de 1.631.750.144 parámetros desarrollado por el usuario gszauer, obtenido mediante un ajuste fino completo (full fine-tune) del modelo base IBM Granite 4.0 1B base. Su propósito es muy específico: actuar como asistente personal de notas en Markdown, interpretando instrucciones en lenguaje natural del tipo "añade limas a la lista de la compra" o "¿qué me queda pendiente?" y ejecutando operaciones sobre ficheros de texto plano mediante un protocolo propio de llamadas a herramientas.
+Mark 1.6B es un ajuste fino completo de IBM Granite 4.0 1B base (1.631.750.144 pesos) desarrollado por el usuario gszauer y publicado en Hugging Face. No es un asistente conversacional de propósito general: es un modelo de propósito único entrenado para gestionar las notas personales de un usuario en archivos Markdown planos, interpretando mensajes en lenguaje natural y operando sobre ellos mediante doce herramientas pequeñas (`read`, `search`, `find`, `append`, entre otras).
 
-La relevancia de este modelo radica en su enfoque de diseño poco convencional: no emplea plantilla de chat ni tool calling en formato JSON, sino un formato de conversación en texto plano con cinco etiquetas especiales (una por token) que marcan turnos del harness, del usuario, del asistente, de llamada a herramienta y de respuesta final. Requiere un programa externo (harness) que gestione los ficheros y ejecute las herramientas. Está disponible bajo licencia Apache 2.0 y solo soporta inglés.
+El modelo emplea un formato de conversación propio en texto plano, con etiquetas de un solo token que distinguen turnos del programa anfitrión (harness), del usuario, del pensamiento del modelo, de las llamadas a herramientas y de la respuesta final. No usa plantilla de chat ni llamadas a herramientas en JSON: cada turno del modelo consiste en un pensamiento breve seguido de exactamente una llamada a herramienta o una respuesta al usuario. Requiere un programa externo (harness) que gestione los archivos, ejecute las herramientas y devuelva los resultados.
 
-## Especificaciones técnicas
+Es relevante porque muestra una tendencia práctica: modelos pequeños (1,6 B de parámetros) especializados en una tarea acotada con protocolo explícito, desplegables en hardware modesto con vLLM o transformers, y con licencia Apache 2.0. La model card documenta el formato de conversación, el bucle de ejecución y las reglas de seguridad del protocolo con detalle suficiente para integrarlo en producción.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | granitemoehybrid (según etiquetas del Hub); modelo base IBM Granite 4.0 1B base |
-| Parámetros totales | 1.631.750.144 (aproximadamente 1,63 mil millones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (valor sugerido con `--max-model-len 32768` en vLLM); no confirmado como contexto nativo máximo |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no indicadas) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | granitemoehybrid (según tags del Hub); transformer híbrido derivado de Granite 4.0 1B base |
+| Parametros totales | 1.631.750.144 (1,63 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (valor usado en el ejemplo de despliegue con `--max-model-len 32768`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers); tamaño del repositorio 16,3 GB |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de IBM Granite 4.0 1B base, cuya arquitectura se etiqueta en el Hub como `granitemoehybrid`. No se dispone de información detallada en la model card sobre el número de capas, dimensiones ocultas, mecanismo de atención híbrido o composición del dataset de entrenamiento. El autor indica únicamente que se trata de un ajuste fino completo sobre el modelo base, sin mencionar si hubo RLHF, DPO u otras fases de alineamiento.
+El modelo parte de IBM Granite 4.0 1B base, etiquetado en el Hub como `granitemoehybrid`, y se ha sometido a un ajuste fino completo (full fine-tune) sobre 1,63 B de pesos. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos figuran como no disponibles.
 
-La innovación técnica principal no está en la arquitectura del transformer, sino en el protocolo de interacción: el modelo fue entrenado para emitir un "pensamiento" breve seguido exactamente de una etiqueta `call` (llamada a herramienta) o `echo` (respuesta al usuario), con cinco etiquetas de un solo token (`harness`, `user`, `assistant`, `call`, `echo`) que estructuran la conversación. Las llamadas se escriben en texto plano: nombre de herramienta, fichero y números en la primera línea, y contenido a escribir en las líneas siguientes. El modelo debe generar con temperatura 0 y detenerse en `harness` o `user`, permitiendo hasta 4.096 tokens nuevos por turno.
+La innovación técnica principal no está en la arquitectura sino en el protocolo: un formato de conversación en texto plano con cinco etiquetas de un solo token (`<|harness|>`, `<|user|>`, `<|assistant|>`, `<|call|>`, `<|echo|>`) que estructuran cada turno. El modelo genera siempre un pensamiento seguido de una única llamada a herramienta o de una respuesta al usuario, lo que permite un bucle determinista de ejecución de herramientas controlado por el harness. La generación se realiza con temperatura 0 y parada en `<|harness|>` o `<|user|>`, con hasta 4.096 tokens nuevos por turno (un turno puede escribir un archivo completo). Se recomienda limitar a 20 llamadas por mensaje y aplicar un sesgo de logits de -100 sobre `<|call|>`, `<|echo|>`, `<|user|>` y `<|harness|>` durante los primeros 12 tokens si el modelo abre un turno sin pensamiento.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a tareas de gestión de notas en Markdown.
-- Llamada a herramientas mediante un protocolo propio de texto plano con doce herramientas entre las que figuran `read`, `search`, `find` y `append`.
-- Razonamiento de varios pasos: cada turno incluye un pensamiento breve antes de decidir la siguiente acción, permitiendo cadenas de hasta 20 llamadas por mensaje.
-- Gestión de ficheros Markdown: lectura con numeración de líneas (máximo 200 líneas por lectura), búsqueda de texto insensible a mayúsculas (hasta 20 coincidencias con cinco líneas de contexto antes y después), búsqueda por similitud semántica mediante la herramienta `find` (requiere un modelo de embeddings en el harness) y escritura o anexado de contenido.
-- Interpretación de fechas y horas a partir de la línea de marca temporal que precede a cada mensaje del usuario (formato `Tue 2026-11-24 9:12 AM`).
-- Respuestas conversacionales breves (una o dos frases) tras completar las operaciones.
-- No dispone de modo de razonamiento extendido, visión, audio ni otras capacidades multimodales.
-- Ámbito restringido: ante peticiones ajenas a las notas, el modelo declara que no puede atenderlas.
+- Gestión de notas personales en archivos Markdown: crear, leer, buscar, encontrar y añadir contenido mediante llamadas a herramientas.
+- Llamada a herramientas en formato de texto plano propio (no JSON), con doce herramientas documentadas parcialmente en la model card (`read`, `search`, `find`, `append`, entre otras).
+- Razonamiento de varios pasos dentro de un mismo mensaje: el modelo encadena pensamiento, llamada, resultado del harness y nueva llamada hasta responder.
+- Interpretación de fecha y hora a partir de una línea de marca temporal en el mensaje del usuario (`Tue 2026-11-24 9:12 AM`).
+- Respuestas breves en una o dos frases tras completar las operaciones.
+- Rechazo explícito de peticiones fuera del dominio de las notas (según la sección "What to expect" de la model card).
+- Soporte multilingüe: solo inglés.
+- No soporta plantilla de chat estándar ni tool calling en JSON; requiere un harness externo.
 
 ## Casos de uso
 
-- **Asistente personal de notas en escritorio**: el modelo se integra en una aplicación local que expone ficheros Markdown al harness. El usuario dicta o escribe entradas ("recoger la tintorería", "dentista el día 14 a las 14:30") y el modelo decide si debe leer, buscar o añadir contenido, confirmando la operación en una frase. Es adecuado porque el protocolo de herramientas está diseñado específicamente para este flujo y el tamaño de 1,6B permite ejecución local.
-- **Gestión de listas de la compra y tareas pendientes**: el ejemplo de la model card muestra cómo añade ítems como casillas `- [ ] limes` en `groceries.md` tras comprobar primero que no existen. Encaja en aplicaciones de productividad ligera donde el estado reside en ficheros de texto versionables.
-- **Registro de actividad y diarios**: el modelo puede anexar entradas a ficheros como `workout.md` (41 líneas en el ejemplo) manteniendo el formato existente, ya que lee el fichero antes de escribir para respetar la convención de cada nota.
-- **Búsqueda semántica sobre notas personales**: la herramienta `find` combina el modelo con un embedding externo en el harness para localizar líneas cercanas en significado a una frase, útil para recuperar información cuando el usuario no recuerda las palabras exactas.
-- **Automatización de recordatorios programados**: el harness puede inyectar prompts programados con la etiqueta `harness` (por ejemplo, una revisión diaria de tareas), y el modelo responde consultando los ficheros y resumiendo pendientes.
-- **Prototipado de agentes con protocolo de texto plano**: investigadores pueden estudiar cómo un modelo pequeño aprende un formato de tool calling no estándar sin plantilla de chat, útil para experimentos sobre formatos de interacción agente-modelo y sobre robustez frente a inyección de etiquetas.
+- Asistente personal de notas en local: el modelo recibe mensajes como "picked up the dry cleaning" o "dentist on the 14th at 2:30" y los guarda en archivos Markdown mediante `append`, con un harness que mantiene los archivos en disco. Es adecuado por su tamaño reducido y su protocolo determinista con temperatura 0.
+- Listas de la compra y tareas: el ejemplo de la model card muestra cómo añade elementos como casillas `- [ ]` en `groceries.md` tras buscar duplicados y leer el archivo para imitar su formato.
+- Registro de hábitos y diarios: archivos como `workout.md` con 41 líneas se consultan y actualizan mediante `read` (hasta 200 líneas por llamada) y `append`, lo que permite llevar un historial cronológico sin base de datos.
+- Búsqueda en el corpus de notas: la herramienta `search` localiza texto ignorando mayúsculas y devuelve hasta 20 coincidencias con 5 líneas de contexto anterior y posterior; útil para responder "what's still on my list?".
+- Automatización de recordatorios: el harness puede inyectar un prompt programado con la etiqueta `<|harness|>` y el modelo responde o modifica notas sin intervención del usuario.
+- Integración en pipelines de agentes locales: al servirse con vLLM (`vllm serve gszauer/Mark-1.6B --max-model-len 32768`) o transformers, puede incrustarse en aplicaciones de escritorio o servidores personales que necesiten un asistente de notas con control total sobre los archivos.
+- Evaluación de protocolos de tool calling en texto plano: útil como referencia para investigadores que estudien formatos de conversación alternativos a JSON y plantillas de chat.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: con 1,63 mil millones de parámetros, en precisión completa (fp32) requiere aproximadamente 6,5 GB de pesos; en bf16/fp16 unos 3,3 GB; en cuantización de 8 bits unos 1,7 GB y en 4 bits en torno a 0,9 GB, más el espacio para la caché KV (hasta 32.768 tokens de contexto según la configuración sugerida).
-- **GPU recomendadas**: cualquier GPU con al menos 8 GB de VRAM puede servir el modelo en bf16 con contexto moderado; para el contexto completo de 32.768 tokens se recomienda una GPU de 16-24 GB (RTX 4090, A10, L4) o superior (A100, H100) si se necesita mayor concurrencia.
-- **Consumer GPU**: cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4070, RTX 4090, e incluso en tarjetas de 8 GB si se cuantiza.
-- **Opciones de despliegue**: vLLM es la opción documentada por el autor (`vllm serve gszauer/Mark-1.6B --max-model-len 32768`); también puede servirse con `transformers` cargando modelo y tokenizador y deteniendo la generación en las etiquetas `harness` y `user`. No se documentan despliegues con llama.cpp, Ollama ni TGI, aunque al estar en safetensors y ser compatible con endpoints estándar de completado de texto, son viables previa conversión.
-- **Latencia y throughput estimados**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la model card. Con 1,63 B de parámetros, en fp16 serían aproximadamente 3,3 GB de pesos; en cuantizaciones de 8 o 4 bits, alrededor de 1,7 GB y 0,9 GB respectivamente (estimación basada en el tamaño, no en datos publicados).
+- GPU recomendadas: no disponible. Por tamaño, el modelo cabe en GPU de consumo como RTX 4090, RTX 3090 o inferiores con suficiente VRAM; también en A100 o H100 para despliegues con mayor concurrencia.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM en fp16 (estimación).
+- Opciones de despliegue: vLLM (documentado en la model card con `--max-model-len 32768`), transformers (carga estándar de modelo y tokenizador, tokenizando sin tokens especiales adicionales y parando en `<|harness|>` y `<|user|>`), y cualquier servidor compatible con completions de texto.
+- Latencia y throughput estimados: no disponible.
+- Nota: el tamaño del repositorio en el Hub es de 29,4 GB, muy superior al de los pesos en fp16, lo que sugiere la presencia de múltiples artefactos o checkpoints; no se detalla su contenido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mark-1.6B (gszauer) | 1,63B | 32.768 tokens (configuración sugerida) | Asistente de notas Markdown con protocolo propio de herramientas | Apache 2.0 | Hugging Face |
-| IBM Granite 4.0 1B base | no disponible (modelo base de 1B) | no disponible | Modelo base de propósito general | no disponible en la información | Hugging Face |
-| Modelos de 1-3B con tool calling JSON (familia no especificada) | no disponible | no disponible | Llamada a funciones en formato estándar | no disponible | no disponible |
+| Mark 1.6B | 1,63 B | 32.768 tokens | Asistente de notas con protocolo de herramientas propio | Apache 2.0 | Hugging Face (gszauer/Mark-1.6B) |
+| IBM Granite 4.0 1B base | 1 B (aprox.) | no disponible | Modelo base de propósito general | Apache 2.0 | Hugging Face (ibm-granite/granite-4.0-1b-base) |
+| Alternativas de asistente de notas con tool calling en texto plano | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de comparativas publicadas que permitan contrastar el rendimiento de Mark-1.6B con alternativas de la misma categoría. La comparación más directa es con su propio modelo base, IBM Granite 4.0 1B base, del que hereda arquitectura y pesos, pero la información disponible no incluye métricas de degradación o mejora tras el ajuste fino.
+El modelo base IBM Granite 4.0 1B es la referencia directa: Mark 1.6B lo especializa en una tarea concreta con un protocolo de conversación propio, a costa de perder generalidad y de requerir un harness externo. No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: no se documentan sesgos específicos, pero al ser un ajuste fino sobre un modelo base en inglés, hereda los sesgos del corpus original de Granite, no detallado en la model card.
-- **Riesgo de alucinación**: el modelo puede emitir llamadas a herramientas con parámetros incorrectos o respuestas que no reflejen el contenido real de los ficheros; el harness debe validar las operaciones y el modelo depende de los resultados devueltos por el harness para confirmar acciones.
-- **Inyección de etiquetas**: cualquier texto externo (mensajes del usuario, contenido de ficheros) debe sanitizarse para que no contenga las cinco etiquetas especiales (`harness`, `user`, `assistant`, `call`, `echo`), ya que el modelo las interpreta como control de turno. El autor recomienda romperlas (por ejemplo, como `<| call |>`).
-- **Limitaciones de idioma**: solo inglés; no hay soporte multilingüe documentado.
-- **Dependencia del harness**: el modelo no es autónomo; requiere un programa externo que gestione los ficheros, ejecute las herramientas y, para `find`, disponga de un modelo de embeddings adicional.
-- **Restricciones de licencia**: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no obstante, el modelo base IBM Granite 4.0 1B base debe verificarse por si impone condiciones adicionales.
-- **Caveats para producción**: temperatura 0 obligatoria, máximo de 20 llamadas por mensaje, límite de 4.096 tokens nuevos por turno, y necesidad de detener la generación en `harness` o `user`. El modelo está marcado como de propósito único: las peticiones fuera del ámbito de notas no se atienden correctamente.
-- **Madurez**: el modelo tiene 171 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados ni validación comunitaria documentada.
+- Sesgos conocidos: no disponibles; al ser un ajuste fino sobre Granite 4.0 1B, hereda los sesgos del modelo base, no documentados en la información proporcionada.
+- Riesgo de alucinación: el modelo puede abrir un turno directamente con `<|call|>` o `<|echo|>` sin pensamiento, algo que la model card describe como raro pero más probable cuando el modelo duda; se mitiga con sesgo de logits de -100 durante los primeros 12 tokens.
+- Limitaciones de contexto e idioma: solo inglés; contexto de 32.768 tokens según el ejemplo de despliegue; `read` devuelve como máximo 200 líneas por llamada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo depende de un harness externo y de un modelo de embeddings para la herramienta `find`, cuyas licencias no se detallan.
+- Caveats para producción: no usa plantilla de chat ni tool calling en JSON, por lo que no es compatible con APIs estándar de function calling; requiere implementar el bucle de ejecución descrito (construir conversación, generar con temperatura 0, dividir en `<|call|>` o `<|echo|>`, ejecutar herramienta y devolver resultado); limitar a 20 llamadas por mensaje; y sanear cualquier texto externo para que no contenga las cinco etiquetas del protocolo (por ejemplo, rompiéndolas como `<| call |>`).
+- El tamaño del repositorio (29,4 GB) es desproporcionado respecto a los pesos del modelo; conviene revisar qué artefactos adicionales contiene antes de descargarlo.
+- Solo 442 descargas y 0 likes en el momento de la consulta: proyecto con poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gszauer/Mark-1.6B
-- Modelo base IBM Granite 4.0 1B base: https://huggingface.co/ibm-granite/granite-4.0-1b-base
+- Modelo en Hugging Face: https://huggingface.co/gszauer/Mark-1.6B
+- Modelo base: https://huggingface.co/ibm-granite/granite-4.0-1b-base
 - Documentación de vLLM: https://docs.vllm.ai

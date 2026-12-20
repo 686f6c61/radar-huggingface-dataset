@@ -5,7 +5,7 @@
   "author": "sKT-Ai-Labs",
   "url": "https://huggingface.co/sKT-Ai-Labs/Speed-2-Max",
   "created_at": "2026-12-19T06:28:50.000Z",
-  "updated_at": "2026-12-19T06:55:41.000Z",
+  "updated_at": "2026-12-19T13:23:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 1,
+  "downloads_30d": 173,
   "trending_score": 0,
   "parameters": 880507392,
   "parameters_human": "880.5M",

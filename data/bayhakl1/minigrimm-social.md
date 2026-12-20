@@ -2,96 +2,100 @@
 
 ## Resumen
 
-MiniGrimm-Social es un modelo de lenguaje de 48,29 millones de parámetros (42,00 millones sin contar los embeddings) desarrollado por Bayhakl1 como especialización del modelo base MiniGrimm. No está pensado como un asistente conversacional genérico, sino como un motor de simulación social: genera publicaciones, respuestas y citas de personajes (NPC) en feeds de redes sociales simuladas, con roles, estilos y relaciones definidos mediante un protocolo de control compacto denominado `[SIM]`.
+MiniGrimm-Social es un modelo de lenguaje de 48,29 millones de parámetros (42,00 M sin contar embeddings) desarrollado por Bayhakl1 como especialización del modelo base MiniGrimm. Está post-entrenado mediante SFT de parámetro completo y DPO on-policy para una tarea muy concreta: simular feeds de redes sociales, timelines de NPC y conversaciones multi-personaje en videojuegos o aplicaciones offline. No es un chatbot de propósito general, sino un modelo de dominio orientado a generar publicaciones y respuestas con arquetipo, tono y relación social controlados.
 
-El modelo se ha post-entrenado con ajuste fino supervisado de parámetros completos (SFT) y optimización directa de preferencias en política (DPO), lo que reduce la perplejidad en el dominio social de 84,46 a 21,40 y elimina el sangrado de acotaciones de rol (por ejemplo, descripciones entre asteriscos) que aparece en modelos pequeños de propósito general. Su relevancia actual radica en que cabe y se ejecuta completamente en CPU de consumo y dispositivos móviles: el GGUF Q8_0 incluido ocupa 49,6 MB y alcanza entre 350 y 480 tokens por segundo en una CPU de 4 hilos.
+Técnicamente emplea el layout de pesos de `Qwen3ForCausalLM` (28 capas, `d_model = 384`, GQA con QK-Norm), por lo que carga de forma nativa en `transformers` sin `trust_remote_code`. Su ventana de contexto es de 512 tokens, suficiente para el protocolo `[SIM]` que define el autor y que mantiene prompts y respuestas en torno a 60-140 tokens. Se distribuye en safetensors BF16 (96,6 MB) y un GGUF Q8_0 de 49,6 MB que rinde a 350-480 tokens por segundo en CPU de 4 hilos.
 
-Usa el diseño de pesos estándar de `Qwen3ForCausalLM` (28 capas, `d_model = 384`, GQA con QK-Norm), por lo que se carga de forma nativa en `transformers` sin código personalizado y funciona directamente en `llama.cpp`. La ventana de contexto es de 512 tokens.
+Su relevancia radica en el nicho: modelos sub-50M que sustituyen el prompt libre por un protocolo estructurado (`mode`, `arch`, `style`, `rel`) y etiquetas de actitud (`[+]`, `[-]`, `[!]`, `[~]`) para que un motor de juego pueda actualizar grafos de relación de forma determinista. La licencia CC-BY-NC-4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal tipo Qwen3 (`Qwen3ForCausalLM`), 28 capas, `d_model = 384`, GQA con QK-Norm |
-| Parametros totales | 48.292.736 (42,00 M sin embeddings) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer tipo Qwen3 (`Qwen3ForCausalLM`), 28 capas, `d_model = 384`, GQA + QK-Norm |
+| Parametros totales | 48.292.736 (48,29 M); 42,00 M sin embeddings |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | GGUF Q8_0 incluido (49,6 MB); BF16 (96,6 MB); el modelo base se distribuye en FP32 (193 MB) |
+| Tipos de cuantizacion | GGUF Q8_0 (49,6 MB incluido en el repo); safetensors BF16 (96,6 MB); FP32 disponible en el modelo base |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) y GGUF (Q8_0) |
+| Licencia | CC-BY-NC-4.0 (no comercial) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Bayhakl1/MiniGrimm y conserva su arquitectura causal estándar de tipo Qwen3: 28 capas, dimensión oculta de 384, atención con query grouping (GQA) y normalización QK-Norm. No emplea mezcla de expertos ni mecanismos de estado recurrente; el tamaño reducido (48,29 M de parámetros totales, 42,00 M sin embeddings) es el factor que permite la inferencia en CPU y móvil.
+MiniGrimm-Social hereda la arquitectura del modelo base MiniGrimm, un transformer causal denso con layout compatible con Qwen3: 28 capas, dimensión de modelo 384, atención con query-key normalization y grouped-query attention. Al usar el mismo esquema de pesos que `Qwen3ForCausalLM`, no requiere código de modelado personalizado y funciona en `transformers >= 4.51.0` con su plantilla Jinja de chat integrada.
 
-El post-entrenamiento combina SFT de parámetros completos con DPO en política. La model card indica que durante el SFT se incluyó aproximadamente un 5 % de repeticiones conversacionales generales para preservar la capacidad de responder preguntas casuales sin el protocolo `[SIM]`. La innovación principal no es arquitectónica sino de protocolo: en lugar de instrucciones libres en el prompt de sistema, se usa un encabezado `[SIM]` con campos `mode` (`post`, `reply`, `quote`), `arch` (arquetipo del personaje), `style` (dos o tres rasgos de tono) y `rel` (`ally`, `rival`, `chaotic`, `neutral`). Cada respuesta empieza con una etiqueta de actitud de tres caracteres (`[+]`, `[-]`, `[!]`, `[~]`) que la aplicación anfitriona puede parsear de forma determinista para actualizar grafos de relaciones, contadores de likes o ratios.
+El post-entrenamiento combina dos fases: SFT de parámetro completo sobre el dominio social y DPO on-policy para alinear las respuestas con preferencias de actitud y formato. El autor indica que se conserva aproximadamente un 5 % de replay conversacional general durante el SFT para no perder del todo la capacidad de Q&A casual sin system prompt. El efecto declarado sobre el modelo base es notable en el dominio: la perplejidad de validación social baja de 84,46 a 21,40, la tasa de emisión correcta de etiquetas de actitud pasa de 0,0 % a 100,0 %, y la terminación limpia con `<|end|>` a temperatura 0,5 pasa de 40,0 % a 100,0 %. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a publicaciones de feed social, respuestas directas y citas con comentario.
-- Simulación de personajes (NPC) con arquetipo y estilo definidos por el usuario en el prompt de sistema.
-- Emisión determinista de etiquetas de actitud (`[+]`, `[-]`, `[!]`, `[~]`) al inicio de cada respuesta, con una tasa de acierto del 100 % según la model card.
-- Terminación limpia del turno con `[|end|]` en el 100 % de los casos a temperatura 0,5 (frente al 40 % del modelo base).
-- Soporte de respuestas anidadas de un salto (comentario sobre comentario) en modo `reply`.
-- Conversación casual sin protocolo `[SIM]` (preguntas y respuestas simples), preservada por el replay conversacional del SFT.
-- Capacidad multilingüe: no disponible; el modelo está etiquetado únicamente como inglés.
-- Soporte de tool calling o function calling: no disponible.
-- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles.
+- Generación de texto breve (1-2 frases) orientada a publicaciones y respuestas de redes sociales.
+- Protocolo `[SIM]` con campos `mode` (`post`, `reply`, `quote`), `arch` (arquetipo), `style` (2-3 rasgos de tono) y `rel` (`ally`, `rival`, `chaotic`, `neutral`).
+- Emisión determinista de etiquetas de actitud al inicio de cada respuesta: `[+]` (apoyo), `[-]` (sarcasmo o confrontación), `[!]` (reacción exagerada o conspirativa), `[~]` (neutral o deadpan).
+- Soporte de estímulos de tendencia autónoma (`trend: ...`), respuestas directas (`@usuario: ...`) y comentarios anidados de un salto (`-> @usuario: ...`).
+- Terminación consistente con `<|end|>` para facilitar el parseo en motores de juego.
+- Replay conversacional general (~5 %) que permite Q&A casual sin system prompt.
+- Capacidad multilingüe limitada: solo inglés.
+- Sin soporte declarado de tool calling, function calling, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Videojuegos con NPC en línea: el motor del juego genera un prompt `[SIM]` con el arquetipo y la relación del personaje respecto al jugador, y el modelo produce una respuesta con etiqueta de actitud que actualiza el grafo de reputación del NPC sin lógica adicional.
-- Simulación de redes sociales de un jugador: cada tick del feed se genera con `mode=post` a partir de una tendencia (`trend: ...`), produciendo publicaciones autónomas de decenas de personajes en CPU de consumo.
-- Feed multi-personaje caótico: en modo `quote` o `reply` con `rel=chaotic` o `rel=rival`, el modelo genera comentarios sarcásticos o conspirativos coherentes con el estilo del personaje, útil para prototipos de juegos sociales.
-- Inferencia en dispositivo móvil: el GGUF Q8_0 de 49,6 MB y la ventana de 512 tokens lo hacen apto para aplicaciones móviles o embebidas que necesiten generar texto sin conexión y sin GPU.
-- Generación de contenido de rol para prototipado rápido: desarrolladores que necesiten un feed sintético de publicaciones y respuestas con personalidades distintas pueden generar lotes en CPU a 350-480 tokens por segundo.
-- Pruebas de sistemas de moderación o análisis de sentimiento: la etiqueta de actitud explícita permite construir conjuntos etiquetados de publicaciones sintéticas con polaridad conocida para evaluar clasificadores.
-- Chatbot casual de baja latencia: el replay conversacional del 5 % permite usar el modelo para preguntas y respuestas simples en inglés, aunque fuera de su dominio principal.
+- Simulación de feed social en videojuegos single-player: el motor envía un `trend` y un arquetipo y recibe una publicación con etiqueta de actitud, que se usa para actualizar un contador de likes o un grafo de relaciones.
+- NPC con timeline viva: cada NPC mantiene su arquetipo y estilo en el system prompt y recibe estímulos del jugador en modo `reply`, generando comentarios coherentes con su personalidad sin salirse del personaje.
+- Sistemas de reputación y "ratio" deterministas: la etiqueta `[+]`, `[-]`, `[!]` o `[~]` permite al motor aplicar reglas cuantitativas (subir o bajar relación, disparar eventos) sin analizar el texto con otro modelo.
+- Prototipado rápido de mecánicas sociales: al caber en CPU y móvil, permite iterar sobre diseño de feeds y personalidades sin infraestructura GPU.
+- Generación de contenido de relleno en mundos abiertos: posts autónomos de fondo para dar sensación de actividad en un mundo simulado, con coste de cómputo mínimo.
+- Herramientas de escritura creativa para guiones de redes ficticias: generación de hilos y respuestas con tono controlado (sarcástico, wholesome, conspirativo) para guionistas o diseñadores narrativos.
+- Evaluación de pipelines de agentes sociales: banco de pruebas barato para estudiar cómo se propagan rumores o se forman alianzas entre personajes en un grafo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye métricas internas comparando el modelo con su base:
+Datos publicados por el autor en la model card (comparación con el modelo base MiniGrimm):
 
 | Metrica | Base MiniGrimm | MiniGrimm-Social |
 |---|---|---|
-| Perplejidad en validación del dominio social | 84,46 | 21,40 |
-| Emision correcta de etiqueta de actitud | 0,0 % | 100,0 % |
-| Terminacion limpia con `[|end|]` (temp=0,5) | 40,0 % | 100,0 % |
-| Sangrado de acotaciones de rol | Frecuente en personas | 0,0 % |
-| Formato de distribucion | safetensors FP32 (193 MB) | BF16 (96,6 MB) + GGUF Q8_0 (49,6 MB) |
+| Perplejidad de validación en dominio social | 84,46 | 21,40 |
+| Emisión correcta de etiqueta de actitud | 0,0 % | 100,0 % |
+| Terminación limpia con `<\|end\|>` (temp=0,5) | 40,0 % | 100,0 % |
+| Fuga de direcciones de escena o emotes | Frecuente | 0,0 % |
+| Formato de pesos y tamano | Safetensors FP32 (193 MB) | BF16 96,6 MB + GGUF Q8_0 49,6 MB |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en BF16 (96,6 MB de pesos más activaciones y caché KV para 512 tokens); aproximadamente 50 MB de pesos en GGUF Q8_0.
-- GPU recomendadas: no requiere GPU; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) ejecuta el modelo sin dificultad, pero el caso de uso principal es CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer, y también en CPU de 4 hilos y dispositivos móviles.
-- Opciones de despliegue: `transformers >= 4.51.0` (nativo, sin `trust_remote_code`), `llama.cpp` con el GGUF Q8_0 incluido y, según las etiquetas del Hub, `text-generation-inference` y endpoints compatibles.
-- Latencia y throughput estimados: 350-480+ tokens por segundo en CPU de 4 hilos con el GGUF Q8_0, según la model card.
+- VRAM estimada para inferencia: menos de 1 GB en BF16 (96,6 MB de pesos más overhead de activaciones y KV cache); en Q8_0 GGUF alrededor de 50 MB de pesos.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el modelo no requiere GPU y está pensado para CPU.
+- Cabe en GPU consumer: sí, en cualquier RTX o equivalente, y también en móvil y dispositivos embebidos.
+- Opciones de despliegue: `transformers >= 4.51.0` (nativo, sin `trust_remote_code`), `llama.cpp` con el GGUF Q8_0 incluido, y `text-generation-inference` por los tags del repo.
+- Latencia y throughput estimados: 350-480+ tokens por segundo en CPU de 4 hilos con el GGUF Q8_0, según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en dominio social | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniGrimm-Social | 48,29 M (42,00 M sin embeddings) | 512 tokens | Perplejidad 21,40; etiqueta de actitud 100 % | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| MiniGrimm (base) | 48,29 M (mismo esqueleto) | 512 tokens | Perplejidad 84,46; etiqueta de actitud 0 % | Apache 2.0 | Hugging Face (safetensors FP32) |
-| Modelos de chat pequeños de propósito general (sub-50M) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniGrimm-Social | 48,29 M | 512 | Simulación social con protocolo `[SIM]` | CC-BY-NC-4.0 | Hugging Face (safetensors + GGUF) |
+| MiniGrimm (base) | ~48 M | No disponible | LLM tiny de propósito general | No disponible | Hugging Face |
+| Qwen3 (familia) | Desde ~0,6 B | Hasta 32 K en variantes mayores | LLM generalista multilingüe | Apache 2.0 en la mayoría de variantes | Hugging Face |
+| SmolLM2-135M | 135 M | 8 K | LLM generalista en inglés | Apache 2.0 | Hugging Face |
 
-La comparativa con alternativas de terceros no está disponible en la información proporcionada; la única referencia cuantitativa publicada es frente al modelo base MiniGrimm.
+La comparación directa con modelos generalistas no es del todo justa: MiniGrimm-Social sacrifica amplitud por control de dominio y por tamaño mínimo. Frente a SmolLM2-135M o variantes pequeñas de Qwen3, su ventaja es el coste de cómputo y la salida estructurada; su desventaja es el contexto reducido, el idioma único y la licencia no comercial.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la documentación; al entrenarse en inglés y en un dominio de simulación social, puede reproducir estereotipos propios de los arquetipos incluidos en los prompts.
-- Riesgo de alucinación: alto en conocimiento factual, ya que es un modelo de 48 M de parámetros especializado en generación social y no en recuperación de hechos.
-- Limitaciones de contexto: ventana de 512 tokens; las conversaciones o hilos más largos deben truncarse o resumirse antes de la inferencia.
-- Limitaciones de idioma: solo inglés; no hay garantía de coherencia en castellano ni en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de Bayhakl1/MiniGrimm, cuyas condiciones deben verificarse antes de redistribuir.
-- Caveat de producción: el modelo depende del protocolo `[SIM]` para su comportamiento esperado; fuera de ese formato solo se ha preservado aproximadamente un 5 % de conversación general durante el SFT, por lo que el rendimiento como asistente genérico será limitado.
-- El parseo de la etiqueta de actitud debe tolerar respuestas sin etiqueta o con texto adicional; la model card incluye una función de parseo de referencia que conviene reutilizar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de las métricas declaradas.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin permiso del autor.
+- Solo inglés; no hay soporte declarado de otros idiomas.
+- Ventana de contexto de 512 tokens, insuficiente para conversaciones largas o documentos.
+- Especializado en dominio social: el rendimiento fuera del protocolo `[SIM]` es limitado y depende del replay conversacional residual.
+- Riesgo de alucinación y de deriva de personaje si el prompt no sigue el formato esperado.
+- No dispone de tool calling, visión, audio ni modo de razonamiento.
+- El parseo de la etiqueta de actitud debe hacerse con expresiones regulares tolerantes; el autor proporciona un ejemplo de función `parse_sim_output`.
+- Los datos de benchmarks se limitan a métricas internas del dominio; no hay evaluación en tareas generales.
+- Modelo de autor individual con pocas descargas (686) y un solo like en el momento de la consulta: no hay validación externa de la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Bayhakl1/MiniGrimm-Social
 - Modelo base: https://huggingface.co/Bayhakl1/MiniGrimm
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Repositorio de `transformers`: https://github.com/huggingface/transformers
+- `llama.cpp`: https://github.com/ggerganov/llama.cpp

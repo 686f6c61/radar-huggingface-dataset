@@ -5,7 +5,7 @@
   "author": "satu1234",
   "url": "https://huggingface.co/satu1234/KisanMitra",
   "created_at": "2026-12-19T06:47:41.000Z",
-  "updated_at": "2026-12-19T06:48:22.000Z",
+  "updated_at": "2026-12-19T13:24:32.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
     "kn"
   ],
   "tags": [
+    "safetensors",
     "agriculture",
     "farm-advisory",
     "multilingual",
@@ -30,11 +31,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 85335796,
+  "storage_human": "85 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

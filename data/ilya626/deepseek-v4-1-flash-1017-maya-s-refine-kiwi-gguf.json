@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Kiwi-GGUF",
+  "slug": "ilya626-deepseek-v4-1-flash-1017-maya-s-refine-kiwi-gguf",
+  "author": "Ilya626",
+  "url": "https://huggingface.co/Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Kiwi-GGUF",
+  "created_at": "2026-12-20T14:34:36.000Z",
+  "updated_at": "2026-12-20T14:34:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201",
+    "base_model:finetune:Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201, Kiwimaker/DeepSeek-V4.1-Flash-1017-Maya-S-abliterated-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

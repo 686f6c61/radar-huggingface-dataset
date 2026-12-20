@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "YahiaMahrous/phishing-url-deberta",
+  "slug": "yahiamahrous-phishing-url-deberta",
+  "author": "YahiaMahrous",
+  "url": "https://huggingface.co/YahiaMahrous/phishing-url-deberta",
+  "created_at": "2026-12-20T06:10:34.000Z",
+  "updated_at": "2026-12-20T13:07:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deberta-v2",
+    "text-classification",
+    "phishing-detection",
+    "url-classification",
+    "en",
+    "base_model:YahiaMahrous/phishing-deberta",
+    "base_model:finetune:YahiaMahrous/phishing-deberta",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 70830722,
+  "parameters_human": "70.8M",
+  "storage_bytes": 283347432,
+  "storage_human": "283 MB",
+  "context_length": null,
+  "base_model": "YahiaMahrous/phishing-deberta",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

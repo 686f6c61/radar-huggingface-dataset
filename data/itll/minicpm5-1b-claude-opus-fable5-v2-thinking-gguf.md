@@ -2,102 +2,101 @@
 
 ## Resumen
 
-MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking-GGUF es la distribucion cuantizada en formato GGUF del checkpoint de transformadores GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking, un ajuste fino del modelo base OpenBMB/MiniCPM5-1B. El repositorio lo publica el usuario ITLL y su proposito es facilitar el despliegue local en llama.cpp, Ollama, LM Studio, jan y KoboldCpp sin necesidad de infraestructura de servidor. El modelo conserva la plantilla de chat nativa de MiniCPM5 embebida en los metadatos del GGUF.
+MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking-GGUF es la version cuantizada en formato GGUF del modelo GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking, un ajuste fino de 1B parametros derivado de openbmb/MiniCPM5-1B. Lo publica el usuario ITLL y esta pensado para despliegue local en runtimes compatibles con llama.cpp (Ollama, LM Studio, jan, KoboldCpp). El modelo incorpora un modo de razonamiento con etiquetas think y una plantilla de chat de MiniCPM5 embebida directamente en los metadatos del GGUF.
 
-El modelo resuelve el problema de ejecutar un asistente conversacional con capacidad de razonamiento explicito (modo thinking) y de invocacion de herramientas en hardware modesto. Con 1.080.632.832 parametros totales y un contexto declarado de hasta 131.072 tokens en el `config.json` upstream, se posiciona como una opcion ligera para prototipado y automatizacion local. La version V2 refuerza el comportamiento de tool calling y function calling respecto a la V1, segun la model card.
+La version V2 refuerza especialmente el soporte de tool calling y function calling respecto a la V1, manteniendo capacidades de generacion de codigo, seguimiento de instrucciones y conversacion. Su tamano de 1.080.632.832 parametros lo situa en la categoria de modelos ligeros para ejecucion en CPU o GPU de consumo, con una ventana de contexto declarada de hasta 128K tokens (131.072) segun el config.json del modelo base.
 
-La relevancia actual reside en la combinacion de tres factores: licencia Apache-2.0 heredada del modelo base, soporte bilingue ingles-chino y una mejora medible en benchmarks de invocacion de funciones (BFCL y API-Bank) frente a MiniCPM5-1B sin ajustar. El repositorio ocupa 3,3 GB e incluye cuantizaciones Q8_0 (aproximadamente 1,1 GB) y F16 (aproximadamente 2,1 GB).
+Es relevante ahora porque ofrece una alternativa Apache-2.0 de muy bajo coste computacional para tareas de agentes y function calling en local, con cuantizaciones Q8_0 (~1,1 GB) y F16 (~2,1 GB) listas para usar en entornos sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda la de OpenBMB/MiniCPM5-1B; no se detalla en la informacion disponible) |
-| Parametros totales | 1.080.632.832 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 131.072 tokens segun `config.json` upstream; el contexto usable depende del runtime GGUF y del hardware |
-| Tipos de cuantizacion | Q8_0 y F16 |
+| Arquitectura | Transformer (MiniCPM5, derivado de openbmb/MiniCPM5-1B); detalles internos no disponibles |
+| Parametros totales | 1.080.632.832 (~1B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | hasta 128K tokens (131.072, segun config.json del modelo base) |
+| Tipos de cuantizacion | Q8_0 (~1,1 GB, recomendada por defecto), F16 (~2,1 GB) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el checkpoint original esta en formato Transformers |
+| Formato de pesos | GGUF (tambien existe checkpoint Transformers en el repo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de OpenBMB/MiniCPM5-1B, un transformer decoder-only de aproximadamente 1.000 millones de parametros. La model card no detalla la composicion del dataset de preentrenamiento original ni el numero de tokens utilizados. Sobre esa base, el autor del checkpoint GnLOLot realizo un ajuste fino supervisado sobre datos denominados "Fable 5" en su version V2, orientado a reforzar el comportamiento de invocacion de herramientas y el seguimiento de instrucciones. No se especifica en la informacion disponible si se emplearon tecnicas de RLHF, DPO u otras tecnicas de alineacion adicionales.
+El modelo es un ajuste fino de MiniCPM5-1B, un transformer de 1B parametros de OpenBMB. Sobre esa base se ha realizado un post-entrenamiento con datos de "Fable 5" (V2), orientado a mejorar tool calling, function calling, generacion de codigo y seguimiento de instrucciones. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas de RLHF o DPO.
 
-La innovacion tecnica destacable de esta distribucion es la preservacion de la plantilla de chat nativa de MiniCPM5 dentro de los metadatos del GGUF, lo que permite que runtimes como llama.cpp, LM Studio o KoboldCpp apliquen el formato correcto de turnos sin configuracion manual. El modelo expone un modo thinking (razonamiento en cadena antes de la respuesta final) que puede desactivarse mediante `enable_thinking=False`, con parametros de muestreo diferenciados para cada modo: `temperature=0.9, top_p=0.95` en modo Think y `temperature=0.7, top_p=0.95` en modo No Think.
+La innovacion destacable de esta publicacion es la integracion de la plantilla de chat nativa de MiniCPM5 dentro de los metadatos del GGUF, lo que permite usar el modelo en llama.cpp, Ollama, LM Studio, jan o KoboldCpp sin configurar plantillas externas. Ademas, el modelo soporta un modo de razonamiento (thinking) con etiquetas think que puede activarse o desactivarse mediante el parametro enable_thinking.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat integrada.
-- Razonamiento explicito en modo thinking: emite bloques de cadena de pensamiento antes de la respuesta final.
-- Tool calling y function calling reforzados en la version V2 respecto a la V1.
+- Generacion de texto conversacional y seguimiento de instrucciones.
+- Modo de razonamiento con etiquetas think (chain-of-thought); desactivable con enable_thinking=False.
+- Tool calling y function calling, reforzados en la version V2 respecto a V1.
 - Generacion de codigo, depuracion y flujos de ingenieria de software.
-- Seguimiento de instrucciones con mayor adherencia a restricciones de tarea segun la model card.
-- Soporte bilingue: ingles y chino.
-- Contexto largo declarado de hasta 131.072 tokens (sujeto a limitaciones del runtime).
-- Compatibilidad con endpoints (tag `endpoints_compatible` en Hugging Face).
+- Razonamiento multi-paso orientado a agentes (segun los benchmarks Tau-Bench y BFCL reportados).
+- Capacidades multilingues limitadas a ingles y chino.
+- Contexto largo de hasta 128K tokens (sujeto a los limites del runtime y del hardware).
+- Compatible con endpoints (tag endpoints_compatible) y con la mayoria de runtimes GGUF.
 
 ## Casos de uso
 
-- Asistente de programacion en local: el modelo puede generar funciones, explicar codigo y depurar errores ejecutandose en llama.cpp o LM Studio sobre un portatil, gracias a su tamano de 1B parametros y a la cuantizacion Q8_0 de aproximadamente 1,1 GB.
-- Automatizacion de agentes con invocacion de herramientas: la mejora en BFCL live (63,33 % frente a 60,24 % del base) y API-Bank (22,10 % frente a 7,30 %) lo hace adecuado para pipelines donde el modelo debe seleccionar y rellenar funciones de una API definida.
-- Prototipado de flujos con razonamiento explicito: el modo thinking permite inspeccionar la cadena de razonamiento en tareas de clasificacion o planificacion antes de integrar el modelo en produccion.
-- Chatbot de soporte tecnico bilingue ingles-chino: el soporte nativo de ambos idiomas y la ventana de contexto amplia permiten gestionar conversaciones con historial extenso y documentacion adjunta.
-- Procesamiento de documentos largos en local: con hasta 131.072 tokens de contexto declarado, puede resumir o extraer informacion de ficheros extensos siempre que el hardware permita cargar la ventana completa.
-- Entornos con requisitos de privacidad: al ejecutarse integramente en local mediante GGUF, es apto para escenarios donde los datos no pueden salir de la maquina, como analisis de codigo propietario o documentacion interna.
-- Evaluacion comparativa de ajustes finos: sirve como referencia ligera para medir el impacto de tecnicas de post-entrenamiento en modelos de 1B dentro de un laboratorio de investigacion.
+- Agentes locales de tool calling: el modelo puede invocar funciones y APIs en flujos de automatizacion ejecutados en portatiles o servidores sin GPU, gracias a su tamano de 1B y a las cuantizaciones Q8_0/F16.
+- Asistente de codigo en IDE o CLI: integrado via llama.cpp u Ollama, puede generar y depurar funciones, sugerir refactors y responder preguntas tecnicas con un coste de memoria inferior a 2 GB en Q8_0.
+- Automatizacion de tareas con function calling en pipelines internos: su mejora en BFCL y API-Bank respecto al modelo base lo hace adecuado para orquestar llamadas a APIs en entornos con requisitos de privacidad.
+- Chatbot de atencion al cliente en ingles o chino: soporta conversaciones multi-turno con contexto largo (hasta 128K tokens teoricos), util para historiales extensos o documentacion adjunta.
+- Prototipado rapido de agentes multi-paso: los resultados en Tau-Bench (dominios Airline y Retail) permiten experimentar con agentes de reservas o comercio en entornos de laboratorio, aunque con expectativas moderadas por la escala 1B.
+- Despliegue en entornos con recursos limitados: Raspberry Pi, mini-PC o portatiles sin GPU pueden ejecutar la cuantizacion Q8_0 en CPU mediante llama.cpp u Ollama.
+- Evaluacion comparativa de ajustes finos: util como referencia para estudiar el efecto del post-entrenamiento con datos Fable 5 sobre un modelo base de 1B.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para el checkpoint de transformadores MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking:
+Resultados reportados por el autor para el checkpoint Transformers base (MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking):
 
 | Modelo | BFCL non_live | BFCL live | API-Bank |
 |---|---|---|---|
-| MiniCPM5-1B (Base) | 41,51 % | 60,24 % | 7,30 % |
-| MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking | 43,06 % | 63,33 % | 22,10 % |
+| MiniCPM5-1B (Base) | 41,51% | 60,24% | 7,30% |
+| MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking | 43,06% | 63,33% | 22,10% |
 
 | Dominio Tau-Bench | MiniCPM5-1B (Base) | MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking |
 |---|---|---|
 | Airline | 0,34 (17/50) | 0,36 (18/50) |
 | Retail | 0,052 (6/115) | 0,070 (8/115) |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de conocimiento general o codigo en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible. Los datos anteriores corresponden al checkpoint Transformers original; la model card no reporta mediciones especificas sobre las cuantizaciones GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB con Q8_0 y aproximadamente 2,1 GB con F16, mas el espacio para la cache KV segun la longitud de contexto configurada.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM puede ejecutar la version Q8_0; tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores ofrecen margen para contextos largos. Tambien es viable en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en placas integradas con suficiente RAM compartida.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, LM Studio, jan, KoboldCpp y otros runtimes compatibles con GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: ~1,1 GB en Q8_0 y ~2,1 GB en F16 solo para los pesos; anadir overhead del runtime y de la KV cache segun la longitud de contexto configurada.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna; tambien en CPU y dispositivos tipo Raspberry Pi.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, jan, KoboldCpp y otros runtimes GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del runtime, hardware y longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Formato |
 |---|---|---|---|---|---|
-| MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking (este) | 1,08 B | 131.072 tokens declarados | Tool calling + thinking | Apache-2.0 | GGUF, Transformers |
-| MiniCPM5-1B (OpenBMB) | 1 B (aproximado) | 131.072 tokens declarados | Base generalista | Apache-2.0 | Transformers |
-| MiniCPM5-1B-Claude-Opus-Fable5-Thinking (V1) | 1,08 B | 131.072 tokens declarados | Tool calling + thinking (version previa) | Apache-2.0 | GGUF |
+| MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking (GGUF) | ~1B | 128K | Si (reforzado en V2) | Apache-2.0 | GGUF |
+| openbmb/MiniCPM5-1B (base) | ~1B | 128K | Si (limitado) | Apache-2.0 | Transformers / GGUF |
+| MiniCPM5-1B-Claude-Opus-Fable5-Thinking (V1) | ~1B | 128K | Si (menos reforzado) | Apache-2.0 | Transformers / GGUF |
 
-La comparacion con modelos de otros fabricantes del mismo rango no esta disponible en la informacion proporcionada. Frente al modelo base, la V2 mejora BFCL live en 3,09 puntos porcentuales y API-Bank en 14,8 puntos porcentuales; frente a la V1, la model card indica un refuerzo del comportamiento de tool calling sin cuantificar la mejora.
+En BFCL y API-Bank, la V2 supera al modelo base (API-Bank 22,10% frente a 7,30%; BFCL live 63,33% frente a 60,24%). No se dispone de comparativas con modelos de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo puede emitir bloques de razonamiento antes de la respuesta final; los consumidores deben filtrar o procesar esos bloques si solo esperan texto de salida.
-- Escala de 1B parametros: no es un modelo de frontera y su rendimiento en tareas complejas de razonamiento o conocimiento factual sera limitado en comparacion con modelos mayores.
-- El contexto usable real depende del runtime GGUF y de la VRAM/RAM disponible; cargar 131.072 tokens exige una cache KV considerable.
-- Sesgos conocidos: no se documentan en la informacion disponible; al heredar el preentrenamiento de MiniCPM5-1B, puede reproducir sesgos presentes en sus datos de origen.
-- Riesgo de alucinacion: no cuantificado en la model card; es esperable en un modelo de este tamano, especialmente en tareas factuales.
-- Cobertura idiomatica limitada a ingles y chino; el rendimiento en castellano no esta documentado.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
-- Los benchmarks publicados corresponden al checkpoint de transformadores; no se han publicado resultados especificos para las cuantizaciones GGUF, que pueden degradar ligeramente la calidad.
+- El modelo puede emitir bloques de razonamiento (etiquetas think) antes de la respuesta final, lo que incrementa el numero de tokens generados.
+- Escala 1B: no es un modelo de frontera; su rendimiento en tareas complejas de razonamiento y codigo es limitado, como reflejan los resultados de Tau-Bench (0,36 en Airline y 0,070 en Retail).
+- El contexto util real depende del runtime GGUF y del hardware; 128K es el maximo teorico del config.json, no un valor garantizado en produccion.
+- Solo soporta ingles y chino; no hay soporte declarado de castellano.
+- Riesgo de alucinacion propio de modelos pequenos; conviene validar salidas en aplicaciones criticas.
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar los terminos del modelo base (openbmb/MiniCPM5-1B) y del checkpoint Transformers original.
+- No se han publicado resultados de benchmarks especificos sobre las cuantizaciones GGUF; los datos reportados corresponden al checkpoint Transformers.
+- El autor es un usuario individual (ITLL / GnLOLot); no hay garantia de soporte ni mantenimiento continuo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ITLL/MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking-GGUF
-- Checkpoint de transformadores: https://huggingface.co/GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking
+- Checkpoint Transformers base: https://huggingface.co/GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking
 - Version GGUF anterior (V1): https://huggingface.co/GnLOLot/MiniCPM5-1B-Claude-Opus-Fable5-Thinking-GGUF
-- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
+- Modelo base original: https://huggingface.co/openbmb/MiniCPM5-1B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- README en chino: https://huggingface.co/ITLL/MiniCPM5-1B-Claude-Opus-Fable5-V2-Thinking-GGUF/blob/main/README-cn.md

@@ -2,131 +2,131 @@
 
 ## Resumen
 
-dronefreak/rdd2022-yolov8m es un detector de objetos YOLOv8m afinado sobre el conjunto de datos RDD2022 de daños en carretera, desarrollado por el usuario dronefreak en el marco del proyecto DetectionBench. El modelo parte de los pesos preentrenados de Ultralytics YOLOv8 y se reentrena para localizar cuatro tipos de desperfectos del pavimento: grietas longitudinales, grietas transversales, grietas de piel de cocodrilo y baches. Su propósito es servir como referencia reproducible dentro de un banco de pruebas que compara detectores modernos con recetas de entrenamiento y métricas idénticas.
+`dronefreak/rdd2022-yolov8m` es un modelo de deteccion de objetos basado en YOLOv8m (Ultralytics) afinado por el usuario dronefreak sobre el conjunto de datos RDD2022 de danos en la carretera. Su tarea es localizar y clasificar cuatro tipos de deterioro del pavimento: grieta longitudinal, grieta transversal, grieta de cocodrilo y bache. Con 25,9 millones de parametros y 78,9 GFLOPs a 640 px, es un detector de tamano medio pensado para inspeccion de infraestructura viaria y vision embebida.
 
-La arquitectura es una CNN de detección en una sola etapa, con 25,89 millones de parámetros y un coste de 78,9 GFLOPs a 640 píxeles, lo que la sitúa en el rango medio de la familia YOLOv8. No es un modelo de lenguaje: no procesa texto ni mantiene conversaciones, sino que devuelve cajas delimitadoras y etiquetas de clase sobre imágenes de firmes. Su relevancia actual reside en la trazabilidad: el autor publica la configuración de entrenamiento completa, las métricas por clase y una comparativa con otros detectores evaluados bajo el mismo protocolo.
+El modelo se entrena con la receta de DetectionBench y se evalua sobre una particion de test reservada del 15 % de las imagenes etiquetadas publicamente, fusionando varios paises. Alcanza un mAP@50 del 62,03 % y un mAP@50-95 del 34,08 %, con precision del 65,61 % y recall del 57,42 %. Es relevante porque ofrece un punto de partida reproducible y ligero para proyectos de mantenimiento predictivo de carreteras, con pesos en formato `best.pt` (Ultralytics) y safetensors en el repositorio.
 
-Los resultados declarados en el split de test de RDD2022 son 62,03 % de mAP@50, 34,08 % de mAP@50-95, 65,61 % de precisión y 57,42 % de recall. El modelo se distribuye en formato PyTorch (best.pt) bajo licencia AGPL-3.0 y está pensado para integrarse en pipelines de inspección de infraestructuras y mantenimiento predictivo de carreteras.
+La ficha se centra en el uso practico del modelo como detector de imagenes, no como modelo de lenguaje: no procesa texto ni tiene ventana de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8m (CNN de deteccion en una etapa, familia Ultralytics YOLO) |
-| Parametros totales | 25.891.756 (25,9 M) |
+| Arquitectura | YOLOv8m (detector de objetos de una etapa, familia CNN de Ultralytics) |
+| Parametros totales | 25.891.756 (~25,9 M) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision; entrada de imagen a 640 px) |
-| Tipos de cuantizacion | no disponible (el autor solo publica pesos PyTorch; no se documentan variantes GGUF, ONNX ni INT8) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
+| Tipos de cuantizacion | no disponible (el repo publica pesos en `best.pt` y safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (best.pt); repositorio con safetensors y tamano de 0,1 GB |
-| Framework de inferencia | Ultralytics (libreria ultralytics) |
+| Formato de pesos | `best.pt` (Ultralytics/PyTorch) y safetensors |
+| Libreria | ultralytics |
+| Pipeline | object-detection |
 | Coste computacional | 78,9 GFLOPs a 640 px |
-| Tarea | object-detection |
-| Clases | longitudinal_crack, transverse_crack, alligator_crack, pothole |
-| Dataset de entrenamiento | dronefreak/RDD2022 |
-| Modelo base | Ultralytics/YOLOv8 (fine-tune) |
+| Tamano del repositorio | 0,1 GB |
+| Modelo base | Ultralytics/YOLOv8 |
+| Dataset de entrenamiento | dronefreak/RDD2022 (RDD2022, CC BY-SA 4.0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un YOLOv8m, la variante media de la familia YOLOv8 de Ultralytics: una red convolucional de una sola etapa con cuello de agregacion de caracteristicas y cabecera de deteccion anclada libremente, que predice cajas y clases directamente en una pasada. Con 25,9 M de parametros y 78,9 GFLOPs a 640 px, ocupa el punto intermedio entre las variantes nano y small, por un lado, y las variantes large y extra-large, por otro, lo que equilibra precision y coste de inferencia.
+YOLOv8m es un detector de una etapa con backbone y cuello tipo CSP y cabeza de deteccion sin anchors, con asignacion dinamica de etiquetas. La variante "m" (medium) escala el ancho y la profundidad respecto a las variantes n y s, lo que explica sus 25,9 M de parametros y 78,9 GFLOPs a 640 px. El modelo se afinó sobre RDD2022 con la receta de DetectionBench: 50 epocas, paciencia de early stopping de 10, batch 16, resolucion de 640 px, optimizador Adam con lr 0,001 y semilla 0.
 
-El entrenamiento se realizo con el toolkit DetectionBench sobre el dataset RDD2022, con un maximo configurado de 50 epocas y 50 epocas efectivamente completadas, paciencia de early stopping de 10, tamano de lote 16, imagenes a 640 px, optimizador Adam, tasa de aprendizaje inicial de 0,001 y semilla 0. No se documentan en la informacion disponible el numero total de tokens ni la composicion exacta del dataset, ni si hubo aumento de datos mas alla del pipeline estandar de Ultralytics; tampoco se menciona RLHF, DPO ni tecnicas de alineacion, que no aplican a un detector de objetos. La innovacion principal del proyecto no es arquitectonica sino metodologica: la publicacion de la receta exacta y de las metricas por clase permite reproducir y comparar el resultado con otros detectores bajo condiciones identicas.
+El conjunto RDD2022 contiene imagenes de seis paises y varios dispositivos de captura (smartphone, camara de salpicadero, dron). El autor documenta que se descarto la quinta categoria "other" (~6,5k cajas) para quedarse con las cuatro clases que puntua el reto CRDDC2022. La particion empleada es 70/15/15 sobre las imagenes con etiquetas publicas, por lo que los resultados no son comparables con el leaderboard oficial del reto (cuyo test no tiene etiquetas publicas).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de carretera con cuatro clases de dano: grietas longitudinales, grietas transversales, grietas de piel de cocodrilo y baches.
-- Localizacion con cajas delimitadoras y puntuaciones de confianza por clase, apta para umbrales configurables (por ejemplo, conf=0,25 en el ejemplo de la model card).
-- Inferencia sobre imagenes individuales o lotes mediante la API `model.predict` de Ultralytics.
-- Entrenamiento e inferencia con el ecosistema Ultralytics, lo que facilita exportar a otros formatos compatibles con la libreria (no documentados por el autor en esta ficha).
-- Capacidad multilingue: no aplica; el modelo no procesa texto.
-- Tool calling, function calling, agentes y razonamiento multi-paso: no aplica; es un detector visual puro.
-- No dispone de modo thinking, vision general, audio ni generacion de texto.
+- Deteccion de objetos en imagenes con cuatro clases: `longitudinal_crack`, `transverse_crack`, `alligator_crack` y `pothole`.
+- Inferencia por imagen a 640 px con la API de Ultralytics (`YOLO(...).predict`).
+- Salida con cajas delimitadoras, etiquetas de clase y puntuaciones de confianza; umbral de confianza configurable (por ejemplo `conf=0.25`).
+- Evaluacion integrada con `val` de Ultralytics (conf 0,001, IoU 0,7) y generacion de matriz de confusion.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision por computador.
+- No dispone de modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Inspeccion automatizada de firmes con vehiculos equipados con camara: el modelo procesa fotogramas a 640 px y devuelve cajas de grietas y baches, lo que permite inventariar el estado del pavimento sin revision manual. Su coste de 78,9 GFLOPs lo hace viable en tiempo casi real sobre GPU de gama media.
-- Mantenimiento predictivo de carreteras: integrado en un pipeline que agrega detecciones por tramo, se pueden priorizar reparaciones segun la densidad de baches y grietas de piel de cocodrilo, la clase con mejor mAP@50 (74,15 %).
-- Sistemas de alerta para conduccion asistida: la deteccion de baches con confianza alta puede alimentar avisos de peligro o mapas de calidad de via, aunque el modelo no sustituye a un sistema de percepcion completo.
-- Auditoria y control de calidad de obras: comparar detecciones antes y despues de una reparacion para verificar que las grietas tratadas desaparecen de la imagen.
-- Investigacion y benchmarking reproducible: al estar entrenado con DetectionBench y publicar la receta completa, sirve como linea base para comparar nuevos detectores sobre RDD2022 con las mismas metricas.
-- Procesamiento por lotes de imagenes de dron o de inventario municipal: el modelo admite lotes en `predict` y su tamano reducido (0,1 GB de repositorio) facilita desplegarlo en servidores modestos.
-- Generacion de datasets etiquetados de forma asistida: usar las detecciones como preetiquetado para revision humana en proyectos de anotacion de dano viario.
+- Inspeccion automatica de carreteras con camara de salpicadero: procesar fotogramas de video a 640 px para marcar grietas y baches y priorizar tramos de mantenimiento; el modelo es lo bastante ligero (25,9 M de parametros) para ejecutarse en tiempo real en GPU de gama media.
+- Inventario de deterioro con drones: detectar grietas y baches en imagenes aereas de alta resolucion tras redimensionar a 640 px, aunque el autor advierte de perdida de estructuras finas al reducir imagenes de mas de 4000 px.
+- Sistemas de alerta temprana en flotas: integrar el detector en un pipeline que agregue detecciones por coordenadas GPS y genere mapas de severidad del pavimento.
+- Conduccion autonoma y ADAS: usar las detecciones como senal auxiliar de riesgo de superficie (baches, grietas de cocodrilo) en sistemas de planificacion de trayectoria.
+- Mantenimiento predictivo municipal: clasificar imagenes de inspeccion periodica para estimar el coste de reparacion por tipo de dano, aprovechando las metricas por clase (el bache es la clase mejor detectada, con mAP@50 del 74,15 %).
+- Prototipado e investigacion en vision por computador: servir como linea base reproducible con la receta de DetectionBench para comparar detectores (YOLOv8, YOLO26, RF-DETR) sobre el mismo split.
+- Control de calidad en obra: detectar fisuras en superficies recien asfaltadas mediante captura movil y umbral de confianza ajustable.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test de RDD2022, evaluados con el pipeline estandar de DetectionBench (`detectionbench-evaluate`). Las metricas no estan verificadas de forma independiente (verified: false en el model-index).
+Resultados declarados por el autor (no verificados) sobre el split de test de RDD2022 a 640 px, evaluacion con `val` de Ultralytics (conf 0,001, IoU 0,7; precision y recall al mejor F1):
 
-| Metrica | Valor (%) |
+| Metrica | Valor |
 |---|---|
-| mAP@50 | 62,03 |
-| mAP@50-95 | 34,08 |
-| Precision | 65,61 |
-| Recall | 57,42 |
-| F1 Score | 61,24 |
+| mAP@50 | 62,03 % |
+| mAP@50-95 | 34,08 % |
+| Precision | 65,61 % |
+| Recall | 57,42 % |
+| Parametros | 25,9 M |
+| FLOPs | 78,9 B @ 640 px |
 
-Rendimiento por clase:
+Resultados por clase:
 
-| Clase | mAP@50 (%) | mAP@50-95 (%) |
+| Clase | mAP@50 | mAP@50-95 |
 |---|---|---|
 | longitudinal_crack | 55,97 | 30,69 |
 | transverse_crack | 55,52 | 26,60 |
 | alligator_crack | 62,50 | 32,91 |
 | pothole | 74,15 | 46,12 |
 
-Comparativa del zoo de modelos del autor sobre el mismo dataset:
+Comparativa dentro del zoo del autor (misma receta y evaluacion):
 
-| Modelo | mAP@50 (%) | mAP@50-95 (%) | Precision (%) | Recall (%) |
+| Modelo | mAP@50 | mAP@50-95 | Precision | Recall |
 |---|---|---|---|---|
 | RF-DETR Medium | 65,08 | 36,02 | 71,18 | 55,98 |
 | RF-DETR Small | 64,71 | 35,73 | 65,69 | 59,41 |
-| YOLOv8m (este modelo) | 62,03 | 34,08 | 65,61 | 57,42 |
+| **YOLOv8m** | **62,03** | **34,08** | **65,61** | **57,42** |
 | YOLOv8s | 61,45 | 33,53 | 64,55 | 57,18 |
 | YOLO26s | 61,27 | 33,30 | 64,42 | 57,13 |
 | YOLO26m | 61,24 | 33,38 | 63,70 | 57,27 |
 | RF-DETR Nano | 60,85 | 33,22 | 65,49 | 54,30 |
 | YOLOv8n | 58,80 | 32,05 | 62,03 | 56,08 |
-| YOLO11x | 51,05 | 26,54 | 56,64 | 49,54 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia de orden de magnitud para un detector de 25,9 M de parametros en FP32, los pesos ocupan aproximadamente 100 MB, por lo que el consumo dominante es el de las activaciones y el lote de imagenes a 640 px; con lotes pequenos cabe holgadamente en GPUs de 4-8 GB.
-- GPU recomendadas: no documentadas por el autor. Por coste computacional (78,9 GFLOPs por imagen a 640 px), una GPU consumer moderna (RTX 3060 o superior) es suficiente para inferencia interactiva; para entrenamiento o lotes grandes se recomienda una GPU de datacenter (A100, H100) o una RTX 4090.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM para inferencia con lotes pequenos; el dato exacto no esta publicado.
-- Opciones de despliegue: Ultralytics (libreria oficial, `YOLO(weights).predict`), descarga de pesos via `huggingface_hub.hf_hub_download`. El autor no documenta exportaciones a ONNX, TensorRT, OpenVINO ni integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por tamano (25,9 M de parametros en FP32, ~104 MB de pesos) cabe holgadamente en cualquier GPU con 1-2 GB de VRAM libre.
+- GPU recomendadas: no hay recomendacion oficial; por su coste de 78,9 GFLOPs a 640 px es adecuado para NVIDIA RTX 3060/4060 en adelante, y tambien para A100/H100 en despliegues por lotes.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU de consumo actual y en muchas integradas; tambien es viable en CPU para inferencia por lotes no critica en latencia.
+- Opciones de despliegue: Ultralytics (PyTorch), exportacion a ONNX, TensorRT, OpenVINO o TFLite mediante `model.export()` de Ultralytics; no se documenta soporte nativo en vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-Comparativa con alternativas del mismo zoo, evaluadas sobre RDD2022 con el mismo protocolo:
+Comparativa con alternativas del mismo zoo (misma receta DetectionBench y mismo split):
 
-| Modelo | Parametros | mAP@50 (%) | mAP@50-95 (%) | Licencia | Disponibilidad |
+| Modelo | Parametros | mAP@50 | mAP@50-95 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLOv8m (este modelo) | 25,9 M | 62,03 | 34,08 | AGPL-3.0 | Hugging Face (dronefreak/rdd2022-yolov8m) |
-| YOLOv8s | no disponible | 61,45 | 33,53 | AGPL-3.0 (licencia de Ultralytics) | zoo de DetectionBench |
-| YOLOv8n | no disponible | 58,80 | 32,05 | AGPL-3.0 (licencia de Ultralytics) | zoo de DetectionBench |
-| RF-DETR Small | no disponible | 64,71 | 35,73 | no disponible | zoo de DetectionBench |
-| RF-DETR Medium | no disponible | 65,08 | 36,02 | no disponible | zoo de DetectionBench |
-| YOLO11x | no disponible | 51,05 | 26,54 | AGPL-3.0 (licencia de Ultralytics) | zoo de DetectionBench |
+| YOLOv8m (este) | 25,9 M | 62,03 | 34,08 | AGPL-3.0 | Hugging Face (dronefreak/rdd2022-yolov8m) |
+| YOLOv8s | no disponible | 61,45 | 33,53 | AGPL-3.0 (Ultralytics) | zoo del autor |
+| YOLOv8n | no disponible | 58,80 | 32,05 | AGPL-3.0 (Ultralytics) | zoo del autor |
+| RF-DETR Medium | no disponible | 65,08 | 36,02 | no disponible | zoo del autor |
+| RF-DETR Small | no disponible | 64,71 | 35,73 | no disponible | zoo del autor |
 
-Frente a las variantes YOLOv8s y YOLOv8n, este modelo gana entre 0,6 y 3,2 puntos de mAP@50 a cambio de un mayor coste computacional. Frente a RF-DETR Small y Medium, pierde entre 2,7 y 3,1 puntos de mAP@50, aunque mantiene una precision competitiva y una licencia conocida. El dato de YOLO11x (51,05 % de mAP@50) resulta llamativamente bajo en este protocolo y conviene tratarlo con cautela, ya que el autor no ofrece explicacion en la informacion disponible.
+Frente a YOLOv8s y YOLOv8n, YOLOv8m mejora ligeramente el mAP a cambio de mas parametros y FLOPs. Frente a RF-DETR Small y Medium, YOLOv8m queda 2-3 puntos por debajo en mAP@50, aunque con mayor recall que RF-DETR Medium (57,42 frente a 55,98).
 
 ## Limitaciones y advertencias
 
-- El modelo solo detecta cuatro clases de dano viario; no es un detector de objetos generico ni un modelo de lenguaje, por lo que no puede usarse para tareas de texto, razonamiento o vision general.
-- Riesgo de falsos negativos: el recall es del 57,42 %, de modo que una parte significativa de los danos reales no se detecta con el umbral por defecto; en produccion conviene ajustar el umbral de confianza y validar sobre datos propios.
-- Las grietas transversales son la clase mas debil (mAP@50 de 55,52 % y mAP@50-95 de 26,60 %), por lo que su deteccion en imagenes con ruido, sombras o baja resolucion puede degradarse.
-- Las metricas declaradas no estan verificadas de forma independiente (verified: false); proceden del propio autor y del pipeline de su framework.
-- No se documentan sesgos especificos ni la composicion geografica del dataset RDD2022 en la informacion disponible; el rendimiento puede no generalizar a paises, climas o tipos de firme no representados en el entrenamiento.
-- Licencia AGPL-3.0: el uso comercial en servicios en red puede obligar a liberar el codigo fuente derivado; conviene revisar las implicaciones antes de desplegarlo en productos propietarios.
-- El autor no publica datos de latencia, throughput, cuantizacion ni exportaciones a formatos de despliegue, lo que limita la planificacion de capacidad en produccion.
-- El repositorio tiene 393 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- Sesgos por desequilibrio de clases: `longitudinal_crack` representa el 44,0 % de las cajas, mientras que `pothole` (18,1 %) y `alligator_crack` (17,9 %) son las clases mas raras; el rendimiento por clase varia de forma notable (mAP@50-95 de 26,60 en grieta transversal frente a 46,12 en bache).
+- Taxonomia limitada a cuatro clases: se descarto la categoria "other" (~6,5k cajas), por lo que no detecta grietas en bloque, reparaciones ni codigos especificos de pais.
+- Objetivos finos y dispersos: alrededor de un tercio de las imagenes no contiene dano dentro de la taxonomia y el promedio es de 1,5 cajas por imagen; las grietas son estructuras finas que se pierden al reducir imagenes de mas de 4000 px a 640 px.
+- Mezcla desigual de paises y dispositivos de captura: las imagenes provienen de seis paises y varios sistemas (smartphone, camara de salpicadero, dron) en proporciones muy distintas; la generalizacion a regiones o convenciones de dano no vistas no esta probada.
+- Resultados no comparables con el leaderboard oficial de CRDDC2022: el test del reto no tiene etiquetas publicas y aqui se usa un 15 % reservado de las imagenes etiquetadas publicamente.
+- Metricas no verificadas: los valores del model-index figuran con `verified: false`.
+- Licencia AGPL-3.0: impone obligaciones de copyleft en red para uso comercial; conviene revisar el cumplimiento antes de integrarlo en productos propietarios.
+- Datos con licencia CC BY-SA 4.0: el uso del dataset RDD2022 exige atribucion y compartir igual.
+- Riesgo de falsos positivos y negativos: precision del 65,61 % y recall del 57,42 % implican errores apreciables; para produccion conviene calibrar el umbral de confianza y validar con datos locales.
+- No es un modelo de lenguaje: no procesa texto, no tiene ventana de contexto ni capacidades multilingues.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dronefreak/rdd2022-yolov8m
-- Dataset en Hugging Face: https://huggingface.co/datasets/dronefreak/RDD2022
+- Dataset RDD2022 (dronefreak): https://huggingface.co/datasets/dronefreak/RDD2022
 - Repositorio DetectionBench: https://github.com/dronefreak/DetectionBench
-- Paper de referencia (RDD2022, arXiv:2209.08538): https://arxiv.org/abs/2209.08538
-- Ultralytics YOLOv8: https://github.com/ultralytics/ultralytics
-- Documentacion de Ultralytics: https://docs.ultralytics.com/
+- Paper RDD2022 (arXiv:2209.08538): https://arxiv.org/abs/2209.08538
+- Repositorio Ultralytics YOLOv8: https://github.com/ultralytics/ultralytics
+- Modelo base Ultralytics/YOLOv8: https://huggingface.co/Ultralytics/YOLOv8

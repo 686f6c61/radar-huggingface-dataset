@@ -78,11 +78,5 @@
       "value": 6.5487
     }
   ],
-  "sources": [
-    {
-      "title": "Adding Google Translate to a web site - Stack Overflow",
-      "url": "https://stackoverflow.com/questions/12243818/adding-google-translate-to-a-web-site",
-      "snippet": "Sep 3, 2012 · The former works on a live site only and not on a local computer and therfore I can not target and style it using CSS. …"
-    }
-  ]
+  "sources": []
 }

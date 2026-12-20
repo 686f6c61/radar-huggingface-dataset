@@ -2,110 +2,98 @@
 
 ## Resumen
 
-OmniEVIE-4B es un modelo de recuperación multimodal multi-vector desarrollado por Tencent IMA Product Center y Tencent Youtu Lab. Se trata de un modelo de 4.500 millones de parámetros construido sobre Qwen3.5 que unifica la recuperación de texto, imagen, documento y vídeo en un único checkpoint, empleando representaciones de interacción tardía (late interaction) con vectores de 2048 dimensiones. Ocupa el primer puesto de la MMEB-Leaderboard (excluyendo audio) en 190 tareas, además del primer puesto en las categorías Visual Doc, Text y Agent.
+OmniEVIE-4B-MLX-8bit es la conversión cuantizada a 8 bits en formato MLX del modelo OmniEVIE-4B, desarrollado por Tencent IMA Product Center y Tencent Youtu Lab, y publicada por Xylolabs para su ejecución en Apple Silicon. Se trata de un modelo de recuperación multimodal (feature-extraction) de 4,5B parámetros que genera embeddings multi-vector con interacción tardía (late interaction) y MaxSim, orientado a la búsqueda de texto, imágenes y documentos.
 
-Esta ficha concreta corresponde a la conversión a formato MLX con cuantización de 8 bits realizada por Xylolabs, pensada para ejecución en Apple Silicon. La conversión omite la entrada de vídeo respecto al modelo original y mantiene una fidelidad alta frente a los pesos fp32 de Tencent, con una similitud coseno de 0,9948 en tokens de consulta y 0,9526 en tokens de página. El resultado es un paquete de 5,15 GB que cabe en cualquier Mac con 16 GB de memoria unificada a un contexto de 8K tokens.
+El modelo base se construye sobre Qwen3.5 con capas de atención bidireccional completa, proyección Prefix-MRL, clustering espacio-temporal ST-HAC y una compuerta de saliencia de consulta aprendida (query_gate.safetensors). Un único checkpoint admite dos modos de recuperación: Full, que conserva todos los tokens en 2048D sin compresión, y Compressed, que destila cada documento en como máximo 128 vectores int8 de 64D (≤ 9.472 bytes por registro, 8,82 GiB por millón de registros).
 
-El modelo resuelve el problema de la búsqueda de evidencia en documentos densos y grandes volúmenes de datos multimodales, con la particularidad de que cada acierto puede rastrearse hasta la región exacta de la página o el segundo concreto del vídeo. Su modo comprimido reduce cada documento a como máximo 128 vectores `int8` de 64 dimensiones (≤ 9.472 bytes por registro), lo que permite barrer un millón de registros en 54,2 ms en un solo hilo de CPU.
+Esta variante MLX 8-bit ocupa 5,15 GB y está pensada para Mac con memoria unificada: cabe en cualquier equipo con 16 GB a un contexto de 8K tokens. La cuantización mantiene una alta fidelidad respecto al modelo fp32 de Tencent (coseno de 0,9948 en tokens de consulta y 0,9526 en tokens de página) y un rendimiento de recuperación prácticamente idéntico al original en ViDoRe V3 y MMEB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5) con capas de atención bidireccional completa, proyección Prefix-MRL, clustering espacio-temporal ST-HAC y puerta de saliencia de consulta aprendida |
-| Parametros totales | 4.544.510.464 (4,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8K tokens (recomendado en esta conversión; el modelo base no especifica otro límite en la información disponible) |
-| Tipos de cuantizacion | 8 bits (esta versión); existe también una versión de 4 bits |
+| Arquitectura | Transformer Qwen3.5 con capas de atención bidireccional completa; multi-vector con late interaction |
+| Parametros totales | 4,5B (según model card del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8K tokens (referencia de la model card para el requisito de memoria) |
+| Tipos de cuantizacion | 8-bit (esta variante MLX) y 4-bit (variante MLX-4bit) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (incluye NOTICE de Tencent) |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | Apache 2.0 (con aviso NOTICE de Tencent) |
+| Formato de pesos | MLX (safetensors), 5,15 GB |
 
 ## Arquitectura y entrenamiento
 
-OmniEVIE-4B se construye sobre la arquitectura Qwen3.5, modificada con capas de atención bidireccional completa para permitir la interacción tardía entre tokens de consulta y tokens de documento. Incorpora una proyección Prefix-MRL que habilita vectores Matryoshka de dimensión truncable (64, 128 hasta 1024), un mecanismo de clustering espacio-temporal denominado ST-HAC (spatio-temporal Ward clustering) para la compresión de documentos multimodales, y una puerta de saliencia de consulta aprendida (`query_gate.safetensors`) que pondera los tokens de la consulta según su relevancia.
+El modelo base OmniEVIE-4B emplea una arquitectura Qwen3.5 con capas de atención bidireccional completa, lo que permite codificar consultas y documentos con representaciones contextuales completas en ambos sentidos. Incorpora proyección Prefix-MRL para generar vectores de dimensión reducible (Matryoshka), clustering espacio-temporal Ward (ST-HAC) para la compresión de documentos y una compuerta de saliencia de consulta aprendida que filtra tokens poco informativos.
 
-El modelo opera en dos modos: Full, que retiene todos los tokens con precisión de 2048 dimensiones y alcanza 60,68 en la métrica global del benchmark, y Compressed, que destila cada documento en como máximo 128 vectores `int8` de 64 dimensiones, manteniendo 60,06. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La conversión de Xylolabs a MLX cuantiza los pesos a 8 bits sin reentrenamiento.
+El entrenamiento se orienta a recuperación multimodal multi-vector con interacción tardía y puntuación MaxSim. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación principal es el doble modo de recuperación (Full a 2048D y Compressed a 128 × 64D int8) que permite indexar un millón de registros en 8,82 GiB y barrerlos en 54,2 ms en un solo hilo de CPU, manteniendo trazabilidad hasta la región de página o el segundo de vídeo.
 
 ## Capacidades
 
-- Recuperación multimodal de texto, imagen y documento (la entrada de vídeo se omite en esta conversión MLX).
-- Representaciones multi-vector con interacción tardía (MaxSim) para puntuación de relevancia fina.
-- Vectores Matryoshka truncables mediante `truncate_dim` (64, 128 hasta 1024 dimensiones).
-- Modo comprimido con vectores `int8` de 64 dimensiones y trazabilidad a región de página o segundo de vídeo.
-- Puerta de saliencia de consulta (`QueryGate`) para ponderación de tokens de consulta.
-- Extracción de características (pipeline `feature-extraction`).
-- Búsqueda a escala de millones de registros con latencia de milisegundos en CPU.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling, agentes y generación de texto: no disponibles; el modelo es de recuperación, no generativo.
+- Recuperación multimodal de texto, imágenes y documentos con embeddings multi-vector.
+- Interacción tardía (late interaction) con puntuación MaxSim.
+- Vectores Matryoshka con dimensión truncable (64, 128 hasta 1024).
+- Modo comprimido con vectores int8 de 64D para indexación a gran escala.
+- Compuerta de saliencia de consulta (QueryGate) para filtrar tokens.
+- Capacidad multimodal (procesa imágenes y documentos además de texto).
+- No orientado a generación de texto ni a tool calling; es un modelo de extracción de características.
 
 ## Casos de uso
 
-- Búsqueda de evidencia en documentación técnica: indexar manuales y páginas densas con el modo comprimido y recuperar la región exacta de la página que contiene el dato consultado, gracias a la trazabilidad por región.
-- Recuperación en bases de conocimiento empresariales: con 8,82 GiB por millón de registros en modo comprimido, se puede desplegar un índice de millones de documentos en un solo servidor y consultarlo en 54,2 ms por barrido.
-- Búsqueda visual texto-a-imagen: usar `encode_query` con texto y `encode_document` con imágenes para recuperación cruzada, con un hit@1 de 80,2 en MSCOCO t2i en esta conversión.
-- Sistemas RAG multimodales: generar embeddings de fragmentos de documentos e imágenes para alimentar pipelines de generación aumentada, con vectores truncables que permiten ajustar el coste de almacenamiento y latencia.
-- Búsqueda semántica en corpus de investigación: indexar artículos y figuras científicas y recuperar pasajes relevantes con puntuación MaxSim, adecuado para asistentes de revisión bibliográfica.
-- Despliegue en estaciones de trabajo Apple Silicon: prototipado y evaluación local en cualquier Mac con 16 GB de memoria unificada, sin necesidad de GPU dedicada, para validar pipelines de recuperación antes de escalar.
-- Moderación y auditoría de contenido visual: recuperar imágenes o páginas similares a una consulta para revisión, con la ventaja de que cada resultado apunta a la región concreta que motivó la coincidencia.
+- Búsqueda de documentos visuales: indexar páginas de PDF o informes como vectores comprimidos (≤ 9.472 bytes/registro) y recuperar la región exacta de página que responde a una consulta, gracias a la trazabilidad hasta la región de página.
+- Recuperación de información en corpus masivos: barrer un millón de registros en 54,2 ms en un hilo de CPU permite búsquedas interactivas sobre bases de datos documentales grandes en un Mac con 16 GB.
+- Búsqueda de imágenes por texto: usar el modo MSCOCO t2i (hit@1 de 80,2) para sistemas de búsqueda visual en catálogos o archivos fotográficos.
+- Búsqueda en vídeo con trazabilidad temporal: el clustering espacio-temporal y la trazabilidad hasta el segundo de vídeo permiten localizar el instante exacto de un gesto o cláusula en clips de dos minutos.
+- RAG multimodal en Apple Silicon: integrar el modelo en pipelines de generación aumentada con documentos e imágenes, aprovechando la cuantización 8-bit y MLX para ejecutar en local sin GPU dedicada.
+- Sistemas de preguntas y respuestas sobre tablas y documentos técnicos: el rendimiento en ViDoRe V3 CS (nDCG@10 de 80,10) lo hace adecuado para localizar celdas concretas en tablas densas.
+- Indexación con vectores reducidos: usar truncate_dim=64 o 128 para reducir el coste de almacenamiento en aplicaciones con presupuesto de memoria limitado.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por Xylolabs para esta conversión, con MaxSim completo de 2048 dimensiones:
+Datos de la model card (recuperación en ViDoRe V3 CS con 1.360 páginas y 1.290 consultas, y MMEB MSCOCO_t2i y Wiki-SS-NQ con 1.000 consultas cada uno, MaxSim de 2048 dimensiones):
 
-| Formato | Tamano | ViDoRe V3 CS nDCG@10 | MSCOCO t2i hit@1 | Wiki-SS-NQ hit@1 | Coseno consulta vs. Tencent fp32 | Coseno pagina vs. Tencent fp32 |
+| Formato | Tamano | ViDoRe V3 CS nDCG@10 | MSCOCO t2i hit@1 | Wiki-SS-NQ hit@1 | Coseno consulta vs Tencent fp32 | Coseno pagina vs Tencent fp32 |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 5,15 GB | 80,10 | 80,2 | 85,6 | 0,9948 | 0,9526 |
 | Xylolabs MLX 4-bit | 3,36 GB | 79,89 | 80,6 | 85,4 | 0,9356 | 0,8860 |
 
-Datos del modelo base publicados en la model card (métrica global MMEB, 190 tareas):
-
-| Modo | Puntuacion global |
-|---|---:|
-| Full (2048D) | 60,68 |
-| Compressed (128 × 64D int8) | 60,06 |
-
-Categorías destacadas del modelo base: Visual Doc 84,70, Text 52,97, Agent 54,14. El conjunto de evaluación ViDoRe V3 CS comprende 1.360 páginas y 1.290 consultas; MSCOCO t2i y Wiki-SS-NQ usan 1.000 consultas cada uno.
+El modelo base OmniEVIE-4B ocupa el puesto número 1 del MMEB-Leaderboard (excluyendo audio) en 190 tareas, con 84,70 en Visual Doc, 52,97 en Text y 54,14 en Agent; en modo Full obtiene 60,68 y en modo Compressed 60,06. No se han publicado en la información disponible resultados de benchmarks adicionales para esta variante cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 5,15 GB para esta versión de 8 bits; 3,36 GB para la de 4 bits.
-- Cabe en cualquier Mac con 16 GB de memoria unificada a contexto de 8K tokens.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX. No está pensado para GPU NVIDIA en este formato.
-- Para el modelo base en fp32 se requeriría hardware con suficiente VRAM, no especificado en la información disponible.
-- Opciones de despliegue: MLX (`mlx-vlm`) con el paquete `omnievie-mlx`; el modelo base dispone de CLI y código en `github.com/Tencent/OmniEVIE`.
-- Latencia: 54,2 ms para barrer un millón de registros en modo comprimido en un solo hilo de CPU (dato del modelo base).
-- Throughput de indexación y generación de embeddings: no disponible.
+- VRAM equivalente: 5,15 GB de memoria unificada en el formato MLX 8-bit (3,36 GB en la variante 4-bit).
+- Cabe en cualquier Mac con 16 GB de memoria unificada a un contexto de 8K tokens, según la model card.
+- Requiere Apple Silicon con soporte MLX; no está pensado para GPU NVIDIA.
+- Despliegue mediante la librería `mlx-vlm` y el paquete `omnievie-mlx` (pip install mlx-vlm "git+https://github.com/XylolabsInc/omnievie-mlx@v0.1.2").
+- Latencia y throughput: no disponibles para esta variante; el modelo base reporta 54,2 ms para barrer un millón de registros comprimidos en un hilo de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---:|---|---|---|
-| OmniEVIE-4B MLX 8-bit (esta ficha) | 4,5B | 8K | MLX safetensors | Apache 2.0 | Top 1 MMEB sin audio; recuperación multimodal |
-| OmniEVIE-4B MLX 4-bit | 4,5B | 8K | MLX safetensors | Apache 2.0 | 3,36 GB; fidelidad algo menor (coseno 0,9356/0,8860) |
-| OmniEVIE-4B (Tencent, fp32) | 4,5B | no disponible | safetensors | Apache 2.0 | Modelo de referencia; incluye entrada de vídeo |
-| Alternativas de recuperación multimodal | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs OmniEVIE-4B-MLX-8bit | 4,5B | 8K (referencia de memoria) | ViDoRe V3 CS 80,10; MSCOCO t2i 80,2 | Apache 2.0 | Hugging Face, MLX |
+| Xylolabs OmniEVIE-4B-MLX-4bit | 4,5B | no disponible | ViDoRe V3 CS 79,89; MSCOCO t2i 80,6 | Apache 2.0 | Hugging Face, MLX |
+| tencent/OmniEVIE-4B (fp32) | 4,5B | no disponible | MMEB #1 (sin audio); Full 60,68; Compressed 60,06 | Apache 2.0 | Hugging Face |
+
+No se dispone en la información proporcionada de comparativas con modelos de recuperación de otros fabricantes (por ejemplo, CLIP o ColBERT) para esta variante.
 
 ## Limitaciones y advertencias
 
-- Esta conversión omite la entrada de vídeo; si se necesita recuperación de vídeo, debe usarse el modelo base de Tencent.
-- La cuantización a 8 bits introduce una pérdida de fidelidad frente a fp32 (coseno de 0,9526 en tokens de página), que puede afectar a recuperaciones de precisión fina.
-- El modelo es de recuperación y extracción de características, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está garantizado.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí puede haber falsos positivos en la recuperación; la puntuación MaxSim debe calibrarse por caso de uso.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3.5 y de datasets multimodales, pueden heredarse sesgos de esos corpus.
-- Licencia Apache 2.0 permite uso comercial, pero debe conservarse el NOTICE de Tencent incluido.
-- El contexto recomendado en esta conversión es de 8K tokens; documentos más largos deben fragmentarse.
-- Requiere el paquete `omnievie-mlx` (versión v0.1.2) y `mlx-vlm`; no es compatible directamente con vLLM, llama.cpp ni Ollama.
+- El modelo es de extracción de características (feature-extraction) y recuperación; no está diseñado para generación de texto ni para tool calling.
+- Los idiomas soportados no están especificados en la información disponible; no se puede garantizar cobertura multilingüe.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de recuperación incorrecta en consultas ambiguas o documentos fuera de dominio.
+- La cuantización 8-bit introduce una pérdida mínima de fidelidad respecto al fp32 (coseno de 0,9526 en tokens de página); la variante 4-bit reduce más la fidelidad (coseno de 0,8860).
+- El requisito de contexto de 8K tokens es una referencia de memoria de la model card, no un dato verificado de arquitectura.
+- La licencia Apache 2.0 permite uso comercial, pero incluye el aviso NOTICE de Tencent que debe conservarse.
+- La model card indica que el alcance del recuento de parámetros no está verificado; no se deben inferir tamaños de pesos o VRAM a partir de él.
+- El modelo está restringido a Apple Silicon por su formato MLX; para otros entornos habría que usar el modelo base en otro formato.
 
 ## Enlaces
 
-- Hugging Face (esta versión): https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-8bit
-- Hugging Face (versión 4 bits): https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-4bit
+- Hugging Face: https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-8bit
 - Modelo base: https://huggingface.co/tencent/OmniEVIE-4B
-- Repositorio de código y CLI: https://github.com/Tencent/OmniEVIE
+- Variante 4-bit: https://huggingface.co/Xylolabs/OmniEVIE-4B-MLX-4bit
+- Guía de ejecución: https://modelzoo.xylolabs.com/m/omnievie-4b-mlx-8bit/
+- Repositorio de inferencia MLX: https://github.com/XylolabsInc/omnievie-mlx
+- Repositorio de código y CLI de Tencent: https://github.com/Tencent/OmniEVIE
 - Informe técnico: https://arxiv.org/abs/2611.32203
 - Leaderboard MMEB: https://huggingface.co/spaces/TIGER-Lab/MMEB-Leaderboard
-- Repositorio MLX de Xylolabs: https://github.com/XylolabsInc/omnievie-mlx
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- MLX: https://github.com/ml-explore/mlx

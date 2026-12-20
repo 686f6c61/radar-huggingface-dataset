@@ -5,7 +5,7 @@
   "author": "tahamajs",
   "url": "https://huggingface.co/tahamajs/qwen-2.5-0.5b-fusion-attn-wikitext2",
   "created_at": "2026-11-10T01:42:37.000Z",
-  "updated_at": "2026-12-14T14:41:06.000Z",
+  "updated_at": "2026-12-19T23:26:45.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 108,
+  "downloads_30d": 176,
   "trending_score": 0,
   "parameters": 535963552,
   "parameters_human": "536.0M",

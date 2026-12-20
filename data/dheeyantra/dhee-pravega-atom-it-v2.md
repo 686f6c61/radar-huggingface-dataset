@@ -1,109 +1,104 @@
 # dheeyantra/dhee-pravega-atom-it-v2
 
 ## Resumen
+Dhee-Pravega-Atom-IT v2 es un modelo de lenguaje de 708 millones de parametros, decoder-only y entrenado desde cero (sin pesos preentrenados de terceros) por el equipo Dhee/Yantra. Su proposito principal es la generacion de texto con enfasis en llamadas a funciones (function calling / tool use) en 23 idiomas, con una cobertura destacada de lenguas indias (14 idiomas indios mas ingles, arabe, espanol, frances, aleman, ruso, malayo, tailandes, indonesio, vietnamita, chino y urdu).
 
-Dhee-Pravega-Atom-IT v2 es un modelo de lenguaje de 708 millones de parámetros, desarrollado por el proyecto Dhee (dheeyantra), entrenado íntegramente desde cero y ajustado para instrucciones y uso de herramientas (function calling) en lenguas indias y multilingües. Es un transformer decoder-only de arquitectura propia (`DheeForCausalLM`) con 28 capas, 1.280 de dimensión oculta, GQA (10 cabezas de consulta y 2 de clave/valor) y un vocabulario SentencePiece de 176.739 piezas.
+La version actual del repositorio (v2.3, actualizado el 20 de diciembre de 2026) es un ajuste fino sobre v2.2 orientado a corregir tres fallos concretos: nombres de lugar escritos en escrituras indias que deben llegar a la herramienta con su forma habitual, fechas ausentes que deben preguntarse en lugar de inventarse, y peticiones parcialmente cubiertas por las herramientas disponibles. El modelo se distribuye como research preview y no esta pensado para produccion.
 
-Su relevancia radica en que cubre 23 idiomas —incluidas 14 lenguas indias, inglés, árabe, español, francés, alemán, ruso, malayo, tailandés, indonesio, vietnamita, chino y urdu— sin usar pesos preentrenados de terceros, y en que añade soporte nativo de llamada a funciones mediante tokens de control dedicados. La versión v2.1, publicada el 14 de diciembre de 2026, refina la selección entre múltiples herramientas y la extracción de argumentos. Es un *research preview* no destinado a producción.
+Su relevancia radica en ser un modelo pequeno (708M) disenado para ejecucion on-device con soporte multilingue amplio y capacitacion especifica para seleccion de herramientas y rellenado de argumentos, un nicho poco cubierto por modelos de este tamano.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`DheeForCausalLM`) |
-| Parámetros totales | 707.995.648 (embeddings: 226,2 M, 32 %) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | 23: as, bn, gu, hi, kn, ml, mr, or, pa, sa, sd, ta, te, en, ar, es, fr, de, ru, ms, th, id, vi, zh, ur |
-| Licencia | dhee-research-only-v1.0 (research only) |
-| Formato de pesos | safetensors (tamaño del repo: 5,7 GB) |
-
-Detalles adicionales de arquitectura:
-
-| Componente | Valor |
-|---|---|
-| Capas | 28 |
-| Tamaño oculto | 1.280 |
-| Atención | 10 cabezas de consulta / 2 de KV (GQA), head dim 128, QK-norm por cabeza |
-| MLP | SwiGLU, dimensión 3.456 |
-| Vocabulario | 176.739 (176.733 SentencePiece + 6 tokens de control) |
-| Codificación posicional | RoPE, θ = 1.000.000 |
-| Embeddings | atados (input/output) |
-| Tamaño en bf16 | ~1,4 GB |
+| Arquitectura | Transformer decoder-only (DheeForCausalLM) con GQA (10 query heads, 2 KV heads), SwiGLU, RoPE (theta = 1.000.000), RMSNorm y embeddings de entrada/salida atados |
+| Parametros totales | 707.995.648 (embeddings: 226,2M, 32%) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la model card menciona intercalado local:global con sliding_window pero indica que "en esta release todas las capas ejecutan atencion completa"; no se especifica la ventana concreta) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | 23: as, bn, gu, hi, kn, ml, mr, or, pa, sa, sd, ta, te (indios), en, ar, es, fr, de, ru, ms, th, id, vi, zh, ur |
+| Licencia | dhee-research-only-v1.0 (licencia propia, solo investigacion) |
+| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer decoder-only que combina tres tecnicas publicadas y con licencias permisivas para estabilizar y optimizar el entrenamiento: normas de subcapa reordenadas al estilo OLMo-2 (la normalizacion se aplica a la salida de cada subcapa dentro del residual), QK-norm por cabeza al estilo Qwen3 (queries y keys se normalizan con RMS sobre head_dim, manteniendo el logit maximo de atencion en torno a 14 durante todo el preentrenamiento) e intercalado de atencion local:global 5:1 al estilo Gemma-3, aunque en esta release todas las capas usan atencion completa. El vocabulario es de 176.739 tokens (176.733 SentencePiece mas 6 tokens de control).
 
-`DheeForCausalLM` combina tres técnicas publicadas y con licencia permisiva: normalización de subcapa reordenada al estilo OLMo-2 (la norma se aplica a la salida de cada subcapa dentro del residual), QK-norm por cabeza al estilo Qwen3 (normalización RMS independiente sobre `head_dim` para acotar los logits de atención, que se mantuvieron en ~14 durante el preentrenamiento) y un mecanismo de intercalado de atención local/global al estilo Gemma-3 (5:1) integrado en la plomería de capas, aunque en esta versión todas las capas usan atención completa. El resto es un stack estándar moderno: GQA, SwiGLU, RoPE y RMSNorm.
-
-El preentrenamiento se realizó en dos fases. Las etapas 0 y 1 (compartidas con `dhee-pravega-og-atom`) consumieron 93.231 pasos y 48,9 B de tokens sobre un corpus de 30,0 B de tokens en 18 idiomas, con inicialización aleatoria, optimizadores Muon + AdamW y esquemas Warmup-Stable-Decay. Después se extendió el tokenizador de 128.000 a 176.733 piezas para cubrir cinco idiomas nuevos (malayo, tailandés, indonesio, vietnamita y chino), conservando las filas de embedding existentes, y se continuó el preentrenamiento durante 52.452 pasos de 524.288 tokens (27,5 B de tokens) sobre una mezcla de 23 idiomas con estado de optimizador nuevo; cada idioma nuevo recibió un 3× de peso. En total, 76,4 B de tokens vistos. El ajuste de instrucciones usó 1,37 M de conversaciones y 614 M de tokens. La versión v2.1 continuó el ajuste sobre 170.000 conversaciones sintéticas de function calling (118 M de tokens, 1 época, LR 2e-5), enfocadas en elegir entre varias herramientas y copiar valores de slots.
-
-Los tokens de control son: `<|sys|>` (176733), `<|user|>` (176734), `<|assistant|>` (176735), `<|tool_call|>` (176736), `<|tool_result|>` (176737) y `<|end|>` (176738, que actúa como `eos_token_id`). Los IDs cambiaron respecto a v1 y deben leerse de `specials.json`.
+El preentrenamiento consume 76,4B tokens (frente a 48,9B en la v1) sobre 23 idiomas, con arquitectura, tokenizador, corpus y pesos propios en todas las etapas. El ajuste de instrucciones cubre 1,37M de conversaciones (614M tokens). Sobre esa base se han aplicado sucesivas iteraciones: v2.1 anadio 170K conversaciones sinteticas de function calling (118M tokens, 1 epoca, LR 2e-5) con 97% de conversaciones multi-herramienta y 75% con la herramienta correcta no listada primero; v2.2 reentreno con ~840K conversaciones multilingues de tool calling mas 40% de replay; v2.3 anadio 118K conversaciones nuevas centradas en toponimos en escrituras indias, fechas ausentes y cobertura parcial de herramientas, tambien con 40% de replay. Parte de las conversaciones de ajuste fueron escritas por Gemma 4 26B, mientras que las llamadas y valores de argumentos se generaron por codigo.
 
 ## Capacidades
-
-- Generación de texto multilingüe en 23 idiomas, con énfasis en lenguas indias (asamés, bengalí, guyaratí, hindi, canarés, malabar, maratí, oriya, punyabí, sánscrito, sindhi, tamil, telugu).
-- Llamada a funciones y uso de herramientas mediante tokens de control dedicados (`<|tool_call|>`, `<|tool_result|>`), con salida en listas JSON de llamadas.
-- Selección entre múltiples herramientas ofrecidas, con mejora notable en v2.1 (tasa de herramienta correcta de 0,83 en el conjunto de evaluación frente a 0,51 en v2.0).
-- Extracción de argumentos (slots) copiando valores del texto del usuario: ciudades, personas, organizaciones, fechas y horas, variados en 23 idiomas.
-- Ajuste a instrucciones con formato de conversación de varios turnos (system/user/assistant/tool).
-- Orientado a despliegue on-device por su tamaño (708 M de parámetros, ~1,4 GB en bf16).
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think).
+- Generacion de texto multilingue en 23 idiomas, con especial atencion a lenguas indias.
+- Function calling / tool use: seleccion entre varias herramientas ofrecidas, rellenado de argumentos, rechazo cuando ninguna herramienta encaja.
+- Manejo de resultados fallidos o vacios de herramientas y de dos llamadas en un mismo turno.
+- Copia de valores de slots (ciudades, personas, organizaciones, fechas, horas) a partir de las palabras del usuario en lugar de sustituirlos por valores familiares.
+- Peticiones parcialmente cubiertas: atiende la parte cubierta por las herramientas disponibles.
+- Pregunta por datos ausentes (por ejemplo fechas) en lugar de inventarlos.
+- Capacidad de declinar cuando la peticion no encaja con ninguna herramienta ofrecida.
+- No se mencionan capacidades de vision, audio, thinking mode ni agentes multi-paso mas alla de las llamadas a herramientas descritas.
 
 ## Casos de uso
-
-- Asistentes de atención al cliente en lenguas indias: el modelo gestiona conversaciones multi-turno con formato system/user/assistant y puede invocar herramientas de consulta de pedidos o estado de cuenta mediante `<|tool_call|>`, aprovechando su cobertura de 14 lenguas indias y su ventana de 8.192 tokens.
-- Integración de function calling en aplicaciones de calendario o reservas: los tokens de control permiten que el modelo emita listas JSON de llamadas con argumentos extraídos del texto del usuario (fechas, horas, ciudades), y procese la respuesta del sistema vía `<|tool_result|>`.
-- Clasificación y enrutado de consultas con selección de herramienta: con el ajuste de v2.1, el modelo elige la herramienta adecuada entre varias candidatas con una tasa de acierto de 0,83 en el conjunto de evaluación multi-herramienta.
-- Prototipado de asistentes on-device: con ~1,4 GB en bf16 y 708 M de parámetros, es viable ejecutarlo en portátiles y estaciones de trabajo sin GPU de gama alta para pruebas de concepto.
-- Investigación en tokenización multilingüe: el tokenizador extendido a 176.733 piezas y el entrenamiento desde cero permiten estudiar el efecto de la expansión de vocabulario sobre idiomas de bajos recursos.
-- Evaluación comparativa de técnicas de estabilización: la combinación de normas reordenadas (OLMo-2), QK-norm por cabeza (Qwen3) e intercalado local/global (Gemma-3) lo convierte en una referencia reproducible para experimentos de arquitectura.
-- Generación de texto multilingüe en entornos de bajo presupuesto: cubre 23 idiomas con un único checkpoint de 708 M, útil para demos y evaluación de calidad lingüística.
+- Asistentes de voz o chat on-device en lenguas indias: con 708M de parametros y soporte para 14 idiomas indios, el modelo puede ejecutar llamadas a funciones locales (calendario, mapas, clima) en dispositivos con recursos limitados, donde modelos de mayor tamano no caben.
+- Enrutado de herramientas en agentes ligeros: la capacitacion especifica en seleccion entre multiples herramientas (con la correcta no listada primero en el 75% de los datos) lo hace adecuado como capa de decision en pipelines que ofrecen varias APIs al modelo.
+- Extraccion estructurada de parametros: copia fiel de ciudades, fechas y nombres desde el texto del usuario a los argumentos de la funcion, util en formularios conversacionales y reservas.
+- Atencion al cliente multilingue con respuestas controladas: el modelo pregunta por datos faltantes en lugar de inventarlos, lo que reduce errores en flujos con campos obligatorios.
+- Investigacion en entrenamiento desde cero: al no usar pesos preentrenados de terceros y publicar detalles de arquitectura y datos, sirve como referencia reproducible para estudiar tecnicas de estabilizacion (QK-norm, reordered norms) en modelos pequenos.
+- Prototipado de asistentes para idiomas de bajos recursos: cubre idiomas como asamés, oriya, sánscrito o sindhi que rara vez aparecen en modelos de este tamano.
+- Evaluacion de function calling multilingue: los benchmarks publicados (37 conjuntos de idioma) permiten usarlo como linea base en investigacion sobre tool use en lenguas no inglesas.
 
 ## Benchmarks y rendimiento
+Los datos disponibles corresponden a evaluaciones internas de tool calling, no a benchmarks estandar (MMLU, HumanEval, GSM8K no aparecen en la informacion proporcionada).
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card solo incluye una tabla de evaluación propia sobre un conjunto de slot-filling multi-herramienta (700 conversaciones en 23 idiomas):
+Conjunto de prueba multilingue de slots con multiples herramientas (700 conversaciones, 23 idiomas):
 
-| Versión | Decision | Valid call | Right tool | Exact args | Slot accuracy |
+| Version | Decision | Valid call | Right tool | Exact args | Slot accuracy |
 |---|---|---|---|---|---|
-| v2.0 | 0,82 | 0,88 | 0,51 | 0,12 | 0,18 |
-| v2.1 | 0,94 | 0,95 | 0,83 | 0,34 | 0,49 |
+| v2.0 | 0.82 | 0.88 | 0.51 | 0.12 | 0.18 |
+| v2.1 | 0.94 | 0.95 | 0.83 | 0.34 | 0.49 |
 
-La model card indica que las tablas por idioma de la sección Evaluation se midieron sobre los pesos de v2.0 y no se han recalculado sobre v2.1. Respecto a v1, el modelo mejora en herramientas desconocidas (media de 18 idiomas): herramienta correcta de 0,65 a 0,71 y argumentos exactos de 0,39 a 0,47.
+Benchmark original v2 (37 conjuntos de idioma):
+
+| Version | Right tool | Exact args |
+|---|---|---|
+| v2.0 | 0.82 | 0.63 |
+| v2.1 | 0.68 | 0.39 |
+| v2.2 | 0.78 | 0.57 |
+| v2.3 | 0.77 | 0.56 |
+
+Prueba multi-herramienta de 3.600 conversaciones (v2.2): llamada correcta o rechazo 0.90 (v2.1: 0.70); rechazo cuando ninguna herramienta encaja 0.77 (v2.1: 0.24).
+
+Prueba de 1.100 conversaciones para los fallos objetivo de v2.3: llamadas totalmente correctas 0.22 (v2.2: 0.17), precision de argumentos 0.42 (v2.2: 0.36), llamada o rechazo correctos 0.90 (v2.2: 0.88).
+
+Comparativa v1 frente a v2 en herramientas desconocidas (media de 18 idiomas): herramienta correcta 0.71 frente a 0.65; argumentos exactos 0.47 frente a 0.39.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: ~1,4 GB en bf16 (según la model card); en fp32 serían ~2,8 GB. No se documentan cifras para cuantizaciones de 4 o 8 bits.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cualquier GPU con al menos 2-3 GB de VRAM libre en bf16 es suficiente para inferencia.
-- Cabe en GPU de consumo: sí, por el tamaño de pesos (~1,4 GB en bf16), cualquier tarjeta consumer moderna con 4 GB o más de VRAM es suficiente; no se especifican modelos concretos.
-- Opciones de despliegue: la model card indica `transformers` con `custom_code` y un script propio `dhee_chat.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible en la informacion proporcionada. Con 708M de parametros, en fp16 ocuparia aproximadamente 1,4 GB de pesos mas overhead de activaciones y KV cache; en cuantizacion de 8 bits o 4 bits el peso se reduce a la mitad o a un cuarto, pero no se publican cifras oficiales.
+- GPU recomendadas: no disponible. Por tamano, cabe en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090 en fp16, aunque no se confirma en la model card.
+- Opciones de despliegue: la libreria indicada es transformers con custom_code (requiere cargar codigo propio del repositorio). No se mencionan vLLM, llama.cpp, Ollama ni TGI; al no haber pesos GGUF publicados, llama.cpp y Ollama no estan disponibles de forma directa.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos externos en la información disponible. La única comparación documentada es con la versión anterior del propio modelo:
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| Dhee-Pravega-Atom-IT v2 | 708M | No disponible | Tool calling en 23 idiomas, entrenado desde cero | Solo investigacion (dhee-research-only-v1.0) |
+| Dhee-Pravega-Atom-IT v1 | 645,6M | No disponible | Tool calling en 18 idiomas | Solo investigacion |
+| Qwen3 (variantes pequenas) | No disponible en la fuente | No disponible | Multilingue general | Permisiva (segun la fuente, Qwen3 es el origen de la QK-norm) |
+| Gemma-3 (variantes pequenas) | No disponible en la fuente | No disponible | Multilingue general | Permisiva (origen del intercalado local:global) |
 
-| Modelo | Parámetros | Vocabulario | Idiomas de preentrenamiento | Tokens de preentrenamiento | Licencia |
-|---|---|---|---|---|---|
-| Dhee-Pravega-Atom-IT v1 (`atom-it-rp`) | 645,6 M | 128.006 | 18 | 48,9 B | no disponible |
-| Dhee-Pravega-Atom-IT v2 (este modelo) | 708,0 M | 176.739 | 23 | 76,4 B | dhee-research-only-v1.0 |
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, enfoque y licencia.
 
 ## Limitaciones y advertencias
-
-- Es un *research preview* explícitamente no destinado a producción, según la propia model card.
-- Licencia `dhee-research-only-v1.0`: restringe el uso a investigación; no se permite uso comercial.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual ni de tasas de alucinación.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Limitación de contexto: la longitud de secuencia de entrenamiento es de 8.192 tokens; no se documenta soporte de contextos más largos.
-- En el conjunto de evaluación de slot-filling, la precisión de argumentos exactos en v2.1 es de solo 0,34 y la de slots de 0,49, lo que indica errores frecuentes en la extracción de argumentos.
-- El modelo tiende a elegir la primera herramienta ofrecida cuando hay varias; v2.1 lo mitiga parcialmente (0,83 de acierto), pero no lo elimina.
-- Los IDs de los tokens de control cambiaron respecto a v1; deben leerse de `specials.json` en lugar de codificarse a mano.
-- Las métricas por idioma publicadas corresponden a v2.0 y no se han revalidado sobre v2.1.
-- El repo pesa 5,7 GB aunque los pesos en bf16 ocupan ~1,4 GB; conviene revisar qué artefactos adicionales incluye antes de descargar.
+- Research preview explicito: la model card indica que no esta pensado para uso en produccion.
+- Licencia dhee-research-only-v1.0: restringe el uso a investigacion; no se permite uso comercial segun el nombre de la licencia (los terminos exactos estan en el archivo LICENSE del repositorio).
+- Riesgo de alucinacion en argumentos: la precision exacta de argumentos es de 0.56 en el benchmark original y 0.42 en la prueba de fallos objetivo de v2.3; el modelo puede inventar valores o fechas si no se le fuerza a preguntar.
+- Seleccion de herramienta imperfecta: la tasa de herramienta correcta es 0.77 en el benchmark original; en v2.1 cayo a 0.68 y se recupero parcialmente en v2.2/v2.3.
+- Idiomas de bajos recursos: aunque se declaran 23 idiomas, los datos de evaluacion por idioma corresponden a v2.0 y no se han reejecutado en v2.2/v2.3.
+- Longitud de contexto no documentada: no se especifica la ventana de contexto efectiva, lo que dificulta planificar despliegues con conversaciones largas.
+- Requiere custom_code: la carga en transformers depende de codigo del repositorio, con el riesgo de seguridad asociado a ejecutar codigo remoto.
+- Parte de los datos de ajuste fueron generados por Gemma 4 26B, lo que puede introducir sesgos heredados de ese modelo.
+- No hay resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no se puede comparar en capacidades generales.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/dheeyantra/dhee-pravega-atom-it-v2
+- Repositorio Hugging Face: https://huggingface.co/dheeyantra/dhee-pravega-atom-it-v2
 - Pesos v2.0 (tag git): https://huggingface.co/dheeyantra/dhee-pravega-atom-it-v2/tree/v2.0
 - Modelo base: https://huggingface.co/dheeyantra/pravega-atom-v2
-- Licencia: LICENSE dentro del repositorio del modelo (https://huggingface.co/dheeyantra/dhee-pravega-atom-it-v2/blob/main/LICENSE)
+- Licencia (archivo LICENSE en el repositorio): https://huggingface.co/dheeyantra/dhee-pravega-atom-it-v2/blob/main/LICENSE

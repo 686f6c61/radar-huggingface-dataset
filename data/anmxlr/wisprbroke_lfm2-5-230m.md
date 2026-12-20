@@ -1,83 +1,80 @@
 # anmxlr/wisprbroke_lfm2.5-230m
 
 ## Resumen
+`wisprbroke_lfm2.5-230m` es una cuantización en formato GGUF del modelo base LiquidAI/LFM2.5-230M, publicada por el usuario anmxlr y afinada específicamente para la tarea de limpieza y corrección de texto transcrito (dictado por voz) sin necesidad de system prompts. El modelo está pensado para ejecutarse íntegramente en local, dentro de la aplicación WisprBroke, y su autor lo presenta como una alternativa más rápida que usar un LLM de propósito general con instrucciones de sistema.
 
-El modelo `wisprbroke_lfm2.5-230m` es un ajuste fino de la familia LFM2.5 de Liquid AI, publicado por el usuario anmxlr en Hugging Face. Con 229.693.184 parámetros (aproximadamente 230 millones), se trata de un modelo compacto orientado a una tarea muy concreta: la limpieza y corrección de texto transcrito en la aplicación Wisprbroke. Esta especialización lo aleja de los modelos de propósito general y lo convierte en una pieza de infraestructura para un producto específico de transcripción.
+Con 229.693.184 parámetros (aproximadamente 230 millones), se trata de un modelo pequeño orientado a una tarea acotada: postprocesar transcripciones eliminando muletillas, corrigiendo puntuación y normalizando el texto. La relevancia actual radica en su enfoque de "modelo especializado de bolsillo": al no requerir system prompts, reduce la latencia y el consumo de tokens en comparación con modelos generalistas, a costa de una capacidad muy limitada fuera de su dominio.
 
-La relevancia de este modelo radica en su tamaño reducido y su licencia Apache 2.0, que permiten desplegarlo en entornos con recursos limitados y sin restricciones de uso comercial. Al estar basado en la arquitectura LFM2.5, hereda las características de eficiencia de esa familia, aunque la model card no proporciona detalles sobre el proceso de entrenamiento, los datos utilizados ni las capacidades específicas más allá de la limpieza de transcripciones.
-
-El repositorio tiene un tamaño de 0,2 GB y se distribuye en formato GGUF, lo que facilita su ejecución en CPU y en GPUs de consumo mediante herramientas como llama.cpp u Ollama. La información pública disponible es muy escasa: no se especifican idiomas soportados, benchmarks ni detalles de arquitectura más allá de la etiqueta `lfm2`.
+La ficha se basa en los metadatos del Hub y en la model card pública; no se dispone de información detallada sobre el proceso de entrenamiento, los datos utilizados ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2.5 (transformer, según la familia base; detalles no disponibles) |
-| Parametros totales | 229.693.184 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones específicas no disponibles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base LiquidAI/LFM2.5-230M; arquitectura LFM2 no detallada en la información proporcionada) |
+| Parametros totales | 229.693.184 (~230 M) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones concretas no especificadas) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 0,2 GB) |
+| Formato de pesos | GGUF |
+| Tamano del repo | 0,2 GB |
+| Modelo base | LiquidAI/LFM2.5-230M |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
+El modelo deriva del base LiquidAI/LFM2.5-230M, un modelo de 230 millones de parámetros de la familia LFM2 de LiquidAI. La información proporcionada no detalla la arquitectura interna (tipo de transformer, atención, etc.) ni el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de RLHF o DPO.
 
-La model card no proporciona información sobre la arquitectura interna del modelo. Por la nomenclatura `lfm2.5` se infiere que deriva de la familia LFM2.5 de Liquid AI, pero no se confirma si se trata de un transformer denso, un modelo híbrido o alguna variante con atención lineal. Tampoco se especifican el número de capas, la dimensión de los embeddings ni la longitud de contexto nativa.
-
-Respecto al entrenamiento, la única información disponible es que el modelo fue creado para la aplicación Wisprbroke con el objetivo de limpiar texto transcrito. No se detallan el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF o DPO, ni si se partió de un checkpoint preentrenado de LFM2.5 o se entrenó desde cero. No hay información sobre innovaciones técnicas como decodificación especulativa o mecanismos de atención eficiente.
+La model card indica que el modelo fue construido específicamente para la aplicación WisprBroke con el objetivo de limpiar y corregir texto transcrito sin depender de system prompts. No se especifica si el ajuste se realizó mediante fine-tuning supervisado, destilación o instrucciones embebidas, ni se documenta el conjunto de datos de limpieza utilizado. El tag `cleanup` en el Hub confirma la tarea objetivo.
 
 ## Capacidades
-
-- Limpieza y corrección de texto transcrito: la única capacidad declarada explícitamente en la model card.
-- Generación de texto conversacional: la etiqueta `conversational` sugiere que el modelo está ajustado para diálogo, aunque no se detallan sus capacidades generales.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto orientada a la limpieza y corrección de transcripciones (eliminación de muletillas, corrección de puntuación y normalización).
+- Funcionamiento sin system prompts, lo que simplifica la integración en aplicaciones de dictado.
+- Ejecución local en dispositivo, gracias al tamaño reducido (~230 M) y al formato GGUF.
+- Soporte de conversación básica según el tag `conversational` del Hub.
+- Idiomas: únicamente inglés.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
-
-- Limpieza de transcripciones en la app Wisprbroke: el modelo se integra en el flujo de la aplicación para eliminar muletillas, corregir puntuación y normalizar el texto generado por el motor de reconocimiento de voz, aprovechando su tamaño reducido para inferencia en tiempo real.
-- Post-procesado de subtítulos automáticos: puede emplearse para corregir y formatear subtítulos generados por ASR en pipelines de vídeo, dado su enfoque específico en limpieza de texto transcrito.
-- Normalización de notas de voz en aplicaciones móviles: su formato GGUF y sus 230 millones de parámetros permiten ejecutarlo en dispositivos con recursos limitados, integrándolo en apps de notas que transcriben audio localmente.
-- Preprocesado de texto para motores de búsqueda o indexación: la limpieza de transcripciones ruidosas mejora la calidad de los índices en sistemas que ingieren audio transcrito.
-- Herramienta de accesibilidad para personas con discapacidad auditiva: puede limpiar y estructurar transcripciones en tiempo real de conversaciones o clases, facilitando la lectura del texto generado.
-- Filtrado y formateo en pipelines de datos: en la construcción de datasets a partir de audio transcrito, el modelo puede normalizar y corregir el texto antes de almacenarlo, reduciendo el ruido en los corpus.
+- **Limpieza de dictado por voz en local**: integrado en la app WisprBroke, el modelo recibe la transcripción bruta y devuelve el texto corregido sin enviar datos a la nube, lo que es adecuado para aplicaciones de privacidad.
+- **Postprocesado de transcripciones en pipelines de ASR**: tras un motor de reconocimiento de voz, el modelo puede eliminar repeticiones y muletillas antes de almacenar o mostrar el texto.
+- **Redacción asistida en editores de texto**: al corregir puntuación y normalizar frases cortas, puede usarse como paso previo a la inserción en un documento.
+- **Procesamiento por lotes de notas de voz**: con 230 M de parámetros y formato GGUF, puede ejecutarse en CPU o GPU de gama baja para limpiar grandes volúmenes de transcripciones.
+- **Integración en aplicaciones de escritorio**: al no requerir system prompts ni modelos grandes, encaja en clientes ligeros (Electron, apps nativas) que necesitan latencia baja.
+- **Prototipado de asistentes de voz**: sirve como componente de limpieza en prototipos donde no se quiere depender de APIs externas.
+- **Filtrado de texto dictado en entornos sin conexión**: útil en escenarios con conectividad limitada o requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: al tratarse de un modelo de 230 millones de parámetros en GGUF, las cuantizaciones de 4 bits ocupan aproximadamente 0,15 GB, y las de 8 bits alrededor de 0,25 GB. La VRAM necesaria es inferior a 1 GB en todos los casos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; también puede ejecutarse en CPU. GPU de consumo como GTX 1650, RTX 3050 o superiores son más que suficientes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en Raspberry Pi y dispositivos móviles.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles, aunque por el tamaño del modelo se espera una latencia muy baja (del orden de milisegundos por token en hardware moderno).
+- **VRAM estimada**: al tratarse de un modelo de ~230 M en GGUF, la inferencia puede ejecutarse con menos de 1 GB de memoria en cuantizaciones de 4 bits; no se dispone de cifras oficiales.
+- **GPU recomendadas**: no se especifican; por tamaño, cabe en GPUs consumer como RTX 3060, RTX 4060 o superiores, y probablemente en iGPUs con suficiente memoria compartida.
+- **CPU**: viable en CPU moderna gracias al tamaño reducido y al formato GGUF.
+- **Opciones de despliegue**: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; no se documenta soporte específico para vLLM o TGI.
+- **Latencia y throughput**: no disponibles; el autor afirma que es "significativamente más rápido" que LLMs generales con system prompts, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| wisprbroke_lfm2.5-230m | 229,7 M | no disponible | Apache 2.0 | GGUF | Especializado en limpieza de transcripciones |
-| LFM2.5 base (Liquid AI) | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva; detalles no confirmados |
-| Modelos ASR post-procesado típicos (p. ej. T5-small) | ~60-250 M | 512-1024 | Apache 2.0 / MIT | safetensors, GGUF | Alternativas genéricas para corrección de texto; no especializadas en transcripción |
+| wisprbroke_lfm2.5-230m | ~230 M | No disponible | Apache 2.0 | GGUF | Especializado en limpieza de transcripciones, sin system prompts |
+| LiquidAI/LFM2.5-230M (base) | ~230 M | No disponible | Apache 2.0 | No disponible | Modelo base generalista del que deriva |
+| Modelos de limpieza de texto tipo GEC (p. ej. T5-small) | ~60-250 M | Variable | Variable | safetensors/GGUF | Enfoque similar de corrección gramatical, pero no específicos de dictado |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas de la misma categoría.
+La comparación se limita a lo que se puede inferir de la información disponible; no se dispone de datos de rendimiento comparativos.
 
 ## Limitaciones y advertencias
-
-- Información pública muy escasa: la model card no documenta arquitectura, datos de entrenamiento, idiomas ni benchmarks, lo que dificulta evaluar su calidad y adecuación a otros usos.
-- Especialización estrecha: el modelo está diseñado exclusivamente para limpiar transcripciones en la app Wisprbroke; su rendimiento en tareas generales de generación de texto es desconocido y probablemente limitado.
-- Riesgo de alucinación: no se han publicado evaluaciones sobre la fidelidad del texto limpiado respecto al original; en tareas de corrección, podría introducir cambios no deseados.
-- Idiomas no especificados: se desconoce si soporta español u otros idiomas distintos del inglés, lo que limita su uso en entornos multilingües.
-- Contexto desconocido: al no documentarse la longitud de contexto, no se puede garantizar el procesamiento de transcripciones largas.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero al ser un ajuste fino de un modelo base, conviene verificar que la licencia del modelo original (LFM2.5) sea compatible.
-- Sin métricas de rendimiento: no hay datos de latencia, throughput ni calidad que permitan planificar su despliegue en producción con garantías.
+- **Idioma**: solo inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- **Dominio acotado**: está especializado en limpieza de transcripciones; su uso como LLM generalista producirá resultados pobres.
+- **Riesgo de alucinación**: no se documenta; en tareas de corrección, existe riesgo de reescritura no fiel del texto original.
+- **Contexto**: longitud de contexto no disponible; probablemente limitada por el tamaño del modelo base.
+- **Licencia**: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base LiquidAI/LFM2.5-230M.
+- **Documentación escasa**: no hay detalles de entrenamiento, datos ni evaluaciones; la fiabilidad en producción no está verificada.
+- **Mantenimiento**: el repositorio tiene pocas descargas (236) y un solo like; el soporte de la comunidad es limitado.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/anmxlr/wisprbroke_lfm2.5-230m
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Modelo base: https://huggingface.co/LiquidAI/LFM2.5-230M
+- Aplicación WisprBroke: https://www.anmxlr.dev/wisprbroke

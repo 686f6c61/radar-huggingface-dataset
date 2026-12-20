@@ -5,7 +5,7 @@
   "author": "toonist",
   "url": "https://huggingface.co/toonist/AnuLM-Omni-400M",
   "created_at": "2026-11-07T07:22:56.000Z",
-  "updated_at": "2026-12-18T14:05:43.000Z",
+  "updated_at": "2026-12-20T13:38:09.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",
@@ -15,6 +15,7 @@
     "en"
   ],
   "tags": [
+    "onnx",
     "safetensors",
     "executorch",
     "anulm",
@@ -37,11 +38,12 @@
   "trending_score": 0,
   "parameters": 456391056,
   "parameters_human": "456.4M",
-  "storage_bytes": 2582116924,
-  "storage_human": "2.6 GB",
+  "storage_bytes": 3741416621,
+  "storage_human": "3.7 GB",
   "context_length": null,
   "base_model": "toonist/AnuLM-Base-v2-400M",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

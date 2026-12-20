@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "kemet-ai/atum-1-1.5b-e1",
+  "slug": "kemet-ai-atum-1-1-5b-e1",
+  "author": "kemet-ai",
+  "url": "https://huggingface.co/kemet-ai/atum-1-1.5b-e1",
+  "created_at": "2026-12-20T13:28:50.000Z",
+  "updated_at": "2026-12-20T14:04:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 3098888700,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "Equinox-Team/Equinox-OSS-50M",
+  "slug": "equinox-team-equinox-oss-50m",
+  "author": "Equinox-Team",
+  "url": "https://huggingface.co/Equinox-Team/Equinox-OSS-50M",
+  "created_at": "2026-12-20T13:33:16.000Z",
+  "updated_at": "2026-12-20T13:33:17.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Accueil | EQUINOX",
+      "url": "https://equinox.sciencespo-aix.fr/?time=1467324000",
+      "snippet": "Le Campus Numérique de Sciences Po Aix Bienvenue sur EQUINOX EQUINOX est la plateforme pédagogique de Sciences Po Aix …Read more"
+    },
+    {
+      "title": "Equinox - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Equinox",
+      "snippet": "Northward equinox and southward equinox: names referring to the apparent direction of motion of the Sun. The northward equinox …Read more"
+    },
+    {
+      "title": "Solstice et équinoxe : quelle est la différence - Futura",
+      "url": "https://www.futura-sciences.com/sciences/questions-reponses/astronomie-solstice-equinoxe-difference-8599/",
+      "snippet": "Mar 19, 2024 · Les équinoxes et les solstices marquent les grandes étapes de l’année : ils accompagnent le passage des saisons et …Read more"
+    },
+    {
+      "title": "équinoxe - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/equinoxe",
+      "snippet": "équinoxe : définition, synonymes, orthographe et exemples. Chacune des deux périodes de l'année où le jour a une durée égale à …Read more"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "author": "stealth-model",
   "url": "https://huggingface.co/stealth-model/fledge-alpha",
   "created_at": "2026-10-28T17:59:45.000Z",
-  "updated_at": "2026-11-04T22:36:21.000Z",
+  "updated_at": "2026-12-19T05:06:25.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

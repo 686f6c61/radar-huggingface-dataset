@@ -1,88 +1,92 @@
 # datanito/Datanito-OSS-1-1.5B
 
 ## Resumen
-Datanito-OSS-1-1.5B es un modelo multimodal de pesos abiertos desarrollado por Datanito (Milad Saraf) y publicado en Hugging Face bajo licencia Apache-2.0. Se presenta como un modelo compacto "local-first" orientado a cargas de trabajo privadas de ingenieria y asistencia: conversacion, ayuda a la programacion, inspeccion nativa de imagenes y tool calling determinista, ejecutandose integramente en hardware propio. La model card lo describe como el modelo insignia de la organizacion.
 
-Segun la informacion del Hub, el checkpoint base es Qwen/Qwen3.5-2B y el modelo se distribuye en formato GGUF cuantizado a IQ4_XS con calibracion mediante importance matrix (imatrix). El repositorio ocupa 1.9 GB y los metadatos del Hub indican 1.942.653.248 parametros de pesos completos. La model card aclara que la denominacion "1-1.5B" se refiere a la clase de parametros efectivos tras destilacion y cuantizacion, mientras que el checkpoint base subyacente ronda los 2B.
+Datanito-OSS-1-1.5B es un modelo multimodal de pesos abiertos publicado por Datanito (Milad Saraf) bajo licencia Apache-2.0, distribuido en formato GGUF y orientado a despliegue local en hardware con recursos limitados. Deriva del checkpoint base Qwen/Qwen3.5-2B, que suma unos 2B de parametros reales; la etiqueta "1.5B" del nombre alude a la clase de parametros efectivos tras el proceso de destilacion y cuantizacion, segun indica el autor.
 
-Su relevancia actual reside en la combinacion de tres factores: tamano reducido (el fichero principal pesa 1,23 GB y el proyector de vision 668 MB), soporte multimodal texto-imagen y tool calling nativo con esquema JSON, todo ello ejecutable en llama.cpp sobre Apple Silicon, GPU NVIDIA (CUDA), AMD, Intel y CPU. El pipeline declarado en el Hub es image-text-to-text y los idiomas indicados en la model card son ingles y aleman.
+El modelo combina generacion de texto, inspeccion nativa de imagenes mediante un proyector de vision separado (`mmproj` de 668 MB) y tool calling con esquema JSON nativo. La cuantizacion principal es IQ4_XS calibrada con importance matrix (imatrix), lo que reduce el fichero de pesos a 1,23 GB y permite ejecutarlo en llama.cpp sobre Apple Silicon, GPU NVIDIA (CUDA), AMD, Intel y servidores solo-CPU.
+
+Su relevancia actual reside en el nicho de IA local y edge: conversacion multilingue (ingles, aleman y flujos cruzados), asistencia de codigo y llamadas a herramientas estructuradas con una ventana de contexto declarada de 8.192+ tokens y un throughput medido de 40 tok/s de mediana en hardware de referencia con 16 GB de memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-2B) con proyector de vision; detalles de capas no disponibles |
-| Parametros totales | 1.942.653.248 (metadatos del Hub); la model card indica ~2B en el checkpoint base |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | 8.192+ tokens |
-| Tipos de cuantizacion | IQ4_XS con imatrix; KV cache recomendada en q8_0 |
-| Idiomas soportados | Ingles y aleman |
+| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-2B) con proyector de vision separado (`mmproj`) |
+| Parametros totales | 1.942.653.248 (~2B) segun metadatos del Hub |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | 8.192+ tokens (declarado por el autor) |
+| Tipos de cuantizacion | IQ4_XS con calibracion imatrix; KV-cache optimizada para q8_0 |
+| Idiomas soportados | Ingles, aleman y flujos multilingues cruzados (segun la model card; el Hub no lista idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero principal) + mmproj para vision |
+| Formato de pesos | GGUF (`datanito-oss-1-1.5b-iq4_xs.gguf`, 1,23 GB) + proyector vision (`datanito-oss-1-1.5b.mmproj`, 668 MB) |
 
 ## Arquitectura y entrenamiento
-La model card no detalla la arquitectura interna mas alla de indicar que el modelo deriva del checkpoint Qwen/Qwen3.5-2B y que incorpora un proyector multimodal (mmproj) para entradas de imagen. El pipeline del Hub es image-text-to-text, lo que confirma un diseno multimodal texto-imagen. No se especifican numero de capas, dimensiones de atencion, tipo de atencion (estandar o lineal) ni mecanismos de decodificacion especulativa.
 
-En cuanto al entrenamiento, la model card referencia tres conjuntos de datos como procedencia: nvidia/Nemotron-SFT-SWE-v3, NousResearch/hermes-function-calling-v1 y txchmechanicus/qwen3.5-toolcalling-v2. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card menciona que el modelo fue destilado y cuantizado para despliegue en el borde, pero no se aportan detalles del procedimiento de destilacion. El proceso de cuantizacion IQ4_XS con imatrix si esta documentado como tecnica de calibracion para preservar calidad en modelos pequenos.
+El modelo parte del checkpoint Qwen/Qwen3.5-2B y se ha ajustado y cuantizado para despliegue en edge. La arquitectura es un transformer multimodal: el modulo de lenguaje procesa texto y el proyector `mmproj` traduce representaciones visuales al espacio del modelo para tareas image-text-to-text. La cuantizacion IQ4_XS con imatrix preserva capas sensibles mediante una matriz de importancia estimada a partir de datos de calibracion, y el autor indica que el KV-cache esta ajustado para estabilidad en q8_0.
+
+Los datasets de entrenamiento declarados en la model card son nvidia/Nemotron-SFT-SWE-v3 (codigo e ingenieria de software), NousResearch/hermes-function-calling-v1 (function calling) y txchmechanicus/qwen3.5-toolcalling-v2 (tool calling sobre la familia Qwen3.5). No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles y aleman.
-- Inspeccion de imagenes: el proyector mmproj habilita entradas texto-imagen, orientadas a capturas de interfaz y diagramas.
-- Tool calling nativo con esquema JSON.
-- Salida estructurada en JSON.
-- Asistencia de programacion, reforzada por el dataset Nemotron-SFT-SWE-v3.
-- Razonamiento acotado con formato de razonamiento tipo deepseek en llama.cpp (etiquetas think), con tokens de razonamiento omitidos en turnos simples y limitados en los dificiles segun el runtime.
-- Integracion con clientes compatibles con la API de OpenAI a traves del runtime LLM Edge Runtime.
-- Capacidades de agente y cadenas de herramientas acotadas, con disciplina de tool calling reforzada por el runtime.
+
+- Generacion de texto conversacional en ingles y aleman, con soporte declarado para flujos multilingues cruzados.
+- Inspeccion de imagenes nativa: el proyector `mmproj` habilita entradas image-text-to-text (descripcion, preguntas sobre imagenes).
+- Tool calling / function calling con esquema JSON nativo, entrenado sobre datasets especificos de function calling.
+- Asistencia de codigo e ingenieria de software, derivada del ajuste con Nemotron-SFT-SWE-v3.
+- Modo conversacional multi-turno dentro de la ventana de 8.192+ tokens.
+- Ejecucion local en llama.cpp y en el runtime propio del autor (LLM Edge Runtime v1.0.0).
+- No se documenta soporte explicito de agentes multi-paso, modo thinking, audio ni matematicas avanzadas en la informacion disponible.
 
 ## Casos de uso
-- Asistencia de programacion en local: el modelo se apoya en un dataset de SFT de ingenieria de software (Nemotron-SFT-SWE-v3) y puede resolver dudas de codigo, explicar fragmentos y proponer parches sin enviar codigo a servicios externos, lo que encaja en entornos con requisitos de confidencialidad.
-- Automatizacion de tool calling en pipelines internos: el soporte nativo de esquemas JSON permite invocar APIs internas, consultar bases de datos o lanzar tareas de CI/CD desde un agente local con cadenas de herramientas acotadas.
-- Inspeccion de capturas de interfaz y diagramas: el proyector de vision permite analizar screenshots de aplicaciones, diagramas de arquitectura o documentacion visual con precision funcional, adecuada para tareas de soporte y revision de UI.
-- Chat privado de atencion al usuario en escritorio: con 8.192+ tokens de contexto y ejecucion en CPU o GPU modesta, puede gestionar conversaciones multi-turno en local sin salida de datos, cumpliendo requisitos de privacidad y DSGVO/GDPR.
-- Generacion de salida estructurada para extraccion de datos: el modelo produce JSON valido invocable desde scripts de automatizacion para normalizar formularios, clasificar tickets o extraer campos de documentos cortos.
-- Despliegue en el borde y portatiles: con 1,23 GB de pesos y 40 tok/s medianos en un equipo Apple Silicon de 16 GB, es viable en portatiles sin GPU dedicada para asistentes personales o herramientas de desarrollo offline.
-- Prototipado de agentes con LLM Edge Runtime: el runtime aporta gobernanza de RAM, cache de prompt, memoria acotada y sandbox de herramientas, lo que facilita construir agentes locales con guardrails sin infraestructura adicional.
+
+- Asistencia de codigo en local: el ajuste sobre Nemotron-SFT-SWE-v3 permite autocompletado, explicacion de fragmentos y generacion de parches dentro de un IDE o pipeline de CI/CD, sin enviar codigo propietario a servicios externos.
+- Atencion al cliente multilingue en on-premise: con 8.192+ tokens de contexto y conversacion multi-turno en ingles y aleman, puede gestionar hilos de soporte en infraestructura propia cumpliendo requisitos de privacidad (GDPR/DSGVO, segun la model card).
+- Agentes con tool calling en edge: el soporte nativo de JSON-schema permite integrarlo como orquestador de funciones (consultas a bases de datos, APIs internas) en dispositivos con 16 GB de memoria unificada.
+- Analisis de imagenes en local: el proyector `mmproj` habilita descripcion de capturas, extraccion de texto de imagenes o preguntas visuales en entornos sin conexion, util en inspeccion de documentos o soporte tecnico con capturas.
+- Prototipado rapido en portatiles Apple Silicon: el fichero IQ4_XS de 1,23 GB y el throughput de 40 tok/s permiten iterar sobre prompts y flujos conversacionales sin GPU dedicada.
+- Despliegue en servidores solo-CPU o GPU de gama baja (AMD, Intel): al ejecutarse en llama.cpp, sirve como backend de chatbots internos o clasificacion de texto en hardware existente.
+- Cumplimiento normativo europeo: la model card incluye una seccion especifica sobre GDPR/DSGVO y EU AI Act, lo que lo hace adecuado para proyectos que exigen trazabilidad y ejecucion local de datos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de velocidad de inferencia medidas en un equipo Apple Silicon de 16 GB con llama.cpp: alrededor de 1 s de latencia en turnos simples y 40 tok/s medianos (rango medido 37-44 tok/s). No se aportan cifras de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento medido que aporta el autor es el throughput de inferencia: 40 tok/s de mediana (rango sostenido de 37-44 tok/s) en hardware de referencia con 16 GB de memoria unificada, con cuantizacion IQ4_XS.
 
 ## Requisitos de hardware
-- VRAM estimada: el fichero principal IQ4_XS ocupa 1,23 GB y el proyector de vision 668 MB, por lo que la inferencia completa con vision requiere del orden de 2-3 GB de memoria considerando pesos, KV cache en q8_0 y buffers de contexto a 8.192 tokens.
-- GPU recomendadas: funciona con offload completo (-ngl 999) en GPU NVIDIA con CUDA, AMD e Intel; en Apple Silicon se ejecuta via Metal.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (por ejemplo RTX 3050, RTX 4060, GTX 1660 con 6 GB) y en portatiles Apple Silicon desde 8-16 GB de memoria unificada. La model card verifica el funcionamiento en un equipo Apple Silicon de 16 GB.
-- Tambien funciona en CPU-only, con velocidad dependiente del hardware.
-- Opciones de despliegue: llama.cpp (llama-server con --mmproj, --jinja, --reasoning-format deepseek, -c 8192, -fa on, KV cache q8_0) y LLM Edge Runtime v1.0.0, que expone endpoint compatible con OpenAI en http://127.0.0.1:8787/v1.
-- Latencia y throughput: ~1 s en turnos simples y 40 tok/s medianos (37-44 tok/s) en el equipo de referencia; la escritura larga y las entradas de imagen son mas lentas.
-- Ajustes recomendados: temperatura de muestreo 0.15, contexto 8.192, flash attention activada y KV cache en q8_0.
+
+- VRAM/RAM estimada: ~1,23 GB para los pesos IQ4_XS mas ~668 MB del proyector de vision; con KV-cache q8_0 y contexto de 8.192 tokens, el consumo total se situa en torno a 2-3 GB, aunque el autor no publica la cifra exacta.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (por ejemplo RTX 3050, RTX 4060, RTX 4090) y en Apple Silicon con memoria unificada.
+- GPU de datacenter (A100, H100): compatibles via CUDA, pero sobredimensionadas para este modelo.
+- Opciones de despliegue: llama.cpp (principal), LLM Edge Runtime v1.0.0 del autor, y cualquier runtime compatible con GGUF; no se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: 40 tok/s de mediana (37-44 tok/s sostenidos) en hardware de referencia de 16 GB de memoria unificada; no se publican latencias por peticion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Multimodal | Tool calling | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| Datanito-OSS-1-1.5B | ~1,94B (base ~2B) | 8.192+ | Si (mmproj) | Si (JSON schema) | Apache-2.0 | GGUF |
-| Qwen2.5-VL-3B | 3B | no disponible en esta ficha | Si | Si | Apache-2.0 | safetensors, GGUF |
-| SmolVLM-2B | ~2B | no disponible en esta ficha | Si | no disponible en esta ficha | Apache-2.0 | safetensors, GGUF |
-| Gemma 3 1B | 1B | no disponible en esta ficha | Si (variante multimodal) | no disponible en esta ficha | Gemma Terms | safetensors, GGUF |
+| Datanito-OSS-1-1.5B | ~2B (etiqueta 1.5B) | 8.192+ | Si (mmproj) | Si (JSON nativo) | Apache-2.0 | GGUF |
+| Qwen/Qwen3.5-2B (base) | ~2B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelos edge de ~1-2B en GGUF | ~1-2B | Variable | Rara vez | Parcial | Variable | GGUF |
 
-La comparativa se limita a modelos de tamano y categoria similares; los datos de contexto y tool calling de las alternativas no se han verificado en la informacion disponible y deben consultarse en sus respectivas fichas.
+La comparativa con alternativas concretas no esta disponible en la informacion proporcionada: no se aportan datos de rendimiento de modelos comparables ni de la model card del checkpoint base Qwen/Qwen3.5-2B. La ventaja diferencial documentada de Datanito-OSS-1-1.5B frente a modelos de su tamano es la combinacion de vision nativa, tool calling JSON y cuantizacion IQ4_XS en un unico paquete GGUF de 1,23 GB.
 
 ## Limitaciones y advertencias
-- Al ser un modelo IQ4_XS compacto, el razonamiento multi-paso muy largo y los documentos densos degradan la calidad; la model card recomienda prompts concisos y cadenas de herramientas acotadas.
-- La precision de vision es funcional para capturas de interfaz y diagramas, pero gruesa para texto muy pequeno.
-- La disciplina de tool calling esta reforzada por el runtime (LLM Edge Runtime), no garantizada por el modelo por si solo.
-- Riesgo de alucinacion inherente a modelos de este tamano; no se han publicado evaluaciones de fiabilidad.
-- Cobertura linguistica limitada a ingles y aleman; no se declara soporte de castellano.
-- La nomenclatura "1-1.5B" puede inducir a confusion: los metadatos del Hub indican 1.942.653.248 parametros y la model card aclara que el checkpoint base ronda los 2B.
-- Licencia Apache-2.0 permisiva para uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento referenciados (Nemotron-SFT-SWE-v3, hermes-function-calling-v1, qwen3.5-toolcalling-v2) antes de un despliegue en produccion.
-- No se han publicado resultados de benchmarks estandar, por lo que la evaluacion de calidad debe hacerse con pruebas propias.
-- El modelo depende de un proyector mmproj separado para vision; sin el, solo funciona como modelo de texto.
+
+- Sesgos conocidos: no se documentan; al derivar de Qwen3.5-2B y de datasets SFT de terceros, hereda los sesgos de esas fuentes, no evaluados por el autor.
+- Riesgo de alulcinacion: no se publican evaluaciones de fidelidad; en un modelo de ~2B cuantizado a 4 bits, el riesgo en tareas factuales y de razonamiento largo es relevante.
+- Contexto limitado: 8.192+ tokens es una ventana corta frente a modelos de 32K-128K; no es adecuado para documentos extensos ni repositorios completos.
+- Idiomas: solo ingles y aleman estan declarados; el espanol no figura como idioma soportado.
+- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; la model card incluye secciones de cumplimiento GDPR/DSGVO y EU AI Act que el integrador debe revisar.
+- Cuantizacion agresiva: IQ4_XS puede degradar tareas sensibles a precision (matematicas, codigo complejo); no hay benchmarks que cuantifiquen la perdida.
+- Proyector de vision obligatorio: las entradas de imagen requieren cargar tambien el `mmproj` de 668 MB; sin el, solo funciona como modelo de texto.
+- Nomenclatura confusa: el nombre "1.5B" no coincide con los ~2B reales del checkpoint; hay que tenerlo en cuenta al estimar requisitos.
+- Datos de entrenamiento incompletos: no se especifican tokens, composicion ni si hubo RLHF/DPO, lo que dificulta evaluar la procedencia y los riesgos.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/datanito/Datanito-OSS-1-1.5B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Runtime LLM Edge Runtime: https://github.com/miladsaraf/llm-edge-runtime
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset Nemotron-SFT-SWE-v3: https://huggingface.co/datasets/nvidia/Nemotron-SFT-SWE-v3
-- Dataset hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
-- Dataset qwen3.5-toolcalling-v2: https://huggingface.co/datasets/txchmechanicus/qwen3.5-toolcalling-v2
+- LLM Edge Runtime: https://github.com/miladsaraf/llm-edge-runtime
+- Dataset nvidia/Nemotron-SFT-SWE-v3: https://huggingface.co/datasets/nvidia/Nemotron-SFT-SWE-v3
+- Dataset NousResearch/hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Dataset txchmechanicus/qwen3.5-toolcalling-v2: https://huggingface.co/datasets/txchmechanicus/qwen3.5-toolcalling-v2
+- Modelo base Qwen/Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B

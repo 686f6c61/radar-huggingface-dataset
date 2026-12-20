@@ -2,18 +2,20 @@
 
 ## Resumen
 
-mmBERT-pii-sentinel es un modelo de clasificación de tokens (token classification) especializado en la detección de información personal identificable (PII) en textos multilingües. Lo desarrolla el usuario coo-quack como un fine-tuning del modelo base jhu-clsp/mmBERT-base, un encoder ModernBERT de aproximadamente 307 millones de parámetros. El modelo etiqueta entidades como nombres de personas, correos electrónicos, teléfonos, direcciones, documentos de identidad, tarjetas de crédito y cuentas bancarias mediante etiquetas BIO, y añade dos cabeceras adicionales que clasifican el documento completo según su nivel de sensibilidad (`none`, `low`, `high`) y en 19 categorías de información personal.
+mmBERT-pii-sentinel es un modelo de clasificación de tokens (token classification) desarrollado por coo-quack, obtenido mediante fine-tuning de jhu-clsp/mmBERT-base. Su tarea principal es detectar información personal identificable (PII) en texto en ocho idiomas (japonés, chino, coreano, inglés, francés, italiano, alemán y español), etiquetando entidades como nombres de personas, correos electrónicos, teléfonos y números de identificación como spans de caracteres.
 
-Su relevancia radica en que cubre ocho idiomas (japonés, chino, coreano, inglés, francés, italiano, alemán y español) con una licencia MIT permisiva, y está pensado para integrarse en flujos de revisión previa a la publicación o envío de documentos, mensajes, logs o datasets a servicios externos. Se distribuye como un modelo estándar `ModernBertForTokenClassification` compatible con la librería `transformers`, y forma parte de una herramienta de línea de comandos denominada pii-sentinel que añade reglas regex y post-procesado ejecutándose de forma local.
+El modelo se carga como un `ModernBertForTokenClassification` estándar, por lo que funciona directamente con el pipeline de transformers. Además de la cabeza de token classification, incorpora dos cabezas adicionales que evalúan el documento completo: un nivel de sensibilidad (`none`, `low`, `high`) y 19 categorías de información personal. Estas cabezas se leen mediante la herramienta pii-sentinel del mismo autor, que añade reglas regex y permite ejecutar todo localmente.
+
+Con 307,5 millones de parámetros y una ventana de entrenamiento de 1024 tokens, el modelo está pensado como ayuda de cribado (screening) para detectar PII antes de compartir, publicar o enviar documentos a servicios externos, así como para clasificar documentos por nivel de sensibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT encoder (ModernBertForTokenClassification) |
+| Arquitectura | ModernBERT (encoder transformer) |
 | Parametros totales | 307.563.307 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens (ventana de fine-tuning) |
+| Longitud de contexto | 1024 tokens (ventana de entrenamiento) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ja, zh, ko, en, fr, it, de, es |
 | Licencia | MIT |
@@ -21,29 +23,30 @@ Su relevancia radica en que cubre ocho idiomas (japonés, chino, coreano, inglé
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en jhu-clsp/mmBERT-base, un encoder de la familia ModernBERT orientado a clasificación de tokens. La cabeza principal emite etiquetas BIO sobre un conjunto de grupos de entidades que incluye `PERSON`, `EMAIL`, `EMAIL_GENERIC`, `PHONE`, `PHONE_CORPORATE`, `MY_NUMBER`, `NATIONAL_ID`, `PASSPORT_LICENCE`, `CREDIT_CARD`, `BANK_ACCOUNT`, `ORDER_TRACKING`, `SERIAL`, `ADDRESS`, `ADDRESS_CORPORATE`, `DATE_OF_BIRTH` y `EMPLOYMENT`, entre otros. Además, el modelo incorpora dos cabeceras de clasificación a nivel de documento: una para el nivel de sensibilidad (`none`, `low`, `high`) y otra para 19 categorías de información personal.
+El modelo parte de jhu-clsp/mmBERT-base, un encoder de la familia ModernBERT, y se ha afinado para clasificación de tokens con etiquetado BIO sobre grupos de entidades. La cabeza principal marca spans de caracteres para nombres de persona (`PERSON`), correos (`EMAIL`, `EMAIL_GENERIC`), teléfonos (`PHONE`, `PHONE_CORPORATE`), identificadores (`MY_NUMBER`, `NATIONAL_ID`, `PASSPORT_LICENCE`), tarjetas (`CREDIT_CARD`), cuentas bancarias (`BANK_ACCOUNT`), direcciones (`ADDRESS`, `ADDRESS_CORPORATE`), fechas de nacimiento (`DATE_OF_BIRTH`), empleo (`EMPLOYMENT`), además de etiquetas no personales como `ORDER_TRACKING` y `SERIAL`, aprendidas para evitar confusiones con identificadores.
 
-El fine-tuning se realizó sobre ventanas de 1024 tokens, por lo que los textos más largos deben dividirse en fragmentos o procesarse con la herramienta pii-sentinel, que gestiona el troceado automáticamente. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La política de etiquetado se alinea con el RGPD, la ley japonesa de protección de información personal (APPI) y la CPRA californiana, y distingue entre entidades personales y corporativas (por ejemplo, `EMAIL` frente a `EMAIL_GENERIC`, o `PHONE` frente a `PHONE_CORPORATE`).
+Sobre la representación del encoder se añaden dos cabezas a nivel de documento: una que predice el nivel de sensibilidad (`none`, `low`, `high`) y otra que clasifica 19 categorías de información personal. Los niveles siguen el RGPD, la Ley japonesa de Protección de Información Personal y la CPRA. El modelo se afinó sobre ventanas de 1024 tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Detección de entidades PII a nivel de span de caracteres: nombres de personas, correos electrónicos, teléfonos, direcciones postales, fechas de nacimiento, documentos de identidad, números de tarjeta, cuentas bancarias, números de serie y de seguimiento de pedidos.
-- Distinción entre entidades personales y corporativas o genéricas (correos de rol, teléfonos de empresa, direcciones de empresa).
-- Clasificación del nivel de sensibilidad del documento completo (`none`, `low`, `high`) según criterios de RGPD, APPI y CPRA.
-- Clasificación en 19 categorías de información personal: nombre, correo o teléfono, dirección postal, fecha de nacimiento, ID gubernamental, cuenta financiera, datos de salud, biométricos o genéticos, IP personal, handle de redes sociales, empleo, raza o religión, opinión política o afiliación sindical, vida sexual u orientación, ciudadanía o inmigración, ubicación precisa, credenciales, comunicaciones privadas y registros de RRHH o penales.
-- Soporte multilingüe en ocho idiomas (japonés, chino, coreano, inglés, francés, italiano, alemán y español).
-- Integración directa con el pipeline `token-classification` de `transformers` mediante `aggregation_strategy="simple"`.
-- No dispone de capacidades de generación de texto, razonamiento generativo, tool calling ni agentes: es un modelo discriminativo de etiquetado.
+- Detección de entidades PII como spans de caracteres: nombres de persona, correos electrónicos, teléfonos, direcciones, fechas de nacimiento, identificadores nacionales, pasaportes o licencias, tarjetes de crédito, cuentas bancarias y números de empleo.
+- Distinción entre entidades personales y no personales (por ejemplo, `EMAIL` frente a `EMAIL_GENERIC`, `PHONE` frente a `PHONE_CORPORATE`, `ADDRESS` frente a `ADDRESS_CORPORATE`).
+- Clasificación del nivel de sensibilidad del documento completo (`none`, `low`, `high`).
+- Clasificación en 19 categorías de información personal (salud, datos biométricos o genéticos, religión, opiniones políticas, orientación sexual, situación migratoria, registros laborales o penales, etc.).
+- Soporte multilingüe en ocho idiomas: japonés, chino, coreano, inglés, francés, italiano, alemán y español.
+- Integración directa con el pipeline `token-classification` de transformers mediante `aggregation_strategy="simple"`.
+- Uso local mediante la herramienta pii-sentinel, que añade reglas regex y post-procesado, sin enviar el texto fuera de la máquina.
+- No se menciona soporte de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Revisión previa a la publicación de documentos: antes de compartir un informe, contrato o nota interna, el modelo etiqueta nombres, correos, teléfonos e identificadores y asigna un nivel de sensibilidad, permitiendo bloquear o marcar los documentos con nivel `high`.
-- Filtrado de logs y trazas antes de enviarlos a servicios externos: se escanea el log en ventanas de 1024 tokens para detectar correos, IP personales, credenciales o números de cuenta y evitar fugas en plataformas de observabilidad de terceros.
-- Auditoría de datasets de entrenamiento: el modelo permite clasificar registros de un dataset por categoría PII y nivel de sensibilidad para decidir qué subconjuntos requieren anonimización o exclusión antes de su publicación.
-- Cumplimiento normativo en flujos de RRHH: detección de datos de salud, registros penales, afiliación sindical u opinión política en currículums y expedientes, marcando los documentos que deben revisarse manualmente según RGPD o CPRA.
-- Integración en pipelines de CI/CD: la herramienta pii-sentinel permite ejecutar el escaneo como paso de integración continua para impedir que se publiquen artefactos con información personal en repositorios o entornos de staging.
-- Atención al cliente y soporte: análisis de tickets y conversaciones para identificar datos personales antes de almacenarlos o reenviarlos a proveedores, aprovechando la distinción entre correos y teléfonos personales frente a corporativos.
-- Detección de credenciales y comunicaciones privadas: identificación de contraseñas, tokens o mensajes privados incrustados en documentos compartidos, con la categoría específica correspondiente.
+- Cribado de documentos antes de compartirlos: el modelo etiqueta nombres, correos, teléfonos e identificadores en un documento para revisar posibles fugas de PII antes de publicarlo o enviarlo a un tercero.
+- Clasificación por sensibilidad en pipelines de datos: usar la cabeza de nivel de sensibilidad para separar documentos `high` y priorizar su revisión manual, por ejemplo en conjuntos de datos que se van a publicar.
+- Análisis de logs y mensajes: detectar correos, teléfonos y nombres en logs de aplicación o mensajes de soporte antes de almacenarlos o compartirlos con proveedores externos.
+- Cumplimiento normativo (RGPD, APPI, CPRA): apoyar la identificación de categorías especiales de datos personales (salud, datos biométricos, opiniones políticas) en documentos internos para orientar evaluaciones de privacidad.
+- Integración en CI/CD: la herramienta pii-sentinel permite ejecutar el escaneo en pipelines para bloquear la publicación de artefactos que contengan PII, según se describe en el README del repositorio.
+- Procesamiento multilingüe de atención al cliente: detectar datos personales en conversaciones en japonés, chino, coreano, inglés, francés, italiano, alemán o español antes de reenviarlas a sistemas externos.
+- Enmascarado previo a anonimización: usar los spans detectados como paso previo de cribado antes de aplicar un proceso de anonimización, teniendo en cuenta que el modelo no está diseñado para anonimizar con fines legales.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +54,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,2 GB para los 307 millones de parámetros, más el overhead de activaciones para ventanas de 1024 tokens (del orden de 1,5 a 2,5 GB en total).
-- VRAM estimada en fp16/bf16: aproximadamente 0,6 GB de pesos, con un total práctico de 1 a 1,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; funcionan tarjetas consumer como RTX 3060, RTX 4060, RTX 4090, así como A100 o H100 para procesamiento por lotes a gran escala.
-- Cabe en GPU consumer y también en CPU para volúmenes moderados, dado el tamaño reducido del modelo.
-- Opciones de despliegue: `transformers` (pipeline `token-classification`), la herramienta pii-sentinel vía `uvx`, y servidores de inferencia compatibles con modelos de `transformers` como TGI o vLLM en modo encoder. No se documenta soporte GGUF ni llama.cpp en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 307,5 millones de parámetros, en precisión completa (fp32) serían aproximadamente 1,2 GB de pesos; en fp16/bf16 alrededor de 0,6 GB, más el overhead de activaciones para ventanas de 1024 tokens.
+- GPU recomendadas: no disponible. Por tamaño, el modelo cabe en GPUs consumer con al menos 4 GB de VRAM en fp16, aunque no se especifican modelos concretos.
+- Cabe en GPU consumer: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores, aunque el autor no lo confirma.
+- Opciones de despliegue: pipeline de transformers (`token-classification`), herramienta pii-sentinel (CLI con uv). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Tarea |
-|---|---|---|---|---|---|
-| mmBERT-pii-sentinel | 307 M | 1024 tokens | 8 (ja, zh, ko, en, fr, it, de, es) | MIT | Token classification PII + clasificación de sensibilidad |
-| jhu-clsp/mmBERT-base | no disponible | no disponible | multilingüe | no disponible | Encoder base (sin fine-tuning PII) |
-| Modelos NER PII monolingües (p. ej. fine-tunings de BERT en inglés) | típicamente 110-340 M | 512 tokens | 1 | variable | Token classification PII |
-
-La comparativa con alternativas concretas no está disponible en la información proporcionada; el único modelo relacionado documentado es el base jhu-clsp/mmBERT-base, del que este modelo es un fine-tuning. Frente a fine-tunings monolingües de BERT, mmBERT-pii-sentinel cubre ocho idiomas y añade clasificación a nivel de documento, aunque no se dispone de datos de rendimiento comparativo.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, el modelo base es jhu-clsp/mmBERT-base (encoder multilingüe ModernBERT), pero no se dispone de métricas comparativas con otros detectores de PII.
 
 ## Limitaciones y advertencias
 
-- Es una ayuda de cribado, no una garantía: la model card advierte explícitamente de que se le escaparán algunos datos personales y no debe ser la única salvaguarda para información que no puede filtrarse.
+- Es una ayuda de cribado, no una garantía: el autor advierte explícitamente de que el modelo pasará por alto parte de la información personal y no debe ser la única salvaguarda para datos que no deben filtrarse.
 - No está diseñado para anonimizar texto con fines legales.
-- Ventana de 1024 tokens: los textos más largos deben dividirse o procesarse con la herramienta pii-sentinel; el troceado manual puede perder entidades en los límites.
-- Riesgo de falsos positivos y negativos en entidades ambiguas (nombres comunes, números que podrían ser IDs o números de pedido); el modelo intenta mitigarlo con etiquetas como `ORDER_TRACKING` y `SERIAL`, pero no elimina el riesgo.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado con criterios RGPD/APPI/CPRA, su definición de "información personal" puede no coincidir con otras jurisdicciones.
-- Licencia MIT: permite uso comercial sin restricciones, pero el modelo base jhu-clsp/mmBERT-base tiene su propia licencia no detallada en la información disponible, lo que conviene verificar antes de un despliegue comercial.
-- El modelo no genera texto ni razona: cualquier flujo que requiera explicaciones o resúmenes necesita un modelo adicional.
-- Dependencia de versiones: probado con `transformers` 5.18 y `torch` 2.14; versiones anteriores pueden presentar incompatibilidades.
+- Ventana de entrenamiento de 1024 tokens: los textos más largos deben dividirse en fragmentos o procesarse con la herramienta pii-sentinel, que lo hace automáticamente.
+- Riesgo de alucinación y falsos positivos/negativos no cuantificado en la información disponible.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia: MIT, permite uso comercial con atribución; no se indican restricciones adicionales.
+- El modelo distingue entidades personales de no personales, pero la precisión de esa distinción no está cuantificada en la información disponible.
+- Los niveles de sensibilidad siguen criterios normativos (RGPD, APPI, CPRA) que pueden no coincidir con requisitos legales específicos de cada jurisdicción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/coo-quack/mmBERT-pii-sentinel
+- Hugging Face: https://huggingface.co/coo-quack/mmBERT-pii-sentinel
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Repositorio de la herramienta pii-sentinel: https://github.com/coo-quack/pii-sentinel
+- Repositorio GitHub: https://github.com/coo-quack/pii-sentinel
 - Política de etiquetado: https://github.com/coo-quack/pii-sentinel/blob/main/docs/labeling-policy.md
-- README de la herramienta: https://github.com/coo-quack/pii-sentinel#readme
+- README del repositorio: https://github.com/coo-quack/pii-sentinel#readme

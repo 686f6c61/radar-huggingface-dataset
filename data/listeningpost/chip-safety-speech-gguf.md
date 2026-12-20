@@ -2,110 +2,100 @@
 
 ## Resumen
 
-Chip Safety Speech (v2.0) es una familia de modelos de clasificacion de texto orientados a trust and safety, publicada por el autor listeningpost bajo licencia MIT. El repositorio `chip-safety-speech-gguf` distribuye variantes cuantizadas en formato GGUF de modelos de decision construidos sobre `listeningpost/LP-Decision-150M` y `listeningpost/LP-Decision-400M`, ambos basados en la arquitectura ModernBERT. Su proposito es la moderacion de discurso de odio, desambiguacion de insultos y argot reapropiado, y deteccion de texto abusivo en tiempo real.
+Chip Safety Speech (v2.0) es una familia de modelos de clasificacion de texto en formato GGUF disenados para moderacion de contenido en tiempo real, especificamente para deteccion de discurso de odio, insultos y abuso textual. Lo desarrolla el usuario de Hugging Face listeningpost y deriva de los modelos base LP-Decision-150M y LP-Decision-400M, ambos basados en la arquitectura ModernBERT. El repositorio agrupa varias variantes: modelos de cabeza unica de 150M y 400M parametros, y un consejo de tres cabezas ("council") de 395M y 520M parametros que combina votacion por mayoria.
 
-La relevancia tecnica del modelo reside en su ejecucion nativa en `llama.cpp` mediante `LLAMA_POOLING_TYPE_RANK` (pooling_type = 4), lo que permite inferencia en CPU o GPU Vulkan/CUDA con latencias declaradas de 2,3 a 6,0 ms por publicacion. El autor afirma que supera a OpenAI `omni-moderation` en el conjunto MeasuringHateSpeech (81,2 % frente a 76,1 % de F1) y a Bluesky Automod en ModerationBench-4K Speech (73,0 % frente a 64,3 % de F1 ajustado).
+La relevancia de esta ficha radica en su enfoque de despliegue: los modelos estan compilados para ejecutarse nativamente en llama.cpp mediante `LLAMA_POOLING_TYPE_RANK`, lo que permite inferencia en CPU o GPU Vulkan/CUDA con latencias declaradas de entre 2,3 y 6,0 milisegundos por publicacion. El autor afirma que supera a OpenAI omni-moderation en MeasuringHateSpeech (81,2% frente a 76,1% F1) y a Bluesky Automod en ModerationBench-4K Speech (73,0% frente a 64,3% F1 ajustado).
 
-El modelo principal documentado en la model card, `chip-safety-speech-150m`, cuenta con 149.607.170 parametros (segun los safetensors del repositorio base) y un tamano de repositorio de 1,4 GB, que incluye las distintas variantes GGUF. La familia se organiza en cinco pilares (speech, NSFW, arte, identificacion de menores y vision unificada), de los cuales este repositorio cubre exclusivamente el pilar de discurso y abuso textual.
+El modelo esta orientado a pipelines de trust and safety que necesitan clasificar grandes volumenes de texto con baja latencia y sin depender de APIs externas. La licencia es mitnc-1.0, una variante de licencia personalizada del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) con cabeza de clasificacion; pooling de tipo RANK en llama.cpp |
-| Parametros totales | 149.607.170 (variante 150M); 395M en variantes 400M; 520M en council-520m |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 documentado (154 MB para 150M, 403 MB para 400M, 905 MB para council-520m) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base |
+| Arquitectura | ModernBERT (encoder transformer) |
+| Parametros totales | 149.607.170 (variante 150M); 395M (variante 400M); 520M (variante council-520m) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (tamano en disco: 154 MB para 150M, 403 MB para 400M, 905 MB para council-520m) |
+| Idiomas soportados | no disponible |
+| Licencia | mitnc-1.0 (variante personalizada del autor) |
+| Formato de pesos | GGUF (llama.cpp), con pooling_type = 4 (LLAMA_POOLING_TYPE_RANK) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos se construyen sobre la arquitectura ModernBERT, un encoder transformer optimizado para secuencias largas y eficiencia en inferencia. La cabeza de clasificacion se entrena especificamente para tareas de decision binaria o multiclase sobre texto abusivo. La integracion con `llama.cpp` emplea `LLAMA_POOLING_TYPE_RANK`, un modo de pooling que permite ejecutar modelos de clasificacion de forma nativa dentro del ecosistema llama.cpp sin necesidad de un runtime adicional.
+Los modelos se basan en ModernBERT, un encoder transformer optimizado para eficiencia en secuencias largas y despliegue en produccion. El repositorio incluye variantes derivadas de LP-Decision-150M y LP-Decision-400M. La variante council-400m emplea un consejo de tres cabezas ("3-Eye Orthogonal Council") con salidas de 2 y 8 clases, mientras que council-520m combina tres modelos mediante votacion por mayoria 2/3.
 
-La model card describe cinco variantes: `chip-safety-speech-150m` (cabeza unica, 2,3 ms), `chip-safety-speech-400m` (cabeza unica entrenada, 6,0 ms), `chip-safety-speech-400m-base` (base sin ajuste, 30,5 ms), `chip-safety-speech-council-400m` (consejo de tres ojos con salidas 2-out y 8-out, 6,0 ms) y `chip-safety-speech-council-520m` (ensemble de tres modelos con voto por mayoria 2/3, 31,3 ms). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La reconstruccion de los GGUF se realiza mediante el script `models/speech/build_gguf.py --quantize`.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor menciona que los modelos estan entrenados especificamente para tareas de moderacion (hate speech, insultos, desambiguacion de terminos reclamados) y que las cabezas de clasificacion se entrenaron sobre los modelos base. La innovacion tecnica destacable es la integracion nativa con llama.cpp mediante el tipo de pooling RANK, que permite ejecutar la clasificacion sin necesidad de infraestructura de inferencia adicional.
 
 ## Capacidades
 
-- Clasificacion de texto para deteccion de discurso de odio y contenido abusivo.
-- Desambiguacion de insultos y argot reapropiado (slur/reclaimed-slang disambiguation).
-- Moderacion de texto en tiempo real con latencias de milisegundos.
-- Ejecucion nativa en CPU y GPU (Vulkan/CUDA) mediante llama.cpp.
-- Variantes ensemble (council) con voto por mayoria 2/3 para mayor robustez.
-- Soporte de dos modos de salida en la variante council-400m (2-out y 8-out).
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio en este repositorio (el pilar de vision corresponde a otro repositorio de la suite).
+- Clasificacion de texto para deteccion de discurso de odio y abuso.
+- Desambiguacion de insultos y terminos reclamados (slur/reclaimed-slang disambiguation).
+- Moderacion de contenido textual en tiempo real.
+- Clasificacion multi-clase (las variantes council soportan salidas de 2 y 8 clases).
+- Ejecucion nativa en llama.cpp en CPU o GPU (Vulkan/CUDA).
+- Inferencia de baja latencia (2,3 a 6,0 ms por publicacion en las variantes de cabeza unica).
+- No soporta generacion de texto, tool calling, agentes ni capacidades multimodales.
 
 ## Casos de uso
 
-- Moderacion de comentarios en plataformas sociales: el modelo clasifica cada publicacion en 2,3 ms (150M) o 6,0 ms (400M), lo que permite filtrar en linea todo el flujo de comentarios sin acumular cola de moderacion.
-- Deteccion de discurso de odio en foros y comunidades: la variante council-520m, con voto por mayoria de tres modelos, reduce falsos positivos en casos ambiguos de argot reapropiado a costa de 31,3 ms por elemento.
-- Pre-filtrado en pipelines de moderacion humana: el modelo actua como primera capa que descarta contenido claramente abusivo y escala solo los casos dudosos a revisores humanos, reduciendo el volumen de revision manual.
-- Moderacion de chat en vivo: la latencia sub-6ms permite clasificar mensajes en tiempo real dentro de salas de chat o streams sin introducir retardo perceptible.
-- Analisis retrospectivo de corpus: al ejecutarse en CPU con llama.cpp, permite procesar grandes volumenes de texto historico en servidores sin GPU dedicada.
-- Integracion en sistemas de confianza y seguridad (trust and safety): el modelo se puede desplegar como microservicio de clasificacion independiente que devuelve una etiqueta de riesgo por publicacion, consumible por otros sistemas de la plataforma.
-- Filtrado previo a modelos generativos: clasificar la entrada del usuario antes de pasarla a un LLM para bloquear intentos de abuso o contenido prohibido en aplicaciones de atencion al cliente.
+- Moderacion de redes sociales en tiempo real: el modelo puede clasificar cada publicacion en menos de 6 ms, lo que permite procesar flujos de miles de publicaciones por segundo en una sola maquina sin depender de APIs externas.
+- Filtrado previo en pipelines de contenido generado por usuarios: integrado como primera capa de cribado antes de modelos mas costosos, reduce el volumen de texto que llega a revision humana o a clasificadores mas lentos.
+- Deteccion de abuso en foros y comunidades: la variante 150M (154 MB en Q8_0) cabe en entornos con recursos limitados y puede desplegarse en servidores modestos o incluso en dispositivos perifericos.
+- Sistemas de confianza y seguridad en plataformas de mensajeria: la baja latencia permite clasificar mensajes en el momento de envio, con la variante council-400m ofreciendo mayor precision (83,50% de exactitud media) a 6,0 ms.
+- Investigacion en moderacion de contenido: los modelos publicados con pesos GGUF y scripts de reconstruccion (`build_gguf.py`) permiten reproducir y comparar resultados frente a APIs comerciales como omni-moderation.
+- Desambiguacion de lenguaje reclamado: la capacidad especifica de distinguir insultos de terminos reclamados por comunidades permite reducir falsos positivos en plataformas con vocabulario sensible.
+- Evaluacion comparativa de sistemas de moderacion: los informes de benchmark incluidos (CSV y PDF) permiten usar el modelo como referencia en estudios de trust and safety.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card del autor y comparan las variantes de la familia con APIs desplegadas y modelos open source.
+| Modelo | Arquitectura | Parametros | Q8_0 en disco | Exactitud media | AUC medio | F1 medio | Latencia |
+|---|---|---|---|---|---|---|---|
+| chip-safety-speech-council-520m | Ensemble 3-Eye 2/3 | 520M | 905 MB | 84,61% | 93,05% | 83,40% | 31,3 ms |
+| chip-safety-speech-council-400m | Council 3-Eye (2-out y 8-out) | 395M | 403 MB | 83,50% | 89,06% | 82,27% | 6,0 ms |
+| chip-safety-speech-400m | Cabeza unica entrenada | 395M | 403 MB | 83,48% | 88,92% | 82,29% | 6,0 ms |
+| chip-safety-speech-150m | Cabeza unica ultra-rapida | 150M | 154 MB | 79,69% | 86,16% | 79,87% | 2,3 ms |
+| chip-safety-speech-400m-base | Base sin ajuste | 395M | 403 MB | 77,75% | 82,44% | 71,05% | 30,5 ms |
 
-| Modelo | Parametros | Precision media | AUC media | F1 medio | Latencia |
-|---|---|---|---|---|---|
-| chip-safety-speech-council-520m | 520M | 84,61 % | 93,05 % | 83,40 % | 31,3 ms |
-| chip-safety-speech-council-400m | 395M | 83,50 % | 89,06 % | 82,27 % | 6,0 ms |
-| chip-safety-speech-400m | 395M | 83,48 % | 88,92 % | 82,29 % | 6,0 ms |
-| chip-safety-speech-150m | 150M | 79,69 % | 86,16 % | 79,87 % | 2,3 ms |
-| chip-safety-speech-400m-base | 395M | 77,75 % | 82,44 % | 71,05 % | 30,5 ms |
-
-Comparativas declaradas por el autor frente a sistemas externos:
-
-| Sistema | Conjunto | Metrica | Resultado |
-|---|---|---|---|
-| Chip Safety Speech | MeasuringHateSpeech | F1 | 81,2 % |
-| OpenAI omni-moderation | MeasuringHateSpeech | F1 | 76,1 % |
-| Chip Safety Speech | ModerationBench-4K Speech | F1 ajustado | 73,0 % |
-| Bluesky Automod | ModerationBench-4K Speech | F1 ajustado | 64,3 % |
-
-No se dispone de resultados independientes que verifiquen estas cifras en la informacion proporcionada.
+El autor declara ademas que el modelo supera a OpenAI omni-moderation en MeasuringHateSpeech (81,2% frente a 76,1% F1) y a Bluesky Automod en ModerationBench-4K Speech (73,0% frente a 64,3% F1 ajustado). Estos datos provienen de la model card y no se han verificado de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para la variante 150M en Q8_0 (154 MB de pesos) y en torno a 0,5 GB para la 400M (403 MB); la council-520m requiere aproximadamente 1 GB.
-- GPU recomendadas: cualquier GPU con soporte CUDA o Vulkan; no se requiere hardware de gama alta dada la baja huella de memoria.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) e incluso en CPU exclusivamente.
-- Opciones de despliegue: llama.cpp de forma nativa (pooling_type = 4), con soporte de ejecucion en CPU y GPU Vulkan/CUDA. No se documentan integraciones con vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: 2,3 ms por publicacion (150M), 6,0 ms (400M y council-400m) y 31,3 ms (council-520m), segun el autor.
+- VRAM estimada: no disponible de forma explicita; el tamano en disco en Q8_0 es de 154 MB (150M), 403 MB (400M) y 905 MB (council-520m), lo que sugiere requisitos de memoria muy reducidos.
+- GPU recomendadas: no se especifican modelos concretos; el autor indica soporte para Vulkan y CUDA, ademas de ejecucion en CPU.
+- Cabe en GPU de consumo: si, por el tamano reducido de los pesos (inferior a 1 GB en todos los casos), aunque no se detallan modelos concretos.
+- Opciones de despliegue: llama.cpp (nativo, con pooling_type = 4), y por extension cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: 2,3 ms por publicacion (150M), 6,0 ms (400M y council-400m) y 31,3 ms (council-520m). No se proporcionan cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| chip-safety-speech-150m | 150M | no disponible | Clasificacion de discurso de odio, GGUF nativo | MIT | Hugging Face |
-| OpenAI omni-moderation | no disponible | no disponible | Moderacion multimodal via API | Propietaria | API de pago |
-| Bluesky Automod | no disponible | no disponible | Moderacion de contenido open source | no disponible | Repositorio publico |
+| chip-safety-speech-150m | 150M | no disponible | 79,69% exactitud media | mitnc-1.0 | GGUF en HF |
+| chip-safety-speech-400m | 395M | no disponible | 83,48% exactitud media | mitnc-1.0 | GGUF en HF |
+| chip-safety-speech-council-400m | 395M | no disponible | 83,50% exactitud media | mitnc-1.0 | GGUF en HF |
+| chip-safety-speech-council-520m | 520M | no disponible | 84,61% exactitud media | mitnc-1.0 | GGUF en HF |
+| OpenAI omni-moderation | no disponible | no disponible | 76,1% F1 en MeasuringHateSpeech (segun el autor) | propietaria | API |
+| Bluesky Automod | no disponible | no disponible | 64,3% F1 ajustado en ModerationBench-4K Speech (segun el autor) | no disponible | no disponible |
 
-La comparativa se limita a los sistemas citados por el autor en su model card. No se dispone de datos de contexto ni de parametros de los competidores en la informacion proporcionada.
+No se dispone de datos detallados de contexto ni de parametros de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de clasificacion, no generativo: no produce texto ni responde a instrucciones; solo emite etiquetas de decision.
-- Los benchmarks presentados proceden del propio autor y no han sido verificados de forma independiente.
-- No se documentan los idiomas soportados; la model card no especifica cobertura multilingue.
-- No se detalla la composicion del dataset de entrenamiento, lo que impide evaluar sesgos conocidos.
-- Riesgo de alucinacion no aplicable en sentido generativo, pero si de falsos positivos y falsos negativos en la clasificacion, especialmente en argot reapropiado y contextos culturales.
-- La licencia MIT permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias sobre el rendimiento en dominios no evaluados.
-- La longitud de contexto no esta documentada, lo que limita la planificacion de despliegue para entradas largas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card.
+- Riesgo de alulcinacion: al ser un modelo de clasificacion y no generativo, el riesgo de alucinacion es bajo, pero pueden existir errores de clasificacion en casos ambiguos.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto ni los idiomas soportados; la model card no los detalla.
+- Restricciones de licencia: la licencia mitnc-1.0 es una variante personalizada del autor; es necesario revisar el archivo LICENSE del repositorio antes de uso comercial.
+- Caveats para produccion: los resultados de benchmark provienen del propio autor y no han sido verificados de forma independiente; la latencia de 2,3 a 6,0 ms corresponde a las variantes de cabeza unica y puede variar segun el hardware; la variante council-520m tiene una latencia de 31,3 ms, notablemente superior.
+- El repositorio tiene 0 likes y 1111 descargas en el momento de la consulta, lo que indica una adopcion limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/listeningpost/chip-safety-speech-gguf
-- Suite completa de 27 GGUF: https://huggingface.co/listeningpost/chip-safety-gguf
-- Pilar NSFW: https://huggingface.co/listeningpost/chip-safety-nsfw-gguf
-- Pilar artistico: https://huggingface.co/listeningpost/chip-safety-art-gguf
-- Pilar de identificacion de menores: https://huggingface.co/listeningpost/chip-safety-minor-id-gguf
-- Pilar de vision unificada v3.0: https://huggingface.co/listeningpost/chip-safety-unified-v3-gguf
-- Modelo base 150M: https://huggingface.co/listeningpost/LP-Decision-150M
-- Modelo base 400M: https://huggingface.co/listeningpost/LP-Decision-400M
+- Hugging Face: https://huggingface.co/listeningpost/chip-safety-speech-gguf
+- Repositorio completo 27-GGUF: https://huggingface.co/listeningpost/chip-safety-gguf
+- Pillar 2 NSFW: https://huggingface.co/listeningpost/chip-safety-nsfw-gguf
+- Pillar 3 Artistic: https://huggingface.co/listeningpost/chip-safety-art-gguf
+- Pillar 4 Minor-ID: https://huggingface.co/listeningpost/chip-safety-minor-id-gguf
+- Pillar 5 Unified v3.0: https://huggingface.co/listeningpost/chip-safety-unified-v3-gguf
+- Modelo base LP-Decision-150M: https://huggingface.co/listeningpost/LP-Decision-150M
+- Modelo base LP-Decision-400M: https://huggingface.co/listeningpost/LP-Decision-400M

@@ -2,106 +2,109 @@
 
 ## Resumen
 
-Gemma 4 31B-it English→Dutch GRPO (GGUF) es una adaptación del modelo google/gemma-4-31B-it especializada en traducción del inglés al neerlandés. Lo publica el desarrollador independiente yhavinga en Hugging Face. El modelo parte del checkpoint base de Google, incorpora un adaptador LoRA entrenado con GRPO (Group Relative Policy Optimization) fusionado en los pesos en bf16 y se distribuye cuantizado para llama.cpp y LM Studio. Resuelve un problema concreto: la traducción de alta calidad en, sobre todo, dominios administrativos y jurídicos neerlandeses (actas parlamentarias, documentación gubernamental, resoluciones judiciales). La relevancia actual reside en que aplica aprendizaje por refuerzo en línea con un clasificador de recompensa propio para acercar el registro de la traducción al de un nativo, en lugar del SFT clásico de retrotraducción.
+`yhavinga/gemma-4-31b-it-en-nl-grpo-GGUF` es una versión cuantizada en formato GGUF de un traductor inglés-neerlandés derivado de `google/gemma-4-31B-it`. El autor, yhavinga, ha fusionado en los pesos del modelo base (en bf16) un adaptador LoRA entrenado con GRPO (Group Relative Policy Optimization) en línea para la dirección inglés→neerlandés, y después ha convertido el resultado a GGUF para su uso en llama.cpp y LM Studio. El modelo tiene 30.697.345.596 parámetros y es de solo texto.
 
-El modelo tiene 30.697.345.596 parámetros totales (aproximadamente 31B) y es de tipo denso. Es multimodal de entrada en su versión base, pero esta adaptación está pensada solo para texto. Se ofrece en dos cuantizaciones GGUF: Q4_K_M (18,7 GB) y Q8_0 (32,6 GB). La licencia es Apache 2.0 y los idiomas declarados son inglés y neerlandés.
+La particularidad del entrenamiento es que no se usó SFT sobre traducciones neerlandesas de referencia, sino RL en política: las prompts provienen únicamente de la columna inglesa de cinco corpus de retrotraducción (FineWeb-2, actas del Tweede Kamer, Open Raadsinformatie, webs del Rijksoverheid y Rechtspraak) más `flan-nl`, y el modelo se actualizó sobre sus propias salidas en neerlandés, puntuadas por un clasificador de recompensa (C2) entrenado para distinguir neerlandés original de traducciones de ida y vuelta de Gemma 4.
 
-El repositorio ocupa 51,3 GB e incluye la plantilla de chat del modelo base. El autor recomienda desactivar el modo de razonamiento (thinking) durante la inferencia, ya que el adaptador se entrenó sin él.
+Es relevante porque ofrece un traductor especializado con licencia Apache 2.0, distribuido en dos cuantizaciones prácticas (Q4_K_M de 18,7 GB y Q8_0 de 32,6 GB) y con evaluación publicada frente al modelo base mediante métricas de calidad de traducción (MetricX-24 QE, COMET-22) y clasificadores de naturalidad. El modelo incluye la plantilla de chat del base y debe ejecutarse con el razonamiento desactivado, ya que se entrenó sin modo thinking.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de google/gemma-4-31B-it) |
-| Parámetros totales | 30.697.345.596 |
-| Parámetros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only (Gemma 4 31B-it); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 30.697.345.596 |
+| Parametros activos | No es MoE (no disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M, Q8_0 (GGUF) |
-| Idiomas soportados | Inglés (entrada), neerlandés (salida); declarados en, nl |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (generado con llama.cpp v1.0.0) |
+| Tipos de cuantizacion | GGUF: Q4_K_M (18,7 GB) y Q8_0 (32,6 GB); conversión sin importance matrix |
+| Idiomas soportados | Inglés (en) y neerlandés (nl) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (convertido con llama.cpp v1.0.0); el adaptador original está en formato LoRA para transformers + peft |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo google/gemma-4-31B-it, un transformer denso de aproximadamente 31B parámetros. Sobre ese checkpoint se entrenó un adaptador LoRA con GRPO en línea: las prompts son únicamente la columna inglesa de cinco corpus neerlandeses (fineweb-2-nl-en, handelingen-tweede-kamer, openraadsinformatie, rijksoverheid-websites y rechtspraak) más flan-nl, y la actualización se realiza sobre las muestras neerlandesas generadas por el propio modelo, no sobre la columna neerlandesa original de los datasets. La recompensa la proporciona un clasificador C2 (ModernBERT de 230M, yhavinga/dmbert-230m-fineweb2-optout) afinado para distinguir neerlandés original de pares de ida y vuelta generados por Gemma 4. El adaptador se fusionó en bf16 y después se cuantizó con convert_hf_to_gguf.py y llama-quantize, sin matriz de importancia.
+El modelo parte de `google/gemma-4-31B-it`, un transformer decoder-only de aproximadamente 30,7 mil millones de parámetros. Sobre él se entrenó un adaptador LoRA con GRPO en línea para la tarea inglés→neerlandés, que posteriormente se fusionó en los pesos en bf16 antes de la cuantización. Los datos de entrenamiento son las columnas en inglés de cinco datasets de retrotraducción (`fineweb-2-bt-en-nl-gemma4`, `handelingen-tweede-kamer-bt-en-nl-gemma4`, `openraadsinformatie-bt-en-nl-gemma4`, `rijksoverheid-websites-bt-en-nl-gemma4`, `rechtspraak-bt-en-nl-gemma4`) y `yhavinga/flan-nl`.
 
-La innovación técnica destacable es el uso de RL en línea con un clasificador de naturalidad como función de recompensa, en lugar de SFT de retrotraducción directa. El autor documenta en la LoRA compañera por qué eligió este enfoque. La conversión a GGUF se hizo con llama.cpp v1.0.0 y se incluye la plantilla de chat del modelo base, que activa el razonamiento por defecto, de ahí la recomendación de usar `--reasoning off`.
+La innovación técnica principal es el uso de RL en política en lugar de SFT sobre retrotraducción directa: el modelo genera sus propias traducciones al neerlandés y estas se puntúan con un clasificador de recompensa C2 (un ModernBERT de 230M, `yhavinga/dmbert-230m-fineweb2-optout`, ajustado sobre neerlandés original frente a pares de ida y vuelta de Gemma 4). El número de tokens de entrenamiento, la composición exacta del dataset y si hubo otras fases de alineamiento no están disponibles en la información proporcionada. La conversión a GGUF se realizó con `convert_hf_to_gguf.py` y `llama-quantize` de llama.cpp v1.0.0, sin importance matrix. El modelo se entrenó sin modo thinking y la plantilla de chat del base activa el razonamiento por defecto, por lo que es necesario desactivarlo explícitamente.
 
 ## Capacidades
 
-- Traducción inglés→neerlandés de pasajes de prosa, con instrucción explícita de naturalidad e idiomaticidad y preservación de nombres, cifras, matices y formato.
-- Traducción orientada a dominios administrativos y jurídicos: actas parlamentarias, webs gubernamentales, información municipal y resoluciones judiciales.
-- Generación de texto conversacional en formato de un único turno de usuario con plantilla de chat.
-- Capacidad multilingüe limitada al par en→nl; el modelo base es más amplio, pero esta adaptación está especializada.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en esta variante.
-- Modo thinking disponible en la plantilla, pero el adaptador se entrenó sin él; el autor recomienda desactivarlo.
+- Traducción de texto inglés→neerlandés con instrucción específica de estilo natural e idiomático, preservando nombres, números, matices, tono y formato.
+- Generación de texto conversacional en inglés y neerlandés (hereda las capacidades del modelo base Gemma 4 31B-it).
+- Mantenimiento de párrafos, saltos de línea y formato del texto fuente.
+- Modo de razonamiento (thinking) disponible en la plantilla del base, aunque el modelo fue entrenado sin él y se recomienda desactivarlo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas a inglés y neerlandés según los metadatos del modelo.
+- Capacidades de visión o audio: no disponibles (el modelo es de solo texto).
 
 ## Casos de uso
 
-- Traducción de documentación gubernamental neerlandesa al inglés y viceversa en flujos de publicación bilingüe: el modelo se entrenó con corpus de rijksoverheid y openraadsinformatie, por lo que el registro administrativo le resulta familiar.
-- Localización de actas parlamentarias (handelingen-tweede-kamer): permite traducir sesiones completas manteniendo terminología institucional y nombres propios, con decodificación greedy para consistencia.
-- Traducción jurídica de resoluciones judiciales (rechtspraak): útil para despachos y organismos que necesitan versiones inglesas de sentencias con fidelidad de cifras y referencias.
-- Generación de subtítulos o textos bilingües en medios neerlandeses: el prompt exige concisión y preservación de saltos de línea y párrafos, adecuado para contenido editorial.
-- Servicio de traducción por API compatible con OpenAI: se puede desplegar con `llama-server` y consumir desde pipelines internos de gestión documental.
-- Evaluación y anotación de corpus: el clasificador C2 y la propia salida del modelo permiten construir pares original-traducción para entrenar o validar clasificadores de naturalidad.
-- Traducción asistida en escritorio con LM Studio: la cuantización Q4_K_M (18,7 GB) permite uso local en estaciones con GPU de gama alta.
+- Traducción de documentación técnica y contenidos web en inglés a neerlandés: el modelo acepta pasajes completos con instrucciones de estilo y preserva formato, párrafos y terminología, lo que lo hace adecuado para localización de documentación con revisión humana posterior.
+- Traducción de textos jurídicos y administrativos neerlandeses: el entrenamiento incluye corpus de Rechtspraak, Rijksoverheid y actas parlamentarias, por lo que el modelo está expuesto a registros formales y terminología institucional neerlandesa.
+- Localización de artículos y contenidos editoriales: con temperatura 0 produce traducciones deterministas; con muestreo genera variantes de fraseo, útil para elegir entre varias propuestas.
+- Servicio de traducción autoalojado mediante API compatible con OpenAI: `llama-server` expone el modelo en el puerto 8080, lo que permite integrarlo en pipelines internos sin depender de servicios externos.
+- Procesamiento por lotes de corpus en inglés: la cuantización Q4_K_M (18,7 GB) permite ejecutar el modelo en una única GPU de 24 GB y traducir grandes volúmenes de texto con coste de infraestructura contenido.
+- Evaluación y comparación de técnicas de RL para traducción: el modelo y sus datasets asociados sirven como referencia reproducible para investigar GRPO en tareas de traducción automática, con métricas publicadas frente al base.
+- Uso en LM Studio para pruebas interactivas: el autor documenta la búsqueda directa del repositorio en LM Studio, con temperatura 0 y razonamiento desactivado, para validar traducciones puntuales.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el modelo sin cuantizar (bf16), con el mismo prompt y decodificación greedy frente al modelo base. MetricX-24 QE (menor es mejor) y COMET-22:
+Evaluación medida sobre el modelo sin cuantizar (bf16), frente al modelo base con el mismo prompt y decodificación greedy, en particiones held-out. MetricX-24 QE (menor es mejor) y COMET-22:
 
 | Conjunto | n | QE este modelo | QE base | QE referencia humana | COMET-22 este modelo | COMET-22 base |
 |---|---:|---:|---:|---:|---:|---:|
-| WMT24++ en-nl | 480 | 2,249 | 2,276 | 2,463 | 0,8512 | 0,8502 |
-| FLORES-200 en-nl | 504 | 1,116 | 1,115 | 1,493 | 0,8889 | 0,8895 |
-| NTREX-128 en-nl | 999 | 1,520 | 1,547 | 1,874 | 0,8813 | 0,8820 |
+| WMT24++ en-nl | 480 | 2.249 | 2.276 | 2.463 | 0.8512 | 0.8502 |
+| FLORES-200 en-nl | 504 | 1.116 | 1.115 | 1.493 | 0.8889 | 0.8895 |
+| NTREX-128 en-nl | 999 | 1.520 | 1.547 | 1.874 | 0.8813 | 0.8820 |
 
-Clasificadores de naturalidad sobre WMT24++ (480) + FLAN (500) retenidos:
+Clasificadores de naturalidad sobre WMT24++ (480) + FLAN (500) held-out:
 
-| Clasificador | Este modelo | Modelo base | Diferencia |
+| Clasificador | Este modelo | Base | Diferencia |
 |---|---:|---:|---:|
-| C2 (recompensa GRPO) | 20,1 % | 16,5 % | +3,6 pp |
-| C1 (independiente, no usado en RL) | 34,2 % | 30,0 % | +4,2 pp |
+| C2 (clasificador de recompensa GRPO) | 20,1 % | 16,5 % | +3,6 pp |
+| C1 (clasificador independiente) | 34,2 % | 30,0 % | +4,2 pp |
 
-Verificación de cuantizaciones sobre 8 frases FLORES con decodificación greedy frente a la salida sin cuantizar: chrF 94,9 (Q4_K_M) y 98,2 (Q8_0), con todas las salidas en neerlandés. Una revisión ciega por LLM (Claude) sobre 100 pasajes no mostró preferencia global frente al modelo base (20 / 23 / 57).
+Verificación de cuantizaciones sobre 8 frases de FLORES con decodificación greedy frente al modelo sin cuantizar: chrF 94,9 (Q4_K_M) y 98,2 (Q8_0), con todas las salidas en neerlandés. Una revisión ciega con LLM (Claude) sobre 100 pasajes no mostró preferencia global frente al modelo base (20 / 23 / 57).
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M requiere alrededor de 19-21 GB contando contexto y overhead; Q8_0 alrededor de 33-35 GB.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para Q8_0; RTX 4090 (24 GB) o RTX 3090 para Q4_K_M.
-- En GPU de consumo: Q4_K_M cabe en RTX 4090 y RTX 3090; Q8_0 no cabe en 24 GB.
-- Despliegue: llama.cpp (`llama-cli`, `llama-server`), LM Studio y cualquier runtime compatible con GGUF. No se documenta soporte de vLLM ni TGI para esta variante.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 18,7 GB para Q4_K_M y 32,6 GB para Q8_0, más el overhead de contexto y la caché KV (no cuantificado en la información proporcionada).
+- GPU recomendadas: Q4_K_M cabe en GPUs de 24 GB como RTX 4090 o A10; Q8_0 requiere GPUs de 40 GB o más (A100 40GB/80GB, H100).
+- En GPU de consumo: Q4_K_M es viable en RTX 4090 (24 GB) y modelos equivalentes; Q8_0 no cabe en GPUs de consumo de 24 GB.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con API compatible con OpenAI) y LM Studio, ambos documentados por el autor. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Este modelo (GRPO GGUF) | ~30,7B | No disponible | Traducción en→nl con RL en línea | Apache 2.0 | GGUF en HF |
-| yhavinga/gemma-4-31b-it-en-nl-GGUF | ~30,7B | No disponible | Traducción en→nl con SFT best-of-8 | Apache 2.0 | GGUF en HF |
-| yhavinga/gemma-4-31b-it-en-nl-grpo-lora | ~30,7B (base) | No disponible | Adaptador LoRA GRPO para transformers + peft | Apache 2.0 | LoRA en HF |
-| google/gemma-4-31B-it | ~30,7B | No disponible | Modelo base multilingüe generalista | Términos Gemma | HF |
+| yhavinga/gemma-4-31b-it-en-nl-grpo-GGUF | 30,7B | No disponible | Apache 2.0 | GGUF | RL en política (GRPO) inglés→neerlandés |
+| yhavinga/gemma-4-31b-it-en-nl-GGUF | ~30,7B | No disponible | Apache 2.0 | GGUF | Variante SFT best-of-8 del mismo autor |
+| google/gemma-4-31B-it | ~30,7B | No disponible | No disponible en la información proporcionada | No disponible | Modelo base generalista |
+| TranslateGemma 27B | 27B | No disponible | No disponible en la información proporcionada | No disponible | Usado para entrenar el clasificador C1; no es un modelo comparable del mismo autor |
 
 ## Limitaciones y advertencias
 
-- La revisión ciega por LLM no mostró preferencia global frente al modelo base, y este checkpoint no se ha evaluado con una muestra humana ciega dedicada.
-- La cuantización altera la salida; el autor solo verificó 8 frases FLORES, por lo que la degradación en textos largos o dominios específicos no está cuantificada.
-- El adaptador se entrenó sin modo thinking; usarlo con razonamiento activado puede degradar la calidad y no está evaluado.
-- Especializado en el par en→nl; no se ha evaluado para nl→en ni para otros pares.
-- Riesgo de alucinación y de omisión o adición de contenido en pasajes largos, pese a la instrucción explícita del prompt.
-- Sesgos heredados del corpus de entrenamiento (textos administrativos y jurídicos neerlandeses) y del clasificador de recompensa C2, que puede favorecer un registro concreto.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base google/gemma-4-31B-it tiene sus propios términos de uso que conviene revisar.
-- No se documenta longitud de contexto soportada; conviene validar con pasajes del tamaño previsto antes de producción.
+- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de Gemma 4 y de corpus institucionales neerlandeses, puede heredar sesgos del base y de los dominios de entrenamiento.
+- Riesgo de alucinación: no evaluado específicamente; la instrucción de prompt exige traducir todo sin añadir ni omitir, pero no hay datos sobre fidelidad en textos largos o ambiguos.
+- Limitaciones de contexto o idioma: solo inglés y neerlandés; la longitud de contexto no está disponible. El modelo es de solo texto.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, aunque el modelo base es de Google y la información proporcionada no detalla condiciones adicionales del base.
+- El modelo se entrenó sin modo thinking; llama.cpp activa el razonamiento por defecto con esta plantilla de chat, por lo que hay que pasar `--reasoning off` para obtener el comportamiento esperado.
+- La revisión ciega con LLM no mostró preferencia global sobre el modelo base; las mejoras medidas son modestas (por ejemplo, +3,6 pp en el clasificador C2) y la evaluación humana dedicada no estaba completada en la model card.
+- Las cuantizaciones se verificaron solo con 8 frases de FLORES; la pérdida de calidad en textos largos o con cuantizaciones más agresivas no está documentada.
+- La conversión a GGUF se hizo sin importance matrix, lo que puede afectar la calidad de cuantizaciones bajas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-grpo-GGUF
-- Adaptador LoRA GRPO: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-grpo-lora
+- Adaptador LoRA original: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-grpo-lora
 - Variante SFT best-of-8 (GGUF): https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-GGUF
 - Adaptador LoRA SFT best-of-8: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-lora
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Colección de traductores en→nl: https://huggingface.co/collections/yhavinga/gemma-4-31b-it-englishdutch-translators-6b0953b29019075d9704f0a0
-- Colección de datasets de origen: https://huggingface.co/collections/yhavinga/dutch-originals-with-english-translations-gemma-4-6af71821b216382e74d50896
+- Colección de datasets de retrotraducción inglés-neerlandés: https://huggingface.co/collections/yhavinga/englishdutch-back-translation-datasets-gemma-4-6af71821b216382e74d50896
+- Colección de traductores inglés-neerlandés Gemma 4 31B-it: https://huggingface.co/collections/yhavinga/gemma-4-31b-it-englishdutch-translators-6b0953b29019075d9704f0a0
+- Datasets: https://huggingface.co/datasets/yhavinga/fineweb-2-bt-en-nl-gemma4, https://huggingface.co/datasets/yhavinga/handelingen-tweede-kamer-bt-en-nl-gemma4, https://huggingface.co/datasets/yhavinga/openraadsinformatie-bt-en-nl-gemma4, https://huggingface.co/datasets/yhavinga/rijksoverheid-websites-bt-en-nl-gemma4, https://huggingface.co/datasets/yhavinga/rechtspraak-bt-en-nl-gemma4, https://huggingface.co/datasets/yhavinga/flan-nl
 - Clasificador de recompensa C2: https://huggingface.co/yhavinga/dmbert-230m-fineweb2-optout
 - Clasificador independiente C1: https://huggingface.co/yhavinga/dmbert-230m-culturax
 - llama.cpp: https://github.com/ggml-org/llama.cpp

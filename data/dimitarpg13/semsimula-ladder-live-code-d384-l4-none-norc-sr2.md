@@ -2,115 +2,107 @@
 
 ## Resumen
 
-`semsimula-ladder-live-code-d384-l4-none-norc-sr2` (L4-CODE) es un modelo de lenguaje de investigación desarrollado por el usuario de Hugging Face `dimitarpg13` dentro de la familia "semsimula", un linaje de modelos conservativos (energy-based) no transformer y sin atención. El modelo aborda una pregunta experimental concreta: si aumentar la profundidad de la red, manteniendo fijo el tiempo total de integración (T = L · Δt = 8), mejora el modelado de código Python respecto a la variante de dos capas (SO-CODE). Cada capa avanza los estados de los tokens mediante un paso Δt de un flujo amortiguado de segundo orden en un potencial aprendido, de modo que la profundidad añade pasos de integración y no capacidad paramétrica.
+`semsimula-ladder-live-code-d384-l4-none-norc-sr2`, tambien conocido como L4-CODE, es un modelo de lenguaje experimental de tipo *conservative language model* desarrollado por el usuario de Hugging Face dimitarpg13 dentro de la familia SemSimula (generacion 3). No es un transformer: la evolucion de los estados de token se modela como un flujo de segundo orden amortiguado en un potencial escalar aprendido (mecanica lagrangiana, geometria riemanniana con metricas de Jacobi), sin atencion y con memoria constante en inferencia.
 
-Con 76.625.361 parámetros y cuatro capas (Δt = 2), L4-CODE alcanza una perplejidad de validación asentada de 5,48 sobre CodeParrot clean (Python), frente a 6,00 de SO-CODE, una mejora del 8,5% que cierra aproximadamente el 47% de la brecha respecto a un GPT-2 emparejado (4,96). Es relevante porque documenta, con pre-registro y control de presupuesto de tokens (315.392.000), que la profundidad en un modelo conservativo libre de atención mejora de forma generalizada el modelado de código, incluso en tokens sin nada que copiar del contexto.
+El modelo tiene 76.625.361 parametros, opera con 4 capas y un paso de integracion Δt = 2, manteniendo un tiempo total de integracion fijo T = L · Δt = 8. Se entrena sobre Python de CodeParrot con exactamente 315.392.000 tokens y alcanza una perplejidad de validacion asentada de 5,4847 (bloque 512). Su relevancia es fundamentalmente de investigacion: forma parte de un estudio pre-registrado (*ladder study*) que mide como afecta la profundidad a un modelo no-transformer con presupuesto de tokens fijado, y demuestra una ganancia del 8,5 % frente a su version de 2 capas (SO-CODE).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo (energy-based) no transformer, sin atención, con flujo amortiguado de segundo orden en un potencial escalar aprendido (potencial gaussiano anisotrópico, integrador BAOAB, geometría riemanniana) |
+| Arquitectura | Conservative language model no-transformer, sin atencion; flujo de segundo orden amortiguado en potencial escalar (BAOAB, mecanica lagrangiana, metricas de Jacobi, potencial gaussiano anisotropo), 4 capas con Δt = 2 |
 | Parametros totales | 76.625.361 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible (evaluado con bloque de 512 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | PyTorch (librería `pytorch`, repositorio de 0,3 GB) |
+| Idiomas soportados | en (ingles) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | pesos PyTorch (libreria pytorch; repo de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-L4-CODE es un modelo conservativo de lenguaje basado en mecánica lagrangiana: en lugar de capas de atención, cada una de las cuatro capas aplica un paso Δt = 2 de un flujo de segundo orden amortiguado sobre un potencial escalar aprendido V_θ, con un banco de pozos compartido entre capas, canales de contexto compartidos y un potencial gaussiano anisotrópico. El integrador es BAOAB y el modelo se describe como plenamente conservativo, con geometría riemanniana y geodésicas de Jacobi. La inferencia tiene memoria constante al no requerir atención. Las capas comparten el banco de pozos de V_θ, V_φ y los canales de contexto; los 53.252 parámetros adicionales respecto a SO-CODE corresponden al código de profundidad de las dos capas nuevas (3.840), las escalas de V_φ (2) y las puertas de destrucción de registro (49.410), que no tienen camino hacia los tokens en esta variante solo conservativa.
+El modelo sustituye la atencion por un flujo fisico: cada capa avanza los estados de token un paso Δt de un flujo amortiguado de segundo orden en un potencial escalar aprendido, con integracion BAOAB y geometria riemanniana (metricas de Jacobi). Las capas comparten el banco de pozos de V_θ, V_φ y los canales de contexto; los 53.252 parametros extra respecto a SO-CODE corresponden al codigo de profundidad de las dos capas nuevas (3.840), las escalas de V_φ (2) y las compuertas de destruccion de registro (49.410), sin ruta hacia los tokens en esta variante conservativa. La inferencia es de memoria constante y libre de atencion.
 
-El entrenamiento se realizó sobre exactamente 315.392.000 tokens de `codeparrot/codeparrot-clean-train` (19.250 pasos × 32 × 512), con el schedule WSD de la escalera durante 16.250 pasos y 3.000 pasos adicionales al learning rate suelo. SO-CODE y L4-CODE parten del paso 0 con semilla 0 sobre los mismos lotes, lo que permite evaluaciones emparejadas paso a paso. La ejecución completa duró 10,9 horas en una sesión (2,04 s por paso, sin checkpointing de capas en entrenamiento), con 0 activaciones del watchdog, norma de gradiente mediana de 0,38 tras el paso 2.000 (máximo 2,06 en el paso 550) y monitor de fuga SCAF limpio en las 4 auditorías. El estudio está pre-registrado (entrada `p-so-code` en `Code_Depth_Runs.md`), con hipótesis L4a (asentarse más de un 5% por debajo de SO-CODE, por debajo de 5,70, probabilidad declarada del 60%): acierto con 5,48 (−8,5%); e hipótesis L4b (mayor ganancia en rango largo, probabilidad del 55%): acierto literal de +2,9 puntos pero no distinguible de cero (intervalo del 95% de −1,8 a +7,9 puntos).
+Se entrena sobre `codeparrot/codeparrot-clean-train` con exactamente 315.392.000 tokens (19.250 pasos × 32 × 512), usando un schedule WSD durante 16.250 pasos y 3.000 pasos finales al learning rate minimo. SO-CODE y L4-CODE parten del paso 0 con semilla 0 sobre los mismos lotes, de modo que las evaluaciones estan emparejadas paso a paso. El entrenamiento completo duro 10,9 horas en una sesion (2,04 s por paso), sin checkpointing de capas en entrenamiento. El estudio esta pre-registrado en `Code_Depth_Runs.md` (entrada `p-so-code`), con las hipotesis L4a y L4b registradas el 2026-10-27 antes de la ejecucion.
 
 ## Capacidades
 
-- Generación de texto en inglés, orientada específicamente a código Python.
-- Modelado de lenguaje autorregresivo con perplejidad de validación de 5,48 en bloque de 512 tokens sobre CodeParrot clean.
-- Inferencia con memoria constante, al carecer de mecanismo de atención.
-- Modelo de investigación para ablaciones de mecanismo y estudios de escalera de profundidad; no se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe limitada al inglés (etiqueta `en`).
-- No se documenta soporte de etiquetas think ni de razonamiento explícito.
+- Generacion de texto en ingles (pipeline `text-generation`), orientado especificamente a codigo Python.
+- Modelado de lenguaje autorregresivo sobre tokens de codigo; no es un modelo de instrucciones ni tiene modo de chat documentado.
+- No se documenta soporte de tool calling, function calling ni uso como agente.
+- No se documenta razonamiento multi-paso explicito ni modo de pensamiento con etiquetas think.
+- Sin capacidades de vision, audio ni multimodalidad.
+- Memoria constante en inferencia, propiedad derivada de la arquitectura sin atencion.
+- Capacidad multilingue limitada al ingles (tag `en`).
 
 ## Casos de uso
 
-- Estudio de ablación de profundidad en modelos conservativos: usar L4-CODE junto a SO-CODE (2 capas) y L8-CODE (8 capas) para medir el efecto de dividir un tiempo de integración fijo T = 8 en más pasos más cortos, con evaluaciones emparejadas por paso.
-- Investigación en modelos energy-based y libres de atención: servir como referencia reproducible (semilla 0, mismos lotes, pre-registro) para comparar flujos de segundo orden frente a transformers emparejados en presupuesto de tokens.
-- Evaluación de perplejidad en código Python: emplear el checkpoint para medir perplejidad en bloque de 512 sobre los primeros 2M tokens de los ficheros de validación de CodeParrot clean, con partición a nivel de fichero.
-- Validación de integradores y potenciales físicos: el modelo permite probar variantes de integrador (BAOAB), potencial gaussiano anisotrópico y métricas riemannianas en un caso de código con línea base publicada.
-- Reproducción de resultados pre-registrados: replicar las hipótesis L4a y L4b registradas el 2026-10-27 y comparar contra los valores asentados reportados (5,37, 5,50 y 5,59 en los pasos 18.000, 18.500 y 19.000).
-- Docencia y divulgación sobre modelos no transformer: ilustrar con un checkpoint pequeño (76,6M de parámetros, repositorio de 0,3 GB) cómo un flujo conservativo modela lenguaje sin atención y con memoria constante.
+- Investigacion academica en arquitecturas alternativas al transformer: el modelo sirve como punto de comparacion controlado (mismo presupuesto de tokens, mismo dataset, mismo schedule) para estudiar el efecto de la profundidad en modelos conservativos.
+- Experimentos de ablacion reproducibles: al estar pre-registrado y emparejado paso a paso con SO-CODE y FOCK-CODE, permite replicar comparaciones de mecanismo con intervalos de confianza.
+- Modelado de lenguaje sobre codigo Python en entornos de investigacion: util para medir perplejidad y comportamiento de copia a larga distancia (objetivos vistos 65-512 tokens atras).
+- Estudio de eficiencia de memoria: su inferencia de memoria constante lo hace adecuado para experimentos donde el coste de KV-cache de un transformer seria una variable molesta.
+- Prototipado de tecnicas de integracion numerica (BAOAB, metricas de Jacobi) aplicadas a modelos de lenguaje, como banco de pruebas para metodos de flujo en lugar de atencion.
+- Docencia y divulgacion: ejemplo concreto y reproducible de modelo de lenguaje fisicamente informado (energy-based, lagrangian) con pesos publicos y metricas verificables.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Datos declarados por el autor en el model-index y la model card (no verificados de forma independiente):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| text-generation | CodeParrot clean (Python), validation | Perplejidad de validación en bloque 512, asentada (media de las tres últimas evaluaciones de 500 pasos) | 5,4847 |
-
-Comparativas reportadas en la model card sobre los mismos tokens de código y schedule:
-
-| Modelo | Capas | Paso Δt | Perplejidad asentada | Frente a SO-CODE |
+| Modelo | Capas | Δt | Perplejidad asentada | Frente a SO-CODE |
 |---|---:|---:|---:|---:|
-| SO-CODE (línea base) | 2 | 4 | 6,00 | — |
-| L4-CODE (este modelo) | 4 | 2 | 5,48 | −8,5% |
-| L8-CODE | 8 | 1 | 5,35 | −10,7% |
-| GPT-2 emparejado (no en el Hub) | 8 | no disponible | 4,96 | −17,3% |
-| FOCK-CODE (no en el Hub) | no disponible | no disponible | 5,66 | −5,6% |
-| FO-b-CODE | 2 | no disponible | 6,55 | +9,2% |
+| SO-CODE (baseline) | 2 | 4 | 6,00 | — |
+| L4-CODE (este modelo) | 4 | 2 | 5,48 | −8,5 % |
+| L8-CODE | 8 | 1 | 5,35 | −10,7 % |
+| GPT-2 emparejado (no en el Hub) | 8 | — | 4,96 | −17,3 % |
+| FOCK-CODE (no en el Hub) | — | — | 5,66 | −5,6 % |
+| FO-b-CODE (flujo de primer orden) | — | — | 6,55 | +9,2 % |
 
-Diferencias emparejadas por paso (diferencia media en log-perplejidad, nats, con desviación estándar entre evaluaciones):
+Metrica oficial del model-index: perplejidad 5,4847 en `codeparrot/codeparrot-clean-valid`, split validation, bloque 512, media de las tres ultimas evaluaciones de 500 pasos (pasos 18.000, 18.500 y 19.000: 5,37, 5,50 y 5,59); mejor valor 5,37 en el paso 18.000. Evaluado sobre los primeros 2M tokens de los ficheros de validacion de CodeParrot (split a nivel de fichero).
+
+Diferencias emparejadas por paso (log perplejidad, nats):
 
 | Pasos | L4-CODE − SO-CODE | L4-CODE − FOCK-CODE |
 |---|---:|---:|
-| 2.000–4.000 (5 evals) | −0,293 (SD 0,066), −25,4% | −0,095 (SD 0,040), −9,1% |
-| 8.000–13.000 (11 evals) | −0,098 (SD 0,007), −9,3% | −0,025 (SD 0,003), −2,5% |
-| 16.000–19.000 (7 evals) | −0,088 (SD 0,004), −8,4% | −0,030 (SD 0,003), −3,0% |
-
-Mejor perplejidad reportada: 5,37 en el paso 18.000. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+| 2.000–4.000 (5 evals) | −0,293 (SD 0,066), −25,4 % | −0,095 (SD 0,040), −9,1 % |
+| 8.000–13.000 (11 evals) | −0,098 (SD 0,007), −9,3 % | −0,025 (SD 0,003), −2,5 % |
+| 16.000–19.000 (7 evals) | −0,088 (SD 0,004), −8,4 % | −0,030 (SD 0,003), −3,0 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 76,6M de parámetros, el peso en fp32 ocupa aproximadamente 0,31 GB y en fp16 unos 0,15 GB, por lo que cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer (por ejemplo RTX 3060, RTX 4090) es suficiente para inferencia.
-- Cabe en GPU consumer: sí, por el tamaño del modelo (0,3 GB de repositorio).
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; el modelo se distribuye como pesos PyTorch y requiere el código de la familia semsimula para su ejecución.
-- Latencia y throughput: no disponibles. El único dato de cómputo es de entrenamiento: 2,04 s por paso con lote de 32 × 512 tokens, sin checkpointing de capas en entrenamiento.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 76,6 M de parametros, los pesos en fp32 ocupan aproximadamente 0,3 GB, por lo que cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM; el autor entreno en una sola sesion a 2,04 s por paso, aunque no especifica el hardware exacto.
+- Cabe en GPU consumer: si, practicamente en cualquier tarjeta actual (RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: pesos PyTorch nativos (libreria `pytorch`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al ser una arquitectura no-transformer es improbable que funcionen sin adaptacion.
+- Latencia y throughput: no disponibles; el entrenamiento reporta 2,04 s por paso con lotes de 32 × 512 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Capas | Contexto | Perplejidad (CodeParrot clean, bloque 512) | Licencia | Disponibilidad |
-|---|---:|---:|---|---:|---|---|
-| L4-CODE (este modelo) | 76.625.361 | 4 | no disponible | 5,48 | cc-by-4.0 | Hugging Face |
-| SO-CODE | 76.572.109 | 2 | no disponible | 6,00 | cc-by-4.0 (misma familia) | Hugging Face |
-| L8-CODE | no disponible | 8 | no disponible | 5,35 | cc-by-4.0 (misma familia) | Hugging Face |
-| GPT-2 emparejado (8 capas, d = 384) | no disponible | 8 | no disponible | 4,96 | no disponible | No en el Hub |
-| FOCK-CODE | no disponible | no disponible | no disponible | 5,66 | no disponible | No en el Hub |
-| FO-b-CODE | no disponible | 2 | no disponible | 6,55 | no disponible | Hugging Face (variante `-fob`) |
+| Modelo | Parametros | Contexto | Perplejidad (CodeParrot val) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| L4-CODE (este modelo) | 76,6 M | no disponible (bloque 512) | 5,48 | CC-BY-4.0 | Hub de Hugging Face |
+| SO-CODE (L2) | 76,57 M | no disponible | 6,00 | CC-BY-4.0 | Hub de Hugging Face |
+| L8-CODE | no disponible | no disponible | 5,35 | CC-BY-4.0 | Hub de Hugging Face |
+| GPT-2 emparejado (8 capas, d=384) | no disponible | no disponible | 4,96 | no disponible | no en el Hub |
+
+Los tres modelos de la familia comparten arquitectura y presupuesto de tokens; la unica variable que cambia es el numero de capas y el paso Δt con T = 8 fijo. El transformer emparejado sigue siendo mejor en perplejidad (4,96 frente a 5,48), aunque L4-CODE cierra el 47 % de la brecha de SO-CODE.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está pensado para producción ni para tareas fuera del modelado de lenguaje en código Python.
-- Solo inglés y solo código Python (CodeParrot clean); no hay evidencia de generalización a otros idiomas o dominios.
-- Perplejidad de validación (5,48) aún por encima del GPT-2 emparejado (4,96): la brecha no se cierra por completo con cuatro capas.
-- La hipótesis L4b (ganancia en rango largo) no es distinguible de cero según el propio autor (intervalo del 95% de −1,8 a +7,9 puntos).
-- Los resultados del model-index están marcados como no verificados (`verified: false`).
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Longitud de contexto máxima no documentada; las evaluaciones usan bloques de 512 tokens.
-- Licencia cc-by-4.0: permite uso comercial con atribución, pero el modelo es un artefacto experimental sin garantías de calidad.
-- No se documentan formatos de cuantización ni soporte en runtimes estándar (llama.cpp, vLLM, Ollama, TGI), lo que dificulta su despliegue fuera del código original de la familia semsimula.
-- Los resultados de búsqueda web proporcionados no guardan relación con el modelo (tratan sobre TikTok Live) y no aportan información adicional.
+- Modelo de investigacion: no esta ajustado para instrucciones, chat ni uso en produccion.
+- Solo ingles y solo codigo Python; no hay evaluacion en otros idiomas ni dominios.
+- Perplejidad (5,48) peor que la del transformer emparejado (4,96); no supera a la linea base transformer en la tarea.
+- La hipotesis L4b (ganancia de largo alcance) se cumplio en la letra (+2,9 puntos) pero no es distinguible de cero (intervalo de confianza del 95 %: −1,8 a +7,9 puntos).
+- Arquitectura no-transformer sin soporte en los frameworks de despliegue habituales (vLLM, llama.cpp, TGI); requiere codigo propio.
+- Sin datos publicados de sesgos, alucinacion ni seguridad; al entrenarse solo con codigo, no se puede asumir comportamiento fiable en texto general.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero no hay garantias ni soporte del autor.
+- No se documenta longitud de contexto maxima ni tipos de cuantizacion; la evaluacion se limita a bloques de 512 tokens.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l4-none-norc-sr2
-- Línea base SO-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2
-- Variante L8-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2
-- Variante FO-b-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2-fob
-- Colección "depth on code": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-depth-on-code-6ae76925374cab20b1cb7d5e
-- Notas de pre-registro (Code_Depth_Runs.md): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Code_Depth_Runs.md
-- Dataset de entrenamiento: https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
-- Dataset de validación: https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid
+- Coleccion depth-on-code (L2, L4, L8): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-depth-on-code-6ae76925374cab20b1cb7d5e
+- SO-CODE (L2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2
+- L8-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2
+- FO-b-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-sr2-fob
+- Notas de pre-registro: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Code_Depth_Runs.md
+- Repositorio del paper: https://github.com/dimitarpg13/semsimula-paper

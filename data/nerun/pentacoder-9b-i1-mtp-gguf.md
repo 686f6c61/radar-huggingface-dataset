@@ -2,106 +2,104 @@
 
 ## Resumen
 
-PentaCoder-9B-i1-MTP-GGUF es una distribucion de archivos GGUF publicada por el usuario nerun a partir de los cuantizados imatrix de mradermacher/PentaCoder-9B-i1-GGUF, un merge basado en Qwen3.5-9B orientado a generacion de codigo y flujos agenticos. El valor anadido de este repositorio es que cada archivo incorpora un bloque MTP (Multi-Token Prediction) extraido tensor a tensor de a4lg/Qwen3.5-9B-MTP-ONLY-GGUF, lo que permite decodificacion especulativa dentro de llama.cpp mediante `--spec-type draft-mtp` sin cargar un modelo draft separado.
+PentaCoder-9B-i1-MTP-GGUF es un repositorio de cuantizaciones GGUF del modelo PentaCoder-9B de pragmaticcs, un merge basado en Qwen3.5-9B orientado a generacion de codigo y flujos agenticos. El autor, nerun, aplica cuantizacion con imatrix (esquema i1) y anade un bloque MTP (Multi-Token Prediction) extraido de Qwen/Qwen3.5-9B original para habilitar decodificacion especulativa dentro de llama.cpp mediante `--spec-type draft-mtp`, sin necesidad de cargar un modelo borrador separado.
 
-Ademas, se ha sustituido la plantilla de chat embebida en los metadatos del GGUF por la version v22.5 de froggeric/Qwen-Fixed-Chat-Templates, de modo que no es necesario pasar `--chat-template-file`. El bloque MTP anade aproximadamente 0,2 GiB al archivo y comparte `token_embd` y `output` con el modelo principal, por lo que el consumo de VRAM es inferior al de cargar un draft independiente.
+La relevancia principal del repositorio no esta en el modelo base, sino en la ingenieria de despliegue: al injertar el bloque MTP (`blk.32.*`) tensor a tensor en cada archivo GGUF, el borrador comparte `token_embd` y `output` con el modelo principal, de modo que el coste adicional es de unos 246,6 MiB por archivo (hasta Q8_0) o 464,1 MiB en el BF16, mucho menor que mantener un draft model independiente en VRAM.
 
-El repositorio ocupa 229,8 GB e incluye 14 cuantizaciones desde IQ2_XS (3,2 GiB) hasta Q6_K (7,1 GiB), junto con proyectores de vision (mmproj) heredados de Qwen3.5-9B. La licencia declarada es Apache 2.0 y el modelo acumula 28.622 descargas.
+El modelo incluye plantilla de chat mejorada para Qwen 3.x (de Olivia Rossi) con razonamiento CoT multinivel, ejecucion agentica de herramientas en doble formato y heuristicas de recuperacion de errores. El repositorio ocupa 337,5 GB e incluye proyectores de vision (mmproj) tomados de mradermacher/Qwen3.5-9B-GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3.5, con bloque MTP anadido para decodificacion especulativa |
-| Parametros totales | 9B (segun la denominacion del modelo; recuento no verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (base Qwen3.5-9B) con bloque MTP injertado |
+| Parametros totales | no disponible (el nombre indica 9B; recuento sin verificar) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (bloque MTP en Q4_K_M, Q5_K_M o Q6_K segun archivo) |
+| Tipos de cuantizacion | IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (imatrix / esquema i1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo principal es un merge de Qwen3.5-9B cuantizado con imatrix por mradermacher, copiado tensor a tensor sin modificaciones. Sobre esa base se injerta un bloque MTP (`blk.32.*`) procedente de a4lg/Qwen3.5-9B-MTP-ONLY-GGUF, que a su vez fue extraido del Qwen3.5-9B original. El bloque MTP no fue entrenado sobre PentaCoder-9B, sino sobre Qwen3.5-9B; segun el autor, la tasa de aceptacion en sus pruebas se situa en torno a 0,6-0,7, lo que permite acelerar la generacion pese a no ser una cabeza draft especifica del merge.
+El modelo base es PentaCoder-9B, un merge de Qwen3.5-9B realizado por pragmaticcs, sin informacion publicada en este repositorio sobre el proceso de merge, los datos de entrenamiento ni si hubo RLHF o DPO. El repositorio de nerun no entrena ningun componente: cuantiza los pesos originales con imatrix y copia tensor a tensor el bloque MTP (`blk.32.*`) desde Qwen/Qwen3.5-9B original.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La innovacion tecnica destacable de esta distribucion es la integracion del bloque MTP dentro del propio GGUF, que comparte `token_embd` y `output` con el modelo principal y evita cargar un draft separado en memoria. Tambien se ha embebido la plantilla de chat corregida v22.5 de froggeric en `tokenizer.chat_template`.
+El bloque MTP fue entrenado sobre Qwen3.5-9B y no sobre PentaCoder-9B, por lo que actua como cabezal borrador generico. El autor reporta tasas de aceptacion de aproximadamente 0,70-0,80 en sus pruebas, lo que permite acelerar la generacion en llama.cpp con decodificacion especulativa. Los archivos hasta Q8_0 usan un donante MTP de 8 bits (246,6 MiB adicionales); el BF16 usa un donante BF16 (464,1 MiB adicionales). Se requiere llama.cpp b12977 (v1.1.1) o superior para cargar los archivos.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, segun las etiquetas del repositorio (conversational, reasoning).
-- Generacion y asistencia de codigo, con enfasis en tareas de programacion y flujos agenticos.
-- Soporte de decodificacion especulativa mediante bloque MTP embebido (`--spec-type draft-mtp`).
-- Capacidades de vision a traves de proyectores mmproj incluidos en el repositorio, aunque proceden de Qwen3.5-9B base y no fueron entrenados con los pesos del merge.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento con modo Chain-of-Thought multinivel segun la plantilla de chat incluida.
+- Generacion de codigo y tareas de programacion en contexto agentico.
+- Ejecucion agentica de herramientas en doble formato (tool calling / function calling).
+- Heuristicas automaticas de recuperacion de errores en la plantilla de chat.
+- Capacidades de vision mediante proyectores mmproj incluidos (procedentes de mradermacher/Qwen3.5-9B-GGUF, no del merge).
+- Decodificacion especulativa nativa con MTP embebido (`--spec-type draft-mtp` en llama.cpp).
+- Conversacion multi-turno con eliminacion estricta de desperdicio de tokens.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistencia de programacion en local: el modelo puede ejecutarse en llama.cpp con cuantizaciones de 5-6 GiB, lo que permite autocompletado, generacion de funciones y refactorizacion en estaciones de trabajo con GPU de consumo.
-- Agentes de codigo en pipelines de CI/CD: la combinacion de un modelo de 9B con decodificacion especulativa MTP reduce la latencia por token, lo que resulta util en tareas de generacion repetitiva como revisiones de codigo o generacion de tests.
-- Despliegue en servidores con VRAM limitada: las cuantizaciones IQ3 e IQ4 (entre 3,8 y 5,4 GiB) caben en GPUs de 8-12 GB y permiten servir el modelo con llama-server usando `-fit on` y contexto configurable.
-- Prototipado de aplicaciones conversacionales con requisitos de privacidad: al ser un GGUF ejecutable en local con licencia Apache 2.0, se puede integrar en entornos sin salida a internet.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: el repositorio sirve como banco de pruebas para medir tasas de aceptacion del bloque MTP en llama.cpp con `--spec-draft-n-max`.
-- Analisis de imagenes en entornos con recursos moderados: los proyectores mmproj incluidos permiten procesar imagenes, aunque con la advertencia de que no fueron entrenados con los pesos del merge y la precision puede ser inferior.
-- Generacion de codigo en entornos educativos o de investigacion: el tamano de 9B y la licencia permisiva facilitan su uso en aulas y laboratorios con hardware modesto.
+- Asistente de programacion en local: con cuantizaciones Q4_K_M (5,5 GiB) o Q5_K_M (6,3 GiB) cabe en GPU de consumo de 8-12 GB y permite autocompletado y generacion de codigo sin conexion, aprovechando el MTP para reducir latencia.
+- Agentes de codigo autonomos: el soporte de tool calling en doble formato y las heuristicas de recuperacion de errores lo hacen adecuado para pipelines que ejecutan herramientas (compiladores, linters, tests) en bucle multi-paso.
+- Integracion en CI/CD: el modelo puede revisar diffs, sugerir parches o generar tests dentro de pipelines, desplegado con llama.cpp o servidores compatibles con GGUF.
+- Atencion al cliente tecnica: la plantilla CoT y la eliminacion de desperdicio de tokens (el autor reporta un 15% menos de tokens por respuesta que Qwopus3.5-9B-v3) reducen coste por consulta en conversaciones multi-turno.
+- Analisis de imagenes con texto (capturas, diagramas, errores de consola): los proyectores mmproj incluidos habilitan entrada multimodal en llama.cpp.
+- Prototipado rapido en estaciones de trabajo sin GPU dedicada: las cuantizaciones IQ2/IQ3 (3,4-4,9 GiB) permiten inferencia en CPU o en GPUs con poca VRAM.
+- Evaluacion comparativa de decodificacion especulativa: el bloque MTP embebido sirve como caso de estudio para medir aceptacion de drafts y throughput frente a draft models separados.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados en el benchmark 3L2Mark (https://nerun.github.io/3L2Mark/leaderboard.html). Los datos disponibles en la model card son:
+El autor publica resultados propios en el benchmark 3L2Mark (https://nerun.github.io/3L2Mark/leaderboard.html), con las siguientes afirmaciones cualitativas y cuantitativas:
 
-| Metrica | PentaCoder-9B | Qwopus3.5-9B-v3 | Notas |
-|---|---|---|---|
-| Posicion en 3L2Mark | 2.o mejor Qwen 3.5 9B | 3.o | Diferencia de 3,7 puntos, dentro del margen de error (4 puntos) |
-| Tokens medios por respuesta | ~15% menos que Qwopus | Referencia | Mayor velocidad de respuesta |
-| Tokens medios sin bucle ni exceso de contexto | 4054 | 8120 | PentaCoder usa un 50% menos |
-| Puntuacion sin bucle ni exceso de contexto | 56,3 | 48,9 | Diferencia de 7,4 puntos |
-| Tendencia a bucles | 2,54x mas que Qwopus | Referencia | - |
-| Tendencia a sobrepensar | 3x menos que Qwopus | Referencia | - |
-| Tasa de aceptacion MTP | ~0,6-0,7 | no disponible | Pruebas del autor |
+| Metrica | Valor reportado |
+|---|---|
+| Posicion en 3L2Mark (variantes Qwen3.5-9B) | Segunda, detras de Unloop |
+| Diferencia con Qwopus3.5-9B-v3 | 3,7 puntos (dentro del margen de error de 4 puntos) |
+| Tokens por respuesta frente a Qwopus3.5-9B-v3 | 15% menos |
+| Frecuencia de bucle (looping) | 2,55 veces la de Qwopus3.5-9B-v3 |
+| Frecuencia de "overthinking" | Un tercio de la de Qwopus3.5-9B-v3 |
+| Tokens medios sin bucle ni overthinking | 4054 frente a 8120 de Qwopus3.5-9B-v3 |
+| Puntuacion sin bucle ni overthinking | 56,3 frente a 48,9 (7,4 puntos de diferencia) |
+| Tasa de aceptacion del MTP | ~0,70-0,80 |
 
-El autor indica que NVIDIA Nemotron 3.5 Bolt es el modelo mas fuerte en la categoria de 8-9B para tareas de codigo. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+El autor senala que NVIDIA Nemotron 3.5 Bolt es el modelo mas fuerte en codigo en la clase 8-9B. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 3,2 y 7,1 GiB segun cuantizacion (el bloque MTP anade unos 0,2 GiB). Los proyectores mmproj requieren VRAM adicional no cuantificada en la informacion disponible.
-- GPU recomendadas: no disponible de forma explicita. Por tamano de pesos, las cuantizaciones IQ3 e IQ4 caben en GPUs de 8-12 GB; las cuantizaciones Q5 y Q6 requieren 8-10 GB o mas.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones IQ3/IQ4; las cuantizaciones Q5_K_M y Q6_K requieren al menos 8-10 GB.
-- Opciones de despliegue: llama.cpp con soporte de MTP draft (`llama-server` con `--spec-type draft-mtp`). No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Parametros de ejecucion sugeridos por el autor: `-ngl auto -c 0 -fit on -fitc 32768 -fa on -np 1 -ctk q8_0 -ctv q8_0 --temp 0.6 --top-k 20 --min-p 0.0 --spec-type draft-mtp --spec-draft-n-max 2`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada segun cuantizacion (tamano de archivo, sin contar contexto KV): IQ2_XS 3,4 GiB; IQ2_S 3,5 GiB; IQ2_M 3,7 GiB; Q2_K 3,9 GiB; IQ3_XXS 4,0 GiB; IQ3_XS 4,2 GiB; IQ3_M 4,4 GiB; Q3_K_L 4,9 GiB; IQ4_XS 5,1 GiB; Q4_K_S 5,2 GiB; Q4_K_M 5,5 GiB; Q5_K_S 6,1 GiB; Q5_K_M 6,3 GiB; Q6_K 7,1 GiB; Q8_0 9,1 GiB; BF16 17,1 GiB.
+- Cabe en GPU de consumo: las cuantizaciones IQ2 a Q4_K_M caben en tarjetas de 6-8 GB; Q5 y Q6 en tarjetas de 8-12 GB; Q8_0 requiere 12-16 GB; BF16 requiere 24 GB o mas.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070/4080, RTX 4090 para Q6/Q8_0; A100/H100 solo si se busca BF16 o maximo paralelismo.
+- Opciones de despliegue: llama.cpp b12977 (v1.1.1) o superior obligatorio para cargar los archivos; decodificacion especulativa con `--spec-type draft-mtp`. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles numericamente; el autor indica que el MTP acelera la generacion con aceptacion ~0,70-0,80 y que el modelo genera un 15% menos de tokens por respuesta que Qwopus3.5-9B-v3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en 3L2Mark | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PentaCoder-9B-i1-MTP-GGUF | 9B | no disponible | 2.o en Qwen 3.5 9B; 56,3 sin bucles | Apache 2.0 | Hugging Face (GGUF) |
-| Qwopus3.5-9B-v3 | 9B | no disponible | 3.o; 48,9 sin bucles | no disponible | no disponible |
-| NVIDIA Nemotron 3.5 Bolt E4B | 4B (activos, segun nombre) | no disponible | Mejor coder de la categoria segun el autor | no disponible | Hugging Face (unsloth, GGUF) |
-| Qwen3.5-9B-Unloop | 9B | no disponible | "GOAT" segun el autor | no disponible | Hugging Face (GGUF) |
+| PentaCoder-9B-i1-MTP (este) | 9B (sin verificar) | no disponible | 2º en 3L2Mark entre variantes Qwen3.5-9B; 56,3 sin bucle/overthinking | apache-2.0 | GGUF en HF |
+| Unloop (variante Qwen3.5-9B) | 9B | no disponible | 1º en 3L2Mark segun el autor | no disponible | no disponible |
+| Qwopus3.5-9B-v3 | 9B | no disponible | 3,7 puntos por debajo en 3L2Mark; 48,9 sin bucle/overthinking | no disponible | no disponible |
+| NVIDIA Nemotron 3.5 Bolt (E4B) | 4B activos (MoE, segun el nombre) | no disponible | El mejor en codigo de la clase 8-9B segun el autor | no disponible | GGUF en HF (unsloth) |
 
 ## Limitaciones y advertencias
 
-- El bloque MTP fue entrenado sobre Qwen3.5-9B, no sobre PentaCoder-9B; la tasa de aceptacion (~0,6-0,7) es inferior a la de una cabeza draft especifica y puede variar segun la tarea.
-- Los proyectores de vision (mmproj) proceden de Qwen3.5-9B base y no fueron entrenados con los pesos del merge, por lo que las descripciones de imagenes pueden ser menos precisas.
-- El modelo tiende a entrar en bucles 2,54 veces mas que Qwopus3.5-9B-v3, aunque es 3 veces menos propenso a sobrepensar.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni contexto maximo.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia de los modelos base (Qwen3.5-9B y los merges intermedios) antes de redistribuir.
-- Requiere una compilacion de llama.cpp con soporte de MTP draft; versiones sin `--spec-type draft-mtp` no podran aprovechar el bloque embebido.
-- El repositorio ocupa 229,8 GB, lo que puede ser un problema de almacenamiento si se descargan todas las cuantizaciones.
-- Algunas cuantizaciones fueron eliminadas por degradacion excesiva o por ser superadas por cuantizaciones mas pequenas (IQ1_S, IQ1_M, IQ2_XXS, Q2_K_S, Q3_K_S, IQ3_S, Q3_K_M, Q4_0, IQ4_NL, Q4_1).
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- El bloque MTP fue entrenado sobre Qwen3.5-9B, no sobre PentaCoder-9B; la aceptacion (~0,70-0,80) es inferior a la de un draft head especifico del modelo.
+- Requiere llama.cpp b12977 (v1.1.1) o superior; versiones anteriores pueden fallar al cargar (error de tensor ausente).
+- El recuento de parametros del repositorio no esta verificado; el tamano "9B" procede del nombre y no debe usarse para inferir VRAM sin consultar los tamanos de archivo.
+- El modelo tiende a entrar en bucles 2,55 veces mas que Qwopus3.5-9B-v3, aunque con menos "overthinking"; en produccion conviene fijar limites de tokens y deteccion de repeticion.
+- Los proyectores de vision (mmproj) proceden de mradermacher/Qwen3.5-9B-GGUF, no del merge PentaCoder; la calidad multimodal puede no corresponder al modelo base.
+- La plantilla de chat cambio entre versiones del repositorio (v22.5 de Froggeric en la version anterior, plantilla de Olivia Rossi restaurada el 2026-12-18); verificar la version descargada.
+- No hay informacion publicada sobre sesgos, idiomas soportados ni datos de entrenamiento del modelo base.
+- Licencia apache-2.0 permite uso comercial, pero deben respetarse las condiciones de los componentes derivados (Qwen3.5-9B, proyectores de mradermacher, plantilla de chat de Olivia Rossi).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nerun/PentaCoder-9B-i1-MTP-GGUF
-- Modelo base cuantizado: https://huggingface.co/mradermacher/PentaCoder-9B-i1-GGUF
-- Fuente del bloque MTP: https://huggingface.co/a4lg/Qwen3.5-9B-MTP-ONLY-GGUF
+- Modelo base: https://huggingface.co/pragmaticcs/PentaCoder-9B
 - Qwen3.5-9B original: https://huggingface.co/Qwen/Qwen3.5-9B
-- Plantillas de chat: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
+- Plantilla de chat mejorada: https://huggingface.co/OliviaRossi/Improved-Chat-Template-for-Qwen-3.x
+- Plantilla anterior (Froggeric): https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
 - Proyectores de vision: https://huggingface.co/mradermacher/Qwen3.5-9B-GGUF
-- NVIDIA Nemotron 3.5 Bolt (referencia): https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF
-- Leaderboard 3L2Mark: https://nerun.github.io/3L2Mark/leaderboard.html
-- Informe KL-divergence (wiki, 160 chunks): https://huggingface.co/nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF/blob/main/docs/kld_report%20%28wiki%29.md
-- Informe KL-divergence (arc, mmlu, wiki, 64 chunks): https://huggingface.co/nerun/Qwen3.5-9B-Unloop-i1-MTP-GGUF/blob/main/docs/kld_report%20%28arcc%2C%20mmlu%2C%20wiki%29.md
+- Benchmark 3L2Mark: https://nerun.github.io/3L2Mark/leaderboard.html
+- NVIDIA Nemotron 3.5 Bolt GGUF: https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF

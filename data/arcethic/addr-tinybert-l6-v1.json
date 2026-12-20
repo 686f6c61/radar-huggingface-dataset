@@ -1,0 +1,93 @@
+{
+  "schema": 2,
+  "id": "ArcEthic/addr-TinyBERT-L6-v1",
+  "slug": "arcethic-addr-tinybert-l6-v1",
+  "author": "ArcEthic",
+  "url": "https://huggingface.co/ArcEthic/addr-TinyBERT-L6-v1",
+  "created_at": "2026-12-20T13:04:25.000Z",
+  "updated_at": "2026-12-20T14:08:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "cross-encoder",
+    "relevance",
+    "prompt-response",
+    "reply-relevance",
+    "trained-from-scratch",
+    "compact-model",
+    "en",
+    "dataset:ArcEthic/prompt-reply-relevance-v2",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12342146,
+  "parameters_human": "12.3M",
+  "storage_bytes": 49380568,
+  "storage_human": "49 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt-reply relevance",
+      "dataset": "prompt-reply-relevance-v2 (held-out template families)",
+      "metric": "Accuracy",
+      "value": 0.9701
+    },
+    {
+      "task": "Prompt-reply relevance",
+      "dataset": "prompt-reply-relevance-v2 (held-out template families)",
+      "metric": "Macro-F1",
+      "value": 0.9701
+    },
+    {
+      "task": "Prompt-reply relevance",
+      "dataset": "prompt-reply-relevance-v2 (held-out template families)",
+      "metric": "ROC-AUC",
+      "value": 0.9976
+    },
+    {
+      "task": "Prompt-reply relevance",
+      "dataset": "prompt-reply-relevance-v2 (validation, unseen groups)",
+      "metric": "Accuracy",
+      "value": 0.9631
+    },
+    {
+      "task": "Prompt-reply relevance",
+      "dataset": "prompt-reply-relevance-v2 (validation, unseen groups)",
+      "metric": "Macro-F1",
+      "value": 0.963
+    },
+    {
+      "task": "Prompt-reply relevance",
+      "dataset": "prompt-reply-relevance-v2 (validation, unseen groups)",
+      "metric": "ROC-AUC",
+      "value": 0.9976
+    }
+  ],
+  "sources": []
+}

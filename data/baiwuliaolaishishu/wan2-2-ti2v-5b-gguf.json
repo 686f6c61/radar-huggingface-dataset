@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "baiwuliaolaishishu/Wan2.2-TI2V-5B-GGUF",
+  "slug": "baiwuliaolaishishu-wan2-2-ti2v-5b-gguf",
+  "author": "baiwuliaolaishishu",
+  "url": "https://huggingface.co/baiwuliaolaishishu/Wan2.2-TI2V-5B-GGUF",
+  "created_at": "2026-12-20T08:14:01.000Z",
+  "updated_at": "2026-12-20T08:14:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "ti2v",
+    "text-to-video",
+    "en",
+    "zh",
+    "base_model:Wan-AI/Wan2.2-TI2V-5B",
+    "base_model:quantized:Wan-AI/Wan2.2-TI2V-5B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4999787712,
+  "parameters_human": "5.00B",
+  "storage_bytes": 45429146208,
+  "storage_human": "45.4 GB",
+  "context_length": null,
+  "base_model": "Wan-AI/Wan2.2-TI2V-5B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

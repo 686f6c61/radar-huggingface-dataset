@@ -1,86 +1,100 @@
 # Thelivu/Thelivu-750M
 
 ## Resumen
-Thelivu-750M es un modelo base encoder-decoder de tipo Transformer desarrollado por Saravanan Arjuna Ravi (Thelivu), con 751.889.408 parametros y embeddings de entrada y salida compartidos. Fue preentrenado desde cero sobre prosa en ingles, codigo fuente y texto de linea de comandos, y su proposito principal es servir de base congelada sobre la que entrenar adaptadores LoRA en lugar de reentrenar modelos completos.
 
-El modelo emplea un esquema de entrenamiento UL2 con una mezcla de denoisers, lo que le permite continuar texto, rellenar huecos cortos y reconstruir spans largos mediante tokens centinela. Su contexto es de 2.048 tokens de entrada y 2.048 de salida, y la arquitectura tiene 24 capas de encoder y 24 de decoder con d_model de 1.024. No esta ajustado a instrucciones ni es un modelo de chat: el comportamiento de tarea se anade mediante adaptadores LoRA, como un rango 16 sobre cada capa lineal que entrena 18.287.616 parametros (2,4 % del total).
+Thelivu-750M es un modelo base encoder-decoder tipo Transformer de 752 millones de parametros (751.889.408, con embeddings de entrada y salida atados), desarrollado por Saravanan Arjuna Ravi bajo la organizacion Thelivu. Su proposito principal no es funcionar como asistente conversacional, sino servir como fundamento congelado sobre el que se anaden adaptadores LoRA: un adaptador de rango 16 en cada capa lineal entrena 18.287.616 parametros (2,4 % del total) sin modificar los pesos base.
 
-Su relevancia actual radica en la combinacion de un tamano compacto, una exportacion int8 en ONNX pensada para ejecucion en dispositivo y en navegador, y un vocabulario SentencePiece de 33.728 piezas con byte fallback. El primer producto construido sobre el es EchoMeBetter, una extension de navegador que ejecuta adaptadores de reescritura de texto en local.
+La arquitectura sigue un esquema T5/UL2 con 24 capas de encoder y 24 de decoder, ancho d_model de 1.024, 16 cabezas de 64 dimensiones, feed-forward de 2.816 con GELU con compuerta, RMSNorm en pre-norm y sesgo de posicion relativa con 32 buckets y distancia maxima 128. Se entreno desde cero con una mezcla de denoisers UL2 sobre prosa en ingles, codigo fuente y texto de linea de comandos, lo que le permite continuar texto, rellenar huecos cortos y reconstruir fragmentos largos mediante los tokens de modo `[S]`, `[R]` y `[X]`.
+
+Su relevancia actual radica en el enfoque de despliegue: el repositorio incluye un export ONNX en int8 para inferencia en dispositivo y en navegador, ademas de un decoder dividido (`onnx/split/`) que reparte la ejecucion entre cliente y servidor. La primera aplicacion publicada sobre el modelo es EchoMeBetter, una extension de navegador que ejecuta adaptadores de reescritura de texto localmente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (sequence-to-sequence), modelo base |
-| Parametros totales | 751.889.408 (embeddings de entrada y salida compartidos) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder-decoder (sequence-to-sequence), entrenado con mezcla de denoisers UL2 |
+| Parametros totales | 751.889.408 (embeddings de entrada y salida atados) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens de entrada y 2.048 tokens de salida |
-| Tipos de cuantizacion | int8 (exportacion ONNX); checkpoint en fp32, entrenado en bf16 |
-| Idiomas soportados | ingles, codigo fuente y texto de linea de comandos |
-| Licencia | Thelivu License, Version 1.0 |
-| Formato de pesos | safetensors, ONNX |
+| Tipos de cuantizacion | int8 (export ONNX); checkpoint base en fp32, entrenado en bf16 mixed precision |
+| Idiomas soportados | Ingles, codigo fuente y texto de linea de comandos |
+| Licencia | Thelivu License, Version 1.0 (license_name: thelivu-license-1.0) |
+| Formato de pesos | safetensors, ONNX (int8), tokenizer SentencePiece (`spm.model`) |
+| Capas | 24 encoder + 24 decoder |
+| Dimension del modelo | d_model 1.024, 16 cabezas x 64, feed-forward 2.816 (GELU con compuerta) |
+| Normalizacion y posiciones | RMSNorm (pre-norm), sesgo de posicion relativa, 32 buckets, distancia maxima 128 |
+| Vocabulario | 33.728 piezas SentencePiece con byte fallback |
+| Checkpoint | Paso 90.000 de 90.000 (el mejor de la ejecucion) |
+| Fecha de publicacion | Octubre de 2026 |
+| Tamano del repositorio | 4,3 GB |
 
 ## Arquitectura y entrenamiento
-Thelivu-750M es un Transformer secuencial con un encoder bidireccional que lee la entrada completa antes de empezar a generar y un decoder que atiende al encoder mediante cross-attention en cada paso. Esta disposicion permite copiar literalmente fragmentos del texto de entrada, de modo que URLs, codigo, numeros y nombres se mantienen tal cual se escribieron. Las capas emplean RMSNorm en configuracion pre-norm, bias de posicion relativa con 32 buckets y distancia maxima de 128, y un feed-forward de 2.816 unidades con GELU con compuerta. El ancho del modelo es de 1.024 con 16 cabezas de 64 dimensiones.
 
-El preentrenamiento se realizo desde cero con una mezcla de denoisers UL2, lo que habilita tres modos seleccionados mediante token de prefijo: `[S]` para continuar, `[R]` para rellenar spans cortos y `[X]` para reconstruir spans largos. En los modos `[R]` y `[X]` los huecos rellenados se marcan con tokens centinela `<extra_id_N>`. El checkpoint publicado corresponde al paso 90.000 de 90.000, descrito como el mejor de la ejecucion. No se indica en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+Thelivu-750M es un Transformer sequence-to-sequence con encoder bidireccional y decoder autorregresivo con cross-attention. El encoder lee la secuencia completa antes de iniciar la generacion, de modo que el decoder puede copiar literalmente fragmentos del texto de entrada en tareas de transformacion: URLs, codigo, numeros y nombres se preservan tal cual. El tokenizador es SentencePiece con 33.728 piezas y byte fallback, y la entrada se prefija con un token de modo que selecciona el comportamiento: `[S]` para continuar, `[R]` para rellenar huecos cortos y `[X]` para reconstruir huecos largos. En los modos `[R]` y `[X]` los fragmentos rellenados se marcan con centinelas `<extra_id_N>`.
 
-La innovacion practica del modelo es su diseno para adaptadores: un adaptador LoRA de rango 16 sobre cada capa lineal entrena 18.287.616 parametros (2,4 % del modelo) manteniendo los pesos base congelados. El tokenizador es SentencePiece con 33.728 piezas y byte fallback, e incluye un `token_map.json` con los identificadores de los tokens de modo y control.
+El entrenamiento se realizo desde cero con una mezcla de denoisers UL2 sobre prosa en ingles, codigo fuente y texto de linea de comandos, en precision mixta bf16, hasta el paso 90.000 (el checkpoint publicado es el mejor de la ejecucion). No se documenta en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO; el modelo es explicitamente un base model sin instruction tuning. La innovacion principal del proyecto no es arquitectonica sino de flujo de trabajo: el modelo se entrena una vez y cada nueva capacidad se incorpora como adaptador LoRA de rango 16 sobre todas las capas lineales (18.287.616 parametros entrenables, 2,4 % del total) con los pesos base congelados. El repositorio incluye ademas un export ONNX int8 y una variante de decoder dividido en parte cliente y parte servidor para ejecucion hibrida entre dispositivo y servidor.
 
 ## Capacidades
-- Generacion de texto en modo continuacion (`[S]`), rellenado de spans cortos (`[R]`) y reconstruccion de spans largos (`[X]`).
+
+- Generacion de texto y continuacion de secuencias mediante el modo `[S]`.
+- Relleno de huecos cortos (`[R]`) y reconstruccion de fragmentos largos (`[X]`) con centinelas `<extra_id_N>`.
 - Copia literal de fragmentos de la entrada gracias al encoder bidireccional y la cross-attention, util para preservar URLs, codigo, numeros y nombres.
-- Procesamiento de codigo fuente y texto de linea de comandos, presente en los datos de preentrenamiento.
-- Capacidad de servir como base para adaptadores LoRA de tareas especificas, con entrenamiento de solo el 2,4 % de los parametros.
-- Exportacion int8 en ONNX para inferencia en dispositivo y en navegador.
-- No dispone de tool calling, function calling, soporte de agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento, ya que es un modelo base sin ajuste a instrucciones.
-- Capacidades multilingues limitadas al ingles; el nombre Thelivu proviene del tamil, pero el entrenamiento declarado es solo en ingles.
+- Procesamiento de codigo fuente y texto de linea de comandos, presente en el corpus de entrenamiento.
+- Capacidad de recibir adaptadores LoRA y adapters como mecanismo principal para anadir tareas (por ejemplo, reescritura de texto en EchoMeBetter).
+- Inferencia en dispositivo y en navegador mediante el export ONNX int8.
+- Inferencia hibrida cliente-servidor mediante el decoder dividido (`onnx/split/`).
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento extendido: es un modelo base sin instruction tuning.
+- Capacidad multilingue limitada al ingles; no se documentan otros idiomas.
 
 ## Casos de uso
-- Reescritura de texto en el navegador: la extension EchoMeBetter ejecuta adaptadores de reescritura sobre la exportacion int8 en ONNX, aprovechando que el modelo cabe en dispositivo y no requiere servidor.
-- Rellenado de plantillas y documentos: el modo `[R]` con tokens centinela `<extra_id_N>` permite completar huecos cortos en formularios, correos o contratos manteniendo intactos los campos que no deben cambiar.
-- Autocompletado de codigo y comandos: el modelo fue preentrenado con codigo fuente y texto de linea de comandos, y el modo `[S]` puede continuar lineas o comandos respetando la sintaxis existente.
-- Investigacion sobre modelos pequenos basados en adaptadores: el modelo sirve como banco de pruebas para estudiar LoRA de rango 16 sobre una base congelada de 752M parametros con un coste de entrenamiento reducido.
-- Generacion aumentada con recuperacion en local: al copiar literalmente fragmentos de la entrada, puede usarse para insertar citas, referencias o pasajes recuperados dentro de un texto generado sin alterar su contenido.
-- Normalizacion y limpieza de texto tecnico: la combinacion de encoder bidireccional y modo de reconstruccion permite reformatear bloques de codigo o registros de consola preservando valores y rutas exactas.
-- Prototipado de funciones de transformacion de texto en entornos sin GPU: la exportacion ONNX int8 habilita ejecucion en CPU y en navegador para tareas de sustitucion y reescritura.
+
+- Reescritura de texto en el navegador: la extension EchoMeBetter ejecuta los adaptadores de reescritura de Thelivu sobre el export ONNX int8 en el dispositivo del usuario, sin enviar el texto a un servidor, lo que reduce latencia y coste de infraestructura.
+- Relleno de plantillas y documentos: con el modo `[R]` el modelo completa huecos cortos en formularios, correos o plantillas manteniendo intactos los campos fijos (nombres, importes, URLs) gracias a la copia literal del encoder.
+- Autocompletado de codigo y comandos: el modelo se entreno con codigo fuente y texto de linea de comandos, por lo que el modo `[S]` sirve para continuar lineas de shell o fragmentos de codigo en herramientas de edicion.
+- Investigacion sobre modelos compactos con adaptadores: el modelo permite estudiar el coste y el rendimiento de adaptadores LoRA de rango 16 (2,4 % de parametros entrenables) sobre un backbone congelado de 752M en un entorno de un solo nodo.
+- Despliegue hibrido cliente-servidor: el decoder dividido de `onnx/split/` permite ejecutar la mayor parte de la decodificacion en el dispositivo del usuario y delegar una porcion pequena en el servidor, util para privacidad parcial y control de costes.
+- Generacion aumentada con recuperacion en local: al ejecutarse en navegador o dispositivo, el modelo puede transformar o resumir el texto recuperado de un indice local sin salida de datos a terceros.
+- Prototipado rapido de tareas de transformacion de texto: para tareas de reescritura, normalizacion o reformateo de texto en ingles, se entrena un adaptador pequeno en lugar de ajustar el modelo completo, lo que abarata la iteracion.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: alrededor de 3 GB solo para pesos (751,9M parametros a 4 bytes), mas activaciones y cache; el tamano del repositorio es de 3,9 GB.
-- VRAM estimada con la exportacion int8 en ONNX: aproximadamente 0,75 GB para pesos, adecuada para dispositivos con memoria limitada.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM puede ejecutar la version fp32; la version int8 esta pensada para CPU, dispositivo y navegador.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3050, RTX 3060, RTX 4060 o superiores con al menos 4 GB de VRAM.
-- Opciones de despliegue: transformers con `AutoModelForSeq2SeqLM` (ejemplo oficial en la model card), runtime ONNX para la exportacion int8, y text-generation-inference segun los tags del repositorio; no se mencionan llama.cpp ni Ollama.
+
+- VRAM estimada para inferencia: el checkpoint en fp32 ocupa aproximadamente 3 GB de pesos (752M parametros x 4 bytes); el export ONNX int8 reduce los pesos a aproximadamente 0,75 GB. No se dispone de mediciones oficiales de memoria pico con cache KV para 2.048 tokens.
+- GPU recomendadas: no se documentan GPU concretas en la informacion disponible. Por tamano, el modelo en fp32 cabe en GPUs de consumo con 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070); la variante int8 esta pensada para ejecucion en dispositivo y navegador.
+- Cabe en GPU de consumo: si, en el rango de 8 GB de VRAM o superior con el checkpoint fp32; el export int8 esta orientado a entornos aun mas restringidos.
+- Opciones de despliegue: transformers (`AutoModelForSeq2SeqLM`), ONNX Runtime para el export int8, entornos de navegador y dispositivo para la variante ONNX, y despliegue hibrido cliente-servidor con `onnx/split/`. El tag `text-generation-inference` aparece en los metadatos de Hugging Face, pero no se documenta una configuracion TGI en la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Thelivu-750M | 751,9M | 2.048 entrada / 2.048 salida | Encoder-decoder base con UL2 | Thelivu License 1.0 | Hugging Face, ONNX int8 |
-| T5-base | 220M | 512 | Encoder-decoder base | Apache 2.0 | Hugging Face |
-| FLAN-T5-base | 250M | 512 | Encoder-decoder ajustado a instrucciones | Apache 2.0 | Hugging Face |
-| UL2 (small) | ~250M | 512 | Encoder-decoder con mezcla de denoisers | Apache 2.0 | Hugging Face |
+| Thelivu-750M | 751.889.408 | 2.048 in / 2.048 out | Ingles, codigo, shell | Thelivu License 1.0 | Base model con enfoque en adaptadores LoRA y ONNX int8 |
+| T5-base | ~220M | 512 | Ingles | Apache 2.0 | Referencia clasica encoder-decoder; contexto menor |
+| FLAN-T5-base | ~250M | 512 | Ingles | Apache 2.0 | Variante instruction-tuned de T5; Thelivu no es instruction-tuned |
+| UL2 | ~20B (versiones grandes) | 512 | Ingles | Apache 2.0 | Inspiracion del esquema de denoisers; mucho mayor |
 
-Frente a T5-base y FLAN-T5-base, Thelivu-750M triplica aproximadamente el numero de parametros y cuadruplica la ventana de contexto (2.048 frente a 512), pero no esta ajustado a instrucciones, por lo que no compite en tareas de seguimiento de ordenes sin un adaptador. Frente a UL2, comparte el esquema de denoisers pero con un vocabulario mayor (33.728 piezas) y una licencia propia mas restrictiva que Apache 2.0. No se dispone de datos de benchmarks que permitan comparar rendimiento numerico.
+La comparacion con T5 y FLAN-T5 se ofrece como referencia de categoria (encoder-decoder de tamano medio en ingles); no se dispone de benchmarks que permitan comparar rendimiento numerico entre Thelivu-750M y estos modelos.
 
 ## Limitaciones y advertencias
-- Es un modelo base sin ajuste a instrucciones: no debe usarse como asistente ni para seguir ordenes sin un adaptador entrenado.
-- Bajo decodificacion greedy puede entrar en bucles de repeticion; la model card recomienda fijar `no_repeat_ngram_size`.
-- Entrenado unicamente en ingles, codigo y texto de linea de comandos; no hay soporte multilingue declarado.
-- La licencia Thelivu License 1.0 es propia y distinta de las licencias abiertas habituales; deben revisarse sus terminos antes de cualquier uso comercial.
-- Uso no previsto para decisiones criticas de seguridad, medicas, legales o financieras.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad ni de tasas de error.
-- El contexto esta limitado a 2.048 tokens de entrada y 2.048 de salida, insuficiente para documentos largos sin fragmentacion.
-- El recuento de parametros del repositorio esta marcado como no verificado por Hugging Face; el dato de 751.889.408 proviene de la model card.
-- El modelo es reciente (publicado en octubre de 2026) y cuenta con 507 descargas y 2 likes, por lo que la validacion comunitaria es escasa.
+
+- Es un base model sin instruction tuning: no debe usarse como asistente ni para seguir instrucciones sin un adaptador entrenado al efecto.
+- Bajo decodificacion greedy puede caer en repeticiones; la model card recomienda `no_repeat_ngram_size=3` y decodificacion determinista en los ejemplos.
+- Solo soporta ingles, codigo y texto de linea de comandos; no se documentan capacidades en otros idiomas.
+- Ventana de contexto limitada a 2.048 tokens de entrada y 2.048 de salida.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados en la informacion disponible.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Uso no previsto explicitamente por el autor: decisiones criticas de seguridad, medicas, legales o financieras, y cualquier uso fuera de los terminos de la licencia.
+- La licencia Thelivu License 1.0 es una licencia propia (`license: other`); las condiciones de uso comercial no estan detalladas en la informacion disponible y deben consultarse en el archivo LICENSE del repositorio.
+- El tamano del repositorio (4,3 GB) incluye checkpoint fp32, export ONNX int8, decoder dividido y tokenizer; conviene descargar solo los patrones necesarios como muestra el ejemplo de la model card.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Thelivu/Thelivu-750M
 - Informe tecnico: https://saravanan-a-r.github.io/Thelivu/
-- Codigo fuente: https://github.com/saravanan-a-r/Thelivu
+- Codigo fuente (GitHub): https://github.com/saravanan-a-r/Thelivu
 - Licencia: https://huggingface.co/Thelivu/Thelivu-750M/blob/main/LICENSE
 - Perfil del autor: https://www.linkedin.com/in/saravanan-a-r/

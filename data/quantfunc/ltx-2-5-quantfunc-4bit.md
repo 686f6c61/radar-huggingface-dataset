@@ -1,95 +1,84 @@
 # QuantFunc/LTX-2.5-QuantFunc-4bit
 
 ## Resumen
+LTX-2.5-QuantFunc-4bit es una cuantizacion INT4 del modelo Lightricks LTX-2.5 (variante destilada de 22B parametros) realizada por QuantFunc. Se trata de un modelo de generacion conjunta de video y audio sincronizado que soporta text-to-video, image-to-video y audio-to-video. La cuantizacion reduce el checkpoint original en BF16 de 42 GB a 15,79 GB (~14,71 GiB), aproximadamente un tercio del tamano, manteniendo, segun el autor, calidad cercana a BF16 en textura fina, iluminacion, movimiento temporal y audio estereo sincronizado a 48 kHz.
 
-LTX-2.5-QuantFunc-4bit es una cuantización de 4 bits del modelo LTX-2.5 de Lightricks, un modelo de difusión (DiT, Diffusion Transformer) de 22B parámetros orientado a la generación conjunta de vídeo y audio sincronizado. Lo desarrolla QuantFunc, un proyecto independiente especializado en compresión de modelos generativos, y se distribuye como pesos INT4 listos para su uso con la librería diffusers y con el ecosistema ComfyUI a través de su propio nodo personalizado.
+La relevancia practica reside en que permite ejecutar un modelo de 22B parametros en GPU de consumo, incluidas tarjetas con 8 GB de VRAM como la RTX 5060 Ti mediante offloading dinamico, y cubre arquitecturas NVIDIA SM75, SM86, SM89 y SM120 (series RTX 20, 30, 40 y 50, ademas de T4, A10, A40, L4, L40, RTX 6000 Ada y RTX PRO 6000 Blackwell). No es un checkpoint compatible con Diffusers ni ComfyUI estandar: requiere el ecosistema QuantFunc (ComfyUI-QuantFunc o el SDK de Python).
 
-El problema que resuelve es de índole práctica: el checkpoint BF16 original de LTX-2.5 ocupa unos 42 GB, lo que lo sitúa fuera del alcance de la mayoría de GPUs de consumo. Esta versión aplica una cuantización A4W4 (activaciones y pesos en 4 bits) basada en SVDQuant con rango 128, reduciendo el peso a 15,79 GB (aproximadamente 14,71 GiB), es decir, en torno a un tercio del original, manteniendo según el autor una calidad cercana a BF16.
+## Especificaciones tecnicas
 
-Es relevante ahora porque permite ejecutar un modelo de vídeo con audio nativo de 22B en tarjetas de la serie RTX 20 a RTX 50, incluidas configuraciones de 8 GB de VRAM mediante offloading dinámico, algo impensable con el modelo en precisión completa. La ficha describe la variante cuantizada, no el modelo base.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) conjunto de vídeo y audio; cuantización SVDQuant A4W4 rango 128 |
-| Parámetros totales | 22B (checkpoint destilado) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión, no de lenguaje) |
-| Tipos de cuantización | INT4 pesos × INT4 activaciones (A4W4), rango 128; checkpoint BF16 original de 42 GB |
-| Idiomas soportados | no disponible (el prompt textual se procesa mediante el text encoder Gemma 4 12B) |
-| Licencia | ltx-2-community-license-agreement (ver enlace en el repositorio de Lightricks) |
-| Formato de pesos | safetensors (`ltx-2.5-22b-distilled-quantfunc-int4-r128.safetensors`) |
+| Arquitectura | no disponible (modelo de difusion para video y audio; pipeline LTX2VideoPipeline en Diffusers) |
+| Parametros totales | 22B (variante destilada de Lightricks LTX-2.5) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 (4-bit, r128) |
+| Idiomas soportados | no disponible |
+| Licencia | ltx-2-community-license-agreement (other) |
+| Formato de pesos | QuantFunc safetensors propietario (`ltx-2.5-22b-distilled-quantfunc-int4-r128.safetensors`) |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base LTX-2.5 en la documentacion proporcionada. Se conoce que es un modelo de difusion para generacion conjunta de video y audio, con un pipeline de dos etapas: una primera etapa con un schedule sigma fijo de 8 pasos y una segunda etapa de refinamiento con upscaling de 3 pasos. El modelo es de tipo "guidance-distilled", por lo que se muestrea con CFG=1.0 y STG deshabilitado; usar schedules genericos degrada la salida.
 
-El modelo base LTX-2.5 es un Diffusion Transformer que genera de forma conjunta fotogramas de vídeo y audio estéreo a 48 kHz, es decir, un único modelo denoisa latentes de vídeo y de audio de manera coordinada en lugar de encadenar un generador de vídeo con un modelo de audio separado. La variante aquí descrita es la destilada de 22B, pensada para muestreo con un schedule reducido (8 pasos fijos en la etapa 1) en lugar del schedule completo del modelo no destilado.
-
-La contribución de QuantFunc no es un reentrenamiento, sino una compresión post-entrenamiento. Sobre SVDQuant añade dos mejoras algorítmicas: por un lado, una rama de bajo rango de rango 128 que absorbe una mayor proporción de la energía de los outliers de activación antes de la cuantización a 4 bits; por otro, transformaciones de suavizado de residuos compuestas que aplanan los outliers restantes para que la rejilla de 4 bits cubra la distribución real con un error mínimo. El objetivo declarado es evitar el desenfoque y la pérdida de detalle fino que provoca la cuantización A4W4 ingenua cuando los outliers de activación saturan el rango dinámico. No se detallan en la información disponible los datos de entrenamiento del modelo base ni si hubo fases de RLHF o DPO.
+La cuantizacion INT4 ha sido realizada por QuantFunc con su propio formato de pesos y motor de inferencia. No se detalla el metodo de cuantizacion (calibracion, granularidad, etc.) ni los datos de entrenamiento originales del modelo base.
 
 ## Capacidades
-
-- Generación de vídeo a partir de texto (text-to-video) con audio estéreo sincronizado a 48 kHz.
-- Generación de vídeo a partir de imagen (image-to-video), incluyendo flujos de dos etapas con upscaler de latentes.
-- Generación de audio a partir de audio y generación conjunta de audio y vídeo (audio-to-video, audio-video-generation).
-- Movimiento temporal suave y coherencia de iluminación y texturas finas, según las muestras publicadas por el autor.
-- Integración con ComfyUI mediante el nodo QuantFunc y con Python mediante el SDK QuantFunc.
-- Compatibilidad con el pipeline `LTX2VideoPipeline` de diffusers.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso ni agentes, por tratarse de un modelo generativo de medios y no de un modelo de lenguaje.
+- Generacion de video a partir de texto (text-to-video)
+- Generacion de video a partir de imagen (image-to-video)
+- Generacion de video a partir de audio (audio-to-video)
+- Generacion conjunta de video y audio sincronizado estereo a 48 kHz
+- Pipeline de dos etapas con refinamiento por upscaling latente
+- Resolucion de ejemplo: 896 x 1152, 121 fotogramas, 24 FPS (~5 segundos)
+- Soporte en ComfyUI mediante el nodo QuantFunc LTX loader
+- Soporte en Python mediante Quantfunc-Python-SDK
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues (no aplica a un modelo generativo de video)
 
 ## Casos de uso
-
-- Producción de vídeo publicitario de formato corto: el modelo genera clips de unos 5 segundos a 24 FPS con audio sincronizado, suficientes para piezas de redes sociales y banners animados, con la ventaja de que el audio nace alineado con la imagen y no requiere un pipeline de doblaje posterior.
-- Previsualización de storyboards con sonido: un equipo de guion puede convertir una imagen de referencia en un clip animado con ambiente sonoro para validar ritmo y atmósfera antes de rodar, usando el flujo image-to-video de dos etapas.
-- Diseño de sonido y Foley asistido: al generar audio y vídeo de forma conjunta, el modelo sirve para prototipar ambientes sonoros coherentes con la escena (olas, lava, fauna submarina) sin recurrir a bibliotecas de samples.
-- Iteración local en estaciones de trabajo con GPU de consumo: gracias a los 15,79 GB del checkpoint INT4 y al offloading dinámico, un creador individual con una RTX 5060 Ti de 8 GB puede experimentar sin alquilar GPUs en la nube.
-- Automatización de contenido en ComfyUI: el nodo QuantFunc permite insertar la generación de vídeo con audio en grafos más amplios (por ejemplo, sustituyendo el model loader de un flujo LTX-2.5 existente sin tocar prompts, VAEs ni el text encoder).
-- Investigación en compresión de modelos generativos: la variante sirve como referencia reproducible para estudiar el impacto de SVDQuant con rango 128 y suavizado de residuos en la calidad perceptiva de un DiT de 22B frente a su versión BF16.
-- Generación de material de archivo para prototipos de videojuegos: clips cortos en bucle con audio ambiente para escenas de prueba, generados en local y sin dependencia de servicios externos.
+- Generacion de clips publicitarios con audio: el modelo produce video y audio estereo sincronizado en una sola pasada, lo que permite generar anuncios cortos con locucion y efectos sin postprocesado de audio independiente.
+- Prototipado rapido de storyboards: con image-to-video se pueden animar keyframes fijos y obtener clips de ~5 segundos a 24 FPS para validar escenas antes de produccion.
+- Doblaje y sincronizacion con audio existente: la modalidad audio-to-video permite generar video que acompanie una pista de audio dada, util para visualizaciones musicales o contenido con narracion.
+- Creacion de contenido para redes sociales: la resolucion 896 x 1152 en formato vertical y la duracion de ~5 segundos encajan con formatos de video corto.
+- Iteracion en local en GPU de consumo: al ocupar 15,79 GB en INT4 y soportar offloading dinamico, permite experimentar con un modelo de 22B en tarjetas de 8 GB o 16 GB sin depender de la nube.
+- Integracion en flujos de ComfyUI: el modelo se carga sustituyendo unicamente el loader, manteniendo prompts, imagenes de entrada, text encoder, VAEs y el resto del workflow LTX-2.5 sin cambios.
+- Generacion de material visual para videojuegos y animacion: la coherencia temporal y el detalle de textura descritos por el autor lo hacen apto para fondos animados y cinemáticas cortas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (FVD, CLIP score, métricas de calidad de audio) ni comparaciones numéricas frente al checkpoint BF16 de LTX-2.5; únicamente afirmaciones cualitativas sobre la conservación de textura fina, iluminación, movimiento temporal y audio. Las muestras publicadas (Arctic Aurora, Cathedral Cello, Volcanic Lava, Abyssal Jellyfish) se generaron a 896 × 1152, 121 fotogramas, 24 FPS y unos 5 segundos, con audio estéreo sincronizado a 48 kHz mediante un flujo I2V de dos etapas, pero no constituyen una evaluación sistemática.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor afirma calidad "BF16-level" y muestra clips de ejemplo (Arctic Aurora, Cathedral Cello, Volcanic Lava, Abyssal Jellyfish) a 896 x 1152, 121 fotogramas, 24 FPS y audio estereo a 48 kHz, pero no se proporcionan metricas cuantitativas (FVD, CLIP score, MOS, etc.).
 
 ## Requisitos de hardware
-
-- VRAM estimada: el checkpoint pesa 15,79 GB (unos 14,71 GiB), por lo que en inferencia se necesita al menos esa cantidad más el overhead de activaciones, latentes y el text encoder. El autor indica que es viable en tarjetas de 8 GB de VRAM con offloading dinámico activado, aunque la VRAM real depende de la resolución, el número de fotogramas y el resto del grafo.
-- GPUs soportadas: NVIDIA SM75, SM86, SM89 y SM120, lo que cubre RTX 20, 30, 40 y 50 series, además de T4, A10, A40, L4, L40, RTX 6000 Ada y RTX PRO 6000 Blackwell.
-- Cabe en GPU de consumo: sí, incluidas tarjetas de 8 GB como la RTX 5060 Ti con offloading; en tarjetas de 16 GB o más el flujo es más holgado.
-- Opciones de despliegue: ComfyUI con el nodo ComfyUI-QuantFunc (versión >= 0.0.08, motor QuantFunc PC Engine >= 0.0.18), SDK QuantFunc para Python y el pipeline `LTX2VideoPipeline` de diffusers.
-- Componentes adicionales necesarios: text encoder `gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors`, VAEs de vídeo y audio y upscaler de latentes, que se mantienen sin cambios respecto al flujo LTX-2.5 estándar.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: el checkpoint INT4 ocupa 15,79 GB (~14,71 GiB) en disco; el autor indica que los pesos en 4-bit reducen el uso de memoria y ancho de banda aproximadamente 3x frente a BF16. El consumo real de VRAM depende de resolucion, numero de fotogramas y del resto del workflow.
+- GPU recomendadas: NVIDIA SM75, SM86, SM89 y SM120, es decir, RTX 20, 30, 40 y 50 series, ademas de T4, A10, A40, L4, L40, RTX 6000 Ada y RTX PRO 6000 Blackwell.
+- GPU de consumo: si, el autor menciona tarjetas de 8 GB VRAM como la RTX 5060 Ti con offloading dinamico de VRAM activado.
+- Opciones de despliegue: ComfyUI-QuantFunc (>= 0.0.08) o Quantfunc-Python-SDK (QuantFunc PC Engine >= 0.0.18). No es un checkpoint drop-in para Diffusers ni ComfyUI estandar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tipo de salida | Cuantización | Peso en disco | Licencia | Disponibilidad |
-|---|---|---:|---|---:|---|---|
-| LTX-2.5-QuantFunc-4bit | 22B | Vídeo + audio 48 kHz | INT4 A4W4 r128 | 15,79 GB | ltx-2-community-license-agreement | Hugging Face (109 descargas) |
-| Lightricks/LTX-2.5 (BF16) | 22B | Vídeo + audio 48 kHz | BF16 | ~42 GB | ltx-2-community-license-agreement | Hugging Face |
-| Otros modelos de vídeo con audio de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación relevante y documentada es frente al checkpoint BF16 del que deriva: misma arquitectura y capacidades, con una reducción de huella de aproximadamente 2,7× y la contrapartida de la cuantización. No se dispone en la información proporcionada de datos verificables sobre alternativas de otros fabricantes con generación conjunta de vídeo y audio.
+| Modelo | Parametros | Formato | Tamano | Licencia | Notas |
+|---|---|---|---|---|---|
+| LTX-2.5-QuantFunc-4bit | 22B | INT4 (QuantFunc safetensors) | 15,79 GB | ltx-2-community-license-agreement | Requiere ecosistema QuantFunc |
+| Lightricks LTX-2.5 (BF16) | 22B | BF16 | 42 GB | ltx-2-community-license-agreement | Modelo base; mayor huella de memoria |
+| Otros modelos de video-audio | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- La cuantización A4W4 introduce pérdida de información inevitable; el autor la describe como de calidad cercana a BF16, pero no aporta métricas objetivas que lo respalden, por lo que conviene validar la calidad en el caso de uso concreto antes de llevarla a producción.
-- Es un checkpoint destilado: debe muestrearse con su schedule nativo (8 pasos fijos en la etapa 1, con sigmas concretos); usar schedules genéricos degrada la salida, según advierte la propia model card.
-- El repositorio ocupa 15,8 GB y requiere descargar además el text encoder, los VAEs y el upscaler de latentes, lo que eleva el espacio en disco muy por encima del tamaño del checkpoint.
-- La licencia es la LTX-2 Community License Agreement, no una licencia de código abierto estándar; es imprescindible revisar sus términos antes de cualquier uso comercial, ya que puede imponer restricciones de ingresos, atribución o redistribución.
-- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas del prompt; al tratarse de un modelo de difusión, el riesgo principal no es la alucinación factual sino la generación de contenido no fiel al prompt, artefactos temporales y posibles sesgos en la representación de personas y escenas.
-- El soporte de GPU está limitado a arquitecturas NVIDIA concretas (SM75, SM86, SM89, SM120); no se menciona compatibilidad con AMD, Intel ni Apple Silicon.
-- El proyecto QuantFunc es independiente de Lightricks; la variante no está avalada oficialmente por el autor del modelo base y su mantenimiento futuro no está garantizado.
-- Con 109 descargas y 5 likes en el momento de la consulta, la adopción es todavía muy reducida, lo que limita la disponibilidad de reportes de terceros sobre problemas en producción.
+- No es compatible con Diffusers ni ComfyUI estandar: aunque el repo declara `library_name: diffusers`, el autor aclara que es solo para el conteo de descargas de Hugging Face; la carga requiere ComfyUI-QuantFunc o el SDK de QuantFunc.
+- Schedule de muestreo obligatorio: el checkpoint destilado exige el schedule sigma nativo (8 pasos en etapa 1, 3 pasos en etapa 2), CFG=1.0 y STG deshabilitado; schedules genericos degradan la salida.
+- Licencia restrictiva: la ltx-2-community-license-agreement puede imponer condiciones al uso comercial; debe revisarse antes de produccion.
+- Calidad de la cuantizacion: la afirmacion de calidad "BF16-level" proviene del autor y no esta respaldada por benchmarks publicados en la informacion disponible.
+- Riesgo de artefactos propios de la cuantizacion INT4 en texturas finas y movimiento temporal, no cuantificado.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos ni comportamiento de alucinacion en la informacion proporcionada.
+- Idiomas: no disponible.
+- Dependencia del ecosistema QuantFunc: el formato de pesos es propietario y requiere versiones minimas concretas de las herramientas.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/QuantFunc/LTX-2.5-QuantFunc-4bit
+- Hugging Face: https://huggingface.co/QuantFunc/LTX-2.5-QuantFunc-4bit
 - Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Licencia LTX-2: https://github.com/Lightricks/LTX-2/blob/main/LICENSE
 - Repositorio ComfyUI-QuantFunc: https://github.com/QuantFunc/ComfyUI-QuantFunc
-- SDK de Python QuantFunc: https://github.com/QuantFunc/Quantfunc-Python-SDK
-- Sitio web de QuantFunc: https://www.quantfunc.com/
+- SDK de Python: https://github.com/QuantFunc/Quantfunc-Python-SDK
+- Web de QuantFunc: https://www.quantfunc.com/
 - Perfil de QuantFunc en Hugging Face: https://huggingface.co/QuantFunc
-- Perfil de QuantFunc en ModelScope: https://www.modelscope.cn/profile/QuantFunc
-- Perfil de QuantFunc en Civitai: https://civitai.com/user/quantfunc
-- Discord de QuantFunc: https://discord.gg/jCp9TpFWcn
+- ModelScope: https://www.modelscope.cn/profile/QuantFunc
+- Civitai: https://civitai.com/user/quantfunc
+- Discord: https://discord.gg/jCp9TpFWcn
+- Licencia LTX-2: https://github.com/Lightricks/LTX-2/blob/main/LICENSE

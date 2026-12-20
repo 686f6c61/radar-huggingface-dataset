@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Fonzie0.2-4B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo Fonzie0.2-4B, publicada por el usuario mradermacher, conocido en el ecosistema por generar versiones cuantizadas de modelos open source para su uso con llama.cpp y herramientas compatibles. El repositorio no contiene pesos originales en safetensors, sino conversiones derivadas del modelo base alojado en devopsfortunato/Fonzie0.2-4B.
+Fonzie0.2-4B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo Fonzie0.2-4B, un modelo de lenguaje de aproximadamente 4.000 millones de parametros desarrollado por Haki0x y cuantizado por mradermacher. El modelo base esta construido sobre la arquitectura Qwen 3.5 y ha sido ajustado mediante LoRA para especializarse en tareas de agente, uso de herramientas (tool-use) y busqueda web, con soporte para italiano e ingles y capacidades de vision.
 
-El modelo base se presenta bajo el nombre "Fonzie0.2-4B", lo que sugiere 4 mil millones de parametros, pero el dato real de parametros en safetensors asociado al repositorio es de 333.514.240 (aproximadamente 334 millones). Esta discrepancia entre el nombre comercial y el recuento real de parametros debe tenerse en cuenta: el modelo es sustancialmente mas pequeno de lo que sugiere su denominacion.
+La relevancia de esta publicacion radica en que ofrece el modelo en un formato optimizado para inferencia local con llama.cpp y derivados (Ollama, LM Studio, etc.), lo que permite desplegar un modelo de 4B con capacidades de agente y vision en hardware de consumo. El repositorio incluye 13 cuantizaciones estaticas que van desde Q2_K (2,1 GB) hasta f16 (8,8 GB), ademas de dos ficheros mmproj para el componente multimodal.
 
-La relevancia de esta ficha es limitada en terminos de documentacion: no se dispone de model card sustantiva, licencia, idiomas declarados, pipeline ni resultados de benchmarks. El valor practico del repositorio reside en ofrecer multiples niveles de cuantizacion (desde Q2_K hasta F16) para facilitar el despliegue en hardware modesto mediante llama.cpp, siempre que el usuario acepte la falta de garantias documentales sobre el modelo base.
+La licencia Apache 2.0 facilita el uso comercial y la integracion en productos, aunque la informacion disponible sobre el entrenamiento, los datos utilizados y el rendimiento en benchmarks es muy limitada en la model card proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: transformer, presumiblemente; no confirmado) |
-| Parametros totales | 333.514.240 (dato real en safetensors); el nombre indica "4B" |
+| Arquitectura | Transformer (familia Qwen 3.5, segun tags) |
+| Parametros totales | ~4B (indicado en el nombre del modelo; recuento no verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Italiano (it) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Fonzie0.2-4B en la informacion proporcionada. El repositorio es una conversion a GGUF del modelo devopsfortunato/Fonzie0.2-4B, generada con la herramienta de cuantizacion de llama.cpp (se observan metadatos como `quantize_version: 2` y `output_tensor_quantised: 1`). No hay datos sobre composicion del dataset de entrenamiento, numero de tokens, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas.
+El modelo base Haki0x/Fonzie0.2-4B se construye sobre la arquitectura Qwen 3.5, segun los tags del repositorio, y emplea un ajuste LoRA (adaptador de bajo rango) para especializarse en tareas de agente, uso de herramientas y busqueda web. Los tags indican tambien capacidades de vision, lo que se confirma por la presencia de ficheros mmproj (multi-modal projection) en el repositorio GGUF, necesarios para el procesamiento de imagenes en llama.cpp.
 
-La unica informacion tecnica verificable es el conjunto de cuantizaciones generadas y el recuento real de parametros en safetensors (333.514.240), que contrasta con el "4B" del nombre. Esta discrepancia podria deberse a un modelo base mas pequeno de lo que sugiere su denominacion o a un error en el etiquetado.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Las cuantizaciones son estaticas, generadas por mradermacher, y no se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicacion. El repositorio ocupa 41,0 GB en total, lo que incluye todas las variantes y los ficheros multimodales.
 
 ## Capacidades
 
-- Generacion de texto: capacidad presumible por tratarse de un modelo de lenguaje, aunque no se documenta explicitamente.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Despliegue local: las cuantizaciones GGUF permiten inferencia en CPU y GPU con llama.cpp y compatibles.
+- Generacion de texto conversacional en italiano e ingles.
+- Razonamiento y respuesta a instrucciones complejas (modelo de tipo instruct/chat).
+- Uso de herramientas (tool calling / function calling), segun los tags del modelo.
+- Flujos de agente y razonamiento multi-paso, incluyendo busqueda web.
+- Capacidades de vision mediante los ficheros mmproj (procesamiento de imagenes).
+- Integracion con endpoints compatibles (tag `endpoints_compatible`).
+- Soporte de conversacion multi-turno.
 
 ## Casos de uso
 
-- Inferencia local en hardware modesto: las cuantizaciones Q2_K, Q3_K_S y Q4_K_S permiten ejecutar el modelo en equipos con poca VRAM o incluso en CPU, gracias al formato GGUF y al reducido numero real de parametros (334 millones).
-- Prototipado rapido con llama.cpp: util para probar pipelines de generacion de texto en entornos de desarrollo sin GPU dedicada, usando los ficheros Q4_K_M o Q5_K_M como equilibrio entre calidad y tamano.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece hasta 12 variantes, lo que permite medir el impacto de la cuantizacion en la perplejidad y la calidad de salida sobre un mismo modelo base.
-- Integracion en aplicaciones de escritorio: herramientas como Ollama, LM Studio o KoboldCpp pueden cargar los GGUF para asistentes locales sin conexion.
-- Educacion e investigacion: util como ejemplo practico de conversion y cuantizacion de modelos con llama.cpp, dado el reducido tamano del repo (1,0 GB).
-- Pruebas de concepto de bajo coste: para validar flujos de inferencia antes de migrar a modelos mayores y mejor documentados.
+- Agente de busqueda web en local: el modelo puede orquestar llamadas a herramientas de busqueda y sintetizar resultados en italiano o ingles, adecuado para asistentes personales desplegados en estaciones de trabajo sin conexion a la nube.
+- Asistente conversacional en italiano: gracias a su ajuste especifico para italiano, puede gestionar dialogos multi-turno en atencion al cliente o soporte interno con un coste de inferencia muy bajo (2,7-3,3 GB en cuantizaciones Q4/Q5).
+- Procesamiento de imagenes con vision: los ficheros mmproj permiten extraer texto o describir imagenes en pipelines de accesibilidad o digitalizacion de documentos, ejecutandose en GPUs de consumo.
+- Automatizacion de tareas con tool calling: integrable en flujos de automatizacion (por ejemplo, consulta de APIs, ejecucion de comandos) mediante function calling, con el modelo actuando como planificador.
+- Prototipado rapido de agentes: su tamano de 4B permite iterar rapidamente en local con llama.cpp u Ollama antes de escalar a modelos mayores, reduciendo costes de desarrollo.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse completamente en local con pesos GGUF y licencia Apache 2.0, es apto para entornos donde los datos no pueden salir de la organizacion.
+- Educacion e investigacion: util como modelo de referencia para estudiar ajustes LoRA sobre Qwen 3.5 y el comportamiento de agentes de 4B con vision.
 
 ## Benchmarks y rendimiento
 
@@ -52,30 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; por el recuento real de parametros (334 M), las cuantizaciones Q4_K_M y Q5_K_M deberian ocupar del orden de cientos de MB, y F16 en torno a 0,7 GB, aunque no se confirma en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por tamano, cualquier GPU consumer moderna (RTX 3060, RTX 4060, etc.) deberia ser suficiente, pero no hay datos oficiales.
-- Compatibilidad con GPU consumer: probablemente si, dado el tamano del repo (1,0 GB) y el recuento de parametros, aunque no confirmado.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, KoboldCpp, text-generation-webui con backend llama.cpp). vLLM y TGI no soportan GGUF de forma nativa general.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): aproximadamente 2,1 GB (Q2_K) hasta 8,8 GB (f16). Las cuantizaciones recomendadas Q4_K_M (2,9 GB) y Q5_K_M (3,3 GB) dejan margen para la cache KV.
+- Con vision activada, anadir el tamano del mmproj: 0,5 GB (Q8_0) o 0,8 GB (f16).
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM es suficiente para Q4/Q5; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema. En GPUs de 4 GB solo caben cuantizaciones Q2/Q3.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 6 GB o mas; tambien es viable en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base (no cuantizado) puede servirse con transformers/vLLM/TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre modelos comparables de la misma categoria ni de datos de rendimiento que permitan una comparacion rigurosa. El modelo base carece de documentacion publica suficiente para establecer equivalencias con alternativas conocidas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Fonzie0.2-4B-GGUF | ~4B | no disponible | Apache 2.0 | GGUF | Italiano/ingles, agente, vision, tool-use |
+| Qwen 3.5 4B (base) | ~4B | no disponible | no disponible | transformers | Arquitectura base sobre la que se ajusta Fonzie |
+| Modelos 4B de proposito general (p. ej. Llama 3.2 3B, Gemma 2 2B) | 2-4B | 8K-128K (segun modelo) | licencias variables | GGUF/safetensors | Sin especializacion en italiano ni tool-use/web-search |
+
+Nota: no se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a caracteristicas estructurales.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no se documentan arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para produccion.
-- Licencia no especificada: no se puede confirmar el uso comercial; debe contactarse con el autor del modelo base antes de cualquier despliegue productivo.
-- Discrepancia entre nombre ("4B") y parametros reales (334 M): riesgo de expectativas erroneas sobre capacidad y rendimiento.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones de calidad publicadas.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Modelo base de autor no verificado (devopsfortunato): sin reputacion establecida en el ecosistema.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad en modelos pequenos.
+- La model card no documenta el dataset de entrenamiento ni el proceso de ajuste, lo que dificulta evaluar sesgos y calidad real.
+- Riesgo de alucinacion inherente a modelos de 4B, especialmente en tareas de razonamiento complejo o busqueda web.
+- Idiomas soportados limitados a italiano e ingles; el rendimiento en castellano no esta garantizado.
+- La longitud de contexto no esta especificada, lo que impide planificar casos de uso con ventanas largas.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para produccion.
+- Las cuantizaciones ponderadas/imatrix no estan disponibles, lo que puede afectar la calidad en cuantizaciones bajas.
+- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base Qwen 3.5 subyacente antes de uso comercial.
+- El recuento de parametros de 4B proviene del nombre del modelo y no ha sido verificado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Fonzie0.2-4B-GGUF
-- Modelo base: https://huggingface.co/devopsfortunato/Fonzie0.2-4B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/Haki0x/Fonzie0.2-4B
+- Pagina de descargas de mradermacher: https://hf.tst.eu/model#Fonzie0.2-4B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

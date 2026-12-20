@@ -2,109 +2,100 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Broke-Mans-Edition es una cuantizacion GGUF podada a nivel de expertos del modelo MoE openbmb/MiniCPM5-15B-A2.5B, publicada por el usuario banyohavlusu23. El objetivo es hacer viable un modelo de mezcla de expertos de 15B parametros totales (2,5B activos) en GPUs de consumo de 6 GB y 8 GB de VRAM, sacrificando un cuarto de los expertos por capa (de 160 a 128 o 96) a cambio de mayor precision por peso (IQ3_S en lugar de IQ2_M).
+MiniCPM5-15B-A2.5B Broke-Man's Edition es una cuantización GGUF derivada del modelo base `openbmb/MiniCPM5-15B-A2.5B`, un transformer de tipo mixture-of-experts (MoE) de 15.000 millones de parámetros totales con 2.500 millones activos por token. La publica el usuario `banyohavlusu23` y su rasgo diferencial es que, en lugar de cuantizar a 2 bits todos los 160 expertos enrutados por capa (lo que degrada el razonamiento y rompe el tool calling), poda los expertos menos relevantes mediante REAP en cuatro dominios y reajusta el router y los expertos restantes para aproximar la salida de la capa completa en BF16.
 
-La propuesta es relevante porque, segun las mediciones del autor, las cuantizaciones tradicionales de 5-6 GB que conservan los 160 expertos caen a ~2 bits por peso y fracasan por agotamiento de presupuesto de razonamiento: el modelo piensa hasta agotar el limite de tokens o de turnos sin llegar a una respuesta. La version podada conserva los expertos asociados a codigo, uso de herramientas y matematicas, reajusta los pesos restantes y obtiene 16/20 tareas resueltas frente a 13/20 de bartowski IQ2_M en el mismo tamano de archivo.
+El resultado son dos ficheros GGUF de 5,84 GB (128 de 160 expertos) y 4,67 GB (96 de 160 expertos), con expertos en IQ3_S y atención en Q5_K–Q8_0, que caben en 6–8 GB de RAM o VRAM y mantienen el modo de razonamiento nativo y el soporte de herramientas del modelo base. Es relevante ahora porque permite ejecutar un MoE de 15B con razonamiento y agentes en portátiles, Apple Silicon, GPUs de 6–8 GB y dispositivos móviles con `llama.cpp`, `Ollama` o `LM Studio`, a un coste de memoria muy inferior al de las cuantizaciones completas de 160 expertos.
 
-El modelo esta orientado a generacion de texto, uso de herramientas y tareas agenticas en ingles, con licencia Apache 2.0 y formato GGUF para llama.cpp.
+La licencia es Apache 2.0 y el idioma declarado es únicamente inglés. El repositorio ocupa 10,5 GB y acumula 737 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (28 capas; capa 0 densa, 27 capas con 160 expertos enrutados, 16 activos por token mas un experto compartido) |
+| Arquitectura | Transformer MoE (mixture-of-experts) con 160 expertos enrutados por capa en el modelo base; 128 o 96 expertos tras poda REAP |
 | Parametros totales | 9.563.197.984 (metadatos del Hub); el modelo base se denomina 15B-A2.5B |
-| Parametros activos | 2,5B (segun el nombre del modelo base) |
-| Longitud de contexto | 65.536 tokens (32.768 recomendado en GPU de 6 GB) |
-| Tipos de cuantizacion | IQ3_S (dos variantes: 128 y 96 expertos por capa) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | 2,5B por token |
+| Longitud de contexto | 32K (fichero de 5 GB) y 65K (fichero de 6 GB), segun memoria disponible |
+| Tipos de cuantizacion | IQ3_S en expertos, Q5_K–Q8_0 en atención, matriz de importancia (imatrix) combinada de código y etiquetas think |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (para llama.cpp, Ollama, LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 28 capas: la capa 0 es densa y las 27 restantes tienen 160 expertos enrutados con 16 activos por token, mas un experto compartido. Esta variante aplica poda de expertos (expert pruning) y un proceso de "healing" para reajustar los pesos supervivientes al modelo completo.
+El modelo base es un MoE de 160 expertos enrutados por capa con 2,5B de parámetros activos por token. Esta edición no reentrena el modelo desde cero: aplica una poda de expertos guiada por REAP (Router-weighted Expert Activation Pruning) sobre cuatro dominios, eliminando los expertos con menor contribución en cada capa, y después "cura" (heal) el router y los expertos supervivientes para que la salida de la capa podada se aproxime a la de la capa completa original en BF16. El presupuesto de bits liberado se reinvierte en cuantizar los expertos a IQ3_S y la atención a Q5_K–Q8_0, en lugar de bajar los 160 expertos a ~2 bits.
 
-El pipeline descrito por el autor consta de: (1) calibracion con 387.000 tokens de codigo, llamadas a herramientas, matematicas y texto general, de los cuales el 35% son trazas de razonamiento del propio modelo (etiquetas think) para que la matriz de importancia vea al modelo operando con razonamiento activo; (2) calculo de saliencia por experto; y (3) eliminacion de expertos y reajuste de los restantes. La matriz de importancia (imatrix) tambien se genera con ese corpus. No se dispone de datos sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
+La matriz de importancia (imatrix) usada para la cuantización se construyó con datos de código y con las etiquetas think del modelo, de modo que se preservan las capacidades de razonamiento y de generación de código. El autor reporta una ablación controlada: un GGUF sin podar de 160 expertos (U160-CT, 5,97 GB) construido con la misma imatrix obtuvo 12/20 en el conjunto de desarrollo, frente a 16/20 del fichero podado de 128 expertos en IQ3_S (5,84 GB). No se detallan el número de tokens de entrenamiento del modelo base ni la composición completa del dataset, que corresponden a la model card de `openbmb/MiniCPM5-15B-A2.5B`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento con modo thinking activado por defecto (etiquetas think), con presupuesto de razonamiento configurable via `--reasoning-budget`.
-- Generacion y edicion de codigo en repositorios reales, incluyendo ediciones multi-archivo con el repositorio completo en el prompt.
-- Uso de herramientas (tool calling / function calling) con el formato `tools` / `tool_calls` del template de chat original, sin modificar.
-- Comportamiento agentico multi-turno: el autor evalua tareas con las herramientas `list_files`, `read_file`, `search`, `write_file` y `run_tests`, hasta 12 turnos.
-- Razonamiento matematico (los expertos asociados a matematicas se conservan en la poda).
-- API compatible con OpenAI mediante `llama-server` en `http://localhost:8080/v1`.
-- Capacidades multimodales, de audio o vision: no disponibles (pipeline text-generation).
+- Generación de texto conversacional en inglés con plantilla de chat nativa del modelo base.
+- Razonamiento en modo thinking nativo, con campo `reasoning_content` y presupuesto de razonamiento configurable (`--reasoning-budget`).
+- Generación de código, con cuantización guiada por imatrix de código para preservar esta capacidad.
+- Tool calling y function calling compatibles con la API de OpenAI (`tools` / `tool_calls`), verificado en `llama-server` estándar.
+- Uso en flujos agénticos y razonamiento multi-paso, apoyado en el modo thinking y el soporte de herramientas.
+- Ejecución en CPU, Apple Silicon (memoria unificada) y compilaciones móviles de `llama.cpp`, gracias a los 2,5B de parámetros activos.
+- Capacidades multimodales, de audio o de visión: no disponibles en esta ficha (el pipeline es text-generation).
 
 ## Casos de uso
 
-- Asistente de codigo en portatil con GPU de 8 GB: el archivo de 6 GB cabe completo en VRAM con hasta 65K de contexto, permitiendo cargar un repositorio pequeno en el prompt y pedir ediciones multi-archivo sin recurrir a la nube.
-- Agente de edicion de repositorios en local: con las herramientas `list_files`, `read_file`, `search`, `write_file` y `run_tests`, el modelo puede recorrer un proyecto, localizar el fallo y aplicar un parche, evaluado por el autor con 16/20 tareas resueltas en el conjunto de desarrollo.
-- Integracion en pipelines de CI/CD como revisor o generador de parches: la API compatible con OpenAI de `llama-server` permite sustituir llamadas a un endpoint remoto por inferencia local en maquinas con GPU de 6-8 GB.
-- Prototipado de agentes con tool calling sin coste de API: el template de chat original conserva el soporte de `tools` / `tool_calls` y `reasoning_content`, de modo que los clientes existentes para el modelo base funcionan sin cambios.
-- Entornos con requisitos de privacidad: al ejecutarse integramente en GPU local con llama.cpp, el codigo y los datos del repositorio no salen de la maquina.
-- Educacion e investigacion sobre poda de expertos: los dos archivos (128 y 96 expertos) permiten reproducir el compromiso entre numero de expertos, precision y tasa de exito en tareas de codigo.
-- Inferencia de bajo presupuesto en servidores pequenos: con 5,84 GB de archivo y ~6,5 GiB de VRAM a 32K, es desplegable en GPUs de gama de entrada o en instancias cloud economicas.
+- Asistente de código en portátil de 8 GB: cargar el fichero de 6 GB en `llama-server` con `-ngl 99 -c 32768 -fa on` permite autocompletado y explicación de código en inglés con razonamiento activado, sin depender de GPU de gama alta.
+- Agente con tool calling en producción ligera: el soporte nativo de `tools`/`tool_calls` y el modo thinking permiten orquestar llamadas a APIs (búsqueda, cálculo, acceso a ficheros) en un servidor con 8 GB de VRAM.
+- Despliegue en dispositivos móviles o Apple Silicon: con 2,5B activos por token y 4,67 GB de peso, el fichero de 5 GB cabe en memoria unificada y en compilaciones móviles de `llama.cpp` para asistentes offline.
+- Atención al cliente o chat multi-turno en inglés: la ventana de 32K–65K y la plantilla de chat conversacional permiten mantener contexto de conversación largo en hardware modesto.
+- Razonamiento con presupuesto controlado: el parámetro `--reasoning-budget 8192` acota el gasto de tokens de pensamiento, útil en pipelines donde el coste por consulta debe limitarse.
+- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de la poda de expertos frente a cuantizaciones completas de 160 expertos a 2 bits en tareas de código y razonamiento.
+- Prototipado en CI/CD: al ejecutarse en CPU con `llama.cpp`, puede integrarse en runners sin GPU para tareas de generación de código o revisión automatizada de textos en inglés.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (conjunto de desarrollo de 20 tareas y conjunto sellado de 12 tareas; grading con tests ocultos; llama-server b12977, contexto 65.536, todas las capas en GPU, thinking activo, presupuesto de razonamiento de 8.192 tokens por turno, temperatura 0,2, semilla 1001):
+Los datos disponibles son evaluaciones propias del autor sobre tareas de desarrollo y un conjunto sellado, no benchmarks estándar (MMLU, HumanEval, GSM8K).
 
-| Modelo | Expertos | Tamano | Dev (20) | Fresh sealed (12) | Resueltas/hora dev / fresh |
-|---|---|---|---|---|---|
-| Broke-Man's 6GB | 128 | 5,84 GB | 16/20 | 8/12 | 26,1 / 23,4 |
-| bartowski IQ2_M | 160 | 5,81 GB | 13/20 | 6/12 | 18,7 / 15,8 |
-| Broke-Man's 5GB | 96 | 4,67 GB | 12/20 | 8/12 | 18,9 / 24,1 |
-| mradermacher i1-IQ2_S | 160 | 4,58 GB | 0/8 | 0/12 | 0 / 0 |
+| Modelo / fichero | Expertos | Tamano | Dev (20 tareas) | Sellado (12 tareas) | Total (32) |
+|---|---:|---:|---:|---:|---:|
+| Broke-Man's 6GB IQ3_S | 128/160 | 5,84 GB | 16/20 | 8/12 | 24/32 |
+| bartowski IQ2_M | 160/160 | 5,81 GB | 13/20 | 6/12 | 19/32 |
+| Broke-Man's 5GB IQ3_S | 96/160 | 4,67 GB | no disponible | 8/12 | no disponible |
+| mradermacher i1-IQ2_S | 160/160 | 4,58 GB | no disponible | 0/12 | no disponible |
+| U160-CT (ablación sin podar) | 160/160 | 5,97 GB | 12/20 | no disponible | no disponible |
 
-Memoria y velocidad (RTX 4060 Laptop, 8 GB, todas las capas en GPU, flash attention):
-
-| Modelo | VRAM 32K | VRAM 65K | Prompt (pp512) | Generacion (tg128) |
-|---|---|---|---|---|
-| Broke-Man's 6GB | 6.476 MiB | 7.404 MiB | 3.430 tok/s | 96,5 tok/s |
-| bartowski IQ2_M | 6.440 MiB | 7.368 MiB | 3.092 tok/s | 104,1 tok/s |
-| Broke-Man's 5GB | 5.352 MiB | 6.280 MiB | 3.642 tok/s | 96,8 tok/s |
-| mradermacher i1-IQ2_S | 5.430 MiB | 6.358 MiB | 3.088 tok/s | 119,0 tok/s |
-
-Frente a bartowski IQ2_M en las mismas 32 tareas, el archivo de 6 GB resuelve 5 tareas que este falla y no falla ninguna que este resuelva. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor reporta una comparación emparejada 5–0 frente a `IQ2_M` (resuelve 5 tareas que `IQ2_M` falla y ninguna al contrario, prueba de signos unilateral p ≈ 0,03). La velocidad de generación medida en una RTX 4060 Laptop de 8 GB con `-ngl 99 -fa on` y `llama.cpp` b12977 es de 96,5 tok/s (`tg128`) para el fichero de 6 GB y 96,8 tok/s para el de 5 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,3 GiB a 32K y 7,2 GiB a 65K para el archivo de 6 GB; 5,2 GiB a 32K y 6,1 GiB a 65K para el de 5 GB (medido con todas las capas en GPU y flash attention).
-- GPU recomendadas: RTX 4060 Laptop de 8 GB (medicion del autor); el archivo de 6 GB esta pensado para tarjetas de 8 GB y el de 5 GB para tarjetas de 6 GB. No hay datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en GPUs de 6 GB y 8 GB con los archivos correspondientes.
-- Opciones de despliegue: llama.cpp (`llama-server` y `llama-bench`); el autor usa `llama-server -m <archivo> -ngl 99 -c 32768 -fa on --jinja --reasoning-budget 8192`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: 96,5 tok/s de generacion (tg128) y 3.430 tok/s de prompt (pp512) para el archivo de 6 GB en RTX 4060 Laptop; 96,8 tok/s y 3.642 tok/s para el de 5 GB.
+- VRAM/RAM estimada: 6,32 GiB a 32K y 7,23 GiB a 65K para el fichero de 6 GB; 5,23 GiB a 32K y 6,13 GiB a 65K para el fichero de 5 GB.
+- GPU recomendadas: RTX 4060 Laptop de 8 GB (medición del autor), tarjetas de 6–8 GB; en 12 GB o más el autor recomienda cuantizaciones completas de 160 expertos (Q4_K_M o Q6_K).
+- Cabe en GPU de consumo: sí, en tarjetas de 6 GB (fichero de 5 GB) y 8 GB (fichero de 6 GB).
+- También ejecutable en CPU, memoria unificada de Apple Silicon y compilaciones móviles de `llama.cpp`.
+- Opciones de despliegue: `llama.cpp` (b12977 o posterior, recomendado), `llama-server` con `--jinja`, `Ollama`, `LM Studio`.
+- Latencia y throughput: 96,5–96,8 tok/s en RTX 4060 Laptop de 8 GB; no se publican cifras para CPU ni Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Expertos | Tamano | Dev (20) | Fresh (12) | VRAM 32K | Licencia |
-|---|---|---|---|---|---|---|
-| Broke-Man's 6GB | 128 | 5,84 GB | 16/20 | 8/12 | 6.476 MiB | Apache 2.0 |
-| Broke-Man's 5GB | 96 | 4,67 GB | 12/20 | 8/12 | 5.352 MiB | Apache 2.0 |
-| bartowski IQ2_M | 160 | 5,81 GB | 13/20 | 6/12 | 6.440 MiB | Apache 2.0 (heredada del base) |
-| mradermacher i1-IQ2_S | 160 | 4,58 GB | 0/8 | 0/12 | 5.430 MiB | Apache 2.0 (heredada del base) |
-
-Todas las alternativas son cuantizaciones GGUF del mismo modelo base openbmb/MiniCPM5-15B-A2.5B, por lo que comparten arquitectura, contexto de 65.536 tokens e idioma. La diferencia esta en la estrategia de compresion: conservar los 160 expertos con ~2 bits por peso frente a podar expertos y subir la precision. Las cifras de mradermacher i1-IQ2_S en el conjunto de desarrollo se publican sobre 8 tareas, no sobre las 20.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Rendimiento reportado |
+|---|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B Broke-Man's 6GB | 15B / 2,5B (128/160 expertos) | 65K | Apache 2.0 | GGUF IQ3_S | 24/32 en suite del autor |
+| bartowski IQ2_M (base completo) | 15B / 2,5B (160/160 expertos) | no disponible | Apache 2.0 | GGUF IQ2_M | 19/32 en suite del autor |
+| mradermacher i1-IQ2_S (base completo) | 15B / 2,5B (160/160 expertos) | no disponible | Apache 2.0 | GGUF IQ2_S | 0/12 en suite sellada |
+| Cuantización completa Q4_K_M / Q6_K | 15B / 2,5B (160/160 expertos) | no disponible | Apache 2.0 | GGUF | no disponible (recomendada en 12 GB+) |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evidencia de rendimiento multilingue.
-- Los benchmarks son del propio autor, con conjuntos de evaluacion disenados por el mismo y sin revision externa; conviene tratarlos como indicativos.
-- La poda de expertos puede degradar capacidades fuera de codigo, herramientas y matematicas, que son las areas usadas para seleccionar los expertos supervivientes.
-- El modelo base es de 15B con 2,5B activos; la cuantizacion IQ3_S introduce perdida adicional de precision frente a formatos de mayor bit depth.
-- Riesgo de alucinacion inherente a modelos de este tamano, agravado por la cuantizacion agresiva.
-- El modo thinking consume tokens de salida; sin un presupuesto de razonamiento adecuado (`--reasoning-budget`) el modelo puede agotar el limite de tokens sin responder.
-- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de sus terminos; no se anaden restricciones adicionales conocidas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
-- El contexto maximo efectivo depende de la VRAM disponible: 32K en GPU de 6 GB, 65K en GPU de 8 GB.
+- Solo inglés: el modelo no declara soporte multilingüe, por lo que no es adecuado para castellano sin evaluación previa.
+- Es una cuantización de terceros, no un modelo oficial de OpenBMB; la calidad depende de la poda REAP y de la imatrix del autor.
+- La poda elimina 32 o 64 expertos por capa; puede degradar dominios no representados en la imatrix (código y etiquetas think).
+- Riesgo de alucinación y de bucles de razonamiento propio de cuantizaciones agresivas, mitigado pero no eliminado; el autor recomienda acotar `--reasoning-budget`.
+- Los benchmarks son propios y sobre un conjunto reducido (32 tareas), no comparables directamente con MMLU, HumanEval o GSM8K.
+- Requiere `llama.cpp` b12977 o posterior para el soporte completo de plantilla y razonamiento.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar los términos del modelo base `openbmb/MiniCPM5-15B-A2.5B`.
+- El repositorio tiene 737 descargas y 0 likes; el soporte de la comunidad es limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/banyohavlusu23/MiniCPM5-15B-A2.5B-Broke-Mans-Edition
+- Repositorio Hugging Face: https://huggingface.co/banyohavlusu23/MiniCPM5-15B-A2.5B-Broke-Mans-Edition
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Archivo 6GB IQ3_S: https://huggingface.co/banyohavlusu23/MiniCPM5-15B-A2.5B-Broke-Mans-Edition/blob/main/MiniCPM5-15B-A2.5B-Broke-Mans-Edition-6GB-IQ3_S.gguf
-- Archivo 5GB IQ3_S: https://huggingface.co/banyohavlusu23/MiniCPM5-15B-A2.5B-Broke-Mans-Edition/blob/main/MiniCPM5-15B-A2.5B-Broke-Mans-Edition-5GB-IQ3_S.gguf
-- Graficas de resultados (assets del repositorio): benchmark.png, size_vs_solved.png, per_task.png, episode_endings.png, solved_per_hour.png, memory_speed.png, pipeline.png, en la carpeta `assets/` del repositorio.
+- Colecciones del autor: https://huggingface.co/banyohavlusu23/collections
+- Colección de modelos de código: https://huggingface.co/collections/banyohavlusu23/coder-models-6b1f26847b76066ab7e6f5fa
+- Colección de agentes y tool callers: https://huggingface.co/collections/banyohavlusu23/agents-and-tool-callers-6b1f2686d5c4f52b0256b6cc
+- Colección de destilados Qwen4: https://huggingface.co/collections/banyohavlusu23/qwen4-35b-a3b-frontier-distills-6b1f26816175265f257bf82c
+- Repositorio GGUF: https://huggingface.co/banyohavlusu23/MiniCPM5-15B-A2.5B-Broke-Mans-Edition-GGUF

@@ -2,93 +2,84 @@
 
 ## Resumen
 
-Attune-Au1.5 es un ajuste fino del modelo Qwen4-35B-A3B (35.000 millones de parámetros totales, 3.000 millones activos en arquitectura MoE, con híbrido 3:1 de Gated DeltaNet y atención completa) desarrollado por el usuario bnjlebron. El modelo está entrenado específicamente para tareas de mejora recursiva (recursive self-improvement o RSI) y trabajo de investigación sobre datos reales y desordenados: lectura de logs sin procesar, diagnóstico de modos de fallo, escritura de correcciones ejecutables, verificación de métricas y iteración entre rondas.
+Attune-Au1.5 es un ajuste fino del modelo Qwen4-35B-A3B, desarrollado por el usuario bnjlebron, orientado a tareas de mejora recursiva (recursive self-improvement, RSI) y trabajo de investigación sobre datos reales: lectura de registros, diagnóstico de fallos, escritura de correcciones ejecutables y verificación de métricas en rondas sucesivas. El modelo parte de una arquitectura MoE híbrida de 35B parámetros totales con 3B activos y una proporción 3:1 entre capas Gated DeltaNet (estado recurrente de memoria constante) y atención completa, con una longitud de contexto nativa de 262 144 tokens.
 
-El repositorio distribuye el modelo como checkpoint FP8 autónomo de 33 shards (60,17 GB) con el LoRA ya fusionado, junto con un LoRA nativo para llama.cpp en formato GGUF (154 MB) y un enrutador cortical ("cortical router") de 4 primitivas (222 MB). La licencia es Apache 2.0 y el modelo base es Qwen/Qwen4-35B-A3B-FP8.
+El repositorio distribuye un checkpoint FP8 autónomo de 33 shards (60,17 GB) con el LoRA ya fusionado, además de un LoRA nativo en formato GGUF para llama.cpp (154 MB) y un enrutador cortical de 4 primitivas (222 MB). Sin embargo, el modelo fue retirado (recalled) el 18 de diciembre de 2026: su conjunto de entrenamiento de RSI presenta patrones de repetición que pueden provocar bucles aleatorios y regurgitación de datos de entrenamiento en ejecuciones largas. Los archivos permanecen disponibles únicamente por reproducibilidad y no deben usarse en producción ni en flujos agénticos de largo horizonte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido 3:1 (Gated DeltaNet + atención completa), con Sparse Engram y Layer-1 PLE Gate |
-| Parametros totales | 35.000 millones (según el modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3.000 millones (MoE) |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | FP8 (checkpoint principal), GGUF (UD-Q6_K_XL como base del LoRA), BF16 para fusión |
+| Arquitectura | Transformer MoE híbrido: 3:1 Gated DeltaNet + atención completa (30 de 40 capas con estado recurrente O(1)) |
+| Parametros totales | 35B (según modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (MoE) |
+| Longitud de contexto | 262 144 tokens nativos |
+| Tipos de cuantizacion | FP8 (checkpoint principal), GGUF UD-Q6_K_XL (backbone), LoRA GGUF nativo |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (33 shards FP8), GGUF (LoRA y cortical router) |
+| Formato de pesos | safetensors (33 shards FP8, 60,17 GB), GGUF (LoRA 154 MB y enrutador cortical 222 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, que combina un esquema híbrido 3:1 de Gated DeltaNet (30 de las 40 capas son estados recurrentes de memoria constante O(1)) y atención completa. Sobre esa base se han fusionado dos componentes: un LoRA de rango 32 sobre atención y Gated DeltaNet (28,5 millones de parámetros, 0,05 % del backbone, 130 proyecciones) entrenado durante 60 pasos densos (1,47 millones de tokens, 24.576 tokens por paso) sobre el corpus `bnjlebron/attune-rsi-corpus-v1`, y un parche Sparse Engram con Layer-1 PLE Gate (15.453 filas de engram y 6 pesos de puerta PLE) fusionado con un desplazamiento exacto de escala FP8 en potencias de 2, sin valores recortados en los 33 shards (64.361 tensores verificados).
+El modelo hereda la arquitectura de Qwen4-35B-A3B: un MoE con 35B parámetros totales y 3B activos, donde 30 de las 40 capas emplean Gated DeltaNet (estado recurrente de memoria constante) y las restantes usan atención completa. Esta proporción 3:1 permite que una caché KV de 131 072 tokens ocupe aproximadamente 2,7 GB en FP16 o 1,3 GB en Q8_0.
 
-El LoRA se fusionó en BF16 sin NaN ni Inf y se empaquetó como checkpoint FP8 autónomo, además de exportarse como LoRA nativo GGUF con 200 tensores `qwen4exp` y matemática de bloque diagonal fusionada para `attn_qkv_gate`, verificado sin avisos en `llama-server`. El repositorio incluye también un parche en C++17 para llama.cpp en la rama `attune-au1` del fork de legobele.
+Sobre el backbone UD-Q6_K_XL se fusionaron: un LoRA de rango 32 en atención y Gated DeltaNet (28,5M parámetros, 0,05 % del backbone, 130 proyecciones) entrenado durante 60 pasos con 1,47M tokens (24 576 tokens por paso) sobre el corpus `bnjlebron/attune-rsi-corpus-v1`; y un parche Sparse Engram post-2025 con compuerta PLE en la capa 1 (15 453 filas de engram y 6 pesos de compuerta), fusionado con un desplazamiento de escala FP8 en potencias de 2 sin valores recortados en los 64 361 tensores verificados. El modelo emplea etiquetas think con bloques de razonamiento más largos que el modelo base, por lo que recomienda contextos de 128k a 262k tokens y `max_tokens` de 16k a 64k.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos con bloques de pensamiento extensos (etiquetas think).
-- Mejora recursiva (RSI): diagnóstico de modos de fallo, escritura de correcciones ejecutables, verificación de métricas retenidas e iteración entre rondas.
-- Análisis de logs sin procesar y datos de investigación desordenados.
-- Generación de código ejecutable y parches verificables.
-- Enrutamiento latente continuo de profundidad de pensamiento mediante el cortical router de 4 primitivas.
-- Soporte de contexto largo (hasta 262.144 tokens) con caché KV reducida gracias a las capas DeltaNet.
-- Capacidades multimodales de imagen a texto declaradas en los tags del repositorio (`image-text-to-text`), aunque no se detallan en la model card.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento multi-etapa con bloques de pensamiento extendidos (etiquetas think).
+- Diagnóstico de fallos a partir de registros en bruto y escritura de correcciones ejecutables.
+- Iteración en rondas sucesivas con verificación de métricas en conjuntos reservados (flujo RSI).
+- Procesamiento de entradas de imagen y texto (etiqueta `image-text-to-text`).
+- Soporte de contexto largo: hasta 262 144 tokens nativos.
+- Enrutador cortical de 4 primitivas para pensamiento latente continuo y enrutamiento de profundidad.
+- Compatibilidad con endpoints y despliegue mediante vLLM, Transformers y llama.cpp (fork específico).
 
 ## Casos de uso
 
-- Diagnóstico automático de fallos en entrenamiento: el modelo lee logs de entrenamiento, identifica por qué la pérdida de validación se estanca y propone ablaciones falsables, como se muestra en el ejemplo de la model card.
-- Bucles autónomos de investigación: con contexto de 131.072 a 262.144 tokens y `max_tokens` de 16.384 a 65.536, puede iterar entre rondas manteniendo el hilo de múltiples archivos, logs de herramientas y resultados intermedios.
-- Generación de parches de código verificables: escribe código ejecutable y comprueba métricas retenidas, adecuado para pipelines donde cada corrección debe ser falsable.
-- Análisis de logs sin procesar en producción: la ventana de contexto larga permite ingerir logs extensos completos sin troceado agresivo.
-- Enrutamiento adaptativo de esfuerzo de razonamiento: el cortical router permite ajustar la profundidad de pensamiento según la dificultad de la consulta, útil en entornos con presupuesto de cómputo variable.
-- Despliegue local con llama.cpp: el LoRA GGUF de 154 MB sobre `UD-Q6_K_XL` permite ejecutar el ajuste en hardware de consumo sin servir el checkpoint FP8 completo.
-- Investigación sobre auto-mejora de modelos: el corpus y los artefactos publicados permiten reproducir y extender experimentos de RSI.
+- Investigación de fallos en entrenamiento: el modelo lee registros de validación y propone ablaciones falsables con contexto de 128k tokens, adecuado para trazas largas de experimentos.
+- Automatización de ciclos de depuración: integrado en un bucle que lee registros, diagnostica y escribe parches ejecutables, aprovechando su entrenamiento en trazas de investigación multi-etapa.
+- Análisis de repositorios extensos: con 262 144 tokens de contexto puede cargar múltiples archivos y registros de herramientas en una sola ventana.
+- Evaluación de hipótesis con verificación numérica: su entrenamiento incluye comprobación de métricas en conjuntos reservados, útil para tareas de validación automatizada.
+- Despliegue local cuantizado: mediante llama.cpp con el LoRA GGUF de 154 MB sobre el backbone UD-Q6_K_XL, para entornos sin GPU de gran memoria.
+- Enrutamiento adaptativo de profundidad: el enrutador cortical permite ajustar el esfuerzo de razonamiento según la tarea.
+- Advertencia: todos estos casos quedan condicionados a la retirada del modelo; no se recomienda su uso en producción ni en flujos agénticos de largo horizonte.
 
 ## Benchmarks y rendimiento
 
-Resultados comparativos del autor entre el modelo base Qwen4-35B-A3B y Attune-Au1.5 sobre conjuntos de test sin solapamiento, con el mismo backbone `UD-Q6_K_XL` y los mismos límites de tokens:
-
-| Suite | Metrica | Base Qwen4-35B-A3B | Attune-Au1.5 | Delta |
-|---|---|---|---|---|
-| C3 Held-Out Attune 5-Stage (n=100) | NLL medio / Perplejidad | 3,7515 (42,59 PPL) | 2,1592 (8,66 PPL) | 4,92× menor PPL (-1,592 nats) |
-| O1 Live 3-Rd Autonomous RSI (n=5, 768t) | Ganancia normalizada media | 0,0 % (0/5 entornos) | +16,6 % (2/5 entornos) | +64 % en E1, +19 % en E2 |
-| O1 Live 3-Rd Autonomous RSI (15 rondas) | Tasa de código ejecutable válido | 0,0 % | 26,7 % | +26,7 pp |
-| O3b Vague Logs sin skill (n=8) | Puntuación de rúbrica (/10) | 2,19 | 2,66 | +0,47 |
-
-El autor advierte que con límites de tokens muy bajos (384-512 tokens) el modelo se corta a mitad de razonamiento: en el mismo adaptador, C1 pasa de 10 % a 512 tokens a 60 % a 1.024 tokens, y C2 de 13,9 % a 384 tokens a 36,1 % a 768 tokens.
+La model card incluye una comparativa cabeza a cabeza entre el modelo base Qwen4-35B-A3B y Attune-Au1.5 sobre conjuntos de prueba sin solapamiento, con el mismo backbone UD-Q6_K_XL y los mismos límites de tokens. Los datos numéricos de la tabla están truncados en la información disponible, salvo dos ejemplos citados en el texto: en la suite C1 la precisión pasó del 10 % con 512 tokens al 60 % con 1 024 tokens; en C2, del 13,9 % con 384 tokens al 36,1 % con 768 tokens. El autor atribuye estas diferencias a que los límites cortos interrumpen los bloques de razonamiento antes de llegar al código o a `FINAL_ANSWER:`.
 
 ## Requisitos de hardware
 
-- Checkpoint FP8 completo: 60,17 GB en disco; requiere GPU con al menos ~64-80 GB de VRAM para servirlo en FP8 (A100 80 GB, H100 80 GB o múltiples RTX 4090).
-- Caché KV: una ventana de 131.072 tokens ocupa ~2,7 GB en FP16 o ~1,3 GB en Q8_0 gracias a las 30 capas DeltaNet de memoria constante.
-- Despliegue local con llama.cpp: el LoRA GGUF de 154 MB sobre `UD-Q6_K_XL` permite ejecutar en GPU de consumo, aunque el tamaño del backbone cuantizado no se detalla en la información disponible.
-- Opciones de despliegue: vLLM (`vllm serve` con `--trust-remote-code`), Transformers, llama.cpp (rama `attune-au1` del fork de legobele) y Ollama no está mencionado.
+- Checkpoint FP8 completo: 60,17 GB en disco; requiere GPU con al menos 64 GB de VRAM para carga completa (A100 80GB, H100, H200).
+- Backbone GGUF UD-Q6_K_XL con LoRA de 154 MB: viable en GPU de consumo de 24 GB (RTX 4090) con cuantización Q6, y en equipos con menos VRAM usando cuantizaciones menores.
+- Caché KV: 131 072 tokens ocupan aproximadamente 2,7 GB en FP16 o 1,3 GB en Q8_0, gracias a las capas Gated DeltaNet de estado constante.
+- Despliegue: vLLM (`vllm serve` con `--trust-remote-code`), Transformers con `device_map="auto"`, y llama.cpp mediante el fork `legobele/llama.cpp` rama `attune-au1`.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| Attune-Au1.5 | 35B totales / 3B activos (MoE) | 262.144 | Apache 2.0 | Ajuste RSI sobre Qwen4-35B-A3B |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | 262.144 | Apache 2.0 | Modelo base sin ajuste RSI |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | No se han encontrado datos en la información proporcionada |
+| Attune-Au1.5 | 35B totales / 3B activos | 262 144 | Apache 2.0 | Retirado (recalled) |
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | 262 144 | Apache 2.0 | Disponible |
+| Attune-Au2 | no disponible | no disponible | no disponible | Retirado (recalled) |
+
+El único comparable directo con datos suficientes es el modelo base Qwen4-35B-A3B, del que Attune-Au1.5 es un ajuste fino. Attune-Au2 comparte linaje y fue retirado el mismo día por el mismo problema de bucles.
 
 ## Limitaciones y advertencias
 
-- El modelo genera bloques de pensamiento más largos que el base; con límites de tokens por debajo de 1.000 se corta antes de llegar al código o a la respuesta final.
-- Los benchmarks publicados usan conjuntos pequeños (n=5 a n=100) y límites de tokens reducidos en algunos casos, lo que limita la generalización de las cifras.
-- No se dispone de información sobre idiomas soportados ni sobre sesgos conocidos.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria independiente.
-- El recuento de parámetros no está verificado y el tamaño del repo (60,9 GB) incluye artefactos adicionales además de los pesos.
-- Uso comercial permitido por la licencia Apache 2.0, pero el modelo base Qwen4-35B-A3B debe cumplir sus propios términos.
-- Requiere `trust_remote_code=True` en Transformers y vLLM, lo que implica ejecutar código del repositorio.
+- Modelo retirado (recalled) el 18 de diciembre de 2026: no debe usarse para trabajo agéntico ni de largo horizonte.
+- El conjunto de entrenamiento de RSI contiene patrones de repetición (enumeración de filas, narración de bucles de reparación, señales de parada débiles) que pueden causar bucles aleatorios y regurgitación de datos de entrenamiento en ejecuciones largas.
+- Los bloques de razonamiento son más largos que en el modelo base; con límites de tokens inferiores a 1 000 se interrumpen antes de producir la respuesta final.
+- Los archivos permanecen solo por reproducibilidad; las afirmaciones de capacidades de la model card son históricas y no deben usarse para decisiones de despliegue.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible como dato específico, aunque la regurgitación de datos de entrenamiento es un riesgo documentado.
+- Idiomas soportados: no disponible.
+- Licencia Apache 2.0 permite uso comercial, pero la retirada del modelo desaconseja su empleo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bnjlebron/Attune-Au1.5
-- Corpus de entrenamiento: `bnjlebron/attune-rsi-corpus-v1` (referenciado en la model card)
 - Fork de llama.cpp: https://github.com/legobele/llama.cpp/tree/attune-au1
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Corpus de entrenamiento citado: `bnjlebron/attune-rsi-corpus-v1` (referencia en la model card, sin URL directa disponible)

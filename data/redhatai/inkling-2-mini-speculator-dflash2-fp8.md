@@ -2,52 +2,54 @@
 
 ## Resumen
 
-Inkling-2-Mini-speculator.dflash2-FP8 es un modelo borrador (drafter) para decodificacion especulativa del verificador Inkling 2 Mini (thinkingmachines/Inkling-2-Mini), publicado por RedHatAI. No es un modelo de lenguaje autonomo: se usa junto al verificador para proponer tokens que este valida, acelerando la generacion sin cambiar la distribucion de salida. Su arquitectura de borrador consta de tres capas decoder con atencion deslizante de 1.024 tokens y un bloque de borrador de tamano 8 con muestreo de ancla.
+Inkling-2-Mini-speculator.dflash2-FP8 es un modelo borrador (*drafter*) para decodificacion especulativa, publicado por RedHatAI como version cuantizada en FP8 por bloques del modelo base RedHatAI/Inkling-2-Mini-speculator.dflash2. Su funcion no es generar respuestas finales, sino proponer tokens candidatos que un modelo verificador de mayor tamano (thinkingmachines/Inkling-2-Mini) acepta o rechaza, acelerando la inferencia sin alterar la distribucion de salida cuando se aplica muestreo de rechazo estandar.
 
-La variante FP8-block cuantiza los pesos a FP8 E4M3 en bloques de 128x128 con escalas de activacion dinamicas en grupos de 128, manteniendo en BF16 el selector de candidatos, las proyecciones de convolucion y las normalizaciones. El archivo de pesos ocupa 497.445.368 bytes, un 35,5 % menos que la version BF16, y los metadatos del Hub indican 385.819.392 parametros totales.
+El modelo emplea una arquitectura de tres capas decoder con atencion deslizante de 1.024 tokens y un bloque de borrador de tamano 8 con muestreo de ancla. Captura los estados ocultos del verificador en los indices `[0, 41, 42, 47, 48]` para condicionar las propuestas. La cuantizacion FP8 E4M3 en bloques de 128x128 reduce el fichero de pesos a 497.445.368 bytes, un 35,5 % menos que la version BF16, con escalas de activacion FP8 dinamicas en grupos de 128.
 
-Es relevante porque permite desplegar decodificacion especulativa con DFlash2 en vLLM sobre GPUs H100 con una perdida minima de longitud de aceptacion (aceptacion agregada de 4,568 frente a 4,558 en BF16 en MRCR 8-needle) y un rendimiento del verificador 2,18 veces superior al modo solo verificador.
+Es relevante ahora porque la decodificacion especulativa se ha consolidado como tecnica estandar para reducir latencia en despliegues de LLM en produccion, y esta version cuantizada mantiene la tasa de aceptacion del borrador BF16 (diferencia inferior al 5 % en la mayoria de benchmarks) mientras reduce el consumo de memoria del drafter. El modelo esta disenado para servirse con vLLM y el metodo dflash, y fue evaluado en NVIDIA H100.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificacion especulativa DFlash2: tres capas decoder con atencion deslizante de 1.024 tokens |
+| Arquitectura | Transformer decoder de 3 capas con atencion deslizante de 1.024 tokens (borrador especulativo DFlash2) |
 | Parametros totales | 385.819.392 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | No especificada para el borrador; el verificador se evalua con hasta 1.204.224 tokens (limite experimental) y 32.768 tokens en la configuracion de servicio recomendada |
-| Tipos de cuantizacion | FP8 E4M3 en bloques de 128x128 con escalas de activacion FP8 dinamicas en grupos de 128; componentes en BF16 |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible como valor propio del drafter; el verificador se evaluo con hasta 1.204.224 tokens en modo experimental y 327.680 en pruebas MRCR |
+| Tipos de cuantizacion | FP8 E4M3 en bloques de 128x128 con escalas FP32; activaciones FP8 dinamicas en grupos de 128; componentes en BF16 (selector de candidatos, proyecciones de convolucion y normalizacion) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (formato float-quantized, esquema compressed-tensors) |
+| Formato de pesos | safetensors (formato `float-quantized` de compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de tres capas decoder con atencion deslizante de 1.024 tokens, disenado para capturar los estados ocultos del verificador en los IDs de captura `[0, 41, 42, 47, 48]`. Genera bloques de borrador de tamano 8 mediante muestreo de ancla y se integra en vLLM con el metodo `dflash`. La cuantizacion se aplico con LLM Compressor 0.15.0 y compressed-tensors 0.20.1 usando `QuantizationModifier` con el esquema `FP8_BLOCK` sobre 22 matrices (proyecciones de atencion, MLP y proyeccion de entrada de estados ocultos del verificador), con escalas de bloque en FP32. El manifiesto de cuantizacion incluye checksums de origen y salida.
+El modelo es un borrador especulativo de tipo DFlash2 con tres capas decoder y atencion deslizante de 1.024 tokens. Genera bloques de 8 tokens candidatos mediante muestreo de ancla y se condiciona a los estados ocultos del verificador capturados en los indices `[0, 41, 42, 47, 48]`. Las proyecciones de atencion, MLP y la proyeccion de entrada de estados ocultos del verificador estan cuantizadas en FP8, mientras que el selector de candidatos, las proyecciones de convolucion y las normalizaciones permanecen en BF16.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Los datos de evaluacion indican que el borrador se selecciono usando prompts de benchmark, lo que conviene tener en cuenta al interpretar los resultados.
+La cuantizacion se realizo con LLM Compressor 0.15.0 y compressed-tensors 0.20.1, aplicando el esquema `FP8_BLOCK` mediante `QuantizationModifier` sobre 22 matrices seleccionadas, con escalas de bloque en FP32 y escalas de activacion calculadas dinamicamente en inferencia. El manifiesto de cuantizacion incluye checksums de origen y salida. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO; la model card solo documenta el proceso de cuantizacion y la evaluacion.
 
 ## Capacidades
 
-- Generacion de propuestas de tokens para decodificacion especulativa junto al verificador Inkling 2 Mini.
-- Integracion con vLLM mediante `--speculative-config` con metodo `dflash` y cuantizacion `compressed-tensors`.
-- Soporte de muestreo probabilistico de borradores y rechazo estandar.
-- Funcionamiento con hasta 7 u 8 tokens especulativos por paso (`num_speculative_tokens`).
-- Evaluado en contextos largos de hasta mas de 1 millon de tokens (MRCR 8-needle).
-- No es un modelo conversacional: no genera respuestas por si mismo ni soporta tool calling, agentes o capacidades multimodales.
+- Generacion de tokens candidatos para decodificacion especulativa en bloques de hasta 8 propuestas por paso.
+- Integracion con el verificador Inkling-2-Mini mediante captura de estados ocultos en indices concretos.
+- Soporte de muestreo probabilistico de propuestas y muestreo de rechazo estandar.
+- Compatible con vLLM mediante el metodo `dflash` y el backend `compressed-tensors`.
+- Soporte de contextos largos heredado del verificador: se evaluo con prompts de hasta 1.196.481 tokens en modo experimental.
+- Capacidades de razonamiento, codigo, matematicas y multilinguee evaluadas indirectamente a traves de la tasa de aceptacion del verificador en SPEED-Bench.
+- No es un modelo de proposito general: no genera respuestas finales por si mismo ni soporta tool calling o uso como agente de forma autonoma.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion con vLLM: desplegar Inkling 2 Mini con este borrador para reducir la latencia por token generado, manteniendo la calidad del verificador gracias al rechazo estandar.
-- Servicio de alto rendimiento en H100: la configuracion recomendada (TP=1, `max-model-len` 32768, `max-num-seqs` 128) permite servir cargas concurrentes con 2,18 veces mas rendimiento del verificador que el modo solo verificador.
-- Evaluacion de agentes de razonamiento largo: el borrador mantiene aceptacion estable en prompts de hasta 1M de tokens, adecuado para pipelines con contexto extenso y modo de razonamiento maximo.
-- Generacion de codigo asistida: los benchmarks de HumanEval y MBPP muestran aceptacion agregada de 4,322 y 4,516, lo que lo hace apto para tareas de codigo con verificador Inkling 2 Mini.
-- Procesamiento de documentos largos (RAG y resumen): la aceptacion en MRCR 8-needle se mantiene por encima de 4,5 en la mayoria de rangos de longitud, util para resumen y extraccion sobre contextos de cientos de miles de tokens.
-- Despliegue con memoria reducida: al ocupar un 35,5 % menos que la version BF16, permite ajustar presupuestos de VRAM en nodos con verificador y borrador co-localizados.
+- Aceleracion de inferencia en produccion: el drafter propone hasta 7-8 tokens por paso que el verificador Inkling-2-Mini acepta o rechaza, logrando 2,18x de throughput frente a la ejecucion solo con verificador en H100.
+- Despliegue de bajo coste en servidores con memoria limitada: al ocupar un 35,5 % menos que la version BF16 (497 MB frente a ~771 MB), permite reservar mas VRAM para el verificador o para mayor concurrencia.
+- Servicio de chat interactivo con latencia reducida: con `num_speculative_tokens` ajustado a 7 y concurrencia de hasta 128 secuencias, reduce el tiempo por token percibido en conversaciones multi-turno.
+- Procesamiento de documentos largos: el borrador mantiene tasas de aceptacion superiores a 4,2 en MRCR 8-needle incluso con prompts de 512K-1M tokens, adecuado para RAG sobre corpus extensos.
+- Evaluacion de pipelines de decodificacion especulativa: sirve como referencia para medir el impacto de la cuantizacion FP8 en la tasa de aceptacion frente al borrador BF16 en entornos de investigacion.
+- Integracion en serving con vLLM: se configura via `--speculative-config` con `method: dflash`, `quantization: compressed-tensors` y `draft_sample_method: probabilistic`, lo que permite activarlo sin cambios en el modelo verificador.
+- Generacion de codigo asistida en IDE: los benchmarks de HumanEval y MBPP muestran tasas de aceptacion de 4,322 y 4,516 respectivamente, lo que se traduce en aceleracion efectiva en tareas de autocompletado.
 
 ## Benchmarks y rendimiento
 
-Aceptacion agregada (longitud de aceptacion agrupada, 1 + tokens aceptados / pasos de verificacion), BF16 frente a FP8-block, con 8 propuestas probabilisticas y rechazo estandar:
+Los datos publicados miden la longitud de aceptacion agrupada (uno mas los tokens aceptados dividido por pasos de verificacion) con temperatura 1, esfuerzo de razonamiento maximo, 8 propuestas probabilisticas, rechazo estandar y limite de salida de 4.096 tokens. No son puntuaciones de calidad del modelo, sino metricas de eficiencia del borrador.
 
 | Benchmark | Peticiones emparejadas | BF16 | FP8-block |
 |---|---:|---:|---:|
@@ -58,7 +60,7 @@ Aceptacion agregada (longitud de aceptacion agrupada, 1 + tokens aceptados / pas
 | MT-Bench | 160 | 3,369 | 3,349 |
 | MRCR 8-needle | 100 | 5,019 | 4,803 |
 
-SPEED-Bench cualitativo (930 peticiones, concurrencia 32):
+Resultados cualitativos de SPEED-Bench (930 peticiones, concurrencia 32):
 
 | Categoria | Peticiones | BF16 | FP8-block |
 |---|---:|---:|---:|
@@ -75,7 +77,7 @@ SPEED-Bench cualitativo (930 peticiones, concurrencia 32):
 | Writing | 84 | 2,984 | 2,964 |
 | Overall | 930 | 3,388 | 3,373 |
 
-Contexto largo MRCR 8-needle (800 peticiones, TP=4 en cuatro H100, limite experimental de 1.204.224 tokens):
+Aceptacion en contexto largo (MRCR 8-needle, 800 peticiones, 4x H100, contexto experimental de 1.204.224 tokens):
 
 | Longitud de prompt | Peticiones | BF16 | FP8-block |
 |---|---:|---:|---:|
@@ -90,35 +92,36 @@ Contexto largo MRCR 8-needle (800 peticiones, TP=4 en cuatro H100, limite experi
 | Mas de 1M | 27 | 4,810 | 4,892 |
 | Overall | 800 | 4,558 | 4,568 |
 
-Rendimiento e interactividad: FP8-block logra 2,18 veces el rendimiento del modo solo verificador y 1,008 veces el rendimiento del borrador BF16 (medias geometricas de 36 comparaciones emparejadas, una ejecucion por configuracion, concurrencias de 1 a 128 en una H100).
+Rendimiento: 2,18x de throughput frente a verificador solo y 1,008x de throughput del drafter frente a BF16, medias geometricas sobre 36 comparaciones emparejadas en una H100, concurrencias 1, 8, 16, 32, 64 y 128 con limite de 128 secuencias y tope de salida de 2.048 tokens.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio: 1,0 GB; archivo de pesos de 497.445.368 bytes.
-- VRAM estimada: el borrador cabe holgadamente en GPU consumer; el requisito dominante es el verificador Inkling 2 Mini, no incluido en este repositorio.
-- GPU recomendadas: NVIDIA H100 para las configuraciones evaluadas (TP=1 en concurrencias hasta 128; TP=4 para contexto de hasta 1,2M tokens).
-- Despliegue: vLLM con soporte de Inkling 2 Mini, DFlash2 y compressed-tensors block FP8 (evaluado con vLLM 0.34.1rc1.dev58+gba4b266df y AIPerf 0.13.0).
-- Configuracion recomendada: `--max-model-len 32768`, `--max-num-seqs 128`, `--max-num-batched-tokens 8192`, `--gpu-memory-utilization 0.88`, `--no-enable-prefix-caching`, `num_speculative_tokens` 7 (8 para aceptacion), `draft_sample_method` probabilistico, `rejection_sample_method` estandar.
-- Latencia y throughput: 2,18 veces el throughput del verificador frente al modo solo verificador; no se publican valores absolutos de tokens por segundo.
+- VRAM estimada para el drafter: aproximadamente 0,5 GB para los pesos FP8 (fichero de 497.445.368 bytes); el repo completo ocupa 1,0 GB. El verificador Inkling-2-Mini requiere VRAM adicional no especificada en la informacion disponible.
+- GPU recomendadas: NVIDIA H100 (entorno de evaluacion documentado, con tensor-parallel-size 1 para el servicio y 4 GPUs para las pruebas de contexto extremo).
+- Cabe en GPU de consumo: si, el drafter por si solo cabe en cualquier GPU con al menos 1 GB libre; el despliegue completo depende del verificador.
+- Opciones de despliegue: vLLM con soporte de Inkling 2 Mini, DFlash2 y FP8 por bloques de compressed-tensors (evaluado con vLLM 0.34.1rc1.dev58+gba4b266df); no hay soporte documentado para llama.cpp, Ollama ni TGI.
+- Configuracion de servicio: `--tensor-parallel-size 1`, `--max-model-len 32768`, `--max-num-seqs 128`, `--max-num-batched-tokens 8192`, `--gpu-memory-utilization 0.88`, sin prefix caching, con `--speculative-config` indicando `method: dflash`, `quantization: compressed-tensors`, `num_speculative_tokens: 7` (u 8 para configuracion de aceptacion) y `draft_sample_method: probabilistic`.
+- Latencia y throughput: 2,18x de throughput frente a verificador solo en H100; no se proporcionan valores absolutos de latencia ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-speculator.dflash2 (BF16) | 385.819.392 | no especificado | Aceptacion agregada 4,558 en MRCR 8-needle; rendimiento base | no disponible | Hugging Face (RedHatAI) |
-| Inkling-2-Mini-speculator.dflash2-FP8 (este) | 385.819.392 | no especificado | Aceptacion agregada 4,568 en MRCR 8-needle; 2,18x throughput del verificador | no disponible | Hugging Face (RedHatAI) |
-| Otros borradores especulativos (EAGLE, Medusa, n-gram) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+|---|---:|---|---|---|---|
+| RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8 | 385,8 M | heredado del verificador | FP8 por bloques 128x128 | no disponible | Objeto de esta ficha; 497 MB |
+| RedHatAI/Inkling-2-Mini-speculator.dflash2 | no disponible | heredado del verificador | BF16 | no disponible | Version base; ~771 MB; tasa de aceptacion ligeramente superior |
+| thinkingmachines/Inkling-2-Mini | no disponible | hasta 1.204.224 tokens (experimental) | no disponible | no disponible | Verificador; no es un drafter comparable en funcion |
+
+No se dispone de informacion sobre otros drafters especulativos de la misma categoria (por ejemplo, borradores EAGLE o Medusa para otros modelos) en los datos proporcionados, por lo que la comparativa se limita a las variantes del propio Inkling-2-Mini.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el verificador thinkingmachines/Inkling-2-Mini y una version de vLLM con soporte de DFlash2 y compressed-tensors block FP8.
-- Licencia no disponible en la informacion proporcionada; verificar terminos antes de uso comercial.
-- Idiomas soportados no disponibles; el comportamiento multilingue depende del verificador.
-- Los prompts de benchmark se usaron para seleccionar el checkpoint, lo que puede introducir sesgo en las metricas de aceptacion.
-- La aceptacion agregada cae ligeramente en GSM8K, HumanEval, Math500, MT-Bench y MRCR 8-needle frente a BF16; no se garantiza equivalencia exacta en todos los dominios.
-- Los resultados de contexto extremo (mas de 1M tokens) usan un limite experimental de 1.204.224 tokens y TP=4 en cuatro H100.
-- Una ejecucion por configuracion en las pruebas de throughput; no se reportan intervalos de confianza.
-- Riesgo de alucinacion y sesgos: heredados del verificador; el borrador no los mitiga.
+- El modelo no genera respuestas finales: es un componente auxiliar que requiere el verificador thinkingmachines/Inkling-2-Mini y un build de vLLM con soporte especifico de Inkling 2 Mini, DFlash2 y compressed-tensors FP8 por bloques.
+- La cuantizacion FP8 reduce ligeramente la tasa de aceptacion en la mayoria de benchmarks (por ejemplo, 5,425 a 5,240 en GSM8K y 5,019 a 4,803 en MRCR), aunque el impacto global es pequeno.
+- Los resultados de throughput se midieron con una unica ejecucion por configuracion y con prompts de benchmark que tambien informaron la seleccion de checkpoints, lo que puede introducir sesgo en las cifras.
+- El contexto de 1.204.224 tokens es experimental y se evaluo con tensor-parallel-size 4 en cuatro H100; no debe asumirse como limite estable de produccion.
+- No se dispone de informacion sobre licencia, idiomas soportados ni sesgos conocidos; antes de uso comercial es imprescindible verificar la licencia del modelo base y del verificador.
+- Al ser un borrador especulativo, cualquier fallo en la captura de estados ocultos del verificador o en los indices `[0, 41, 42, 47, 48]` degrada la aceptacion o provoca errores de carga.
+- No hay soporte documentado para backends distintos de vLLM, lo que limita su portabilidad a otros entornos de inferencia.
 
 ## Enlaces
 
@@ -128,6 +131,6 @@ Rendimiento e interactividad: FP8-block logra 2,18 veces el rendimiento del modo
 - LLM Compressor: https://github.com/vllm-project/llm-compressor
 - compressed-tensors: https://github.com/vllm-project/compressed-tensors
 - Manifiesto de cuantizacion: https://huggingface.co/RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8/blob/main/quantization-manifest.json
-- Resultados de aceptacion: https://huggingface.co/RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8/blob/main/eval/acceptance-4096.csv
+- Resultados de aceptacion (4096): https://huggingface.co/RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8/blob/main/eval/acceptance-4096.csv
 - Resultados SPEED-Bench: https://huggingface.co/RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8/blob/main/eval/speedbench-qualitative-4096.csv
 - Resultados MRCR 8-needle: https://huggingface.co/RedHatAI/Inkling-2-Mini-speculator.dflash2-FP8/blob/main/eval/mrcr-8needle-4096.csv

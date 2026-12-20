@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF es una conversion a formato GGUF del modelo de sintesis de voz Qwen3-TTS-12Hz-0.6B-CustomVoice de Qwen (Alibaba Cloud), realizada por el usuario jorge-menjivar. Se trata de un modelo text-to-speech de 602 millones de parametros que genera audio a una frecuencia de 12 Hz de tokens de codec, con nueve voces integradas seleccionables (`serena`, `vivian`, `uncle_fu`, `ryan`, `aiden`, `ono_anna`, `sohee`, `eric`, `dylan`) y la posibilidad de recibir instrucciones opcionales para modular la locucion.
+Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF es una conversion a formato GGUF del modelo de sintesis de voz Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, realizada por el usuario jorge-menjivar y publicada en Hugging Face. Se trata de un modelo text-to-speech de 602 millones de parametros (0,6B) que genera audio a una frecuencia de muestreo de 12 Hz en el dominio del codec, con soporte para nueve voces predefinidas (serena, vivian, uncle_fu, ryan, aiden, ono_anna, sohee, eric y dylan) controlables mediante la eleccion de hablante y una instruccion opcional.
 
-La relevancia de esta publicacion radica en que permite ejecutar el modelo en llama.cpp, incluyendo CPU, mediante dos ficheros: un "talker" cuantizado a Q4_K_M (aproximadamente 361 MB) y un `mmproj` en BF16 (aproximadamente 603 MB) que contiene el predictor de codecs y el decodificador codec-a-waveform. El autor aporta un parche local al conversor de llama.cpp para soportar checkpoints sin encoder de hablante (variantes CustomVoice y VoiceDesign), lo que habilita la conversion de esta familia de modelos.
+La relevancia de esta ficha radica en que permite ejecutar el modelo original de Qwen en llama.cpp, sin necesidad de GPU de gran capacidad ni de dependencias de Python especificas del ecosistema Qwen. El repositorio empaqueta dos ficheros GGUF: un "talker" (modelo de texto) cuantizado a Q4_K_M de 361 MB y un "mmproj" (predictor de codigos y decodificador code2wav) en BF16 de 603 MB, ambos necesarios para la inferencia.
 
-El modelo se distribuye bajo licencia Apache 2.0, igual que el modelo original, y esta pensado para desarrolladores que quieran integrar sintesis de voz con voces predefinidas en entornos locales sin depender de GPUs de gran capacidad.
+El modelo esta publicado bajo licencia Apache 2.0, la misma que el modelo original, y esta pensado para desarrolladores que quieran integrar sintesis de voz local con control de hablante en aplicaciones de escritorio o servidores con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Talker (modelo de texto) + code predictor + codec decoder (code2wav); familia Qwen3-TTS con tokens de codec a 12 Hz |
-| Parametros totales | 602.341.376 |
+| Arquitectura | No disponible (modelo text-to-speech de Qwen3-TTS; el talker sigue la arquitectura del transformer de Qwen3-TTS, con predictor de codigos y decodificador code2wav en el mmproj) |
+| Parametros totales | 602.341.376 (segun metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (talker, con y sin importance matrix i1); mmproj en BF16/F16/F32 |
+| Tipos de cuantizacion | Q4_K_M para el talker (169 tensores Q4_K, 29 Q6_K, 113 F32); mmproj en BF16/F16/F32 |
 | Idiomas soportados | No disponible (el ejemplo de la model card usa `--tts-lang english`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (talker + mmproj), compatible con llama.cpp |
+| Formato de pesos | GGUF (dos ficheros: talker y mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3-TTS en su variante CustomVoice: un "talker" que procesa el texto de entrada y genera tokens de codec a una tasa de 12 Hz, un predictor de codecs y un decodificador codec-a-waveform (code2wav) que reconstruye la senal de audio. La variante CustomVoice no incluye encoder de hablante, por lo que no admite referencia de audio para clonacion; en su lugar ofrece nueve voces integradas identificadas por tokens especiales en el vocabulario (por ejemplo `<|spk_vivian|>`), con ids de codec desplazados respecto al vocabulario de texto.
+El modelo base Qwen3-TTS-12Hz-0.6B-CustomVoice es un sistema text-to-speech de Qwen que opera a 12 Hz en el dominio del codec. La conversion a GGUF separa los pesos en dos ficheros: el "talker", que es el modelo de texto que procesa el prompt y genera tokens de codigo, y el "mmproj", que contiene el predictor de codigos y el decodificador code2wav (conversion de codigos de audio a forma de onda). El talker se cuantizo con `llama-quantize` estandar a Q4_K_M sin matriz de importancia (imatrix): Q4_K para las matrices y para `token_embd`, Q6_K para `attn_v`, `ffn_down` y `output`, y F32 para las normas. El mmproj se mantiene a precision completa (170 tensores F32, 101 BF16, 29 F16) porque el conversor fuerza F16 o F32 en los kernels de convolucion y en el `ffn_down` del predictor de codigos.
 
-La conversion a GGUF se realizo con llama.cpp `master` en el commit `b8d32bd`, con un parche local a `conversion/qwen3tts.py` que permite convertir checkpoints sin `vision_config`/`audio_config` (CustomVoice y VoiceDesign) escribiendo solo el lado de generacion y omitiendo el encoder de referencia del tokenizador de voz. La cuantizacion Q4_K_M usa la mezcla estandar de llama.cpp: Q4_K para matrices y `token_embd`, Q6_K para `attn_v`, `ffn_down` en 14 de 28 capas y para la cabeza `output`, y F32 para las normas. La variante i1 aplica una importance matrix calculada con `llama-imatrix` sobre `calibration_datav3.txt` (chunks de 512 tokens), aunque el propio autor advierte que la matriz procede de texto mientras el talker lee mayoritariamente tokens de codec, por lo que su beneficio no esta medido. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+La conversion se realizo con llama.cpp en el commit `b8d32bd`, aplicando un pequeno parche a `conversion/qwen3tts.py` para escribir solo el lado de generacion (predictor de codigos y decodificador code2wav) en los checkpoints CustomVoice y VoiceDesign, que no tienen speaker encoder. El autor probo una version con imatrix generada a partir de texto generico y la descarto porque empeoraba la calidad del habla (mayor tasa de error de palabras y algunas frases corruptas). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto, con salida en audio WAV mediante `llama-tts`.
-- Seleccion entre nueve voces integradas: `serena`, `vivian`, `uncle_fu`, `ryan`, `aiden`, `ono_anna`, `sohee`, `eric` y `dylan`.
-- Control opcional mediante instrucciones para modular la locucion (variante CustomVoice).
-- Generacion de tokens de codec a 12 Hz con decodificacion a waveform mediante el `mmproj`.
-- Soporte de idioma ingles verificado en la model card (`--tts-lang english`); otros idiomas no documentados.
-- No soporta clonacion de voz por referencia de audio (requiere encoder de hablante, ausente en esta variante).
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de vision o audio de entrada.
+- Sintesis de voz (text-to-speech) a partir de texto en ingles, con salida en formato WAV mediante `llama-tts`.
+- Control de hablante mediante nueve voces integradas: serena, vivian, uncle_fu, ryan, aiden, ono_anna, sohee, eric y dylan.
+- Control mediante instruccion opcional que acompana a la eleccion de hablante.
+- Generacion de audio a 12 Hz en el dominio del codec, con decodificacion a forma de onda mediante el mmproj.
+- Ejecucion en CPU con llama.cpp; el autor verifico la salida en CPU con una frase en ingles transcrita palabra por palabra por Qwen3-ASR-1.7B.
+- Compatibilidad con runtimes que cargan los ficheros GGUF por separado (talker en CPU, mmproj en GPU).
+- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso; es un modelo especifico de text-to-speech.
 
 ## Casos de uso
 
-- Narracion de articulos y documentos en local: el modelo puede convertir texto en audio WAV con una de las nueve voces integradas usando `llama-tts` en CPU, lo que resulta adecuado para generar audiolibros o versiones habladas de contenido sin depender de servicios en la nube.
-- Asistentes de voz en aplicaciones de escritorio: al ocupar aproximadamente 1 GB en disco con la cuantizacion Q4_K_M, puede integrarse en aplicaciones locales que necesiten respuestas habladas con una voz fija y baja huella de memoria.
-- Sistemas de accesibilidad: lectura en voz alta de notificaciones, mensajes o interfaces para usuarios con discapacidad visual, aprovechando la ejecucion en CPU y la licencia Apache 2.0 para distribucion.
-- Generacion de avisos y locuciones para telefonia o IVR: el modelo permite pregenerar o sintetizar mensajes cortos con voces consistentes y control de estilo mediante instrucciones.
-- Prototipado de interfaces conversacionales: investigadores pueden evaluar variantes de voz (nueve hablantes) y comparar estilos de locucion sin entrenar modelos propios.
-- Pipelines de contenido multimedia: generacion automatizada de pistas de voz para videos, podcasts o demos tecnicas, integrando `llama-tts` en scripts de produccion.
-- Evaluacion de cuantizaciones: el repositorio incluye ficheros Q4_K_M estatico e i1 con importance matrix, lo que permite comparar calidad de audio entre ambas variantes en un mismo entorno.
+- Sintesis de voz local en aplicaciones de escritorio: el modelo se ejecuta con `llama-tts` en CPU o GPU consumer gracias al talker Q4_K_M de 361 MB, lo que permite integrar lectura de texto en herramientas de accesibilidad sin depender de servicios en la nube.
+- Generacion de audiolibros o narraciones con voces consistentes: las nueve voces integradas permiten asignar un hablante fijo a cada personaje o seccion, manteniendo coherencia de timbre a lo largo de un texto largo.
+- Asistentes de voz en entornos sin conectividad: al ser un modelo local en GGUF, puede desplegarse en dispositivos con recursos limitados para leer respuestas de un asistente conversacional en tiempo real.
+- Pruebas de calidad de sistemas ASR: el modelo sirve para generar corpus sinteticos en ingles con voces controladas y evaluar la tasa de error de palabras de sistemas de reconocimiento de voz como faster-whisper o Qwen3-ASR.
+- Prototipado de interfaces conversacionales: desarrolladores que necesitan una voz sintetica rapida para demos o pruebas de UX pueden usar el modelo con `llama-tts` sin configurar un stack Python completo.
+- Integracion en pipelines de CI/CD para validacion de audio: el modelo puede generar clips de referencia en pruebas automatizadas que verifiquen la transcripcion de un sistema ASR o la integridad de un pipeline de audio.
+- Generacion de avisos y notificaciones habladas: en sistemas de monitorizacion o domotica, el modelo puede leer alertas en ingles con una voz predefinida, ejecutandose en el propio servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica verificacion reportada por el autor es cualitativa: con `llama-tts` en CPU y una frase en ingles, Qwen3-ASR-1.7B transcribio ambas salidas (talker estatico e i1) palabra por palabra.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta comprobaciones cualitativas: la transcripcion con Qwen3-ASR-1.7B de una frase en ingles generada en CPU coincidio palabra por palabra, y en un runtime separado que carga los ficheros (talker en CPU, mmproj en GPU) la tasa de error de palabras bajo faster-whisper large-v3-turbo en 30 frases en ingles fue equivalente a la de los pesos originales dentro del margen de ruido, con coincidencia de voz por similitud de embeddings de hablante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor verifico la ejecucion en CPU. El peso combinado de talker Q4_K_M (361 MB) y mmproj BF16 (603 MB) es de aproximadamente 964 MB, por lo que el consumo de memoria deberia situarse en torno a 1-2 GB segun el runtime.
-- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion en CPU mediante llama.cpp.
-- Compatibilidad con GPU de consumo: por su tamano (menos de 1 GB de pesos), es viable en cualquier GPU de consumo con unos pocos GB de VRAM, aunque no hay datos oficiales de rendimiento en GPU.
-- Opciones de despliegue: llama.cpp (`llama-tts` con `--mmproj`), y cualquier runtime que soporte GGUF con soporte de Qwen3-TTS.
-- Latencia y throughput: no disponibles. La model card no reporta tiempos de generacion ni factores de tiempo real.
+- VRAM estimada para inferencia: el talker Q4_K_M ocupa 361 MB y el mmproj BF16 ocupa 603 MB; en total, menos de 1 GB de pesos. Con overhead de runtime, la inferencia cabe en menos de 2 GB de memoria.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM puede cargar el mmproj; el talker puede ejecutarse en CPU. El autor probo un runtime con el talker en CPU y el mmproj en GPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1060 6 GB, RTX 3060, RTX 4090, etc.), y tambien en CPU.
+- Opciones de despliegue: llama.cpp mediante `llama-tts` con los dos ficheros GGUF; el autor menciona un runtime separado que carga los bloques del talker tal cual y el mmproj en GPU.
+- Latencia y throughput estimados: no disponibles. La model card no reporta tiempos de generacion ni factor de tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF (este) | 602 M | No disponible | GGUF (talker + mmproj) | Apache 2.0 | 9 voces integradas, sin clonacion |
-| Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice | 602 M | No disponible | Pesos originales (safetensors) | Apache 2.0 | Modelo base sin cuantizar |
-| ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF | 1.7 B (aproximado) | No disponible | GGUF | Apache 2.0 | Variante Base con encoder de hablante, permite referencia de voz |
-| Qwen3-TTS-12Hz-0.6B-Base (variante Base) | 602 M | No disponible | Pesos originales | Apache 2.0 | Incluye encoder de hablante para clonacion |
+| Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF (este) | 602 M | No disponible | WER equivalente a los pesos originales en 30 frases (faster-whisper large-v3-turbo) | Apache 2.0 | GGUF en Hugging Face, ejecutable con llama.cpp |
+| Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice (original) | 602 M | No disponible | Referencia de calidad del modelo cuantizado | Apache 2.0 | Pesos originales en Hugging Face |
+| ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF | 1,7 B | No disponible | No disponible | Apache 2.0 (segun el modelo base) | GGUF en Hugging Face, ejecutable con llama.cpp |
+| mradermacher 0.6B Base i1-Q4_K_M | 602 M | No disponible | No disponible | Apache 2.0 (segun el modelo base) | GGUF en Hugging Face |
+
+La comparativa se limita a variantes del mismo modelo Qwen3-TTS porque no se dispone de datos de benchmarks de alternativas de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante CustomVoice no incluye encoder de hablante, por lo que no admite clonacion de voz por audio de referencia.
-- En el commit de llama.cpp usado, `llama-tts` no ofrece opcion para seleccionar una de las voces integradas; sin un runtime que inserte los tokens de hablante, el modelo elige una voz propia.
-- La importance matrix de la variante i1 se calculo sobre texto, mientras el talker procesa principalmente tokens de codec; su beneficio no esta medido.
-- Los ficheros GGUF son conversiones no oficiales del autor, sin afiliacion con el equipo de Qwen.
-- Los tensores se escriben con las cuatro dimensiones (con unos finales); los lectores deben descartarlas.
-- No hay datos publicados sobre sesgos, tasa de alucinacion, idiomas soportados ni calidad objetiva de audio.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Alibaba Cloud (Copyright 2026) y se recomienda revisar el aviso de licencia original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria amplia.
+- La conversion no esta hecha por el equipo de Qwen ni afiliada a el; es una conversion de terceros de los pesos originales.
+- En el commit de llama.cpp usado (`b8d32bd`), `llama-tts` no ofrece una opcion para elegir uno de los hablantes integrados; sin un runtime que inserte los tokens de hablante (`<|spk_vivian|>`, etc.), el modelo habla con una voz elegida por el mismo.
+- La cuantizacion Q4_K_M puede introducir degradaciones de calidad respecto a los pesos originales, aunque el autor reporta WER equivalente en sus pruebas.
+- La version con imatrix se descarto por empeorar la calidad del habla; no se recomienda regenerar una imatrix con texto generico.
+- Los idiomas soportados no estan documentados en la model card; el unico ejemplo usa `--tts-lang english`, por lo que el soporte multilingue no esta verificado.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe conservar el fichero `LICENSE` incluido en el repositorio (Copyright 2026 Alibaba Cloud).
+- El modelo es exclusivamente text-to-speech; no admite tool calling, agentes ni otras capacidades de un LLM general.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jorge-menjivar/Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF
+- Repositorio GGUF: https://huggingface.co/jorge-menjivar/Qwen3-TTS-12Hz-0.6B-CustomVoice-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-- GGUF de referencia de ggml-org: https://huggingface.co/ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF
-- Repositorio Qwen3-TTS: https://github.com/QwenLM/Qwen3-TTS
+- Repositorio de referencia GGUF de ggml-org: https://huggingface.co/ggml-org/Qwen3-TTS-12Hz-1.7B-Base-GGUF
+- Repositorio QwenLM/Qwen3-TTS: https://github.com/QwenLM/Qwen3-TTS
 - Licencia Apache 2.0 del proyecto: https://github.com/QwenLM/Qwen3-TTS/blob/main/LICENSE
-- Commit de llama.cpp usado: https://github.com/ggml-org/llama.cpp/commit/b8d32bd4fb5af838843a6616776b9a44dc3ac0b3
-- Dataset de calibracion para imatrix: https://gist.github.com/bartowski1182/eb213dccb3571f863da82e99418f81e8/2c64bb691316d32915b188e495754ef34931ae71
+- Commit de llama.cpp usado en la conversion: https://github.com/ggml-org/llama.cpp/commit/b8d32bd4fb5af838843a6616776b9a44dc3ac0b3

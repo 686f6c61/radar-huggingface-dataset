@@ -2,90 +2,94 @@
 
 ## Resumen
 
-OMNIVERSE Design Studio es una colección de tres adaptadores LoRA para Stable Diffusion 1.5, desarrollada por el usuario GALACTUS06 bajo la marca OMNIVERSE Labs. El modelo resuelve un problema de nicho muy concreto: la generación de imágenes de concepto en dos dominios del diseño, la arquitectura (fachadas plegadas, pabellones, dibujos arquitectónicos) y la joyería (anillos y brazaletes de metal plegado), además de un tercer adaptador que comparte un estilo gráfico común entre ambas escalas.
+OMNIVERSE Design Studio es un conjunto de adaptadores LoRA para Stable Diffusion 1.5 orientados a la generacion de imagenes conceptuales de arquitectura y joyeria. Lo desarrolla OMNIVERSE Labs y se publica bajo el identificador GALACTUS06/omniverse-design-sd15-lora en Hugging Face. El paquete incluye tres adaptadores Safetensors: uno de arquitectura (trigger `omniarch`), uno de joyeria (trigger `omniring`) y uno de estilo compartido entre escalas (trigger `omnilab`).
 
-Técnicamente se trata de un LoRA de rango 16 entrenado sobre Stable Diffusion 1.5 con Diffusers 0.35.2, distribuido en formato safetensors y compatible con Kohya y Diffusers. No es un modelo de lenguaje ni un modelo fundacional: es un ajuste fino ligero que modifica el comportamiento del UNet de SD 1.5 para sesgar la generación hacia un vocabulario visual específico, activado mediante las palabras disparadoras `omniarch`, `omniring` y `omnilab`.
+La propuesta es un LoRA de rango 16 entrenado con Diffusers 0.35.2 sobre Stable Diffusion 1.5, con tamanos de salida recomendados de 512 x 512 y ajustes de muestreo concretos (24 pasos, CFG 6.5, sampler DPM++ 2M Karras, fuerza LoRA 0.85). No es un modelo base nuevo, sino un adaptador ligero que se carga sobre el checkpoint original de SD 1.5 y anade un estilo visual especifico de diseno.
 
-Su relevancia es limitada y muy sectorial: resulta útil para estudios de diseño que necesiten iterar rápidamente sobre conceptos visuales con una estética coherente, pero no aporta capacidades nuevas respecto al modelo base ni compite en la categoría de los modelos de difusión actuales (SDXL, SD3, Flux). La ficha se limita a documentar lo que el autor publica, dado que no hay benchmarks ni documentación técnica adicional.
+Es relevante porque permite reproducir un lenguaje visual de estudio de diseno (fachadas plegadas, anillos y brazaletes de metal plegado, dibujo a mano con lapices de color) sin reentrenar un modelo completo, y porque el autor ofrece notebooks, guia para principiantes, una Space de demostracion y adaptadores equivalentes para SD 2.1 y SD3. La distribucion es no comercial y de investigacion y docencia, con las imagenes de entrenamiento sin publicar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre UNet de Stable Diffusion 1.5 |
-| Parámetros totales | no disponible (LoRA de rango 16; el modelo base SD 1.5 tiene ~860 M en el UNet) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image; el codificador de texto CLIP de SD 1.5 admite 77 tokens) |
-| Tipos de cuantización | no disponible (pesos safetensors en fp16; el modelo base admite fp16/fp32) |
-| Idiomas soportados | no disponible (los prompts de ejemplo están en inglés) |
+| Arquitectura | LoRA (rank 16) sobre Stable Diffusion 1.5 (U-Net + VAE + text encoder CLIP) |
+| Parametros totales | no disponible (el repo figura con 0.0 GB; el LoRA es un adaptador ligero sobre el modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (SD 1.5 usa prompts de hasta 77 tokens por bloque; la model card indica que SD 1.5, SD 2.1 y SD3 leen descripciones largas por secciones y que SD3 ofrece T5 hasta 512 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; la cuantizacion dependera del pipeline de SD 1.5) |
+| Idiomas soportados | no disponible (prompts en ingles en los ejemplos) |
 | Licencia | CreativeML Open RAIL-M |
-| Formato de pesos | safetensors (tres adaptadores: arquitectura, joyería y estilo compartido) |
+| Formato de pesos | safetensors (compatible con Kohya y Diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un conjunto de tres adaptadores LoRA de rango 16 entrenados con Diffusers 0.35.2 sobre el UNet de Stable Diffusion 1.5. Cada adaptador inyecta matrices de bajo rango en las capas de atención del UNet, de modo que el modelo base conserva su comportamiento general y el LoRA añade un sesgo estilístico activado por la palabra disparadora correspondiente. Los pesos son compatibles con el ecosistema Kohya y con `load_lora_weights` de Diffusers, y el autor publica los hashes SHA-256 de cada fichero para verificación de integridad.
+El modelo es un adaptador LoRA de rango 16 entrenado con Diffusers 0.35.2 sobre Stable Diffusion 1.5. Los pesos son compatibles con Kohya y Diffusers y se cargan mediante `load_lora_weights` en un pipeline `StableDiffusionPipeline`. Se publican tres ficheros safetensors con sus hashes SHA-256: `omniverse-architecture-sd15.safetensors` (trigger `omniarch`), `omniverse-jewelry-sd15.safetensors` (trigger `omniring`) y `omniverse-shared-style-sd15.safetensors` (trigger `omnilab`).
 
-Los datos de entrenamiento provienen del archivo interno de diseño de OMNIVERSE Labs. El autor indica explícitamente que las imágenes fuente, las leyendas y las fotografías originales no se publican ni se redistribuyen, y que las leyendas y palabras disparadoras se redactaron específicamente para esta release. No se documenta el número de imágenes, la composición del dataset, el número de pasos de entrenamiento ni si hubo regularización o balanceo entre los tres adaptadores. Tampoco se menciona el uso de RLHF, DPO ni ninguna técnica de alineación, algo esperable en un LoRA de difusión.
+Los datos de entrenamiento proceden del archivo interno de diseno de OMNIVERSE Labs. Las leyendas y los triggers se redactaron para esta publicacion, pero las fotografias y dibujos originales no se publican. La model card no detalla el numero de imagenes, el numero de pasos de entrenamiento ni si hubo tecnicas adicionales como DPO o RLHF; esos datos no estan disponibles. La innovacion practica del paquete es la separacion en tres adaptadores con triggers propios, lo que permite combinar un estilo de dominio (arquitectura o joyeria) con un estilo transversal (`omnilab`) y controlar la intensidad del efecto con la fuerza LoRA.
 
 ## Capacidades
 
-- Generación de imagen texto-a-imagen en el dominio de la arquitectura: fachadas geométricas, pabellones, estudios de alzado y dibujos arquitectónicos, activados con `omniarch`.
-- Generación de imagen en el dominio de la joyería: anillos y brazaletes de metal plegado, fotografías de producto en estudio, activados con `omniring`.
-- Estilo gráfico compartido entre ambas escalas (dibujo a mano, papel envejecido, tramado de grafito y lápiz de color), activado con `omnilab`.
-- Composición de los tres adaptadores con el modelo base SD 1.5 en un pipeline de Diffusers estándar.
-- No dispone de tool calling, function calling, razonamiento multi-paso, modo thinking, visión, audio ni capacidades de agente: es exclusivamente un modelo de difusión para imagen.
-- Capacidad multilingüe no documentada; los prompts de ejemplo y las palabras disparadoras están en inglés.
+- Generacion de imagenes text-to-image a partir de descripciones en lenguaje natural sobre Stable Diffusion 1.5.
+- Estilo de arquitectura conceptual: fachadas plegadas, pabellones y dibujos arquitectonicos con el trigger `omniarch`.
+- Estilo de joyeria: anillos y brazaletes de metal plegado con el trigger `omniring`.
+- Estilo transversal compartido entre escalas con el trigger `omnilab`, aplicable a ilustraciones de diseno a mano alzada.
+- Control de intensidad del adaptador mediante la fuerza LoRA (valor recomendado 0.85; 0 desactiva el efecto).
+- Compatibilidad con prompts negativos recomendados (`text, lettering, watermark, logo, low resolution`).
+- Ajustes de inferencia documentados: 512 x 512, 24 pasos, CFG 6.5, sampler DPM++ 2M Karras.
+- No dispone de tool calling, razonamiento multi-paso, modo thinking, vision de entrada, audio ni capacidades de agente: es un adaptador de difusion para generacion de imagenes.
 
 ## Casos de uso
 
-- Ideación rápida de fachadas: un estudio de arquitectura puede generar decenas de variantes de una fachada plegada con `omniarch` a 512 × 512 y 24 pasos para explorar alternativas antes de modelar en CAD; el coste por iteración es mínimo y la estética se mantiene coherente entre variantes.
-- Moodboards de joyería: un diseñador de producto puede producir fotografías de concepto de anillos y brazaletes con `omniring` para presentar direcciones creativas a un cliente antes de fabricar prototipos físicos.
-- Ilustración de concepto para presentaciones: con `omnilab` se obtienen dibujos a mano alzada sobre papel envejecido que sirven como material visual en propuestas y dosieres, evitando la estética de render 3D genérico.
-- Docencia y talleres de diseño: el autor declara la release como no comercial y orientada a investigación y enseñanza, por lo que encaja en talleres donde se explique cómo funciona un LoRA y cómo una palabra disparadora sesga la generación.
-- Exploración de estilo cruzado: al combinar los tres adaptadores con distintas intensidades (la recomendada es 0,85) se pueden buscar puentes estéticos entre arquitectura y joyería, útil para briefs de identidad de marca.
-- Generación de variantes controladas en local: con el notebook de Colab o el paquete local que el autor enlaza, un equipo sin GPU dedicada puede ejecutar el pipeline en una T4 gratuita y validar el estilo antes de invertir en infraestructura.
+- Moodboards de arquitectura: generar variaciones rapidas de fachadas y pabellones con `omniarch` para explorar direcciones formales antes de modelar en CAD o BIM, aprovechando que el LoRA fija un lenguaje de paneles plegados y huecos triangulares.
+- Diseno de producto de joyeria: producir imagenes de concepto de anillos y brazaletes con `omniring` para presentar propuestas a clientes o para alimentar un brief de fabricacion, con vistas de tres cuartos y fondos neutros.
+- Ilustracion editorial y de diseno: usar `omnilab` para obtener dibujos a mano alzada sobre papel envejecido con tramas de grafito y lapices de color, utiles para articulos, portadas o presentaciones.
+- Prototipado de estilo de marca: fijar un estilo visual coherente entre disciplinas (arquitectura, joyeria, ilustracion) con el adaptador compartido y aplicarlo a campanas o catalogos.
+- Educacion y docencia: el autor publica una guia para principiantes y notebooks de Colab y Kaggle; el modelo sirve para ensenar tecnicas de LoRA, triggers y ajuste de fuerza del adaptador en un pipeline de Diffusers.
+- Investigacion sobre adaptadores: comparar el mismo estilo en SD 1.5, SD 2.1 y SD3 mediante los modelos companeros publicados por el autor, para estudiar como cambia la fidelidad del estilo entre versiones del modelo base.
+- Generacion local en estaciones de trabajo: al ser un LoRA ligero sobre SD 1.5, puede ejecutarse en equipos con GPU de consumo para iterar rapidamente en diseno conceptual sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas FID, CLIP score ni comparaciones cuantitativas con otros LoRA o modelos base, y este tipo de adaptadores estilísticos rara vez se evalúa con benchmarks estandarizados. La única referencia de rendimiento es la configuración recomendada: 512 × 512, 24 pasos, CFG 6,5, sampler DPM++ 2M Karras y fuerza de LoRA 0,85.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el pipeline completo de SD 1.5 en fp16 ocupa del orden de 4 GB de VRAM; los LoRA añaden muy poca memoria adicional (decenas de MB por adaptador).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior funciona con comodidad. Una T4 gratuita de Colab es válida, como indica el propio autor.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas con 6 GB o más.
-- Opciones de despliegue: Diffusers (`StableDiffusionPipeline` + `load_lora_weights`), ComfyUI y Automatic1111/Forge mediante carga de LoRA, y el notebook de Colab con interfaz Gradio que el autor enlaza. No se documenta soporte para vLLM ni TGI, que no aplican a difusión.
-- Latencia y throughput: no disponibles. A modo orientativo, SD 1.5 a 512 × 512 y 24 pasos genera una imagen en pocos segundos en una GPU consumer moderna, pero el autor no publica mediciones.
+- VRAM estimada para inferencia: no disponible de forma explicita en la model card. Al ejecutarse sobre Stable Diffusion 1.5 en fp16 a 512 x 512, el requisito es el del modelo base mas el adaptador LoRA, que anade muy poca memoria.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El autor indica que se puede ejecutar en Colab y Kaggle eligiendo GPU, y ofrece una variante local para Windows, macOS y Linux.
+- GPU de consumo: el modelo base SD 1.5 a 512 x 512 es apto para GPU de consumo; la model card no especifica modelos concretos.
+- Opciones de despliegue: Diffusers (`StableDiffusionPipeline` con `load_lora_weights`), notebooks de Colab y Kaggle incluidos en el repo, Space de demostracion en Hugging Face y el proyecto local `omniverse-design-studio-local`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto / resolución | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OMNIVERSE Design Studio SD 1.5 LoRA | LoRA estilístico | SD 1.5 | 512 × 512 | CreativeML Open RAIL-M | Hugging Face, 251 descargas |
-| OMNIVERSE Design Studio SD 2.1 LoRA | LoRA estilístico | SD 2.1 | 512 × 512 (base SD 2.1) | no disponible en la información | Hugging Face, enlazado por el autor |
-| OMNIVERSE Design Studio SD3 LoRA | LoRA estilístico | SD3 | no disponible | no disponible en la información | Hugging Face, enlazado por el autor |
-| Stable Diffusion 1.5 (base) | Modelo fundacional | — | 512 × 512 | CreativeML Open RAIL-M | Hugging Face, ampliamente extendido |
+| OMNIVERSE Design Studio SD 1.5 LoRA | LoRA rank 16 | Stable Diffusion 1.5 | 512 x 512 recomendado; prompts por secciones | CreativeML Open RAIL-M | Hugging Face, Space, notebooks |
+| OMNIVERSE Design Studio SD 2.1 LoRA | LoRA | Stable Diffusion 2.1 | no disponible | no disponible en la informacion | Hugging Face (modelo companero) |
+| OMNIVERSE Design Studio SD3 LoRA | LoRA | Stable Diffusion 3 | T5 hasta 512 tokens segun la model card | no disponible en la informacion | Hugging Face (modelo companero) |
+| Stable Diffusion 1.5 (base) | Modelo completo | — | 512 x 512; prompts de 77 tokens por bloque | CreativeML Open RAIL-M | Hugging Face |
 
-La comparación relevante es con los propios adaptadores hermanos del autor (SD 2.1 y SD3), que cubren el mismo estilo sobre bases más modernas y presumiblemente con mayor calidad y resolución, aunque la información disponible no permite comparar rendimiento. Frente a SD 1.5 sin adaptador, la diferencia es puramente estilística: el LoRA no mejora la calidad técnica del modelo base, solo sesga su salida hacia el vocabulario visual de OMNIVERSE Labs.
+La comparativa con otros LoRA de arquitectura o joyeria de terceros no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre un archivo interno de diseño, es probable que herede los sesgos estéticos y culturales de esa colección, pero no hay información para cuantificarlo.
-- Riesgo de alucinación: inherente a los modelos de difusión; puede generar geometrías imposibles, detalles incoherentes en joyería (cierres, engastes) o texto ilegible. El autor recomienda un prompt negativo con `text, lettering, watermark, logo, low resolution`, lo que sugiere que el texto generado es un problema conocido.
-- Limitaciones de resolución y contexto: atado a SD 1.5, con resolución nativa de 512 × 512 y un codificador CLIP de 77 tokens; los prompts largos se truncan y las resoluciones mayores requieren trucos de upscaling.
-- Restricciones de licencia: CreativeML Open RAIL-M impone las restricciones de uso del Anexo A (contenido ilegal, explotación de menores, deepfakes engañosos sin divulgación). El autor declara además la release como no comercial y de investigación y enseñanza, lo que añade una restricción adicional al uso comercial aunque la licencia base lo permita.
-- Datos de entrenamiento no publicados: las imágenes fuente no se redistribuyen, lo que impide auditar el dataset, verificar derechos y reproducir el entrenamiento.
-- Madurez del proyecto: 0 likes y 251 descargas en el momento de la consulta, con el Space de demostración en estado estático; no hay garantía de mantenimiento ni de soporte.
-- Fecha de creación anómala (2026-12-01) en los metadatos de Hugging Face, que conviene verificar antes de citar el modelo.
+- Licencia CreativeML Open RAIL-M: es una licencia de uso abierto con restricciones basadas en el uso (Attachment A). El autor la describe como distribucion no comercial, de investigacion y docencia, por lo que conviene revisar las condiciones antes de cualquier uso comercial.
+- Prohibiciones explicitas de la licencia: no generar contenido ilegal, no explotar a menores y no crear deepfakes enganosos sin divulgacion.
+- Las imagenes de entrenamiento no se publican, lo que impide auditar la composicion del dataset y evaluar sesgos de representacion.
+- Riesgo de alucinacion visual y de artefactos propios de SD 1.5 a 512 x 512, especialmente en detalles finos de joyeria y en textos o logotipos, que el prompt negativo intenta mitigar.
+- El estilo esta ligado a los triggers (`omniarch`, `omniring`, `omnilab`); sin ellos o con fuerza LoRA distinta de la recomendada (0.85) el resultado puede degradarse o no aparecer.
+- La longitud de prompt efectiva depende de SD 1.5 (77 tokens por bloque); las descripciones largas se procesan por secciones segun la model card.
+- No hay datos publicados de benchmarks, latencia ni requisitos de VRAM medidos, por lo que las cifras de rendimiento en produccion deben validarse localmente.
+- El repo figura con un tamano de 0.0 GB y 442 descargas y 0 likes en el momento de la consulta; la adopcion comunitaria es limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/GALACTUS06/omniverse-design-sd15-lora
 - Modelo base: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- Guía para principiantes (inglés): https://huggingface.co/GALACTUS06/omniverse-design-sd15-lora/blob/main/BEGINNER_GUIDE_EN.md
-- Notebook de Colab: `OMNIVERSE_Design_Studio.ipynb` en el repositorio del modelo
-- Paquete para ejecución local: https://huggingface.co/GALACTUS06/omniverse-design-studio-local
-- Space de demostración: https://huggingface.co/spaces/GALACTUS06/omniverse-design-studio
-- LoRA para SD 2.1: https://huggingface.co/GALACTUS06/omniverse-design-sd21-lora
-- LoRA para SD3: https://huggingface.co/GALACTUS06/omniverse-design-sd3-lora
-- Texto de la licencia: `licenses/Stable-Diffusion-OpenRAIL-M.txt` en el repositorio del modelo
+- Guia para principiantes (ingles): https://huggingface.co/GALACTUS06/omniverse-design-sd15-lora/blob/main/BEGINNER_GUIDE_EN.md
+- Notebook de Colab y Kaggle: ./OMNIVERSE_Design_Studio.ipynb (en el repositorio del modelo)
+- Proyecto local: https://huggingface.co/GALACTUS06/omniverse-design-studio-local
+- Space de demostracion: https://huggingface.co/spaces/GALACTUS06/omniverse-design-studio
+- Modelo companero SD 2.1: https://huggingface.co/GALACTUS06/omniverse-design-sd21-lora
+- Modelo companero SD3: https://huggingface.co/GALACTUS06/omniverse-design-sd3-lora
+- Licencia: licenses/Stable-Diffusion-OpenRAIL-M.txt (en el repositorio del modelo)

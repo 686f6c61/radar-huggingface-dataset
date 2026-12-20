@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "aadityabuilds/nanochat-d20-nove-atlantic-cc-s42",
+  "slug": "aadityabuilds-nanochat-d20-nove-atlantic-cc-s42",
+  "author": "aadityabuilds",
+  "url": "https://huggingface.co/aadityabuilds/nanochat-d20-nove-atlantic-cc-s42",
+  "created_at": "2026-12-20T00:03:29.000Z",
+  "updated_at": "2026-12-20T00:09:07.000Z",
+  "license": "dataset-terms",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "nanochat",
+  "languages": [],
+  "tags": [
+    "nanochat",
+    "value-embeddings",
+    "interpretability",
+    "pretraining-data-ablation",
+    "dataset:commoncrawl/atlantic-cc-400m-1x-v1.0",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34920270265,
+  "storage_human": "34.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bitdeer monthly bitcoin production jumps 251% as hashrate hits 45.7 …",
+      "url": "https://blockspace.media/insight/bitdeer-monthly-bitcoin-production-jumps-251-as-hashrate-hits-45-7-eh-s/",
+      "snippet": "Dec 15, 2025 · Bitdeer (NASDAQ: BTDR) announced Monday it mined 526 bitcoin in November 2025, representing a 251% increase …Read more"
+    }
+  ]
+}

@@ -2,100 +2,104 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-nophi` es un modelo de lenguaje de investigacion de 76,4 millones de parametros desarrollado por dimitarpg13 dentro del proyecto SemSimula. No es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar y en mecanica lagrangiana, con dinamica integrada mediante el esquema BAOAB y geometria riemanniana (metricas de Jacobi), sin atencion ni capas de atencion clasicas.
+`semsimula-ladder-live-owt-d384-l2-none-norc-nophi` es un modelo de lenguaje de investigación de 76,4 millones de parámetros desarrollado por el usuario dimitarpg13 dentro del proyecto semsimula. No es un transformer: se trata de un modelo generativo de tipo energy-based, "conservative language model", derivado de mecánica lagrangiana y con dinámica de integración tipo BAOAB sobre un potencial escalar, sin atención ni mecanismo de pares. Se entrenó desde cero sobre OpenWebText con un presupuesto de 532,48 millones de tokens.
 
-El modelo pertenece a la "generation 3" del estudio escalonado (ladder study) del autor y corresponde a la celda VF0: un modelo entrenado desde cero sin la fuerza de pares enrutada (pair force), de modo que los tokens solo interactuan entre si a traves de cinco canales de contexto enrutados por contenido (xi). Se entrena sobre OpenWebText con un presupuesto fijo de 532.480.000 tokens, identico al del resto de modelos de la comparativa, con el objetivo de aislar el valor de mecanismos concretos (paso de modo rigido y fuerza de pares) mediante predicciones pre-registradas.
+Su relevancia es metodológica más que de producto: forma parte de un estudio pre-registrado ("ladder study", generación 3) que ablaciona dos mecanismos concretos, el paso de modo rígido ("split" frente a flujo amortiguado exacto) y la fuerza de pares enrutada V_φ. Este checkpoint es la celda VF0, entrenada sin fuerza de pares, y sirve para medir cuánto vale realmente ese mecanismo. Su perplejidad de validación asentada es 61,06 en bloques de 512 tokens, frente a 57,76 del modelo F3.1 que sí incluye la fuerza de pares.
 
-Su relevancia es experimental: sirve como control en un diseno factorial 2x2 que compara el paso de modo rigido (split frente a flujo amortiguado exacto) y la presencia o ausencia de la fuerza de pares. Obtiene una perplejidad de validacion de 61,06 en bloques de 512 tokens, frente a 57,76 del modelo F3.1 con fuerza de pares y 49,81 de una referencia emparejada tipo GPT-2.
+El modelo está pensado para reproducibilidad y análisis de mecanismos, no para despliegue en producción. La model card documenta predicciones pre-registradas, aciertos y fallos, y compara explícitamente contra un brazo emparejado con GPT-2 (perplejidad 49,81), que sigue siendo mejor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo no-transformer, sin atencion (attention-free), basado en potencial escalar lagrangiano, espacio de Fock, potencial gaussiano anisotropo, integrador BAOAB y metricas de Jacobi (geodesicas riemannianas) |
+| Arquitectura | No transformer, sin atención; modelo conservativo basado en potencial escalar lagrangiano, con canales de contexto ξ enrutados por contenido, potencial gaussiano anisotrópico y geometría riemanniana (métrica de Jacobi); integrador BAOAB con paso de modo rígido "split" |
 | Parametros totales | 76.434.307 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (bloque de evaluacion y de entrenamiento) |
+| Longitud de contexto | no disponible (evaluado en bloques de 512 tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (libreria pytorch); tamano del repo 0,9 GB |
+| Idiomas soportados | inglés (en) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | PyTorch (librería pytorch); tamaño del repo 0,9 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de lenguaje conservativo (conservative language model) fuera de la familia transformer: no emplea self-attention ni mecanismos de atencion clasicos. La dinamica se formula como un sistema fisico con un potencial escalar y fuerzas conservativas, integrado con el esquema BAOAB (integracion de Langevin) y con una metrica de Jacobi que define geodesicas riemannianas sobre el espacio de estados. El modelo usa un espacio de Fock y un potencial gaussiano anisotropo, y en esta variante concreta se elimina la fuerza de pares enrutada (pair force): no hay red de score, ni enrutamiento top-k, ni potencial de pares. Los tokens se influyen unicamente mediante cinco canales de contexto enrutados por contenido (xi). El paso de modo rigido (stiff-mode step) es de tipo "split".
+El modelo pertenece a la familia semsimula de "conservative language models": en lugar de atención y capas transformer, la dinámica del estado se define mediante un potencial escalar y una formulación lagrangiana, integrada numéricamente con el esquema BAOAB. La variante concreta de este checkpoint incluye cinco canales de contexto ξ enrutados por contenido, un potencial gaussiano anisotrópico y una formulación "fully conservative" con geometría riemanniana (geodésicas y métrica de Jacobi). El paso de modo rígido es la variante "split". No hay red de score, ni enrutado top-k, ni fuerza de pares V_φ: los tokens se influyen únicamente a través de los canales ξ.
 
-El entrenamiento se realizo desde cero sobre Skylion007/openwebtext, con el mismo corpus, tokenizador, calendario, lotes y semilla que el modelo F3.1. El presupuesto total es de 532.480.000 tokens (32.500 pasos x 32 x 512). El autor reporta un coste de 0,81 s por paso incluyendo evaluaciones en una GPU de 102 GB, con un pico de memoria de entrenamiento de 14,8 GB (18,9 GB con evaluacion). No se mencionan fases de RLHF, DPO ni ajuste por preferencias; el entrenamiento es puramente de modelado de lenguaje autoregresivo. La variante tiene 137.803 parametros menos que F3.1, correspondientes a la fuerza de pares, su cabeza de score y su escala por capa.
+El entrenamiento se realizó desde cero sobre Skylion007/openwebtext con 32.500 pasos × 32 × 512 = 532.480.000 tokens, el mismo presupuesto, corpus, tokenizador y lotes de validación que el resto de modelos de la escalera. Se usó un solo seed por celda. El registro de salud del run indica que la norma global del gradiente superó 1,0 en 5 de 650 pasos registrados (todos entre los pasos 20.500 y 22.650, máximo 1,36), y que el entrenamiento consumió 0,81 s por paso incluyendo evaluaciones sobre una GPU de 102 GB, con pico de 14,8 GB (18,9 GB con evaluación). El estudio es pre-registrado: las llamadas VF-a, VN1 y VN2 se fijaron antes del run, con resultados HIT, HIT y MISS respectivamente.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, con contexto de 512 tokens.
-- Modelado de lenguaje puro: no se documentan capacidades de razonamiento avanzado, matematicas ni codigo.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles (unico idioma declarado).
-- No se documentan capacidades de vision, audio ni modo de pensamiento.
-- Uso previsto como objeto de investigacion y control experimental (ablacion de mecanismos), no como asistente de proposito general.
+- Generación de texto autoregresiva en inglés, evaluada mediante perplejidad en OpenWebText (validación, bloques de 512).
+- Modelado de lenguaje de tipo energy-based con dinámica conservativa, útil como objeto de estudio de mecanismos internos.
+- Ablación controlada: permite comparar el efecto de la fuerza de pares y del paso de modo rígido frente a checkpoints hermanos (F3.1, SR2, SR2-NP).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible; el modelo está declarado solo para inglés.
+- Modo "thinking", visión o audio: no disponible.
 
 ## Casos de uso
 
-- Estudio de ablacion controlada: el modelo sirve como celda VF0 del diseno factorial 2x2 del autor, permitiendo medir el valor aislado de la fuerza de pares y del paso de modo rigido con presupuesto de tokens identico al resto de variantes.
-- Reproduccion de experimentos pre-registrados: las predicciones VF-a, VN1 y VN2 se registraron antes del entrenamiento, de modo que el modelo permite verificar hipotesis cuantitativas sobre el impacto de eliminar la fuerza de pares (valor observado de 0,056 nats frente a una dependencia de 0,282 nats en el modelo entrenado con ella).
-- Investigacion en modelos de lenguaje fisicamente informados: sirve de referencia para comparar alternativas no-transformer basadas en mecanica lagrangiana, integradores BAOAB y metricas riemannianas frente a arquitecturas de atencion.
-- Evaluacion de perplejidad en OpenWebText: con 61,06 de perplejidad en bloques de 512 tokens, es util como linea base para medir el efecto de cambios arquitectonicos en el mismo corpus y tokenizador.
-- Analisis de eficiencia de entrenamiento: el registro de 0,81 s por paso y 14,8 GB de pico en una GPU de 102 GB permite estudiar el coste de esquemas de integracion fisica frente a transformers de tamano comparable.
-- Docencia y divulgacion tecnica: como ejemplo reproducible de modelo generativo sin atencion que aplica conceptos de fisica clasica (potenciales, fuerzas conservativas, geodesicas) al modelado de lenguaje.
+- Investigación sobre arquitecturas no transformer: el checkpoint sirve para reproducir y auditar la ablación VF0 dentro de la escalera de generación 3, comparando su perplejidad (61,06) con F3.1 (57,76) y SR2-NP (58,51) bajo el mismo presupuesto de tokens.
+- Estudio de mecanismos de interacción entre tokens: al eliminar la fuerza de pares, permite aislar cuánta información se transmite exclusivamente por los cinco canales ξ enrutados por contenido.
+- Validación de estudios pre-registrados: el modelo documenta predicciones previas (VF-a, VN1, VN2) con sus probabilidades asignadas y resultados, lo que lo hace útil como caso práctico de metodología experimental reproducible.
+- Experimentos de física estadística aplicada al lenguaje: la formulación lagrangiana con integrador BAOAB y potencial gaussiano anisotrópico permite estudiar estabilidad numérica y coste computacional de integradores simplécticos en modelado de lenguaje.
+- Benchmark de eficiencia de entrenamiento: con 0,81 s por paso y 14,8 GB de pico en una GPU de 102 GB, sirve como referencia de coste para comparar esquemas de integración (split frente a flujo amortiguado exacto).
+- Docencia y divulgación técnica: como ejemplo ejecutable de modelo de lenguaje sin atención, es adecuado para explicar modelos basados en energía, mecánica lagrangiana y métricas riemannianas en un contexto real de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados):
+Datos declarados por el autor en el model-index (no verificados):
 
-| Modelo | Paso de modo rigido | Fuerza de pares | Parametros | Perplejidad asentada | Diferencia frente a este modelo | Frente a GPT-2 emparejado |
-|---|---|---|---:|---:|---:|---:|
-| Este modelo (VF0) | split | ninguna | 76.434.307 | 61,06 | - | 1,226x |
-| F3.1 | split | entrenada con ella | 76.572.110 | 57,76 | +5,7% | 1,160x |
-| SR2 | flujo amortiguado exacto | entrenada con ella | 76.572.110 | 58,32 | +4,7% | 1,171x |
-| SR2-NP | flujo amortiguado exacto | ninguna | 76.434.307 | 58,51 | +4,4% | 1,175x |
-| GPT-2 emparejado | - | - | no disponible | 49,81 | +22,6% | 1,000x |
+| Modelo | Paso de modo rígido | Fuerza de pares | Parámetros | PPL asentada (OpenWebText val, bloque 512) | vs GPT-2 emparejado |
+|---|---|---|---:|---:|---:|
+| Este modelo (VF0) | split | ninguna | 76.434.307 | 61,06 | 1,226× |
+| F3.1 | split | entrenada | 76.572.110 | 57,76 | 1,160× |
+| SR2 | flujo amortiguado exacto | entrenada | 76.572.110 | 58,32 | 1,171× |
+| SR2-NP | flujo amortiguado exacto | ninguna | 76.434.307 | 58,51 | 1,175× |
+| gpt2-matched | no aplica | no aplica | no disponible | 49,81 | 1,000× |
 
-Detalles adicionales reportados: la perplejidad asentada es la media de las tres ultimas evaluaciones (61,01, 61,10 y 61,08); el mejor valor fue 59,23 en el paso 31.000, descrito por el autor como una evaluacion aislada baja. La metrica se mide en el split de validacion de OpenWebText, en bloques de 512 tokens.
+Notas del autor: la PPL asentada es la media de las tres últimas evaluaciones (61,01, 61,10, 61,08); el mejor valor fue 59,23 en el paso 31.000, considerado una evaluación baja aislada. La diferencia frente a F3.1 equivale a v₀ = ln(61,06 / 57,76) = 0,056 nats, con un error estándar de la diferencia de medias asentadas cercano a 0,012 nats. El modelo tiene 137.803 parámetros menos que F3.1 (fuerza de pares, cabeza de score y escala por capa).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el tamano del repositorio es de 0,9 GB, lo que sugiere que los pesos en precision completa o media caben holgadamente en GPU de consumo.
-- GPU recomendadas: el entrenamiento se ejecuto en una GPU de 102 GB con un pico de 14,8 GB (18,9 GB con evaluacion); para inferencia no se indica GPU concreta.
-- Cabe en GPU de consumo: altamente probable dado el tamano de 76,4 millones de parametros y el repositorio de 0,9 GB, pero el autor no lo confirma ni especifica modelos.
-- Opciones de despliegue: el modelo se publica con libreria `pytorch`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer la compatibilidad con esos motores no esta garantizada.
-- Latencia y throughput: no disponibles para inferencia; en entrenamiento se reportan 0,81 s por paso incluyendo evaluaciones.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo pesa 0,9 GB, coherente con pesos en fp32 de 76,4 M de parámetros (unos 306 MB) más artefactos de entrenamiento.
+- Pico de memoria durante entrenamiento: 14,8 GB (18,9 GB con evaluación) sobre una GPU de 102 GB.
+- GPU recomendadas: el autor reporta entrenamiento en una GPU de 102 GB (clase A100/H100 de 80-102 GB); para inferencia, un modelo de 76 M de parámetros es manejable en GPUs de consumo, aunque no se han publicado mediciones específicas.
+- Cabe en GPU de consumo: sí por tamaño de pesos, pero no hay datos publicados de latencia ni de compatibilidad con runtimes de inferencia.
+- Opciones de despliegue: no disponible. La librería declarada es PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser una arquitectura no transformer sin atención es improbable que funcionen sin adaptación.
+- Latencia y throughput: no disponible para inferencia; en entrenamiento, 0,81 s por paso incluyendo evaluaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad (OWT, bloque 512) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Este modelo (VF0) | 76.434.307 | 512 | 61,06 | CC-BY-4.0 | Hugging Face, PyTorch |
-| SemSimula F3.1 | 76.572.110 | 512 | 57,76 | no disponible en la informacion | Hugging Face |
-| SemSimula SR2 | 76.572.110 | 512 | 58,32 | no disponible en la informacion | Hugging Face |
-| SemSimula SR2-NP | 76.434.307 | 512 | 58,51 | no disponible en la informacion | Hugging Face |
-| GPT-2 emparejado (arm) | no disponible | no disponible | 49,81 | no disponible en la informacion | Hugging Face |
+| Modelo | Parámetros | Contexto | PPL (OWT val, 512) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Este modelo (VF0) | 76,43 M | no disponible | 61,06 | CC-BY-4.0 | Hugging Face (dimitarpg13) |
+| F3.1 | 76,57 M | no disponible | 57,76 | no disponible | Hugging Face (dimitarpg13) |
+| SR2 | 76,57 M | no disponible | 58,32 | no disponible | Hugging Face (dimitarpg13) |
+| SR2-NP | 76,43 M | no disponible | 58,51 | no disponible | Hugging Face (dimitarpg13) |
+| gpt2-matched | no disponible | no disponible | 49,81 | no disponible | Hugging Face (dimitarpg13) |
 
-La comparativa se limita a las variantes del propio estudio SemSimula y a la referencia GPT-2 emparejada del autor; no se dispone de datos de benchmarks de modelos externos equivalentes en la informacion proporcionada.
+La comparativa natural es interna a la escalera semsimula: todos los modelos comparten corpus, tokenizador, presupuesto de tokens y lotes de validación. Frente a SR2-NP, este modelo es peor en 4,4 % con el mismo coste de CPU, por lo que el autor concluye que SR2-NP domina a este checkpoint. Frente al brazo emparejado con GPT-2, la diferencia es de 22,6 % en perplejidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; el modelo se entrena sobre OpenWebText, por lo que hereda los sesgos de ese corpus.
-- Riesgo de alucinacion: no evaluado en la model card; al ser un modelo de investigacion de 76 millones de parametros, la calidad de generacion es limitada.
-- Limitaciones de contexto e idioma: ventana de 512 tokens y soporte exclusivo de ingles.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion; no se indican restricciones adicionales.
-- Caveats para produccion: es un modelo de investigacion pre-registrado, no un modelo de proposito general; el autor concluye que, sin la fuerza de pares, el diseno de flujo amortiguado exacto (SR2-NP) domina a esta variante en un 4,4%. Los resultados provienen de una unica semilla por celda, y las metricas estan marcadas como no verificadas.
-- Compatibilidad: al no ser un transformer, no se garantiza el soporte en motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
+- Solo inglés declarado; no hay evidencia de capacidades multilingües.
+- Perplejidad de 61,06, un 22,6 % peor que el brazo emparejado con GPT-2 (49,81): no es competitivo como modelo de propósito general.
+- Un solo seed por celda y una interacción entre mecanismos medida con un error estándar de ~0,012 nats frente a un margen de ~0,056 nats: la conclusión VF-a es "cerca de dos errores estándar", según el propio autor.
+- La predicción VN2 falló (se esperaba ≤ 58,51 y se obtuvo 61,06), lo que indica que el diseño sin fuerza de pares no alcanza el objetivo previsto.
+- Evaluaciones no verificadas (`verified: false` en el model-index).
+- Al ser un modelo de investigación sin atención, es improbable que sea compatible con los runtimes de inferencia estándar (vLLM, llama.cpp, Ollama, TGI) sin trabajo de adaptación.
+- No hay datos publicados de cuantización, latencia de inferencia, tool calling ni despliegue en producción.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero no se documentan términos adicionales ni evaluación de riesgos de uso.
+- Riesgo de alucinación no evaluado; no se han publicado benchmarks de tareas downstream (MMLU, HumanEval, GSM8K, etc.).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi
-- Modelo F3.1: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
+- Modelo F3.1 (referencia con fuerza de pares): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
 - Modelo SR2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
 - Modelo SR2-NP: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
-- Referencia GPT-2 emparejada: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Coleccion Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Nota VF0 (repositorio): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/VF0_F31_Without_Pair_Force.md
+- Brazo emparejado con GPT-2: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Nota VF0 (repositorio del paper): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/VF0_F31_Without_Pair_Force.md
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

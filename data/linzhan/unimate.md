@@ -2,51 +2,50 @@
 
 ## Resumen
 
-UniMate es un modelo de generación de movimiento condicionado por texto, desarrollado por Linzhan (Friedrich-M) y presentado en SIGGRAPH Asia 2026. Su particularidad es que genera animaciones esqueléticas para topologías arbitrarias: no se limita a un rig humanoide concreto, sino que produce movimiento para animales, humanoides y objetos con esqueleto (rigged objects) de entre 5 y 70 articulaciones, incluyendo esqueletos de Mixamo y Truebones. El modelo resuelve el problema de la generalización entre esqueletos, que en la práctica obliga a reentrenar o adaptar modelos específicos por rig.
+UniMate es un modelo de generacion de movimiento condicionado por texto desarrollado por Linzhan (presentado en SIGGRAPH Asia 2026) que anima esqueletos de cualquier topologia: animales, humanoides y objetos riggeados. A diferencia de los modelos de text-to-motion clasicos, que estan atados a un esqueleto humano fijo (SMPL, Mixamo), UniMate acepta como entrada la T-pose del esqueleto, su jerarquia y etiquetas de joints limpias, y produce movimiento para entre 5 y 70 joints.
 
-Técnicamente es un denoiser transformer de tamaño reducido (74,1 M de parámetros en la variante principal, solo el denoiser) que emplea flow matching con trayectoria lineal y predicción de velocidad, con un encoder de texto congelado (`google/flan-t5-base`). La salida son 60 fotogramas a 30 fps con posición, rotación relativa a la T-pose y velocidad por articulación, lo que permite aplicar directamente el movimiento sobre la malla del activo.
+Tecnicamente es un denoiser transformer con atencion sobre grafo y condicionamiento de texto mediante AdaLN, entrenado con flow matching (trayectoria lineal, prediccion de velocidad). El codificador de texto es un `google/flan-t5-base` congelado. Los checkpoints publicados rondan los 47,8M a 74,1M de parametros (solo el denoiser), lo que los hace muy ligeros para inferencia.
 
-Es relevante ahora porque cubre un hueco práctico en pipelines de animación 3D: un único modelo que se adapta a esqueletos no vistos mediante atención sobre grafo y acondicionamiento AdaLN, con checkpoints especializados para Mixamo y Truebones. La licencia CC BY-NC 4.0 restringe el uso comercial, un factor determinante para evaluar su adopción en producción.
+Su relevancia actual radica en la unificacion: un unico modelo cubre esqueletos de distinta topologia sin reentrenar por rig, algo que simplifica pipelines de animacion procedural y prototipado en videojuegos, simulacion y robotica. La licencia CC-BY-NC-4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denoiser con graph attention y acondicionamiento AdaLN (variante principal); variante con full attention y cross-attention de texto |
-| Parametros totales | 74,1 M (denoiser, `unimate_uniml3d_f60_v3`); 66,2 M en la variante cross-attn; 47,8 M en los modelos Mixamo y Truebones. El encoder de texto `google/flan-t5-base` es congelado y se descarga aparte |
+| Arquitectura | Transformer denoiser con graph attention (variante con full attention y cross-attention disponible); flow matching con trayectoria lineal y prediccion de velocidad |
+| Parametros totales | 74,1M (variantes UniML3D graph attention); 66,2M (variante cross-attention); 47,8M (Mixamo y Truebones). Solo denoiser; el encoder de texto `google/flan-t5-base` es congelado y se descarga aparte |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de 60 fotogramas a 30 fps, es decir, 2 segundos de movimiento por generación) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (descripciones de movimiento en inglés) |
-| Licencia | CC BY-NC 4.0 |
-| Formato de pesos | checkpoints PyTorch (`.pt`), acompañados de `config.json` y ficheros `.json`/`.npy` por modelo |
+| Longitud de contexto | no disponible (ventana de generacion de 60 frames a 30 fps; no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `.pt`) |
+| Idiomas soportados | Ingles (descripciones de movimiento) |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | PyTorch `.pt` (checkpoints), con `config.json` y ficheros `.npy` auxiliares; repo de 67,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denoiser de anchura 512, 8 cabezas y 10 capas (6 capas en los modelos Mixamo y Truebones) que opera bajo un esquema de flow matching con trayectoria lineal y predicción de velocidad. La variante recomendada usa atención sobre grafo con acondicionamiento de texto mediante AdaLN; existe una variante alternativa con atención completa y cross-attention al texto. El texto se codifica con `google/flan-t5-base` congelado y se aplica classifier-free guidance con un 10 % de dropout de caption y escala por defecto de 3,0. La entrada incluye la descripción en inglés del movimiento, la T-pose del esqueleto, su jerarquía y etiquetas de articulaciones limpias.
+El denoiser es un transformer de anchura 512, 8 cabezas y 10 capas (6 capas en los modelos Mixamo y Truebones). La variante recomendada usa atencion sobre grafo con condicionamiento de texto por AdaLN; existe una variante con atencion completa y cross-attention de texto. El modelo opera como flow matching sobre una trayectoria lineal prediciendo el campo de velocidad, con classifier-free guidance (dropout de caption del 10%, escala por defecto 3,0). La entrada de texto se codifica con un `google/flan-t5-base` congelado.
 
-El entrenamiento usa AdamW (lr 1e-4, betas 0,9/0,99, weight decay 1e-5, clipping 1,0), 3 % de warmup lineal y decaimiento coseno hasta el 5 %, con EMA de 0,9999 empleada en inferencia. La pérdida combina L2 enmascarada de flow matching, 0,5 × distancia geodésica de rotación y 0,1 × suavidad de velocidad. Se entrenó con ventanas de 60 fotogramas a 30 fps, batch 16 por GPU, con aumentaciones de adición/eliminación de articulaciones, pooling y perturbación (el modelo Mixamo usa batch 32 sin aumentación). El modelo principal v3 requirió 8× H100 durante aproximadamente 35 horas para 150k pasos; la variante cross-attn, 8× H100 y unas 54 horas. Los datos provienen del dataset UniML3D (publicado por el mismo autor), con versiones concretas por checkpoint (`d0f19d9` para v3, `faaa817` para v2).
+La salida son 60 frames a 30 fps; por joint se emiten posicion (3), rotacion relativa a la T-pose (6) y velocidad (3). El entrenamiento usa AdamW (lr 1e-4, betas 0,9/0,99, weight decay 1e-5, clipping 1,0), warmup lineal del 3% y decaimiento coseno hasta el 5%, con EMA 0,9999 usada en inferencia. La funcion de perdida combina L2 de flow matching enmascarada, 0,5 x distancia geodesica de rotacion y 0,1 x suavidad de velocidad. Las ventanas son de 60 frames a 30 fps, batch 16 por GPU, con aumentaciones de adicion/eliminacion de joints, pooling y perturbacion (el modelo Mixamo usa batch 32 sin aumentaciones). Los modelos UniML3D v3 se entrenaron durante 150k pasos en 8x H100 (~35 h el graph attention, ~54 h el cross-attention); los modelos Mixamo y Truebones, 80k-120k pasos en 4x H100.
 
 ## Capacidades
 
-- Generación de movimiento esquelético condicionada por texto en inglés, con salida de 60 fotogramas a 30 fps.
-- Generalización a topologías arbitrarias de esqueleto: de 5 a 70 articulaciones en los modelos UniML3D, 22 articulaciones en el rig de Mixamo y hasta 85 en Truebones.
-- Animación de animales, humanoides y objetos con esqueleto (rigged objects), incluyendo activos de Objaverse.
-- Salida por articulación de posición (3), rotación relativa a la T-pose (6) y velocidad (3), aplicable directamente sobre la malla.
-- Control mediante prompts de movimiento múltiples en una misma llamada y repeticiones con `--num_repetitions`.
-- Capacidades adicionales documentadas en el repositorio de código: in-betweening, edición de articulaciones y expansión de movimiento.
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM; no es un modelo de lenguaje.
-- Capacidades multilingües: no disponibles; el texto de entrada es en inglés.
+- Generacion de movimiento condicionada por texto para esqueletos de 5 a 70 joints (hasta 85 en el modelo Truebones), incluyendo animales, humanoides y objetos riggeados.
+- Generalizacion a topologias arbitrarias: acepta T-pose, jerarquia y etiquetas de joints como entrada.
+- Generacion de 60 frames a 30 fps por inferencia, con salida por joint de posicion, rotacion relativa a la T-pose y velocidad.
+- Control de fidelidad al texto mediante classifier-free guidance configurable (escala por defecto 3,0).
+- Capacidades auxiliares mencionadas en la documentacion del codigo: in-betweening, edicion de joints y expansion de movimiento.
+- No es un modelo de lenguaje: no soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingues: solo ingles para las descripciones de movimiento.
 
 ## Casos de uso
 
-- Previsualización rápida de animaciones en producción 3D: dado un esqueleto y una descripción ("An object trots forward."), el modelo genera dos segundos de movimiento en una sola pasada, lo que permite iterar sobre variantes de animación antes de encargar trabajo manual.
-- Animación de activos de catálogo con esqueletos heterogéneos: al aceptar topologías de 5 a 70 articulaciones, se puede aplicar un mismo pipeline a animales, humanoides y objetos de Objaverse sin reentrenar por rig.
-- Prototipado en videojuegos: generación de ciclos de locomoción y acciones puntuales para personajes no humanoides, con la posibilidad de repetir la generación (`--num_repetitions 3`) para obtener variación.
-- Pipelines de Mixamo: el checkpoint `unimate_mixamo_f60_v2` está especializado en el rig de 22 articulaciones de Mixamo, lo que encaja en flujos de trabajo con assets estándar de esa biblioteca.
-- Bibliotecas de especies para Truebones: el checkpoint `unimate_truebones_f60_v2` cubre 73 de las 74 especies (todas salvo Dragon), incluidas Bear, Centipede y Monkey, útil para contenido con fauna variada.
-- Edición y completado de animación existente: las utilidades de in-betweening y expansión de movimiento del repositorio permiten rellenar huecos entre keyframes o extender una secuencia dada.
-- Investigación en generación de movimiento: al ser un modelo pequeño (74,1 M de parámetros en el denoiser) con receta de entrenamiento y configuraciones publicadas, sirve como base reproducible para experimentos académicos.
+- Prototipado rapido de animaciones en videojuegos: dado un rig GLB/glTF/FBX propio, se preprocesa con `data_process.rig_preprocess`, se etiquetan los joints y se generan clips de 2 segundos (60 frames a 30 fps) a partir de prompts en ingles, acelerando la iteracion de animacion antes de pasar a animacion manual.
+- Animacion de criaturas no humanas: el modelo cubre esqueletos de animales (aguila, tiburon, oso, ciempiés, mono en los ejemplos y el dataset Truebones), algo que los modelos SMPL/Mixamo no pueden hacer sin reentrenar.
+- Animacion de objetos riggeados y robots: el ejemplo incluido con el codigo usa el cuadrupedo Unitree Go2, lo que permite generar marcha, encabritamiento y otras conductas para simulacion robotica o demostraciones.
+- Generacion de variantes de movimiento: con `--num_repetitions` se obtienen multiples muestras del mismo prompt para seleccionar la mejor o construir librerias de clips.
+- In-betweening y expansion de movimiento: la documentacion del codigo expone utilidades para interpolar entre poses clave y expandir clips, utiles en pipelines de motion editing.
+- Investigacion en text-to-motion: al ser un modelo ligero (47,8M-74,1M parametros) con receta de entrenamiento publicada y dataset UniML3D, sirve como baseline reproducible para experimentos de flow matching sobre esqueletos.
+- Previsualizacion interactiva: existe una demo interactiva en la pagina del proyecto para probar prompts sin montar el entorno local.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 74,1 M de parámetros en el denoiser, el peso en FP32 ronda los 0,3 GB, pero el repositorio completo ocupa 67,9 GB por incluir múltiples checkpoints y artefactos; hay que descargar solo el checkpoint y los ficheros del modelo elegido.
-- GPU recomendadas: el entrenamiento se realizó en H100 (8× H100 para el modelo principal, 4× H100 para Mixamo y Truebones). Para inferencia no se especifica un mínimo; por tamaño del denoiser, una GPU consumer moderna debería ser suficiente, aunque no hay cifras publicadas.
-- Cabe en GPU consumer: previsiblemente sí por tamaño del modelo, pero no hay datos oficiales de VRAM ni de latencia que lo confirmen.
-- Opciones de despliegue: inferencia vía el repositorio de código oficial (`python -m unimate.inference.sample`, con entorno `unimate` y `accelerate`), más scripts de postproceso (`scripts/run_animate_motion.sh`) para generar GLB/FBX por movimiento. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
-- Requiere descargar `google/flan-t5-base` en el primer uso, además del checkpoint propio.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 47,8M-74,1M de parametros en el denoiser mas el encoder `flan-t5-base` (~250M), el modelo cabe holgadamente en GPUs consumer, aunque no se publican cifras de VRAM.
+- GPU recomendadas: no se especifican para inferencia; el entrenamiento se realizo en 8x H100 (modelos UniML3D) y 4x H100 (Mixamo y Truebones).
+- Cabe en GPU consumer: si, por tamano de parametros, aunque no se indica un modelo concreto ni requisitos minimos.
+- Opciones de despliegue: inferencia via el repositorio de codigo (`python -m unimate.inference.sample`) y script `scripts/run_animate_motion.sh` para aplicar el movimiento a la malla; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de movimiento).
+- Latencia y throughput estimados: no disponible.
+- Almacenamiento: el repo completo ocupa 67,9 GB, pero la descarga selectiva por checkpoint (con `hf download --include`) reduce mucho el espacio necesario.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye resultados ni especificaciones de modelos comparables de generación de movimiento texto-a-movimiento.
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia interna, las variantes del propio UniMate se diferencian asi:
+
+| Modelo | Arquitectura | Joints | Pasos | Parametros | Estado |
+|---|---|---|---|---|---|
+| `unimate_uniml3d_f60_v3` | graph attention, AdaLN | 5-70 | 150k | 74,1M | Recomendado |
+| `unimate_uniml3d_f60_v3_cross_attn` | full attention, cross-attention | 5-70 | 150k | 66,2M | Variante |
+| `unimate_mixamo_f60_v2` | graph attention, AdaLN | 22 (un rig) | 120k | 47,8M | Recomendado para Mixamo |
+| `unimate_truebones_f60_v2` | graph attention, AdaLN | 5-85 | 80k | 47,8M | Recomendado para Truebones |
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: prohíbe el uso comercial. Cualquier despliegue en producción con fines lucrativos requiere negociación de licencia con el autor.
-- El texto de entrada debe estar en inglés; no se documenta soporte multilingüe.
-- Ventana fija de 60 fotogramas (2 segundos a 30 fps) por generación; secuencias más largas requieren composición o las utilidades de expansión del repositorio.
-- Límite de articulaciones dependiente del checkpoint: 70 en los modelos UniML3D, 22 en Mixamo y 85 en Truebones. El modelo Mixamo solo anima ese rig concreto.
-- El modelo Truebones no cubre la especie Dragon (73 de 74).
-- Requiere preprocesado del rig: etiquetado de articulaciones, T-pose y jerarquía, con una parada manual para revisar las etiquetas antes de generar.
-- Riesgo de movimientos físicamente implausibles o artefactos en esqueletos muy alejados de la distribución de entrenamiento; no hay métricas publicadas de fidelidad ni de error que permitan cuantificarlo.
-- Sesgos: no documentados en la información disponible; al entrenarse sobre UniML3D, hereda las limitaciones de cobertura de ese dataset.
-- El repositorio pesa 67,9 GB; conviene descargar selectivamente con `--include` para no arrastrar todos los checkpoints.
-- No es un modelo de lenguaje: no admite tool calling, agentes ni razonamiento multi-paso.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial sin permiso del autor.
+- Solo acepta descripciones de movimiento en ingles.
+- Ventana fija de 60 frames a 30 fps (2 segundos) por generacion; clips mas largos requieren expansion o concatenacion.
+- Los modelos UniML3D cubren esqueletos de 5 a 70 joints; el modelo Truebones amplia a 85 joints pero solo cubre 73 de las 74 especies del dataset (falta Dragon).
+- El modelo Mixamo solo anima el rig de 22 joints de Mixamo.
+- Requiere preprocesado del rig (etiquetado de joints y revision manual) antes de animar assets propios.
+- Riesgo de alucinacion de movimiento: no se documentan metricas de fidelidad al prompt ni evaluaciones cuantitativas en la informacion disponible.
+- Sesgos: no se documentan sesgos conocidos; el dataset UniML3D y los modelos derivados de Mixamo/Truebones pueden heredar los sesgos de sus fuentes.
+- No es un modelo de lenguaje ni de vision: no admite tool calling, agentes ni entrada multimodal.
+- El repo completo ocupa 67,9 GB; conviene descargar solo el checkpoint necesario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Linzhan/UniMate
-- Página del proyecto: https://linzhanmou.com/unimate/
-- Paper (arXiv): https://arxiv.org/abs/2609.05415
-- Vídeo: https://youtu.be/xbndC-dEuVw
-- Código: https://github.com/Friedrich-M/UniMate
+- Hugging Face: https://huggingface.co/Linzhan/UniMate
+- Pagina del proyecto: https://linzhanmou.com/unimate/
+- Paper (arXiv:2609.05415): https://arxiv.org/abs/2609.05415
+- Video: https://youtu.be/xbndC-dEuVw
+- Codigo: https://github.com/Friedrich-M/UniMate
 - Dataset UniML3D: https://huggingface.co/datasets/Linzhan/UniML3D
 - Demo interactiva: https://linzhanmou.com/unimate/interactive.html

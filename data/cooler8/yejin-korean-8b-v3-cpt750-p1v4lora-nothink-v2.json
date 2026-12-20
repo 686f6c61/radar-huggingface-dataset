@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "cooler8/yejin-korean-8b-v3-cpt750-p1v4lora-nothink-v2",
+  "slug": "cooler8-yejin-korean-8b-v3-cpt750-p1v4lora-nothink-v2",
+  "author": "cooler8",
+  "url": "https://huggingface.co/cooler8/yejin-korean-8b-v3-cpt750-p1v4lora-nothink-v2",
+  "created_at": "2026-10-13T22:23:30.000Z",
+  "updated_at": "2026-10-13T22:24:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "korean",
+    "text-generation",
+    "conversational",
+    "ko",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 49,
+  "trending_score": 0,
+  "parameters": 7241740288,
+  "parameters_human": "7.24B",
+  "storage_bytes": 28967001768,
+  "storage_human": "29.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

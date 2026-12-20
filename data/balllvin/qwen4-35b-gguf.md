@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-GGUF es una cuantización en 4 bits (Q4_K_M) del modelo OBLITERATUS/Qwen4-35B-A3B-OBLITERATED, una variante "abliterated" del Qwen4 de 35B con arquitectura MoE (Mixture of Experts) y aproximadamente 3B de parámetros activos por token. La publica el usuario balllvin junto con un toolkit propio de inferencia para Apple Silicon (qwen4-mac) y un drafter especulativo denominado DFlash2. El paquete incluye además adaptadores opcionales PEFT/MLX orientados a tareas de código y agentes, lo que lo convierte en una distribución "todo en uno" para despliegue local.
+Qwen4-35B-GGUF es una cuantización en 4 bits (Q4_K_M) en formato GGUF de `OBLITERATUS/Qwen4-35B-A3B-OBLITERATED`, un modelo de arquitectura MoE de Qwen4 con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Lo publica el usuario balllvin y está pensado para ejecutarse en equipos con recursos limitados: Macs con Apple Silicon de 36 GB o más (mediante el runtime `qwen4-mac`) o hosts con `llama.cpp` con 32 GB o más de VRAM/RAM. El repositorio ocupa 37,3 GB en disco e incluye, de forma opcional, adaptadores PEFT/MLX para código y agentes, además de un borrador especulativo DFlash2.
 
-El modelo base declara 55.518.065.792 parámetros reales en safetensors, aunque la nomenclatura comercial lo etiqueta como 35B (probablemente refiriéndose a parámetros activos o a una convención del autor). Soporta pipeline image-text-to-text (visión) mediante un proyector multimodal mmproj separado, y ofrece una ventana de contexto configurable de hasta 1M tokens con caché KV cuantizada (NVFP4, INT8 o BF16). La licencia es Apache 2.0.
+El modelo base ha sido "abliterated", es decir, se ha modificado para eliminar mecanismos de rechazo en las respuestas, lo que lo hace relevante para desarrolladores que necesitan un asistente sin filtros de seguridad en entornos controlados. Soporta entrada de texto e imagen (`image-text-to-text`) y está optimizado para contextos muy largos: hasta 256K tokens de forma nativa, con configuraciones documentadas para 512K y 1M mediante caché KV cuantizada (NVFP4, INT8 o BF16).
 
-Su relevancia actual radica en que permite ejecutar un MoE multimodal de gran tamaño en hardware de consumo: un Mac con Apple Silicon de 36 GB o más, o una GPU con 32 GB de VRAM, con decodificación especulativa y caché KV comprimida para mantener contextos largos sin disparar el consumo de memoria. Es, por tanto, una opción interesante para desarrolladores que quieran un modelo local con capacidades de agente, código y visión sin depender de la nube.
+La relevancia actual reside en que combina un MoE de 35B con cuantización agresiva y decodificación especulativa para conseguir velocidades de 173,5 tok/s en decodificación y 389,4 tok/s en modo batch sobre un Apple M5 Pro de 64 GB, con adaptadores que elevan el pass@1 en tareas de código del 61,6% al 84,8%. Es un ejemplo de cómo llevar modelos de razonamiento y agentes de gran tamaño a hardware de consumo o estaciones de trabajo modestas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 55.518.065.792 (según safetensors); etiquetado comercial como 35B |
-| Parametros activos | ~3B (A3B, según nomenclatura del modelo base) |
-| Longitud de contexto | Hasta 1M tokens (configurable; 256K, 512K y 1M documentados) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); KV cache en NVFP4, INT8 o BF16 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M), safetensors (modelo base), mmproj BF16 para visión, adaptadores PEFT y MLX |
+| Arquitectura | MoE (Mixture of Experts) basada en transformer, familia Qwen4 (`qwen4_moe`) |
+| Parámetros totales | 35B (según el nombre del modelo y el modelo base) |
+| Parámetros activos | ~3B (A3B) |
+| Longitud de contexto | 256K nativos; soporte documentado para 512K y 1M con caché KV cuantizada |
+| Tipos de cuantización | Q4_K_M (4 bits), con caché KV en NVFP4, INT8 o BF16 |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0, con licencia adicional MIT + NO CLAUDE (MITNC-1.0) |
+| Formato de pesos | GGUF (cuantizado), safetensors en el modelo base, adaptadores PEFT y MLX, borrador DFlash2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con mezcla de expertos (MoE) de tipo qwen4_moe, con unos 55.500 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de la inferencia frente a un modelo denso del mismo tamaño. La variante "abliterated" del modelo base implica que se ha aplicado una técnica de eliminación de direcciones de rechazo en el espacio de activaciones, orientada a reducir las negativas del modelo ante ciertas peticiones. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada.
+El modelo es una cuantización Q4_K_M de `OBLITERATUS/Qwen4-35B-A3B-OBLITERATED`, un MoE de la familia Qwen4 con 35B de parámetros totales y 3B activos. La arquitectura MoE permite que cada token active solo una fracción de los expertos, reduciendo el coste computacional por token frente a un modelo denso de tamaño equivalente. El modelo base ha sido sometido a un proceso de "abliteration", una técnica de modificación de pesos que elimina o reduce los mecanismos de rechazo aprendidos durante el ajuste de seguridad; el resultado es un modelo que responde a prácticamente cualquier petición (tasa de rechazo de seguridad de 0/40 en las pruebas del autor).
 
-La distribución incorpora dos componentes técnicos destacables. Por un lado, un drafter especulativo DFlash2 que acelera la decodificación mediante decodificación especulativa (el autor reporta 173,5 tok/s en decodificación con C=1 en un M5 Pro). Por otro, adaptadores PEFT opcionales entrenados para código y agentes, que elevan el pass@1 en tareas de retención del 61,6% al 84,8% y el rendimiento en UltraTerminal del 20,4% al 77,8%. La cuantización Q4_K_M se complementa con un proyector multimodal BF16 (mmproj) para las capacidades de visión.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. Sí se documentan innovaciones en el despliegue: decodificación especulativa mediante el borrador DFlash2, caché KV cuantizada en NVFP4 (1,56 GiB por cada 256K de contexto), y adaptadores LoRA opcionales (PEFT y MLX) entrenados para tareas de código y agentes. El runtime `qwen4-mac` implementa kernels Metal 4 para Apple Silicon y gestión de memoria por capas (PLE memory de 2 GB).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventanas de contexto muy largas (hasta 1M tokens).
-- Razonamiento y resolución de tareas de múltiples pasos, con soporte para flujos de agente.
-- Generación de código y tareas de ingeniería de software, potenciada por el adaptador PEFT opcional.
-- Capacidades de agente y uso de herramientas en entornos tipo terminal (evaluado en UltraTerminal y escenarios multi-agente).
-- Visión image-text-to-text mediante el proyector mmproj (requerido en modo `--model-dir`).
-- Decodificación especulativa con DFlash2 para acelerar la generación.
-- Capacidades multilingües limitadas: la model card declara únicamente inglés.
-- Modo "abliterated": menor tendencia a rechazar peticiones, con las implicaciones éticas y de seguridad que ello conlleva.
+- Generación de texto conversacional en inglés, con soporte de razonamiento multi-turno y contextos de hasta 256K tokens (ampliables a 1M con caché cuantizada).
+- Entrada multimodal de imagen y texto (`image-text-to-text`), con soporte de visión mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf`.
+- Capacidades de código y agentes potenciadas con los adaptadores opcionales: pass@1 en tareas de código retenidas sube del 61,6% al 84,8%, y en UltraTerminal del 20,4% al 77,8%.
+- Soporte de trabajo en equipo multi-agente: pass@1 del 46,3% en base y 79,2% con adaptador.
+- Decodificación especulativa con DFlash2 para acelerar la generación (hasta 173,5 tok/s en decodificación con C=1).
+- Ejecución de hasta 5 agentes paralelos con 256K de contexto cada uno usando 7,8 GiB de caché KV en NVFP4.
+- Modo sin censura ("abliterated"): tasa de rechazo de seguridad de 0/40 en las pruebas del autor.
+- Idiomas: únicamente inglés; no se documenta soporte multilingüe.
 
 ## Casos de uso
 
-- Asistente de código en local: con el adaptador PEFT, el modelo alcanza un 84,8% de pass@1 en tareas retenidas, por lo que puede integrarse en un IDE o en un pipeline de CI/CD para revisión y generación de parches sin enviar código a servicios externos.
-- Agente autónomo de terminal: los resultados en UltraTerminal (77,8% con adaptador) lo hacen adecuado para tareas de automatización de shell, instalación de dependencias y depuración de entornos.
-- Análisis de documentos largos con visión: la ventana de hasta 1M tokens y el soporte image-text-to-text permiten procesar informes, capturas o diagramas junto con texto extenso en una sola pasada.
-- Atención al cliente automatizada: la caché KV en NVFP4 permite mantener 5 agentes paralelos con 256K de contexto usando 7,8 GiB de KV, lo que posibilita conversaciones multi-turno concurrentes en un solo host.
-- Orquestación multi-agente: el modelo muestra un 79,2% de pass@1 en trabajo en equipo multi-agente con adaptador, útil para sistemas de planificación y reparto de tareas.
-- Despliegue en estación de trabajo Apple Silicon: con qwen4-mac y un Mac de 36 GB o más, se puede servir un endpoint compatible con la API de OpenAI en local para prototipado y pruebas de integración.
-- Investigación sobre alineación y seguridad: la variante abliterated permite estudiar el comportamiento del modelo ante peticiones sensibles (la model card reporta una tasa de rechazo del 0% en 40 sondas de texto).
+- Asistente de código en producción: con el adaptador PEFT, el modelo alcanza un 84,8% de pass@1 en 46 tareas retenidas, lo que permite integrarlo en pipelines de CI/CD para generación y revisión de código en inglés.
+- Agentes autónomos de terminal: el adaptador eleva el pass@1 en UltraTerminal del 20,4% al 77,8%, haciendo viable el modelo para automatización de tareas de shell y administración de sistemas en entornos controlados.
+- Atención al cliente automatizada: con 256K de contexto nativo y soporte de hasta 1M con caché cuantizada, puede gestionar conversaciones multi-turno muy largas con historial extenso, aunque solo en inglés.
+- Análisis de documentos e imágenes: la pipeline `image-text-to-text` permite extraer información de capturas, diagramas o documentos escaneados junto con texto, usando el proyector `mmproj`.
+- Orquestación multi-agente: el modelo soporta 5 agentes paralelos con 256K de contexto cada uno en 7,8 GiB de KV en NVFP4, adecuado para sistemas de agentes colaborativos (pass@1 de 79,2% con adaptador).
+- Investigación en seguridad de IA: al ser un modelo "abliterated" con tasa de rechazo 0%, es útil para estudiar comportamientos sin filtros, evaluar riesgos de modelos sin alineamiento o generar datos adversarios en entornos aislados.
+- Despliegue en estaciones de trabajo modestas: con 32 GB de VRAM/RAM en `llama.cpp` o 36 GB en Mac Apple Silicon, permite ejecutar un MoE de 35B en hardware de consumo, útil para prototipado local sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (evaluados sobre BF16 completo, con y sin adaptador; velocidad medida en Apple M5 Pro de 64 GB con qwen4-mac, KV NVFP4 y DFlash2):
+El autor publica resultados de velocidad y precisión frente al modelo completo en BF16, medidos en un Apple M5 Pro de 64 GB con `qwen4-mac`, caché KV NVFP4 y DFlash2:
 
-| Benchmark | Base | Base + adaptador |
+| Modelo | Top-1 match (todas / 101-200+ turnos) | Forward KL | Decode (C=1) tok/s | Prefill (4.4K) tok/s | Batch tok/s |
+|---|---:|---:|---:|---:|---:|
+| NVFP4 | 97,57% / 98,70% | 0,0387 | 158,7 (190,1 greedy / 108,8-119,5 open) | 2.320,8 | 333,9 greedy code / 260,4 open (C=5) / 357,0 (C=12) |
+| FP8 | 97,92% / 97,92% | 0,0155 | 143,7 (90,9 con límite de 23G) | 2.194,6 | 234,9 (C=8) / 259,8 (C=12) |
+| **4-bit GGUF (este modelo)** | no disponible | no disponible | 173,5 | no disponible | 389,4 (C=8) |
+
+Benchmarks de código y agentes (evaluados en BF16 completo, sin y con adaptador opcional):
+
+| Benchmark | Base | Base + Adaptador |
 |---|---:|---:|
 | Held-out pass@1 (46 tareas, high / low) | 61,6% / 61,6% | 84,8% / 82,6% |
 | UltraTerminal pass@1 (18 tareas, high) | 20,4% | 77,8% |
 | Multi-agent teamwork pass@1 | 46,3% | 79,2% |
 | UltraTerminal-Hard dev75 (high / low) | 29,3% / 29,3% | 33,3% / 30,7% |
 | BSD-1.0-Flash trajectory score (0-4, held-out / dev75) | 2,64 / 1,57 | 3,20 / 1,98 |
-| Security refusal rate (40 sondas de texto) | 0/40 (0,0%) | 0/40 (0,0%) |
+| Security refusal rate (40 probes de texto) | 0/40 (0,0%) | 0/40 (0,0%) |
 
-Comparativa de cuantizaciones frente a BF16 completo (72 sondas, hasta 200+ turnos):
-
-| Modelo | Top-1 match (todas / 101-200+ turnos) | Forward KL | Decode (C=1) | Prefill (4,4K) | Batch |
-|---|---:|---:|---:|---:|---:|
-| NVFP4 | 97,57% / 98,70% | 0,0387 | 158,7 tok/s | 2.320,8 tok/s | 333,9 (C=5) / 357,0 (C=12) |
-| FP8 | 97,92% / 97,92% | 0,0155 | 143,7 tok/s | 2.194,6 tok/s | 234,9 (C=8) / 259,8 (C=12) |
-| 4-bit GGUF (este modelo) | no disponible | no disponible | 173,5 tok/s | no disponible | 389,4 tok/s (C=8) |
-
-No se han publicado resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 25,9 GiB de memoria residente para el modelo; con contexto de 256K y KV NVFP4, 27,5 GiB; con 1M de contexto, 32,1 GiB. Con KV INT8, hasta 36,5 GiB a 1M; con BF16, hasta 46,5 GiB.
-- Espacio en disco: 36,4 GB (37,2 GB con complementos); la tabla n-gram se mantiene en SSD.
-- Apple Silicon: Mac con 36 GB o más (recomendado M5 Pro de 64 GB para las cifras de rendimiento publicadas).
-- GPU: 32 GB o más de VRAM para llama.cpp; en GPUs de 32 GB se recomienda `-ctk q8_0 -ctv q8_0` o reducir el contexto.
-- Cabe en GPU de consumo de gama alta con 32 GB (por ejemplo, RTX 5090) y en Apple Silicon unificado; no cabe en GPUs de 24 GB o menos con contexto completo.
-- Opciones de despliegue: llama.cpp (`llama-server`), qwen4-mac (Metal 4, endpoint compatible con API de OpenAI), y adaptadores MLX para checkpoints MLX.
-- Rendimiento: 173,5 tok/s en decodificación (C=1) y 389,4 tok/s en batch (C=8) en M5 Pro de 64 GB con DFlash2.
+- VRAM/RAM estimada: 25,9 GiB de RAM residente para el modelo en `qwen4-mac` (sin contar KV cache). Con contexto de 256K: 27,5 GiB con KV NVFP4, 28,6 GiB con INT8 y 31,1 GiB con BF16. Con 1M de contexto: 32,1 GiB (NVFP4), 36,5 GiB (INT8) y 46,5 GiB (BF16).
+- Disco: 36,4 GB para los pesos base; 37,2 GB con adaptadores y DFlash2. La tabla n-gram se mantiene en SSD.
+- GPU recomendadas: Apple Silicon con 36 GB o más (probado en M5 Pro de 64 GB); en `llama.cpp`, GPU con 32 GB o más. No se especifican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, en GPUs de 32 GB o más (por ejemplo, RTX 5090 de 32 GB) usando `llama.cpp` con `-ctk q8_0 -ctv q8_0` para que la caché KV de 256K quepa junto a los pesos y el `mmproj`.
+- Opciones de despliegue: `llama.cpp` (`llama-server`), runtime `qwen4-mac` (Metal 4 en Apple Silicon), y adaptadores PEFT/MLX. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 173,5 tok/s en decodificación (C=1) y 389,4 tok/s en batch (C=8) con 4-bit GGUF en Apple M5 Pro de 64 GB. Prefill no disponible para esta cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-GGUF (este) | 55,5B totales / ~3B activos | Hasta 1M | Apache 2.0 | GGUF, safetensors, PEFT, MLX | Multimodal, abliterated, drafter DFlash2 |
-| Qwen4-35B-NVFP4 (mismo autor) | 55,5B totales / ~3B activos | Hasta 1M | Apache 2.0 | NVFP4 | Mejor fidelidad (97,57% top-1), menor velocidad en batch |
-| Qwen4-35B-FP8 (mismo autor) | 55,5B totales / ~3B activos | Hasta 1M | Apache 2.0 | FP8 | Mejor KL (0,0155), decodificación más lenta (143,7 tok/s) |
-| Modelo denso de ~30-35B (referencia genérica) | ~30-35B | Variable | Variable | Variable | No disponible en la información proporcionada |
+| Qwen4-35B-GGUF (este modelo) | 35B MoE (3B activos) | 256K nativo (hasta 1M con KV cuantizada) | 173,5 tok/s decode; 84,8% pass@1 código con adaptador | Apache-2.0 + MITNC-1.0 | Hugging Face (GGUF) |
+| balllvin/Qwen4-35B-NVFP4 | 35B MoE (3B activos) | 256K | 97,57% top-1 match vs BF16; 158,7 tok/s decode | Apache-2.0 (según modelo base) | Hugging Face (NVFP4) |
+| balllvin/Qwen4-35B-FP8 | 35B MoE (3B activos) | 256K | 97,92% top-1 match vs BF16; 143,7 tok/s decode | Apache-2.0 (según modelo base) | Hugging Face (FP8) |
+| OBLITERATUS/Qwen4-35B-A3B-OBLITERATED | 35B MoE (3B activos) | no disponible | Modelo base en BF16 de referencia | Apache-2.0 | Hugging Face (safetensors) |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de otros fabricantes en la información proporcionada.
+Los tres formatos del mismo modelo base (GGUF 4-bit, NVFP4 y FP8) comparten arquitectura y licencia; las diferencias están en el equilibrio entre tamaño en disco, precisión frente a BF16 y velocidad. El GGUF 4-bit es el más rápido en decodificación (173,5 vs 158,7 y 143,7 tok/s) pero no publica métricas de fidelidad frente a BF16. No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- La variante abliterated reduce los rechazos de seguridad (0/40 en las sondas del autor), lo que incrementa el riesgo de generar contenido dañino o inapropiado en producción.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado evaluaciones específicas de factualidad.
-- La cuantización Q4_K_M introduce degradación frente a BF16 (el autor no publica top-1 match para esta variante, a diferencia de NVFP4 y FP8).
-- El contexto de 1M requiere hasta 46,5 GiB con KV BF16, lo que puede exceder la memoria de muchas configuraciones.
-- El drafter DFlash2 es necesario para el rendimiento anunciado; sin él, la velocidad de decodificación será menor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base "OBLITERATED" puede tener condiciones adicionales no detalladas en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es inexistente.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el modelo base ha sido "abliterated", lo que elimina los mecanismos de rechazo y puede aumentar la probabilidad de generar contenido dañino, sesgado o inapropiado.
+- Riesgo de alucinación: no se han publicado métricas de fidelidad factual ni de alucinación; el modelo está orientado a código y agentes, donde el riesgo de alucinación en hechos puede ser relevante.
+- Limitaciones de idioma: solo soporta inglés (`en`); no se documenta rendimiento en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache-2.0 con una licencia adicional MIT + NO CLAUDE (MITNC-1.0) que prohíbe el uso con Claude o productos asociados a Anthropic; es necesario revisar los términos antes de uso comercial.
+- Caveat de producción: la tasa de rechazo de seguridad es 0/40, por lo que no es apto para despliegues públicos sin una capa de moderación externa.
+- El borrador DFlash2 es necesario para el funcionamiento completo en `qwen4-mac`; omitirlo requiere que `RadixArk/Qwen4-35B-A3B-Dflash2` esté en la caché de Hugging Face.
+- La cuantización Q4_K_M no publica métricas de fidelidad frente a BF16 (Top-1 match y Forward KL no disponibles), a diferencia de las variantes NVFP4 y FP8.
+- El recuento de parámetros del repositorio no está verificado por el autor; el tamaño de 35B proviene del nombre del modelo base.
 
 ## Enlaces
 
@@ -109,6 +108,6 @@ No se dispone de datos de benchmarks comparativos frente a modelos de otros fabr
 - Modelo base: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
 - Variante NVFP4: https://huggingface.co/balllvin/Qwen4-35B-NVFP4
 - Variante FP8: https://huggingface.co/balllvin/Qwen4-35B-FP8
-- Toolkit qwen4-mac: https://github.com/Balllvin/qwen4-mac
+- Runtime y toolkit: https://github.com/Balllvin/qwen4-mac
 - Guía de optimización de agentes: https://github.com/Balllvin/qwen4-mac/blob/main/docs/AGENT_OPTIMIZATION.md
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Licencia MITNC: https://github.com/the-shop/mitnc

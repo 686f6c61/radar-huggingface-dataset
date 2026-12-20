@@ -23,9 +23,9 @@
     "diffusers:FluxPipeline",
     "region:us"
   ],
-  "likes": 16311,
+  "likes": 16312,
   "downloads_30d": 287349,
-  "trending_score": 31,
+  "trending_score": 29,
   "parameters": 11901408320,
   "parameters_human": "11.90B",
   "storage_bytes": 69492027725,

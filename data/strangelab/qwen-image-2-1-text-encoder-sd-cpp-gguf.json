@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 570,
+  "downloads_30d": 581,
   "trending_score": 0,
   "parameters": 7568405504,
   "parameters_human": "7.57B",
@@ -110,6 +110,66 @@
       "dataset": "Three fixed prompts, two English and one Chinese, 512 x 512, Qwen Image 2.1 Turbo, Apple M4 Metal, sd-cli 25168e5. Agreement only.",
       "metric": "Maximum absolute RGB channel difference (0 to 255)",
       "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, two text prompts and one reference edit, Apple M4 Metal, 512 x 512, sd-cli 25168e5. RGB agreement only.",
+      "metric": "Qwen Q4_K_M with Ideogram 4.6 Q4_K_M and FLUX.2 VAE (bytes)",
+      "value": 11172997876
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, two text prompts and one reference edit, Apple M4 Metal, 512 x 512, sd-cli 25168e5. RGB agreement only.",
+      "metric": "Compact Q4_K_M with Ideogram 4.6 Q4_K_M and FLUX.2 VAE (bytes)",
+      "value": 10662487668
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, two text prompts and one reference edit, Apple M4 Metal, 512 x 512, sd-cli 25168e5. RGB agreement only.",
+      "metric": "Ideogram 4.6 combined download reduction (%)",
+      "value": 4.6
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, two text prompts and one reference edit, Apple M4 Metal, 512 x 512, sd-cli 25168e5. RGB agreement only.",
+      "metric": "Ideogram 4.6 cases (count)",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, two text prompts and one reference edit, Apple M4 Metal, 512 x 512, sd-cli 25168e5. RGB agreement only.",
+      "metric": "Exact RGB matches with original Qwen Q4_K_M (count)",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, two text prompts and one reference edit, Apple M4 Metal, 512 x 512, sd-cli 25168e5. RGB agreement only.",
+      "metric": "Maximum absolute RGB channel difference (0 to 255)",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, same sign edit repeated with FLUX.2 Klein BF16 VAE, Apple M4 Metal, 512 x 512, sd-cli 25168e5.",
+      "metric": "Qwen Q4_K_M with Ideogram 4.6 and Klein VAE (bytes)",
+      "value": 11004905198
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, same sign edit repeated with FLUX.2 Klein BF16 VAE, Apple M4 Metal, 512 x 512, sd-cli 25168e5.",
+      "metric": "Compact Q4_K_M with Ideogram 4.6 and Klein VAE (bytes)",
+      "value": 10494394990
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, same sign edit repeated with FLUX.2 Klein BF16 VAE, Apple M4 Metal, 512 x 512, sd-cli 25168e5.",
+      "metric": "Repeated sign edits per encoder (count)",
+      "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "Ideogram 4.6 dev, same sign edit repeated with FLUX.2 Klein BF16 VAE, Apple M4 Metal, 512 x 512, sd-cli 25168e5.",
+      "metric": "Exact RGB matches to Qwen with the same Klein VAE (count)",
+      "value": 1
     }
   ],
   "sources": []

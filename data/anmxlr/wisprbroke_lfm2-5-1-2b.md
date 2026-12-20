@@ -2,49 +2,54 @@
 
 ## Resumen
 
-wisprbroke_lfm2.5-1.2b es un modelo de generacion de texto publicado por el usuario anmxlr en Hugging Face, derivado del modelo base LiquidAI/LFM2.5-1.2B-Base-GGUF. Se distribuye en formato GGUF, lo que lo orienta a inferencia local y despliegues con llama.cpp u Ollama, y cuenta con 1.170.340.608 parametros totales segun los datos de safetensors del repositorio. La licencia declarada es Apache 2.0 y el unico idioma indicado es el ingles.
+`anmxlr/wisprbroke_lfm2.5-1.2b` es un modelo de generacion de texto derivado del checkpoint base `LiquidAI/LFM2.5-1.2B-Base-GGUF`, publicado por el usuario anmxlr en formato GGUF y con licencia Apache 2.0. Su proposito es muy concreto: limpiar y corregir texto transcrito por voz (puntuacion, mayusculas, muletillas, errores de dictado) sin necesidad de inyectar un system prompt, lo que reduce el coste de preprocesado y la latencia frente a usar un LLM generalista con instrucciones.
 
-La model card publicada es practicamente vacia: solo incluye metadatos de licencia, idioma, modelo base y pipeline, sin descripcion de la arquitectura, datos de entrenamiento, proceso de ajuste ni resultados de evaluacion. El nombre del repositorio sugiere un ajuste o modificacion sobre el modelo base de LiquidAI, pero no hay informacion publicada que documente que tipo de adaptacion se ha realizado ni con que datos.
+El modelo tiene 1.170.340.608 parametros (aproximadamente 1,2 mil millones) y un repositorio de 1,2 GB, lo que lo situa en la categoria de modelos pequenos aptos para ejecucion local en CPU o GPU de consumo. Esta especializado en ingles (`language: en`) y se distribuye como un ajuste del modelo base de LiquidAI orientado a la tarea de "cleanup" de transcripciones.
 
-Por tanto, esta ficha se limita a recoger los datos verificables del repositorio (tamano, formato, licencia, idioma y modelo base) y marca como no disponible todo aquello que el autor no ha documentado. Para cualquier evaluacion en produccion seria necesario descargar los pesos y realizar pruebas propias, dado que no existe informacion tecnica publicada que permita anticipar su comportamiento.
+Su relevancia practica radica en el nicho: aplicaciones de dictado por voz que necesitan corregir texto en el dispositivo, con baja latencia y sin depender de APIs en la nube. El autor lo asocia a la aplicacion WisprBroke, que lo utiliza como componente de postprocesado de transcripciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de LiquidAI/LFM2.5-1.2B-Base-GGUF; arquitectura del base no documentada en esta ficha) |
-| Parametros totales | 1.170.340.608 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el repositorio se distribuye en formato GGUF; niveles concretos no disponibles) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Arquitectura | No disponible (derivado de LiquidAI/LFM2.5-1.2B-Base-GGUF; arquitectura LFM2 no detallada en la informacion proporcionada) |
+| Parametros totales | 1.170.340.608 (~1,2 B) |
+| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repo se distribuye en formato GGUF; no se detallan los niveles de cuantizacion incluidos) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
+| Tamano del repositorio | 1,2 GB |
+| Modelo base | LiquidAI/LFM2.5-1.2B-Base-GGUF |
+| Pipeline | text-generation |
+| Descargas / likes | 403 descargas, 1 like (en el momento de la consulta) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publicada sobre la arquitectura interna del modelo en la model card. El repositorio deriva de LiquidAI/LFM2.5-1.2B-Base-GGUF, un modelo base de 1.170.340.608 parametros distribuido en formato GGUF, pero la model card de este ajuste no detalla si se trata de un transformer denso, de una arquitectura hibrida o de otra variante, ni especifica el numero de capas, dimensiones ocultas o mecanismo de atencion.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El modelo es un ajuste (fine-tuning) del checkpoint `LiquidAI/LFM2.5-1.2B-Base-GGUF`, de la familia LFM2 de LiquidAI, con aproximadamente 1,17 mil millones de parametros. La model card no describe el tipo de transformer, el numero de capas, la dimension de atencion ni si emplea mecanismos alternativos como atencion lineal o arquitecturas hibridas.
 
-Tampoco se documenta el proceso de entrenamiento o ajuste: no se indica el numero de tokens utilizados, la composicion del dataset, si hubo RLHF, DPO, SFT u otra tecnica, ni si se aplicaron metodos de decodificacion especulativa o tecnicas de atencion eficiente. Toda esta informacion debe considerarse no disponible.
+Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si se emplearon tecnicas de RLHF o DPO. La unica informacion sobre el entrenamiento es funcional: el modelo fue construido especificamente para la aplicacion WisprBroke con el objetivo de limpiar y corregir texto transcrito sin depender de system prompts. El autor afirma que este enfoque es "significativamente mas rapido" que usar LLMs de proposito general con system prompts y que el modelo se ejecuta enteramente en el dispositivo local.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el repositorio incluye la etiqueta "conversational" y la pipeline text-generation, lo que indica uso previsto para dialogo y generacion de texto.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede servirse a traves de infraestructura de inferencia compatible con la API de Hugging Face.
-- Idiomas: unicamente se declara ingles; no hay evidencia de capacidades multilingues.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso o modo agente: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Codigo y matematicas: no disponible (no documentado por el autor).
+- Generacion de texto orientada a la limpieza y correccion de transcripciones de voz.
+- Correccion de puntuacion, mayusculas y errores tipicos de dictado sin necesidad de system prompt.
+- Ejecucion local en el dispositivo, sin dependencia de APIs externas.
+- Conversacional (tag `conversational` en los metadatos del Hub).
+- Compatible con endpoints (`endpoints_compatible` en los metadatos).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidad multilingue limitada al ingles.
 
 ## Casos de uso
 
-- Prototipado local de generacion de texto: al distribuirse en GGUF con 1,17 mil millones de parametros, puede ejecutarse en equipos de consumo para experimentar con generacion de texto en ingles sin depender de servicios en la nube.
-- Despliegue en entornos con recursos limitados: su tamano reducido (repo de 1,2 GB) permite integrarlo en dispositivos con poca memoria, siempre que se validen los requisitos reales con pruebas propias.
-- Experimentacion con llama.cpp u Ollama: el formato GGUF facilita su carga en runtimes de inferencia local orientados a CPU o GPU modestas.
-- Base para ajustes posteriores: puede servir como punto de partida para fine-tuning en ingles sobre dominios concretos, aunque la falta de documentacion sobre el ajuste original obliga a evaluar primero su calidad base.
-- Evaluacion comparativa de variantes: util para investigadores que quieran contrastar el comportamiento de este ajuste frente al modelo base LiquidAI/LFM2.5-1.2B-Base-GGUF en tareas de generacion.
-- Pruebas de integracion con endpoints compatibles: la etiqueta endpoints_compatible permite probar su despliegue en infraestructura de inferencia estandar, validando latencia y calidad antes de un uso mayor.
+- Limpieza de dictado por voz en aplicaciones de escritorio: el modelo recibe la transcripcion cruda de un motor ASR y devuelve el texto con puntuacion y mayusculas corregidas, sin system prompt, lo que simplifica la integracion y reduce la latencia en comparacion con un LLM generalista.
+- Postprocesado en pipelines de notas de reunion: transcripciones de reuniones en ingles se pasan por el modelo para eliminar muletillas y fragmentos repetidos antes de almacenarlas o resumirlas.
+- Asistentes de escritura local-first: integracion en editores o herramientas de toma de notas que corrigen texto dictado sin enviar datos a la nube, aprovechando su tamano de 1,2 B y formato GGUF.
+- Subtitulado y transcripcion de contenido audiovisual: limpieza de subtitulos generados automaticamente en ingles antes de su publicacion.
+- Aplicaciones de accesibilidad: correccion en tiempo real de texto dictado para usuarios con movilidad reducida, donde la baja latencia y la ejecucion local son criticas.
+- Prototipado de pipelines de ASR + LLM: como componente intermedio entre un motor de reconocimiento de voz y un modulo de resumen o extraccion de informacion, al no requerir prompts de sistema complejos.
+- Uso en entornos con requisitos de privacidad: procesamiento de transcripciones confidenciales en equipos locales sin salida de datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +57,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 1,17 mil millones de parametros, una cuantizacion GGUF de 4 bits ocuparia aproximadamente 0,7-0,9 GB de pesos, mas overhead de contexto y runtime; los valores exactos dependen del nivel de cuantizacion, que no se documenta.
-- GPU recomendadas: no hay recomendaciones publicadas por el autor. Por tamano, el modelo es apto para GPUs de consumo, pero no se dispone de datos de rendimiento.
-- GPU de consumo: previsiblemente cabe en GPUs con 4-8 GB de VRAM en cuantizaciones bajas, aunque no esta confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; la etiqueta endpoints_compatible apunta a infraestructura de inferencia estandar.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1,17 B de parametros, una cuantizacion de 4 bits ocuparia del orden de 0,7-0,8 GB de pesos, y 8 bits alrededor de 1,2 GB (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponible; por tamano, el modelo es apto para GPU de consumo.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4 GB o mas de VRAM en cuantizaciones bajas (estimacion no confirmada).
+- Opciones de despliegue: llama.cpp, Ollama, y otros runners compatibles con GGUF; los metadatos indican compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles. El autor afirma que es "significativamente mas rapido" que LLMs generalistas con system prompts, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| wisprbroke_lfm2.5-1.2b | 1.170.340.608 | no disponible | apache-2.0 | GGUF | Hugging Face |
-| LiquidAI/LFM2.5-1.2B-Base-GGUF (modelo base) | ~1,2B (segun el nombre) | no disponible | no disponible en esta ficha | GGUF | Hugging Face |
-| Alternativas de ~1B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
+| anmxlr/wisprbroke_lfm2.5-1.2b | ~1,17 B | No disponible | Apache 2.0 | GGUF | Especializado en limpieza de transcripciones, sin system prompt |
+| LiquidAI/LFM2.5-1.2B-Base-GGUF | ~1,2 B | No disponible | No disponible en la informacion proporcionada | GGUF | Modelo base del que deriva; proposito general |
+| LLM generalista con system prompt (p. ej. modelos de 1-3 B) | Variable | Variable | Variable | Variable | Requiere prompt de sistema para la tarea de limpieza; el autor lo presenta como alternativa mas lenta |
 
-No se dispone de datos de rendimiento ni de contexto del modelo base en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato.
+No se dispone de datos de rendimiento comparativos publicados para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card no describe arquitectura, entrenamiento, datos ni evaluaciones, lo que impide anticipar su calidad o comportamiento.
-- Idioma unico: solo se declara ingles; el uso en castellano no esta soportado ni evaluado.
-- Riesgo de alucinacion: sin datos de evaluacion ni de proceso de alineacion, no puede descartarse un riesgo elevado de respuestas incorrectas o inventadas.
-- Sesgos: no hay informacion sobre la composicion del dataset ni sobre mitigaciones de sesgo.
-- Licencia: Apache 2.0 permite uso comercial, pero al tratarse de un derivado conviene verificar las condiciones del modelo base LiquidAI/LFM2.5-1.2B-Base-GGUF antes de desplegarlo en produccion.
-- Ausencia de traccion: el repositorio registra 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
-- Fecha de publicacion futura en los metadatos (diciembre de 2026), lo que conviene tener en cuenta al evaluar su procedencia y trazabilidad.
+- Solo soporta ingles; no hay evidencia de capacidad multilingue.
+- No se documentan sesgos conocidos, pero al ser un ajuste sobre un modelo base pequeno y con un dataset de limpieza no descrito, el riesgo de sesgos heredados del base no puede descartarse.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en tareas de reescritura de texto, un modelo pequeno puede introducir cambios no deseados en el contenido.
+- No se especifica la longitud de contexto, lo que limita el diseno de integraciones con transcripciones largas.
+- No se detallan los niveles de cuantizacion incluidos en el repositorio GGUF, lo que dificulta estimar requisitos de memoria con precision.
+- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), el modelo base es de LiquidAI y no se detallan en la informacion proporcionada las condiciones de la licencia del base; conviene verificarlas antes de un uso comercial.
+- El modelo esta orientado a una unica tarea (cleanup de transcripciones); no debe asumirse su utilidad para generacion abierta, codigo o razonamiento.
+- El numero de descargas (403) y likes (1) es bajo; no hay evidencia de comunidad ni de validacion externa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anmxlr/wisprbroke_lfm2.5-1.2b
+- Modelo en Hugging Face: https://huggingface.co/anmxlr/wisprbroke_lfm2.5-1.2b
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Base-GGUF
+- Aplicacion WisprBroke: https://www.anmxlr.dev/wisprbroke

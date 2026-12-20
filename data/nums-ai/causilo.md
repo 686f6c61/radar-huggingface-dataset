@@ -2,82 +2,84 @@
 
 ## Resumen
 
-Causilo es un modelo fundacional para datos tabulares desarrollado por Nums AI Inc. (Nums AI), diseñado para resolver tareas de clasificación y regresión sobre conjuntos de datos estructurados a través de una interfaz compatible con scikit-learn. A diferencia de los modelos de lenguaje, Causilo se especializa en el aprendizaje sobre tablas: recibe matrices de características y etiquetas, y produce predicciones o probabilidades sin necesidad de ingeniería de características manual ni ajuste de hiperparámetros por parte del usuario.
+Causilo es un modelo fundacional para datos tabulares desarrollado por Nums AI Inc., disenado para resolver tareas de clasificacion y regresion sobre conjuntos de datos estructurados. A diferencia de los modelos de lenguaje, Causilo se integra mediante una interfaz compatible con scikit-learn (`CausiloClassifier` y `CausiloRegressor`), lo que facilita su adopcion en flujos de trabajo de ciencia de datos existentes sin requerir infraestructura de inferencia especifica de LLM.
 
-El modelo se distribuye como dos checkpoints independientes en formato safetensors (uno para clasificación y otro para regresión) dentro de un repositorio de 0,3 GB, lo que sugiere un tamaño compacto y un enfoque de inferencia eficiente. Se instala mediante el paquete `causilo` de Python y requiere Python 3.10–3.12 y PyTorch 2.13 o superior. La model card remite a un informe técnico en arXiv (2609.22866) para los detalles de arquitectura y entrenamiento.
+El modelo se distribuye como un repositorio de 0,3 GB con dos checkpoints en formato safetensors: uno para clasificacion y otro para regresion. Requiere Python 3.10-3.12 y PyTorch 2.13+, y la primera llamada a `fit` descarga y cachea automaticamente el checkpoint. La libreria `causilo` esta publicada bajo licencia Apache-2.0, mientras que los pesos del modelo se rigen por la Causilo License v1.0, que restringe el uso comercial y los servicios alojados o SaaS sin una licencia separada.
 
-Su relevancia actual radica en la emergencia de los "modelos fundacionales tabulares", una categoría que busca trasladar el paradigma de preentrenamiento y generalización de los LLM al dominio de datos estructurados, donde los métodos clásicos (gradient boosting, regresión logística) siguen dominando. La licencia Causilo 1.0 restringe el uso comercial y de producción sin licencia separada, lo que condiciona su adopción empresarial.
+El modelo es relevante en el contexto actual de modelos fundacionales para datos tabulares, una categoria emergente que busca aplicar el paradigma de preentrenamiento y transferencia a problemas de clasificacion y regresion sobre tablas, compitiendo con enfoques como TabPFN o XGBoost/LightGBM en escenarios de pocos datos. Existe una version posterior, Causilo 1.5, publicada bajo el mismo identificador de autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo fundacional tabular; detalles en el informe tecnico arXiv:2609.22866) |
+| Arquitectura | no disponible (modelo fundacional tabular; se desconoce si es transformer, SSM o hibrido) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no aplica en el sentido de ventana de tokens; el modelo opera sobre tablas) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no aplica en el sentido de ventana de tokens; el modelo opera sobre filas y columnas de tablas) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; modelo tabular, no linguistico) |
+| Idiomas soportados | no disponible |
 | Licencia | Causilo License v1.0 (pesos); Apache-2.0 (codigo Python y wheel) |
-| Formato de pesos | safetensors (`classifier/model.safetensors`, `regressor/model.safetensors`) |
+| Formato de pesos | safetensors (`classifier/model.safetensors` y `regressor/model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo mas alla de su naturaleza de modelo fundacional tabular preentrenado. El repositorio contiene dos checkpoints separados: uno para clasificacion (`classifier/`) y otro para regresion (`regressor/`), cada uno con su `config.json` y `model.safetensors`. El informe tecnico citado es "Causilo Technical Report" de Minyong Cho, Minho Jeong, Dooho Lee, Jinmo Lee y Jaemin Yoo (2026), disponible en arXiv con el identificador 2609.22866 y clasificacion primaria cs.LG.
+La informacion disponible no detalla la arquitectura interna del modelo. Se trata de un modelo fundacional tabular preentrenado que soporta clasificacion y regresion, con dos checkpoints separados en el repositorio (`classifier` y `regressor`). El informe tecnico esta disponible en arXiv (2609.22866), pero los detalles de arquitectura, numero de parametros, volumen de datos de entrenamiento, composicion del dataset y si se emplearon tecnicas de ajuste como RLHF o DPO no se especifican en la model card.
 
-No se dispone de informacion sobre el numero de tokens o instancias de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras estrategias de alineacion. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o mecanismos de atencion lineal. Cualquier dato de arquitectura, preentrenamiento o innovaciones debe consultarse en el informe tecnico referenciado.
+La interfaz de uso sigue el patron de scikit-learn: `fit`, `predict` y `predict_proba`, lo que sugiere que el modelo aprende representaciones a partir de las columnas de entrada y produce predicciones o probabilidades segun la tarea. No se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal en la informacion proporcionada.
 
 ## Capacidades
 
-- Clasificacion tabular: el modelo `CausiloClassifier` expone `fit` y `predict_proba`, devolviendo probabilidades por clase sobre datos estructurados.
-- Regresion tabular: el modelo `CausiloRegressor` expone `fit` y `predict`, generando predicciones continuas.
-- Interfaz compatible con scikit-learn: integracion directa en pipelines existentes de Python mediante los metodos habituales (`fit`, `predict`, `predict_proba`).
-- Aprendizaje sin ajuste extensivo: segun la model card, el primer `fit` descarga y cachea automaticamente el checkpoint, lo que sugiere un flujo de uso sin configuracion manual de hiperparametros.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo generativo de texto).
-- Capacidades multilingues: no aplica (modelo tabular, no linguistico).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Clasificacion tabular: el modelo `CausiloClassifier` expone `fit`, `predict` y `predict_proba` sobre datos estructurados en formato de matriz (X, y).
+- Regresion tabular: el modelo `CausiloRegressor` expone `fit` y `predict` para variables objetivo continuas.
+- Integracion con scikit-learn: la API es compatible con el ecosistema scikit-learn, lo que permite encadenarlo en pipelines existentes.
+- Descarga automatica de checkpoints: la primera llamada a `fit` descarga y cachea el checkpoint, simplificando el despliegue.
+- Soporte de competiciones: la licencia permite explicitamente la participacion en competiciones publicas de ciencia de datos o machine learning, incluidas las que tienen premios.
+- Capacidades multilingues: no disponibles (no aplica a modelos tabulares en el sentido de idiomas naturales).
+- Tool calling, agentes y razonamiento multi-paso: no disponibles; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Clasificacion de riesgo crediticio: usar `CausiloClassifier` sobre tablas de solicitudes de prestamo (variables demograficas, historial, ingresos) para obtener probabilidades de impago; la interfaz scikit-learn permite integrarlo en el flujo de evaluacion existente sin reescribir el pipeline.
-- Prediccion de churn en SaaS: entrenar el clasificador con datos de uso, facturacion y soporte para estimar la probabilidad de baja de cada cliente y priorizar acciones de retencion.
-- Regresion de precios inmobiliarios: emplear `CausiloRegressor` sobre caracteristicas de viviendas (superficie, ubicacion, antiguedad) para estimar valores de tasacion en un sistema de valoracion automatizada.
-- Deteccion de fraude en transacciones: clasificar operaciones como fraudulentas o legitimas a partir de variables tabulares de transaccion, aprovechando `predict_proba` para establecer umbrales ajustables segun el coste de falsos positivos y negativos.
-- Prediccion de demanda y series tabulares agregadas: usar el regresor sobre tablas de ventas historicas por producto y periodo para generar previsiones que alimenten la planificacion de inventario.
-- Prototipado rapido en investigacion: dado que la licencia permite uso no comercial de investigacion, evaluar Causilo como baseline fundacional frente a gradient boosting en estudios comparativos de aprendizaje tabular, citando el informe tecnico.
-- Triaje clinico sobre datos estructurados: clasificar registros de pacientes (analiticas, signos vitales) en categorias de riesgo, siempre que el uso encaje en la licencia y se validen sesgos y calibracion.
+- Clasificacion de riesgo crediticio o scoring financiero: el modelo `CausiloClassifier` puede entrenarse con `fit(X_train, y_train)` sobre variables tabulares de solicitudes de credito y producir probabilidades con `predict_proba`, adecuado para entornos donde se dispone de pocos datos etiquetados y se busca un modelo fundacional que generalice sin ingenieria de caracteristicas extensa.
+- Prediccion de abandono de clientes (churn): el clasificador puede aplicarse a tablas de comportamiento de usuarios con columnas como uso, antiguedad y facturacion, generando probabilidades de abandono para priorizar acciones de retencion.
+- Estimacion de precios o demanda en regresion: el `CausiloRegressor` permite predecir variables continuas como precios de vivienda, demanda de producto o tiempos de entrega a partir de tablas historicas, integrándose en pipelines de scikit-learn.
+- Investigacion academica y competiciones de Kaggle: la licencia permite el uso en competiciones publicas con premios y la redistribucion gratuita para investigacion, lo que lo hace adecuado para experimentacion academica sobre modelos fundacionales tabulares.
+- Prototipado rapido en ciencia de datos: al seguir la interfaz de scikit-learn, un analista puede sustituir un `RandomForestClassifier` o `XGBClassifier` por `CausiloClassifier` con cambios minimos en el codigo, evaluando si el modelo fundacional mejora el baseline.
+- Evaluacion comparativa de modelos tabulares: investigadores pueden usar Causilo como referencia en estudios comparativos frente a gradient boosting (XGBoost, LightGBM) y otros modelos fundacionales tabulares, aprovechando la disponibilidad de checkpoints separados para clasificacion y regresion.
+- Clasificacion de documentos o registros estructurados en entornos de investigacion: en proyectos no comerciales, el modelo puede aplicarse a tablas de registros administrativos o clinicos anonimizados para tareas de clasificacion, siempre que se cumpla la licencia no comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la seccion de benchmarks del repositorio de codigo (https://github.com/nums-ai/causilo#benchmarks) y al informe tecnico (arXiv:2609.22866), pero no se incluyen cifras en los datos proporcionados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la seccion de benchmarks del repositorio de codigo (https://github.com/nums-ai/causilo#benchmarks) y al informe tecnico en arXiv, pero no se incluyen cifras concretas en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 0,3 GB, lo que sugiere que los pesos caben holgadamente en GPUs de consumo, pero no se confirma el consumo real en memoria durante el entrenamiento o la inferencia.
-- GPU recomendadas: no disponible. Dado el tamano del repositorio, es plausible su ejecucion en GPUs de consumo, pero la informacion no lo confirma.
-- Compatibilidad con GPU de consumo: no confirmada; el tamano de los checkpoints (0,3 GB en total) lo hace verosimil, pero no se aportan requisitos oficiales.
-- Opciones de despliegue: paquete Python `causilo` con PyTorch 2.13+; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo tabular de este tipo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,3 GB, lo que sugiere que los checkpoints son ligeros y podrian caber en GPU de consumo, pero no se confirma el pico de memoria en inferencia.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio (0,3 GB), pero no se especifica en la informacion disponible.
+- Opciones de despliegue: la libreria `causilo` (instalable con `pip install causilo`) sobre Python 3.10-3.12 y PyTorch 2.13+. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de Causilo que permitan una comparacion cuantitativa fiable con alternativas. La model card no menciona modelos comparables ni cifras de benchmark. Categorias alternativas del dominio tabular incluyen metodos clasicos como XGBoost, LightGBM o CatBoost, y otros modelos fundacionales tabulares, pero no se aportan datos comparativos en la informacion disponible.
+No se dispone de datos de rendimiento de Causilo en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa. Como referencia cualitativa de la categoria de modelos fundacionales tabulares, se podrian considerar alternativas como TabPFN, pero no se dispone de datos comparativos verificados en la informacion disponible.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Causilo (nums-ai) | no disponible | no aplica | no disponible | Causilo 1.0 (no comercial sin licencia) | Hugging Face, pip |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Causilo | no disponible | no aplica (tabular) | no disponible | Causilo License v1.0 (no comercial) | Hugging Face (nums-ai/causilo) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el uso comercial o de produccion del modelo, sus derivados o sus salidas requiere una licencia separada de Nums AI Inc.; los servicios alojados, gestionados, API o SaaS tambien requieren licencia, sea de pago o gratuita.
-- La afiliacion institucional por si sola no determina la naturaleza no comercial de un uso, segun la propia licencia; conviene revisar el texto completo antes de desplegar.
-- Redistribucion: se permite la redistribucion gratuita de copias originales y derivados para investigacion bajo la seccion 3, con la licencia, avisos e informacion de modificaciones exigidos.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero no se documenta la calibracion de las probabilidades ni el comportamiento fuera de distribucion en datos tabulares.
-- Sesgos: no se documentan sesgos conocidos ni analisis de equidad sobre los datos de entrenamiento.
-- Limitaciones de contexto o idioma: no aplica el concepto de ventana de contexto linguistico; no se especifican limites de numero de filas, columnas o cardinalidad de categorias soportadas.
-- Caveats para produccion: no se publican requisitos de hardware, latencia ni throughput, lo que dificulta dimensionar un despliegue; ademas, el modelo apunta a una version posterior (Causilo 1.5) como la mas reciente, por lo que esta version puede quedar desactualizada.
+- Licencia restrictiva: los pesos se distribuyen bajo Causilo License v1.0. El uso comercial o en produccion, asi como los servicios alojados, gestionados, API o SaaS (pagados o gratuitos), requieren una licencia separada de Nums AI Inc.
+- La afiliacion institucional por si sola no determina si un uso es no comercial; debe evaluarse caso por caso segun la licencia.
+- La redistribucion gratuita para investigacion de copias originales y derivados esta permitida bajo la Seccion 3, con la licencia, avisos e informacion de modificaciones requeridos.
+- La participacion en competiciones publicas de ciencia de datos o machine learning, incluidas las que tienen premios, esta permitida por la Seccion 1(c).
+- Existe una version posterior, Causilo 1.5, que la model card recomienda como "latest model"; Causilo puede estar desactualizado respecto a esa version.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero no se documentan tasas de error ni calibracion de probabilidades.
+- Limitaciones de contexto o idioma: no aplica; el modelo opera sobre datos tabulares y no procesa texto libre.
+- Caveat de produccion: al requerir PyTorch 2.13+ y Python 3.10-3.12, hay que verificar compatibilidad con el entorno de despliegue; ademas, el uso en produccion comercial exige licencia separada.
+- No se documentan detalles de arquitectura, parametros ni datos de entrenamiento en la model card, lo que limita la evaluacion tecnica independiente sin consultar el informe tecnico.
 
 ## Enlaces
 
@@ -85,6 +87,6 @@ No se dispone de datos de rendimiento ni de especificaciones detalladas de Causi
 - Version posterior (Causilo 1.5): https://huggingface.co/nums-ai/causilo-1.5
 - Informe tecnico (arXiv): https://arxiv.org/abs/2609.22866
 - Repositorio de codigo: https://github.com/nums-ai/causilo
-- Benchmarks del repositorio: https://github.com/nums-ai/causilo#benchmarks
-- Licencia (LICENSE en el repositorio del modelo): https://huggingface.co/nums-ai/causilo/blob/main/LICENSE
+- Benchmarks en el repositorio: https://github.com/nums-ai/causilo#benchmarks
+- Licencia (archivo LICENSE en el repositorio del modelo): https://huggingface.co/nums-ai/causilo/blob/main/LICENSE
 - Contacto del licenciante: contact@nums.world

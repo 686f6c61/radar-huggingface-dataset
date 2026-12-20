@@ -2,99 +2,93 @@
 
 ## Resumen
 
-Norwegian Decisions 4B es un modelo de clasificación y enrutamiento de decisiones en noruego desarrollado por el usuario ahmchaws, construido sobre el modelo base NbAiLab/borealis-open-4b (una variante de la familia Gemma 3 de 4B parámetros). Su propósito es responder preguntas de opción múltiple, sí/no o puntuación sobre textos e imágenes en noruego (bokmål y nynorsk) e inglés, devolviendo no solo la respuesta sino también una medida de confianza calibrada y una decisión de enrutamiento (`auto` o `review`) que indica si la respuesta puede aceptarse automáticamente o debe revisarla una persona.
+Norwegian Decisions 4B es un modelo de clasificación zero-shot especializado en texto e imágenes en noruego (bokmål y nynorsk), desarrollado por el usuario ahmchaws sobre el modelo base Borealis Open 4B de la Biblioteca Nacional de Noruega. Su función no es conversacional: recibe una pregunta con opciones definidas por el usuario y devuelve una respuesta, una puntuación de confianza calibrada y una decisión de enrutamiento (`auto` o `review`) que indica si el caso puede resolverse automáticamente o debe escalarse a una persona.
 
-El modelo está diseñado para ejecutarse en CPU sin GPU, con un consumo de memoria de aproximadamente 3,5 GB y una latencia de 1-2 segundos por pregunta en un procesador de 8 núcleos. Se distribuye en formato GGUF a través de la librería `norwegian-decisions` (versión 2.3.0), que integra llama.cpp para la inferencia local. Es relevante porque ofrece una solución de clasificación con abstención calibrada para flujos de trabajo en noruego (atención al cliente, triaje documental, routing de correo) sin necesidad de infraestructura GPU ni envío de datos a servicios externos.
+Técnicamente es un cuantizado Q4_K_M de Borealis Open 4B (3.880.263.168 parámetros, ~3,3 GB en disco) que se ejecuta íntegramente en CPU sobre un equipo con 8 GB de RAM, sin necesidad de GPU. La propuesta diferencial es la calibración de probabilidades para el archivo exacto y la invariancia al orden de las opciones, orientadas a pipelines de enrutamiento y clasificación en producción donde la abstención controlada es más valiosa que una respuesta forzada.
 
-El modelo tiene 3.880.263.168 parámetros totales, un tamaño de repositorio de 3,3 GB y soporta textos de hasta 20.000 caracteres (aproximadamente 3.000 palabras), truncando y enviando a revisión humana los textos más largos.
+Es relevante ahora porque ofrece una vía de despliegue local y privado para clasificación documental en noruego con coste mínimo, y porque cubre un nicho (decisiones calibradas con abstención) poco atendido por los modelos generativos generalistas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Gemma 3 (base: NbAiLab/borealis-open-4b) |
-| Parametros totales | 3.880.263.168 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 20.000 caracteres por texto (aproximadamente 3.000 palabras); textos más largos se truncan y se enrutan a revisión |
-| Tipos de cuantizacion | GGUF (cuantización incluida en el repositorio, 3,3 GB) |
-| Idiomas soportados | Noruego bokmål (nb), noruego nynorsk (nn), noruego (no), inglés (en) |
-| Licencia | Gemma Terms of Use (uso privado y comercial gratuito) |
-| Formato de pesos | GGUF (ejecutado mediante llama.cpp) |
+| Arquitectura | Transformer multimodal (base Borealis Open 4B, familia Gemma 3); cuantización Q4_K_M |
+| Parámetros totales | 3.880.263.168 (~4B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 20.000 caracteres de entrada de texto; longitud en tokens no disponible |
+| Tipos de cuantización | Q4_K_M (GGUF) |
+| Idiomas soportados | Bokmål (nb), Nynorsk (nn), Noruego (no), Inglés (en) |
+| Licencia | Gemma Terms of Use (uso comercial permitido) |
+| Formato de pesos | GGUF (ejecutado vía llama.cpp); metadatos del Hub indican safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre NbAiLab/borealis-open-4b, un modelo de la familia Gemma 3 de 4B parámetros, cuantizado a formato GGUF para su ejecución en llama.cpp. La arquitectura subyacente es un transformer multimodal capaz de procesar texto e imágenes, lo que permite al modelo responder preguntas sobre capturas de pantalla, recibos o documentos escaneados además de texto plano. El modelo se presenta como una versión ligera del modelo hermano norwegian-decisions-12b, orientada a entornos sin GPU.
+El modelo no entrena pesos nuevos: hereda intactos los pesos de Borealis Open 4B (modelo multimodal de la Biblioteca Nacional de Noruega, basado en la familia Gemma 3) y los cuantiza a Q4_K_M. La capa de "decisiones" es una envoltura de inferencia: cada opción se asigna a una letra, se lee la probabilidad del modelo para cada letra y se repite el proceso en dos órdenes distintos de opciones para eliminar la dependencia del orden. Las probabilidades se calibran específicamente para este archivo, de modo que una confianza de 0,9 corresponde a un acierto aproximado de 9 de cada 10 veces.
 
-No se dispone de información detallada sobre el proceso de entrenamiento: no se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es el mecanismo de calibración y abstención: cada respuesta incluye una confianza entre 0 y 1, y un umbral configurable (por defecto 0,91) determina si la respuesta se acepta automáticamente (`auto`) o se envía a revisión humana (`review`). El modelo también devuelve un `prediction_set` con las opciones que no puede descartar y, en preguntas de puntuación, un `expected_score` ponderado por probabilidad.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, ya que el modelo no ha sido reentrenado. La innovación técnica destacable es el mecanismo de calibración por archivo y la invariancia al orden de opciones, junto con la salida de enrutamiento (`auto`/`review`) y el conjunto de predicción (`prediction_set`) para expresar incertidumbre.
 
 ## Capacidades
 
-- Clasificación de texto en noruego (bokmål y nynorsk) e inglés con opciones personalizadas de 2 a 26 alternativas.
-- Preguntas de sí/no (`type: bool`) y preguntas de puntuación (`type: score`) con opciones ordenadas.
-- Procesamiento multimodal: lectura de imágenes (capturas de pantalla, recibos, documentos) junto con texto de contexto opcional.
-- Calibración de confianza: devuelve `confidence` (0-1), `route` (`auto`/`review`), `abstain`, `route_reason` (`low_confidence`, `truncated`) y `probabilities` por opción.
-- Enrutamiento y triaje: asignación de casos a equipos o categorías mediante opciones con descripción.
-- Procesamiento por lotes (`decide_batch`) con una imagen por texto.
-- Ejecución local sin GPU mediante llama.cpp, con soporte de CPU y GPU.
-- Modo de solo texto (`images=False`) para omitir el lector de imágenes.
-- Umbral de confianza configurable (`model.threshold`, por defecto 0,91).
+- Clasificación zero-shot de texto e imágenes en noruego e inglés.
+- Tipos de pregunta: elección entre 2 y 26 opciones, sí/no (`bool`) y puntuación ordinal (`score`).
+- Salida estructurada con respuesta, confianza calibrada (0–1), ruta (`auto` o `review`), motivo de ruta (`low_confidence`, `truncated`), conjunto de predicción, probabilidades por opción y puntuación esperada.
+- Procesamiento multimodal: solo imagen, texto + imagen, y modo batch con listas de imágenes.
+- Invariancia al orden de opciones mediante doble evaluación.
+- Abstención controlada: umbral configurable (`model.threshold`, por defecto 0,91) para derivar casos dudosos a revisión humana.
+- Ejecución local en CPU sin GPU; modo texto únicamente (`images=False`) para omitir el codificador de imagen.
+- Endpoint compatible con OpenAI (`/v1/decide`) para integración en aplicaciones de LLM locales.
+- No es un modelo conversacional: cargar el GGUF directamente en una app de chat devuelve chat plano de Borealis sin decisiones ni confianza.
 
 ## Casos de uso
 
-- Triaje de atención al cliente: el modelo clasifica correos o mensajes entrantes en categorías (por ejemplo, "Svindel", "Kort", "Lån") con opciones descritas, devolviendo la categoría, la confianza y si debe revisarse manualmente. Adecuado por su capacidad de abstención calibrada y su ejecución local sin coste de API.
-- Routing de correo electrónico: ordenación automática de bandejas de entrada en noruego con umbral de confianza ajustable; en tareas simples como ordenar correo, el modelo es más seguro y decide solo con más frecuencia.
-- Verificación de documentos con imagen: análisis de capturas de pantalla o recibos para responder preguntas como "¿Muestra la imagen un mensaje de error?" o extraer información de facturas, combinando texto e imagen.
-- Evaluación de severidad o prioridad: preguntas de puntuación (`type: score`) para clasificar la gravedad de incidencias o la urgencia de solicitudes con un `expected_score` ponderado.
-- Procesamiento de formularios y solicitudes: clasificación de solicitudes administrativas en noruego (bokmål y nynorsk) con enrutamiento a departamentos, con revisión humana automática cuando la confianza es baja.
-- Cumplimiento y privacidad de datos: despliegue en entornos con requisitos de soberanía de datos, ya que el modelo se ejecuta localmente sin enviar información a servicios externos, sobre CPU con 8 GB de RAM.
-- Clasificación zero-shot en pipelines de datos: etiquetado de textos noruegos con categorías definidas en tiempo de inferencia, sin reentrenamiento, gracias a su pipeline de `zero-shot-classification`.
+- Enrutamiento de tickets de atención al cliente: el modelo clasifica cada mensaje en categorías (fraude, tarjeta, préstamo) con confianza calibrada; los casos por debajo del umbral se envían a `review`, reduciendo falsos positivos en automatización.
+- Triaje documental en archivos y bibliotecas: clasificación de documentos noruegos (bokmål y nynorsk) por tipo o materia usando preguntas de elección, aprovechando la ventana de 20.000 caracteres para documentos completos.
+- Moderación y priorización de incidencias: preguntas `bool` como "¿Es urgente?" con ruta automática solo cuando la confianza supera el umbral, útil para colas de soporte con alto volumen.
+- Evaluación de severidad en reclamaciones: preguntas `score` con opciones ordinales ("lite", "noe", "svært") y `expected_score` para ordenar casos por gravedad.
+- Clasificación de capturas de pantalla y formularios: entrada de imagen o texto + imagen para extraer la categoría de una captura de app o un formulario escaneado, con tiempos de ~13 s en CPU de 8 núcleos y <1 s con GPU.
+- Despliegue en entornos con requisitos de privacidad: ejecución 100% local en equipos de 8 GB de RAM sin GPU, adecuado para administraciones públicas o sanidad donde los datos no pueden salir del entorno.
+- Procesamiento por lotes en servidores sin GPU: `decide_batch` con múltiples imágenes o textos para pipelines nocturnos de clasificación a bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona datos de calibración medidos sobre 2.576 preguntas de práctica, que se resumen a continuación:
-
-| Umbral | 4B decide solo (de 100) | 4B incorrectas (de esas) |
-|---:|---:|---:|
-| 0,50 | 88 | 26% |
-| 0,60 | 68 | 21% |
-| 0,70 | 49 | 15% |
-| 0,80 | 32 | 10% |
-| 0,91 (por defecto) | 16 | 4% |
-
-Estos datos comparan el 4B con el 12B en las mismas condiciones; el 12B decide solo en 29 de 100 casos con un 4% de error al umbral 0,91. En tareas simples (como ordenar correo), el modelo es seguro con más frecuencia que en preguntas difíciles de lectura y conocimiento.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas operativas: 1–2 s por pregunta en CPU de 8 núcleos, ~0,1 s con GPU, ~13 s por captura grande en CPU y <1 s con GPU. La calibración declarada indica que una confianza de 0,9 corresponde a una tasa de acierto aproximada del 90%.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 3,5 GB de memoria; funciona en un equipo con 8 GB de RAM.
-- GPU recomendadas: no se especifican modelos concretos; el modelo usa GPU si está disponible y CPU en caso contrario. Con GPU la latencia es de aproximadamente 0,1 s por pregunta.
-- Cabe en GPU de consumo: sí, por su tamaño (3,3 GB de descarga, cuantizado GGUF), aunque el autor lo orienta a ejecución en CPU.
-- Opciones de despliegue: llama.cpp (integrado en la librería `norwegian-decisions`), ejecución local mediante el paquete Python `norwegian-decisions` 2.3.0; compatible con endpoints.
-- Latencia y throughput: aproximadamente 1-2 s por pregunta en CPU de 8 núcleos (2 s para un correo típico); aproximadamente 0,1 s con GPU. El modelo 12B tarda 3-6 s en la misma CPU.
+- VRAM/RAM estimada: ~3,5 GB de memoria; funciona en equipos con 8 GB de RAM.
+- GPU: no es necesaria; si está disponible, la inferencia pasa de 1–2 s a ~0,1 s por pregunta (texto) y de ~13 s a <1 s (imagen grande).
+- Cabe en GPU de consumo (cualquier GPU con ≥4 GB de VRAM puede acelerar la inferencia, aunque no se especifican modelos concretos).
+- Opciones de despliegue: llama.cpp (descargado y gestionado automáticamente por la librería `norwegian-decisions`), servidor propio llama.cpp o vLLM mediante `server="http://..."`, y endpoint compatible con OpenAI (`norwegian-decisions serve`) para Open WebUI, Jan, AnythingLLM y similares.
+- Latencia y throughput: 1–2 s por pregunta en CPU de 8 núcleos; ~0,1 s con GPU; modo batch disponible para volumen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| norwegian-decisions-4b | 3,88B | 20.000 caracteres | Clasificación/decisión con abstención calibrada, multimodal, noruego | Gemma Terms of Use | Hugging Face, ejecución local CPU |
-| norwegian-decisions-12b | no disponible (12B) | no disponible | Igual que el 4B, mayor precisión | Gemma Terms of Use | Hugging Face |
-| NbAiLab/borealis-open-4b | 4B (base) | no disponible | Modelo base noruego (Gemma 3) | no disponible | Hugging Face |
+| Modelo | Tamaño | Entrada | Ejecución local | Uso comercial |
+|---|---:|---|---|---|
+| **norwegian-decisions-4b** | 4B | Texto, imágenes | Sí, basta CPU | Sí |
+| norwegian-decisions-12b | 12B | Texto, imágenes | Sí, GPU recomendada | Sí |
+| laya-multilingual | 0,3B | Texto | Sí, basta CPU | Sí |
+| Zuse 9B / 27B | 9B, 27B | No disponible | No disponible | No disponible |
 
-El 4B es la versión ligera del 12B: el 12B decide solo en más casos (29 frente a 16 de 100 al umbral 0,91) con el mismo 4% de error, pero requiere más memoria (aproximadamente 7 GB, equipo de 16 GB) y más tiempo por pregunta. El 4B es más barato de ejecutar y adecuado para despliegues sin GPU o en muchas máquinas, a costa de enviar más preguntas a revisión humana.
+Frente a norwegian-decisions-12b, el 4B es más rápido en CPU (1–2 s frente a 3–6 s) y usa menos memoria (~3,5 GB frente a ~7 GB), pero es menos confiado y deriva más casos a `review`. Frente a laya-multilingual (0,3B), el 4B añade multimodalidad y calibración explícita. Los datos de Zuse están incompletos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: el modelo mitiga el riesgo mediante abstención calibrada, pero al umbral por defecto (0,91) el 4% de las respuestas automáticas son incorrectas; bajar el umbral aumenta la tasa de error.
-- Limitaciones de contexto: los textos de más de 20.000 caracteres se truncan y se enrutan a revisión (`route_reason: truncated`).
-- Limitaciones de idioma: soporte principal para noruego (bokmål y nynorsk) e inglés; no se documenta soporte para otros idiomas.
-- Restricciones de licencia: Gemma Terms of Use; el uso privado y comercial es gratuito según el autor, pero deben respetarse los términos de la licencia Gemma.
-- Caveats para producción: la calibración se midió sobre 2.576 preguntas de práctica, muchas de ellas difíciles; el rendimiento en dominios muy distintos puede variar. El modelo requiere la librería `norwegian-decisions` y llama.cpp, que se descargan en la primera ejecución. La versión 4B envía más casos a revisión humana que la 12B, lo que puede aumentar la carga de trabajo manual en producción.
+- No es un modelo de chat: usarlo como chat directo devuelve respuestas planas de Borealis sin decisiones ni confianza.
+- La confianza calibrada es específica de este archivo Q4_K_M; recalibrar si se cambia la cuantización o el modelo base.
+- El 4B es menos confiado que el 12B y enruta más casos a `review`, lo que puede reducir la automatización efectiva.
+- Entradas de texto superiores a 20.000 caracteres se truncan y marcan con `route_reason: truncated`.
+- Cobertura lingüística limitada a bokmål, nynorsk, noruego e inglés; otros idiomas no están soportados explícitamente.
+- Riesgo de alucinación en la clasificación cuando las opciones son ambiguas o el texto es ruidoso; el mecanismo de abstención mitiga pero no elimina este riesgo.
+- Licencia Gemma Terms of Use: permite uso comercial, pero impone obligaciones de la licencia que deben revisarse antes de producción.
+- Sesgos: no se documentan sesgos conocidos en la información disponible; al heredar los pesos de Borealis Open 4B, arrastra los sesgos de ese modelo base.
+- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que la evaluación de calidad depende de la calibración declarada y de pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahmchaws/norwegian-decisions-4b
-- Modelo hermano 12B: https://huggingface.co/ahmchaws/norwegian-decisions-12b
-- Modelo base: https://huggingface.co/NbAiLab/borealis-open-4b
+- Modelo base Borealis Open 4B: https://huggingface.co/NbAiLab/borealis-open-4b
+- Versión 12B: https://huggingface.co/ahmchaws/norwegian-decisions-12b
+- laya-multilingual: https://huggingface.co/convaiinnovations/laya-multilingual
+- Zuse 9B: https://huggingface.co/bineric/Zuse-9B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Paquete Python (wheel): https://huggingface.co/ahmchaws/norwegian-decisions-4b/resolve/main/norwegian_decisions-2.3.0-py3-none-any.whl
-- Licencia Gemma: https://huggingface.co/ahmchaws/norwegian-decisions-4b/blob/main/LICENSE-GEMMA.md

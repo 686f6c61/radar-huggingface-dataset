@@ -5,9 +5,9 @@
   "author": "smoothovalrock",
   "url": "https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF",
   "created_at": "2026-12-17T10:43:28.000Z",
-  "updated_at": "2026-12-17T11:24:44.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-20T08:38:15.000Z",
+  "license": "mitnc-1.0",
+  "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": "gguf",
   "languages": [
@@ -36,14 +36,14 @@
     "en",
     "base_model:Qwen/Qwen4-35B-A3B",
     "base_model:quantized:Qwen/Qwen4-35B-A3B",
-    "license:apache-2.0",
+    "license:other",
     "endpoints_compatible",
     "region:us",
     "imatrix",
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4108,
+  "downloads_30d": 5056,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
@@ -63,16 +63,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "r/LocalLLaMA on Reddit: Qwen4-35B-A3B-Uncensored: abliterated with ...",
-      "url": "http://go/v1/ASTQZvx4Fn0jayPA7AFyIFHEYIxTO1aWixjr_UXPgMT7J3x9t4UvBO5cLrJd7_JnBhv7mANKCiCTzXz-aJtpCLq0wWSia-rOiZQ_2xOdomUKRzEfXbGL-becJA_LdkCl7epR_8E6x9UtZImNuUJmnNJIklShjj8otUInERJntf5S7dznQP8HLL458tc3xQ7d3rOiA5Vm1fr7x1FgURlY4aA_wTBKUu7iRxnxqzrE-eWzJo7IanxXNy9sRcNHKu0VU_kmObDEjWFeE8kwgewFteXrWbBNhg4",
-      "snippet": "Qwen4-35B-A3B came out today. We abliterated it the same day and released the weights."
-    },
-    {
-      "title": "r/SillyTavernAI on Reddit: I made an uncensored Qwen4 35B (Heretic ...",
-      "url": "http://go/v1/ASTQZvx4Fn0jayPA7AFyIFHEYIxTO1aWixjr_UXPgUIULy1RCmMzkUkfFvOhY4gwSBBVM-jxg8moA0Fa4JO-LxpTH9Pvq5S7pRmNksMqlTUsu9K3F7ATaMF5XVuEAThTZE9BEJGeCQWSTKJm9QtZTYh1qz-ENHW32TXI8E2nyyrICi8LRo41FTkPe1HqSC9hXXa4jBmyuz8wqkzjmycls-hvISSvBKDj9KjWTtVRxlcrWLyPqKbNsaRxvZ-pzTAn5NznH7fWUj4J7ObAEYGLV_sB",
-      "snippet": "Native 1,048,576-token context, and Qwen4's built-in MTP draft head is kept. Thank you, and rest in peace."
-    }
-  ]
+  "sources": []
 }

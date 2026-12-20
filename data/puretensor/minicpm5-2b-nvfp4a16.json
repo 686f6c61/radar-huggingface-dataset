@@ -54,6 +54,19 @@
   "removal_pattern": null,
   "renamed_to": "PureTensorAI/MiniCPM5-2B-NVFP4A16",
   "renamed_at": "2026-11-23T11:45:50.038Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "MMLU",
+      "dataset": "MMLU",
+      "metric": "accuracy",
+      "value": 54.6
+    },
+    {
+      "task": "GSM8K",
+      "dataset": "GSM8K",
+      "metric": "exact match",
+      "value": 68.46
+    }
+  ],
   "sources": []
 }

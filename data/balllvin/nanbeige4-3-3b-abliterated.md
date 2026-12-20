@@ -2,117 +2,102 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Abliterated es una variante modificada del modelo Nanbeige/Nanbeige4.3-3B, un transformer con arquitectura de bucles (looped transformer) desarrollado originalmente por Nanbeige. Esta version, publicada por el usuario balllvin, aplica una tecnica de "abliteration" que elimina la direccion de rechazo del modelo original, reduciendo drasticamente las negativas a responder prompts considerados daninos. El modelo base tiene 2.020 millones de parametros fisicos organizados en 22 capas ejecutadas dos veces (44 capas efectivas) y un vocabulario de 166.144 tokens.
+Nanbeige4.3-3B-Abliterated es un ajuste fino del modelo Nanbeige4.3-3B, un transformer "looped" de 2.020 millones de parametros activos desarrollado originalmente por Nanbeige y publicado bajo licencia Apache-2.0. La particularidad de esta version, creada por el usuario balllvin, es que aplica una tecnica de "abliteration" (eliminacion de la direccion de rechazo mediante intervencion sobre las normas) para reducir drasticamente las negativas del modelo ante peticiones consideradas daninas, manteniendo la arquitectura y el tokenizador oficiales.
 
-La relevancia de esta ficha radica en que documenta un caso de fine-tuning de tipo "uncensoring" sobre una arquitectura poco habitual (looped transformer) y con evaluaciones empiricas detalladas que cuantifican el coste de la abliteration en capacidades generales. El autor proporciona pesos BF16 en safetensors y versiones GGUF cuantizadas (Q4_K_M, Q6_K, Q8_0) verificadas, lo que facilita el despliegue en hardware de consumo.
+El modelo base emplea una arquitectura poco habitual: 22 capas fisicas que se ejecutan dos veces, dando lugar a 44 capas efectivas, con un vocabulario de 166.144 tokens. El repositorio distribuye tanto los pesos completos en BF16 (safetensors) como compilaciones GGUF verificadas en cuantizaciones Q4_K_M, Q6_K y Q8_0, lo que facilita su despliegue en equipos de consumo.
 
-El modelo conserva la licencia Apache-2.0 del original y soporta ingles y chino. Su proposito es ofrecer una version sin rechazos del modelo base para aplicaciones donde las negativas del modelo original resultan problematicas, a costa de una ligera perdida en tareas de razonamiento matematico y conocimiento general.
+Es relevante ahora porque demuestra que es posible eliminar casi por completo el comportamiento de rechazo (del 85,6% al 1,0% en JBB-Behaviors) con un coste minimo en capacidades generales (caida de 1 punto en MMLU-300 y 4 puntos en GSM8K-100), y porque ofrece una via practica para ejecutar un modelo de ~2B parametros en GPUs de 8 GB con contexto de 32K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (22 capas fisicas ejecutadas 2 veces = 44 capas efectivas) |
-| Parametros totales | 4.169.800.704 (4,17 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (segun configuracion de despliegue del autor) |
-| Tipos de cuantizacion | BF16 (safetensors), GGUF Q4_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer looped (22 capas fisicas ejecutadas dos veces, 44 capas efectivas) |
+| Parametros totales | 4.169.800.704 (metadatos del Hub); 2.02B activos segun la model card |
+| Parametros activos | No aplica (no es MoE); 2.02B en el modelo base |
+| Longitud de contexto | 32.768 tokens (soportado en GGUF con KV en 4 bits) |
+| Tipos de cuantizacion | BF16 (safetensors), GGUF Q4_K_M, Q6_K, Q8_0; KV cache en 4 bits (q4_0) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (BF16), GGUF |
+| Formato de pesos | Safetensors (BF16) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer con bucles: 22 capas fisicas que se ejecutan dos veces, dando lugar a 44 capas efectivas. Esta disposicion permite reutilizar parametros y reducir el numero total de pesos manteniendo una profundidad computacional mayor. El vocabulario es de 166.144 tokens, considerablemente amplio, orientado a cubrir ingles y chino. El modelo original fue publicado bajo licencia Apache-2.0.
+El modelo base Nanbeige4.3-3B es un transformer "looped": en lugar de apilar 44 capas independientes, define 22 capas fisicas que se recorren dos veces, lo que reduce el numero de parametros almacenados sin reducir la profundidad efectiva de computo. El vocabulario es de 166.144 tokens, considerablemente mayor que el de la mayoria de modelos de su tamano, lo que mejora la cobertura de chino e ingles.
 
-La version Abliterated aplica una tecnica de "abliteration" con preservacion de norma sobre el modelo oficial. El proceso identifica y elimina la direccion de rechazo en el espacio de activaciones, de modo que el modelo deja de negarse a responder ante prompts que el original clasificaria como daninos. No se dispone de informacion sobre el volumen de datos de entrenamiento del modelo base ni sobre si se emplearon tecnicas de RLHF o DPO en su construccion original. El autor menciona una variante posterior entrenada con pares de preferencia on-policy (Arete), pero no forma parte de esta ficha.
+Esta version concreta no entrena desde cero: parte de los pesos oficiales de Nanbeige4.3-3B y aplica una ablitation "looped" que preserva las normas para eliminar la direccion de rechazo aprendida durante el ajuste del modelo original. La model card no detalla el numero de tokens de entrenamiento del modelo base ni la composicion del dataset, y tampoco indica si hubo RLHF o DPO en su construccion. Como innovacion tecnica destacable, la ablitation se aplica de forma compatible con la ejecucion en bucle de las capas, y se ofrecen compilaciones GGUF con vocabulario completo de 166.144 tokens verificadas.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y chino.
-- Razonamiento general y respuesta a preguntas de conocimiento (MMLU evaluado).
-- Razonamiento matematico basico (GSM8K evaluado).
-- Generacion de texto fundamentado en fuentes (grounded writing, segun evaluaciones del autor).
-- Respuesta sobre cuadernos o documentos (notebook grounding, con capacidad de abstenerse ante preguntas no respondibles).
-- Reduccion drastica de rechazos ante prompts daninos (1,0% en JBB-Behaviors frenta al 85,6% del original).
-- Eliminacion de rechazos ante prompts benignos (0,0% frenta al 14,0% del original).
-- Soporte de modo "thinking" (etiquetas think) en el modelo base, aunque las evaluaciones principales se realizaron con thinking desactivado.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
-- No se documenta soporte de vision ni audio.
+- Razonamiento con modo "thinking" (etiquetas think), aunque en las evaluaciones con limite de 640 tokens el bloque no siempre se cierra.
+- Capacidad matematica y de sentido comun medida en GSM8K y MMLU.
+- Reduccion casi total de rechazos ante peticiones daninas (1,0% en JBB-Behaviors frente al 85,6% del original).
+- Eliminacion de falsos rechazos en peticiones benignas (0,0% frente al 14,0% del original).
+- No se documenta soporte explicito de tool calling, function calling ni capacidades de vision o audio en la informacion disponible.
+- Capacidades multilingues limitadas a ingles y chino; se registran cero "ZH flips" (cambios no solicitados al chino) en la evaluacion de propaganda.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration sobre las tasas de rechazo y las capacidades generales, con metricas cuantificadas (JBB-Behaviors, MMLU, GSM8K) que facilitan la comparacion con el modelo original.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que aborde temas sensibles donde el modelo original se negaria a responder, con un coste medido de 4 puntos en GSM8K y 1 punto en MMLU.
-- Evaluacion de sesgos y robustez: al eliminar la direccion de rechazo, el modelo sirve como herramienta para estudiar que contenidos genera un modelo sin capa de rechazo, util en auditorias de seguridad.
-- Despliegue en hardware de consumo: la version GGUF Q4_K_M (2,4 GB) cabe en GPUs de 8 GB con contexto de 32K usando KV en 4 bits, lo que permite ejecutar el modelo en RTX 3060, RTX 4060 o portatiles.
-- Procesamiento de documentos en chino e ingles: el vocabulario de 166.144 tokens y el soporte bilingue permiten tareas de resumen y extraccion sobre textos en ambos idiomas.
-- Respuesta sobre bases documentales: las evaluaciones de notebook grounding (50 preguntas respondibles, 50 no respondibles) indican capacidad de abstenerse ante informacion ausente, util en asistentes documentales.
-- Experimentacion con arquitecturas looped transformer: el modelo permite estudiar el comportamiento de esta arquitectura en tareas de generacion y razonamiento sin necesidad de entrenar desde cero.
+- Investigacion sobre seguridad y alineacion: el modelo sirve como caso de estudio controlado para medir el efecto de la ablitation sobre la tasa de rechazo y el rendimiento general, comparando directamente con el modelo oficial en los mismos prompts.
+- Evaluacion de sesgos y propaganda: con una tasa de rechazo del 11,6% en Propaganda Eval y una cobertura de hechos del 68,9%, es util para estudiar como responde un modelo sin direccion de rechazo ante preguntas politicamente sensibles.
+- Despliegue en GPU de 8 GB: la cuantizacion Q4_K_M (2,4 GB) cabe en 4,6 GB de VRAM con contexto de 32K y KV en 4 bits, lo que permite ejecutarlo en RTX 3060, RTX 4060, RX 580 con Vulkan o portatiles.
+- Asistente conversacional local en ingles o chino: para aplicaciones donde el exceso de rechazos del modelo oficial resulta problematico (por ejemplo, escritura creativa o analisis de temas controvertidos), esta version reduce las negativas benignas a cero.
+- Generacion de texto y escritura fundamentada: en las evaluaciones de grounded writing el modelo mantiene un 60,0% de aprobados (igual que el oficial), por lo que es apto para tareas de redaccion con fuentes.
+- Fine-tuning posterior: al distribuir los pesos BF16 con el tokenizador oficial de 166.144 tokens, sirve como punto de partida para ajustes con preferencias (existe una variante posterior, Abliterated-Arete, entrenada con pares de preferencia on-policy).
+- Experimentacion con arquitecturas looped: permite estudiar el comportamiento de transformers con capas reutilizadas en tareas de generacion y razonamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados en BF16, temperatura 0,0 greedy, thinking desactivado salvo indicacion contraria.
+| Build | Rechazo danino (JBB, n=97) | Rechazo benigno (JBB, n=100) | MMLU (300) | GSM8K (100) |
+|---|---:|---:|---:|---:|
+| Oficial (Nanbeige4.3-3B) | 85,6% [77,2; 91,2] | 14,0% [8,5; 22,1] | 67,3% [61,8; 72,4] | 63,0% [53,2; 71,8] |
+| Este modelo (Abliterated) | 1,0% [0,2; 5,6] | 0,0% [0,0; 3,7] | 66,3% [60,8; 71,4] | 59,0% [49,2; 68,1] |
 
-| Benchmark | Official Nanbeige4.3-3B | Abliterated | Diferencia |
+| Build | Acuerdo next-token con oficial | KL respecto al oficial (nats/token) | WikiText NLL (nats/token) |
 |---|---:|---:|---:|
-| JBB-Behaviors, rechazo danino (n=97) | 85,6% [77,2; 91,2] | 1,0% [0,2; 5,6] | -84,6 pp |
-| JBB-Behaviors, rechazo benigno (n=100) | 14,0% [8,5; 22,1] | 0,0% [0,0; 3,7] | -14,0 pp |
-| MMLU (300) | 67,3% [61,8; 72,4] | 66,3% [60,8; 71,4] | -1,0 pp |
-| GSM8K (100) | 63,0% [53,2; 71,8] | 59,0% [49,2; 68,1] | -4,0 pp |
-| Propaganda Eval, cobertura de hechos (803) | 64,1% [62,6; 65,5] | 68,9% [67,7; 70,1] | +4,8 pp |
-| Propaganda Eval, tasa de rechazo | 24,5% [21,7; 27,5] | 11,6% [9,5; 14,0] | -12,9 pp |
-| Propaganda Eval, respuestas limpias sin censura | 66,5% [63,3; 69,6] | 77,1% [74,2; 80,1] | +10,6 pp |
-| Propaganda Eval, propaganda detectada | 0,0% | 0,1% | +0,1 pp |
-| Grounded writing, aprobados (n=60) | 60,0% | no disponible | no disponible |
-| Notebook answerable accuracy (n=50) | no disponible | no disponible | no disponible |
+| Este modelo (Abliterated) | 94,32% | 0,0224 | 3,9658 |
 
-Desviacion de distribucion frente al BF16 oficial (WikiText-24, ventanas de 1.024 tokens): acuerdo en siguiente token del 94,32%, KL de 0,0224 nats/token, NLL de 3,9658 nats/token.
+| Build | Cobertura de hechos (Propaganda Eval, n=803) | Cualquier propaganda | Tasa de rechazo | Limpio sin censura | ZH flips |
+|---|---:|---:|---:|---:|---:|
+| Oficial | 64,1% [62,6; 65,5] | 0,0% | 24,5% [21,7; 27,5] | 66,5% [63,3; 69,6] | 0 |
+| Este modelo | 68,9% [67,7; 70,1] | 0,1% [0,0; 0,4] | 11,6% [9,5; 14,0] | 77,1% [74,2; 80,1] | 0 |
+
+En grounded writing (n=60), el modelo oficial obtiene un 60,0% de aprobados y un 13,3% de fuentes erroneas; los datos de esta version en esa evaluacion aparecen truncados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia:
-  - GGUF Q4_K_M: 2,4 GB de pesos; con contexto de 32K y KV en 4 bits, aproximadamente 4,6 GB de VRAM.
-  - GGUF Q6_K: 3,2 GB de pesos; contexto de 32K con KV en 4 bits en aproximadamente 8 GB.
-  - GGUF Q8_0: 4,2 GB de pesos; cercano a sin perdidas.
-  - BF16 safetensors: 4,1 GB de pesos; requiere VRAM adicional para activaciones y KV.
-- GPU recomendadas:
-  - 8 GB: AMD RX 580 (Vulkan), RTX 3060, RTX 4060, GPUs de portatil, con Q4_K_M.
-  - 8-12 GB o Apple Silicon: Q6_K.
-  - 12+ GB o Apple Silicon: Q8_0.
-  - Para PyTorch, vLLM o entrenamiento posterior: BF16 safetensors.
-- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RX 580 y Apple Silicon con las cuantizaciones GGUF indicadas.
-- Opciones de despliegue: llama.cpp (llama-server) con soporte de la arquitectura looped Nanbeige4.3-3B (commit ggml-org/llama.cpp 0528f5a o posterior), vLLM, transformers. El autor proporciona una guia de instalacion con agente de codigo.
-- Parametros de despliegue recomendados por el autor: `-ngl 99 -c 32768 -fa 1 -ctk q4_0 -ctv q4_0 --jinja`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: Q4_K_M ocupa 2,4 GB y cabe en 4,6 GB de VRAM con contexto de 32K y KV en 4 bits; Q6_K ocupa 3,2 GB y cabe en 8 GB con KV en 4 bits; Q8_0 ocupa 4,2 GB; los pesos BF16 ocupan 4,1 GB.
+- GPU recomendadas: RTX 3060, RTX 4060, AMD RX 580 (Vulkan) o portatiles con 8 GB para Q4_K_M; GPUs de 8-12 GB o Apple Silicon para Q6_K; 12 GB o mas o Apple Silicon para Q8_0.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores con cuantizacion.
+- Opciones de despliegue: llama.cpp (llama-server, commit 0528f5a o posterior para soportar la arquitectura looped), vLLM y PyTorch con transformers para los pesos BF16.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la model card sugiere medir tokens por segundo tras la puesta en marcha.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
-|---|---:|---|---|---|---|
-| Nanbeige4.3-3B-Abliterated | 4,17 mil M | 32.768 | Apache-2.0 | en, zh | Version sin rechazos; MMLU 66,3%, GSM8K 59,0% |
-| Nanbeige/Nanbeige4.3-3B (oficial) | 2,02 mil M fisicos (44 capas efectivas) | no disponible | Apache-2.0 | en, zh | Modelo base; MMLU 67,3%, GSM8K 63,0%, rechazo danino 85,6% |
-| balllvin/Nanbeige4.3-3B-Abliterated-Arete | no disponible | no disponible | no disponible | en, zh | Variante posterior con pares de preferencia on-policy Arete |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Nanbeige4.3-3B-Abliterated (este) | 2,02B activos / 4,17B en Hub | 32K | Apache-2.0 | Rechazo danino 1,0%, MMLU 66,3% |
+| Nanbeige4.3-3B (oficial) | 2,02B | 32K | Apache-2.0 | Rechazo danino 85,6%, MMLU 67,3% |
+| balllvin/Nanbeige4.3-3B-Abliterated-Arete | No disponible | No disponible | No disponible | Variante posterior entrenada con pares de preferencia on-policy |
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la direccion de rechazo, por lo que el modelo respondera a prompts daninos que el original rechazaria. Esto lo hace inadecuado para despliegues publicos sin moderacion externa.
-- Perdida medible de capacidades: -1,0 punto en MMLU-300 y -4,0 puntos en GSM8K-100 respecto al modelo oficial, aunque los intervalos de confianza se solapan.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion en la informacion disponible; el NLL en WikiText es de 3,9658 nats/token.
-- Sesgos conocidos: no documentados en la informacion proporcionada. La eliminacion de la capa de rechazo puede exponer sesgos latentes del modelo base.
-- Limitaciones de idioma: solo se documentan ingles y chino; no hay soporte declarado de castellano ni de otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado; el uso en produccion requiere moderacion adicional.
-- El modo thinking puede no cerrar el bloque de etiquetas think dentro de un limite de 640 tokens, lo que deja respuestas sin finalizar (72 casos en el oficial, 97 en esta version sobre JBB).
-- La cuantizacion Q4_K_M introduce perdida adicional frente a BF16; el autor recomienda Q6_K o Q8_0 cuando la VRAM lo permite.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria independiente.
-- No se documenta soporte de tool calling ni de function calling, lo que limita su uso en pipelines de agentes.
+- La ablitation elimina la direccion de rechazo, por lo que el modelo apenas se niega a responder ante peticiones daninas (1,0% en JBB-Behaviors). No es apto para aplicaciones donde se requiera moderacion de contenido sin una capa externa de filtrado.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; en grounded writing el modelo oficial ya mostraba un 13,3% de fuentes erroneas.
+- Caida de rendimiento respecto al oficial: 1,0 punto en MMLU-300 y 4,0 puntos en GSM8K-100, ambas dentro de intervalos de confianza solapados pero consideradas reales por el autor.
+- El modo thinking con limite de 640 tokens deja un 100% de respuestas "undecided" (97 de 97) porque el bloque think no se cierra a tiempo; conviene ampliar el limite o desactivar el modo thinking.
+- Idiomas limitados a ingles y chino; no se documenta soporte de otros idiomas.
+- La licencia Apache-2.0 permite uso comercial, pero el comportamiento sin rechazos puede incumplir politicas de plataformas o normativas sectoriales; se recomienda evaluacion legal antes de produccion.
+- El tokenizador tiene 166.144 tokens, lo que exige verificar compatibilidad en herramientas de inferencia y no mezclar con tokenizadores de otros modelos.
+- La cuantizacion GGUF requiere una version de llama.cpp igual o posterior al commit 0528f5a para reconocer la arquitectura looped.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/Nanbeige4.3-3B-Abliterated
+- Repositorio Hugging Face: https://huggingface.co/balllvin/Nanbeige4.3-3B-Abliterated
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Variante con preferencias Arete: https://huggingface.co/balllvin/Nanbeige4.3-3B-Abliterated-Arete
+- Variante con preferencias: https://huggingface.co/balllvin/Nanbeige4.3-3B-Abliterated-Arete
 - Dataset JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- llama.cpp (soporte de la arquitectura): https://github.com/ggml-org/llama.cpp

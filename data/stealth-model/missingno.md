@@ -2,110 +2,110 @@
 
 ## Resumen
 
-MISSINGNO. es el nombre de un checkpoint publicado por Stealth Models que, segun su propia model card, corresponde a Beam 1.0, el modelo de Reflection AI con pesos abiertos bajo licencia Apache 2.0. El repositorio aloja exclusivamente cuantizaciones GGUF del modelo base `reflection/Beam-1.0-501B-A23B`, un transformer de tipo mezcla de expertos (MoE) con 501.267.612.352 parametros totales y 23.000 millones de parametros activos por token, segun la nomenclatura A23B del identificador.
+MISSINGNO. es la cuantización GGUF del modelo Beam 1.0, un transformer de tipo Mixture-of-Experts (MoE) desarrollado por Reflection AI que fue distribuido originalmente bajo el nombre en clave MISSINGNO. durante una fase de vista previa. El modelo tiene 501.267.612.352 parámetros totales (aproximadamente 501B) con 23B parámetros activos, lo que lo sitúa en la categoría de modelos MoE de gran escala con un coste de inferencia por token mucho menor que un modelo denso equivalente.
 
-El modelo esta orientado a generacion de texto con enfasis en codigo, razonamiento y uso de herramientas (tool calling), incluyendo llamadas paralelas. Su ventana de contexto declarada es de 262.144 tokens y, en las pruebas del publicador, alcanza unos 846 tokens por segundo. La relevancia actual del repositorio es practica: ofrece una via de despliegue del modelo de 501B en hardware de gama alta pero no de centro de datos, mediante cuantizacion agresiva IQ2_XXS y offload de las capas de expertos a memoria del sistema.
+La relevancia de esta ficha reside en que Stealth Models ha publicado los pesos cuantizados en formato GGUF (etiqueta `IQ2_XXS`) para su uso con llama.cpp, permitiendo ejecutar un modelo de 501B parámetros en máquinas con 192 GB de RAM o en configuraciones híbridas GPU+CPU. El modelo está orientado a generación de texto, razonamiento, programación y uso de herramientas (tool calling), con una ventana de contexto de 262.144 tokens.
 
-El repositorio tiene un volumen de descargas bajo (32 en el momento de la consulta) y una unica reaccion, lo que sugiere una distribucion reciente y poco difundida. La fecha de creacion registrada es el 28 de octubre de 2026 y la ultima actualizacion el 4 de noviembre de 2026.
+La licencia es Apache 2.0, lo que permite uso comercial y modificación, y el modelo base es `reflection/Beam-1.0-501B-A23B`, cuyos pesos completos están disponibles en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE); detalles de capas y atencion no disponibles |
-| Parametros totales | 501.267.612.352 |
-| Parametros activos | 23.000 millones (deducido del identificador A23B del modelo base) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) |
+| Parametros totales | 501.267.612.352 (~501B) |
+| Parametros activos | 23B (según el sufijo A23B del modelo base) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | IQ2_XXS (unica publicada en el repo, en 4 partes) |
+| Tipos de cuantizacion | IQ2_XXS (GGUF, 4 partes, 134 GB) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria llama.cpp); el modelo base se distribuye en safetensors |
-| Tamano del repositorio | 133,9 GB |
+| Formato de pesos | GGUF (llama.cpp); pesos completos en safetensors en el repo base |
+| Modelo base | reflection/Beam-1.0-501B-A23B |
+| Capas de expertos | 52 |
 | Entrada | Texto |
-| Tool calling | Si, incluidas llamadas paralelas |
-| Velocidad declarada | Aproximadamente 846 tok/s en las pruebas del publicador |
+| Tool calling | Sí, incluidas llamadas en paralelo |
+| Velocidad reportada | ~846 tok/s (en pruebas de Stealth Models) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que se trata de una arquitectura de mezcla de expertos con 501.267.612.352 parametros totales y 23.000 millones activos, pero no detalla el numero de capas, la dimension oculta, el numero de expertos por capa ni el mecanismo de enrutamiento. La model card menciona que el modelo base comparte tokenizer con MiMo-V2.6-Pro, un dato relevante para quienes planifiquen comparaciones o reutilicen plantillas de chat.
+La arquitectura es un transformer Mixture-of-Experts con 52 capas de expertos y 23B parámetros activos sobre un total de ~501B. Esta configuración permite que, en cada token, solo se active una fracción de los parámetros, reduciendo el coste computacional y de memoria respecto a un modelo denso de 501B. El modelo base fue publicado por Reflection AI el 16 de octubre de 2026 con pesos abiertos bajo Apache 2.0.
 
-No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO u otras tecnicas de alineamiento. Tampoco se documentan innovaciones de inferencia como decodificacion especulativa o atencion lineal. El unico detalle tecnico operativo es la recomendacion de ejecutar con `--jinja` y `-fa on` (flash attention) en llama.cpp.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se detallan innovaciones técnicas específicas como decodificación especulativa o atención lineal. La única información técnica adicional es que el modelo comparte tokenizer con MiMo-V2.6-Pro, según el test de conteo de tokens realizado por Stealth Models.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con ventana de 262.144 tokens.
-- Razonamiento y codigo, segun las etiquetas del repositorio (coding, reasoning).
-- Uso de herramientas: soporta tool calling y llamadas paralelas, lo que permite orquestar varias funciones en un solo turno.
-- Flujos de agente con razonamiento en varios pasos, apoyados por el contexto largo y el tool calling.
-- Capacidades multilingues: no disponibles; no se especifica la cobertura de idiomas.
-- Capacidades de vision: la model card incluye puntuaciones de "Visual Intelligence" en su benchmark StealthMark, pero el campo de entrada declarado es solo texto, por lo que no se confirma entrada multimodal.
-- Modo de razonamiento explicito (thinking): no disponible en la informacion.
+- Generación de texto conversacional y de propósito general.
+- Razonamiento multi-paso y capacidades de "thinking" (según las etiquetas del modelo, aunque no se detalla el modo).
+- Programación y generación de código (etiqueta `coding`).
+- Uso de herramientas (tool calling / function calling), incluidas llamadas en paralelo.
+- Capacidades de agente y razonamiento multi-paso (etiqueta `tool-use`).
+- Ventana de contexto de 262.144 tokens, adecuada para documentos largos y conversaciones extensas.
+- Capacidades multilingües: no disponible (no se especifican idiomas).
+- Capacidades de visión: no disponible (la entrada es solo texto).
 
 ## Casos de uso
 
-- Agente de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para revisar parches, generar tests y proponer correcciones, combinando tool calling con contexto de repositorio de hasta 262.144 tokens.
-- Asistente de refactorizacion sobre codebases grandes: la ventana de contexto permite cargar varios ficheros y el historial de cambios en una sola llamada, reduciendo la perdida de coherencia entre modulos.
-- Orquestacion de herramientas empresariales: con llamadas paralelas, puede consultar simultaneamente varias APIs (inventario, facturacion, CRM) y sintetizar la respuesta en un unico turno.
-- Analisis de documentos extensos: informes, contratos o expedientes de decenas de miles de tokens se pueden procesar sin troceado agresivo, manteniendo referencias cruzadas dentro del mismo contexto.
-- Automatizacion de soporte tecnico de segundo nivel: el modelo puede leer logs extensos junto con la documentacion interna y proponer diagnosticos, usando tool calling para consultar sistemas de monitorizacion.
-- Despliegue en hardware de gama alta no-datacenter: con la cuantizacion IQ2_XXS y offload de expertos a RAM, es viable en estaciones de 192 GB o en una GPU de 32 GB con 128 GB de RAM del sistema, lo que permite prototipar agentes localmente sin depender de la nube.
-- Generacion de codigo en entornos con requisitos de licencia permisiva: al ser Apache 2.0, puede incorporarse a productos comerciales sin las restricciones de licencias tipo community.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens de ventana, manteniendo el hilo de la conversación y el historial de cliente sin truncar.
+- Generación de código en producción: soporta tool calling y llamadas en paralelo, lo que permite integrarlo en pipelines de CI/CD para generar parches, revisar código o invocar herramientas de build y test.
+- Agentes autónomos multi-paso: la combinación de tool calling paralelo y razonamiento multi-paso lo hace adecuado para agentes que deben planificar y ejecutar secuencias de acciones con herramientas externas.
+- Análisis de documentos extensos: con 262k tokens de contexto, puede procesar contratos, informes técnicos o bases de código completas en una sola pasada sin necesidad de chunking agresivo.
+- Asistente de programación en IDE: el modelo puede integrarse vía llama.cpp en entornos locales para autocompletado, explicación de código y generación de tests, con la ventaja de la licencia Apache 2.0 para uso comercial.
+- Razonamiento técnico y resolución de problemas: las etiquetas `reasoning` y `coding` sugieren uso en tareas de matemáticas, lógica y depuración de código.
+- Despliegue en infraestructura con RAM abundante: al ser GGUF IQ2_XXS, puede ejecutarse en servidores con 192 GB de RAM o configuraciones híbridas GPU+CPU, lo que facilita su uso en entornos sin GPUs de gran VRAM.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la informacion disponible son los del benchmark propio del publicador (StealthMark 1.8.10) sobre Beam 1.0:
+Los resultados disponibles corresponden a StealthMark 1.8.10 sobre el modelo Beam 1.0 publicado por Reflection AI:
 
-| Metrica | Puntuacion |
+| Benchmark | Resultado |
 |---|---|
-| StealthMark (global) | 31,9 |
-| General Intelligence | 30,9 |
-| Visual Intelligence | 33,8 |
-| Beach | 52,4 |
-| Foresight | 49,4 |
-| Raccoon | 46,3 |
-| Selfie | 45,4 |
-| Latch | 37,3 |
-| Ground Truth | 27,9 |
-| Newton's Mirror | 21,7 |
-| Mona Lisa | 0,7 |
+| StealthMark (score global) | 31.9 |
+| General Intelligence | 30.9 |
+| Visual Intelligence | 33.8 |
+| Beach | 52.4 |
+| Foresight | 49.4 |
+| Raccoon | 46.3 |
+| Selfie | 45.4 |
+| Latch | 37.3 |
+| Ground Truth | 27.9 |
+| Newton's Mirror | 21.7 |
+| Mona Lisa | 0.7 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores proceden de una evaluacion propietaria del distribuidor y no son directamente comparables con otros modelos.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: la unica cuantizacion publicada, IQ2_XXS, ocupa 134 GB repartidos en 4 ficheros. El publicador la recomienda para maquinas de 192 GB, o para una GPU de 32 GB combinada con 128 GB de RAM del sistema.
-- GPU recomendadas: no se especifican modelos concretos; por el perfil de memoria, encajan GPU de 24-48 GB (RTX 4090, A6000, L40S) con offload parcial, y soluciones de mayor capacidad (A100 80 GB, H100) si se busca menor dependencia de la RAM del sistema.
-- Viabilidad en GPU de consumo: si, en configuraciones con 32 GB de VRAM o mas y al menos 128 GB de RAM del sistema, manteniendo las capas de expertos en RAM (`--n-cpu-moe 52`). En un Mac de 192 GB de memoria unificada el publicador indica que no es necesario ese ajuste.
-- Opciones de despliegue: llama.cpp (llama-server), con `--jinja`, `-fa on` y `-ngl all`. El repositorio esta etiquetado como compatible con endpoints, lo que facilita su integracion en servicios tipo API. Otros motores como vLLM o TGI no se mencionan para esta cuantizacion.
-- Rendimiento: aproximadamente 846 tok/s segun las pruebas del publicador. La latencia no se detalla y dependera en gran medida del ancho de banda entre GPU y RAM cuando se aplica offload de expertos.
+- VRAM estimada para inferencia: el archivo IQ2_XXS ocupa 134 GB en 4 partes. La model card recomienda 192 GB de máquina, o una GPU de 32 GB junto con 128 GB de RAM del sistema.
+- GPU recomendadas: no se especifican modelos concretos; la configuración de referencia usa `-ngl all --n-cpu-moe 52`, lo que implica descargar las 52 capas de expertos a RAM del sistema y mantener el resto en GPU.
+- Cabe en GPU de consumo: no de forma completa; requiere al menos 32 GB de VRAM en GPU más 128 GB de RAM, o 192 GB de RAM en un Mac.
+- Opciones de despliegue: llama.cpp (llama-server), con soporte de `--jinja`, `-fa on`, `--temp 0.7`, `--top-p 0.99`. También es compatible con endpoints (etiqueta `endpoints_compatible`).
+- Latencia y throughput estimados: ~846 tok/s reportados por Stealth Models en sus pruebas. No se detallan las condiciones exactas de hardware de esa medición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MISSINGNO. / Beam 1.0 (este repo) | 501B totales, 23B activos | 262.144 | Apache 2.0 | GGUF IQ2_XXS | Unica cuantizacion publicada; tool calling con llamadas paralelas |
-| reflection/Beam-1.0-501B-A23B | 501B totales, 23B activos | 262.144 | Apache 2.0 | Safetensors | Modelo base sin cuantizar; requiere mucha mas memoria |
-| MiMo-V2.6-Pro | no disponible | no disponible | no disponible | no disponible | Comparte tokenizer con Beam 1.0 segun el publicador; comparativa enlazada en la model card |
+| MISSINGNO. (Beam 1.0) | 501B totales / 23B activos | 262.144 | Apache 2.0 | GGUF (este repo) + pesos base | MoE, tool calling paralelo |
+| MiMo-V2.6-Pro | no disponible | no disponible | no disponible | no disponible | Comparte tokenizer con Beam 1.0 según Stealth Models |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada; las unicas cifras son las de StealthMark, que no se han aplicado a los alternativos.
+No se dispone de datos suficientes en la información proporcionada para comparar con otros modelos de la misma categoría (MoE de ~500B con ~20B activos). La única comparación mencionada es con MiMo-V2.6-Pro, de la que solo se conoce que comparte tokenizer.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ2_XXS es la mas agresiva de la familia; es esperable una degradacion de calidad respecto a los pesos originales en safetensors, especialmente en tareas de razonamiento y codigo. No se han publicado mediciones de esa perdida.
-- Solo existe una variante de cuantizacion publicada; no hay opciones intermedias (Q4, Q5, Q8) para quienes necesiten mayor fidelidad.
-- No se documentan sesgos conocidos, composicion del dataset ni procesos de alineamiento, lo que dificulta evaluar riesgos de sesgo y de alucinacion en produccion.
-- El modelo puede alucinar, como cualquier LLM; en tareas de codigo o tool calling conviene validar las salidas y las llamadas a funciones antes de ejecutarlas.
-- La cobertura de idiomas no esta declarada; no se puede asumir un rendimiento solido en castellano sin evaluacion previa.
-- El rendimiento de 846 tok/s corresponde a las pruebas del publicador y no especifica hardware ni configuracion exacta; no debe tomarse como garantia.
-- El repositorio tiene muy poca traccion (32 descargas, 1 like) y una antiguedad de dias en el momento de la consulta; conviene verificar la integridad de los ficheros y la procedencia antes de usarlo en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base en `reflection/Beam-1.0-501B-A23B` por si hubiera terminos adicionales.
-- La model card incluye referencias a evaluaciones visuales (Visual Intelligence, Selfie, Mona Lisa) pese a declarar entrada solo de texto; la naturaleza de esas pruebas no esta explicada.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; como modelo de lenguaje generativo, existe riesgo inherente, pero no se documenta en la información proporcionada.
+- Limitaciones de contexto o idioma: el contexto es de 262.144 tokens; los idiomas soportados no están especificados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, con las obligaciones habituales de atribución y aviso de licencia.
+- Caveats para producción: la cuantización IQ2_XXS es agresiva (2 bits por peso aproximadamente) y puede degradar la calidad respecto a los pesos completos; se recomienda validar el rendimiento en la tarea concreta antes de desplegar. El modelo requiere hardware con mucha RAM (192 GB o configuración híbrida) y el despliegue con llama.cpp implica descargar expertos a CPU, lo que afecta la latencia.
+- El modelo fue distribuido inicialmente como vista previa bajo el nombre MISSINGNO.; la vista previa terminó y ahora se distribuye como Beam 1.0. Verificar que la versión GGUF corresponde a los pesos finales.
+- No se especifican idiomas soportados, por lo que el rendimiento multilingüe no está garantizado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/stealth-model/missingno
 - Modelo base: https://huggingface.co/reflection/Beam-1.0-501B-A23B
-- Sitio del publicador: https://stealthmodels.com/
-- Prueba de conteo de tokens: https://stealthmodels.com/missingno#tokenizer
-- Comparativa Beam 1.0 frente a MiMo-V2.6-Pro: https://stealthmodels.com/compare/beam-1.0-501b-a23b-vs-mimo-v2.6-pro
+- Sitio de Stealth Models: https://stealthmodels.com/
+- Test de conteo de tokens: https://stealthmodels.com/missingno#tokenizer
+- Comparativa Beam vs MiMo-V2.6-Pro: https://stealthmodels.com/compare/beam-1.0-501b-a23b-vs-mimo-v2.6-pro
+- Demo interactiva: https://stealthmark.ai/models/beam-1.0-501b-a23b
 - Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark

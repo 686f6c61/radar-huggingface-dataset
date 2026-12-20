@@ -5,7 +5,7 @@
   "author": "scaryrawr",
   "url": "https://huggingface.co/scaryrawr/NemoChonk-Nano-95B-A7B-Preview-MXFP4-MXFP8",
   "created_at": "2026-12-18T04:14:23.000Z",
-  "updated_at": "2026-12-18T04:22:36.000Z",
+  "updated_at": "2026-12-20T04:23:27.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -126,7 +126,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 95,
+  "downloads_30d": 120,
   "trending_score": 0,
   "parameters": 100162354911,
   "parameters_human": "100.16B",
