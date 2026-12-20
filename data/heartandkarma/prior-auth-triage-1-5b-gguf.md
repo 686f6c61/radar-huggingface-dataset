@@ -1,108 +1,99 @@
 # heartandkarma/prior-auth-triage-1.5b-GGUF
 
 ## Resumen
-prior-auth-triage-1.5b-GGUF es un ajuste fino (LoRA) de Qwen2.5-1.5B-Instruct desarrollado por heartandkarma, orientado a la triaje de autorizaciones previas (prior authorization) en el ámbito sanitario estadounidense. El modelo transforma un caso sintético de autorización previa en un único objeto JSON estricto con cuatro campos: veredicto, criterios faltantes, citas de política CMS y bandera de seguridad del paciente.
 
-Con 1.543.714.304 parámetros y una ventana de contexto heredada de Qwen2.5-1.5B-Instruct, se distribuye en formato GGUF (cuantizaciones Q4_K_M de aproximadamente 986,0 MB y Q8_0 de aproximadamente 1646,6 MB) para ejecutarse en CPU mediante llama.cpp u Ollama. Su relevancia radica en ofrecer una línea base local, pequeña y con esquema bloqueado para pipelines de triaje de autorizaciones previas, evaluable contra un benchmark público.
+prior-auth-triage-1.5b-GGUF es un ajuste fino mediante LoRA de Qwen2.5-1.5B-Instruct, desarrollado por heartandkarma, que convierte un caso sintetico de autorizacion previa (prior authorization) de seguros medicos estadounidenses en un unico objeto JSON estricto con cuatro campos: veredicto, criterios faltantes, citas de politica CMS (NCD/LCD) y bandera de seguridad del paciente. El objetivo es ofrecer una linea base pequena, local y con esquema bloqueado para pipelines de triaje de autorizacion previa, ejecutable en CPU mediante llama.cpp u Ollama.
 
-El modelo está entrenado exclusivamente con casos 100 % sintéticos generados por LLM y verificados mediante consenso ciego de dos modelos. No es un dispositivo médico ni sustituye la revisión clínica profesional; es un artefacto de evaluación y prototipado.
+El modelo se distribuye en cuantizaciones GGUF Q4_K_M (aproximadamente 986 MB) y Q8_0 (aproximadamente 1646,6 MB), con 1.543.714.304 parametros en los metadatos del Hub. La licencia es Apache-2.0 tanto para los pesos base, el adaptador como los datos. Esta entrenado exclusivamente con casos 100 % sinteticos generados por LLM y revisados mediante consenso ciego de dos modelos, por lo que el propio autor lo describe como artefacto de evaluacion y prototipado, no como dispositivo medico ni herramienta para decisiones de cobertura en produccion.
+
+Su relevancia actual radica en que la automatizacion de autorizaciones previas es uno de los flujos administrativos con mayor friccion en el sistema sanitario estadounidense, y la mayoria del tooling publico disponible consiste en modelos generales grandes sin disciplina de esquema o en APIs cerradas. Este modelo propone una alternativa pequena, offline y puntuable contra un benchmark publico de 200 casos retenidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct, ajuste fino LoRA) |
+| Arquitectura | Transformer (Qwen2.5-1.5B-Instruct) con adaptador LoRA |
 | Parametros totales | 1.543.714.304 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (aproximadamente 986,0 MB) y Q8_0 (aproximadamente 1646,6 MB) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (aproximadamente 986,0 MB), Q8_0 (aproximadamente 1646,6 MB) |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (libreria llama.cpp) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5B parámetros, y aplica un ajuste fino mediante LoRA para especializarlo en la generación de un objeto JSON estricto con cuatro claves: `verdict` (valores `approve`, `deny_medical_necessity`, `pend_missing_docs`, `appeal_overturn`), `missing_criteria` (hasta 3 criterios de política no cumplidos), `cms_policy_citations` (identificadores NCD/LCD suministrados en el caso) y `patient_safety_flag` (booleano que indica riesgo de daño al paciente).
 
-El entrenamiento se realizó únicamente con casos sintéticos escritos por LLM y validados mediante consenso ciego de dos modelos. La evaluación se llevó a cabo sobre 200 filas retenidas del dataset `heartandkarma/prior-auth-claims-eval-200-sample`, excluidas del entrenamiento (split con cero fuga de datos). Tanto la base como el adaptador y los datos son Apache-2.0. No se proporcionan datos sobre el número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct y aplica un ajuste fino LoRA para una tarea de generacion de texto estructurada: dado un caso sintetico de autorizacion previa, producir un JSON estricto con los campos `verdict` (valores posibles: `approve`, `deny_medical_necessity`, `pend_missing_docs`, `appeal_overturn`), `missing_criteria` (hasta 3 criterios de politica incumplidos), `cms_policy_citations` (identificadores NCD/LCD suministrados en el caso) y `patient_safety_flag` (verdadero cuando denegar o retrasar la solicitud implica riesgo para el paciente, por via de urgencia, contraindicacion documentada o excepcion de terapia escalonada).
+
+Los datos de entrenamiento son 100 % sinteticos, generados por LLM y verificados mediante consenso ciego de dos modelos. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor advierte explicitamente que los objetivos de entrenamiento son sinteticos, por lo que cualquier metrica refleja el techo del generador y no la precision en el mundo real. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generación de texto con salida JSON estricta y esquema bloqueado de cuatro claves.
-- Clasificación de veredictos de autorización previa en cuatro categorías: aprobación, denegación por necesidad médica, pendiente de documentación y revocación de apelación.
-- Identificación de hasta tres criterios de política no cumplidos.
-- Citas de políticas CMS (identificadores NCD/LCD) a partir de los proporcionados en el caso.
-- Detección de bandera de seguridad del paciente ante riesgo de daño por denegación o retraso.
-- Capacidades multilingües: solo inglés (en).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales: salida estructurada JSON con validez de esquema del 100 % según la model card.
+
+- Generacion de texto con salida JSON estricta y esquema fijo de cuatro campos para triaje de autorizacion previa.
+- Clasificacion en cuatro clases de veredicto: aprobacion, denegacion por necesidad medica, pendiente por documentacion faltante y revocacion por apelacion.
+- Identificacion de hasta tres criterios de politica incumplidos.
+- Extraccion de citas de politica CMS (NCD/LCD) a partir de los identificadores suministrados en el caso.
+- Marcado de seguridad del paciente (`patient_safety_flag`) para vias de urgencia, contraindicaciones o excepciones de terapia escalonada.
+- Ejecucion local en CPU mediante llama.cpp y Ollama.
+- Capacidad multilingue: limitada a ingles (`en`).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
-- Triaje automatizado de autorizaciones previas: el modelo recibe un caso sintético y devuelve un veredicto estructurado en JSON, adecuado para pipelines de evaluación y prototipado offline con llama.cpp u Ollama.
-- Arnés de evaluación y puertas de CI: al producir salida JSON con esquema estricto, puede integrarse en benchmarks y gates de integración continua para validar cambios en pipelines de autorización previa.
-- Prototipado de guardarraíles: su tamaño de 1,5B permite ejecutarlo en CPU y envolverlo en guardarraíles propios para experimentar con reglas de denegación y seguridad del paciente.
-- Clasificación de criterios faltantes: el campo `missing_criteria` permite generar listas de documentación pendiente para casos de `pend_missing_docs`.
-- Detección de riesgo clínico: el campo `patient_safety_flag` sirve para marcar casos urgentes o con contraindicaciones documentadas en flujos de revisión preliminar.
-- Evaluación comparativa base frente a ajustado: el modelo sirve como línea base reproducible contra Qwen2.5-1.5B-Instruct en el mismo conjunto de 200 casos retenidos.
+
+- Prototipado de pipelines de triaje de autorizacion previa: el modelo transforma cada caso sintetico en un JSON con veredicto y citas de politica, lo que permite construir y probar el flujo completo de orquestacion sin depender de APIs cerradas.
+- Arneses de evaluacion y puertas de CI: al producir salida JSON estricta y determinista con decodificacion greedy, puede integrarse en tests automatizados que verifiquen que un cambio en el pipeline no rompe el esquema ni el veredicto esperado sobre los 200 casos publicados.
+- Generacion de datos etiquetados para entrenamiento: el modelo puede servir como etiquetador preliminar de casos sinteticos adicionales, siempre que se revise su salida, para ampliar corpus de autorizacion previa.
+- Demostraciones offline en entornos sanitarios restringidos: al caber en CPU y no requerir conexion a internet, permite ensenar el flujo de triaje en entornos con politicas de datos estrictas sin exponer informacion real.
+- Analisis comparativo de modelos pequenos: forma parte de una suite de trece auditores GGUF de 1.5B (base frente a ajustado) puntuados fila a fila en el 13-Model Arena, lo que facilita comparar el efecto del ajuste fino en una tarea concreta.
+- Clasificacion rapida de documentos de reclamaciones: en un pipeline de preprocesado, puede asignar un veredicto preliminar y una bandera de seguridad a cada solicitud para priorizar la revision humana, dado su bajo coste de inferencia en Q4_K_M.
+- Integracion via servidor MCP: el registro de solo lectura `org.amberprotocol/eval-bench` permite a clientes MCP consultar los resultados del benchmark asociado, util para agentes que necesiten verificar metricas antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre `heartandkarma/prior-auth-claims-eval-200-sample` (200 casos retenidos, cero fuga):
+Datos declarados por el autor en el model-index de la model card (no verificados):
 
-| Métrica | Base Qwen2.5-1.5B-Instruct | prior-auth-triage-1.5b | Δ |
-|---|---|---|---|
-| Exact verdict accuracy | 33,0 % | 99,0 % | 66,0 % |
-| Verdict macro-F1 (4 clases) | 0,2290 | 0,9900 | +0,7610 |
-| JSON validity | 100,0 % | 100,0 % | 0,0 % |
-| JSON schema validity | 100,0 % | 100,0 % | 0,0 % |
-| Patient-safety false-denial rate | 20,8 % (10/48) | 0,0 % (0/48) | -20,8 % |
-| Overall false-denial rate | 11,0 % (11/100) | 1,0 % (1/100) | -10,0 % |
-| `patient_safety_flag` precision / recall | 0,500 / 0,188 | 1,000 / 0,833 | no disponible |
-| `missing_criteria` token-F1 | 0,120 | 0,579 | no disponible |
+| Metrica | Valor | Dataset |
+|---|---|---|
+| Exact verdict accuracy | 0,99 | PriorAuthBench held-out 200 (zero-leakage) |
+| Verdict macro-F1 | 0,99 | PriorAuthBench held-out 200 (zero-leakage) |
 
-Detalle por clase (modelo ajustado, 200 casos retenidos):
-
-| Veredicto | Precision | Recall | F1 | Support |
-|---|---|---|---|---|
-| `approve` | 1,000 | 0,980 | 0,990 | 50 |
-| `deny_medical_necessity` | 0,962 | 1,000 | 0,980 | 50 |
-| `pend_missing_docs` | 1,000 | 0,980 | 0,990 | 50 |
-| `appeal_overturn` | 1,000 | 1,000 | 1,000 | 50 |
-
-Precisión exacta por especialidad (modelo ajustado, 25 casos cada una): `advanced_imaging` 96,0 %, `behavioral_health` 100,0 %, `biologics_specialty_rx` 96,0 %, `cardiology` 100,0 %, `dme_prosthetics` 100,0 %, `home_health` 100,0 %, `oncology` 100,0 %, `orthopedics_spine` 100,0 %.
-
-Evaluación del archivo Q4_K_M GGUF mediante `llama-server` (subconjunto estratificado de 48 filas de los mismos 200 casos): exact verdict accuracy 100,0 %, verdict macro-F1 1,0000, JSON schema validity 100,0 %, patient-safety false-denial rate 0,0 %.
+Advertencia del propio autor: no se publica ninguna cifra de precision para este checkpoint concreto; los objetivos de entrenamiento son sinteticos, por lo que cualquier puntuacion refleja el techo del generador y no la precision en el mundo real. Las cifras de referencia del benchmark insignia (90,0 % de veredicto exacto frente a 42,7 % sin ajuste, macro-F1 de 88,7 y 13/13 dominios sobre 2600 filas retenidas) se publican en `amber-enterprise-auditor-3b-GGUF`, no en esta ficha.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 986,0 MB en Q4_K_M y aproximadamente 1646,6 MB en Q8_0, según los tamaños de archivo publicados.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: sí, por el tamaño de las cuantizaciones; el autor indica ejecución en CPU mediante llama.cpp u Ollama.
-- Opciones de despliegue: llama.cpp y Ollama; también `llama-server` según la model card.
-- Latencia y throughput estimados: no disponible; la model card señala que la decodificación en CPU de prompts largos es lenta.
+
+- VRAM estimada para inferencia: aproximadamente 1 GB en Q4_K_M y aproximadamente 1,7 GB en Q8_0, segun los tamanos de fichero publicados.
+- GPU recomendadas: no se especifican; el modelo esta disenado para ejecucion en CPU con llama.cpp u Ollama, por lo que cualquier GPU consumer con al menos 2 GB de VRAM puede alojarlo.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el modelo declara `endpoints_compatible`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| prior-auth-triage-1.5b-GGUF | 1,54B | no disponible | 99,0 % exact verdict accuracy en PriorAuthBench 200 | Apache-2.0 | GGUF en Hugging Face |
-| Qwen2.5-1.5B-Instruct (base) | 1,54B | no disponible | 33,0 % exact verdict accuracy en el mismo conjunto | Apache-2.0 | Hugging Face |
-| Otros modelos de triaje de autorización previa | no disponible | no disponible | no disponible | no disponible | no disponible |
+| prior-auth-triage-1.5b-GGUF | 1,54B | no disponible | 0,99 accuracy / 0,99 macro-F1 (declarado, no verificado) | apache-2.0 | GGUF en Hugging Face |
+| amber-enterprise-auditor-3b-GGUF | no disponible (3B por nombre) | no disponible | 90,0 % veredicto exacto, macro-F1 88,7, 13/13 dominios (2600 filas retenidas) | no disponible | GGUF en Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,54B | no disponible | 42,7 % veredicto exacto sin ajuste (segun la model card) | apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-- Entrenado exclusivamente con casos 100 % sintéticos: nunca ha visto registros reales de pacientes, PDF de políticas de aseguradoras ni cartas de denegación reales.
-- No es un dispositivo médico ni asesoramiento clínico; no debe usarse para gestión de utilización en vivo ni para decisiones de cobertura.
-- Toda salida debe tratarse como texto no verificado; requiere revisión de un clínico licenciado y del programa de cumplimiento correspondiente.
-- El 99 % de exactitud en el split sintético no implica un 99 % en el mundo real.
-- Solo soporta inglés.
-- Los resultados de benchmarks están declarados por el autor y no están verificados (`verified: false`).
-- Riesgo de alucinación en citas de política y criterios faltantes fuera de la distribución sintética de entrenamiento.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Licencia Apache-2.0 en base, adaptador y datos; no se indican restricciones adicionales para uso comercial.
+
+- Entrenado solo con casos 100 % sinteticos: nunca ha visto un registro de paciente real, un PDF de politica de aseguradora real ni una carta de denegacion real.
+- No es un dispositivo medico ni asesoramiento clinico; no debe usarse para gestion de utilizacion en vivo ni para decisiones de cobertura.
+- Toda salida debe tratarse como texto no verificado; requiere revision por un revisor clinico licenciado o el programa de cumplimiento correspondiente.
+- Riesgo de alucinacion en citas de politica y criterios faltantes, agravado por el entrenamiento sintetico.
+- Sesgos conocidos: no disponibles.
+- Limitacion de idioma: solo ingles (`en`).
+- Restricciones de licencia: pesos, adaptador y datos son Apache-2.0; sin embargo, los casos etiquetados retenidos, el grader determinista y el desglose por veredicto se venden por separado (59 USD en USDC), por lo que los pesos gratuitos no permiten medir la precision de riesgo de denegacion.
+- Caveat de produccion: el propio autor indica que no se publica cifra de precision para este checkpoint y recomienda re-ejecutarlo sobre documentos propios anonimizados antes de confiar en el.
+- La model card incluye contenido promocional y de pago (checkout en USDC, bundles de evaluacion) que no forma parte de las capacidades tecnicas del modelo.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/heartandkarma/prior-auth-triage-1.5b-GGUF
-- Dataset de evaluación: https://huggingface.co/datasets/heartandkarma/prior-auth-claims-eval-200-sample
-- Arena de benchmark GGUF: https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
-- Servidor MCP de registro: https://amberprotocol.org/mcp
-- Mega-bundle de evaluación: https://amberprotocol.org/store
-- API x402: https://x402.amberprotocol.org
+- Dataset de evaluacion: https://huggingface.co/datasets/heartandkarma/prior-auth-claims-eval-200-sample
+- Arena de benchmark 13 modelos: https://heartandkarma-amber-gguf-benchmark-arena.static.hf.space/
+- Servidor MCP de evaluacion: https://amberprotocol.org/mcp
+- API pay-per-request: https://x402.amberprotocol.org
 - Auditor DID Terminal 3: https://t3.amberprotocol.org
+- Bundle de evaluacion (pago): https://amberprotocol.org/pay/pack-prior-auth-eval
+- Mega-bundle de evaluacion (pago): https://amberprotocol.org/pay/eval-mega-bundle-199

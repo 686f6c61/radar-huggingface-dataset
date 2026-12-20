@@ -2,86 +2,93 @@
 
 ## Resumen
 
-cloudmini-3.3-GGUF es la colección de cuantizaciones en formato GGUF del modelo waddie/cloudmini-3.3, publicada por mradermacher. El modelo base es un transformer multimodal de aproximadamente 7.463 millones de parámetros, etiquetado con la arquitectura gemma4 y licencia Gemma, orientado a conversación y tool calling. El autor de las cuantizaciones no ha publicado información sobre el entrenamiento del modelo original.
+cloudmini-3.3-GGUF es la version cuantizada en formato GGUF del modelo cloudmini-3.3, publicada por el usuario mradermacher a partir del modelo base waddie/cloudmini-3.3. Se trata de un modelo multimodal (etiqueta gemma4) orientado a conversacion y soporte de tool calling, con 7.463.013.674 parametros en los pesos completos segun los metadatos del Hub y licencia Gemma.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de ~7,5B parámetros en hardware de consumo mediante cuantizaciones estáticas Q4_K_S (5,3 GB) y Q6_K (6,3 GB), junto con los suplementos multimodales mmproj en Q8_0 (0,7 GB) y f16 (1,1 GB). El repositorio ocupa 51,9 GB en total, aunque las descargas registradas en el Hub son 0 y no consta pipeline declarado.
+La ficha corresponde a una reedicion de cuantizacion: mradermacher ofrece los pesos estaticos en multiples niveles de precision (desde Q2_K hasta f16) junto con los ficheros mmproj necesarios para el componente multimodal. Esto permite ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados, algo inviable con los pesos originales en precision completa (15,0 GB en f16).
 
-No hay información pública sobre el dataset de entrenamiento, el contexto máximo ni resultados de benchmarks. Esta ficha documenta únicamente los datos verificables de los metadatos y la model card del repositorio de cuantizaciones.
+Su relevancia practica radica en que combina un tamano manejable (unos 7,5 mil millones de parametros), capacidades multimodales y tool calling en un unico paquete GGUF, con cuantizaciones recomendadas de 5,3-5,4 GB (Q4_K_S y Q4_K_M) que caben en GPUs de consumo de gama media-alta. La informacion disponible del modelo base es escasa: la model card de esta reedicion no documenta contexto, datos de entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (etiqueta gemma4) |
-| Parametros totales | 7.463.013.674 (~7,5B) |
-| Parametros activos | No aplica (no es MoE segun los metadatos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_S, Q6_K, f16, mmproj-Q8_0, mmproj-f16 (la model card menciona además Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS en comentarios internos) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | no disponible (etiqueta gemma4; transformer multimodal segun tags) |
+| Parametros totales | 7.463.013.674 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en |
 | Licencia | gemma |
-| Formato de pesos | GGUF (quantized_by: mradermacher) |
+| Formato de pesos | GGUF (repo de 76,4 GB con todos los ficheros); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos indican que el modelo base waddie/cloudmini-3.3 sigue una arquitectura de tipo gemma4 con capacidades multimodales, conversacionales y de tool calling. El repositorio de cuantizaciones incluye ficheros mmproj (suplementos multimodales) en Q8_0 y f16, lo que confirma que el modelo incorpora un proyector multimodal para entrada de imágenes. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base waddie/cloudmini-3.3. Las etiquetas del Hub y de la model card indican que pertenece a la familia gemma4, que es multimodal y conversacional, y que soporta tool calling. El numero de parametros de los pesos completos es 7.463.013.674, lo que situa al modelo en la categoria de aproximadamente 7,5B.
 
-La model card del repositorio de cuantizaciones no documenta innovaciones técnicas del modelo original. Las cuantizaciones son estáticas (quantize_version 2, output_tensor_quantised 1, convert_type hf); el autor indica que no había publicado cuantizaciones ponderadas o imatrix en el momento de la publicación.
+Tampoco se documentan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La model card de esta reedicion se limita a describir el proceso de cuantizacion: cuantizacion estatica con convert_type hf, version de cuantizacion 2, y la generacion de los ficheros GGUF y del suplemento multimodal mmproj. Se menciona ademas una variante con cuantizaciones ponderadas/imatrix publicada en un repositorio separado.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (etiqueta conversational).
-- Tool calling / function calling (etiqueta tool-calling).
-- Procesamiento multimodal de imágenes mediante los ficheros mmproj.
-- Capacidades de razonamiento y agentes: no documentadas en la información disponible.
-- Capacidades multilingües: solo inglés según los metadatos (language: en).
-- Modo thinking, visión avanzada, audio: no disponible.
+- Generacion de texto conversacional en ingles, segun los tags conversational y language: en.
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (Q8_0 de 0,7 GB y f16 de 1,1 GB) que aportan el soporte de entrada multimodal en llama.cpp.
+- Soporte de tool calling / function calling, segun la etiqueta tool-calling de la model card.
+- Razonamiento, codigo y matematicas: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no documentadas de forma explicita; el tool calling sugiere uso en flujos con herramientas.
+- Capacidades multilingues: limitadas al ingles segun los metadatos (language: en).
+- Modo de razonamiento o etiquetas think: no disponible.
+- Vision, audio u otras modalidades: la etiqueta multimodal sugiere al menos vision, pero no se detalla en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar conversaciones multi-turno en inglés con tool calling, ejecutándose en una GPU de consumo mediante la cuantización Q4_K_S de 5,3 GB.
-- Automatización con function calling: integrar el modelo en pipelines que requieran invocar herramientas o APIs externas desde un entorno local sin depender de servicios en la nube.
-- Análisis de imágenes en local: combinando el GGUF principal con el suplemento mmproj-Q8_0 (0,7 GB), se pueden procesar imágenes y responder preguntas sobre ellas en hardware de consumo.
-- Prototipado de agentes: usar Q6_K (6,3 GB) para obtener mayor calidad en tareas de razonamiento multi-paso con tool calling antes de pasar a producción.
-- Despliegue en entornos con restricciones de red: al ser un GGUF ejecutable con llama.cpp u Ollama, permite inferencia completamente offline en estaciones de trabajo.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece Q4_K_S, Q6_K y f16 para medir el impacto de la cuantización en calidad y latencia sobre el mismo modelo base.
+- Asistentes conversacionales en local en ingles: con cuantizaciones Q4_K_M (5,4 GB) el modelo puede ejecutarse en una GPU de consumo y atender conversaciones multi-turno sin depender de APIs externas, gracias a su orientacion conversational.
+- Agentes con acceso a herramientas: la etiqueta tool-calling permite integrar el modelo en flujos donde debe invocar funciones (consultas a bases de datos, APIs REST, calculadoras) y encadenar varias llamadas dentro de una conversacion.
+- Procesamiento de documentos con componente visual: los ficheros mmproj habilitan el uso del modelo con entradas de imagen en llama.cpp, util para extraer informacion de capturas, formularios o diagramas en pipelines locales.
+- Prototipado rapido de aplicaciones de IA: el formato GGUF y el amplio rango de cuantizaciones (de 4,5 GB a 15,0 GB) permiten ajustar el equilibrio calidad/memoria segun la maquina del desarrollador, desde portatiles con Q2_K o Q3 hasta estaciones con Q8_0.
+- Despliegue en entornos con requisitos de privacidad: al ser ejecutable en local con llama.cpp u Ollama, el modelo es adecuado para casos donde los datos no pueden salir de la organizacion, siempre que se respete la licencia Gemma.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantizacion mas dos mmproj, lo que permite medir el impacto en perplejidad y calidad entre Q2_K, IQ4_XS, Q4_K_M y Q8_0 en un mismo modelo.
+- Integracion en servidores compatibles con OpenAI: la etiqueta endpoints_compatible indica compatibilidad con endpoints estilo OpenAI, lo que facilita sustituir llamadas a APIs comerciales por una instancia local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~5,3 GB con Q4_K_S, ~6,3 GB con Q6_K y ~15 GB con f16, más ~0,7-1,1 GB adicionales si se usa el suplemento multimodal mmproj.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q4_K_S (RTX 3060 8GB, RTX 4060, RTX 4070); 16 GB o más para f16 (RTX 4080, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más usando Q4_K_S o Q6_K.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; los metadatos indican endpoints_compatible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin contar cache KV ni overhead): Q2_K 4,5 GB; Q3_K_S 4,7 GB; Q3_K_M 4,9 GB; Q3_K_L 5,1 GB; IQ4_XS 5,2 GB; Q4_K_S 5,3 GB; Q4_K_M 5,4 GB; Q5_K_S 5,7 GB; Q5_K_M 5,8 GB; Q6_K 6,3 GB; Q8_0 8,1 GB; f16 15,0 GB. El componente multimodal mmproj anade 0,7 GB (Q8_0) o 1,1 GB (f16).
+- GPU recomendadas: no hay datos especificos del autor; por tamano, las cuantizaciones Q4_K_M y Q5_K_M encajan en GPUs de consumo con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070), Q6_K y Q8_0 requieren 10-12 GB (RTX 3080, RTX 4070 Ti, RTX 4080), y f16 requiere 16 GB o mas (RTX 4090, A100, H100). Las cuantizaciones Q2_K y Q3 pueden ejecutarse en GPUs de 6 GB o en CPU con RAM suficiente.
+- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 en funcion de la VRAM disponible; f16 queda fuera de la mayoria de GPUs de consumo.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF, con soporte de mmproj para multimodal), Ollama, servidores compatibles con endpoints OpenAI (segun la etiqueta endpoints_compatible), y cualquier runtime que consuma GGUF. vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| cloudmini-3.3-GGUF | ~7,5B | No disponible | gemma | GGUF | Multimodal, tool calling, solo inglés |
-| Gemma 2 9B (referencia de la familia) | ~9B | No disponible en esta ficha | gemma | safetensors/GGUF | Misma familia de licencia; comparación orientativa |
-| Llama 3.1 8B | ~8B | No disponible en esta ficha | Llama | safetensors/GGUF | Alternativa de tamaño similar; comparación orientativa |
+No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base que permitan una comparativa rigurosa con alternativas de la misma categoria. La siguiente tabla recoge unicamente los datos verificables de esta ficha frente a la ausencia de informacion de los modelos comparables:
 
-No se dispone de datos de rendimiento comparativos en la información proporcionada; la comparativa se limita a parámetros, licencia y formato.
+| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
+|---|---|---|---|---|---|
+| cloudmini-3.3-GGUF | 7.463.013.674 | no disponible | gemma | GGUF | no disponible |
+| Modelo comparable 1 | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo comparable 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han identificado en la informacion proporcionada modelos comparables concretos con datos suficientes para establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según los metadatos (language: en); no hay evidencia de capacidades en castellano.
-- No se han publicado benchmarks ni información de entrenamiento, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinación: no evaluado ni documentado.
-- Licencia Gemma: existen restricciones de uso comercial y obligaciones de atribución asociadas a la licencia Gemma; revisar los términos antes de desplegar en producción.
-- Las cuantizaciones son estáticas y el autor indica que no hay versiones ponderadas/imatrix disponibles, lo que puede afectar la calidad frente a cuantizaciones más avanzadas.
-- El repositorio tiene 0 descargas y 0 likes en el Hub, sin pipeline declarado; el modelo base waddie/cloudmini-3.3 no tiene documentación pública verificable en esta ficha.
-- Los ficheros mmproj son necesarios para el modo multimodal; sin ellos, el modelo solo procesa texto.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo entrenado principalmente en ingles, es previsible un sesgo linguistico hacia el ingles.
+- Riesgo de alucinacion: no cuantificado; como cualquier modelo generativo de ~7,5B, puede producir contenido incorrecto, especialmente en tareas de razonamiento o datos factuales.
+- Limitaciones de contexto o idioma: el unico idioma declarado es el ingles (en); no se documenta la longitud de contexto, por lo que no se puede garantizar el rendimiento en conversaciones o documentos largos.
+- Restricciones de licencia: la licencia es gemma, que impone condiciones de uso (politica de uso aceptable y obligaciones de atribucion) que deben revisarse antes de un uso comercial.
+- Caveats para produccion: la model card de esta reedicion no documenta el entrenamiento, la arquitectura ni evaluaciones del modelo base; las cuantizaciones Q2_K y Q3_K_M se marcan como de menor calidad, y f16 se describe como "overkill" (15,0 GB). El repo completo ocupa 76,4 GB, por lo que conviene descargar solo los ficheros necesarios.
+- El componente multimodal requiere descargar y cargar el fichero mmproj correspondiente; sin el, el modelo funciona solo como modelo de texto.
+- No se han publicado resultados de benchmarks que permitan validar la calidad del modelo antes de desplegarlo.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/cloudmini-3.3-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/cloudmini-3.3-GGUF
 - Modelo base: https://huggingface.co/waddie/cloudmini-3.3
-- Página de descargas del autor: https://hf.tst.eu/model#cloudmini-3.3-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Peticiones de cuantización del autor: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/cloudmini-3.3-i1-GGUF
+- Pagina de descarga con vista general: https://hf.tst.eu/model#cloudmini-3.3-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

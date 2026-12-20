@@ -5,7 +5,7 @@
   "author": "KawiLM",
   "url": "https://huggingface.co/KawiLM/kawi-100m",
   "created_at": "2026-12-19T09:25:44.000Z",
-  "updated_at": "2026-12-19T09:30:02.000Z",
+  "updated_at": "2026-12-19T13:32:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,6 @@
     "from-scratch",
     "fill-in-the-middle",
     "llama-architecture",
-    "gguf",
     "conversational",
     "en",
     "id",
@@ -53,7 +52,6 @@
   "context_length": null,
   "base_model": null,
   "formats": [
-    "gguf",
     "safetensors"
   ],
   "is_conversational": true,

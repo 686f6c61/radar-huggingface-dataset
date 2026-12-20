@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "willtheorangeguy/WatchLM-Micro",
+  "slug": "willtheorangeguy-watchlm-micro",
+  "author": "willtheorangeguy",
+  "url": "https://huggingface.co/willtheorangeguy/WatchLM-Micro",
+  "created_at": "2026-12-19T22:49:08.000Z",
+  "updated_at": "2026-12-19T22:49:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "watchlm",
+    "gru",
+    "character-level",
+    "embedded",
+    "garmin",
+    "text-generation",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9472,
+  "parameters_human": "9472",
+  "storage_bytes": 38344,
+  "storage_human": "38344 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

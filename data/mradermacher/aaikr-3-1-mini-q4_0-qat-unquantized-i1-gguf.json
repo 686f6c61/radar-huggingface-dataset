@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/AAIKR-3.1-mini-Q4_0-QAT-unquantized-i1-GGUF",
+  "slug": "mradermacher-aaikr-3-1-mini-q4_0-qat-unquantized-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/AAIKR-3.1-mini-Q4_0-QAT-unquantized-i1-GGUF",
+  "created_at": "2026-06-29T11:59:11.000Z",
+  "updated_at": "2026-12-19T23:45:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "gemma4",
+    "ko",
+    "base_model:DFveloper/AAIKR-3.1-mini-Q4_0-QAT-unquantized",
+    "base_model:quantized:DFveloper/AAIKR-3.1-mini-Q4_0-QAT-unquantized",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 877,
+  "trending_score": 0,
+  "parameters": 4647450147,
+  "parameters_human": "4.65B",
+  "storage_bytes": 50203524000,
+  "storage_human": "50.2 GB",
+  "context_length": 131072,
+  "base_model": "DFveloper/AAIKR-3.1-mini-Q4_0-QAT-unquantized",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

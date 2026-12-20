@@ -2,98 +2,106 @@
 
 ## Resumen
 
-`vivtrea/xlmr-large-uk-persuasion-detection-parlamint-llm` es un modelo de clasificación de texto basado en XLM-RoBERTa-large, publicado en el Hub de Hugging Face por el usuario `vivtrea` el 16 de diciembre de 2026. Por el identificador se infiere que está orientado a la detección de persuasión en el corpus Parlamint, aunque la model card no aporta ninguna confirmación explícita: se trata de la plantilla autogenerada por Hugging Face con todos los campos marcados como `[More Information Needed]`.
+`xlmr-large-uk-persuasion-detection-parlamint-llm` es un clasificador binario de texto en ucraniano que detecta si una frase parlamentaria contiene alguna tecnica de persuasion. Lo desarrolla `vivtrea` (Andrii Hovorov, Iryna Svyrydenko y Roman Pempus) como parte del proyecto de curso "Detecting and Classifying Persuasion Techniques in Ukrainian Parliamentary Texts" (UCU NLP 2026), y es un fine-tuning de `FacebookAI/xlm-roberta-large` sobre frases reales de la Verkhovna Rada extraidas de ParlaMint-UA 4.0 y etiquetadas por un LLM (Lapa).
 
-El checkpoint contiene 559.892.482 parámetros (coincide con el tamaño estándar de XLM-RoBERTa-large, unos 560M) y ocupa 2,3 GB en el repositorio, lo que corresponde a pesos en precisión completa o mixta en formato safetensors. La arquitectura declarada en los metadatos es `xlm-roberta` y la cabecera de pipeline es `text-classification`.
+El modelo resuelve una tarea concreta: dada una oracion de un debate parlamentario ucraniano, devolver `1 = persuasive` o `0 = neutral`. Es relevante como ejemplo reproducible de un pipeline de anotacion automatica con LLM para crear datos de entrenamiento en un idioma de recursos medios, y porque el propio autor lo publica junto a su contraparte de tamano base para comparar el efecto del tamano del encoder en una tarea de clasificacion de secuencia.
 
-Su relevancia es limitada en el estado actual: no hay descargas ni likes, no se especifica licencia ni idiomas, y la documentación no describe datos de entrenamiento, hiperparámetros ni métricas. Cualquier evaluación seria de este modelo exige inspeccionar directamente los pesos y la configuración del repositorio.
+Conviene destacar que el autor lo declara explicitamente **undertrained**: en las dos primeras epocas el modelo solo predijo la clase mayoritaria y aun estaba mejorando cuando se detuvo el entrenamiento. Se mantiene publicado para reproducir el experimento, no como modelo recomendado de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa-large (transformer encoder, según tag `xlm-roberta`) |
+| Arquitectura | Transformer encoder (XLM-RoBERTa large) con cabeza de clasificacion de secuencia |
 | Parametros totales | 559.892.482 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (XLM-RoBERTa soporta hasta 512 tokens de entrada) |
-| Tipos de cuantizacion | no disponible (pesos safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | no disponible (XLM-RoBERTa es multilingüe por preentrenamiento; el ajuste fino podría ser solo en ucraniano según el nombre) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 512 tokens (maximo de XLM-RoBERTa); entrenado con max_length 256 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion dinamica de PyTorch y con text-embeddings-inference) |
+| Idiomas soportados | ucraniano (`uk`) para la tarea; el encoder base es multilingue (100 idiomas en XLM-R) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 2,3 GB) |
 | Pipeline | text-classification |
-| Tamano del repositorio | 2,3 GB |
-| Libreria | transformers |
-| Etiquetas Hub | transformers, safetensors, xlm-roberta, text-classification, text-embeddings-inference, endpoints_compatible |
+| Etiquetas | `0 = neutral`, `1 = persuasive` |
+| Modelo base | FacebookAI/xlm-roberta-large |
+| Tamano del repo | 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es XLM-RoBERTa-large, un encoder transformer de 24 capas, dimensión oculta 1024 y 16 cabezas de atención, con unos 560M de parámetros. XLM-RoBERTa se preentrenó con objetivo de modelado de lenguaje enmascarado sobre datos multilingües de CommonCrawl (unos 2,5 TB de texto en 100 idiomas), lo que le confiere representaciones multilingües razonables.
+El modelo es un fine-tuning completo de `xlm-roberta-large`, un encoder Transformer multilingue con 24 capas, 559,9 millones de parametros y vocabulario SentencePiece de 250.000 tokens. Sobre el encoder se anade una cabeza de clasificacion de secuencia que produce dos logits (neutral / persuasive); la inferencia se hace con argmax, equivalente a un umbral de 0,5 sobre P(persuasive).
 
-Sobre esa base, el autor ha añadido presumiblemente una cabeza de clasificación para la tarea de detección de persuasión en el corpus Parlamint. Sin embargo, la model card no documenta el procedimiento de ajuste fino: ni el número de épocas, ni la tasa de aprendizaje, ni el tamaño del conjunto de entrenamiento, ni si se aplicó congelación de capas o destilación. Tampoco se indica si el ajuste se realizó solo en ucraniano (como sugiere el sufijo `uk` del identificador) o en varios idiomas. No hay información sobre técnicas de regularización, aumento de datos ni validación cruzada.
+Los datos de entrenamiento son 3.000 frases muestreadas de ParlaMint-UA 4.0 (transcripciones de la Verkhovna Rada de 2012 a 2023, licencia CC BY 4.0), restringidas a intervenciones regulares en ucraniano de entre 2 y 60 palabras, con una distribucion de longitudes emparejada al corpus polaco. El etiquetado lo hizo el LLM `lapa-llm/lapa-v0.1.3-instruct` con el prompt `lapa-v2` (directrices de SlavicNLP mas 20 ejemplos negativos, servido con vLLM en bf16); se descartaron 5 respuestas no parseables, quedando 2.995 filas. La etiqueta es 1 si el LLM asigno cualquiera de las 25 tecnicas de persuasion del esquema, y 0 en caso contrario. Del total se tomo una submuestra estratificada de 2.236 filas (`random_state=42`), dividida 90/10 de forma estratificada en 2.012 filas de entrenamiento y 224 de validacion.
 
-El tag `arxiv:1910.09700` presente en los metadatos corresponde al artículo de Lacoste et al. sobre estimación de emisiones de carbono, citado en la plantilla estándar de model card, no a un paper específico del modelo.
+Hiperparametros: max_length 256, learning rate 1,5e-5, batch size 8 con acumulacion de gradiente 2, 4 epocas, seleccion de la mejor epoca por F1 de validacion, entrenamiento en fp32 sobre una GPU Kaggle T4. El F1 de validacion por epoca fue 0,0, 0,0, 0,649 y 0,682: el modelo predijo solo "neutral" durante las dos primeras epocas y seguia mejorando al detenerse el entrenamiento, de ahi la advertencia de undertrained. No se aplicaron tecnicas de RLHF ni DPO (es un clasificador, no un modelo generativo).
 
 ## Capacidades
 
-- Clasificación de texto a nivel de secuencia: el pipeline `text-classification` devuelve etiquetas con puntuaciones de confianza para cada fragmento de entrada.
-- Detección de persuasión (inferida del identificador): probablemente etiquetas binarias o multiclase sobre fragmentos de discurso parlamentario.
-- Procesamiento multilingüe potencial: al derivar de XLM-RoBERTa, el encoder subyacente maneja 100 idiomas, aunque el ajuste fino podría degradar el rendimiento fuera del idioma de entrenamiento.
-- Longitud de entrada limitada a 512 tokens, lo que restringe el análisis a fragmentos cortos de discurso.
-- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades de agente: es un modelo discriminativo, no generativo.
-- No soporta visión, audio ni modo de razonamiento extendido.
+- Clasificacion binaria de texto en ucraniano: devuelve `persuasive` o `neutral` para una frase aislada.
+- Deteccion de presencia de alguna de las 25 tecnicas de persuasion del esquema de SlavicNLP 2025 (Subtask 1), agregadas en una unica etiqueta binaria.
+- Procesamiento de frases cortas de registro parlamentario (2-60 palabras en entrenamiento; acepta hasta 256 tokens sin truncado en la practica).
+- Inferencia por lotes mediante `transformers` `pipeline` o `AutoModelForSequenceClassification`.
+- Compatibilidad con endpoints y con text-embeddings-inference segun los tags del Hub.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento: es un encoder de clasificacion, no un modelo generativo.
+- Capacidad multilingue potencial heredada de XLM-R, pero no evaluada ni entrenada fuera del ucraniano.
 
 ## Casos de uso
 
-- Análisis de debates parlamentarios: el modelo puede clasificar intervenciones del corpus Parlamint para identificar fragmentos con estrategias persuasivas, facilitando estudios cuantitativos de retórica política. Su encoder multilingüe permite, en principio, procesar transcripciones en varios idiomas europeos si el ajuste fue multilingüe.
-- Moderación de contenido en foros: clasificar mensajes potencialmente persuasivos o manipuladores en comunidades online, siempre que se valide el rendimiento real antes de desplegar.
-- Investigación en ciencias sociales: etiquetar automáticamente grandes volúmenes de texto político para estudios de framing y persuasión, reduciendo el coste del etiquetado manual.
-- Filtrado previo en pipelines de datos: como primera etapa para seleccionar documentos que requieran análisis más profundo con modelos generativos, aprovechando su bajo coste de inferencia (560M parámetros).
-- Detección de desinformación asistida: combinar la puntuación de persuasión con heurísticas adicionales para priorizar contenido sospechoso en revisiones humanas.
-- Clasificación por lotes en entornos con recursos limitados: al ser un encoder de 560M, cabe en GPU de consumo y permite procesar miles de documentos por hora con cuantización o en fp16.
-- Extracción de características: usar las representaciones del encoder como embeddings para tareas downstream de similitud o clustering de discurso político.
+- Filtrado previo de corpus parlamentarios: pasar transcripciones de la Rada (o de otros parlamentos traducidos) por el clasificador para separar frases con carga persuasiva de las meramente informativas, y priorizar que segmentos revisar manualmente en un analisis de discurso.
+- Anotacion asistida en proyectos de humanidades digitales: usar las puntuaciones del modelo como preetiquetado y corregir a mano, reduciendo el coste de anotar miles de intervenciones frente a la anotacion desde cero.
+- Deteccion de propaganda en medios ucranianos: aplicar el modelo a titulares o frases de articulos para marcar contenido con tecnicas de persuasion, siempre con revision humana dado el ruido de las etiquetas LLM.
+- Monitorizacion de debates en tiempo casi real: con 560 M de parametros y secuencias de 256 tokens, el coste por frase es bajo, lo que permite procesar un pleno completo en minutos sobre una sola GPU.
+- Baseline academico y reproduccion: el modelo sirve como referencia de partida (F1 0,695 en el test polaco traducido) para comparar fine-tunings con datos anotados por humanos o con modelos de mayor calidad.
+- Investigacion sobre calidad de etiquetas generadas por LLM: al existir una version base y una large entrenadas con el mismo pipeline de datos, permite estudiar como el tamano del encoder interactua con ruido de etiquetas.
+- Clasificacion de comentarios o discurso politico en redes: como primera capa de un sistema de moderacion o analisis que marque mensajes con tecnicas persuasivas para revision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de evaluación (exactitud, F1, AUC) ni comparaciones con líneas base. Tampoco hay información sobre el conjunto de test utilizado ni sobre la metodología de evaluación.
+Evaluacion sobre el conjunto de test polaco (460 frases, 222 persuasivas, etiquetas humanas, traducidas al ucraniano con Lapa):
+
+| Accuracy | Precision | Recall | F1 | Macro F1 |
+|---|---|---|---|---|
+| 0,698 | 0,678 | 0,712 | 0,695 | 0,698 |
+
+Referencia interna: la version base del mismo proyecto (`vivtrea/xlmr-base-uk-persuasion-detection-parlamint-llm`) alcanza F1 0,729 en el mismo conjunto de test. No se han publicado resultados de benchmarks estandar (MMLU, GLUE, etc.) en la informacion disponible, ni comparaciones con modelos externos.
+
+Progresion del F1 de validacion por epoca durante el entrenamiento: 0,0, 0,0, 0,649, 0,682.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,3 GB de pesos más overhead de activaciones; en torno a 3-4 GB en total para lotes pequeños.
-- VRAM estimada en fp16/bf16: unos 1,2 GB de pesos, con 2-3 GB totales incluyendo activaciones.
-- VRAM estimada en int8: alrededor de 0,6 GB de pesos; en int4, unos 0,35 GB.
-- GPU recomendadas para producción: NVIDIA A10, L4, T4 o RTX 4090 para alto throughput; A100/H100 solo si se necesita escalar a lotes muy grandes.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.) usando fp16.
-- Opciones de despliegue: `transformers` con `pipeline("text-classification")`, Text Embeddings Inference (tag `text-embeddings-inference`), Hugging Face Inference Endpoints (tag `endpoints_compatible`), ONNX Runtime, o exportación a TorchScript. No hay evidencia de conversiones GGUF publicadas.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Como referencia orientativa para un encoder de 560M en una T4, cabría esperar decenas de milisegundos por secuencia corta y cientos de secuencias por segundo con batching, pero son estimaciones no verificadas para este checkpoint concreto.
+- VRAM estimada para inferencia en fp32: unos 2,3 GB de pesos mas activaciones; en la practica cabe en cualquier GPU con 4 GB o mas.
+- En fp16/bf16: aproximadamente 1,2 GB de pesos, con margen amplio en GPUs consumer.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; para procesamiento de grandes volumenes, A100 o H100 no aportan ventaja significativa porque el cuello de botella es el tamano del modelo, no la memoria.
+- Cabe en consumer GPU y tambien en CPU para lotes pequenos, aunque con mayor latencia.
+- Opciones de despliegue: `transformers` con `pipeline`, `text-embeddings-inference` (tag del Hub), servidores de inferencia compatibles con endpoints, y exportacion a ONNX o cuantizacion dinamica de PyTorch para reducir memoria.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por arquitectura (encoder de 560 M, secuencias de 256 tokens) se espera un throughput alto en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 (test polaco traducido) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `vivtrea/xlmr-large-uk-persuasion-detection-parlamint-llm` | 559,9M | 512 tokens (heredado de XLM-R) | Clasificación de persuasión (inferida) | no disponible | Hub HF, 0 descargas |
-| `FacebookAI/xlm-roberta-large` | 559,9M | 512 tokens | Encoder base multilingüe | MIT | Hub HF, ampliamente usado |
-| `xlm-roberta-base` | 278M | 512 tokens | Encoder base multilingüe | MIT | Hub HF |
-| `bert-base-multilingual-cased` | 178M | 512 tokens | Encoder base multilingüe | Apache 2.0 | Hub HF |
+| `vivtrea/xlmr-large-uk-persuasion-detection-parlamint-llm` | 559,9 M | 512 (entrenado a 256) | 0,695 | no disponible | Hugging Face |
+| `vivtrea/xlmr-base-uk-persuasion-detection-parlamint-llm` | ~278 M (XLM-R base) | 512 | 0,729 | no disponible | Hugging Face |
+| `FacebookAI/xlm-roberta-large` (base sin fine-tuning) | 559,9 M | 512 | no aplica (no es clasificador de persuasion) | MIT (segun el modelo original) | Hugging Face |
 
-El checkpoint de `vivtrea` comparte arquitectura y tamaño con `FacebookAI/xlm-roberta-large`, del que probablemente deriva, pero carece de la documentación, licencia y validación del modelo original. Frente a `xlm-roberta-base` o `bert-base-multilingual-cased`, ofrece el doble o el triple de parámetros, lo que en teoría mejora la capacidad representacional a costa de mayor coste de inferencia. No hay datos de rendimiento que permitan afirmar que supere a estas alternativas en la tarea de detección de persuasión.
+No se dispone de datos publicados de otros clasificadores de tecnicas de persuasion en ucraniano en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo proyecto y al modelo base.
 
 ## Limitaciones y advertencias
 
-- Model card vacía: todos los campos están como `[More Information Needed]`; se desconoce el origen de los datos, el procedimiento de entrenamiento y la evaluación.
-- Licencia no especificada: no se puede asumir uso comercial permitido; hay que contactar con el autor o inspeccionar el repositorio antes de cualquier despliegue productivo.
-- Idiomas no declarados: aunque XLM-RoBERTa es multilingüe, el ajuste fino podría estar restringido a ucraniano, con degradación severa en otros idiomas.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas sin métricas que las cuantifiquen.
-- Sesgos desconocidos: al entrenarse presumiblemente sobre discurso parlamentario, el modelo puede heredar sesgos políticos, de género o de registro formal que no se generalicen a otros dominios.
-- Longitud de contexto limitada a 512 tokens: los discursos largos deben trocearse, lo que puede perder información contextual entre fragmentos.
-- Sin validación comunitaria: 0 descargas y 0 likes indican que el modelo no ha sido probado por terceros; no hay evidencia externa de su calidad.
-- Fecha de creación futura (diciembre de 2026) en los metadatos: posible inconsistencia del registro que conviene verificar.
-- No hay información sobre calibración de probabilidades ni umbrales recomendados, lo que complica su uso directo en sistemas de decisión automatizada.
+- Modelo declarado undertrained por el autor: solo predijo la clase mayoritaria en las dos primeras epocas y seguia mejorando al finalizar el entrenamiento; se recomienda la version base del proyecto para uso real.
+- Las etiquetas de entrenamiento provienen de un LLM (Lapa), no de anotadores humanos, y son ruidosas; el modelo aprende los sesgos y errores de ese anotador.
+- Clasificacion a nivel de frase y sin contexto: no modela el discurso completo, la ironia ni la dependencia entre intervenciones.
+- Evaluacion realizada sobre un test polaco traducido automaticamente al ucraniano, no sobre un test nativo ucraniano anotado por humanos; el rendimiento en datos reales ucranianos puede diferir.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de desplegarlo en produccion.
+- Riesgo de falsos positivos y negativos en frases muy cortas (2-60 palabras en entrenamiento) y en textos fuera del registro parlamentario.
+- Entrenado exclusivamente con datos de la Verkhovna Rada (2012-2023); puede generalizar mal a otros dominios o a variantes dialectales del ucraniano.
+- No es un modelo generativo: no produce explicaciones ni tecnicas concretas, solo una etiqueta binaria con su probabilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vivtrea/xlmr-large-uk-persuasion-detection-parlamint-llm
-- XLM-RoBERTa-large (modelo base probable): https://huggingface.co/FacebookAI/xlm-roberta-large
-- Paper de XLM-RoBERTa (Conneau et al., 2019): https://arxiv.org/abs/1911.02116
-- Paper citado en la plantilla de emisiones de carbono (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
-- Corpus Parlamint (referencia del identificador): https://www.parlamint.org/ (no verificado en la búsqueda web proporcionada)
+- Version base del proyecto: https://huggingface.co/vivtrea/xlmr-base-uk-persuasion-detection-parlamint-llm
+- Codigo del proyecto: https://github.com/vivtrea/2026_NLP_Course_Project_Detecting_Persuasion_UKRParlTexts
+- Dataset de persuasion ParlaMint-UA: https://huggingface.co/datasets/vivtrea/parlamint-ua-persuasion
+- ParlaMint-UA 4.0: http://hdl.handle.net/11356/1859
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
+- LLM anotador (Lapa): `lapa-llm/lapa-v0.1.3-instruct` (referencia en la model card, sin URL directa en la informacion disponible)
+- Cita del esquema de persuasion: Piskorski et al. (2026), "A Corpus of Persuasion Techniques in Slavic Languages", LREC 2026 (sin URL en la informacion disponible)

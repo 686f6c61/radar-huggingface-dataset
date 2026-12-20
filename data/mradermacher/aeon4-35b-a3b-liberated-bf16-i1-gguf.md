@@ -2,52 +2,53 @@
 
 ## Resumen
 
-AEON4-35B-A3B-LIBERATED-BF16-i1-GGUF es una cuantizacion en formato GGUF con calibracion imatrix del modelo AEON4-35B-A3B-LIBERATED-BF16, publicado por el usuario mradermacher. El modelo original, desarrollado por AEON-7, es un transformer de arquitectura mixture-of-experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, disenado para razonamiento, generacion de codigo, tool calling, capacidades agenticas y vision, con soporte de contexto largo.
+AEON4-35B-A3B-LIBERATED-BF16-i1-GGUF es un conjunto de cuantizaciones GGUF (generadas con imatrix por mradermacher) del modelo AEON4-35B-A3B-LIBERATED-BF16, un modelo MoE multimodal de la familia AEON-7/AEON4, con arquitectura derivada de Qwen4 MoE. El modelo tiene 56.376.690.560 parámetros totales según los metadatos del Hub (etiquetado comercialmente como "35B") y aproximadamente 3B parámetros activos por token, lo que lo sitúa en la categoría de MoE disperso de bajo coste de inferencia.
 
-La variante "LIBERATED" indica que se han eliminado los mecanismos de rechazo (refusal-removed / abliterated), de modo que el modelo no declina peticiones por politicas de seguridad. La ficha corresponde al repositorio de cuantizaciones i1 (imatrix) generadas con el formato GGUF, pensadas para inferencia local con llama.cpp y motores compatibles, y no al modelo en precision BF16.
+La variante "LIBERATED" indica que se ha aplicado una técnica de abliteration (eliminación de direcciones de rechazo) para retirar los mecanismos de negativa del modelo base, orientándolo a usos sin censura. El modelo declara soporte de razonamiento con etiquetas think, tool calling, capacidades multimodales (visión), contexto largo, decodificación especulativa con MTP (multi-token prediction) y despliegue en vLLM y hardware Blackwell (DGX Spark, GB10).
 
-El interes practico de esta publicacion reside en que permite ejecutar un MoE de 35B con solo unos 3B de parametros activos en hardware de consumo o en estaciones de trabajo con GPU unica, manteniendo las capacidades de razonamiento, uso de herramientas y vision del modelo base. La licencia declarada es Apache 2.0.
+Es relevante ahora porque combina tres tendencias activas: MoE de bajo coste activo (~3B), multimodalidad con visión y un ecosistema de cuantizaciones GGUF listas para consumir en GPUs de consumo, con licencia Apache 2.0 y compatibilidad con endpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), segun tags del repositorio (qwen4_moe) |
-| Parametros totales | 56.376.690.560 segun metadatos del Hub; 35B nominales segun nombre y tags |
-| Parametros activos | ~3B (tag 3b-active) |
-| Longitud de contexto | no disponible (tag long-context, sin cifra) |
-| Tipos de cuantizacion | i1/imatrix (este repo); el autor referencia ademas Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, derivada de Qwen4 MoE; multimodal con visión |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub; etiquetado como 35B) |
+| Parametros activos | ~3B (según nomenclatura A3B) |
+| Longitud de contexto | No disponible (etiqueta "long-context" sin cifra publicada) |
+| Tipos de cuantizacion | GGUF i1/imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M (rango 20,1 GB a 41,6 GB); también cuantizaciones estáticas en repositorio hermano |
+| Idiomas soportados | Inglés (en) según metadatos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizacion i1/imatrix); modelo base en BF16 safetensors |
+| Formato de pesos | GGUF (cuantizado); BF16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura mixture-of-experts de tipo Qwen4 MoE, con 35B de parametros nominales y unos 3B activos por token. Los tags del repositorio mencionan soporte de decodificacion especulativa, MTP (multi-token prediction) y dflash, ademas de compatibilidad con vLLM y con hardware Blackwell (DGX Spark y GB10). Tambien se etiqueta como multimodal con vision, lo que implica un componente de proyeccion visual (mmproj en el repositorio estatico de cuantizaciones).
+El modelo base es un transformer MoE multimodal de la familia Qwen4 MoE, con 56.376.690.560 parámetros totales y aproximadamente 3B activos por token. La etiqueta "A3B" confirma la configuración de expertos dispersos. El modelo incorpora un componente de visión (mmproj) y etiquetas de "speculative-decoding", "mtp" (multi-token prediction) y "dflash", lo que indica soporte de decodificación especulativa para reducir latencia en generación autoregresiva. También se declara "blackwell" y "gb10", orientado a GPUs NVIDIA Blackwell.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La variante LIBERATED indica que se ha realizado un proceso de abliteracion para eliminar los comportamientos de rechazo del modelo original. La cuantizacion de este repositorio se ha generado con calibracion imatrix (i1), lo que suele mejorar la calidad respecto a cuantizaciones estaticas del mismo tamano.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La variante "LIBERATED" implica una modificación post-entrenamiento mediante abliteration para eliminar direcciones de rechazo, sin que se publiquen detalles del procedimiento. La cuantización i1 de mradermacher usa imatrix (importance matrix) generada a partir del modelo BF16 base, lo que mejora la calidad de cuantizaciones de baja precisión frente a cuantizaciones estáticas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y modo de pensamiento (tags thinking en el modelo base).
-- Generacion de codigo y matematicas.
-- Tool calling y function calling.
-- Flujos agenticos y razonamiento multi-paso.
-- Capacidades multimodales de vision (requiere el archivo mmproj del repositorio estatico).
-- Contexto largo (tag long-context, sin cifra publicada).
-- Decodificacion especulativa y MTP para acelerar la inferencia.
-- Comportamiento sin rechazos (refusal-removed): no declina peticiones por politicas de seguridad.
+- Generación de texto y razonamiento con modo de pensamiento (etiquetas think).
+- Generación y análisis de código.
+- Tool calling / function calling.
+- Uso en agentes y razonamiento multi-paso (etiqueta "agentic").
+- Capacidades multimodales con visión (entrada de imagen).
+- Contexto largo (etiqueta "long-context", sin cifra publicada).
+- Conversación multi-turno.
+- Decodificación especulativa con MTP y dflash.
+- Comportamiento sin censura (refusal-removed / uncensored).
+- Idiomas: inglés (según metadatos; no hay datos de otros idiomas).
 
 ## Casos de uso
 
-- Asistente de codigo local: el modelo puede ejecutarse en una GPU de consumo con cuantizaciones Q4 y usarse como copiloto de programacion en el IDE mediante llama.cpp o Ollama, aprovechando sus 3B de parametros activos para mantener latencia baja.
-- Agentes autonomos con tool calling: la combinacion de soporte de function calling y razonamiento multi-paso permite construir agentes que consulten APIs, ejecuten busquedas y encadenen herramientas en pipelines locales.
-- Analisis de documentos e imagenes: con el mmproj del repositorio estatico, el modelo puede procesar capturas, diagramas o documentos escaneados junto con texto, util en tareas de extraccion y resumen.
-- Razonamiento sobre contexto largo: para resumen de repositorios, analisis de logs extensos o revision de contratos, siempre que se verifique la ventana real de contexto en la configuracion del modelo.
-- Prototipado de investigacion en seguridad de modelos: al estar abliterado, es adecuado para estudiar comportamientos sin rechazo, evaluar sesgos y comparar con la version original.
-- Despliegue en estaciones de trabajo con GPU unica: el formato GGUF con imatrix permite servir el modelo con vLLM o llama.cpp en entornos sin cluster, reduciendo costes frente a modelos densos de tamano equivalente.
-- Generacion de codigo en pipelines de CI/CD: integrable via API compatible con OpenAI (tag endpoints_compatible) para tareas de revision automatica o generacion de tests.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo (etiqueta long-context) y tool calling para consultar sistemas internos, con la ventaja de que la variante liberada no rechaza peticiones legítimas de soporte.
+- Generación de código en producción: el soporte de tool calling y modo agente permite integrarlo en pipelines de CI/CD para revisión de código, generación de tests y resolución de incidencias con acceso a herramientas.
+- Agentes autónomos multi-paso: la combinación de razonamiento con etiquetas think, tool calling y comportamiento agentic lo hace adecuado para tareas que requieren planificación y ejecución iterativa.
+- Análisis de documentos e imágenes: al ser multimodal con visión, puede extraer información de capturas, diagramas y documentos escaneados en flujos de automatización.
+- Despliegue en hardware de consumo: las cuantizaciones GGUF desde 20,1 GB (IQ1_S) hasta 41,6 GB (Q5_K_M) permiten ejecutar el modelo en GPUs de consumo con llama.cpp u Ollama, algo inviable con el BF16 original.
+- Investigación en seguridad y alineación: al ser una variante abliterated, sirve para estudiar el comportamiento de modelos sin mecanismos de rechazo y evaluar riesgos de desalineación.
+- Inferencia de bajo coste con MoE: con ~3B parámetros activos, el coste por token es bajo comparado con un denso de 35B, adecuado para servicios de alta concurrencia con vLLM.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; el repo ocupa 26,0 GB en total (incluye el archivo imatrix de 0,5 GB y varias cuantizaciones). Como referencia, un MoE de 35B en Q4_K_M suele requerir del orden de 20-22 GB de VRAM o RAM, y en Q2/IQ2 alrededor de 12-14 GB, pero estas cifras no estan confirmadas en la informacion proporcionada.
-- GPU recomendadas: los tags mencionan Blackwell, DGX Spark y GB10; tambien es compatible con vLLM. No se especifican modelos concretos como A100, H100 o RTX 4090.
-- GPU de consumo: el modelo base en BF16 (56B parametros reales segun metadatos) no cabe en GPU de consumo; las cuantizaciones bajas (IQ2, Q2_K, IQ3) podrian caber en GPUs de 16-24 GB, pero no hay confirmacion en la ficha.
-- Opciones de despliegue: llama.cpp, Ollama (formato GGUF), vLLM (tag vllm), y endpoints compatibles con OpenAI (tag endpoints_compatible). Para vision se necesita el mmproj del repositorio estatico.
-- Latencia y throughput: no disponibles. Los tags de decodificacion especulativa y MTP sugieren optimizaciones de velocidad, sin cifras publicadas.
+- VRAM estimada: entre ~20 GB (IQ1_S, 20,1 GB) y ~42 GB (Q5_K_M, 41,6 GB) solo para pesos; añadir overhead de contexto KV y, si se usa visión, el mmproj.
+- Cuantización recomendada por el autor: i1-Q4_K_M (36,7 GB, "fast, recommended") o i1-Q4_K_S (35,3 GB, "optimal size/speed/quality").
+- GPUs recomendadas: A100 40/80 GB, H100, y hardware Blackwell (DGX Spark, GB10) según las etiquetas del modelo. En consumer, RTX 4090 (24 GB) solo admite las cuantizaciones más agresivas (IQ1/IQ2, ~20-24 GB) con contexto reducido; para Q4_K_M se necesita >36 GB, lo que exige dos GPUs o una GPU de 48 GB.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (etiqueta "vllm"), endpoints compatibles (etiqueta "endpoints_compatible").
+- Latencia y throughput: no disponibles. La decodificación especulativa con MTP y dflash debería reducir latencia, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento para comparar con alternativas. Como referencia estructural, se puede comparar con otros MoE de ~30-35B y ~3B activos (por ejemplo, familias Qwen MoE de 30B), pero no hay benchmarks en la informacion proporcionada para establecer una comparativa cuantitativa.
-
 | Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AEON4-35B-A3B-LIBERATED-BF16-i1-GGUF | 35B nominales (56,4B en metadatos) | ~3B | no disponible | Apache 2.0 | GGUF en HF |
-| Alternativas MoE ~30B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AEON4-35B-A3B-LIBERATED (este) | 56,4B (etiquetado 35B) | ~3B | no disponible | Apache 2.0 | GGUF en HF, BF16 base |
+| Qwen4 MoE (familia base) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas MoE de ~30B activos | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con modelos concretos; las alternativas de la misma categoría (MoE multimodal de ~35B con ~3B activos) no están identificadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun el campo language; el rendimiento en castellano no esta garantizado.
-- Al estar abliterado (refusal-removed), no aplica filtros de seguridad: puede generar contenido danino, ilegal o sesgado. Requiere moderacion externa en produccion.
-- Riesgo de alucinacion propio de los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
-- La longitud de contexto no esta especificada; el tag long-context no aporta cifra verificable.
-- La discrepancia entre el nombre (35B) y los metadatos del Hub (56,4B parametros) debe tenerse en cuenta al planificar recursos.
-- Las cuantizaciones de baja precision (IQ1, IQ2, Q2) degradan la calidad; para produccion se recomienda Q4 o superior.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la abliteracion pueden conllevar obligaciones o riesgos adicionales no detallados en la ficha.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de calidad o estabilidad.
+- Modelo "uncensored"/"refusal-removed": la abliteration elimina mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino, ilegal o inseguro; no es apto para despliegues públicos sin filtros externos.
+- Riesgo de alucinación: no hay benchmarks publicados que permitan estimar la fiabilidad; los modelos abliterated suelen degradar ligeramente la calidad en tareas de razonamiento.
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está verificado.
+- Longitud de contexto: la etiqueta "long-context" no especifica cifra; no se puede planificar capacidad de contexto sin datos adicionales.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y la modificación abliterated pueden implicar obligaciones de atribución y responsabilidad sobre el contenido generado.
+- Tamaño real: los metadatos indican 56,4B parámetros, muy por encima de los 35B del nombre; los requisitos de VRAM deben calcularse sobre el tamaño real de los ficheros GGUF, no sobre la etiqueta comercial.
+- Cuantizaciones IQ1/IQ2: el propio autor las marca como "for the desperate" o "very low quality"; no son adecuadas para producción.
+- Visión: los ficheros mmproj están en el repositorio estático hermano, no en este; hay que descargarlos por separado.
+- Fecha de creación (2026-12-16): modelo muy reciente, con escasa validación comunitaria (1 like, 3353 descargas).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/AEON4-35B-A3B-LIBERATED-BF16-i1-GGUF
-- Modelo base: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-BF16
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/AEON4-35B-A3B-LIBERATED-BF16-GGUF
-- Pagina de resumen del modelo: https://hf.tst.eu/model#AEON4-35B-A3B-LIBERATED-BF16-i1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- README de referencia sobre GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/AEON4-35B-A3B-LIBERATED-BF16-i1-GGUF
+- Repositorio GGUF estático (incluye mmproj): https://huggingface.co/mradermacher/AEON4-35B-A3B-LIBERATED-BF16-GGUF
+- Modelo base BF16: https://huggingface.co/AEON-7/AEON4-35B-A3B-LIBERATED-BF16
+- Página de descargas del autor: https://hf.tst.eu/model#AEON4-35B-A3B-LIBERATED-BF16-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

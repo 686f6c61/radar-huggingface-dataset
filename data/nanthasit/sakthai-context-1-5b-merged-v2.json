@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "id": "Nanthasit/sakthai-context-1.5b-merged-v2",
+  "slug": "nanthasit-sakthai-context-1-5b-merged-v2",
+  "author": "Nanthasit",
+  "url": "https://huggingface.co/Nanthasit/sakthai-context-1.5b-merged-v2",
+  "created_at": "2026-07-30T10:46:30.000Z",
+  "updated_at": "2026-12-20T01:38:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "qwen2.5",
+    "sakthai",
+    "house-of-sak",
+    "tool-calling",
+    "function-calling",
+    "agent",
+    "merged",
+    "cpu-inference",
+    "llama.cpp",
+    "ollama",
+    "conversational",
+    "eval-results",
+    "benchmark",
+    "en",
+    "dataset:Nanthasit/sakthai-combined-v6",
+    "dataset:Nanthasit/sakthai-combined-v7",
+    "dataset:Nanthasit/sakthai-irrelevance-supplement",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 170,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 3098889036,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "SakThai Bench v2",
+      "metric": "Selection Accuracy",
+      "value": 34.9
+    },
+    {
+      "task": null,
+      "dataset": "SakThai Bench v2",
+      "metric": "Arguments Accuracy",
+      "value": 44.2
+    },
+    {
+      "task": null,
+      "dataset": "SakThai Bench v2",
+      "metric": "Strict Accuracy",
+      "value": 34.2
+    },
+    {
+      "task": null,
+      "dataset": "Internal tool-call smoke test",
+      "metric": "multi-tool correctness",
+      "value": 100
+    },
+    {
+      "task": null,
+      "dataset": "Internal tool-call smoke test",
+      "metric": "valid JSON rate",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

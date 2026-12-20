@@ -5,7 +5,7 @@
   "author": "1bit-MONSTER",
   "url": "https://huggingface.co/1bit-MONSTER/q35-upstream-loom",
   "created_at": "2026-12-02T21:24:31.000Z",
-  "updated_at": "2026-12-17T10:32:20.000Z",
+  "updated_at": "2026-12-19T07:34:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

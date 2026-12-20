@@ -5,7 +5,7 @@
   "author": "Hooshaai",
   "url": "https://huggingface.co/Hooshaai/bert-compressed-attention-sst2",
   "created_at": "2026-11-09T17:18:24.000Z",
-  "updated_at": "2026-11-11T08:47:04.000Z",
+  "updated_at": "2026-12-19T23:06:09.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

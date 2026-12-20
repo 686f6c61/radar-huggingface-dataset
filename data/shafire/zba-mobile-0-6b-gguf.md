@@ -2,105 +2,108 @@
 
 ## Resumen
 
-ZBA Mobile 0.6B es un ajuste fino del modelo Qwen/Qwen3-0.6B orientado a tareas sinteticas de "Zero Boundary Algebra" (ZBA), un formalismo propietario de investigacion desarrollado por Shafaet Brady Hussain (TalkToAI Research). El modelo aplica operaciones de espejo y reinicio sobre estados etiquetados y clasifica rutas a partir de campos de contexto, tareas muy acotadas que el autor evalua con prompts de formato corto. Se distribuye en formato GGUF cuantizado (Q4_K_M y Q3_K_M mixto) para inferencia local con llama.cpp.
+ZBA Mobile 0.6B es un ajuste fino del modelo Qwen3-0.6B de Alibaba, publicado por Shafaet Brady Hussain bajo el sello TalkToAI Research, y distribuido en formato GGUF cuantizado para inferencia local con llama.cpp. El modelo está especializado en tareas de "Zero Boundary Algebra" (ZBA), un formalismo matemático propietario definido por el autor que incluye operaciones de espejo (mirror) y reinicio (reset) sobre estados etiquetados, así como reglas de enrutamiento basadas en evidencia y predicción de factores.
 
-El ajuste se realizo mediante LoRA de rango 16 sobre las proyecciones query, value, attention output y MLP down de las 28 capas del modelo base, con 5.505.024 parametros entrenables y tres pasadas supervisadas sobre 4.032 ejemplos generados. El objetivo declarado es un modelo de investigacion compacto, en ingles, que quepa en dispositivos de gama baja.
+Se trata de un modelo de 596 millones de parámetros orientado exclusivamente a inglés, con una ventana de contexto recomendada de 2.048 tokens, y licencia Apache 2.0. Su relevancia radica en que demuestra que un modelo de menos de 1.000 millones de parámetros puede ejecutarse en dispositivos de gama baja (móviles, portátiles sin GPU dedicada) y alcanzar precisión exacta en tareas sintéticas muy acotadas mediante ajuste fino supervisado sobre el modelo base.
 
-Su relevancia es limitada fuera de ese nicho: los propios resultados del autor muestran un rendimiento fragil ante reformulaciones (74/120 y 76/160 con redacciones alternativas frente a 120/120 y 160/160 con el formato original), y el modelo no ha demostrado capacidades generales de razonamiento ni seguridad.
+El autor publica dos cuantizaciones: Q4_K_M (396,7 MB, recomendada) y Q3_K_M-mixed (318,7 MB, experimental). El modelo no es de propósito general: está diseñado como artefacto de investigación para evaluar cómo modelos pequeños pueden aprender reglas simbólicas específicas cuando se les entrena con datos sintéticos controlados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), ajuste fino con LoRA rango 16 |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens recomendados por el autor; contexto nativo de Qwen3-0.6B no disponible en la informacion |
-| Tipos de cuantizacion | GGUF Q4_K_M y Q3_K_M mixto (con imatrix) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B) |
+| Parámetros totales | 596.049.920 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens recomendados por el autor (contexto nativo de Qwen3-0.6B no disponible en la información) |
+| Tipos de cuantización | Q4_K_M y Q3_K_M-mixed (GGUF) |
+| Idiomas soportados | Inglés |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
-Tamano de los ficheros: Q4_K_M 396,7 MB; Q3_K_M mixto 318,7 MB. Tamano del repo en el Hub: 0,7 GB.
-
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B, un transformer decoder-only, y aplica actualizaciones LoRA de rango 16 en las proyecciones query, value, attention output y MLP down de las 28 capas, con 5.505.024 parametros entrenables. El entrenamiento consistio en tres pasadas supervisadas sobre 4.032 ejemplos generados, con 244 prompts de desarrollo separados, realizado en una Kaggle Tesla T4. Se usaron las etiquetas objetivo originales y se retuvieron todas las respuestas validas, motivado por un estudio previo del autor ("SpectraMind Q recursive study").
+El modelo parte de Qwen3-0.6B, un transformer decoder-only con 596 millones de parámetros y tokenizador propio de Qwen3. El ajuste fino se realizó sobre datos sintéticos generados internamente por el autor, compuestos por 824 prompts que incluyen repeticiones de 280 casos base, cubriendo tareas de manipulación de estados ZBA (mirror, reset), enrutamiento con etiquetas STOP/RESET/LOCAL/SYNC y predicción de factores de productos.
 
-El GGUF incluye pesos, tokenizador y una plantilla de chat de respuesta directa. No requiere adaptador ni conexion de red tras la descarga. El autor recomienda contexto de 2.048 tokens, temperatura 0, conversacion nueva, plantilla embebida y sin mensaje de sistema personalizado. No se documentan tecnicas como decodificacion especulativa ni atencion lineal.
+No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF, DPO o ajuste supervisado clásico. El autor indica que la evaluación se realizó con temperatura 0, límite de 24 tokens de salida y plantilla de chat embebida en el GGUF, sin mensaje de sistema personalizado. El modelo incluye una plantilla de chat de respuesta directa que no requiere adaptadores externos ni conexión a red una vez descargado el archivo.
 
 ## Capacidades
 
-- Aplicacion de operaciones "mirror" y "reset" sobre estados ZBA con formato corto (polaridad, profundidad, evidencia).
-- Clasificacion de rutas (STOP, RESET, LOCAL, SYNC) a partir de campos de contexto proporcionados.
-- Recuperacion de posibles factores de dos productos (tarea "born fractions").
-- Generacion de texto en ingles con plantilla de chat de respuesta directa.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso general, vision, audio ni modo thinking.
-- Capacidad multilingue: solo ingles.
+- Aplicación de operaciones mirror y reset sobre estados ZBA etiquetados con polaridad, profundidad y evidencia.
+- Enrutamiento determinista a etiquetas STOP, RESET, LOCAL o SYNC según reglas de evidencia, profundidad y modo (online/offline).
+- Predicción de factores de dos productos en el dominio ZBA.
+- Respuesta en formato corto y directo, sin razonamiento encadenado extenso.
+- Conversación básica en inglés mediante plantilla de chat embebida.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modos de razonamiento extendido.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Evaluacion de investigacion en el formalismo ZBA: el modelo sirve como banco de pruebas para estudiar si un LM pequeno puede aprender operaciones simbolicas definidas por reglas, comparando su comportamiento con el Qwen3-0.6B base.
-- Clasificacion de rutas en pipelines experimentales: dado un contexto con campos de evidencia, profundidad y modo, el modelo emite una de cuatro etiquetas; util solo si el esquema de campos coincide exactamente con el entrenado.
-- Pruebas de sensibilidad a reformulaciones: el autor publica evaluaciones con redacciones alternativas, por lo que el modelo puede usarse para medir robustez ante variaciones de prompt en tareas sinteticas.
-- Inferencia local en hardware modesto: al ocupar menos de 400 MB en Q4_K_M, permite ejecutar experimentos en CPU o GPU de gama baja con llama.cpp sin dependencias de red.
-- Educacion sobre cuantizacion GGUF: sirve como ejemplo practico de comparacion entre Q4_K_M y Q3_K_M mixto en terminos de tamano y exactitud en tareas acotadas.
-- Prototipado de asistentes de dominio cerrado: con plantilla de chat embebida y temperatura 0, puede integrarse en demos de respuesta directa, siempre que las consultas se limiten al formato entrenado.
+- Investigación educativa sobre formalismos simbólicos: el modelo permite a estudiantes e investigadores explorar cómo un LLM pequeño aprende reglas algebraicas definidas explícitamente, comparando su comportamiento con el modelo base Qwen3-0.6B sin ajustar.
+- Evaluación de robustez ante reformulación de prompts: el autor documenta caídas de precisión del 100% al 61,7% (74/120) y del 100% al 47,5% (76/160) al cambiar la redacción, lo que convierte al modelo en un caso de estudio sobre sensibilidad a la formulación.
+- Despliegue en dispositivos con recursos muy limitados: con 396,7 MB en Q4_K_M y contexto de 2.048 tokens, puede ejecutarse en portátiles sin GPU dedicada o en móviles de gama media mediante llama.cpp, siempre que la aplicación no requiera razonamiento general.
+- Pruebas de concepto de enrutamiento simbólico offline: el modelo puede clasificar casos ZBA en LOCAL o SYNC según reglas de evidencia, útil como componente de demostración en sistemas de decisión acotados.
+- Benchmark de cuantización: los dos archivos publicados (Q4_K_M y Q3_K_M-mixed) permiten comparar el impacto de la cuantización en tareas simbólicas exactas, con datos publicados de precisión para cada uno.
+- Filtro de prompts en pipelines de evaluación: puede usarse como clasificador rápido de casos ZBA bien formados antes de pasarlos a un modelo mayor, aprovechando su bajo coste de inferencia.
+- Reproducibilidad de investigación: al incluir evaluación descargable (ZBA-evaluation.zip) y paper de trabajo, sirve como referencia para replicar experimentos de ajuste fino en modelos sub-1B.
 
 ## Benchmarks y rendimiento
 
-Resultados internos publicados por el autor (tareas sinteticas, 824 prompts con reformulaciones de 280 casos, limite de salida de 24 tokens):
+El autor publica resultados de evaluación interna sobre tareas ZBA sintéticas. Los datos corresponden al formato corto original y a reformulaciones del mismo caso:
 
-| Metrica | Q4_K_M | Q3_K_M mixto |
-|---|---:|---:|
-| Estados (formato original) | 120/120 | 117/120 |
-| Rutas (formato original) | 160/160 | 159/160 |
-| Estados reformulados | 74/120 | 83/120 |
-| Rutas reformuladas | 76/160 | 85/160 |
-| Todas las Q validas | 35/40 | 34/40 |
+| Métrica | Q4_K_M | Q3_K_M-mixed |
+|---|---|---|
+| State (formato original) | 120/120 | 117/120 |
+| Route (formato original) | 160/160 | 159/160 |
+| State (reformulado) | 74/120 | 83/120 |
+| Route (reformulado) | 76/160 | 85/160 |
+| All valid Q | 35/40 | 34/40 |
 | Born fractions | 22/60 | 15/60 |
-| Ambos modos correctos | 13/13 | 12/13 |
-| Ambos modos reformulados | 1/13 | 1/13 |
-| STOP recall | 52/52 | 52/52 |
-| STOP reformulado | 0/52 | 0/52 |
+| Both modes (13 pares) | 13/13 | 12/13 |
+| Both modes reformulado | 1/13 | 1/13 |
+| STOP recall (52 casos) | 52/52 | 52/52 |
+| STOP recall reformulado | 0/52 | 0/52 |
 
-Control con instrucciones completas y gramatica de salida restringida: Qwen3-0.6B base obtuvo 13/120 en estados y 82/160 en rutas; el Q4 ajustado obtuvo 106/120 y 149/160. El autor advierte que estas cifras miden solo el rendimiento en esos formatos y reglas, y que no se han establecido razonamiento general, seguridad ni ventaja cuantica.
+Como control, el autor reporta que Qwen3-0.6B sin ajustar obtuvo 13/120 en state y 82/160 en route con instrucciones completas y gramática de salida restringida. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para Q4_K_M (396,7 MB de fichero) y Q3_K_M mixto (318,7 MB); la memoria en tiempo de ejecucion supera el tamano del fichero.
-- GPU recomendadas: no se especifican; el autor verifico el modelo en un PC Windows con backends de GPU y CPU. El entrenamiento se realizo en una Tesla T4.
-- Cabe en GPU de consumo: si, por el tamano reducido, aunque no se publican mediciones concretas por modelo de GPU.
-- Opciones de despliegue: llama.cpp con cliente de chat compatible con Qwen3; el repo incluye plantilla de chat embebida. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor indica que RAM en telefono, latencia, consumo energetico y compatibilidad con apps no se han medido.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en Q4_K_M (el archivo pesa 396,7 MB, pero el autor advierte que la memoria en tiempo de ejecución supera el tamaño del archivo); aproximadamente 0,4-0,8 GB en Q3_K_M-mixed.
+- GPU recomendadas: no se requieren GPU dedicadas; el autor verificó el modelo en un PC Windows con backends GPU y CPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, integradas) y en CPU. El autor indica que "Mobile" describe el objetivo de tamaño, pero no ha medido RAM de teléfono, latencia, consumo energético ni compatibilidad con apps.
+- Opciones de despliegue: llama.cpp (cliente compatible con Qwen3), cualquier frontend que soporte GGUF con plantilla de chat embebida. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles. El autor recomienda contexto de 2.048 tokens, temperatura 0 y conversación nueva para reproducir los ejemplos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZBA-Mobile-0.6B-GGUF | 596 M | 2.048 recomendados | 120/120 y 160/160 en formato original; 74/120 y 76/160 reformulado | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3-0.6B (base) | 0,6 B | no disponible en la informacion | 13/120 y 82/160 en control con gramatica restringida | Apache 2.0 | Hugging Face |
-| ZBA-1.7B-GGUF (mismo autor) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| ZBA Mobile 0.6B (Q4_K_M) | 596 M | 2.048 recomendado | ZBA simbólico, inglés | Apache 2.0 | GGUF en HF |
+| Qwen3-0.6B (base) | 596 M | No disponible en la información | Propósito general, multilingüe | Apache 2.0 | HF |
+| ZBA 1.7B (mismo autor) | No disponible | No disponible | ZBA simbólico | No disponible | GGUF en HF |
+
+La comparación directa con Qwen3-0.6B es la más relevante: el ajuste fino mejora drásticamente las tareas ZBA (106/120 frente a 13/120 en state según el control del autor) a costa de perder capacidades generales. El modelo hermano ZBA-1.7B del mismo autor se ofrece como alternativa de mayor tamaño, pero no se detallan sus especificaciones en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Fragilidad ante reformulaciones: el rendimiento cae de 120/120 a 74/120 en estados y de 160/160 a 76/160 en rutas al cambiar la redaccion; el recall de STOP reformulado es 0/52.
-- El Q3_K_M mixto puede inventar atributos personales en conversacion; el autor lo califica como experimento especifico de tarea.
-- El modelo solo lee los campos que se le proporcionan: no inspecciona dispositivos, no realiza sincronizaciones, no aplica control de acceso ni certifica decisiones.
-- Evaluacion sobre tareas sinteticas correlacionadas; no se ha establecido razonamiento general, seguridad ni ventaja cuantica.
-- Solo ingles; sin soporte multilingue documentado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo no esta validado para produccion general.
-- Sin datos de sesgos, alucinacion en dominios abiertos, latencia ni consumo en dispositivos moviles.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
+- El modelo está entrenado exclusivamente para tareas ZBA sintéticas; fuera de ese dominio su comportamiento no está caracterizado y puede ser errático.
+- Sensibilidad severa a la formulación: la precisión cae del 100% al 47,5% en route y al 61,7% en state cuando se reformulan los prompts, y el recall de STOP cae a 0/52 en la versión reformulada.
+- El Q3_K_M-mixed "puede inventar atributos personales en conversación", según el autor, y debe tratarse como experimento específico de tarea.
+- El enrutamiento LOCAL/SYNC es una extensión experimental: el modelo solo lee los campos proporcionados y no puede inspeccionar dispositivos, ejecutar sincronizaciones, aplicar control de acceso ni certificar decisiones.
+- Riesgo de alucinación en conversación abierta no evaluado; los benchmarks publicados son de tareas cerradas con formato corto.
+- Solo inglés; no hay evaluación multilingüe.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
+- La memoria en tiempo de ejecución supera el tamaño del archivo; el despliegue en móvil no ha sido medido por el autor.
+- La evaluación se realizó con prompts correlacionados (824 prompts sobre 280 casos base), por lo que las métricas pueden sobreestimar el rendimiento en distribución real.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo depende de Qwen3-0.6B y de un formalismo ZBA definido por el autor; verificar términos del modelo base antes de producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shafire/ZBA-Mobile-0.6B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B/tree/c1899de289a04d12100db370d81485cdf75e47ca
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo hermano ZBA 1.7B: https://huggingface.co/shafire/ZBA-1.7B-GGUF
 - Working paper (PDF): https://huggingface.co/shafire/ZBA-Mobile-0.6B-GGUF/resolve/main/zero-boundary-algebra-small-language-models.pdf
-- Materiales de evaluacion: https://huggingface.co/shafire/ZBA-Mobile-0.6B-GGUF/resolve/main/ZBA-evaluation.zip
-- Modelo 1.7B del mismo autor: https://huggingface.co/shafire/ZBA-1.7B-GGUF
+- Materiales de evaluación: https://huggingface.co/shafire/ZBA-Mobile-0.6B-GGUF/resolve/main/ZBA-evaluation.zip
+- Checksums SHA-256: https://huggingface.co/shafire/ZBA-Mobile-0.6B-GGUF/blob/main/SHA256SUMS
 - TalkToAI Research: https://talktoai.org/research/
 - ORCID del autor: https://orcid.org/0009-0003-3420-7544
-- Estudio previo SpectraMind Q: https://doi.org/10.5281/zenodo.25304887
-- Referencia ZBA 1.1: https://github.com/ResearchForumOnline/research/tree/mai

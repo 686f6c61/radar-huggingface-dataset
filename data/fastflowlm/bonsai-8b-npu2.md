@@ -2,110 +2,105 @@
 
 ## Resumen
 
-Bonsai-8B-NPU2 es una redistribución en formato GGUF Q1_0 de 1 bit del modelo Bonsai-8B, publicada por FastFlowLM a partir del modelo base `prism-ml/Bonsai-8B-unpacked` de Prism ML. Se trata de un modelo de lenguaje denso de 8,19B de parámetros (unos 6,95B sin contar embeddings) derivado de la arquitectura Qwen3-8B, con cuantización end-to-end a 1 bit aplicada a embeddings, proyecciones de atención, proyecciones MLP y cabeza LM.
+Bonsai-8B-NPU2 es un paquete de pesos del modelo Bonsai-8B de Prism ML, preparado por FastFlowLM para ejecutarse en la NPU XDNA2 de los PC con AMD Ryzen AI mediante el runtime FastFlowLM (FLM). Bonsai-8B es la arquitectura Qwen3-8B con todos sus pesos cuantizados a 1 bit (embeddings, atencion, MLP y cabeza de salida), lo que reduce el paquete a 1,17 GB y el uso de memoria a unos 6 GB con el contexto por defecto.
 
-La propuesta técnica es reducir el peso en memoria de 16,38 GB en FP16 a 1,15 GB (una reducción del 93 %, ratio de 14,2x) manteniendo, según el autor, un rendimiento medio de 70,5 puntos en seis categorías de benchmark, comparable a modelos de 8B en precisión completa. El formato Q1_0 asigna un bit de signo por peso más un factor de escala FP16 compartido cada 128 pesos, lo que da 1,125 bits efectivos por peso.
+El modelo resuelve el despliegue de un LLM de 8B en hardware de consumo sin GPU dedicada: aprovecha la NPU integrada en los Ryzen AI para ejecutar la inferencia de forma local. Es relevante porque demuestra que una cuantizacion extrema a 1 bit (formato Q1_0, 1,125 bits por peso) puede mantener la fidelidad de la distribucion de salida frente a los pesos BF16 sin desempaquetar (divergencia KL media de 0,00084 y coincidencia del token mas probable en el 99,06 % de las posiciones).
 
-Es relevante ahora porque permite ejecutar un modelo de 8B en GPU de consumo, Apple Silicon, Android y CPU, con kernels de dequantización inline que evitan materializar pesos en FP16. La ficha corresponde a la variante NPU2 de FastFlowLM, publicada en diciembre de 2026, con licencia Apache 2.0.
+La ficha se centra en el paquete para NPU; los resultados de calidad propios del modelo deben consultarse en la model card de origen (prism-ml/Bonsai-8B-gguf) y en el whitepaper de Prism ML.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso Qwen3-8B: GQA (32 cabezas query / 8 KV), SwiGLU MLP, RoPE, RMSNorm |
-| Parametros totales | 8,19B (~6,95B no-embedding) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | Q1_0 (g128), 1,125 bits efectivos por peso; version MLX 1-bit g128 como companera |
-| Idiomas soportados | No disponible |
+| Arquitectura | Qwen3-8B (36 capas, hidden size 4096, GQA 32/8) |
+| Parametros totales | 8B (arquitectura Qwen3-8B; el paquete pesa 1,17 GB en 1 bit) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 16k tokens por defecto, hasta 64k |
+| Tipos de cuantizacion | Q1_0 (1,125 bits por peso: 1 bit de signo por peso y 1 escala FP16 cada 128 pesos) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF Q1_0 (1,16 GB en disco; 1,15 GB de parametros) |
-| Capas | 36 bloques decoder |
-| Vocabulario | 151.936 tokens |
-| Tamano del repo | 1,2 GB |
+| Formato de pesos | Formato propietario de FastFlowLM, convertido desde el GGUF Q1_0 de origen (prism-ml/Bonsai-8B-gguf) |
+
+Otros datos del paquete: tamano del repo 1,2 GB, libreria `fastflowlm`, pipeline `text-generation`, requiere FastFlowLM v1.0.17 o superior y una NPU XDNA2. Valores de muestreo por defecto: temperatura 0,5, top-k 20, top-p 0,85.
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura densa de Qwen3-8B: 36 bloques decoder con atención de queries agrupadas (GQA, 32 cabezas de query y 8 de clave/valor), MLP con activación SwiGLU, codificación posicional rotatoria (RoPE) y normalización RMSNorm. Sobre esa base, Prism ML aplica una cuantización end-to-end a 1 bit que cubre embeddings, proyecciones de atención, proyecciones MLP y la cabeza LM, no solo las capas lineales internas.
+El modelo subyacente es Qwen3-8B, un transformer denso de 36 capas con hidden size 4096 y atencion de consultas agrupadas (GQA) con 32 cabezas de consulta y 8 de clave/valor. Sobre esa arquitectura, Prism ML aplica una cuantizacion end-to-end a 1 bit: todos los pesos (embeddings, atencion, MLP y cabeza de salida) se almacenan con un bit de signo y una escala FP16 cada 128 pesos. El paquete de FastFlowLM convierte esos pesos Q1_0 al formato de FLM sin modificarlos.
 
-El esquema Q1_0 codifica cada peso como un único bit: `0` se mapea a `−scale` y `1` a `+scale`, con una escala FP16 compartida por cada grupo de 128 pesos. El coste efectivo es de 1,125 bits por peso (1 bit de signo más 16 bits de escala amortizados). Los kernels de llama.cpp del fork de PrismML realizan la dequantización inline, sin materializar tensores FP16 intermedias, lo que explica la ganancia de velocidad y de consumo energético anunciada (6,2x más rápido en RTX 4090 y 4-5x menos energía por token frente a FP16). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si hubo RLHF o DPO en la informacion proporcionada. En cuanto a innovaciones, la cuantizacion a 1 bit mantiene la fidelidad frente a los pesos BF16 sin desempaquetar (prism-ml/Bonsai-8B-unpacked): sobre 51 prompts de prueba en 7 grupos (chat, razonamiento, codigo, uso de herramientas y contexto largo), la divergencia KL media de la distribucion del siguiente token es 0,00084 y el token mas probable coincide en el 99,06 % de las posiciones. El modo de razonamiento (thinking) esta desactivado: la plantilla de chat siempre lo apaga.
 
 ## Capacidades
 
-- Generación de texto conversacional y respuesta a instrucciones, con plantilla de chat embebida en el GGUF.
-- Razonamiento de múltiples pasos y seguimiento de instrucciones complejas, heredado del modelo base Qwen3-8B.
-- Generación de código y tareas de matemáticas, según el rendimiento reportado por el autor en benchmarks de seis categorías.
-- Contexto largo de hasta 65.536 tokens, adecuado para documentos extensos y conversaciones multi-turno.
-- Ejecución on-device en CUDA (RTX y datacenter), Metal (macOS), Android y CPU mediante llama.cpp.
-- Compatibilidad con el ecosistema llama.cpp: `llama-cli`, `llama-server` y servidores compatibles con la API de llama.cpp.
-- Versión companera en MLX 1-bit g128 para inferencia nativa en Apple Silicon, con forks de mlx y mlx-swift para iOS y macOS.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto y conversacion multi-turno en un contexto de 16k tokens ampliable a 64k.
+- Razonamiento y codigo, heredados de la arquitectura Qwen3-8B.
+- Soporte de tool calling / function calling.
+- Modo de razonamiento (etiquetas think) desactivado de forma fija en la plantilla de chat de este paquete.
+- Ejecucion en la NPU XDNA2 de Ryzen AI: los prompts de hasta 16k tokens se procesan integramente en la NPU; por encima de 16k, la atencion de los tokens adicionales se ejecuta en CPU en esta version.
+- Servidor compatible con la API de OpenAI mediante `flm serve bonsai:8b`.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente local en portátil o sobremesa: con 1,15 GB de pesos, el modelo cabe en cualquier GPU de consumo y en Apple Silicon, permitiendo un asistente conversacional privado sin conexión a la nube.
-- Despliegue en móvil y dispositivos embebidos: la variante MLX y los forks de mlx-swift permiten inferencia en iPhone y macOS, y la build de llama.cpp cubre Android, útil para asistentes offline en aplicaciones móviles.
-- Procesamiento de documentos largos: la ventana de 65.536 tokens permite resumir contratos, informes o expedientes completos en una sola pasada sin troceado agresivo.
-- Servidor de inferencia de bajo coste: `llama-server` con el GGUF Q1_0 ofrece una API compatible con OpenAI sobre hardware modesto, adecuado para prototipos y entornos de desarrollo con presupuesto limitado.
-- Generación de código asistida en IDE local: el modelo puede integrarse en extensiones de editor que consuman llama.cpp, manteniendo el código en la máquina del desarrollador.
-- Clasificación y extracción de información en pipelines de datos: el bajo consumo de memoria permite ejecutar el modelo en paralelo con otros procesos en la misma GPU para tareas de etiquetado, resumen y extracción estructurada.
-- Investigación sobre cuantización extrema: el modelo sirve como referencia reproducible para estudiar el impacto de la cuantización a 1 bit en modelos de 8B, con whitepaper y notebook de Colab disponibles.
+- Asistente local en portatiles Ryzen AI: ejecutar un LLM de 8B en la NPU sin GPU dedicada, con unos 6 GB de memoria a contexto por defecto, ideal para entornos sin conexion o con requisitos de privacidad.
+- Atencion al cliente automatizada: conversaciones multi-turno con hasta 16k tokens de contexto ejecutadas integramente en la NPU, con prefill de 988 a 1.613 tok/s segun el contexto.
+- Generacion de codigo asistida en local: el soporte de tool calling permite integrar el modelo en flujos de edicion de codigo y llamadas a herramientas desde un servidor compatible con OpenAI (`flm serve`).
+- Agentes y razonamiento multi-paso: el tool calling y la ventana de 16k-64k permiten cadenas de llamadas a funciones, aunque conviene limitar los prompts largos porque el decode cae a 16,3 tok/s a 16k tokens.
+- Clasificacion y extraccion de informacion en documentos: prompts de hasta 16k tokens con prefill rapido (1.547 tok/s a 1k) y baja huella de memoria.
+- Prototipado de aplicaciones de IA en el borde (edge): validar pipelines de generacion de texto en hardware de consumo antes de desplegar en servidores.
+- Resumen de documentos largos: usando la extension hasta 64k tokens, teniendo en cuenta que la atencion por encima de 16k se ejecuta en CPU y aumenta el tiempo hasta el primer token.
 
 ## Benchmarks y rendimiento
 
-El autor reporta una puntuación media de 70,5 en seis categorías de benchmark, afirmando que iguala a modelos de 8B en precisión completa con 1/14 del tamaño. No se detallan en la información proporcionada los benchmarks individuales (MMLU, HumanEval, GSM8K, etc.) ni los modelos de comparación concretos.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card remite a la card de origen y al whitepaper de Prism ML para los resultados de calidad del modelo.
 
-| Metrica | Valor reportado |
-|---|---|
-| Puntuacion media (6 categorias) | 70,5 |
-| Reduccion de tamano vs FP16 | 14,2x (93,0 %) |
-| Velocidad vs FP16 en RTX 4090 | 6,2x |
-| Energia por token vs FP16 | 4-5x menor |
+Si se publican datos de rendimiento del paquete en una NPU Strix Halo (portatil, Ubuntu 24.04, XRT, perfil de energia equilibrado) con `flm bench bonsai:8b -c 16384`:
 
-No se han publicado resultados de benchmarks detallados por tarea en la información disponible.
+| Contexto | Tiempo hasta el primer token | Prefill | Decode |
+|---|---|---|---|
+| 1k | 0,63 s | 1.547 tok/s | 33,5 tok/s |
+| 2k | 1,21 s | 1.613 tok/s | 31,3 tok/s |
+| 4k | 2,62 s | 1.482 tok/s | 27,8 tok/s |
+| 8k | 6,08 s | 1.276 tok/s | 22,6 tok/s |
+| 16k | 15,69 s | 988 tok/s | 16,3 tok/s |
+
+Datos de fidelidad frente a BF16 sin desempaquetar: divergencia KL media de 0,00084 y coincidencia del token mas probable del 99,06 % en 51 prompts de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,15 GB de pesos en Q1_0, más overhead de contexto KV y runtime; el archivo en disco ocupa 1,16 GB.
-- GPU recomendadas: RTX 4090 (referencia del autor, 6,2x más rápida que FP16), GPUs de datacenter CUDA (A100, H100) y Apple Silicon con Metal.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM libre, y en Mac con Metal.
-- Opciones de despliegue: fork de llama.cpp de PrismML con kernels Q1_0 (CUDA y Metal), `llama-cli` y `llama-server`; fork de MLX para Apple Silicon; mlx-swift para iOS y macOS; soporte Android y CPU.
-- Latencia y throughput estimados: no disponibles de forma absoluta; solo se reporta la mejora relativa de 6,2x frente a FP16 en RTX 4090.
+- NPU XDNA2 integrada en PC con AMD Ryzen AI; el paquete no esta pensado para GPU dedicada.
+- Memoria: aproximadamente 6 GB con el contexto por defecto (16k tokens).
+- Tamano del paquete en disco: 1,17 GB (repo de 1,2 GB).
+- Runtime: FastFlowLM v1.0.17 o superior.
+- Despliegue: `flm run bonsai:8b` para uso interactivo y `flm serve bonsai:8b` para servidor compatible con OpenAI. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: ver tabla de benchmarks (33,5 tok/s de decode a 1k de contexto; 16,3 tok/s a 16k).
+- Prompts de mas de 16k tokens: la atencion adicional se ejecuta en CPU, lo que penaliza el tiempo hasta el primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia |
-|---|---|---|---|---|
-| Bonsai-8B-NPU2 (Q1_0) | 8,19B | 65.536 | GGUF Q1_0, 1,15 GB | Apache 2.0 |
-| Qwen3-8B (FP16/BF16) | 8,19B | 65.536 (hasta 128K en algunas variantes) | safetensors, ~16 GB | Apache 2.0 |
-| Bonsai-8B-mlx-1bit | 8,19B | 65.536 | MLX 1-bit g128, 1,28 GB | Apache 2.0 |
-| Modelos 8B en Q4_K_M (p. ej. Qwen3-8B GGUF) | ~8B | variable | GGUF Q4_K_M, ~5 GB | según modelo base |
-
-La ventaja diferencial de Bonsai-8B-NPU2 frente a un Qwen3-8B en Q4_K_M es el tamano (1,15 GB frente a unos 5 GB) y la velocidad en GPU de consumo, a costa de una precision inferior por la cuantizacion a 1 bit. Frente a la variante MLX, el GGUF Q1_0 es ligeramente más pequeno (1,15 GB frente a 1,28 GB) y cubre CUDA, Metal, Android y CPU, mientras que MLX está orientado a Apple Silicon.
+No se dispone en la informacion proporcionada de datos de modelos comparables (mismo tamano o misma tarea) para construir una comparativa fiable. Como referencia estructural, el modelo base es Qwen3-8B (Apache 2.0) y el paquete deriva del GGUF Q1_0 de prism-ml/Bonsai-8B-gguf; no se han encontrado cifras de rendimiento de alternativas en la busqueda web.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 1 bit introduce pérdida de precision frente a FP16; el autor afirma paridad con modelos de 8B, pero no se publican resultados por benchmark que permitan verificarlo.
-- Riesgo de alucinacion inherente a los modelos de 8B, potencialmente amplificado por la cuantizacion agresiva.
-- Requiere el fork de llama.cpp de PrismML para los kernels Q1_0; las builds estandar de llama.cpp pueden no soportar el formato sin actualizar.
-- Idiomas soportados no documentados; el comportamiento multilingue no está garantizado más allá de lo heredado de Qwen3-8B.
-- Licencia Apache 2.0 permite uso comercial, pero la redistribución debe mantener los avisos de licencia y atribución.
-- El modelo base es `prism-ml/Bonsai-8B-unpacked`; conviene revisar la model card original para detalles de entrenamiento y limitaciones no recogidos en esta ficha.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es inexistente.
-- Parámetros de generación recomendados: temperatura 0,5-0,7, top-k 20-40, top-p 0,85-0,95; valores fuera de rango pueden degradar la coherencia.
+- Cuantizacion a 1 bit: aunque la fidelidad frente a BF16 es alta (KL 0,00084), existe una perdida residual frente a los pesos completos; los resultados de calidad del modelo deben validarse en la tarea concreta.
+- Contexto largo lento: por encima de 16k tokens la atencion se ejecuta en CPU en esta version, con un aumento notable del tiempo hasta el primer token.
+- Modo thinking desactivado de forma fija: la plantilla de chat siempre lo apaga, por lo que no se puede activar el razonamiento extendido.
+- Dependencia de hardware: requiere una NPU XDNA2 y FastFlowLM v1.0.17 o superior; no es portable a otros runtimes ni a GPU sin conversion adicional.
+- Idiomas soportados no disponibles en la informacion proporcionada; no se puede garantizar cobertura multilingue.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion para este paquete.
+- Licencia Apache 2.0: permite uso comercial, pero se deben conservar `LICENSE` y `NOTICE.txt` del repositorio y respetar la licencia de Qwen3-8B (Alibaba Cloud, Apache 2.0) de la que deriva.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FastFlowLM/Bonsai-8B-NPU2
-- Modelo base: https://huggingface.co/prism-ml/Bonsai-8B-unpacked
-- Version MLX 1-bit: https://huggingface.co/prism-ml/Bonsai-8B-mlx-1bit
+- Paquete en Hugging Face: https://huggingface.co/FastFlowLM/Bonsai-8B-NPU2
+- Modelo de origen (GGUF): https://huggingface.co/prism-ml/Bonsai-8B-gguf
+- Pesos BF16 sin desempaquetar: https://huggingface.co/prism-ml/Bonsai-8B-unpacked
 - Web de Prism ML: https://prismml.com
-- Whitepaper: https://github.com/PrismML-Eng/Bonsai-demo/blob/main/1-bit-bonsai-8b-whitepaper.pdf
-- Repo de demo: https://github.com/PrismML-Eng/Bonsai-demo
-- Notebook de Colab: https://colab.research.google.com/drive/1EzyAaQ2nwDv_1X0jaC5XiVC3ZREg9bdG?usp=sharing
-- Discord: https://discord.gg/prismml
-- Fork de llama.cpp: https://github.com/PrismML-Eng/llama.cpp
-- Fork de MLX: https://github.com/PrismML-Eng/mlx
-- Fork de mlx-swift: https://github.com/PrismML-Eng/mlx-swift
-- Locally AI: https://locallyai.app/
+- Whitepaper de 1-bit Bonsai 8B: https://github.com/PrismML-Eng/Bonsai-demo/blob/main/1-bit-bonsai-8b-whitepaper.pdf
+- Web de FastFlowLM: https://fastflowlm.com/
+- Documentacion de FastFlowLM: https://fastflowlm.com/docs/
+- Repositorio GitHub de FastFlowLM: https://github.com/ROCm/FastFlowLM
+- Releases de FastFlowLM: https://github.com/ROCm/FastFlowLM/releases
+- Licencia de Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE
+- Articulo de terceros sobre FastFlowLM: https://lecompute.fr/edge-ai/fastflowlm-amd-npu-ryzen-ai/

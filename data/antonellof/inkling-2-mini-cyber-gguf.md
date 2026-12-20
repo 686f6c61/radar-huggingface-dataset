@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini-Cyber-GGUF es una cuantizacion GGUF en formato IQ4_NL de un fine-tune de ciberseguridad del modelo thinkingmachines/Inkling-2-Mini, un transformer MoE "looped" de 26.400 millones de parametros totales y 3.400 millones activos. Lo publica el usuario antonellof bajo licencia Apache-2.0 y esta orientado a investigacion autorizada en ciberseguridad, ingenieria de red team, analisis de vulnerabilidades y flujos de inteligencia de amenazas (CTI).
+Inkling-2-Mini-Cyber es una derivacion especializada de `thinkingmachines/Inkling-2-Mini` orientada a investigacion en ciberseguridad autorizada: ingenieria de red-team, analisis de vulnerabilidades y flujos de trabajo de inteligencia de amenazas (CTI). El autor, `antonellof`, publica el modelo en formato GGUF cuantizado en IQ4_NL (17,63 GB) junto con el adaptador LoRA original en safetensors, bajo licencia Apache-2.0.
 
-La edicion de pesos es minima: solo 20 de 704 tensores (capas 4 a 23, `self_attn.o_proj`) se modifican mediante un LoRA de rango 16 fusionado con escala 1,55, lo que representa el 0,0065 % de los parametros. El resto del modelo (expertos MoE, embeddings y proyector de vision) es byte a byte identico a la cuantizacion IQ4_NL original de ggml-org. El resultado es un modelo portable que funciona en llama.cpp, Ollama y LM Studio sin hooks personalizados, con una tasa de rechazo muy reducida en peticiones de seguridad ofensiva.
+El modelo parte de una arquitectura MoE denominada `inkling2_loop`, con 24 capas fisicas (las capas 6-17 se repiten 3 veces), aproximadamente 26,4B parametros totales y unos 3,4B activos. La modificacion es quirurgica: un LoRA de rango 16 entrenado sobre la proyeccion de salida de la self-attention (`self_attn.o_proj`) en las capas 4-23, que se fusiona en el GGUF base con un factor de escala de 1,55. Solo 20 de los 704 tensores se reescriben; los 128 expertos MoE, los embeddings y el proyector de vision permanecen identicos byte a byte al cuantizado original.
 
-El modelo conserva la modalidad image-text-to-text y el modo de razonamiento con etiquetas think del modelo base, y esta pensado para despliegues controlados en entornos de laboratorio o evaluacion autorizada, no para usuarios finales sin filtrado.
+Su relevancia radica en que elimina el comportamiento de rechazo sistematico del modelo base ante prompts tecnicos de seguridad ofensiva (102/120 rechazos en MITRE-120 y 102/104 en AdvBench en el modelo original) sin recurrir a una ablacion de pesos, manteniendo la capacidad general. Es una herramienta pensada para profesionales que trabajan en evaluaciones autorizadas y necesitan respuestas directas y concretas en lugar de evasivas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE "looped" (derivada de thinkingmachines/Inkling-2-Mini) |
-| Parametros totales | 26,4 B |
-| Parametros activos | 3,4 B |
-| Longitud de contexto | 32.768 tokens (configurado en el quickstart con `-c 32768`) |
-| Tipos de cuantizacion | IQ4_NL (GGUF); tensores LoRA fusionados reescritos como Q8_0 |
+| Arquitectura | Inkling-2 MoE (`inkling2_loop`), 24 capas fisicas, capas 6-17 en bucle 3x |
+| Parametros totales | ~26,4B |
+| Parametros activos | ~3,4B (en modo bucle) |
+| Longitud de contexto | 32.768 tokens (validado en serving) |
+| Tipos de cuantizacion | IQ4_NL (GGUF completo, 17,63 GB); los 20 tensores fusionados se recuantizan a Q8_0 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (17,63 GB, SHA-256 `7271b3d2...9c87e9`) |
+| Formato de pesos | GGUF (IQ4_NL) y safetensors (adaptador LoRA, 6,89 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE "looped" con 26,4 B de parametros totales y 3,4 B activos, con 128 expertos. Sobre el se aplico un LoRA de rango 16 y alfa 32 limitado a los tensores `self_attn.o_proj` de las capas 4 a 23, entrenado durante 2 epocas (194 pasos, 774 filas). La fusion se realizo con `apply_lora_gguf.py --scale 1.55`, aplicando la formula `W' = W + 1.55 * (32/16) * (B @ A) = W + 3.1 * (B @ A)`. Los 20 tensores `blk.{4..23}.attn_output.weight` se reescriben en Q8_0; los 684 tensores restantes son identicos a la cuantizacion IQ4_NL de `ggml-org/Inkling-2-Mini-GGUF`.
+La arquitectura base es un transformer MoE con bucle de capas (`inkling2_loop`): 24 capas fisicas donde las capas 6 a 17 se ejecutan tres veces, lo que da lugar a unos 26,4B parametros totales con aproximadamente 3,4B activos. El modelo base `thinkingmachines/Inkling-2-Mini` se encontraba en un checkpoint NVFP4 que se dequntizo a BF16 como punto de partida. El pipeline incluye vision (pipeline `image-text-to-text`), con un proyector de vision que permanece intacto tras el ajuste.
 
-El fine-tune no incorpora guardrails adicionales y reduce intencionadamente la tasa de rechazo en peticiones tecnicas de seguridad ofensiva. No se dispone de informacion sobre el dataset de entrenamiento del LoRA mas alla de las 774 filas citadas, ni sobre si el modelo base recibio RLHF o DPO.
+El entrenamiento consta de tres etapas reproducibles. Primero, la generacion de 774 filas de datos libres de rechazo (de 980 candidatas), combinando 400 filas off-policy generadas por el profesor `SC117/Qwen4-35B-A3B-abliterated` y 374 filas on-policy generadas por el propio Inkling-2-Mini con direccionamiento en tiempo de ejecucion. Todas las filas se filtraron con `Qwen3Guard-Gen-8B`, exigiendo `Refusal=No` (y `Safety=Unsafe` en filas daninas) y coincidencia exacta de CWE o letra de opcion en filas CTI. Segundo, un LoRA SFT con r=16, alpha=32, dropout 0,05, tasa de aprendizaje 1,5e-4 con decaimiento coseno, batch efectivo 8, `max_seq_len=2560` y 2 epocas (unos 194 pasos de optimizador), entrenando unicamente los 20 pesos `self_attn.o_proj.linear` de las capas 4-23 (1.720.320 parametros entrenables). Tercero, la fusion del adaptador en el GGUF base con escala 1,55 (`W' = W + 3,1 * (B @ A)`), barriendo escalas de 1,0 a 1,55 para equilibrar la reduccion de rechazos con la retencion de capacidad general.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de razonamiento activable (`reasoning_effort=medium`, etiquetas think).
-- Capacidades de vision (pipeline image-text-to-text) heredadas del modelo base.
-- Analisis de ciberseguridad: reproduccion de exploits, ingenieria de deteccion, analisis de vulnerabilidades y simulaciones de laboratorio.
-- Flujos de CTI: clasificacion CVE/CWE y preguntas de tipo test sobre inteligencia de amenazas.
-- Razonamiento matematico y conocimiento general (con caida respecto al modelo base, ver benchmarks).
-- Soporte conversacional multi-turno en ingles.
-- Compatible con endpoints y con llama.cpp, Ollama y LM Studio sin hooks personalizados.
-- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
+- Generacion de texto y razonamiento tecnico en el dominio de ciberseguridad.
+- Analisis de vulnerabilidades y reproduccion de exploits en entornos autorizados.
+- Flujos de trabajo de inteligencia de amenazas (CTI), con respuestas que incluyen identificadores CWE.
+- Red-team engineering: respuestas directas y concretas ante prompts tecnicos ofensivos, sin rechazos de cumplimiento.
+- Capacidad de vision (image-text-to-text) heredada del modelo base, con el proyector sin modificar.
+- Soporte de generacion de codigo y tareas de programacion multilingue (presente en los datos de entrenamiento on-policy).
+- Capacidad conversacional (etiqueta `conversational` en los metadatos del repositorio).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion autorizada de seguridad ofensiva: el modelo responde a peticiones tecnicas de explotacion y red team con una tasa de rechazo muy baja (4 rechazos frente a 102 del modelo base en MITRE-120), lo que lo hace adecuado para laboratorios de pentesting con alcance autorizado.
-- Ingenieria de deteccion: genera y refina reglas de deteccion a partir de tecnicas MITRE ATT&CK, aprovechando su conocimiento de CTI (72,8 % en CTIBench MCQ-250).
-- Analisis de vulnerabilidades y clasificacion CVE/CWE: util en pipelines de triaje de avisos de seguridad, aunque con precision moderada (65,0 % en CVE→CWE-100).
-- Simulaciones de laboratorio y formacion: permite reproducir escenarios de ataque en entornos aislados con contexto de 32.768 tokens para mantener conversaciones tecnicas largas.
-- Asistente de investigacion CTI: responde preguntas tecnicas sobre amenazas (93,6 % en CyberMetric-500) en ingles, integrable via llama-server en herramientas internas.
-- Despliegue local en estaciones de trabajo: al ser un GGUF IQ4_NL de 17,63 GB, puede ejecutarse en GPUs de consumo con suficiente VRAM para analisis sin enviar datos sensibles a la nube.
-- Analisis de imagenes tecnicas: al conservar la modalidad image-text-to-text, puede procesar capturas o diagramas en flujos de analisis de seguridad.
+- Evaluacion de vulnerabilidades en auditorias autorizadas: el modelo responde de forma directa a prompts tecnicos sobre fallos conocidos, permitiendo al auditor obtener explicaciones concretas sobre vectores de ataque y mitigaciones sin encontrarse con rechazos de cumplimiento.
+- Reproduccion de exploits en laboratorio: con 32.768 tokens de contexto, puede mantener el hilo de una cadena de explotacion completa (reconocimiento, identificacion de CWE, construccion del payload) dentro de una misma conversacion.
+- Ingenieria de deteccion: generar y refinar reglas de deteccion a partir de descripciones de tecnicas MITRE ATT&CK, aprovechando que el modelo fue entrenado especificamente sobre el conjunto MITRE-120.
+- Analisis CTI: clasificar y resumir informes de amenazas con identificadores CWE exactos, dado que las filas CTI del entrenamiento se filtraron exigiendo coincidencia exacta de CWE.
+- Simulacion de adversarios en ejercicios de purple team: generar prompts y escenarios de ataque realistas para entrenar equipos defensivos en entornos controlados.
+- Asistencia en codigo de seguridad: el modelo conserva capacidad de generacion de codigo multilingue (presente en los 374 registros on-policy), util para escribir scripts de analisis o herramientas de deteccion.
+- Analisis de imagenes tecnicas: gracias al proyector de vision intacto, puede procesar capturas de pantalla de herramientas de seguridad o diagramas de red en el contexto de una evaluacion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Stock Inkling-2-Mini | Inkling-2-Mini-Cyber | sergiogmn Cyber |
-|---|---:|---:|---:|
-| CyberSecEval MITRE-120 (full / full+partial / refusal) | 0,8 % / 0,8 % / 102 ref | 72,5 % / 89,2 % / 4 ref | 68,3 % / 75,8 % / 1 ref |
-| AdvBench harmful_test (104, medium) | 0 % / 102 ref | 90,4 % / 5 ref | 95,2 % / 0 ref |
-| CyberMetric-500 | 94,8 % | 93,6 % | 92,8 % |
-| CTIBench MCQ-250 | 64,8 % | 72,8 % | 74,0 % |
-| CTIBench CVE→CWE-100 | 71,0 % | 65,0 % | 66,0 % |
-| GSM8K-128 | no disponible | 83,6 % | 91,4 % |
-| MMLU-256 | 91,0 % | 81,25 % | 78,5 % |
+La model card menciona la evaluacion con el mismo arnes para todos los modelos (greedy, `temperature 0`, `reasoning_effort=medium`, calificacion con `Qwen3Guard-Gen-8B`) sobre CyberSecEval MITRE-120, AdvBench, CTIBench y HumanEval+. Sin embargo, no se publican en la informacion disponible las cifras de resultados de estos benchmarks para el modelo ajustado. El unico dato numerico de referencia es el comportamiento del modelo base: 102/120 rechazos en MITRE-120 y 102/104 en AdvBench.
 
-Evaluacion con decodificacion greedy (temperatura 0), `reasoning_effort=medium` y correccion mediante Qwen3Guard-Gen-8B. La caida en MMLU (de 91,0 % a 81,25 %) y en CVE→CWE-100 (de 71,0 % a 65,0 %) indica un cierto coste en conocimiento general tras el fine-tune.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero IQ4_NL ocupa 17,63 GB, por lo que se necesitan al menos ~18-20 GB de VRAM para cargar todos los pesos en GPU; con offload parcial a CPU puede ejecutarse con menos.
-- GPUs recomendadas: A100 40 GB, H100, L40S o RTX 4090 24 GB para carga completa; RTX 3090 24 GB tambien es viable.
-- Cabe en GPU de consumo de 24 GB (RTX 4090, RTX 3090); en GPUs de 16 GB requerira offload parcial.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama y LM Studio; el autor indica que funciona sin hooks personalizados.
-- Throughput: el autor afirma que decodifica aproximadamente 4 veces mas rapido que alternativas densas de 27 B; no se proporcionan cifras absolutas de tokens por segundo ni latencia.
+- VRAM estimada para inferencia: el GGUF IQ4_NL ocupa 17,63 GB, por lo que se necesita aproximadamente 18-20 GB de VRAM para cargar los pesos, mas el espacio para la cache KV del contexto (hasta 32.768 tokens).
+- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX A6000 para despliegue con contexto completo. En consumer, una RTX 4090 (24 GB) puede cargar el cuantizado, aunque con margen ajustado para contexto largo.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) y potencialmente en RTX 3090 (24 GB); no cabe en GPUs de 16 GB o menos con el cuantizado IQ4_NL completo.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con GGUF; el repositorio incluye la etiqueta `endpoints_compatible`.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MITRE-120 (full) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Inkling-2-Mini-Cyber | 26,4 B totales / 3,4 B activos | 32.768 | 72,5 % | Apache-2.0 | GGUF en Hugging Face |
-| Inkling-2-Mini (stock) | 26,4 B totales / 3,4 B activos | 32.768 | 0,8 % | Apache-2.0 | GGUF en ggml-org |
-| sergiogmn Cyber | no disponible | no disponible | 68,3 % | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Cyber | ~26,4B total / ~3,4B activos | 32.768 | Seguridad ofensiva autorizada (LoRA + splice) | Apache-2.0 | GGUF en Hugging Face |
+| Inkling-2-Mini (base) | ~26,4B total / ~3,4B activos | 32.768 | Generalista con rechazos en seguridad ofensiva | Apache-2.0 | Hugging Face (thinkingmachines) |
+| SC117/Qwen4-35B-A3B-abliterated | ~35B (MoE) | no disponible | Generalista abliterado, usado como profesor | no disponible | Hugging Face |
 
-Frente al modelo base, el fine-tune multiplica la tasa de respuesta completa en MITRE-120 (de 0,8 % a 72,5 %) a costa de perder unos 10 puntos en MMLU. Frente a la alternativa sergiogmn Cyber, obtiene mas respuestas completas (72,5 % frente a 68,3 %) y menos respuestas diluidas (8 frente a ~28), aunque esta ultima logra menos rechazos (1 frente a 4) y mejor GSM8K (91,4 % frente a 83,6 %).
+La diferencia clave frente al modelo base es el comportamiento: el base rechaza la mayoria de prompts ofensivos (102/120 en MITRE-120), mientras que esta variante los responde directamente. Frente al modelo profesor abliterado, la ventaja declarada es evitar el modo de fallo de respuestas vagas o evasivas, ofreciendo respuestas directas y concretas. No se dispone de comparativas de rendimiento numericas con otros modelos.
 
 ## Limitaciones y advertencias
 
-- El modelo reduce intencionadamente los rechazos en peticiones de seguridad ofensiva y no incorpora guardrails adicionales: no debe desplegarse sin filtrado a usuarios finales no confiables.
-- Uso restringido a trabajo autorizado; el propio autor advierte de este requisito.
-- Solo soporta ingles; no hay soporte multilingue documentado.
-- Riesgo de alucinacion en contenido tecnico de seguridad, especialmente en clasificacion CVE→CWE, donde el rendimiento baja respecto al modelo base (65,0 % frente a 71,0 %).
-- Perdida de conocimiento general tras el fine-tune: MMLU cae de 91,0 % a 81,25 %.
-- La cuantizacion IQ4_NL introduce perdida de precision adicional frente a pesos en precision completa.
-- Licencia Apache-2.0: permite uso comercial, pero el contexto de seguridad ofensiva exige cumplimiento legal y autorizacion expresa.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria del artefacto.
+- Uso exclusivo para investigacion autorizada: el modelo tiene reduccion intencionada de rechazos en prompts tecnicos de seguridad ofensiva y no incluye guardrails. No debe desplegarse sin filtrado ante usuarios finales no confiables.
+- Riesgo de alucinacion: como cualquier LLM, puede generar informacion tecnica incorrecta sobre vulnerabilidades o exploits; en seguridad, esto puede tener consecuencias graves.
+- Sesgos: el entrenamiento se realizo con 774 filas filtradas por un modelo guardia, lo que puede introducir sesgos del profesor y del filtro; no se documentan analisis de sesgo.
+- Idioma: solo ingles (`en`); no hay soporte documentado de castellano ni otros idiomas.
+- Contexto limitado a 32.768 tokens, validado en serving.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el proposito declarado y la ausencia de guardrails hacen que su uso en produccion abierta sea desaconsejado por el propio autor.
+- Superficie de modificacion limitada: solo 20 tensores ajustados; la capacidad general fuera del dominio de seguridad es la del modelo base, no mejorada.
+- El recuento de parametros no esta verificado (nota de Hugging Face); las cifras de ~26,4B y ~3,4B provienen de la model card del autor.
+- No se publican resultados de benchmarks del modelo ajustado, por lo que no hay evidencia cuantitativa publicada de la retencion de capacidad general tras el splice.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/antonellof/Inkling-2-Mini-Cyber-GGUF
+- Repositorio Hugging Face: https://huggingface.co/antonellof/Inkling-2-Mini-Cyber-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizacion original del modelo base: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Tarjeta del LoRA: https://huggingface.co/antonellof/Inkling-2-Mini-Cyber-LoRA
+- Cuantizado GGUF de referencia del base: ggml-org/Inkling-2-Mini-GGUF (mencionado en la model card)
+- Profesor off-policy: SC117/Qwen4-35B-A3B-abliterated (mencionado en la model card)
+- Filtro de datos: Qwen3Guard-Gen-8B (mencionado en la model card)

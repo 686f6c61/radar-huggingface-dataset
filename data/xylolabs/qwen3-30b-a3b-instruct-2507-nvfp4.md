@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4 es una cuantizacion weight-only en formato NVFP4 (`W4A16_NVFP4`) del modelo Qwen3-30B-A3B-Instruct-2507, desarrollado por Qwen (Alibaba) y cuantizado por Xylolabs mediante NVIDIA ModelOpt. El modelo base es un transformer MoE con 30.000 millones de parametros totales y 3.000 millones activos por token, disenado para generacion de texto conversacional.
+Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4 es una cuantizacion weight-only en formato NVFP4 (W4A16) del modelo Qwen/Qwen3-30B-A3B-Instruct-2507, publicada por Xylolabs mediante NVIDIA ModelOpt. El modelo base es un transformer MoE de Qwen con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, disenado para generacion de texto conversacional e instrucciones.
 
-La cuantizacion reduce el peso de 61,067 GB en BF16 a 18,094 GB repartidos en 4 shards, manteniendo en BF16 bit-exacto los embeddings, las normalizaciones, los 48 routers MoE y la `lm_head`. Las 18.624 proyecciones de atencion y de expertos MoE en las 48 capas se cuantizan a E2M1 FP4 con escalas de grupo de 16 en E4M3.
+La cuantizacion reduce el tamano de los pesos de 61,067 GB en BF16 a 18,094 GB repartidos en 4 shards de safetensors, lo que permite servir un MoE de 30B en GPUs Hopper o Blackwell con mucha menos memoria. Los expertos enrutados del MoE usan FP4 con grupo de 16, mientras que atencion, routers, embeddings, norms y lm_head se mantienen en BF16/FP32 para preservar precision.
 
-Su relevancia radica en que permite servir un MoE de 30B en GPUs NVIDIA Hopper y Blackwell con vLLM y cuantizacion ModelOpt, con una perdida de calidad medida inferior a la de una cuantizacion GGUF Q4_K_M de tamano similar (KL medio 0,018872 frente a 0,023670).
+Es relevante ahora porque permite desplegar un modelo de 30B con calidad cercana al original (KL media de 0,018872 y 94,54% de acuerdo top-1 frente a la referencia BF16 en H200) usando vLLM con `--quantization modelopt`, algo especialmente util en entornos con VRAM limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer MoE (qwen3_moe) |
-| Parametros totales | 30B (segun nombre del modelo base; recuento sin verificar) |
-| Parametros activos | 3B (segun nombre del modelo base; recuento sin verificar) |
+| Parametros totales | 30B (segun nombre del modelo base; recuento no verificado) |
+| Parametros activos | ~3B (segun nombre A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 weight-only (`W4A16_NVFP4`), E2M1 FP4 con escalas E4M3 de grupo 16; embeddings, normas, routers y `lm_head` en BF16 |
+| Tipos de cuantizacion | NVFP4 weight-only W4A16 (grupo 16 en expertos MoE); atencion, routers, embeddings, norms y lm_head en BF16/FP32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato NVIDIA ModelOpt, 4 shards, 18,094 GB) |
+| Formato de pesos | safetensors (NVIDIA ModelOpt), 4 shards, 18,094 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-30B-A3B-Instruct-2507 es un transformer de mezcla de expertos (MoE) con 48 capas, 30.000 millones de parametros totales y 3.000 millones activos por token. La cuantizacion de Xylolabs actua sobre las 18.624 proyecciones de atencion y de expertos MoE de las 48 capas, convirtiendolas a E2M1 FP4 con escalas E4M3 de grupo 16. Los embeddings, las normalizaciones, los 48 routers MoE y la cabeza de salida `lm_head` se conservan en BF16 sin perdida.
+El modelo base Qwen3-30B-A3B-Instruct-2507 es un transformer con arquitectura Mixture-of-Experts (qwen3_moe): de los 30B parametros totales solo se activan alrededor de 3B por token, lo que reduce el coste computacional en inferencia frente a un denso equivalente. La cuantizacion aplicada es weight-only NVFP4 (W4A16) generada con NVIDIA ModelOpt: los expertos enrutados se almacenan en FP4 con granularidad de grupo 16, mientras que las capas sensibles (atencion, routers, embeddings, norms y lm_head) permanecen en BF16/FP32.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La cuantizacion se realizo con NVIDIA ModelOpt y se evaluo frente a una referencia BF16 en PyTorch sobre una GPU NVIDIA H200.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO; esos datos corresponden a la model card de Qwen/Qwen3-30B-A3B-Instruct-2507 y no se han incluido en la informacion proporcionada. La innovacion destacable de esta ficha es la cuantizacion NVFP4 con evaluacion de divergencia KL frente a la referencia BF16 en H200.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instruct.
-- Razonamiento y resolucion de tareas multi-paso (capacidad heredada del modelo base; no se detalla en la informacion disponible).
-- Soporte de cuantizacion NVFP4 nativa para inferencia en GPUs NVIDIA Hopper y Blackwell mediante vLLM con `--quantization modelopt`.
-- Compatibilidad con la libreria `transformers` y con endpoints compatibles (`endpoints_compatible`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling, function calling, vision o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional e instrucciones (pipeline text-generation, tag conversational).
+- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3-30B-A3B-Instruct-2507.
+- Arquitectura MoE con ~3B parametros activos, lo que reduce el coste por token frente a un denso de 30B.
+- Compatible con endpoints (`endpoints_compatible`) y con la libreria transformers.
+- Capacidades de tool calling, agentes o vision: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
 
 ## Casos de uso
 
-- Servicio de chat conversacional en produccion: el modelo puede desplegarse con `vllm serve Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4 --quantization modelopt` en GPUs Hopper o Blackwell, ocupando 18,094 GB de pesos frente a los 61,067 GB en BF16, lo que reduce el numero de GPUs necesarias.
-- Inferencia de bajo coste en clústeres con H200 o B200: al ser un MoE con 3B de parametros activos, el coste por token es menor que el de un modelo denso de 30B, y la cuantizacion NVFP4 reduce ademas el ancho de banda de memoria requerido.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio publica metricas KL por split (WikiText-2, chat y texto held-out) y un fichero `accuracy-by-size.csv`, util para comparar NVFP4 frente a GGUF Q4_K_M en tareas de investigacion.
-- Despliegue en pipelines de generacion de texto con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial sin restricciones adicionales mas alla de las del modelo base.
-- Sustitucion de checkpoints BF16 en infraestructuras existentes de vLLM: al mantener routers, normas y `lm_head` en BF16 bit-exacto, la integracion con el stack de vLLM es directa mediante el flag de cuantizacion ModelOpt.
-- Prototipado de asistentes conversacionales en entornos con VRAM limitada: los 18,094 GB de pesos permiten ajustar el modelo en configuraciones de GPU unica de gama alta Hopper o Blackwell, aunque no en GPUs de consumo.
+- Servicio de chat en produccion con vLLM: el modelo se sirve con `vllm serve Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4 --quantization modelopt` en GPUs Hopper o Blackwell, aprovechando los 18,094 GB de pesos para reducir el numero de GPUs necesarias frente a la version BF16 de 61,067 GB.
+- Despliegue en una unica GPU H200 o B200: el tamano cuantizado de 18,094 GB deja margen de VRAM para cache KV y batching, permitiendo servir un MoE de 30B en un solo acelerador de gama alta.
+- Evaluacion de calidad de cuantizacion: los datos de KL (0,018872 de media) y acuerdo top-1 (94,54%) permiten comparar NVFP4 frente a otras precisiones antes de adoptarlo en produccion.
+- Generacion de texto en pipelines de transformers: al mantener el formato safetensors y la libreria transformers, se integra en flujos existentes de inferencia en PyTorch.
+- Reduccion de costes de inferencia: al activar solo ~3B parametros por token y almacenar los expertos en FP4, se disminuye el ancho de banda de memoria por token frente al modelo BF16.
+- Prototipado y pruebas en entornos con VRAM limitada: la reduccion de 61,067 GB a 18,094 GB facilita experimentar con un modelo de 30B en estaciones de trabajo con GPUs Hopper o Blackwell.
 
 ## Benchmarks y rendimiento
 
-Metricas de fidelidad frente a la referencia BF16 en PyTorch sobre NVIDIA H200, publicadas en la model card:
+Datos publicados en la model card, medidos en NVIDIA H200 frente a la referencia PyTorch BF16:
 
-| Cuantizacion | Precision | Tamano (GB) | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 | 33-item |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 | W4A16 | 18,094 | 0,018934 | 0,019676 | 0,018006 | 0,018872 | 94,54 % | 32/33 |
-| Stock llama.cpp Q4_K_M | GGUF | 18,557 | 0,023820 | 0,024920 | 0,022270 | 0,023670 | 93,87 % | 32/33 |
+| Metrica | Valor |
+|---|---|
+| Precision | W4A16 (NVFP4) |
+| Tamano (GB) | 18,094 |
+| Wiki KL | 0,018934 |
+| Chat KL | 0,019676 |
+| Held KL | 0,018006 |
+| Mean KL | 0,018872 |
+| Top-1 agreement | 94,54% |
+| 33-item | 32/33 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor remite a `BENCHMARKS.md` y `accuracy-by-size.csv` del repositorio para cifras completas y comparaciones externas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; la model card remite a BENCHMARKS.md y accuracy-by-size.csv para cifras completas y comparaciones externas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 18,094 GB solo de pesos; el total depende de la longitud de contexto y del tamano de lote, no disponible en la informacion proporcionada.
-- GPUs recomendadas: NVIDIA Hopper (H100, H200) y Blackwell (B200), segun la model card, que indica servir con vLLM en estas arquitecturas.
-- GPU de consumo: no se indica compatibilidad con GPUs de consumo; NVFP4 requiere soporte de hardware Hopper o Blackwell.
-- Opciones de despliegue: vLLM con `--quantization modelopt` (recomendado por el autor); compatible con `transformers` y con endpoints compatibles. No se menciona soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: los pesos ocupan 18,094 GB; hay que sumar cache KV y overhead de runtime, por lo que se recomienda al menos 24-32 GB de VRAM para cargar el modelo con margen.
+- GPU recomendadas: NVIDIA Hopper (H100, H200) o Blackwell, segun la model card, que indica servir con vLLM en estas arquitecturas.
+- Cabe en consumer GPU: no disponible de forma explicita; por tamano de pesos (18,094 GB) solo encajaria en GPUs consumer de 24 GB o mas con margen muy ajustado, dato no confirmado en la informacion.
+- Opciones de despliegue: vLLM con `--quantization modelopt` (metodo indicado por el autor); compatibilidad con llama.cpp, Ollama o TGI no disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Mean KL vs BF16) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4 | 30B totales / 3B activos | no disponible | 0,018872 | Apache 2.0 | Hugging Face, 87 descargas |
-| GGUF Q4_K_M de Qwen3-30B-A3B-Instruct-2507 (stock llama.cpp) | 30B totales / 3B activos | no disponible | 0,023670 | Apache 2.0 | Hugging Face (via llama.cpp) |
-| Qwen/Qwen3-30B-A3B-Instruct-2507 (BF16) | 30B totales / 3B activos | no disponible | referencia (0) | Apache 2.0 | Hugging Face |
+| Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4 | 30B totales, ~3B activos | no disponible | NVFP4 W4A16, 18,094 GB | Apache 2.0 | Hugging Face (212 descargas) |
+| Qwen/Qwen3-30B-A3B-Instruct-2507 (BF16) | 30B totales, ~3B activos | no disponible | BF16, 61,067 GB | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones del mismo base (INT8, AWQ, GPTQ) | 30B totales, ~3B activos | no disponible | no disponible | Apache 2.0 | no disponible |
 
-La comparativa se limita a las variantes del mismo modelo base presentes en la informacion proporcionada; no se dispone de datos de modelos de otros autores para comparar.
+La comparativa se limita al modelo base BF16 y a la propia cuantizacion NVFP4, ya que no se han proporcionado datos de alternativas cuantizadas concretas.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de calidad medible: el KL medio frente a BF16 es 0,018872, con un Top-1 del 94,54 % y 32 de 33 items correctos en la evaluacion de 33 items.
-- El modelo solo es compatible con GPUs NVIDIA Hopper y Blackwell; no se indica soporte para GPUs de consumo ni para aceleradores de otros fabricantes.
-- El despliegue recomendado es vLLM con `--quantization modelopt`; no se documenta soporte en llama.cpp, Ollama, TGI ni otros motores.
-- Los idiomas soportados no estan documentados en la informacion disponible.
-- La longitud de contexto no esta documentada en la informacion disponible.
-- El recuento de parametros (30B totales / 3B activos) proviene del nombre del modelo base y no ha sido verificado.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones de atribucion y aviso correspondientes; el modelo deriva de Qwen/Qwen3-30B-A3B-Instruct-2507 bajo la misma licencia.
-- El repositorio tiene 87 descargas y 0 likes en el momento de la consulta, lo que indica un uso limitado y poca validacion comunitaria.
+- La cuantizacion introduce divergencia respecto al BF16: KL media de 0,018872 y 94,54% de acuerdo top-1, es decir, aproximadamente un 5,5% de tokens con prediccion distinta a la referencia.
+- Requiere GPU NVIDIA Hopper o Blackwell y vLLM con soporte `modelopt`; no se garantiza funcionamiento en hardware anterior ni en otros runtimes.
+- Los pesos estan en formato ModelOpt safetensors; no se menciona soporte GGUF ni compatibilidad con llama.cpp u Ollama.
+- Idiomas soportados no disponibles: no se puede confirmar cobertura multilingue mas alla de la del modelo base.
+- Longitud de contexto no disponible en la informacion proporcionada.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles de forma especifica; heredados del modelo base Qwen3-30B-A3B-Instruct-2507.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse LICENSE, NOTICE y MANIFEST del repositorio.
+- El recuento de parametros no esta verificado; el tamano de 30B y ~3B activos proviene del nombre del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Ficheros de benchmarks referenciados en la model card: `BENCHMARKS.md` y `accuracy-by-size.csv` (en el repositorio de Hugging Face)
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen3-30B-A3B-Instruct-2507-NVFP4/blob/main/accuracy-by-size.csv
+- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

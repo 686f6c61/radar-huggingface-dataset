@@ -263,6 +263,102 @@
       "dataset": "FLEURS test, 40 clips per language, five languages, audio.cpp 0.9.8 CPU, automatic language detection",
       "metric": "Official Q8_0 Korean CER (%)",
       "value": 8.81
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Short recordings in FunASR",
+      "value": 200
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Q4_K mean of five language error rates (%)",
+      "value": 10.26
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Q4_K median peak resident memory (decimal MB)",
+      "value": 205.3
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Q4_K median wall time per new CLI process (seconds)",
+      "value": 0.617
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "AIRsLight Q4_0 mean of five language error rates (%)",
+      "value": 11.18
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "AIRsLight Q4_0 median peak resident memory (decimal MB)",
+      "value": 205.1
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "AIRsLight Q4_0 median wall time per new CLI process (seconds)",
+      "value": 0.61
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "AIRsLight Q5_0 mean of five language error rates (%)",
+      "value": 9.86
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "AIRsLight Q5_0 median peak resident memory (decimal MB)",
+      "value": 235.7
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "AIRsLight Q5_0 median wall time per new CLI process (seconds)",
+      "value": 0.774
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Official Q8_0 mean of five language error rates (%)",
+      "value": 9.67
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Official Q8_0 median peak resident memory (decimal MB)",
+      "value": 327.9
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Official Q8_0 median wall time per new CLI process (seconds)",
+      "value": 0.642
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Q4_K identical tagged transcripts against audio.cpp on 200 clips",
+      "value": 157
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Clips with fewer edits than Q4_0",
+      "value": 71
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS test, same 40 clips per language, five languages, FunASR runtime-llamacpp-v0.2.6 on Apple M4 CPU. One process per WAV. No VAD.",
+      "metric": "Clips with more edits than Q4_0",
+      "value": 35
     }
   ],
   "sources": []

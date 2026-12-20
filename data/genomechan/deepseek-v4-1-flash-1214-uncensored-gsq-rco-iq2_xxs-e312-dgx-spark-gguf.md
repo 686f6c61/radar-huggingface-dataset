@@ -2,89 +2,100 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-E312-DGX-Spark-GGUF es una build GGUF podada del modelo multimodal DeepSeek-V4.1-Flash-1214 en su variante sin censura de AtomicChat, publicada por el usuario genomechan. Se trata de una cuantizacion IQ2_XXS con asignacion GSQ-RCO por capas, a la que se han eliminado 72 expertos "consensus-cold" por capa de MoE (de 384 a 312 expertos) sin recuantizar los pesos restantes. El objetivo es que el backbone quepa en una unica NVIDIA DGX Spark (GB10, 128 GB de memoria unificada) con CUDA 13.0 (`sm_121a`).
+DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-E312-DGX-Spark-GGUF es una cuantizacion GGUF de muy baja precision (IQ2_XXS) de un modelo multimodal de tipo image-text-to-text derivado de DeepSeek-V4.1-Flash-1214. El modelo base es un MoE de gran escala: los metadatos del Hub indican 449.944.455.664 parametros totales (unos 450.000 millones), lo que lo situa en la categoria de modelos frontera. La variante ha sido podada por expertos mediante tecnicas GSQ-RCO y REAP (E312 indica la configuracion de expertos resultante), y esta orientada a ejecutarse en una estacion DGX Spark con GPU GB10 y 128 GB de memoria unificada.
 
-La poda reduce el backbone de 128,89 GiB a aproximadamente 105,77 GiB, liberando espacio para una tabla Engram externa Q8_0 de 208,9 GB servida por `mmap` desde NVMe SSD, un drafter DSpark de decodificacion especulativa (7,43 GiB) y el proyector de vision `mmproj` en BF16 (0,91 GiB). Es relevante porque demuestra una via practica para ejecutar un MoE multimodal de gran tamano en hardware de escritorio con memoria unificada, manteniendo la fidelidad byte a byte de los tensores conservados.
+El modelo resuelve el problema de ejecutar un MoE de ~450.000 millones de parametros en hardware de escritorio de gama alta con memoria compartida, a costa de una perdida de calidad propia de la cuantizacion a 2 bits. La ficha del autor reporta mediciones reales de prefill y decode en DGX Spark, con un contexto configurado de 262.144 tokens por slot y soporte de vision en BF16 junto con decodificacion especulativa DSpark en CPU. Es relevante ahora porque demuestra que es posible servir un modelo de este tamano con contexto de 256K en un equipo de 128 GB, aunque con tasas de generacion moderadas.
 
-El repositorio esta sujeto a acceso manual (`gated: manual`) y declara licencia MIT, aunque el modelo base pertenece a deepseek-ai y la variante uncensored a AtomicChat.
+La distribucion es una cuantizacion de terceros (autor genomechan) sobre una version "uncensored" ya modificada por AtomicChat, con licencia MIT y acceso restringido (gated manual). No hay informacion publicada sobre el entrenamiento original, los datos o los idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), con capas MoE y atencion; detalles completos de la arquitectura base no disponibles |
-| Parametros totales | No disponible (el backbone cuantizado ocupa ~105,77 GiB en 6 shards) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 65.536 tokens en la configuracion de ejemplo (`-c 65536`); maximo nativo no disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, IQ1_M (asignacion GSQ-RCO por capas); Engram externo en Q8_0; DSpark en Q8_0; mmproj en BF16 |
-| Idiomas soportados | No disponibles (el mapa de seleccion de expertos menciona proteccion del japones) |
+| Arquitectura | MoE (Mixture of Experts) con poda de expertos GSQ-RCO/REAP; multimodal image-text-to-text; no se detalla el tipo exacto de atencion |
+| Parametros totales | 449.944.455.664 (~450.000 millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens por slot (configurado y medido); 524.288 con dos slots |
+| Tipos de cuantizacion | IQ2_XXS (GGUF, con imatrix) |
+| Idiomas soportados | no disponible (la model card muestra ejemplos en ingles y japones, pero no declara lista oficial) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (6 shards para el backbone; ficheros GGUF separados para Engram, DSpark y mmproj) |
+| Formato de pesos | GGUF (libreria gguf); repo de 113,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1214, un transformer con mezcla de expertos (MoE) y capacidad multimodal (image-text-to-text). La build contiene 40 capas MoE con 384 expertos enrutados por capa (15.360 en total); tras la poda se conservan 312 expertos por capa (12.480) y se eliminan 72 expertos "consensus-cold" por capa (2.880). La seleccion combina un criterio de consenso entre corpus con una lista de proteccion vision-lenguaje (`keep_hybrid_cyber_vl_312.json`) que preserva japones, codigo, tool calling paralelo y Computer Use (1214 DSML), analisis defensivo de seguridad y sistemas, y enrutado vision-lenguaje.
+El modelo es un transformer de tipo Mixture of Experts de aproximadamente 450.000 millones de parametros totales, segun los metadatos del Hub. La variante concreta ha pasado por un proceso de poda de expertos identificado en las etiquetas como GSQ-RCO y REAP, con la designacion E312, que indica la configuracion de expertos conservada. Ademas, el pipeline es image-text-to-text, por lo que incorpora un componente de vision que el autor ejecuta en BF16. La decodificacion especulativa se realiza con DSpark en CPU, lo que permite acelerar la generacion sin consumir VRAM adicional.
 
-La poda se realiza por cortes alineados a superbloques de 256 elementos sobre la asignacion GSQ-RCO por capas de AtomicChat, sin recuantizar. Se verifican por SHA-256 los 74.880 slices de expertos conservados en 240 tensores y los 802 tensores no-expertos (incluidos los 120 tensores de Shared Expert). El modelo incorpora un mecanismo Engram (tabla `per_layer_token_embd.weight`) que aqui se externaliza y se sirve bajo demanda desde NVMe mediante `--ple` y `mmap`, y admite decodificacion especulativa DSpark. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se detalla el mecanismo de atencion ni si se emplean tecnicas como attention linear o decodificacion especulativa nativa en el modelo base. La model card solo documenta el proceso de cuantizacion, la poda de expertos y los ajustes de inferencia en DGX Spark, no el entrenamiento del modelo original.
 
 ## Capacidades
 
-- Generacion de texto multimodal: entrada de imagen y texto (`image-text-to-text`) mediante el proyector `mmproj` en BF16.
-- Razonamiento y generacion de codigo, con preservacion explicita de expertos orientados a programacion.
-- Tool calling y function calling paralelo (formato 1214 DSML), con soporte de Computer Use.
-- Razonamiento multi-paso y uso como agente, segun la seleccion de expertos orientada a Computer Use y tool calling.
-- Capacidades multilingues, con proteccion especifica del japones en el mapa de expertos.
-- Analisis defensivo de seguridad y sistemas, gracias a la seleccion hibrida cyber/VL.
-- Modo sin censura (variante Uncensored de AtomicChat ya fusionada en los pesos).
-- Decodificacion especulativa opcional con DSpark (hasta 3 tokens de borrador, `--spec-draft-n-max 3`).
-- Contexto extendido de hasta 65.536 tokens en la configuracion de ejemplo.
+- Generacion de texto conversacional multilingue (se muestran ejemplos en ingles y japones).
+- Razonamiento y resolucion de tareas de codigo y matematicas basicas (se miden tareas de codigo y secuencias numericas).
+- Capacidad multimodal image-text-to-text: descripcion de facturas, graficos de barras, senales de estacion y llamadas a herramientas basadas en GUI con salida de coordenadas.
+- Soporte de tool calling / function calling, evidenciado por la tarea "GUI tool call" con salida de coordenadas.
+- Procesamiento de contexto largo: resumen de prompts de 15.090 tokens con ventana configurada de 262.144 tokens por slot.
+- Modo "uncensored": el modelo ha sido modificado para reducir rechazos, segun la denominacion del autor.
+- No se documentan capacidades de audio ni modos de razonamiento explicitos con etiquetas think.
 
 ## Casos de uso
 
-- Inferencia local en DGX Spark: despliegue de un MoE multimodal de gran tamano en una unica maquina de 128 GB de memoria unificada, usando el backbone podado en GPU/RAM y el Engram Q8_0 por `mmap` desde NVMe, lo que permite ejecutar el modelo sin un cluster.
-- Asistentes de codigo con tool calling: integracion en `llama-server` con `--jinja` para exponer una API compatible con herramientas, aprovechando la preservacion de expertos de programacion y el tool calling paralelo 1214 DSML en pipelines de desarrollo.
-- Automatizacion de Computer Use: agentes que interpretan capturas de pantalla (via `mmproj`) y ejecutan acciones multi-paso, gracias a la proteccion VL y a los expertos de Computer Use conservados.
-- Evaluacion defensiva de seguridad: analisis de sistemas y trafico con el modelo en modo uncensored, orientado a pruebas de seguridad defensiva, tal como declara el prompt de acceso restringido.
-- Procesamiento de documentos e imagenes en japones: tareas de image-text-to-text con contexto largo (65.536 tokens) y proteccion del idioma japones en el mapa de expertos.
-- Servidor de inferencia con contexto largo y multiples peticiones: uso de `llama-server` con KV cache cuantizada (`-ctk q8_0 -ctv q8_0`), atencion flash (`-fa on`) y decodificacion especulativa DSpark para reducir latencia en generacion autoregresiva.
-- Investigacion sobre poda de expertos: banco de pruebas reproducible para estudiar el impacto de eliminar expertos consensus-cold en un MoE multimodal con verificacion SHA-256 de integridad.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens por slot, lo que permite mantener historiales largos de cliente y documentacion de producto en una sola ventana sin truncar.
+- Analisis de documentos con imagenes: la capacidad image-text-to-text permite procesar facturas, graficos y senales; el autor mide tareas de factura (214 tokens de entrada, 45 de salida) y grafico de barras con TTFT de aproximadamente 1,3 s en DGX Spark.
+- Automatizacion de interfaces graficas: la tarea de GUI tool call con salida de coordenadas indica que el modelo puede actuar como agente que localiza elementos en pantalla y emite llamadas a herramientas, util para RPA y testing de UI.
+- Resumen de documentos extensos: con 262.144 tokens de contexto y un prefill medido de 370,76 tok/s en prompts de 15.090 tokens, es adecuado para resumir informes largos o contratos en una pasada.
+- Generacion de codigo en pipelines de desarrollo: el modelo responde a tareas de codigo con decodificacion de 24,39 tok/s en texto corto, suficiente para asistencia interactiva en IDE o generacion de parches en CI/CD.
+- Procesamiento por lotes en local con dos slots: la configuracion de dos peticiones concurrentes de 262.144 tokens cada una permite servir dos flujos simultaneos de texto corto o imagen, util en entornos de investigacion con un unico equipo DGX Spark.
+- Evaluacion de seguridad defensiva y pruebas de inferencia local: el acceso gated y la licencia MIT estan orientados a investigacion, desarrollo y evaluacion de seguridad defensiva, segun el prompt de acceso del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). El autor solo reporta mediciones de inferencia en DGX Spark (GB10, 128 GB) con DSpark en CPU y vision en BF16:
+
+| Tarea | Entrada (tokens) | Salida (tokens) | TTFT (s) | Prefill (tok/s) | Decode (tok/s) |
+|---|---:|---:|---:|---:|---:|
+| Resumen de texto largo | 15.090 | 60 | 40,7104 | 370,76 | 15,92 |
+| Codigo | 19 | 128 | 0,3061 | 59,36 | 24,39 |
+| Japones | 25 | 128 | 0,5754 | 42,05 | 17,15 |
+| Secuencia numerica | 21 | 128 | 0,3134 | 64,39 | 32,15 |
+| Factura (imagen) | 214 | 45 | 1,3324 | 161,09 | 31,34 |
+| Grafico de barras (imagen) | 214 | 25 | 1,2560 | 170,89 | 29,42 |
+| Senal de estacion (imagen) | 218 | 122 | 1,2617 | 173,61 | 27,44 |
+| GUI tool call (imagen) | 517 | 73 | 3,2181 | 190,83 | 29,57 |
+
+Mediana de texto corto: TTFT 0,3134 s, prefill 59,36 tok/s, decode 24,39 tok/s. Mediana de imagen: TTFT 1,2971 s, prefill 172,25 tok/s, decode 29,50 tok/s. Cambiar `-ub` de 32 a 512 elevo el prefill de prompts largos de 151,18 a 370,76 tok/s (2,45x) y redujo el TTFT de 99,82 a 40,71 s. Con dos slots concurrentes, el primer resumen largo bajo a 1,32 tok/s de decode mientras se procesaba el segundo prompt, y la segunda respuesta comenzo a los 92,39 s.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: backbone podado ~105,77 GiB; Engram externo Q8_0 208,9 GB en NVMe SSD (no residente en RAM); DSpark Q8_0 7,43 GiB; mmproj BF16 0,91 GiB. Total en memoria unificada en torno a 114 GiB con DSpark y vision, mas KV cache.
-- GPU recomendada: NVIDIA DGX Spark (GB10, 128 GB de memoria unificada) con CUDA 13.0 y arquitectura `sm_121a`.
-- GPU de consumo: no cabe en GPUs de consumo (24 GB o similares); requiere memoria unificada de ~128 GB o configuraciones multi-GPU de gran capacidad.
-- Despliegue: `llama.cpp` b12233 o superior con `llama-server`; flags clave `--ple`, `--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`, `-ngl 99 -fit off`, `-fa on`, `-ctk q8_0 -ctv q8_0 -c 65536 -np 1`, `--jinja`.
-- Latencia y throughput: no disponibles. La decodificacion especulativa DSpark con hasta 3 tokens de borrador puede reducir la latencia de generacion, pero no se aportan cifras.
+- VRAM/memoria estimada: el repo GGUF ocupa 113,6 GB; el autor lo ejecuta en DGX Spark con 128 GB de memoria unificada, con 5,916 GiB disponibles al arranque en modo un slot y 4,481 GiB en modo dos slots.
+- GPU recomendadas: DGX Spark (GB10, 128 GB) es el objetivo documentado. No se reportan pruebas en A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no en GPUs consumer de 24 GB o 48 GB por el tamano del modelo; requiere memoria unificada o multi-GPU de gran capacidad.
+- Opciones de despliegue: llama.cpp (el autor usa parametros `-c`, `-np`, `-b`, `-ub`), con DSpark en CPU y vision en BF16. No se documentan vLLM, Ollama ni TGI para esta cuantizacion.
+- Latencia y throughput: prefill de 370,76 tok/s y decode de 15,92 tok/s en prompt largo; decode de 24,39 tok/s en texto corto; decode de 29,50 tok/s en imagen (medianas en DGX Spark, un slot).
+- Memoria minima observada: 4,965 GiB disponibles durante las peticiones cronometradas en modo un slot; 3,593 GiB durante el calentamiento de imagen en modo dos slots, sin OOM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-E312 (este) | No disponible (backbone ~105,77 GiB) | 65.536 en config. de ejemplo | GGUF (6 shards) | MIT | Gated manual en HF |
-| AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF | No disponible (backbone ~128,89 GiB) | No disponible | GGUF | No disponible | HF publico |
-| unsloth/DeepSeek-V4.1-Flash-1214-GGUF | No disponible | No disponible | GGUF (incluye Engram Q8_0 y DSpark) | No disponible | HF publico |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | No disponible | No disponible | HF |
+| DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS (este) | ~450.000 M totales | 262.144 por slot | MIT | GGUF gated en HF | Cuantizacion IQ2_XXS, poda GSQ-RCO/REAP, multimodal |
+| AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | GGUF en HF | Modelo base directo de esta cuantizacion |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | HF | Modelo original sin modificaciones |
+
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la relacion de linaje y licencia.
 
 ## Limitaciones y advertencias
 
-- Requiere Engram externo obligatorio: los 6 shards excluyen `per_layer_token_embd.weight`; sin `--ple` con la tabla Q8_0 externa el modelo no funciona.
-- No reaplicar la LoRA Uncensored: la edicion de AtomicChat ya esta fusionada en los pesos base; aplicarla de nuevo degrada la salida.
-- La poda elimina 72 expertos por capa, lo que puede degradar capacidades no cubiertas por el mapa de proteccion (idiomas distintos del japones, dominios no representados en la seleccion).
-- Variante sin censura: mayor riesgo de generar contenido sensible o inapropiado; el acceso esta restringido manualmente con declaracion de uso responsable.
-- Riesgo de alucinacion no cuantificado; no se han publicado benchmarks.
-- La cuantizacion IQ2_XXS/IQ1_M es agresiva y puede reducir precision frente a cuantizaciones mayores.
-- Dependencia de una version concreta de `llama.cpp` (b12233 o superior) y de CUDA 13.0 (`sm_121a`) para el rendimiento esperado.
-- Idiomas soportados no declarados oficialmente; el japones esta protegido en la seleccion de expertos, pero no hay lista completa.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria.
+- La cuantizacion IQ2_XXS a 2 bits implica perdida de calidad frente al modelo en BF16 o en cuantizaciones superiores; no hay evaluaciones de calidad publicadas.
+- El modelo ha sido modificado como "uncensored", lo que puede aumentar el riesgo de generar contenido inapropiado o no alineado con politicas de uso; el acceso es gated y exige aceptar condiciones de uso responsable.
+- No se declara lista de idiomas soportados; los ejemplos en japones muestran un decode mas lento (17,15 tok/s) que en ingles.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks de fidelidad ni de tasas de error.
+- El rendimiento medido corresponde a una unica configuracion (DGX Spark, DSpark en CPU, vision BF16) y no se ha probado con cargas multi-usuario sostenidas ni con prompts de longitud completa de 262.144 tokens.
+- Con dos slots concurrentes y prompts largos, el decode del primer request cae a 1,32 tok/s; el autor recomienda un solo slot para prompts largos.
+- La licencia MIT se aplica a esta cuantizacion, pero el modelo base y la version uncensored tienen sus propias condiciones; conviene revisar el acceso gated y los terminos de los modelos base antes de uso comercial.
+- El modelo esta orientado a investigacion, desarrollo, evaluacion de seguridad defensiva e inferencia local; no hay garantia de soporte ni de mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/genomechan/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-E312-DGX-Spark-GGUF
+- Hugging Face: https://huggingface.co/genomechan/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-E312-DGX-Spark-GGUF
 - Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Variante Uncensored GSQ-RCO de AtomicChat: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF
-- Repositorio Unsloth con Engram Q8_0 y DSpark: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
+- Modelo base cuantizado: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF

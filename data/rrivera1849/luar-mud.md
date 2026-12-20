@@ -2,88 +2,91 @@
 
 ## Resumen
 
-LUAR-MUD es un modelo de extraccion de caracteristicas basado en la arquitectura LUAR (Learning Unsupervised Author Representations) desarrollado por rrivera1849 y entrenado sobre el Reddit Million User Dataset (MUD). Su proposito no es la generacion de texto, sino la produccion de embeddings de estilo de autor (representaciones vectoriales de 512 dimensiones) que capturan la huella estilistica de un autor a partir de un conjunto de documentos.
+LUAR-MUD es un modelo de representación de estilo de autor basado en LUAR (Learning Author Representations), desarrollado por Rafael Rivera Soto (usuario `rrivera1849`) y entrenado sobre el Reddit Million User Dataset (MUD). Su propósito no es generar texto, sino producir embeddings de 512 dimensiones que capturan la "huella estilística" de un autor a partir de un conjunto (episodio) de documentos escritos por esa persona. El modelo se usa para tareas de atribución de autoría (*authorship attribution*) y verificación de autoría (*authorship verification*), comparando la similitud coseno entre embeddings.
 
-El modelo emplea un diseno jerarquico de dos niveles: un transformer codificador que procesa cada documento individualmente (hasta 32 tokens por documento) y un mecanismo de agregacion a nivel de episodio que combina multiples documentos de un mismo autor (tipicamente 16) en una unica representacion de 512 dimensiones. Esta arquitectura lo hace adecuado para tareas de atribucion y verificacion de autoria, estilometria y analisis forense de texto.
+Arquitectura transformer con codificación jerárquica: procesa cada documento individualmente y luego agrega la información a nivel de episodio (conjunto de documentos del mismo autor) mediante mecanismos de atención. El checkpoint tiene aproximadamente 82,5 millones de parámetros y un tamaño de repositorio de 0,7 GB. Requiere código personalizado (`trust_remote_code=True`) y está fijado a una revisión concreta para reproducibilidad.
 
-Con aproximadamente 82,5 millones de parametros, licencia Apache 2.0 y un peso de repositorio de 0,7 GB, LUAR-MUD es un modelo ligero que puede ejecutarse en hardware modesto, incluyendo GPU de consumo y CPU. Su relevancia actual radica en que ofrece una alternativa open source y reproducible para problemas de atribucion de autoria, un area historicamente dominada por metodos propietarios o heuristicos.
+Es relevante ahora porque la atribución de autoría estilística tiene aplicaciones crecientes en detección de fraude académico, análisis forense digital, moderación de contenido y verificación de identidad textual, y este modelo ofrece una alternativa open source (Apache 2.0) entrenada a gran escala sobre datos reales de Reddit.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer codificador jerarquico (LUAR: encoder por documento + agregacion por episodio) |
-| Parametros totales | 82.512.128 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32 tokens por documento; 16 documentos por episodio (segun ejemplos de la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer con codificación jerárquica a nivel de documento y episodio (LUAR) |
+| Parámetros totales | 82.512.128 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens por documento (configurable en tokenización); episodio de múltiples documentos |
+| Tipos de cuantización | No disponible (pesos en safetensors, sin cuantizaciones publicadas) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, PyTorch (transformers con custom_code) |
+| Formato de pesos | safetensors (repo de 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-LUAR-MUD implementa la arquitectura LUAR descrita en el paper de EMNLP 2021 (Rivera-Soto et al.). El modelo procesa un "episodio", es decir, una coleccion de documentos que se presume pertenecen a un mismo autor. Cada documento se tokeniza con una longitud maxima de 32 tokens y se pasa por un transformer codificador que genera representaciones a nivel de token. Posteriormente, un mecanismo de agregacion (atencion a nivel de episodio) combina las representaciones de todos los documentos del episodio para producir un unico vector de 512 dimensiones que representa el estilo del autor.
+LUAR es un modelo de representación de autor que opera en dos niveles jerárquicos. A nivel de documento, un encoder transformer procesa cada texto (hasta 512 tokens) y produce una representación. A nivel de episodio, un mecanismo de atención agrega las representaciones de los múltiples documentos de un mismo autor para producir un único vector de 512 dimensiones por episodio. El ejemplo de la model card muestra que, con `output_attentions=True`, se obtienen atenciones de forma `[48, 12, 32, 32]`, lo que indica 48 capas de atención y 12 cabezas en el mecanismo de agregación a nivel de episodio.
 
-El entrenamiento se realizo sobre el Reddit Million User Dataset (MUD), un corpus de gran escala con textos de aproximadamente un millon de usuarios de Reddit, lo que proporciona una senal de supervision debil basada en la identidad del autor. El modelo expone las atenciones del transformer (48 cabezas, 12 capas segun el ejemplo de la model card: `torch.Size([48, 12, 32, 32])`), lo que permite inspeccionar que tokens contribuyen a la representacion estilistica. No se dispone de informacion detallada sobre el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento se realizó sobre el Reddit Million User Dataset (MUD), un corpus de gran escala de usuarios de Reddit con múltiples publicaciones por autor. El objetivo de entrenamiento es aprender representaciones que agrupen textos del mismo autor y separen los de autores distintos. El modelo se publica con código personalizado que debe revisarse antes de habilitar `trust_remote_code`. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de embeddings).
 
 ## Capacidades
 
-- Extraccion de embeddings de estilo de autor: genera vectores de 512 dimensiones a partir de un episodio de documentos.
-- Atribucion de autoria: permite comparar embeddings para identificar al autor mas probable de un texto.
-- Verificacion de autoria: determina si dos conjuntos de textos pertenecen al mismo autor.
-- Estilometria: captura rasgos estilisticos (vocabulario, sintaxis, puntuacion) mas alla del contenido semantico.
-- Inspeccion de atenciones: expone los mapas de atencion del transformer para analisis interpretativo.
-- Procesamiento por lotes: soporta inferencia en batch con estructuras 3D (batch, episodio, tokens).
-- No soporta generacion de texto, tool calling, agentes ni capacidades multimodales.
+- Generación de embeddings de estilo de autor: produce vectores de 512 dimensiones por episodio (conjunto de documentos de un autor).
+- Atribución de autoría: identifica al autor más probable de un texto comparando embeddings.
+- Verificación de autoría: determina si dos conjuntos de textos pertenecen al mismo autor mediante similitud coseno.
+- Extracción de características (`feature-extraction`): pipeline oficial del modelo.
+- Atención a nivel de episodio: expone las matrices de atención del mecanismo de agregación.
+- Soporte multilingüe: no; entrenado y evaluado únicamente en inglés.
+- Tool calling / function calling: no aplica (no es un modelo generativo).
+- Capacidades de agente o razonamiento multi-paso: no aplica.
+- Modo de pensamiento (*thinking*): no disponible.
 
 ## Casos de uso
 
-- Atribucion forense de documentos: dado un texto anonimo y un conjunto de candidatos con textos conocidos, se generan embeddings para cada candidato y se calcula la similitud coseno con el texto anonimo para identificar al autor mas probable. Es adecuado porque LUAR fue disenado especificamente para esta tarea y no requiere fine-tuning.
-- Deteccion de plagio estilistico: comparar el estilo de un texto sospechoso con el corpus conocido de un autor para detectar imitaciones o suplantaciones, aprovechando que los embeddings capturan rasgos estilisticos independientes del tema.
-- Analisis de foros y redes sociales: agrupar cuentas de Reddit o foros por similitud estilistica para detectar cuentas sockpuppet o usuarios que operan multiples identidades.
-- Moderacion de contenido y verificacion de identidad: en plataformas donde un usuario afirma ser quien no es, comparar su estilo de escritura actual con su historial para detectar suplantaciones.
-- Investigacion en humanidades digitales: estudiar la evolucion estilistica de autores a lo largo del tiempo o agrupar documentos historicos por autoria probable.
-- Clasificacion de documentos por autor en pipelines de archivado: procesar lotes de documentos con el ejemplo de inferencia en batch (batch_size=32, 16 documentos por autor) para asignar cada documento a su autor probable.
-- Deteccion de texto generado por IA: aunque no es su proposito principal, la diferencia estilistica entre humanos y modelos puede medirse comparando embeddings, si bien se requiere validacion empirica.
+- Detección de plagio y fraude académico: el modelo permite comparar el estilo de un ensayo sospechoso con el corpus de escritura previa de un estudiante, usando la similitud coseno entre embeddings de episodios para señalar posibles autorías no declaradas.
+- Análisis forense digital: en investigaciones de amenazas o comunicaciones anónimas, se pueden agrupar mensajes de foros o correos por estilo para vincular identidades sin depender de metadatos.
+- Moderación de contenido y detección de cuentas coordinadas: agrupar publicaciones de distintas cuentas que comparten un mismo estilo permite detectar granjas de bots o cuentas operadas por una misma persona.
+- Verificación de autoría en periodismo y editorial: confirmar si un texto atribuido a un firmante mantiene su huella estilística habitual, útil en correcciones o auditorías editoriales.
+- Análisis de corpus sociales y estudios de estilometría: investigadores pueden extraer embeddings de usuarios de Reddit o foros para estudiar variación estilística, evolución de la escritura o segmentación de comunidades.
+- Sistemas de recomendación o personalización basados en estilo: usar el embedding de estilo como característica adicional para tareas de recuperación o ranking de contenido afín a un autor.
+- Construcción de pipelines de atribución a escala: con el ejemplo por lotes de la model card, se pueden procesar miles de episodios en GPU para generar un índice de embeddings y realizar búsquedas por similitud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de métricas (accuracy, F1, AUC) para atribución o verificación de autoría, ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3-0,5 GB en FP32 para los 82,5 millones de parametros, mas el overhead de activaciones durante el procesamiento por lotes (batch_size=32, 16 documentos, 32 tokens). En la practica, menos de 2 GB de VRAM para lotes moderados.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 y tambien en CPU para lotes pequenos.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (incluso GTX 1650 o superiores) y en CPU.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por la arquitectura custom), PyTorch. No se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es de generacion de texto.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,33 GB en fp32 solo para los pesos (82,5 M de parámetros); con activaciones y atención a nivel de episodio, el consumo real depende del tamaño de lote y del número de documentos por episodio. En la práctica cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM (GTX 1650, RTX 3060, RTX 4090) es suficiente; también funciona en CPU para volúmenes pequeños.
+- Cabe en GPU consumer: sí, en todas las GPU modernas, incluidas las de gama de entrada.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requiere `torch`, `einops` y `transformers==4.57.6` según la model card). No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, y al ser un modelo de embeddings con código personalizado no son opciones estándar.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El ejemplo por lotes sugiere procesamiento en lotes de autores y múltiples documentos por autor, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LUAR-MUD | 82,5 M | 32 tokens/doc, 16 docs/episodio | Embeddings de estilo de autor | Apache 2.0 | Hugging Face |
-| LUAR-Reddit (variantes) | no disponible | no disponible | Embeddings de estilo de autor | no disponible | no disponible |
-| StyloNet / modelos estilometricos clasicos | no disponible | no disponible | Estilometria | variable | no disponible |
-| Sentence-BERT (como baseline de embeddings) | ~110 M | 512 tokens | Embeddings semanticos | Apache 2.0 | Hugging Face |
+| LUAR-MUD | 82,5 M | 512 tokens/documento, episodios multi-documento | Embeddings de estilo de autor | Apache 2.0 | Hugging Face |
+| LUAR (variantes) | No disponible | No disponible | Embeddings de estilo de autor | No disponible | Repositorio del autor |
+| Modelos de atribución basados en stylometry clásica | No aplica | No aplica | Atribución de autoría | Variable | Bibliotecas de NLP |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada. La diferencia clave de LUAR-MUD frente a modelos de embeddings semanticos como Sentence-BERT es que captura estilo en lugar de contenido, lo que lo hace mas adecuado para atribucion de autoria.
+No se dispone de datos comparativos de rendimiento ni de especificaciones detalladas de alternativas en la información proporcionada; la comparativa se limita a categoría y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en ingles: su rendimiento en otros idiomas no esta garantizado y probablemente sea deficiente.
-- Entrenado sobre Reddit: los estilos capturados reflejan el registro informal de foros; puede degradarse en textos formales, academicos o literarios.
-- Ventana de contexto muy limitada: 32 tokens por documento y 16 documentos por episodio, lo que restringe la cantidad de texto por autor que puede procesarse en una sola inferencia.
-- Riesgo de sesgo hacia usuarios prolificos de Reddit: autores con pocos documentos pueden obtener representaciones menos fiables.
-- Requiere `trust_remote_code=True`: ejecuta codigo personalizado del repositorio, lo que implica revisar el codigo antes de usarlo en produccion.
-- Riesgo de alucinacion no aplica directamente (no genera texto), pero si existe riesgo de falsos positivos en atribucion cuando los estilos son similares o los textos son muy cortos.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del dataset MUD si se redistribuyen derivados.
-- No es un modelo de proposito general: no debe usarse para generacion, razonamiento ni tareas fuera de la estilometria.
+- Entrenado únicamente en inglés: el rendimiento en otros idiomas no está garantizado y probablemente sea deficiente.
+- La similitud coseno entre embeddings es una medida de similitud, no una probabilidad calibrada; no debe interpretarse como confianza directa en producción.
+- Riesgo de sesgo hacia el dominio de Reddit: el modelo se entrenó sobre el Reddit Million User Dataset, por lo que su generalización a otros dominios (correos, artículos académicos, código) puede degradarse.
+- Requiere `trust_remote_code=True`: es imprescindible revisar la revisión fijada (`e4f6f815a47bf32cf555229011387a3d467a4162`) antes de habilitarlo, ya que ejecuta código personalizado.
+- Dependencia de versiones: la model card fija `transformers==4.57.6` y requiere `einops`; versiones distintas pueden romper la carga.
+- Consistencia de episodios: el `episode_length` debe ser consistente dentro de un mismo lote, lo que limita la flexibilidad en pipelines heterogéneos.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos/negativos en atribución, especialmente con textos cortos o estilos muy similares.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia en producción.
+- No es un modelo generativo: no debe usarse para completar texto, responder preguntas ni tareas de chat.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rrivera1849/LUAR-MUD
 - Paper LUAR (EMNLP 2021): https://aclanthology.org/2021.emnlp-main.70.pdf
-- Repositorio de entrenamiento y evaluacion: https://github.com/llnl/luar
-- Paper del dataset MUD (NAACL 2021): https://aclanthology.org/2021.naacl-main.415.pdf
+- Repositorio de entrenamiento y evaluación: https://github.com/llnl/luar
+- Paper Reddit Million User Dataset (NAACL 2021): https://aclanthology.org/2021.naacl-main.415.pdf
+- Página del autor con paper, recursos y BibTeX: https://rrivera1849.github.io/research/luar/

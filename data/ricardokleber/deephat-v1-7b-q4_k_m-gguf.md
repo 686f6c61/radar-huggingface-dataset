@@ -2,51 +2,53 @@
 
 ## Resumen
 
-DeepHat-V1-7B-Q4_K_M-GGUF es una cuantizacion en formato GGUF del modelo DeepHat/DeepHat-V1-7B, un modelo de lenguaje de 7.615.616.512 parametros orientado a generacion de texto con enfasis en codigo, ciberseguridad y DevOps. La cuantizacion ha sido generada por el usuario ricardokleber (el README menciona VISHNUDHAT como autor original de la conversion) mediante llama.cpp y el espacio GGUF-my-repo de ggml.ai.
+DeepHat-V1-7B-Q4_K_M-GGUF es una cuantizacion en formato GGUF (Q4_K_M) del modelo base DeepHat/DeepHat-V1-7B, un modelo de lenguaje de 7.615.616.512 parametros orientado a generacion de codigo, ciberseguridad y DevOps. La cuantizacion ha sido publicada por el usuario ricardokleber en Hugging Face, clonando y modificando ligeramente una conversion previa de VISHNUDHAT para anadir compatibilidad con consultas via API desde aplicaciones de chat web y herramientas.
 
-El modelo base emplea una arquitectura tipo Qwen-Coder, segun las etiquetas de la model card, y esta especializado en tareas de programacion y seguridad informatica. Su relevancia practica radica en que la version GGUF Q4_K_M reduce el peso del modelo a aproximadamente 4,7 GB, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp, Ollama u otros motores compatibles con GGUF.
+El modelo se distribuye bajo licencia Apache 2.0, esta etiquetado como compatible con endpoints y llama.cpp, y hereda del modelo base las capacidades propias de la familia Qwen-Coder en la que se inspira su arquitectura. Su relevancia actual radica en que permite desplegar un modelo de 7B especializado en tareas tecnicas de seguridad y desarrollo en hardware modesto gracias a la cuantizacion Q4_K_M, con un tamano de repositorio de 9,4 GB.
 
-La ficha se centra en la version cuantizada disponible en el repositorio, aunque se referencian los datos del modelo base cuando resultan relevantes.
+La informacion disponible sobre el modelo base es limitada: no se han publicado en la model card datos sobre arquitectura interna, contexto, dataset de entrenamiento ni benchmarks. Esta ficha recoge unicamente los datos verificables disponibles y marca explicitamente como "no disponible" aquellos que no se han publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen-Coder (segun etiquetas de la model card) |
-| Parametros totales | 7.615.616.512 (aproximadamente 7,6 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de servidor usa -c 2048, pero no se especifica el contexto nativo) |
+| Arquitectura | Transformer (familia Qwen-Coder, segun tags; detalles no disponibles) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repo de 9,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta cuantizacion no proporciona detalles sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base. Las etiquetas indican que se trata de un modelo derivado de la familia Qwen-Coder, lo que sugiere una arquitectura transformer decoder-only con atencion causal, pero no se especifican el numero de capas, dimensiones ocultas, cabezas de atencion ni la longitud de contexto nativa.
+El modelo base DeepHat/DeepHat-V1-7B pertenece a la familia Qwen-Coder segun los tags de la model card, lo que sugiere una arquitectura transformer decoder-only con atencion por ventana deslizante y RoPE, aunque no se han publicado detalles especificos sobre numero de capas, dimensiones de atencion o configuracion de cabezas. El modelo cuenta con 7.615.616.512 parametros totales, lo que lo situa en la categoria de 7B.
 
-Tampoco se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado. La unica informacion tecnica concreta sobre esta version es el proceso de cuantizacion: conversion a GGUF con el metodo Q4_K_M mediante llama.cpp y el espacio GGUF-my-repo de ggml.ai, lo que implica una cuantizacion de 4 bits con mezcla de precisión (algunas capas en mayor precision). Para detalles sobre el entrenamiento del modelo base, se remite a la model card original de DeepHat/DeepHat-V1-7B.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o instruction tuning. La cuantizacion Q4_K_M aplicada reduce los pesos a 4 bits con un esquema de cuantizacion mixta K-quants, que mantiene mayor precision en las capas mas sensibles (tipicamente atencion y embeddings) y reduce el tamano del modelo a aproximadamente 4,5-5 GB de pesos, permitiendo su ejecucion en GPUs de consumo. La modificacion introducida por ricardokleber respecto a la conversion original de VISHNUDHAT no se detalla tecnicamente en la model card, mas alla de mencionar soporte para consultas via API desde aplicaciones de chat web y herramientas.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Generacion y asistencia en codigo, segun las etiquetas code y qwen-coder.
-- Aplicaciones de ciberseguridad, segun la etiqueta cybersecurity.
-- Tareas relacionadas con DevOps, segun la etiqueta devops.
-- Ejecucion local mediante llama.cpp, con soporte de CLI y servidor HTTP.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
-- Capacidades multilingues: solo se declara ingles.
+- Generacion de texto en ingles orientada a dominios tecnicos.
+- Generacion y asistencia de codigo, con especial enfasis en tareas de programacion (tag `qwen-coder`).
+- Conocimiento y asistencia en ciberseguridad (tag `cybersecurity`).
+- Soporte de tareas DevOps (tag `devops`).
+- Capacidad conversacional (tag `conversational`).
+- Compatibilidad con endpoints y llama.cpp, lo que facilita su integracion en aplicaciones de chat web y herramientas externas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado; no disponible para otros idiomas.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede integrarse en un editor o IDE mediante un servidor llama.cpp local, ofreciendo autocompletado y generacion de codigo sin depender de servicios en la nube, gracias a su tamano reducido en Q4_K_M (aproximadamente 4,7 GB).
-- Revision de codigo en pipelines de CI/CD: al ejecutarse con llama-server, puede exponerse como endpoint HTTP para analizar diffs o sugerir correcciones en entornos de integracion continua con recursos limitados.
-- Analisis de configuraciones y scripts de infraestructura: su orientacion a DevOps lo hace adecuado para revisar ficheros de despliegue, Dockerfiles o scripts de automatizacion en estaciones de trabajo locales.
-- Formacion y laboratorios de ciberseguridad: al poder ejecutarse en hardware de consumo, es util en entornos educativos donde se necesita un modelo de codigo sin conexion a internet.
-- Prototipado rapido de herramientas de desarrollo: la licencia Apache 2.0 permite integrar el modelo en productos internos o comerciales sin restricciones de uso.
-- Inferencia en equipos sin GPU dedicada: la cuantizacion Q4_K_M permite ejecutar el modelo en CPU mediante llama.cpp, adecuado para portatiles o servidores sin acelerador.
-- Despliegue en el borde (edge): su tamano permite incluirlo en contenedores o dispositivos con memoria limitada para tareas de generacion de texto y codigo.
+- Asistente de codigo en IDE local: el modelo puede integrarse en extensiones de editor mediante llama.cpp o servidores compatibles con API, ofreciendo autocompletado y explicacion de codigo en ingles sin depender de servicios en la nube, gracias a que la cuantizacion Q4_K_M cabe en GPUs de consumo.
+- Revision de codigo orientada a seguridad: el tag `cybersecurity` sugiere que el modelo puede utilizarse para identificar patrones vulnerables, malas practicas y configuraciones inseguras en fragmentos de codigo, integrándose en pipelines de revision previa a merge.
+- Generacion de scripts DevOps: el modelo puede producir scripts de automatizacion, ficheros de configuracion de infraestructura y comandos de despliegue, aprovechando su especializacion en `devops`.
+- Chat web autoalojado: la model card indica que se han realizado modificaciones para soportar consultas via API desde aplicaciones de chat web, por lo que es adecuado para desplegar un asistente conversacional interno en una organizacion.
+- Analisis de logs y alertas de seguridad: el modelo puede resumir y clasificar eventos de seguridad en ingles, ayudando a triaje inicial en centros de operaciones de seguridad (SOC) con coste de inferencia bajo.
+- Educacion y formacion tecnica: puede emplearse como tutor de programacion y conceptos de seguridad en ingles, generando explicaciones y ejemplos de codigo en un entorno controlado y sin conexion a internet.
+- Prototipado rapido de herramientas CLI: gracias a su compatibilidad con llama.cpp y su tamano reducido, es adecuado para pruebas locales de nuevas funcionalidades de generacion de codigo antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +56,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,7 GB para el fichero Q4_K_M; en la practica se recomiendan entre 5 y 6 GB de VRAM para incluir el contexto y overhead del runtime.
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM, como RTX 3060, RTX 4060, RTX 4070 o superiores; en entornos de servidor, A100, H100 o L40S son mas que suficientes.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM; tambien puede ejecutarse en CPU con memoria RAM suficiente (aproximadamente 6-8 GB).
-- Opciones de despliegue: llama.cpp (CLI y servidor), Ollama (mediante importacion del GGUF), y otros motores compatibles con GGUF como LM Studio o kobold.cpp. No se documenta soporte para vLLM o TGI en esta version cuantizada.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4,5-5,5 GB para los pesos Q4_K_M, mas overhead de contexto (kv cache) que depende de la longitud de contexto efectiva (no disponible). En la practica, se recomienda reservar 6-8 GB de VRAM para uso comodo.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A10, L4, A100 y H100. Cualquier GPU con 8 GB o mas de VRAM puede ejecutar el modelo con contexto moderado.
+- Cabe en GPU de consumo: si, en GPUs con 8 GB o mas de VRAM (por ejemplo RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070). En GPUs con 6 GB puede requerir reducir el contexto o descargar capas a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI, y endpoints de Hugging Face (tag `endpoints_compatible`). vLLM y TGI no estan confirmados para este formato GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| DeepHat-V1-7B-Q4_K_M-GGUF | 7,6 B | No disponible | Apache 2.0 | GGUF | Cuantizacion Q4_K_M, orientado a codigo y ciberseguridad |
-| Qwen2.5-Coder-7B (referencia de familia) | 7,6 B | No disponible en esta ficha | Apache 2.0 | Safetensors, GGUF | Modelo base de la familia Qwen-Coder; datos no verificados aqui |
-| DeepHat/DeepHat-V1-7B (modelo base) | 7,6 B | No disponible | Apache 2.0 | Safetensors | Version sin cuantizar del mismo modelo |
+| DeepHat-V1-7B-Q4_K_M-GGUF (este) | 7,6B | no disponible | Apache 2.0 | GGUF Q4_K_M | Especializado en codigo, ciberseguridad y DevOps; solo ingles |
+| DeepHat/DeepHat-V1-7B (base) | 7,6B | no disponible | Apache 2.0 | safetensors (presumible) | Modelo original sin cuantizar; requiere mas VRAM |
+| VISHNUDHAT/DeepHat-V1-7B-Q4_K_M-GGUF | 7,6B | no disponible | Apache 2.0 | GGUF Q4_K_M | Conversion previa en la que se basa este repo |
+| Qwen2.5-Coder-7B (referencia de familia) | 7,6B | 32K (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo generalista de codigo; no especializado en ciberseguridad |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con benchmarks frente a alternativas concretas.
+Nota: los datos de Qwen2.5-Coder-7B se incluyen como referencia de la familia arquitectonica mencionada en los tags; no se ha confirmado que DeepHat-V1-7B herede exactamente su configuracion.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card; al ser un modelo entrenado principalmente en ingles y codigo, puede presentar sesgos propios de esos dominios.
-- Riesgo de alucinacion: no se reportan evaluaciones de fiabilidad; como cualquier modelo de 7B, puede generar codigo o explicaciones incorrectas, por lo que se recomienda validacion humana en produccion.
-- Limitaciones de contexto o idioma: solo se declara soporte de ingles; el contexto nativo no se especifica y el ejemplo de servidor usa 2048 tokens, lo que puede limitar tareas que requieran ventanas mas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base y sus derivados deben cumplir las condiciones de la licencia original.
-- Caveats para produccion: esta es una cuantizacion de 4 bits, por lo que puede haber perdida de precision respecto al modelo original; no se han publicado evaluaciones de calidad de la cuantizacion. La model card de la cuantizacion no incluye detalles de seguridad, evaluaciones ni recomendaciones de uso responsable.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido ampliamente validado por la comunidad.
+- Sesgos conocidos: no se han publicado analisis de sesgos en la informacion disponible; al estar entrenado principalmente en ingles y en dominios tecnicos, es probable que presente sesgos hacia ese dominio y lengua.
+- Riesgo de alucinacion: como todo modelo de 7B cuantizado a 4 bits, puede generar codigo o afirmaciones plausibles pero incorrectas, especialmente en tareas de seguridad donde un falso negativo o positivo tiene consecuencias. Se recomienda validacion humana en produccion.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles; no se ha publicado la longitud de contexto, lo que impide garantizar ventanas largas. La cuantizacion Q4_K_M puede degradar ligeramente la calidad respecto al modelo base en tareas de razonamiento complejo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantias. Es responsabilidad del usuario cumplir con los terminos de la licencia del modelo base DeepHat/DeepHat-V1-7B.
+- Caveats para produccion: el repo es una cuantizacion de terceros (ricardokleber) basada en otra conversion (VISHNUDHAT), no una publicacion oficial del autor del modelo base; se recomienda verificar la integridad de los pesos y la reproducibilidad de la cuantizacion antes de desplegar en entornos criticos. Las modificaciones para soporte de API no estan documentadas tecnicamente en la model card.
+- Al ser un modelo especializado en ciberseguridad, existe riesgo de uso dual (generacion de exploits o analisis ofensivo); debe aplicarse con politicas de uso aceptable.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/ricardokleber/DeepHat-V1-7B-Q4_K_M-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ricardokleber/DeepHat-V1-7B-Q4_K_M-GGUF
 - Modelo base: https://huggingface.co/DeepHat/DeepHat-V1-7B
-- Espacio GGUF-my-repo de ggml.ai: https://huggingface.co/spaces/ggml-org/gguf-my-repo
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- Conversion previa en la que se basa: https://huggingface.co/VISHNUDHAT/DeepHat-V1-7B-Q4_K_M-GGUF

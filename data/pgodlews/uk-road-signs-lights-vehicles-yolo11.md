@@ -2,104 +2,101 @@
 
 ## Resumen
 
-`pgodlews/uk-road-signs-lights-vehicles-yolo11` es un detector de objetos basado en YOLO11, afinado por el usuario pgodlews para identificar en una sola pasada señales de tráfico, semáforos y vehículos en vídeo de salpicadero (dashcam) del Reino Unido. El modelo unifica en 17 clases lo que antes requería tres detectores separados (`uk-traffic-signs-yolo11`, `uk-traffic-lights-yolo11` y `uk-vehicles-yolo11`), manteniendo los identificadores 0 a 10 compatibles con el detector combinado anterior.
+`uk-road-signs-lights-vehicles-yolo11` es un detector de objetos basado en YOLO11, ajustado por el usuario pgodlews para identificar en una sola pasada señales de tráfico, semáforos y vehículos en vídeo de salpicadero (dashcam) del Reino Unido. El modelo cubre 17 clases repartidas en tres grupos: 8 grupos de señales, 3 tipos de cabezales de semáforo y 6 tipos de vehículo, sustituyendo a tres detectores independientes anteriores del mismo autor.
 
-Se distribuye en tres variantes de la familia YOLO11 (n, s y m) con 2,6 M, 9,4 M y 20,1 M de parámetros respectivamente, todas ellas con resolución de entrada 1280×960 y exportaciones ONNX incluidas para construir motores TensorRT. El entrenamiento se realizó exclusivamente con grabaciones de una única cámara frontal Tesla HW3 (1280×960 a 36 fps) en carreteras británicas, en condiciones de día, crepúsculo y noche.
+Se publica en tres variantes de la familia YOLO11 (n, s y m), con 2,6 M, 9,4 M y 20,1 M de parámetros respectivamente, y se distribuye en formato `.pt` de Ultralytics y como exportaciones ONNX a 960×1280 listas para construir motores TensorRT. El entrenamiento se realizó con grabaciones de una única cámara frontal Tesla HW3 a 1280×960 y 36 fps, en carreteras británicas, de día, al atardecer y de noche.
 
-Su relevancia radica en que ofrece un pipeline de detección único y ligero para percepción vial en el contexto normativo y visual del Reino Unido (señales, semáforos con flechas de filtro y tipologías de vehículos locales), con pesos pequeños (6-41 MB) aptos para dispositivos embebidos y sistemas de asistencia a la conducción.
+Es relevante para desarrolladores que necesitan un pipeline de percepción vial compacto y de baja latencia sobre hardware modesto, con una sola inferencia por fotograma en lugar de tres. La licencia AGPL-3.0 impone obligaciones importantes para uso comercial o en producto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLO11 (Ultralytics), detector de objetos de una etapa |
-| Parametros totales | 20,1 M (variante m); 9,4 M (variante s); 2,6 M (variante n) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | YOLO11 (Ultralytics), detector de una etapa |
+| Parámetros totales | 2,6 M (n) / 9,4 M (s) / 20,1 M (m) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | no disponible explícitamente; exportaciones ONNX opset 17 (1×3×960×1280, batch 1) compatibles con TensorRT |
-| Idiomas soportados | no disponible (modelo visual, sin componente de lenguaje) |
+| Tipos de cuantización | no disponible (exportaciones ONNX y motores TensorRT mencionados, sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponible (modelo de visión; el dominio es el Reino Unido) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch `.pt` y ONNX (`*-960x1280.onnx`) |
-| Resolucion de entrada | 1280×960 (imgsz=1280) |
-| Numero de clases | 17 (8 grupos de señales, 3 tipos de semáforo, 6 tipos de vehículo) |
-| Modelo base | Ultralytics/YOLO11 (finetune) |
-| Libreria | ultralytics |
-| Tamano del repositorio | 0,2 GB |
+| Formato de pesos | `.pt` (Ultralytics) y `.onnx` (opset 17, entrada 1×3×960×1280, batch 1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de YOLO11 de Ultralytics, un detector de objetos de una etapa con arquitectura CNN y cabeza de detección anclada libre. Se ofrecen tres escalas de la familia: n (nano, 2,6 M de parámetros), s (small, 9,4 M) y m (medium, 20,1 M), todas con entrada a 1280×960. La salida es una única pasada que devuelve cajas para 17 clases: 8 grupos de señales de tráfico, 3 tipos de cabeza de semáforo y 6 tipos de vehículo.
+El modelo es un ajuste fino (*finetune*) de `Ultralytics/YOLO11`, un detector de objetos de una etapa con arquitectura convolucional y cuello de agregación multi-escala. Se entrenó para predecir 17 clases en una única pasada: 8 grupos de señales (ids 0–7), 3 tipos de cabezales de semáforo (ids 8–10, alineados con el modelo previo `uk-road-signs-lights-yolo11`) y 6 clases de vehículo (ids 11–16). La resolución de inferencia recomendada es 1280 píxeles.
 
-Los datos de entrenamiento provienen de grabaciones de una sola cámara frontal Tesla HW3 (1280×960 a 36 fps) en carreteras del Reino Unido, en condiciones de día, crepúsculo y noche. El autor indica que el metraje, las etiquetas y el código de construcción no están publicados. No se detalla el número de tokens (no aplica), la composición exacta del dataset ni si se emplearon técnicas de RLHF/DPO (no aplica a un detector). Se incluye un script `postprocess.py` para filtrar cajas duplicadas de vehículos, heredado de `uk-vehicles-yolo11`, y se documenta que las exportaciones ONNX reproducen la salida del `.pt` con una diferencia máxima de 2,6e-5 sobre el valor máximo en 12 fotogramas de prueba.
+Los datos de entrenamiento proceden de la cámara frontal de un Tesla HW3 (1280×960, 36 fps) circulando por carreteras del Reino Unido, con condiciones de día, atardecer y noche. El autor indica explícitamente que el vídeo, las etiquetas y el código de construcción del dataset no están publicados. No se detalla el número de tokens ni el volumen exacto de imágenes de entrenamiento, ni si hubo etapas de entrenamiento adicionales más allá del ajuste supervisado estándar de Ultralytics. Se incluye un script `postprocess.py` que implementa un filtro de cajas duplicadas para los vehículos, heredado de `uk-vehicles-yolo11`.
 
 ## Capacidades
 
-- Detección de objetos en una sola pasada para 17 clases: 8 grupos de señales de tráfico del Reino Unido, 3 tipos de semáforo (incluidas cabezas con flecha de filtro) y 6 tipos de vehículo.
-- Compatibilidad de identificadores de clase 0-10 con el detector `uk-road-signs-lights-yolo11`, de modo que los clasificadores auxiliares que nombran señales y leen lámparas encendidas funcionan directamente sobre las cajas producidas.
-- Funcionamiento en condiciones de día, crepúsculo y noche, con robustez parcial frente a desenfoque de movimiento (el propio autor señala que algunas cabezas cercanas con flecha de filtro se detectan a través de desenfoque).
-- Exportación a ONNX (opset 17, entrada 1×3×960×1280, batch 1) para construir motores TensorRT.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de detección.
+- Detección de objetos en una sola pasada para 17 clases: 8 grupos de señales de tráfico, 3 tipos de cabezales de semáforo y 6 clases de vehículo.
+- Inferencia sobre fotogramas de vídeo de salpicadero a 1280×960, con umbral de confianza recomendado de 0,35.
+- Compatibilidad directa con clasificadores auxiliares previos: los ids 0–10 coinciden con `uk-road-signs-lights-yolo11`, de modo que los clasificadores que nombran señales o leen lámparas encendidas funcionan sobre las cajas de este detector sin cambios.
+- Exportación a ONNX (opset 17) y construcción de motores TensorRT; el autor reporta equivalencia numérica entre ONNX y `.pt` dentro de 2,6e-5 sobre 12 fotogramas de prueba.
+- Postprocesado específico para vehículos mediante `postprocess.py` (filtro de cajas duplicadas).
+- No dispone de capacidades de texto, razonamiento, tool calling, agentes ni multilingüismo: es exclusivamente un modelo de visión por computador.
 
 ## Casos de uso
 
-- Asistencia a la conducción (ADAS) en vehículos que circulen por el Reino Unido: el detector identifica señales, semáforos y vehículos en un único forward pass, lo que simplifica el pipeline de percepción y reduce la latencia frente a encadenar tres detectores separados.
-- Sistemas de dashcam con alertas en tiempo real: al ejecutarse sobre vídeo a 36 fps con pesos de 6-41 MB, puede desplegarse en dispositivos embebidos del vehículo para avisar de límites de velocidad, semáforos en rojo o vehículos cercanos.
-- Analítica de flota y revisión de incidentes: procesado offline de grabaciones para etiquetar automáticamente señales, semáforos y vehículos, facilitando la búsqueda de eventos concretos (por ejemplo, pasos por semáforo en ámbar) en horas de vídeo.
-- Alimentación de clasificadores secundarios: gracias a la compatibilidad de los ids 0-10 con `uk-road-signs-lights-yolo11`, los clasificadores que nombran cada señal y leen cada lámpara encendida pueden reutilizarse sin cambios sobre las cajas de este detector.
-- Investigación en percepción vial británica: útil como línea base para comparar detectores en el dominio específico de señales y semáforos del Reino Unido, con métricas publicadas por el autor en tres conjuntos de prueba.
-- Despliegue en vehículos comerciales (furgonetas, camiones) que operen en el Reino Unido: la variante n (2,6 M de parámetros, 6 MB) permite integrar la detección en hardware de bajo coste, sacrificando algo de precisión (mAP50 de 0,830 en señales frente a 0,869 de la variante m).
-- Construcción de motores TensorRT para producción: las exportaciones ONNX incluidas (opset 17, batch 1) permiten generar engines optimizados para GPUs NVIDIA con una fidelidad numérica verificada frente a los pesos `.pt`.
+- Asistencia a la conducción (ADAS) en vehículos británicos: el detector procesa cada fotograma de la dashcam y devuelve cajas de señales, semáforos y vehículos en una sola inferencia, lo que simplifica el pipeline y reduce la latencia frente a encadenar tres detectores.
+- Análisis de flota y telemetría de vehículos comerciales: permite registrar avistamientos de señales y semáforos a lo largo de rutas para auditorías de cumplimiento o mapas de infraestructura, aprovechando que el modelo cubre condiciones diurnas y nocturnas.
+- Sistemas de alerta de límite de velocidad o señales de prohibición: las 8 clases de señal y los clasificadores auxiliares compatibles con los ids 0–7 permiten identificar el tipo concreto de señal a partir de la caja detectada.
+- Detección de semáforos en intersecciones: las 3 clases de cabezal (ids 8–10) y el clasificador de lámpara encendida asociado permiten construir lógica de parada/marcha en cruces urbanos.
+- Conteo y clasificación de tráfico: las 6 clases de vehículo (coches, furgonetas, camiones, autobuses, etc.) permiten estimar composición de tráfico en grabaciones de carretera sin necesidad de un segundo modelo.
+- Despliegue en dispositivos embebidos: la variante `unified17-v2-n` (2,6 M de parámetros, 6 MB) está pensada para hardware con recursos limitados, y las exportaciones ONNX permiten generar motores TensorRT para GPUs de borde.
+- Procesado por lotes de vídeo archivado: con la variante `s` (9,4 M de parámetros) se obtiene aproximadamente el doble de velocidad de motor que con `m` a costa de una ligera pérdida de precisión, adecuada para analizar grandes volúmenes de grabaciones offline.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados) en el model-index de la model card son los siguientes. Los conjuntos de prueba son de etiquetado automático y no están publicados.
+Resultados declarados por el autor en el `model-index` de la model card. Todos los conjuntos de prueba están etiquetados automáticamente y no están publicados; las métricas figuran como no verificadas (`verified: false`).
 
-| Conjunto de prueba | Metrica | unified17-v2-m | unified17-v2-s | unified17-v2-n |
-|---|---|---|---|---|
-| UK front-dashcam 8-group sign test (742 frames, 1.406 cajas) | mAP50 | 0,869 | 0,853 | 0,830 |
-| UK front-dashcam 8-group sign test | mAP50-95 | 0,685 | 0,676 | 0,640 |
-| UK front-dashcam traffic-light test, cleaned (570 frames, 1.907 cajas) | mAP50 | 0,727 | 0,699 | 0,680 |
-| UK front-dashcam traffic-light test, cleaned | mAP50-95 | 0,584 | 0,562 | 0,529 |
-| UK front-dashcam vehicle validation set (3.760 frames, 5.359 cajas) | mAP50 | 0,808 | 0,802 | 0,772 |
-| UK front-dashcam vehicle validation set | mAP50-95 | 0,665 | 0,651 | 0,616 |
-
-No se han publicado resultados de benchmarks adicionales (por ejemplo, COCO, MMLU o HumanEval) en la información disponible.
+| Conjunto de prueba | Variante | mAP50 | mAP50-95 |
+|---|---|---:|---:|
+| Señales, 8 clases (742 fotogramas, 1.406 cajas) | `unified17-v2-m` | 0,869 | 0,685 |
+| Señales, 8 clases | `unified17-v2-s` | 0,853 | 0,676 |
+| Señales, 8 clases | `unified17-v2-n` | 0,830 | 0,640 |
+| Semáforos, 3 clases (570 fotogramas, 1.907 cajas) | `unified17-v2-m` | 0,727 | 0,584 |
+| Semáforos, 3 clases | `unified17-v2-s` | 0,699 | 0,562 |
+| Semáforos, 3 clases | `unified17-v2-n` | 0,680 | 0,529 |
+| Vehículos, 6 clases (validación, 3.760 fotogramas, 5.359 cajas) | `unified17-v2-m` | 0,808 | 0,665 |
+| Vehículos, 6 clases | `unified17-v2-s` | 0,802 | 0,651 |
+| Vehículos, 6 clases | `unified17-v2-n` | 0,772 | 0,616 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los pesos (6-41 MB) y la entrada 1280×960, la huella es reducida y cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: no especificadas por el autor; las exportaciones ONNX están pensadas para construir motores TensorRT, lo que apunta a GPUs NVIDIA (por ejemplo, RTX 4090, A100, H100) como objetivo de despliegue acelerado.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU NVIDIA moderna con TensorRT; la variante n (2,6 M de parámetros) está pensada para dispositivos pequeños.
-- Opciones de despliegue: Ultralytics (`.pt`), ONNX Runtime y TensorRT a partir de los ONNX incluidos (`*-960x1280.onnx`, opset 17, batch 1).
-- Latencia y throughput estimados: no disponibles; el autor indica que la variante s ofrece aproximadamente el doble de velocidad de motor que la m, sin cifras absolutas.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los pesos (6 MB, 19 MB y 41 MB para n, s y m) y la resolución de entrada 960×1280, el consumo es reducido y cabe con holgura en cualquier GPU con unos pocos GB de memoria.
+- GPU recomendadas: no especificadas por el autor. Las exportaciones ONNX están orientadas a construir motores TensorRT, lo que apunta a GPUs NVIDIA (Jetson, RTX, A100/H100 según el despliegue).
+- Compatibilidad con GPU de consumo: sí; las tres variantes son lo bastante pequeñas para ejecutarse en GPUs de consumo actuales, y la variante `n` está pensada para dispositivos pequeños.
+- Opciones de despliegue: Ultralytics (`.pt`), ONNX Runtime (`.onnx`), TensorRT (a partir de las exportaciones ONNX); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de visión.
+- Latencia y throughput: no se publican cifras concretas. El autor indica únicamente que la variante `s` ofrece aproximadamente el doble de velocidad de motor que `m`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Clases | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `pgodlews/uk-road-signs-lights-vehicles-yolo11` (este) | 2,6 M / 9,4 M / 20,1 M | 1280×960 | mAP50 0,869 (señales), 0,727 (semáforos), 0,808 (vehículos) con variante m | AGPL-3.0 | Hugging Face (0 descargas, 0 likes) |
-| `pgodlews/uk-road-signs-lights-yolo11` (predecesor combinado) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| `pgodlews/uk-vehicles-yolo11` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| `pgodlews/uk-traffic-signs-yolo11` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| `uk-road-signs-lights-vehicles-yolo11` (este) | 2,6 M / 9,4 M / 20,1 M | 17 (señales, semáforos, vehículos) | 960×1280 | AGPL-3.0 | Hugging Face |
+| `uk-road-signs-lights-yolo11` (mismo autor) | no disponible | 11 (señales y semáforos) | no disponible | AGPL-3.0 (según repo del autor) | Hugging Face |
+| `uk-vehicles-yolo11` (mismo autor) | no disponible | 6 (vehículos) | no disponible | AGPL-3.0 (según repo del autor) | Hugging Face |
+| `Ultralytics/YOLO11` (modelo base) | 2,6 M / 9,4 M / 20,1 M | 80 (COCO) | configurable | AGPL-3.0 | Hugging Face / GitHub |
 
-No se dispone de datos de benchmarks de los modelos predecesores en la información proporcionada, por lo que la comparación cuantitativa con ellos no es posible. La ventaja declarada de este modelo es la unificación de tres detectores en una sola pasada con compatibilidad de ids 0-10.
+La ventaja principal frente a los detectores previos del mismo autor es la unificación en una sola pasada y la compatibilidad de ids con los clasificadores auxiliares ya existentes. Frente al YOLO11 base de COCO, este modelo está especializado en el dominio británico de carretera y cubre clases que COCO no distingue (tipos de señal, cabezales de semáforo).
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con metraje de una única cámara (Tesla HW3 frontal, 1280×960 a 36 fps) en carreteras del Reino Unido; la generalización a otras cámaras, montajes, países o condiciones de iluminación no está garantizada.
-- El metraje, las etiquetas y el código de construcción no están publicados, lo que impide reproducir el entrenamiento o auditar la calidad del etiquetado; los conjuntos de prueba son de etiquetado automático y no publicados.
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en el model-index.
-- Riesgo de detecciones débiles en objetos distantes y de cajas imprecisas bajo desenfoque de movimiento, según reconoce el propio autor en los ejemplos.
-- Licencia AGPL-3.0: impone obligaciones de copyleft que pueden afectar al uso comercial en productos propietarios; conviene revisar la compatibilidad antes de integrarlo en producción.
-- El modelo no tiene componente de lenguaje ni capacidades de razonamiento, tool calling o agentes; cualquier funcionalidad de ese tipo debe construirse por encima.
-- No se especifican sesgos conocidos ni limitaciones idiomáticas (no aplica).
-- El repositorio registra 0 descargas y 0 likes, lo que sugiere un modelo recién publicado y sin validación comunitaria.
+- Sesgo de dominio: todo el entrenamiento proviene de una única cámara (Tesla HW3) y de carreteras del Reino Unido; el rendimiento fuera de ese dominio (otras cámaras, otros países, otras condiciones de iluminación) no está validado.
+- Datos no publicados: el vídeo, las etiquetas y el código de construcción del dataset no están disponibles, lo que impide reproducir el entrenamiento o auditar la composición de los datos.
+- Etiquetado automático: los conjuntos de prueba están etiquetados por máquina y las métricas figuran como no verificadas, por lo que deben tomarse como indicativas.
+- Riesgo de falsos negativos y cajas débiles: el propio autor señala en los ejemplos que algunos cabezales y señales lejanos reciben cajas con confianza inferior a 0,6 y que el desenfoque de movimiento degrada la detección.
+- Licencia AGPL-3.0: impone obligaciones de liberación de código fuente derivado en caso de distribución o de ofrecer el servicio en red; es un caveat relevante para uso comercial o en producto propietario.
+- Sin datos de cuantización publicados: no se documentan variantes INT8 o FP16 ni su impacto en precisión.
+- Ausencia de benchmarks comparativos con otros detectores: no hay comparación directa con modelos externos en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pgodlews/uk-road-signs-lights-vehicles-yolo11
-- Modelo predecesor combinado: https://huggingface.co/pgodlews/uk-road-signs-lights-yolo11
-- Detector de señales: https://huggingface.co/pgodlews/uk-traffic-signs-yolo11
-- Detector de semáforos: https://huggingface.co/pgodlews/uk-traffic-lights-yolo11
-- Detector de vehículos: https://huggingface.co/pgodlews/uk-vehicles-yolo11
-- Modelo base: Ultralytics/YOLO11 (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Modelo en Hugging Face: https://huggingface.co/pgodlews/uk-road-signs-lights-vehicles-yolo11
+- Detector previo de señales y semáforos: https://huggingface.co/pgodlews/uk-traffic-signs-yolo11
+- Detector previo de semáforos: https://huggingface.co/pgodlews/uk-traffic-lights-yolo11
+- Detector combinado previo de señales y semáforos: https://huggingface.co/pgodlews/uk-road-signs-lights-yolo11
+- Detector previo de vehículos: https://huggingface.co/pgodlews/uk-vehicles-yolo11
+- Modelo base: https://huggingface.co/Ultralytics/YOLO11
+- Repositorio Ultralytics (YOLO11): https://github.com/ultralytics/ultralytics

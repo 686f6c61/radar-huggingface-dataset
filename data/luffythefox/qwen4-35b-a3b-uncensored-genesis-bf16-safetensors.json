@@ -51,7 +51,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-18T05:40:49.097Z",
-  "removal_pattern": "reupload",
+  "removal_pattern": "short_lived",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],

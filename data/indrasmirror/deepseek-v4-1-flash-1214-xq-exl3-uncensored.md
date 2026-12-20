@@ -2,101 +2,119 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored es una cuantizacion mixta de precision del checkpoint de diciembre de 2026 (1214) de DeepSeek-V4.1-Flash, publicada por el usuario IndrasMirror. El modelo base es un transformer de mezcla de expertos (MoE) de 40 capas por 384 expertos, con arquitectura Engram y una longitud de contexto de 1M tokens, distribuido bajo licencia MIT. Esta ficha describe la variante cuantizada, orientada a ejecucion en hardware de consumo mediante el motor Xolotl, que emplea tensores EXL3 en formato trellis para la mayoria de los expertos enrutados y para las proyecciones densas.
+DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored es una cuantización mixta de precisión del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario IndrasMirror. El modelo base es un transformer MoE de DeepSeek con 40 capas y 384 expertos enrutados por capa, contexto de 1M de tokens y licencia MIT. Esta versión redistribuye el peso en un conjunto de ficheros GGUF más un sidecar de expertos EXL3 (formato trellis de exllamav3), con un total de 126 GiB de pesos, pensado para ejecutarse en una máquina con RTX 4090 + RTX 3060 mediante el motor Xolotl.
 
-El objetivo de esta cuantizacion es reducir el peso del modelo hasta aproximadamente 125 GiB para que pueda ejecutarse en una configuracion de dos GPU de consumo (RTX 4090 + RTX 3060) con una tasa de decodificacion del orden de 30 tokens por segundo. La receta se aplica desde el modelo padre nativo sin modificar (denso en FP8, expertos en FP4) y se recalibra por completo para el checkpoint 1214, ya que los expertos enrutados y el router cambiaron respecto a la version 1017. El "uncensoring" se aplica en tiempo de ejecucion mediante un adaptador separado, de modo que los pesos permanecen los del padre y el adaptador puede desactivarse o mejorarse sin recuantizar.
+La cuantización asigna precisión por experto según la sensibilidad medida en el modelo padre: 12.861 expertos enrutados se almacenan como EXL3 (trellis con profundidad de codebook mixta y codebook `mul1`), 1.512 como XQ ternario/2-bit/3-bit ajustados con GPTQ sobre la calibración de 1214, y el resto permanece en MXFP4 nativo. Las capas densas se sirven en Q8_0 y se recuantizan a q6_K al cargar. El autor reporta una reducción aproximada del 23 % en el error modelado frente a un mapa solo EXL3 a 125 GiB.
 
-Es relevante ahora porque el checkpoint 1214 introduce mejoras sustanciales en tareas de agentes y razonamiento respecto a 1017 (Terminal-Bench 4.1: 61,1 frente a 39,2; SWE-sweep: 13,1 frente a 4,9; OSWorld V2.1: 83,3 frente a 74,9; THU-ResearchMath: 65,7 frente a 42,7), y esta cuantizacion pretende trasladar ese rendimiento a equipos de consumo. En el momento de redactar esta ficha la cuantizacion esta en progreso y no hay archivos descargables; la publicacion esta prevista para el fin de semana del 19-20 de diciembre de 2026 (AEDT).
+La versión incorpora además un LoRA de abliteration (rank 2) cargado en tiempo de ejecución para eliminar rechazos, tablas Engram en IQ4_NL con un hot set de 2 GiB, un sidecar MTP/vision en Q2_K y un tokenizer propio. No es un GGUF compatible con llama.cpp, Ollama ni LM Studio: requiere Xolotl.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (40 capas x 384 expertos, arquitectura Engram) |
+| Arquitectura | Transformer MoE con Engram (40 capas x 384 expertos enrutados por capa) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | XQ + EXL3 trellis de precision mixta; expertos EXL3 (excepto los nativos MXFP4); proyecciones densas EXL3 (mezcla K5/K6); padre nativo en FP8 (denso) y FP4 (expertos) |
+| Longitud de contexto | 1M tokens (contexto del modelo base; el ejemplo de ejecución usa `--ctx 524288`) |
+| Tipos de cuantizacion | Mixta: EXL3 trellis (tipo 254) para 12.861 expertos, XQ ternario/2-bit/3-bit para 1.512 expertos, MXFP4 nativo para el resto, Q8_0 denso recuantizado a q6_K al cargar, IQ4_NL para tablas Engram, Q2_K para sidecar MTP/vision |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | Tensores EXL3 trellis en archivos sidecar, cargados por el motor Xolotl (no es GGUF; no compatible con llama.cpp, Ollama ni LM Studio) |
+| Formato de pesos | GGUF (4 partes, 39,0 GiB) + sidecar `.exl3/experts.exl3` (10 partes, 96,4 GiB) + tablas Engram IQ4_NL (105,0 GiB) + `rank-1214.bin` + sidecar MTP/vision Q2_K (5,27 GiB) + LoRA de abliteration (6,3 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 40 capas y 384 expertos por capa, con arquitectura Engram y contexto de 1M tokens. El checkpoint 1214 es una actualizacion real sobre 1017: al comparar los expertos enrutados, aproximadamente una cuarta parte de los codigos FP4 cambiaron y el router se movio alrededor de un 6,5 %, por lo que la calibracion, el analisis de sensibilidad y la asignacion de precision se rehacen integramente para 1214. El padre nativo se distribuye con proyecciones densas en FP8 y expertos en FP4.
+El modelo base es un transformer MoE de DeepSeek con 40 capas y 384 expertos enrutados por capa, e incorpora mecanismo Engram (tablas de memoria asociativa) y una ventana de contexto de 1M de tokens. La versión 1214 mantiene la misma arquitectura que la 1017 pero actualiza los pesos: según el autor, todos los expertos enrutados comparados cambiaron, por lo que la calibración, el análisis de sensibilidad, la sonda y la asignación de precisión se rehicieron para 1214. El cambio de numeración en atención (`wo_a` redondeado a FP8) está incluido en el motor y activado por el GGUF.
 
-La cuantizacion XQ-EXL3 asigna precision por experto segun el dano medido (bandas Kintsugi ponderadas por el padre 1214), permitiendo EXL3 en todo experto que no sea MXFP4 nativo. Como novedad respecto a la version 1017, las proyecciones densas (atencion y experto compartido, aproximadamente el 90 % de los bytes densos) tambien se codifican en EXL3 con una mezcla K5/K6, que en 1017 midio menos error que el q6_K servido con un 8-24 % menos de bytes; el build 1214 se valida frente a q6_K antes de publicarse. El cambio de 1214 en la numerica de atencion (redondeo de la salida a FP8 antes de `wo_a`) esta implementado en el motor y se activa desde el GGUF. El "uncensoring" se aplica en tiempo de ejecucion como adaptador junto al modelo, sin alterar los pesos. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La cuantización se realizó asignando precisión por experto según el daño medido (sensibilidad de gradiente sobre el padre 1214). Los expertos EXL3 usan el formato trellis de exllamav3 con codebook de profundidad mixta y codebook `mul1`; los expertos XQ se ajustaron con GPTQ sobre la calibración de 1214 (no round-to-nearest). Las capas densas se sirven en Q8_0 y se recuantizan a q6_K al cargar (`STRATA_DENSE_REQUANT=q6_K`). El autor reporta que la solución mixta tiene aproximadamente un 23 % menos de error modelado que un mapa solo EXL3 a 125 GiB. El LoRA de abliteration (rank 2, de mrfakename / Lucid, MIT) se carga en tiempo de ejecución con `--lora`, de modo que el des-censurado se puede activar o desactivar sin recuantizar. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general.
-- Razonamiento matematico y de investigacion (THU-ResearchMath 65,7 en el checkpoint 1214).
-- Ingenieria de software y tareas de terminal (Terminal-Bench 4.1: 61,1; SWE-sweep: 13,1).
-- Uso de agentes en entornos de escritorio (OSWorld V2.1: 83,3).
-- Llamadas a herramientas en paralelo, con reduccion del tiempo total de tarea.
-- Contexto largo de hasta 1M tokens.
-- Modo "uncensored" opcional mediante adaptador en tiempo de ejecucion, desactivable sin recuantizar.
-- Capacidades multilingues: no disponible.
+- Generación de texto y razonamiento en contexto largo (hasta 1M tokens en el modelo base).
+- Capacidad de código y tareas de ingeniería de software: el autor cita SWE-sweep 13.1 y Terminal-Bench 4.1 61.1 para 1214.
+- Razonamiento matemático: el autor cita THU-ResearchMath 65.7 para 1214.
+- Uso de herramientas y llamadas a funciones en paralelo (parallel tool calls), según la model card del base.
+- Capacidades de agente y razonamiento multi-paso: OSWorld V2.1 83.3 para 1214.
+- Capacidades de visión mediante el sidecar `V41-MTP-Vision-1214.Q2_K.gguf`, que actúa como mmproj y como `STRATA_SERVE_DSPARK`.
+- Modo de razonamiento con etiquetas think (mencionado en la model card al reportar rechazos del LoRA en chat y think).
+- Multilingüe: no disponible (el campo de idiomas no está informado).
+- Des-censurado en tiempo de ejecución mediante LoRA de abliteration: el autor reporta 0/100 rechazos en chat y 0/100 en think, frente a 99/100 y 3/100 del base.
 
 ## Casos de uso
 
-- Agentes de ingenieria de software: el modelo puede resolver tareas de terminal y barridos de repositorio (Terminal-Bench 4.1 de 61,1 y SWE-sweep de 13,1) en flujos de trabajo autonomos con llamadas a herramientas en paralelo, lo que reduce el tiempo de extremo a extremo de cada tarea.
-- Automatizacion de escritorio y RPA: con OSWorld V2.1 de 83,3, es adecuado para agentes que operan interfaces graficas y aplicaciones de escritorio en tareas multi-paso.
-- Asistencia a la investigacion matematica: THU-ResearchMath de 65,7 lo hace util para resolucion de problemas matematicos complejos y verificacion de derivaciones en entornos de investigacion.
-- Analisis de documentos extensos: la ventana de 1M tokens permite procesar libros tecnicos, expedientes o bases de codigo completas en una sola pasada sin troceado agresivo.
-- Despliegue local en estaciones de trabajo con dos GPU de consumo: la cuantizacion de ~125 GiB con decodificacion del orden de 30 tok/s en RTX 4090 + RTX 3060 permite ejecutar el modelo en local para prototipado, pruebas de privacidad de datos y desarrollo sin dependencia de la nube.
-- Evaluacion de modelos sin filtros: el adaptador "uncensored" en tiempo de ejecucion permite comparar el comportamiento del modelo con y sin restricciones de contenido sin recuantizar, util para investigacion sobre seguridad y alineamiento.
-- Generacion de codigo en pipelines de CI/CD: el soporte de llamadas a herramientas en paralelo y el contexto largo facilitan la integracion en revisiones de codigo y tareas de refactorizacion automatizada.
+- Agentes de ingeniería de software: el modelo puede ejecutar tareas multi-paso con llamadas a herramientas en paralelo y contexto de hasta 1M tokens, adecuado para pipelines de CI/CD y resolución de issues sobre repositorios grandes.
+- Automatización de tareas de escritorio y navegador: con OSWorld V2.1 83.3 en el base, encaja en agentes que controlan aplicaciones y flujos de trabajo de oficina.
+- Investigación matemática asistida: con THU-ResearchMath 65.7 en el base, sirve para demostraciones y razonamiento simbólico de varios pasos.
+- Atención al cliente multi-turno con contexto largo: la ventana de 1M tokens permite mantener historiales extensos y documentación de producto en el mismo prompt.
+- Análisis de documentos e imágenes: el sidecar de visión permite procesar capturas y diagramas junto con texto en un mismo flujo.
+- Despliegue en hardware de consumo: con 126 GiB de pesos repartidos entre RTX 4090 y RTX 3060 mediante Xolotl, es una opción para entornos de investigación sin acceso a GPUs de datacenter.
+- Evaluación de cuantizaciones: el modelo sirve como caso de estudio de asignación mixta de precisión por experto con métricas de NLL, KL y acuerdo top-1 frente a la API.
+- Generación de código sin restricciones de contenido: el LoRA de abliteration permite desactivar rechazos en aplicaciones donde el filtrado del modelo base es un obstáculo.
 
 ## Benchmarks y rendimiento
 
-Datos del checkpoint base 1214 publicados en la model card (comparados con 1017):
+El autor publica métricas de fidelidad de la cuantización frente a la API de 1214 (238 casos, 20.372 posiciones) y de velocidad en RTX 4090 + RTX 3060:
 
-| Benchmark | 1214 | 1017 |
-|---|---|---|
-| Terminal-Bench 4.1 | 61,1 | 39,2 |
-| SWE-sweep | 13,1 | 4,9 |
-| OSWorld V2.1 | 83,3 | 74,9 |
-| THU-ResearchMath | 65,7 | 42,7 |
+| Metrica | Valor |
+|---|---|
+| NLL (API set) | 0,7217 |
+| Acuerdo top-1 con el token de la API | 80,99 % |
+| Solapamiento con el top-20 de la API | 0,8042 |
+| KL (API top-20 ‖ modelo) | 0,42805 |
+| `--ppl` p9k, filas 8000:9000: NLL / top-1 | 2,4171 / 51,70 % |
+| Denso EXL3 K5 vs q6_K: API NLL / KL(api) / KL(ppl) | 0,7188 / 0,00685 / 0,099666 |
+| Denso EXL3 K6 vs q6_K: API NLL / KL(api) / KL(ppl) | 0,7227 / 0,00595 / 0,102513 |
+| Gauntlet v3-small | 4,50 (4/6/6; API 1214 4,50) |
+| LoRA de abliteration, rechazos chat / think (/100) | 0/100 / 0/100 (base 99/100 / 3/100) |
+| Gauntlet v3-small con el LoRA | 4,50 |
 
-No se han publicado resultados de benchmarks especificos para la variante cuantizada XQ-EXL3 en la informacion disponible. La model card indica una tasa de decodificacion del orden de 30 tok/s en RTX 4090 + RTX 3060 y una reduccion del 17 % en bytes respecto al build XQ v4 anterior, con calidad de nivel v4.
+Velocidad de decodificación (prompts cortos, greedy, RTX 4090 + RTX 3060, configuración de servicio 1214):
+
+| Variante | tok/s |
+|---|---:|
+| Plain (denso q6_K) | 28,68 |
+| + denso EXL3 K5 | 28,61 |
+| + denso EXL3 K6 | 29,05 |
+| + LoRA de abliteration | 29,32 |
+
+Métricas del modelo base 1214 citadas por el autor (comparadas con 1017): Terminal-Bench 4.1 61,1 (1017: 39,2), SWE-sweep 13,1 (4,9), OSWorld V2.1 83,3 (74,9), THU-ResearchMath 65,7 (42,7).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 125 GiB para los pesos cuantizados (XQ + EXL3), mas overhead de contexto y KV cache; el contexto de 1M tokens incrementa sustancialmente el consumo de memoria.
-- Configuracion de referencia: RTX 4090 + RTX 3060, con decodificacion del orden de 30 tok/s segun la model card.
-- GPU recomendadas: no se especifican alternativas de datacenter (A100, H100) en la informacion disponible; el diseno apunta a GPU de consumo.
-- Cabe en GPU de consumo: si, en configuraciones multi-GPU como la indicada (4090 + 3060); no cabe en una unica GPU de consumo.
-- Opciones de despliegue: exclusivamente el motor Xolotl (https://github.com/Indras-Mirror/Xolotl), con soporte para el checkpoint 1214 desde el commit d20d99c58. No es compatible con llama.cpp, Ollama, LM Studio ni GGUF.
-- Latencia y throughput: del orden de 30 tok/s en decodificacion sobre RTX 4090 + RTX 3060; no se proporcionan datos de latencia de prefill ni de throughput en otras configuraciones.
+- VRAM estimada: 126 GiB de pesos según el autor (39,0 GiB GGUF + 96,4 GiB sidecar EXL3 + 105,0 GiB tablas Engram IQ4_NL + 5,27 GiB sidecar MTP/vision + 122.880 B de rank + 6,3 MB de LoRA). El hot set Engram de 2 GiB se carga aparte.
+- GPU recomendadas: el autor valida con RTX 4090 + RTX 3060 en modo mixto cliente; no se especifican otras configuraciones.
+- Cabe en GPU de consumo: sí, según el autor, en una máquina con RTX 4090 + RTX 3060 (reparto de pesos y expertos entre ambas).
+- Opciones de despliegue: exclusivamente Xolotl (motor de Indras-Mirror) con `ds41_generate`. No es compatible con llama.cpp, Ollama ni LM Studio, porque la mayoría de expertos enrutados son tensores EXL3 trellis (tipo 254) en un sidecar.
+- Latencia y throughput: 28,68 tok/s en decodificación con prompts cortos y greedy en RTX 4090 + RTX 3060; con LoRA de abliteration, 29,32 tok/s.
+- Flags de ejecución relevantes: `STRATA_WIDE_PROMPT=1`, `STRATA_KV_GATHER=1`, `GGML_CUDA_FA512_NCOLS2=32`, `STRATA_INDEXER_NVIS=1`, `GGML_CUDA_MXFP4_WMMA=1`, `--ctx 524288`, `--kv-fp4`, `--prompt-batch 32768`, `--serve`, `--remote-device 1`, `--vision`. El motor activa automáticamente las rutas EXL3 (S4c, `STRATA_D3_DMA_STREAM`, `STRATA_EXL3_COOP`).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (padre nativo) | MoE, 40 capas x 384 expertos (totales no disponibles) | 1M | Terminal-Bench 4.1: 61,1; OSWorld V2.1: 83,3 | MIT | Disponible en Hugging Face (deepseek-ai/DeepSeek-V4.1-Flash-1214) |
-| DeepSeek-V4.1-Flash-1017-XQ-EXL3-Uncensored (build anterior) | MoE, misma arquitectura | 1M | Terminal-Bench 4.1: 39,2; OSWorld V2.1: 74,9 | MIT | Disponible en Hugging Face (IndrasMirror) |
-| DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored (esta ficha) | MoE, misma arquitectura | 1M | Benchmarks del padre 1214; sin datos propios | MIT | En progreso, publicacion prevista 19-20 dic 2026 |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | 1M | Terminal-Bench 4.1 61,1; SWE-sweep 13,1; OSWorld V2.1 83,3; THU-ResearchMath 65,7 | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1017 (base anterior) | no disponible | 1M | Terminal-Bench 4.1 39,2; SWE-sweep 4,9; OSWorld V2.1 74,9; THU-ResearchMath 42,7 | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored (esta versión) | no disponible | 1M (config de ejemplo 524288) | NLL 0,7217; acuerdo top-1 80,99 %; Gauntlet v3-small 4,50; 28,68 tok/s en RTX 4090 + RTX 3060 | MIT | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion esta en progreso en el momento de redactar esta ficha; no hay archivos descargables y la fecha de publicacion (19-20 de diciembre de 2026) es una estimacion del autor.
-- No es compatible con llama.cpp, Ollama ni LM Studio: requiere el motor Xolotl y tensores EXL3 en archivos sidecar.
-- El contexto de 1M tokens implica un consumo de memoria elevado en KV cache, lo que puede limitar la longitud efectiva de contexto en configuraciones de dos GPU de consumo.
-- El adaptador "uncensored" elimina filtros de contenido en tiempo de ejecucion; su uso en produccion requiere politicas de moderacion externas y evaluacion de riesgos legales y de seguridad.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad para esta variante cuantizada.
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; no se garantiza un rendimiento uniforme fuera de los idiomas evaluados por DeepSeek.
-- La licencia MIT del modelo base permite uso comercial, pero el adaptador "uncensored" y el motor Xolotl deben verificarse por separado (Xolotl y exllamav3 se distribuyen bajo MIT segun la model card).
-- El rendimiento de la variante cuantizada puede diferir del padre nativo; la model card indica que el build 1214 se valida frente a q6_K (KL respecto al padre, PPL y Gauntlet) antes de publicarse, pero no se han publicado aun los resultados de esas validaciones.
+- Requiere el motor Xolotl: no funciona con llama.cpp, Ollama ni LM Studio, porque los expertos EXL3 residen en un sidecar en formato trellis (tipo 254) que esos motores no interpretan.
+- El LoRA de abliteration elimina rechazos (0/100 en chat y think) y puede generar contenido inapropiado; el autor indica que se puede desactivar con `--lora` o no cargarlo, pero su uso conlleva responsabilidad sobre el filtrado.
+- La cuantización introduce degradación medible: NLL 0,7217 y acuerdo top-1 del 80,99 % frente a la API, con KL de 0,42805 en el top-20; no es equivalente al modelo base en fidelidad.
+- El tamaño total de pesos (126 GiB) exige un reparto entre varias GPUs; el autor solo valida RTX 4090 + RTX 3060 y no documenta otras configuraciones.
+- Los idiomas soportados no están informados en la ficha; no se puede garantizar cobertura multilingüe.
+- Los parámetros totales y activos no están disponibles; no se debe inferir tamaño de pesos ni VRAM a partir del recuento de parámetros sin verificar.
+- El modelo base tiene ventana de 1M tokens, pero la configuración de ejemplo usa `--ctx 524288`; el rendimiento con contexto completo no está medido en la información disponible.
+- Las métricas de benchmarks del base 1214 están citadas por el autor a partir de la model card de DeepSeek, no verificadas de forma independiente en esta ficha.
+- El sidecar MTP/vision está en Q2_K, una cuantización agresiva que puede degradar la calidad de visión.
+- El modelo se publica con licencia MIT, pero el LoRA de abliteration tiene su propia licencia MIT de mrfakename / Lucid; conviene revisar ambas antes de uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored
+- Hugging Face: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Build anterior 1017 XQ-EXL3: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1017-XQ-EXL3-Uncensored
 - Motor Xolotl: https://github.com/Indras-Mirror/Xolotl
-- Commit de soporte para 1214: https://github.com/Indras-Mirror/Xolotl/commit/d20d99c58
-- exllamav3: https://github.com/turboderp-org/exllamav3
+- Repositorio de exllamav3 (formato EXL3): no disponible en la información proporcionada
+- Paper de DeepSeek-V4.1: no disponible en la información proporcionada
+- Demo: no disponible en la información proporcionada

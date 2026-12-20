@@ -31,7 +31,7 @@
     "endpoints_compatible",
     "region:us",
     "base_model:z-lab/gpt-oss-120b-DFlash",
-    "base_model:finetune:z-lab/gpt-oss-120b-DFlash"
+    "base_model:drafter:z-lab/gpt-oss-120b-DFlash"
   ],
   "likes": 0,
   "downloads_30d": 0,

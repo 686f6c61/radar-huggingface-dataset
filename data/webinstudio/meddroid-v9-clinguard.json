@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "webinstudio/meddroid-v9-clinguard",
+  "slug": "webinstudio-meddroid-v9-clinguard",
+  "author": "webinstudio",
+  "url": "https://huggingface.co/webinstudio/meddroid-v9-clinguard",
+  "created_at": "2026-12-20T00:11:38.000Z",
+  "updated_at": "2026-12-20T00:20:59.000Z",
+  "license": "health-ai-developer-foundations",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "medical",
+    "medgemma",
+    "meddroid",
+    "offline-ai",
+    "clinical-decision-support",
+    "en",
+    "base_model:google/medgemma-4b-it",
+    "base_model:quantized:google/medgemma-4b-it",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3880263168,
+  "parameters_human": "3.88B",
+  "storage_bytes": 2489893920,
+  "storage_human": "2.5 GB",
+  "context_length": 131072,
+  "base_model": "google/medgemma-4b-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

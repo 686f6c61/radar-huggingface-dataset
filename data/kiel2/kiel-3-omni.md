@@ -2,84 +2,88 @@
 
 ## Resumen
 
-kiel-3-Omni es un modelo multimodal conversacional desarrollado por KielTech, construido sobre Kiel-2.1-Omni (kiel2/Kiel-2.1-Omni). Integra en un unico backbone capacidades de voz, comprension de imagenes, generacion nativa de imagenes y razonamiento en cadena de pensamiento (CoT), mediante un pipeline de entrenamiento modular en cinco fases que combina adaptadores LoRA fusionados sin perdida de rendimiento.
+kiel-3-Omni es un modelo conversacional multimodal desarrollado por KielTech, publicado en Hugging Face bajo el identificador `kiel2/kiel-3-Omni`. Se construye sobre `deepseek-ai/Janus-Pro-1B` mediante una tubería de entrenamiento modular en cinco fases que integra adaptadores de voz, ajuste supervisado de texto (SFT), comprensión visual, generación nativa de imágenes y razonamiento con cadena de pensamiento (CoT). El repositorio contiene la release unificada de las cinco fases, con los adaptadores fusionados sin pérdida en los pesos principales para inferencia sin sobrecoste.
 
-El modelo amplia el vocabulario nativo con 2048 tokens de codec de audio EnCodec (rango 102400-104448) integrados en los pesos base, y emplea encoders visuales SigLIP/ViT para percepcion de imagenes. La generacion de imagen se realiza de forma autorregresiva mediante codebooks VQ discretos con Classifier-Free Guidance (CFG).
+La propuesta técnica principal es la expansión nativa del vocabulario con 2048 tokens de audio EnCodec (índices 102400 a 104448) incrustados en los embeddings base, lo que permite procesar voz y texto en un mismo espacio de tokens. El modelo se distribuye bajo licencia MIT, con pesos en formato safetensors y una arquitectura compatible con la librería `transformers` a través de `MultiModalityCausalLM` y `VLChatProcessor` del ecosistema Janus.
 
-El repositorio ocupa 16,8 GB y se publica bajo licencia MIT. El pipeline declarado es text-generation, aunque las etiquetas y la model card describen un modelo multimodal completo. El recuento de parametros no esta verificado y no se debe inferir el tamano a partir de el.
+Es relevante ahora porque combina en un único backbone de aproximadamente 1B de parámetros (heredado de Janus-Pro-1B) capacidades que habitualmente requieren varios modelos especializados: conversación multi-turno, VQA, análisis de gráficos, síntesis texto-a-imagen autorregresiva y razonamiento interno. No obstante, el modelo tiene un despliegue muy limitado (194 descargas, 0 likes en el momento de la consulta) y el idioma declarado es únicamente inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal causal (base Janus/MultiModalityCausalLM) con adaptadores LoRA fusionados |
-| Parametros totales | no disponible (recuento sin verificar) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card usa float16) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer multimodal causal (MultiModalityCausalLM, ecosistema Janus) con encoders visuales SigLIP/ViT y codebooks VQ discretos |
+| Parámetros totales | No disponible (el recuento de parámetros no está verificado; el modelo base Janus-Pro-1B sugiere del orden de 1B, pero no se confirma en la información proporcionada) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (la model card solo muestra carga en float16; se menciona QLoRA/PEFT durante el entrenamiento, no cuantizaciones de inferencia publicadas) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamaño del repo: 16,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-kiel-3-Omni se construye sobre Kiel-2.1-Omni y utiliza la clase `MultiModalityCausalLM` del ecosistema Janus, con un procesador `VLChatProcessor`. El entrenamiento se organiza en cinco fases documentadas en la model card: (1) adaptacion de voz y expansion de tokens con +2048 tokens EnCodec; (2) SFT de texto sobre `ultrachat_200k` para alineacion conversacional; (3) comprension visual mediante encoders SigLIP/ViT; (4) generacion nativa de imagenes con codebooks VQ discretos y CFG; y (5) CoT profundo y enrutamiento multimodal unificado.
+El modelo parte de `deepseek-ai/Janus-Pro-1B` y de la iteración previa `kiel2/Kiel-2.1-Omni`, manteniendo la arquitectura `MultiModalityCausalLM` con un procesador `VLChatProcessor` que gestiona la tokenización multimodal. La expansión del vocabulario añade 2048 tokens de códec de audio EnCodec directamente en la matriz de embeddings, lo que permite unificar voz y texto en el mismo espacio de tokens sin módulos externos de proyección. Para visión se conectan encoders SigLIP/ViT que alimentan el espacio de embeddings unificado mediante `prepare_inputs_embeds`. La generación de imágenes se realiza de forma autorregresiva sobre codebooks VQ discretos con Classifier-Free Guidance (CFG).
 
-Los adaptadores se entrenaron con QLoRA/PEFT por modalidad y se fusionaron sin perdida en los pesos principales, lo que permite inferencia sin sobrecoste de adaptadores. La model card no detalla el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica la longitud de contexto ni el numero de parametros.
+El entrenamiento se organiza en cinco fases declaradas como completadas y fusionadas: (1) adaptación de voz y expansión de tokens; (2) SFT de texto sobre `ultrachat_200k` para alineamiento conversacional e instrucciones; (3) comprensión visual; (4) generación nativa de imágenes; y (5) razonamiento CoT interno con enrutamiento multimodal unificado. Los adaptadores se entrenaron con QLoRA/PEFT por modalidad y se fusionaron sin pérdida en los pesos principales, de modo que la inferencia no requiere cargar adaptadores adicionales. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición completa de los datasets ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con alineacion de instrucciones (SFT sobre ultrachat_200k).
-- Razonamiento en cadena de pensamiento (deep CoT) con espacio de razonamiento interno.
-- Comprension de imagenes (VQA): analisis de graficos, parseo de documentos y respuesta a preguntas visuales.
-- Generacion nativa de imagenes texto-a-imagen mediante muestreo autorregresivo de tokens visuales con CFG.
-- Procesamiento de voz mediante tokens de audio EnCodec integrados en el vocabulario nativo.
-- Enrutamiento multimodal unificado entre texto, voz, vision y generacion de imagen.
-- Identidad de asistente alineada como asistente de KielTech.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con alineamiento de identidad como asistente de KielTech.
+- Seguimiento de instrucciones (instruction following) tras SFT sobre `ultrachat_200k`.
+- Comprensión visual (VQA): ingestión de imágenes, análisis de gráficos y parseo de documentos.
+- Generación nativa de imágenes texto-a-imagen mediante muestreo autorregresivo de tokens visuales con CFG.
+- Procesamiento de voz a través de 2048 tokens EnCodec integrados en el vocabulario nativo.
+- Razonamiento con cadena de pensamiento (CoT) interno y enrutamiento cross-modal.
+- Capacidades multilingües: limitadas al inglés según la metadata del modelo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcial, mediante el modo CoT interno; no se documenta integración con frameworks de agentes.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal: el modelo puede mantener dialogos multi-turno combinando entrada de texto, voz e imagen en una misma sesion, gracias al enrutamiento unificado entre modalidades.
-- Analisis de documentos y graficos: se puede alimentar una imagen de un grafico o documento y obtener respuestas en lenguaje natural sobre su contenido mediante el encoder visual SigLIP/ViT.
-- Generacion de activos visuales: la generacion nativa texto-a-imagen con CFG permite sintetizar imagenes directamente desde el backbone, sin depender de un modelo de difusion externo.
-- Prototipado de interfaces de voz: los tokens EnCodec integrados permiten construir pipelines de voz-a-texto dentro del mismo modelo, util para asistentes por voz experimentales.
-- Razonamiento asistido con CoT: el modo de razonamiento interno es adecuado para tareas que requieren descomposicion de problemas, como analisis de datos o explicaciones paso a paso.
-- Investigacion en modelos multimodales unificados: al ser MIT y estar basado en la arquitectura Janus, sirve como base para experimentacion academica en fusion de modalidades y adaptadores LoRA.
-- Fine-tuning especifico de dominio: la licencia MIT y la estructura de adaptadores permiten reentrenar modulos concretos (voz, vision) sin tocar el backbone completo.
+- Asistente conversacional multimodal en inglés: el modelo puede mantener diálogos multi-turno combinando texto e imágenes de entrada, adecuado para prototipos de asistencia técnica donde el usuario adjunta capturas o diagramas.
+- Análisis de gráficos y documentos: la conexión con encoders SigLIP/ViT permite extraer información de charts y documentos escaneados, útil en pipelines de extracción de datos estructurados a partir de informes.
+- Generación de activos visuales en prototipado: la síntesis texto-a-imagen autorregresiva con CFG permite crear ilustraciones o mockups dentro del mismo modelo que gestiona la conversación, simplificando el despliegue en entornos con recursos limitados.
+- Investigación en modelos multimodales unificados: el modelo sirve como base experimental para estudiar la fusión de adaptadores QLoRA/PEFT sin pérdida y la expansión de vocabulario con tokens de audio, gracias a su licencia MIT y a los pesos abiertos.
+- Experimentación con voz en espacio de tokens: los 2048 tokens EnCodec integrados permiten probar pipelines de voz-a-texto y text-a-voz dentro del mismo backbone, aunque la model card no documenta un pipeline completo de síntesis de voz.
+- Educación e I+D en razonamiento CoT multimodal: el modo de cadena de pensamiento interno permite estudiar cómo un modelo de ~1B gestiona razonamiento paso a paso con entradas visuales y textuales.
+- Despliegue en entornos con GPU de gama media: al partir de Janus-Pro-1B y cargarse en float16, el modelo es candidato para pruebas en GPUs consumer con suficiente VRAM, aunque no se publican requisitos oficiales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma precisa; el repositorio ocupa 16,8 GB y la model card carga el modelo en float16 sobre CUDA, lo que sugiere un requisito de VRAM en el orden de decenas de GB, pero el dato exacto no esta confirmado.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el tamano del repositorio (16,8 GB) indica que no cabe en GPU de consumo de gama media en float16.
-- Opciones de despliegue: la model card muestra carga directa con `MultiModalityCausalLM.from_pretrained` y `VLChatProcessor` (ecosistema Janus) en CUDA con float16. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma oficial. El repo ocupa 16,8 GB en safetensors y la model card carga el modelo en float16, lo que sugiere que la inferencia en float16 requiere del orden de varios GB de VRAM, pero no se confirma la cifra exacta ni el desglose por componente (language model, encoders visuales, codebooks VQ).
+- GPU recomendadas: no disponible. No se especifican A100, H100 ni RTX 4090 en la documentación.
+- Compatibilidad con GPU consumer: no confirmada; el tamaño del repo (16,8 GB) y la carga en float16 hacen plausible su ejecución en GPUs con 16-24 GB de VRAM, pero es una estimación no verificada.
+- Opciones de despliegue: la model card solo documenta carga mediante `transformers` con `trust_remote_code=True` y las clases `MultiModalityCausalLM` y `VLChatProcessor` del ecosistema Janus. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas (parametros, contexto) que permitan una comparativa rigurosa con modelos de la misma categoria. La informacion disponible no incluye modelos comparables con datos verificables.
+| Modelo | Parámetros | Contexto | Multimodalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kiel-3-Omni | No disponible (base Janus-Pro-1B) | No disponible | Texto, voz (tokens EnCodec), visión, generación de imagen | MIT | Hugging Face (`kiel2/kiel-3-Omni`) |
+| deepseek-ai/Janus-Pro-1B | ~1B (modelo base declarado) | No disponible en esta ficha | Texto, visión, generación de imagen | No disponible en esta ficha | Hugging Face |
+| kiel2/Kiel-2.1-Omni | No disponible | No disponible | Multimodal (iteración previa) | No disponible en esta ficha | Hugging Face |
+
+La comparativa se limita a los modelos referenciados en la información proporcionada; no se dispone de datos de benchmarks ni de contexto para establecer comparaciones cuantitativas con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado y no debe inferirse el tamano del modelo a partir de el.
-- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- La longitud de contexto no esta especificada, lo que impide planificar usos con ventanas largas.
-- No hay benchmarks publicados, por lo que el rendimiento real frente a modelos establecidos es desconocido.
-- La model card incluye parches de compatibilidad manuales (monkey-patch de PEFT/torchao y atributos de `MultiModalityCausalLM`), lo que indica posibles fricciones de integracion con versiones recientes de dependencias.
-- El modelo tiene 25 descargas y 0 likes; es un proyecto de investigacion con poca validacion externa.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible; al estar entrenado con SFT sobre ultrachat_200k, cabe esperar los sesgos propios de ese dataset.
-- Licencia MIT: permite uso comercial, pero no hay garantias de calidad ni soporte asociadas.
-- La generacion de imagenes y el procesamiento de voz son capacidades declaradas por el autor sin verificacion independiente publicada.
+- Idioma: el modelo declara únicamente inglés (`en`); no hay evidencia de soporte multilingüe.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre `ultrachat_200k` y datasets no detallados, es esperable heredar sesgos de esas fuentes, pero no se cuantifican.
+- Riesgo de alucinación: no evaluado; no se publican benchmarks ni evaluaciones de fidelidad.
+- Longitud de contexto: no disponible, lo que impide garantizar el comportamiento en conversaciones largas o documentos extensos.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base (`deepseek-ai/Janus-Pro-1B`) tiene su propia licencia que debe verificarse antes de producción.
+- Caveats de producción: el modelo tiene un despliegue muy limitado (194 descargas, 0 likes), no se han publicado benchmarks y la carga requiere `trust_remote_code=True` con parches de compatibilidad para PEFT/torchao (`is_torchao_available`), lo que implica revisar el código remoto antes de usarlo en entornos sensibles.
+- La model card incluye instrucciones de truncado de la salida (`Question:`, `User:`, `<|User|>`) para evitar bucles de QA secundarios, lo que indica inestabilidad conocida en la generación.
+- No se documenta soporte de tool calling ni de integración con frameworks de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/kiel-3-Omni
-- Modelo base: https://huggingface.co/kiel2/Kiel-2.1-Omni
-- Repositorio Janus (dependencia de arquitectura): no disponible en la informacion proporcionada
-- Paper, blog o demo: no disponible en la informacion proporcionada
+- Modelo base: https://huggingface.co/deepseek-ai/Janus-Pro-1B
+- Iteración previa: https://huggingface.co/kiel2/Kiel-2.1-Omni

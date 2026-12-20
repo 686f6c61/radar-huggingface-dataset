@@ -5,7 +5,7 @@
   "author": "Drop-by-Drop",
   "url": "https://huggingface.co/Drop-by-Drop/Qwen3-0.6B-DbyD-24W-2to4-FT",
   "created_at": "2026-12-18T04:11:10.000Z",
-  "updated_at": "2026-12-18T04:15:28.000Z",
+  "updated_at": "2026-12-19T19:37:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

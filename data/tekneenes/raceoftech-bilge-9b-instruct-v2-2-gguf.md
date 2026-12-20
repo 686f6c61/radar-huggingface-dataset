@@ -2,81 +2,103 @@
 
 ## Resumen
 
-RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF es la distribucion en formato GGUF del modelo RaceOfTech-Bilge-9B-Instruct-v2.2, un modelo de lenguaje conversacional de 9.031.693.312 parametros desarrollado por tekneenes y orientado especificamente al turco y al ingles. La version GGUF ha sido cuantizada con calibracion imatrix sobre datos en turco e ingles, con proteccion de las capas de embedding y salida en Q8_0, lo que busca preservar la calidad en un idioma de recursos medios como el turco.
+RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF es la version cuantizada en formato GGUF del modelo de instrucciones tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2, un ajuste fino bilingue turco-ingles sobre la base BILGEM-AI/Bilge-9B-base desarrollada por TUBITAK BILGEM. El modelo resuelve la necesidad de un asistente conversacional de calidad en turco con buen rendimiento tambien en ingles, algo poco comun en el ecosistema open weight, donde la mayoria de modelos de 9B estan dominados por ingles y chino.
 
-El modelo se publica bajo licencia Apache 2.0 y se distribuye en tres cuantizaciones (Q4_K_M, Q5_K_M y Q8_0) junto con un Modelfile listo para Ollama, lo que facilita su despliegue local en equipos de consumo. Es relevante porque cubre un nicho poco atendido: modelos instructivos de ~9B con soporte real de turco, empaquetados para ejecucion en 8 GB de VRAM o Apple Silicon.
+Con 9.031.693.312 parametros (aproximadamente 9B), arquitectura basada en Qwen3 (segun los tags del repositorio) y cuantizaciones calibradas con matriz de importancia bilingue (imatrix), esta version GGUF esta pensada para ejecucion local en Ollama, llama.cpp y LM Studio. La cuantizacion Q4_K_M ocupa 5,6 GB y alcanza unos 42,5 tokens por segundo en una NVIDIA L4, lo que la hace viable en GPU de consumo de 8 GB o superiores.
 
-La informacion disponible no incluye detalles sobre la arquitectura interna, el dataset de entrenamiento ni resultados de benchmarks; esta ficha refleja unicamente los datos publicados en el repositorio y la model card.
+El modelo es relevante ahora porque combina un ajuste fino especifico para turco (dataset MarulAI/Marul-SFT-TR) con cuantizaciones cuidadas (preservacion de embeddings y cabeza de salida en Q8_0), y porque incluye guia de hardware, Modelfile listo para Ollama y una matriz de importancia publicada, facilitando su despliegue en produccion local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer decoder-only, inferido por el formato GGUF; no confirmado en la informacion) |
-| Parametros totales | 9.031.693.312 (~9,03B) |
+| Arquitectura | Transformer basada en Qwen3 (segun tags del repositorio; detalles de capas no disponibles) |
+| Parametros totales | 9.031.693.312 (~9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (5,6 GB), Q5_K_M (6,4 GB), Q8_0 (9,0 GB); calibracion imatrix con embedding y output en Q8_0 |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0 (calibradas con imatrix, con embedding y output head en Q8_0) |
 | Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp/Ollama); el modelo base se distribuye en formato no especificado |
+| Licencia | bilge-community-1.0 (heredada de BILGEM-AI/Bilge-9B-base) |
+| Formato de pesos | GGUF (modelo base en BF16 disponible por separado) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado en la informacion disponible detalles sobre la arquitectura interna del modelo (tipo de transformer, atencion, posicionamiento, etc.) ni sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) o innovaciones tecnicas. El unico dato estructural confirmado es el recuento de parametros del modelo base: 9.031.693.312.
+El modelo es un ajuste fino de instrucciones sobre BILGEM-AI/Bilge-9B-base, una base de 9B parametros de TUBITAK BILGEM. Los tags del repositorio indican que la arquitectura subyacente es Qwen3, aunque la model card no detalla numero de capas, dimension de atencion ni mecanismos especificos. El ajuste fino se realizo sobre el dataset MarulAI/Marul-SFT-TR, orientado a instrucciones y conversacion en turco, con soporte bilingue turco-ingles. No se indica el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
-La informacion si detalla el proceso de cuantizacion: se ha empleado una matriz de importancia (imatrix) calibrada con datos en turco e ingles (`imatrix.dat`, 11 MB), y se han mantenido las capas de embedding y de salida en precision Q8_0 durante la cuantizacion. Esta combinacion busca minimizar la perdida de calidad en turco, un idioma con menos datos de entrenamiento que el ingles y por tanto mas sensible a la cuantizacion agresiva. El repositorio incluye tambien un Modelfile para Ollama con `repeat_penalty` fijado a 1.0.
+La innovacion tecnica destacable de esta publicacion esta en la cuantizacion: se genero una matriz de importancia bilingue (imatrix.dat, 11 MB, 252 tensores) que cubre turco e ingles, y se preservaron los embeddings de tokens y la cabeza de salida en precision Q8_0 dentro de los ficheros GGUF. Esto reduce la degradacion tipica de las cuantizaciones de 4 y 5 bits en un idioma morfologicamente rico como el turco. El repositorio incluye tambien un Modelfile para Ollama con plantilla ChatML y repeat_penalty 1.0, y una guia de parametros de muestreo (temperatura 0,6, top-p 0,9).
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco e ingles (etiqueta `conversational` en el Hub).
-- Instrucciones y dialogo multi-turno (variante Instruct).
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible` en los tags del Hub).
-- Ejecucion local mediante Ollama y llama.cpp gracias al formato GGUF.
-- Capacidades de razonamiento, codigo, matematicas, tool calling o agentes: no disponibles en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
+- Generacion de texto conversacional multi-turno en turco e ingles.
+- Razonamiento aritmetico y resolucion de problemas matematicos (el ejemplo de la model card es un problema de porcentajes encadenados en turco).
+- Comprension lectora y respuesta a preguntas factuales (evaluado en ARC-Challenge, HellaSwag y Global-MMLU-TR).
+- Instrucciones y seguimiento de system prompts, con recomendacion explicita de usar un system prompt conciso para evitar fabricacion de datos en preguntas trampa.
+- Capacidad de razonamiento de varios pasos implicita en el ajuste de instrucciones, aunque no se documenta soporte explicito de modo thinking ni etiquetas think.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Capacidades de agente: no documentadas explicitamente.
 
 ## Casos de uso
 
-- Asistentes conversacionales en turco: el modelo esta entrenado y cuantizado especificamente para turco e ingles, con imatrix calibrada en ambos idiomas, lo que lo hace adecuado para chatbots y asistentes en turco donde otros modelos de 9B rinden peor por falta de datos en ese idioma.
-- Despliegue local en estaciones de trabajo: con Q4_K_M (5,6 GB) cabe en GPUs de 8 GB de VRAM o en Apple Silicon, permitiendo ejecutar un asistente privado sin conexion a APIs externas.
-- Integracion en aplicaciones via Ollama: el repositorio incluye un Modelfile y el comando `ollama run hf.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF:Q4_K_M` permite arrancar el modelo en un solo paso, util para prototipos y demos.
-- Atencion al cliente bilingue turco-ingles: la combinacion de ambos idiomas en un mismo modelo permite gestionar conversaciones en los dos idiomas sin cambiar de modelo.
-- Generacion de texto y resumenes en turco: para pipelines de procesamiento de documentos en turco donde se requiere un modelo instructivo ligero y de licencia permisiva.
-- Experimentacion e investigacion: la licencia Apache 2.0 y la disponibilidad de tres cuantizaciones permiten comparar el impacto de la cuantizacion con imatrix en un idioma de recursos medios, un caso de estudio util para investigacion en eficiencia de inferencia.
-- Fine-tuning posterior sobre la base: al ser Apache 2.0, el modelo puede adaptarse a dominios especificos (legal, sanitario, educativo) en turco sin restricciones comerciales de licencia.
+- Atencion al cliente en turco: el modelo puede mantener conversaciones multi-turno con plantilla ChatML y un system prompt de comportamiento, aprovechando su ajuste especifico en turco para gestionar consultas de usuarios turcohablantes con calidad superior a modelos genericos de 9B.
+- Generacion y resolucion de problemas matematicos basicos en turco: util para herramientas educativas o asistentes de calculo donde el enunciado llega en turco y se requiere razonamiento aritmetico paso a paso, como el ejemplo de descuentos y recargos de la model card.
+- Asistente local de escritorio o chatbot personal: con Q4_K_M (5,6 GB) se ejecuta en GPU de consumo de 8 GB o en CPU con RAM suficiente via llama.cpp u Ollama, sin depender de la nube y con datos que no salen del equipo.
+- Traduccion y reescritura turco-ingles en pipelines de contenido: el modelo es bilingue y puede usarse para normalizar, resumir o reformular textos entre ambos idiomas en flujos editoriales o de soporte.
+- Integracion en aplicaciones con LM Studio u Ollama para prototipado rapido: el Modelfile incluido y las instrucciones de configuracion (ChatML, repeat_penalty 1.0, temperatura 0,6) permiten desplegar un endpoint local compatible con la API de Ollama en minutos.
+- Evaluacion comparativa de cuantizaciones en turco: investigadores pueden usar los ficheros Q4_K_M, Q5_K_M y Q8_0 junto con imatrix.dat para medir el impacto de la cuantizacion en tareas turcas (GSM8K-TR, TQuad2), un caso de uso que el propio autor anticipa como trabajo pendiente.
+- Filtrado y clasificacion de texto en turco: como modelo de instrucciones puede recibir prompts de clasificacion o extraccion de entidades en turco, aunque sin garantias de formato estricto al no documentarse tool calling.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los benchmarks publicados corresponden al modelo BF16 base (RaceOfTech-Bilge-9B-Instruct-v2.2), no a los ficheros GGUF, que solo se verificaron con pruebas de humo en llama-cli. La evaluacion usa lm-evaluation-harness en modo FULL (sin limite de tokens).
+
+| Benchmark | RaceOfTech-Bilge-9B-Instruct-v2.2 (BF16) | AlperKTS/KTS-Bilge-9B-Sohbet |
+|---|---|---|
+| ARC-Challenge | 50,26% | no disponible |
+| GSM8K | 58,38% | no disponible |
+| HellaSwag | 68,56% | no disponible |
+| Global-MMLU-TR | 51,65% | no disponible |
+| Media 4 tareas | 57,21% | 56,32% |
+
+El autor indica 4 victorias de 4 y una mejora de +0,90 puntos porcentuales frente a AlperKTS/KTS-Bilge-9B-Sohbet. Los benchmarks especificos en turco (GSM8K-TR, TQuad2) y las evaluaciones por cuantizacion GGUF estan pendientes en el momento de la publicacion. El rendimiento de inferencia declarado es de aproximadamente 42,5 tokens por segundo en una NVIDIA L4 con Q4_K_M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~5,6 GB con Q4_K_M, ~6,4 GB con Q5_K_M, ~9,0 GB con Q8_0 (tamanos de archivo; la VRAM real depende del contexto y del backend).
-- GPU recomendadas: segun la model card, Q4_K_M esta pensado para 8 GB de VRAM o Apple Silicon; Q5_K_M para 8-12 GB; Q8_0 para 12+ GB. No se especifican modelos concretos de GPU (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: si, en GPUs de 8 GB o mas con Q4_K_M (por ejemplo, gama RTX xx60/xx70 con 8-12 GB), y en Apple Silicon con memoria unificada.
-- Opciones de despliegue: Ollama (soportado con Modelfile incluido), llama.cpp y LM Studio (la model card menciona ambos y recomienda `repeat_penalty = 1.0`, `temperature = 0.6`, `top_p = 0.9`).
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM recomendada segun fichero: Q4_K_M (5,6 GB) con 8 GB o mas; Q5_K_M (6,4 GB) con 8-10 GB o mas; Q8_0 (9,0 GB) con 12 GB o mas.
+- GPU recomendadas: NVIDIA L4 verificada (42,5 tok/s con Q4_K_M); cualquier GPU con 8 GB o mas de VRAM (RTX 3060 8GB, RTX 4060, RTX 4070, RTX 4090) deberia poder ejecutar Q4_K_M y Q5_K_M; A100 y H100 son sobredimensionadas para este tamano pero validas para servir en lote.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas con Q4_K_M; Q8_0 requiere 12 GB o mas.
+- Opciones de despliegue: Ollama (comando directo o Modelfile incluido), llama.cpp (llama-cli con -ngl 99), LM Studio (plantilla ChatML, repeat_penalty 1.0, temperatura 0,6, top-p 0,9). vLLM y TGI no estan documentados para esta publicacion GGUF.
+- Latencia y throughput: aproximadamente 42,5 tokens por segundo en NVIDIA L4 con Q4_K_M; no se han publicado cifras para otras GPU ni para Q5_K_M o Q8_0.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de comparativas publicadas en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoria (modelos instructivos de ~9B). Los datos disponibles solo permiten comparar a nivel de especificaciones declaradas:
-
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Formato GGUF |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF | ~9,03B | no disponible | Apache 2.0 | tr, en | si (Q4_K_M, Q5_K_M, Q8_0) |
-| Alternativas de ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF | ~9B (9.031.693.312) | no disponible | Media 57,21% en 4 tareas (BF16) | bilge-community-1.0 | GGUF en Hugging Face; BF16 en repo separado |
+| AlperKTS/KTS-Bilge-9B-Sohbet | ~9B (derivado de Bilge-9B) | no disponible | Media 56,32% en las mismas 4 tareas | no disponible | Hugging Face |
+| BILGEM-AI/Bilge-9B-base | ~9B | no disponible | no disponible | bilge-community-1.0 | Hugging Face (modelo base) |
+| Qwen3 8B/9B (familia base) | ~8-9B | no disponible en esta ficha | no disponible en esta ficha | licencia Qwen (no verificada aqui) | Hugging Face |
+
+La comparativa se limita a los modelos mencionados en la informacion proporcionada; no se dispone de datos de benchmarks de las alternativas fuera de KTS-Bilge-9B-Sohbet.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar orientado a turco e ingles, el rendimiento en otros idiomas no esta garantizado.
-- Riesgo de alucinacion: no se documenta; como todo modelo instructivo de ~9B, cabe esperar alucinaciones en tareas factuales sin verificacion externa.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta publicada; el soporte multilingue se limita a turco e ingles segun los metadatos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de licencia; no se indican restricciones adicionales.
-- Caveats para produccion: la model card advierte de mantener `repeat_penalty = 1.0` (junto con `temperature = 0.6` y `top_p = 0.9`) en LM Studio o llama.cpp, lo que sugiere que valores por defecto distintos pueden degradar la calidad de generacion. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del rendimiento. No hay datos publicados de benchmarks ni de arquitectura que permitan evaluar su calidad frente a alternativas.
+- repeat_penalty debe fijarse en 1.0: valores de 1,1 o superiores degradan los sufijos turcos y la aritmetica en Bilge-9B, segun advierte el autor.
+- Los benchmarks publicados corresponden al modelo BF16, no a los GGUF; las cuantizaciones solo se verificaron con pruebas de humo en llama-cli y no se han evaluado de forma independiente con lm-eval.
+- Riesgo de alucinacion en preguntas trampa o sin respuesta: el autor recomienda un system prompt conciso que instruya al modelo a no fabricar hechos desconocidos, especialmente con Q4_K_M.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar ajustado sobre un dataset SFT en turco, el comportamiento fuera de turco e ingles no esta garantizado.
+- Cobertura idiomatica limitada a turco e ingles; no se declaran otros idiomas.
+- Restricciones de licencia: bilge-community-1.0, heredada de BILGEM-AI/Bilge-9B-base; incluye ficheros LICENSE, NOTICE y TRADEMARK.md, por lo que el uso comercial y de marca debe revisarse antes de produccion.
+- Longitud de contexto no documentada en la informacion disponible; no asumir ventanas largas sin verificacion.
+- No se documenta soporte de tool calling ni de modo thinking, por lo que no debe asumirse en pipelines de agentes sin pruebas previas.
+- El repositorio ocupa 22,4 GB en total; descargar solo el fichero de cuantizacion necesario.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF
-- Modelo base: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2
-- Ejecucion directa con Ollama: `ollama run hf.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF:Q4_K_M`
+- Modelo BF16 base: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2
+- Discusion con benchmarks: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2/discussions/1
+- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Dataset de ajuste fino: https://huggingface.co/datasets/MarulAI/Marul-SFT-TR
+- Modelo comparado: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
+- Licencia: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF/blob/main/LICENSE

@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/EKA-1-GGUF",
   "created_at": "2026-12-06T20:30:55.000Z",
-  "updated_at": "2026-12-16T18:00:27.000Z",
+  "updated_at": "2026-12-19T22:04:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -50,7 +50,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1189,
+  "downloads_30d": 1200,
   "trending_score": 0,
   "parameters": 25272149184,
   "parameters_human": "25.27B",

@@ -5,9 +5,9 @@
   "author": "Bayhakl1",
   "url": "https://huggingface.co/Bayhakl1/MiniGrimm-Social",
   "created_at": "2026-12-16T18:16:03.000Z",
-  "updated_at": "2026-12-16T18:17:47.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-19T18:36:50.000Z",
+  "license": "cc-by-nc-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
@@ -31,7 +31,7 @@
     "en",
     "base_model:Bayhakl1/MiniGrimm",
     "base_model:quantized:Bayhakl1/MiniGrimm",
-    "license:apache-2.0",
+    "license:cc-by-nc-4.0",
     "text-generation-inference",
     "endpoints_compatible",
     "region:us"

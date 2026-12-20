@@ -2,53 +2,59 @@
 
 ## Resumen
 
-Kraftwerk RE Model B es un encoder de funciones especializado en ingeniería inversa de binarios, publicado por el usuario pgarba como un fine-tuning LoRA del modelo Qwen/Qwen3-Embedding-0.6B. Su propósito es generar embeddings de funciones extraídas de código pseudo-C canónico para identificar funciones de código abierto dentro de binarios compilados, incluso cuando estos han sido compilados con distintos compiladores, niveles de optimización o versiones de librería, o cuando han sido "stripped" (sin símbolos). Se enmarca dentro del proyecto Kraftwerk, una herramienta de análisis de binarios que combina este encoder con un LLM de nomenclatura (Model A) y un índice SQLite local de firmas OSS.
+Kraftwerk RE Model B es un encoder de embeddings especializado en ingenieria inversa de binarios, desarrollado por el autor pgarba como parte del proyecto Kraftwerk. Se trata de un fine-tuning mediante LoRA (r=32, alpha=64) sobre el modelo base Qwen3-Embedding-0.6B, entrenado durante una epoca con 54.238 tripletas contrastivas de funciones pseudo-C canonizadas, generadas con distintos compiladores y niveles de optimizacion, usando negativos duros de la misma libreria.
 
-El modelo se distribuye en formato GGUF (cuantización Q8_0) junto con un índice preconstruido `oss-index.db` de embeddings int8 de 1024 dimensiones. Está pensado para servirse localmente mediante `llama-server` con `--embedding --pooling last` y se integra en los flujos `oss_identify` y `cve_match` de kraftwerk-server. Su relevancia radica en que mejora sustancialmente la recuperación cross-compiler respecto al modelo base (Recall@1 de 33,8% a 58,4% en un conjunto held-out de librerías no vistas) con un modelo de tan solo ~596M parámetros.
+El modelo resuelve un problema concreto: identificar funciones de librerias open source dentro de binarios sin simbolos (stripped), detectar la version exacta de una libreria y localizar vulnerabilidades CVE conocidas incluso cuando el binario ha sido compilado con compiladores u opciones de optimizacion diferentes a los originales. Para ello se distribuye junto a un indice SQLite preconstruido (`oss-index.db`) con 22 librerias, 76 versiones y 61.528 firmas unicas (35.819 discriminantes de version), con embeddings de 1024 dimensiones cuantizados a int8.
+
+Su relevancia actual radica en que mejora de forma sustancial la recuperacion cross-compiler frente al modelo base sin ajustar: en un conjunto held-out de 1.329 funciones de librerias no vistas durante el entrenamiento (cjson, libwebp, zlib), el Recall@1 pasa del 33,8% al 58,4% (+24,6 puntos) y el MRR de 0,427 a 0,677. Se publica bajo licencia Apache 2.0 en formato GGUF Q8_0 (610 MB), lo que permite servirlo localmente con llama-server en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (base Qwen3-Embedding-0.6B) con fine-tuning LoRA (r=32, alpha=64) |
+| Arquitectura | Transformer encoder (derivado de Qwen3-Embedding-0.6B) con fine-tuning LoRA r=32, alpha=64 |
 | Parametros totales | 595.776.512 (~0,6B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 32768 tokens (configurado en el ejemplo de uso con `--ctx-size 32768`) |
-| Tipos de cuantizacion | Q8_0 (GGUF); el índice adjunto usa embeddings int8 de 1024 dimensiones |
-| Idiomas soportados | No disponible (el modelo opera sobre pseudo-C canónico, no sobre lenguaje natural) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion de servidor recomendada en la model card) |
+| Tipos de cuantizacion | Q8_0 (unico archivo publicado, 610 MB) |
+| Idiomas soportados | No disponible (el modelo opera sobre pseudo-C canonizado, no sobre lenguaje natural) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`kraftwerk-re-oss-embed-0.6b-v1-q8_0.gguf`, 610 MB) + `oss-index.db` (SQLite) |
+| Formato de pesos | GGUF (archivo `kraftwerk-re-oss-embed-0.6b-v1-q8_0.gguf`) |
+| Dimension de embedding | 1024 (indice int8 en `oss-index.db`) |
+| Modelo base | Qwen/Qwen3-Embedding-0.6B |
+| Tamano del repositorio | 0,7 GB |
+| Pooling | `last` (segun instrucciones de llama-server) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-Embedding-0.6B, un encoder de la familia Qwen3 con pooling de última capa (`--pooling last`), y se adapta mediante LoRA con rango 32 y alpha 64 durante 1 epoch. El entrenamiento se realizó sobre 54.238 tripletes contrastivos agrupados por longitud ("length-bucketed"), construidos a partir de salida pseudo-C canónica generada por Kraftwerk para funciones compiladas con distintos compiladores y niveles de optimización, empleando hard negatives de la misma librería.
+El modelo parte de Qwen3-Embedding-0.6B, un encoder transformer denso de aproximadamente 596 millones de parametros, y se ajusta mediante LoRA con rango 32 y alpha 64 durante una epoca. El conjunto de entrenamiento consta de 54.238 tripletas contrastivas de funciones pseudo-C canonizadas, agrupadas por longitud (length-bucketed), generadas con multiples compiladores y niveles de optimizacion, e incorporando negativos duros de la misma libreria para forzar al modelo a discriminar funciones muy similares entre si.
 
-El objetivo del entrenamiento es que funciones semánticamente equivalentes (misma función fuente compilada de distintas formas) queden próximas en el espacio de embeddings, mientras que funciones distintas de la misma librería se separen. No se reporta información sobre RLHF/DPO ni sobre el número exacto de tokens de entrenamiento; la información disponible describe únicamente el régimen de fine-tuning contrastivo supervisado con tripletes.
+La innovacion tecnica principal no esta en la arquitectura sino en la representacion de entrada y en el ecosistema de inferencia: las funciones se canonizan a pseudo-C antes de generar el embedding, de modo que la representacion sea invariante al compilador y al nivel de optimizacion. El modelo se sirve como endpoint de embeddings compatible con la API de OpenAI (`/v1`) mediante llama-server con pooling `last`, y se acompaña de un indice SQLite local (`oss-index.db`, 84,2 MB) con firmas multi-version de 22 librerias open source. El pipeline completo de Kraftwerk combina este encoder con un LLM de nombrado (Model A, Qwen3-8B) y un verificador Z3 para la resolucion de candidatos CVE.
 
 ## Capacidades
 
-- Generación de embeddings de funciones a partir de pseudo-C canónico para tareas de recuperación y similitud.
-- Identificación de funciones de código abierto en binarios compilados (cross-compiler y cross-optimization).
-- "Library version spotting": detección de la versión de una librería OSS presente en un binario.
-- Emparejamiento de CVEs en binarios stripped mediante resolución de candidatos sobre el índice OSS y verificación posterior con Z3 (según la model card, `lib/Service/CVE.cpp`).
-- Recuperación sobre un índice local SQLite (`oss-index.db`) con embeddings int8 de 1024 dimensiones.
-- Integración con `llama-server` en modo embedding (`--embedding --pooling last`) y exposición de un endpoint compatible con `/v1`.
-- Soporte de contexto largo (hasta 32768 tokens según la configuración de ejemplo), útil para funciones o unidades de compilación extensas.
-- No es un modelo generativo de texto ni un modelo conversacional; no se documentan capacidades de tool calling, agentes, visión o audio.
+- Generacion de embeddings de funciones a partir de pseudo-C canonizado, con 1024 dimensiones por vector.
+- Identificacion de funciones de librerias open source en binarios sin simbolos (stripped), incluyendo recuperacion cross-compiler y cross-optimizacion.
+- Deteccion de version exacta de libreria mediante firmas discriminantes de version (35.819 de las 61.528 firmas totales).
+- Matching de CVE en binarios stripped combinando resolucion de candidatos via OssIndex y prueba formal con Z3.
+- Recuperacion contrastiva con negativos duros de la misma libreria, lo que mejora la separacion entre funciones de librerias distintas y entre versiones de una misma libreria.
+- Integracion con el ecosistema Kraftwerk: escaner de librerias OSS y comprobacion de CVE desde la interfaz Kraftwerk Studio o por CLI.
+- Soporte como endpoint de embeddings compatible con la API de OpenAI via llama-server (`--embedding --pooling last`).
+- No dispone de capacidades generativas de texto, vision, audio, tool calling ni razonamiento multi-paso: es un encoder de embeddings puro.
 
 ## Casos de uso
 
-- Identificación de funciones OSS en binarios propietarios: servir el modelo con `llama-server --embedding --pooling last` y consultar el endpoint `/v1` desde `kraftwerk-server --tool=oss_identify` para localizar funciones de librerías conocidas (por ejemplo, `cjson`, `libwebp`, `zlib`) dentro de un ejecutable sin símbolos.
-- Detección de componentes y versiones para cumplimiento de licencias (SBOM): usar el índice multi-versión `oss-index.db` para asociar funciones recuperadas con versiones concretas de librerías y generar un inventario de componentes OSS presentes en el binario.
-- Triaje de vulnerabilidades en binarios stripped: ejecutar `kraftwerk-server --tool=cve_match` con un identificador como `CVE-2023-4863` para recuperar funciones candidatas mediante embeddings y confirmar la coincidencia con la prueba Z3 incluida en el pipeline.
-- Análisis forense de malware: comparar funciones de un binario sospechoso contra el índice OSS para separar código de terceros (librerías estándar, parsers, compresores) del código propio del atacante, reduciendo el volumen a revisar manualmente.
-- Auditoría de cadena de suministro en firmware: indexar funciones extraídas de firmware y recuperar coincidencias contra librerías OSS conocidas para detectar versiones vulnerables embebidas por el fabricante.
-- Investigación en similitud binaria: emplear los embeddings como representación de funciones para entrenar o evaluar clasificadores de similitud cross-compiler, agrupamiento de funciones o detección de reutilización de código.
-- Enriquecimiento de pipelines de descompilación: alimentar herramientas de análisis con nombres probables de funciones recuperadas del índice OSS antes de pasar el binario al LLM de nomenclatura (Model A).
+- Identificacion de librerias en firmware y binarios IoT: dado un binario stripped extraido de un dispositivo, el modelo genera embeddings de sus funciones y los compara contra `oss-index.db` para determinar que librerias y versiones estan embebidas, lo que permite priorizar actualizaciones de seguridad sin acceso al codigo fuente.
+- Triaje de vulnerabilidades CVE en software propietario: combinando `cve_match` con la resolucion de candidatos de OssIndex y la prueba Z3, el modelo ayuda a confirmar si un binario contiene la funcion vulnerable de, por ejemplo, OpenSSL 3.0.7 o libwebp 1.3.2, reduciendo falsos positivos frente a un simple escaneo de cadenas.
+- Auditoria de cadena de suministro en contenedores y paquetes binarios: el encoder permite verificar si las dependencias declaradas coinciden con lo realmente compilado dentro de una imagen, detectando versiones obsoletas o librerias no declaradas.
+- Analisis forense de malware: al identificar funciones de librerias conocidas (zlib, curl, sqlite, lua, etc.) dentro de muestras, el analista puede separar codigo de terceros del codigo malicioso propio y localizar la version exacta de las dependencias para buscar exploits conocidos.
+- Deteccion de reutilizacion de codigo y cumplimiento de licencias: el modelo permite localizar funciones copiadas de librerias open source dentro de productos cerrados, aportando evidencia de version y origen para revisiones legales.
+- Investigacion en seguridad y docencia: el modelo y el indice preconstruido sirven como banco de pruebas reproducible para experimentar con recuperacion contrastiva cross-compiler, invariabilidad a optimizaciones y tecnicas de matching de binarios sin simbolos.
+- Monitorizacion continua de binarios en produccion: integrado en un pipeline de CI/CD o en un cron de escaneo, el endpoint de embeddings en llama-server permite reindexar y comparar nuevas builds contra el indice de firmas para detectar regresiones de version o dependencias no autorizadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre un conjunto held-out de librerías no vistas (`cjson`, `libwebp`, `zlib`; 1.329 funciones), comparando el modelo base zero-shot con el LoRA v1:
+Resultados de recuperacion cross-compiler en conjunto held-out de librerias no vistas durante el entrenamiento (1.329 funciones de cjson, libwebp y zlib):
 
 | Metrica | Qwen3-Embedding-0.6B zero-shot | Model B (LoRA v1) | Delta |
 |---|---:|---:|---:|
@@ -57,40 +63,44 @@ Resultados publicados en la model card sobre un conjunto held-out de librerías 
 | Recall@10 | 58,4% | 85,4% | +27,0 pts |
 | MRR | 0,427 | 0,677 | +0,250 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB, etc.) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar de NLP (MMLU, HumanEval, GSM8K u otros); el modelo es un encoder de embeddings especializado y las unicas metricas publicadas son las de recuperacion anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q8_0 ocupa 610 MB; con overhead de contexto (hasta 32768 tokens) y buffers de batch, se estima un consumo en torno a 1-2 GB de VRAM, aunque no se publica una cifra oficial.
-- GPU recomendadas: cualquier GPU con al menos ~2 GB de VRAM libre; el ejemplo de la model card usa `-ngl 99` con backend Vulkan (`GGML_VK_VISIBLE_DEVICES`), por lo que funciona en GPUs consumer (RTX 3060, RTX 4090, etc.) y en GPUs de datacenter (A100, H100) sin requisitos especiales.
-- Cabe en GPU consumer: sí, con holgura; también puede ejecutarse en CPU mediante llama.cpp.
-- Opciones de despliegue: `llama-server` (llama.cpp) en modo embedding con `--embedding --pooling last`; el endpoint expuesto es compatible con `/v1`. No se documentan otras opciones (vLLM, TGI, Ollama) en la información disponible.
-- Latencia y throughput estimados: no disponibles. La configuración de ejemplo usa `--ctx-size 32768 --batch-size 16384 --ubatch-size 16384 --parallel 1`, lo que sugiere procesamiento de lotes grandes de funciones por petición.
+- VRAM estimada para inferencia: el archivo Q8_0 pesa 610 MB; con overhead de contexto (hasta 32.768 tokens) y buffers de llama-server, el consumo tipico ronda 1-2 GB de VRAM con todas las capas en GPU (`-ngl 99`).
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM es suficiente; funciona en RTX 3060, RTX 4060, RTX 4090, A100, H100 y tambien en GPUs integradas o CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna; tambien es viable en CPU con llama.cpp, aunque con mayor latencia por funcion.
+- Opciones de despliegue: llama-server (recomendado en la model card, con `--embedding --pooling last`), llama.cpp en general, y cualquier runtime compatible con GGUF que soporte embeddings. El backend Vulkan se menciona en la model card (`GGML_VK_VISIBLE_DEVICES`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El indice `oss-index.db` contiene 61.528 firmas de 1024 dimensiones en int8, lo que ocupa 84,2 MB y permite busqueda por similitud local sin red.
+- Almacenamiento: 610 MB para el GGUF y 84,2 MB para `oss-index.db` (ruta recomendada `~/.cache/kraftwerk/oss-index.db`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Recall@1 held-out) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kraftwerk RE Model B (este) | ~0,6B | 32768 | 58,4% | Apache 2.0 | GGUF en HF + `oss-index.db` |
-| Qwen3-Embedding-0.6B (base) | ~0,6B | 32768 | 33,8% (zero-shot) | Apache 2.0 | HF (safetensors, GGUF) |
-| Kraftwerk RE Model A (Qwen3-8B) | ~8B | No disponible | No disponible (es LLM de nomenclatura, no encoder) | No disponible en la información | GGUF en HF (`pgarba/kraftwerk-re-qwen3-8b-v1-gguf`) |
+| Kraftwerk RE Model B (este) | ~0,6B | 32.768 tokens | Embeddings de funciones pseudo-C para RE de binarios | Apache 2.0 | GGUF en Hugging Face + indice SQLite |
+| Qwen/Qwen3-Embedding-0.6B | ~0,6B | No disponible en la informacion | Embeddings generales de texto multilingue | Apache 2.0 | Hugging Face (safetensors y GGUF de terceros) |
+| Kraftwerk RE Model A (Qwen3-8B) | ~8B | No disponible en la informacion | LLM de nombrado de funciones en RE de binarios | No disponible en la informacion | GGUF en Hugging Face (`pgarba/kraftwerk-re-qwen3-8b-v1-gguf`) |
+| Kraftwerk Bolt-E4B | No disponible | No disponible | Companion de nombrado por lotes | No disponible en la informacion | GGUF en Hugging Face (`pgarba/kraftwerk-re-bolt-e4b-v1-gguf`) |
 
-No se dispone de datos de otros encoders de funciones binarias comparables en la información proporcionada.
+Frente al modelo base Qwen3-Embedding-0.6B, este fine-tuning mejora el Recall@1 en 24,6 puntos en recuperacion cross-compiler de librerias no vistas, a costa de especializarse en pseudo-C canonizado y perder utilidad como encoder de texto general. Frente a Model A y Bolt-E4B, Model B no genera texto: su funcion es producir embeddings para busqueda y matching, y se usa en combinacion con ellos dentro de Kraftwerk.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en pseudo-C canónico generado por Kraftwerk; su rendimiento fuera de ese formato de entrada no está documentado.
-- Los benchmarks publicados cubren solo tres librerías held-out (`cjson`, `libwebp`, `zlib`) y 1.329 funciones; la generalización a otras librerías, arquitecturas o cadenas de compilación no está verificada.
-- El modelo no es generativo: no produce texto, nombres ni explicaciones; para nomenclatura se requiere el Model A del mismo proyecto.
-- La recuperación depende del índice `oss-index.db` adjunto; si la librería objetivo no está indexada, el modelo no podrá identificarla.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; se trata de un artefacto reciente sin validación externa conocida.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-Embedding-0.6B también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- No se documentan sesgos, tasas de alucinación ni evaluaciones de robustez frente a ofuscación de binarios (por ejemplo, compiladores poco comunes, ofuscadores o binarios empaquetados).
-- El uso de `--pooling last` es obligatorio para que los embeddings sean compatibles con el índice; usar otro pooling invalidaría las comparaciones.
+- Es un encoder de embeddings, no un modelo generativo: no produce texto, codigo ni razonamiento; cualquier uso que requiera generacion debe combinarse con otro modelo.
+- El dominio es estrecho: solo funciona bien con funciones pseudo-C canonizadas generadas por el pipeline de Kraftwerk; alimentarlo con texto natural, codigo fuente sin canonizar o funciones de otro formato degradara la calidad de los embeddings.
+- El indice `oss-index.db` solo cubre 22 librerias y 76 versiones concretas; funciones de librerias fuera de ese catalogo no tendran firma contra la que compararse, aunque el modelo puede usarse para construir un indice nuevo.
+- El rendimiento publicado se limita a un conjunto held-out de 1.329 funciones de tres librerias (cjson, libwebp, zlib); no hay evaluacion publicada en la informacion disponible sobre el resto de librerias ni sobre binarios reales de produccion.
+- Posibles sesgos derivados de la composicion del dataset de entrenamiento (compiladores, niveles de optimizacion y arquitecturas concretas); el comportamiento frente a compiladores o arquitecturas no representadas no esta documentado.
+- Riesgo de falsos positivos en la identificacion de versiones cuando funciones de distintas versiones son casi identicas; la model card recomienda usar la resolucion de candidatos con Z3 para confirmar antes de concluir un CVE.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-Embedding-0.6B impone sus propios terminos que conviene revisar antes de redistribuir.
+- El repositorio tiene 435 descargas y 0 likes en el momento de la consulta; es un proyecto de un autor individual sin validacion externa amplia, por lo que conviene tratarlo con cautela en entornos de produccion criticos.
+- La model card no documenta idiomas soportados ni cobertura de arquitecturas de CPU (x86, ARM, MIPS, etc.), datos relevantes si se analizan firmware de dispositivos embebidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pgarba/kraftwerk-re-oss-embed-0.6b-v1-gguf
+- Modelo en Hugging Face: https://huggingface.co/pgarba/kraftwerk-re-oss-embed-0.6b-v1-gguf
+- Repositorio de codigo y scripts de entrenamiento: https://github.com/pgarba/kraftwerk
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Modelo A (LLM de nomenclatura): https://huggingface.co/pgarba/kraftwerk-re-qwen3-8b-v1-gguf
-- Repositorio de código y scripts de entrenamiento: https://github.com/pgarba/kraftwerk
+- Model A (LLM de nombrado principal): https://huggingface.co/pgarba/kraftwerk-re-qwen3-8b-v1-gguf
+- Companion Bolt-E4B (nombrado por lotes): https://huggingface.co/pgarba/kraftwerk-re-bolt-e4b-v1-gguf

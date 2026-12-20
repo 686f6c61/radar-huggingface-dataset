@@ -5,7 +5,7 @@
   "author": "OpenDeaf",
   "url": "https://huggingface.co/OpenDeaf/OpenDeaf1-VAE-10M",
   "created_at": "2026-12-19T09:46:19.000Z",
-  "updated_at": "2026-12-19T09:50:57.000Z",
+  "updated_at": "2026-12-19T11:06:25.000Z",
   "license": "apache-2.0-code-with-upstream-dataset-provenance",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",

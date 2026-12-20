@@ -2,54 +2,51 @@
 
 ## Resumen
 
-`SimpleTuner/hdit-plus-512px-moe-10e` es un modelo de difusion para generacion de imagenes a partir de texto (text-to-image) y de imagen a imagen (image-to-image), publicado por el proyecto SimpleTuner. Se trata de un ajuste fino (finetune) del modelo base `SimpleTuner/hdit-plus-512px`, del que hereda la arquitectura `hdit_plus` y el pipeline de difusion compatible con la libreria `diffusers`. El sufijo `moe-10e` sugiere una variante con mezcla de expertos (MoE) entrenada durante 10 epocas, aunque la model card no aporta detalles tecnicos que lo confirmen.
+SimpleTuner/hdit-plus-512px-moe-10e es un ajuste fino (finetune) de rango completo del modelo base SimpleTuner/hdit-plus-512px, publicado por el proyecto SimpleTuner. Se trata de un modelo de difusion para generacion de imagenes a partir de texto (text-to-image) y de imagen a imagen (image-to-image), con arquitectura HDiT+ (un transformer de difusion jerarquico con componentes de mezcla de expertos, segun indica el propio nombre del repositorio). El modelo se distribuye en formato diffusers con pesos safetensors y esta pensado para ejecutarse mediante el pipeline HDiTPlusPipeline incluido en la libreria SimpleTuner.
 
-El modelo esta orientado a la generacion de ilustraciones de fantasia, ciencia ficcion, escenas cyberpunk, comics y paisajes, segun los ejemplos del widget de la model card. Su relevancia practica radica en que es un punto de partida ya entrenado y distribuido en formato `safetensors` con pesos completos (`full`), lo que permite reutilizarlo o continuar su ajuste con SimpleTuner sin partir de cero.
+El entrenamiento se realizo durante 450.480 pasos con un tamano de lote efectivo de 2.048 y 64 GPU, usando prediccion de flow matching, optimizador AdamW en bf16 con parametrizacion muP y una tasa de aprendizaje constante con calentamiento de 100 pasos. El conjunto de datos combina varias fuentes de imagenes a 512 px (monet-512, midjourney-v6-512, dalle3-512, e621-2024, photo-aesthetics, photo-anatomy y cc12m-json-512), lo que da al modelo una mezcla amplia de estilos artisticos, fotografia y datos web.
 
-La informacion publicada es limitada: no se documentan parametros, longitud de contexto, idiomas ni datos de entrenamiento, y la licencia figura como `other` sin texto asociado. Ademas, el repositorio ocupa 428,4 GB, un tamano muy elevado que condiciona por completo los requisitos de hardware.
+Su relevancia practica radica en que es un ejemplo reproducible de ajuste completo (no LoRA) sobre una arquitectura de difusion reciente, con receta de entrenamiento documentada y un pipeline de inferencia concreto. No obstante, el repositorio ocupa 586,5 GB, la licencia es "other" y no se han publicado especificaciones detalladas de parametros ni resultados de benchmarks, por lo que su uso en produccion requiere evaluacion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | hdit_plus (modelo de difusion; posible variante MoE segun el nombre, no confirmado en la model card) |
+| Arquitectura | HDiT+ (transformer de difusion jerarquico, variante MoE segun el nombre del repositorio) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de difusion, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | no disponible (prompts de ejemplo en ingles) |
-| Licencia | other (sin texto de licencia especificado en la informacion disponible) |
-| Formato de pesos | safetensors (libreria diffusers) |
-| Tamano del repositorio | 428,4 GB |
-| Modelo base | SimpleTuner/hdit-plus-512px |
-| Pipeline | text-to-image (tambien etiquetado como image-to-image) |
-| Resolucion nominal | 512 px (segun el nombre del modelo) |
+| Longitud de contexto | no disponible (modelo de difusion; no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16/safetensors) |
+| Idiomas soportados | no disponible (las indicaciones de texto dependen del codificador de texto del modelo base, no entrenado en este finetune) |
+| Licencia | other |
+| Formato de pesos | safetensors (formato diffusers), mas un archivo .pt para EMA y continuacion de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-La model card solo indica que el modelo pertenece a la familia `hdit_plus` y que se distribuye como un ajuste fino completo (`full`) del modelo base `SimpleTuner/hdit-plus-512px`, entrenado con SimpleTuner y empaquetado para `diffusers`. El nombre `moe-10e` apunta a una configuracion con mezcla de expertos y 10 epocas de entrenamiento, pero no se detallan el numero de expertos, el mecanismo de enrutamiento ni la arquitectura interna del bloque de difusion.
+El modelo es un ajuste fino de rango completo ("full rank finetune") derivado de SimpleTuner/hdit-plus-512px. La arquitectura corresponde a HDiT+ (Hierarchical Diffusion Transformer Plus), una familia de transformers de difusion disenada para generacion de imagenes, con el sufijo "moe" en el identificador que sugiere el uso de mezcla de expertos. El tipo de prediccion es flow matching, y la inferencia se realiza con FlowMatchEulerDiscreteScheduler, un scheduler de tipo Euler discreto para modelos de flujo. El codificador de texto no fue entrenado en este finetune, por lo que debe reutilizarse el del modelo base.
 
-No se publican datos sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de tecnicas como RLHF, DPO o ajuste por preferencias, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Tampoco se especifica si el ajuste fino se realizo sobre el modelo completo o sobre subconjuntos de capas, mas alla de la etiqueta `full`.
+El entrenamiento se llevo a cabo durante 450.480 pasos (0 epocas registradas) con tasa de aprendizaje 0,0002, planificador constant_with_warmup con 100 pasos de calentamiento, clipping de gradiente de 2,0, tamano de lote efectivo 2.048 (micro-lote 32, acumulacion de gradiente 1) y 64 GPU. Se activo gradient checkpointing y se uso un dropout de caption del 10 %. El optimizador fue adamw_bf16 con parametrizacion muP y epsilon 1e-8, con precision pura BF16 en los parametros entrenables y precision del modelo base sin cambios. Los datos de entrenamiento provienen de siete conjuntos a 512 px: monet-512, midjourney-v6-512, dalle3-512, e621-2024, photo-aesthetics, photo-anatomy y cc12m-json-512; el numero de muestras aceptadas no se documento. Se genero ademas un promedio exponencial de pesos (EMA) en safetensors para inferencia y en .pt para continuar el ajuste.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) con prompts descriptivos en ingles, segun los ejemplos del widget.
+- Generacion de imagenes a partir de texto (text-to-image) con indicaciones descriptivas, como la usada en validacion: "A red cube to the left of a blue sphere on a pale wooden table".
 - Generacion de imagen a imagen (image-to-image), segun las etiquetas del repositorio.
-- Soporte de prompt negativo, empleado en todos los ejemplos de la model card (por ejemplo, `blurry, cropped, ugly`).
-- Generacion de escenas de fantasia, ciencia ficcion, cyberpunk, medievales, terror y paisajes, segun los prompts de ejemplo.
-- Generacion de texto dentro de la imagen en casos concretos: portadas de comic, titulos de libros, rotulos de neon y bocadillos de comic, segun los ejemplos publicados.
-- Composicion de paneles de comic (se muestra un ejemplo de tira de cuatro paneles).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento, por tratarse de un modelo de difusion.
+- Soporte de indicaciones negativas (negative prompt) para excluir artefactos como "blurry, cropped, ugly".
+- Generacion a varias resoluciones: la validacion cubre 256x256, 512x512 y 1024x1024.
+- Control de la fuerza de condicionamiento mediante guidance scale (CFG 4,0 en validacion) y CFG rescale.
+- Inferencia con 30 pasos y scheduler FlowMatchEulerDiscreteScheduler.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio; es un modelo puramente generativo de imagenes.
+- No se documenta soporte multilingue explicito; el comportamiento linguistico depende del codificador de texto del modelo base.
 
 ## Casos de uso
 
-- Ilustracion conceptual para videojuegos y narrativa: el modelo genera escenas de fantasia y ciencia ficcion (castillos, dragones, ciudades cyberpunk) a partir de prompts descriptivos, util para producir arte conceptual rapido en fases de preproduccion.
-- Creacion de portadas y material editorial: los ejemplos del widget incluyen portadas de comic y libros con texto legible, lo que permite prototipar cubiertas y rotulos antes de pasar a diseno final.
-- Generacion de tiras de comic: el ejemplo de cuatro paneles con bocadillos indica capacidad para composiciones secuenciales sencillas, aprovechable en prototipado de guiones graficos.
-- Fondos y entornos para proyectos creativos: paisajes, ruinas, cuevas y mercados generados en resolucion 512 px sirven como fondos para presentaciones, mapas de juego o material de ambientacion.
-- Flujos de image-to-image para variaciones: al estar etiquetado como image-to-image, puede usarse para reestilizar o variar imagenes existentes dentro de un pipeline de `diffusers`.
-- Base para ajuste fino con SimpleTuner: al ser un modelo `full` en safetensors y estar asociado a SimpleTuner, sirve como punto de partida para entrenar variantes especializadas en un dominio concreto.
-- Prototipado de rotulos y carteleria: los ejemplos de letreros de neon (`Open 24 Hours`, `Bar`) permiten generar bocetos de carteles y senaletica antes de su version final.
+- Generacion de ilustraciones conceptuales para prototipado: el modelo puede producir imagenes a 512x512 o 1024x1024 a partir de indicaciones descriptivas, util para maquetas de producto o escenas de ejemplo en documentacion tecnica.
+- Pruebas de composicion y disposicion espacial: la indicacion de validacion (cubo rojo a la izquierda de una esfera azul sobre una mesa de madera) sugiere que el modelo se evaluo en tareas de relacion espacial entre objetos, util para validar pipelines de generacion controlada.
+- Ajuste de estilos artisticos: al haberse entrenado con monet-512, midjourney-v6-512 y dalle3-512, puede emplearse para explorar estilos pictoricos y de sintesis de imagen en proyectos creativos.
+- Generacion de imagenes fotorrealistas: los conjuntos photo-aesthetics y photo-anatomy apuntan a un uso en retrato y fotografia de producto, aunque requiere evaluacion de sesgos y calidad.
+- Investigacion en difusion con flow matching: el modelo sirve como referencia reproducible de un finetune completo sobre HDiT+ con receta documentada (pasos, lr, muP, EMA), util para estudiar el efecto de hiperparametros en modelos de difusion.
+- Integracion en pipelines de SimpleTuner/diffusers: al exponerse como HDiTPlusPipeline, puede cargarse en scripts de Python con torch y ejecutarse en CUDA, MPS o CPU, lo que facilita su inclusion en flujos de generacion por lotes.
+- Generacion de imagen a imagen para edicion o variaciones: la etiqueta image-to-image permite usarlo como base para tareas de retoque o transformacion de imagenes existentes, siempre que se valide la calidad resultante.
 
 ## Benchmarks y rendimiento
 
@@ -57,37 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 428,4 GB, por lo que cargar los pesos completos en precision nativa exige un almacenamiento y una memoria muy superiores a los de un modelo de difusion convencional; no se dispone de cifras oficiales de VRAM.
-- No se documentan cuantizaciones (GGUF, fp8, int8), de modo que no puede estimarse con rigor el consumo en GPUs de consumo.
-- Para inferencia con los pesos completos serian necesarios aceleradores de centro de datos con memoria agregada muy alta (por ejemplo, configuraciones multi-GPU con A100 o H100); no hay datos publicados que confirmen una configuracion minima.
-- No se confirma que el modelo quepa en GPUs de consumo como la RTX 4090; el tamano del repositorio lo hace improbable sin cuantizacion, que no esta disponible.
-- Opciones de despliegue: al estar empaquetado para `diffusers` con pesos safetensors, el despliegue natural es mediante la libreria `diffusers`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 586,5 GB, pero el recuento de parametros no esta verificado y no se debe inferir el tamano de pesos ni la VRAM a partir de ese dato.
+- GPU recomendadas: no disponibles. El entrenamiento se realizo con 64 GPU, pero no se especifica el modelo.
+- Compatibilidad con GPU de consumo: no disponible; debe comprobarse cargando el pipeline en bf16 y midiendo el consumo real.
+- Opciones de despliegue: pipeline HDiTPlusPipeline de SimpleTuner (compatible con diffusers), con carga directa en bf16 mediante `from_pretrained(model_id, torch_dtype=torch.bfloat16)`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de este tipo).
+- Latencia y throughput: no disponibles. La validacion usa 30 pasos de inferencia, lo que da una referencia del coste computacional por imagen, pero no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SimpleTuner/hdit-plus-512px-moe-10e | no disponible | 512 px (nominal) | other | Hugging Face, diffusers |
-| SimpleTuner/hdit-plus-512px (modelo base) | no disponible | 512 px (nominal) | no disponible | Hugging Face |
-| Otras variantes de la familia hdit_plus | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SimpleTuner/hdit-plus-512px-moe-10e | no disponible | 256x256, 512x512, 1024x1024 | sin benchmarks publicados | other | Hugging Face, diffusers |
+| SimpleTuner/hdit-plus-512px (modelo base) | no disponible | 512 px (segun nombre) | sin benchmarks publicados | other | Hugging Face, diffusers |
+| Otros modelos text-to-image de difusion (p. ej. familia SDXL, Flux) | no disponible en esta ficha | no disponible | no disponible | variable | Hugging Face, diffusers |
 
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria; la comparacion se limita a la relacion con su modelo base y a la disponibilidad en el ecosistema diffusers.
 
 ## Limitaciones y advertencias
 
-- La model card incluye la etiqueta `not-for-all-audiences`, lo que advierte de que el modelo puede generar contenido no apto para todos los publicos; no se detallan filtros ni salvaguardas.
-- La licencia figura como `other` sin texto asociado en la informacion disponible; antes de cualquier uso comercial es imprescindible consultar los terminos reales en el repositorio.
-- No se documentan parametros, datos de entrenamiento ni evaluaciones, lo que impide valorar sesgos, calidad o robustez con rigor.
-- Riesgo de alucinacion visual y de artefactos propios de modelos de difusion, especialmente en texto dentro de la imagen y en composiciones complejas; los ejemplos muestran aciertos, pero no hay evaluacion sistematica.
-- Resolucion nominal de 512 px; no se documenta soporte para resoluciones mayores ni para relaciones de aspecto arbitrarias.
-- Idiomas: no disponible; todos los prompts de ejemplo estan en ingles, por lo que el comportamiento con prompts en castellano no esta verificado.
-- El tamano del repositorio (428,4 GB) supone una barrera importante de almacenamiento y despliegue en produccion.
-- No se documentan metodos de cuantizacion, lo que limita el despliegue en hardware modesto.
+- La licencia es "other": no se especifican los terminos exactos de uso comercial, por lo que debe revisarse el texto completo de la licencia antes de cualquier despliegue en produccion.
+- El repositorio incluye la etiqueta "not-for-all-audiences" y se entreno con el conjunto e621-2024, por lo que puede generar contenido para adultos o no apto para todo publico; es necesario aplicar filtros y politicas de moderacion.
+- No se han publicado especificaciones de parametros, cuantizacion ni benchmarks, lo que impide estimar con rigor calidad, sesgos o requisitos de hardware.
+- El codificador de texto no fue entrenado en este finetune; el rendimiento linguistico y multilingue depende del modelo base y no esta documentado.
+- Riesgo de alucinacion visual y artefactos propios de los modelos de difusion (deformaciones anatomicas, texto ilegible, composiciones incoherentes), especialmente con indicaciones complejas o resoluciones altas.
+- Los datos de entrenamiento incluyen fuentes web (cc12m) y conjuntos sinteticos (midjourney-v6, dalle3), lo que puede introducir sesgos de estilo y de representacion no medidos.
+- El tamano del repositorio (586,5 GB) implica costes de almacenamiento y descarga elevados; conviene verificar que variante de pesos (completa o EMA) se necesita para inferencia.
+- No hay informacion sobre latencia, throughput ni requisitos de VRAM verificados; cualquier estimacion debe obtenerse mediante pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SimpleTuner/hdit-plus-512px-moe-10e
 - Modelo base: https://huggingface.co/SimpleTuner/hdit-plus-512px
-- Proyecto SimpleTuner (organizacion en Hugging Face): https://huggingface.co/SimpleTuner
-- Libreria diffusers: https://github.com/huggingface/diffusers
+- Proyecto SimpleTuner: no disponible en la informacion proporcionada
+- Paper de HDiT+: no disponible en la informacion proporcionada
+- Demos o blogs adicionales: no disponibles en la informacion proporcionada

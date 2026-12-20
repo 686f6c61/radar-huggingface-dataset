@@ -21,6 +21,7 @@
     "la",
     "base_model:latincy/la_core_web_lg",
     "base_model:finetune:latincy/la_core_web_lg",
+    "doi:10.57967/hf/12584",
     "license:mit",
     "model-index",
     "region:us"

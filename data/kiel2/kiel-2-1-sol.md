@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Kiel-2.1-Sol es un modelo de lenguaje conversacional de tipo causal (transformer) desarrollado por KielTech, afinado a partir de `meta-llama/Llama-3.2-3B-Instruct`. Su proposito declarado es alimentar el tier de texto de la API de produccion de KielTech, priorizando velocidad de ejecucion y coherencia en dialogos multi-turno para despliegues serverless economicos, como arquitecturas de RunPod serverless. El modelo se publica bajo licencia Apache 2.0 y esta orientado exclusivamente al ingles.
+Kiel-2.1-Sol es un modelo de lenguaje conversacional de tipo causal (transformer) desarrollado por KielTech, obtenido mediante ajuste fino supervisado (SFT) con LoRA sobre `meta-llama/Llama-3.2-3B-Instruct`. Su propósito es servir como el nivel de texto de la API de producción de KielTech, priorizando velocidad de ejecución y coherencia en diálogo multi-turno para despliegues serverless de bajo coste (por ejemplo, arquitecturas RunPod serverless).
 
-El modelo se distribuye en formatos `safetensors` y `gguf`, con soporte nativo para `transformers` y compatibilidad con `text-generation-inference` y endpoints. La model card menciona que fue entrenado mediante SFT con `trl` y adaptadores LoRA sobre el modelo base de Llama 3.2. La informacion disponible no detalla el numero exacto de parametros del checkpoint resultante, aunque al estar construido sobre Llama-3.2-3B-Instruct la base arquitectonica corresponde a un transformer de aproximadamente 3.000 millones de parametros.
+El modelo hereda la arquitectura y el tamaño de Llama 3.2 3B Instruct (3.000 millones de parámetros aproximados, según el modelo base), con una ventana de contexto de 128.000 tokens también heredada del modelo base. Está orientado exclusivamente a inglés y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial.
 
-Su relevancia actual radica en su caracter ligero y su licencia permisiva (Apache 2.0, frente a la licencia comunitaria de Llama 3.2), lo que facilita su integracion en productos comerciales y entornos con presupuesto de computo reducido.
+Su relevancia actual radica en que ofrece una alternativa ligera y de bajo coste computacional para tareas de conversación e instrucciones, con pesos disponibles en safetensors y GGUF, y compatibilidad con `transformers` y text-generation-inference.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (derivado de Llama 3.2) |
-| Parametros totales | No disponible (base Llama-3.2-3B, ~3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit (BitsAndBytes en el ejemplo de la model card); GGUF disponible |
+| Arquitectura | Transformer causal (derivado de Llama 3.2 3B Instruct) |
+| Parametros totales | 3B (aproximado, segun el modelo base; no verificado en la ficha) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base Llama 3.2 3B Instruct) |
+| Tipos de cuantizacion | 4-bit (BitsAndBytes, segun el ejemplo de la model card); pesos GGUF disponibles |
 | Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Kiel-2.1-Sol es un modelo de lenguaje causal basado en la arquitectura transformer de Llama 3.2, tomando como punto de partida `meta-llama/Llama-3.2-3B-Instruct`. Segun los tags de la ficha, el afinado se realizo mediante SFT (supervised fine-tuning) con la libreria `trl` y adaptadores LoRA. La model card no proporciona detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO adicionales.
+Kiel-2.1-Sol es un transformer causal denso derivado de `meta-llama/Llama-3.2-3B-Instruct`. El ajuste se realizó mediante SFT (supervised fine-tuning) con LoRA, usando las librerías `trl` y `transformers`, según las etiquetas del repositorio. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases adicionales de RLHF o DPO.
 
-No se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, modos de razonamiento extendido, etc.) en la informacion disponible. El enfasis del autor esta en la eficiencia de ejecucion y la idoneidad para despliegues serverless, mas que en mejoras arquitectonicas novedosas.
+No se documentan innovaciones técnicas propias más allá del ajuste fino: el modelo conserva la arquitectura estándar de Llama 3.2 (atención con RoPE, GQA y tokenizador de Llama 3), y la model card recomienda cargarlo en 4 bits con `BitsAndBytesConfig(load_in_4bit=True)` para reproducir el entorno de la API de producción.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Seguimiento de instrucciones (instruction-following) y dialogos de asistente.
-- Parseo de datos estructurados.
-- Integracion con plantillas de chat de Llama (`apply_chat_template`).
-- Compatibilidad con `text-generation-inference` y endpoints de Hugging Face.
-- No se documentan capacidades de vision, audio, tool calling, agentes ni modo de razonamiento extendido en la informacion disponible.
+- Generación de texto y conversación multi-turno con seguimiento de instrucciones.
+- Diálogo de asistente coherente orientado a la API de KielTech.
+- Parsing de datos estructurados (mencionado en la model card como uso directo).
+- Tareas de instruction-following en inglés.
+- Compatibilidad con plantillas de chat de Llama (`apply_chat_template`).
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente conversacional en produccion: el modelo esta disenado para el tier de texto de una API (KielTech FastAPI backend), gestionando dialogos multi-turno con coherencia y baja latencia en despliegues serverless.
-- Despliegue serverless economico: su tamano reducido y la cuantizacion 4-bit permiten ejecutarlo en infraestructura de bajo coste como RunPod serverless, reduciendo el gasto por inferencia.
-- Parseo de datos estructurados: la model card cita explicitamente el parseo de datos estructurales como uso directo, util para extraer campos de texto no estructurado en pipelines de backend.
-- Prototipado rapido de chatbots: al cargarse con `transformers` y cuantizacion 4-bit, permite iterar sobre productos conversacionales en GPU consumer.
-- Generacion de respuestas en aplicaciones de atencion al cliente: su entrenamiento en dialogo multi-turno lo hace adecuado para respuestas coherentes en conversaciones encadenadas, siempre que se combine con RAG para factualidad.
-- Integracion via TGI y endpoints: la compatibilidad con `text-generation-inference` y endpoints permite servirlo detras de una API estandar sin desarrollo adicional de infraestructura.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en inglés gracias a su ventana de contexto heredada de 128.000 tokens, suficiente para mantener historial extenso de diálogo.
+- Despliegue serverless de bajo coste: su tamaño de 3B permite ejecutarse en arquitecturas serverless (RunPod, según la model card) con cuantización 4-bit, reduciendo el coste por petición.
+- Parsing de datos estructurados: la model card lo cita explícitamente como uso directo, útil para extraer campos de texto libre y devolver respuestas estructuradas en pipelines backend.
+- Asistente conversacional embebido en productos: integrable vía FastAPI (backend de KielTech) o mediante `transformers` con plantilla de chat de Llama para respuestas de asistente.
+- Prototipado rápido de aplicaciones de chat: al caber en GPU de consumo con cuantización 4-bit, sirve para iterar sobre prompts y flujos conversacionales antes de pasar a modelos mayores.
+- Clasificación y reescritura de texto en inglés: tareas de instruction-following simples (resúmenes, reformulaciones, respuestas a preguntas) con latencia baja en entornos de producción ligeros.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al derivar de un modelo de ~3B, la cuantizacion 4-bit (BitsAndBytes) reduce el consumo a un rango aproximado de 2-3 GB de VRAM, aunque el dato no esta confirmado en la model card.
-- GPU recomendadas: no especificadas por el autor; por tamano, cabe en GPU consumer como RTX 3060, RTX 4070 o RTX 4090 en cuantizacion.
-- Cabe en GPU consumer: si, segun el ejemplo de carga con `load_in_4bit=True` y `device_map="auto"`.
-- Opciones de despliegue: `transformers`, `text-generation-inference`, endpoints de Hugging Face, y formato GGUF (compatible con llama.cpp/Ollama, aunque no se detalla en la ficha).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6-7 GB en fp16 para un modelo de 3B; alrededor de 2-3 GB con cuantización 4-bit (BitsAndBytes) o GGUF Q4.
+- GPU recomendadas: RTX 3060/4060 (12 GB o 8 GB con cuantización), RTX 4090, A10G, L4, A100/H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más usando cuantización 4-bit o GGUF.
+- Opciones de despliegue: `transformers` (con BitsAndBytes), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), llama.cpp/Ollama mediante los pesos GGUF del repositorio.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Kiel-2.1-Sol | ~3B (base Llama-3.2-3B) | No disponible | Apache 2.0 | Afinado SFT+LoRA, solo ingles |
-| Llama-3.2-3B-Instruct | ~3B | No disponible en esta ficha | Llama 3.2 Community License | Modelo base; licencia mas restrictiva |
-| Otros afinados de Llama-3.2-3B | ~3B | Variable | Variable | No disponibles en la informacion proporcionada |
+| Kiel-2.1-Sol | 3B (aprox.) | 128.000 tokens | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| Llama 3.2 3B Instruct (modelo base) | 3B | 128.000 tokens | Llama 3.2 Community License | Hugging Face |
+| Qwen2.5-3B-Instruct | 3B | 32.768 tokens | Apache 2.0 | Hugging Face |
+| Phi-3.5-mini-instruct | 3,8B | 128.000 tokens | MIT | Hugging Face |
 
-La principal diferencia frente al modelo base es la licencia Apache 2.0 y el afinado orientado a conversacion y eficiencia en serverless. No se dispone de datos de rendimiento comparativo.
+Nota: los datos de Qwen2.5-3B-Instruct y Phi-3.5-mini-instruct corresponden a conocimiento general de esos modelos y no a información verificada en esta búsqueda; el rendimiento comparativo de Kiel-2.1-Sol no está documentado con benchmarks.
 
 ## Limitaciones y advertencias
 
-- Hereda las limitaciones estandar de la arquitectura Llama: alucinaciones, sesgo temporal (knowledge cutoff) y sensibilidad al fraseo del prompt.
-- Solo soporta ingles; no se documenta multilingue.
-- Uso fuera de alcance segun el autor: automatizacion de alto riesgo sin supervision humana, generacion de contenido malicioso y despliegues que exijan factualidad absoluta en tiempo real sin mecanismo de grounding (RAG).
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la compatibilidad con la licencia del modelo base Llama 3.2 en el contexto de redistribucion.
-- No se documentan capacidades de tool calling ni agentes, lo que limita su uso en flujos agenticos complejos.
-- El recuento de parametros del checkpoint no esta verificado en la informacion proporcionada.
+- Sesgos conocidos: hereda los sesgos del modelo base Llama 3.2; la model card no documenta evaluaciones de sesgo específicas.
+- Riesgo de alucinación: la propia model card advierte de posibles alucinaciones y recomienda no usarlo en escenarios que exijan factualidad absoluta sin RAG.
+- Sesgo temporal: existe un knowledge cutoff heredado del modelo base, no especificado en la ficha.
+- Sensibilidad al prompt: la model card señala sensibilidad al fraseo del prompt.
+- Idioma: solo inglés; no hay soporte multilingüe documentado.
+- Licencia: Apache 2.0 permite uso comercial, pero al derivar de Llama 3.2 conviene revisar también los términos de la licencia de Llama 3.2 Community License aplicables al modelo base.
+- Uso fuera de alcance: la model card desaconseja automatización de alto riesgo sin supervisión humana y generación de contenido malicioso.
+- El tamaño del repositorio (23,4 GB) es superior al esperado para un modelo de 3B, probablemente por incluir múltiples formatos de pesos (safetensors y GGUF); no se debe inferir el tamaño del modelo a partir de ese dato.
 
 ## Enlaces
 

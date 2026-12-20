@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Kiel-2-VQA es un modelo multimodal de vision-lenguaje desarrollado por KielTech, obtenido mediante ajuste fino del modelo Qwen2.5-VL de 7B de parametros en su variante instruct. Esta disenado especificamente para tareas de Visual Question Answering (VQA), analisis de documentos y graficos, extraccion OCR densa y localizacion visual de precision. Forma parte de la suite Kiel AI y actua como motor central para comprension de imagenes y flujos de chat multimodal.
+Kiel-2-VQA es un modelo multimodal de vision y lenguaje desarrollado por KielTech, obtenido mediante ajuste fino del modelo Qwen2.5-VL-7B-Instruct en su variante cuantizada a 4 bits (BNB NF4) publicada por Unsloth. El modelo esta disenado especificamente para tareas de respuesta visual a preguntas (VQA), analisis de documentos, graficos y tablas, extraccion OCR densa y localizacion visual de precision, integrandose dentro de la suite Kiel AI como motor de comprension de imagenes.
 
-El modelo emplea la arquitectura Qwen2.5-VL (transformer multimodal con encoder visual y decoder de lenguaje) y se distribuye en formato cuantizado de 4 bits (BNB NF4) optimizado para inferencia de alto rendimiento y bajo consumo de memoria. Su licencia Apache 2.0 y su compatibilidad con el ecosistema transformers y text-generation-inference lo hacen adecuado para despliegues en produccion.
+El modelo parte de la arquitectura Qwen2.5-VL, un transformer multimodal que procesa imagenes y texto de forma conjunta mediante un codificador visual y un decodificador de lenguaje. Al estar construido sobre una base de 7.000 millones de parametros cuantizada a 4 bits, ofrece un equilibrio entre capacidad de comprension visual y requisitos de memoria reducidos, lo que facilita su despliegue en entornos con GPU de gama media.
 
-Con 866 descargas y un tamano de repositorio de 84,8 GB, Kiel-2-VQA se posiciona como una alternativa especializada en comprension visual frente a modelos generalistas de la misma familia. Su enfoque en VQA, parsing de documentos y OCR de alta precision lo diferencia de otros derivados de Qwen2.5-VL.
+Su relevancia actual radica en que cubre un nicho concreto: la extraccion estructurada de informacion a partir de documentos e imagenes con alta precision, con licencia Apache 2.0 que permite uso comercial sin restricciones, y con soporte para los formatos safetensors y GGUF que facilitan tanto la inferencia en servidores como en equipos locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5-VL (transformer multimodal causal, `Qwen2_5_VLForConditionalGeneration`) |
-| Parametros totales | No disponible (el recuento de parametros no esta verificado; el modelo base es de 7B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit BNB NF4 (optimizada); se distribuyen pesos en safetensors y GGUF |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer multimodal Qwen2.5-VL (`Qwen2_5_VLForConditionalGeneration`) |
+| Parametros totales | 7.000 millones (modelo base Qwen2.5-VL-7B); recuento sin verificar |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits BNB NF4 (base); disponible en safetensors y GGUF |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Kiel-2-VQA se construye sobre `Qwen2_5_VLForConditionalGeneration`, la arquitectura multimodal de Qwen2.5-VL que combina un encoder visual con un decoder de lenguaje causal. El modelo parte de la variante `unsloth/qwen2.5-vl-7b-instruct-unsloth-bnb-4bit`, ya cuantizada en 4 bits mediante BNB NF4, lo que reduce el uso de memoria y facilita la inferencia de alto rendimiento.
+Kiel-2-VQA emplea la arquitectura Qwen2.5-VL, un modelo de lenguaje causal multimodal que combina un codificador visual con un decodificador de texto basado en transformer. El modelo ha sido ajustado fino a partir de la version `unsloth/qwen2.5-vl-7b-instruct-unsloth-bnb-4bit`, que ya incorpora cuantizacion de 4 bits en formato NF4 mediante bitsandbytes. El ajuste fino se orienta a tareas de VQA, analisis de documentos, OCR y localizacion espacial.
 
-No se han publicado en la informacion disponible detalles sobre el dataset de ajuste fino, el numero de tokens de entrenamiento, la composicion de los datos ni si se emplearon tecnicas de RLHF o DPO. El modelo se presenta como un ajuste fino especializado en VQA, parsing de documentos, OCR y localizacion espacial, pero no se documentan las innovaciones tecnicas especificas del proceso de entrenamiento.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste fino, ni si se emplearon tecnicas de RLHF o DPO durante el proceso. Tampoco se documentan innovaciones tecnicas adicionales mas alla de las propias de la arquitectura Qwen2.5-VL (como el procesamiento de imagenes de resolucion variable y la capacidad de grounding visual). El modelo se distribuye en el repositorio con un tamano de 84,8 GB, lo que incluye los pesos en safetensors y GGUF.
 
 ## Capacidades
 
-- Generacion de texto multimodal a partir de imagenes y consultas en lenguaje natural.
-- Visual Question Answering (VQA) y razonamiento visual sobre fotografias, diagramas, interfaces de usuario e ilustraciones.
-- Parsing de documentos, tablas y graficos: comprension de layout para extraccion de datos estructurados de facturas, recibos, graficos y documentos tecnicos.
-- OCR de alta precision: reconocimiento de texto en multiples fuentes, orientaciones y escalas.
-- Localizacion espacial: identificacion precisa de coordenadas de objetos y elementos visuales dentro de imagenes.
-- Conversacion multimodal multi-turno mediante plantilla de chat compatible con transformers.
-- Compatible con text-generation-inference y endpoints compatibles.
-- No se documenta soporte explicito de tool calling, function calling, agentes o modo de razonamiento extendido en la informacion disponible.
+- Respuesta visual a preguntas (VQA) y razonamiento sobre fotografias, diagramas, interfaces de usuario e ilustraciones.
+- Analisis de documentos, tablas y graficos para extraccion de datos estructurados de facturas, recibos y documentos tecnicos.
+- OCR de alta precision con reconocimiento de texto en multiples fuentes, orientaciones y escalas.
+- Localizacion espacial de objetos y elementos visuales mediante coordenadas.
+- Generacion de texto conversacional multimodal en ingles.
+- Procesamiento de entradas imagen-texto mediante el pipeline `image-text-to-text`.
+- Compatibilidad con `transformers`, `bitsandbytes` y despliegue via `text-generation-inference`.
+- No se documenta soporte explicito de tool calling, function calling, agentes multi-paso ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente con soporte visual: el modelo puede analizar capturas de pantalla, fotos de productos o documentos enviados por el usuario y responder consultas en conversaciones multi-turno, aprovechando su capacidad de comprension visual y generacion de texto.
-- Extraccion de datos de facturas y recibos: el modelo puede procesar documentos escaneados, identificar campos clave (importes, fechas, emisores) mediante OCR y parsing de layout, y devolver datos estructurados para integrarlos en sistemas de contabilidad o ERP.
-- Analisis de graficos y dashboards: permite interpretar graficos de barras, lineas o sectores en informes y responder preguntas sobre tendencias, valores maximos o comparativas, util para automatizar informes ejecutivos.
-- Digitalizacion de documentos tecnicos: extraccion de texto y estructura de manuales, planos o fichas tecnicas con OCR robusto frente a distintas fuentes y orientaciones, facilitando la indexacion y busqueda posterior.
-- Automatizacion de QA visual en comercio electronico: verificacion automatica de que las imagenes de producto cumplen requisitos (etiquetado, colores, elementos visibles) mediante localizacion espacial y respuesta a preguntas concretas.
-- Moderacion de contenido visual: clasificacion y descripcion de imagenes enviadas por usuarios para detectar contenido inapropiado o verificar cumplimiento de politicas, con respuestas textuales que justifican la decision.
-- Asistencia en accesibilidad: generacion de descripciones detalladas de imagenes para personas con discapacidad visual, aprovechando la capacidad de VQA y descripcion de escenas.
+- Extraccion de datos de facturas y recibos: el modelo puede procesar imagenes de documentos contables y extraer campos estructurados (importes, fechas, conceptos) gracias a su capacidad de OCR y analisis de layout, integrándose en pipelines de contabilidad automatizada.
+- Digitalizacion de tablas y graficos: permite convertir graficos de informes y tablas en imagenes a formato estructurado, util para sistemas de business intelligence que alimentan bases de datos desde documentos escaneados.
+- Atencion al cliente con soporte visual: el modelo puede responder consultas de usuarios que adjuntan capturas de pantalla o fotos de productos, aprovechando su capacidad de comprension de interfaces y fotografias en conversaciones multi-turno.
+- Automatizacion de revision documental en seguros o banca: para verificar documentacion adjunta (polizas, justificantes, identificaciones) mediante OCR y extraccion de campos, reduciendo la revision manual.
+- Localizacion visual para robótica o inspeccion industrial: la capacidad de identificar coordenadas de objetos permite su uso en sistemas que necesitan localizar elementos concretos dentro de una imagen, como inspeccion de calidad o guiado visual.
+- Accesibilidad: generacion de descripciones detalladas de imagenes para usuarios con discapacidad visual, aprovechando la comprension de escenas y la generacion de texto en ingles.
+- Analisis de interfaces de usuario: interpretacion de capturas de pantalla para automatizacion de pruebas o generacion de documentacion de producto a partir de la UI.
 
 ## Benchmarks y rendimiento
 
@@ -54,29 +54,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo se distribuye en cuantizacion 4-bit BNB NF4 sobre una base de 7B, lo que tipicamente requiere del orden de 6-8 GB de VRAM para los pesos, mas memoria adicional para el encoder visual y el contexto. No se proporcionan cifras oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano y cuantizacion, es plausible su ejecucion en GPU consumer de gama alta (por ejemplo, RTX 4090) y en GPU de datacenter (A100, H100), pero no se confirma.
-- Cabe en GPU consumer: no confirmado; la cuantizacion 4-bit sugiere que si es viable en GPUs con 8 GB o mas de VRAM, aunque no se documenta.
-- Opciones de despliegue: transformers con bitsandbytes, text-generation-inference, endpoints compatibles; se distribuyen pesos GGUF, lo que habilita su uso con llama.cpp y Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo de 7.000 millones de parametros en cuantizacion de 4 bits, se estima un consumo de memoria en torno a 4-6 GB para los pesos, mas la memoria adicional del codificador visual y las activaciones; no se dispone de cifras oficiales en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabria esperar ejecucion en GPU de consumo como RTX 4090 o RTX 3090, y en GPU de datacenter como A100 o H100, aunque no hay datos oficiales confirmados.
+- Cabe en GPU de consumo: previsiblemente si, en tarjetas con al menos 8 GB de VRAM, gracias a la cuantizacion de 4 bits; no confirmado oficialmente.
+- Opciones de despliegue: `transformers` con `bitsandbytes`, `text-generation-inference` (etiqueta `text-generation-inference` presente en el repositorio), y formatos GGUF compatibles con llama.cpp y Ollama.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Kiel-2-VQA | No disponible (base 7B) | No disponible | Apache 2.0 | Hugging Face (kiel2/Kiel-2-VQA) |
-| Qwen2.5-VL-7B-Instruct | 7B | No disponible | Apache 2.0 | Hugging Face (Qwen) |
-| unsloth/qwen2.5-vl-7b-instruct-unsloth-bnb-4bit | 7B | No disponible | Apache 2.0 | Hugging Face (unsloth) |
+| Kiel-2-VQA | 7.000 millones (base Qwen2.5-VL-7B) | no disponible | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| Qwen2.5-VL-7B-Instruct | 7.000 millones | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Alternativas de VQA de 7B | no disponible | no disponible | no disponible | no disponible |
 
-Kiel-2-VQA es un ajuste fino de Qwen2.5-VL-7B-Instruct, por lo que comparte arquitectura, tamano base y licencia con el modelo original. Su diferenciacion reside en la especializacion en VQA, parsing de documentos, OCR y localizacion espacial, aunque no se aportan benchmarks que cuantifiquen la mejora frente al modelo base. No se dispone de datos de rendimiento comparativo en la informacion disponible.
+Kiel-2-VQA es un ajuste fino de Qwen2.5-VL-7B-Instruct, por lo que su comparacion natural es con el modelo base original. No se dispone en la informacion proporcionada de datos de rendimiento comparativo ni de otros modelos de la misma categoria para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al derivar de Qwen2.5-VL, hereda los sesgos del modelo base y de sus datos de entrenamiento.
-- Riesgo de alulcinacion: como todo modelo generativo multimodal, puede producir descripciones o respuestas inexactas sobre imagenes, especialmente en OCR de baja calidad o documentos complejos.
-- Limitaciones de contexto o idioma: el modelo solo declara soporte de ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas. La longitud de contexto no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene revisar las condiciones del modelo base Qwen2.5-VL.
-- Caveats para produccion: el modelo se distribuye en cuantizacion 4-bit, lo que puede implicar una ligera perdida de precision frente al modelo en precision completa; no se han publicado evaluaciones que cuantifiquen este efecto. El tamano del repositorio (84,8 GB) sugiere la presencia de multiples formatos de pesos, lo que debe tenerse en cuenta al desplegar.
+- Sesgos conocidos: no se documentan en la informacion proporcionada; al derivar de Qwen2.5-VL, hereda los sesgos potenciales del modelo base.
+- Riesgo de alucinacion: como todo modelo generativo multimodal, puede producir descripciones o extracciones incorrectas, especialmente en OCR de documentos de baja calidad o imagenes ambiguas.
+- Limitaciones de contexto o idioma: el modelo solo soporta ingles segun la model card; la longitud de contexto no esta documentada en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene verificar las condiciones del modelo base Qwen2.5-VL.
+- Caveats para produccion: el modelo parte de una base cuantizada a 4 bits (BNB NF4), lo que puede implicar una ligera perdida de precision frente a la version en precision completa; el recuento de parametros no esta verificado; el repositorio ocupa 84,8 GB, lo que requiere espacio de almacenamiento considerable; no hay benchmarks publicados que respalden las afirmaciones de rendimiento de la model card.
 
 ## Enlaces
 

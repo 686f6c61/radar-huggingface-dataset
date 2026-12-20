@@ -5,7 +5,7 @@
   "author": "Hkanhkan",
   "url": "https://huggingface.co/Hkanhkan/universal-knowledge-protocol",
   "created_at": "2026-12-19T12:47:51.000Z",
-  "updated_at": "2026-12-19T13:09:22.000Z",
+  "updated_at": "2026-12-19T18:51:18.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,6 +23,7 @@
     "ja"
   ],
   "tags": [
+    "protocol-core",
     "universal-knowledge",
     "ubi",
     "open-source-protocol",

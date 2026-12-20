@@ -2,52 +2,53 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-31B-it-ariadne-i1-GGUF` es un repositorio de cuantizaciones GGUF generadas por el usuario mradermacher a partir del modelo base `slashreboot/gemma-4-31B-it-ariadne`. Se trata de una variante afinada (fine-tune) del modelo Gemma 4 de 31B en su version instruct, orientada a uso conversacional, y redistribuida en formato GGUF con cuantizacion ponderada mediante matriz de importancia (imatrix) para su ejecucion en entornos de inferencia local como llama.cpp, Ollama o LM Studio.
+`mradermacher/gemma-4-31B-it-ariadne-i1-GGUF` es una coleccion de cuantizaciones GGUF (estaticas e imatrix) del modelo `slashreboot/gemma-4-31B-it-ariadne`, un checkpoint derivado de Gemma 4 de 31B en version instruct, editado a nivel de pesos para mitigar el bucle de repeticion (repetition loop). El trabajo de cuantizacion lo firma mradermacher, autor habitual de repositorios GGUF en Hugging Face, y los pesos completos del modelo base suman 30.697.345.596 parametros.
 
-El repositorio no contiene pesos originales en safetensors, sino un conjunto amplio de ficheros cuantizados en distintos niveles de precision (desde Q2_K hasta Q6_K, pasando por IQ1, IQ2, IQ3, IQ4 y Q4/Q5), lo que permite desplegar el modelo en hardware con distintos presupuestos de memoria. El total de parametros reportado en los metadatos del Hub es de 30.697.345.596 (aproximadamente 30,7B), coherente con la nomenclatura "31B" del nombre del modelo.
+La relevancia de esta ficha es practica: permite ejecutar un modelo de 31B con capacidades multimodales (el autor lo etiqueta como vision model) en hardware de consumo o en servidores modestos mediante llama.cpp y derivados, eligiendo entre 26 variantes de cuantizacion que van de 7,3 GB (IQ1_S) a 25,3 GB (Q6_K). El repositorio ocupa 334,8 GB en total, lo que refleja la suma de todas las variantes mas los ficheros intermedios.
 
-La relevancia de este repositorio es practica: facilita la ejecucion local de un modelo de 31B en GPUs de consumo o en servidores modestos mediante cuantizacion, algo especialmente util para desarrolladores que quieren evaluar el modelo sin depender de infraestructura de inferencia en la nube. La informacion publica disponible es limitada: no se detallan licencia, idiomas ni resultados de benchmarks en la model card.
+El modelo base esta publicado bajo licencia Apache 2.0 segun los metadatos del Hub, con enlace a la licencia de Gemma 4 de Google, y esta orientado a investigacion sobre edicion de pesos y comportamiento conversacional. No se dispone de informacion sobre arquitectura interna, longitud de contexto ni datos de entrenamiento en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4, arquitectura transformer segun la nomenclatura; no confirmado en la informacion proporcionada) |
-| Parametros totales | 30.697.345.596 (~30,7B) |
+| Arquitectura | no disponible (etiquetado como `gemma4`; transformer, detalles no publicados en la informacion disponible) |
+| Parametros totales | 30.697.345.596 (aprox. 31B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado, con imatrix ponderada) |
-| Tamano del repositorio | 56,2 GB |
-| Metodo de cuantizacion | weighted/imatrix (version 2, output_tensor_quantised: 1) |
-| Modelo base | slashreboot/gemma-4-31B-it-ariadne |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
+| Tamano del repositorio | 334,8 GB (todas las variantes) |
+| Descargas / likes | 5.128 descargas, 1 like |
+| Fecha de creacion | 2026-12-16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Por la nomenclatura ("gemma-4-31B-it") se infiere que deriva de la familia Gemma 4 de Google en su variante instruct de 31B, pero la model card del repositorio no describe capa por capa la arquitectura, el numero de capas, la dimension del modelo ni el mecanismo de atencion.
+No se han publicado detalles de arquitectura en la informacion disponible. Los metadatos identifican el modelo como `gemma4` y la model card lo describe como un modelo de vision, lo que implica un codificador visual acoplado, pero no se especifica el tipo de bloque, el mecanismo de atencion, la dimension del estado oculto ni el numero de capas.
 
-Tampoco se documentan en la informacion disponible los datos de entrenamiento del modelo base ni del fine-tune `ariadne`: no se especifica el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similar. Lo unico que se indica es que las cuantizaciones se han generado con el metodo "weighted/imatrix" (version 2), lo que implica que se ha utilizado una matriz de importancia para ponderar la cuantizacion de los tensores y reducir la perdida de calidad en niveles bajos de bits. El campo `convert_type: hf` sugiere que la conversion se realizo desde pesos en formato Hugging Face.
+Tampoco hay informacion sobre el proceso de entrenamiento del modelo base: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. Lo unico documentado es la naturaleza de la edicion: el checkpoint `slashreboot/gemma-4-31B-it-ariadne` se presenta como un `weight-edit` / `model-editing` dirigido a corregir el `repetition-loop`, es decir, la tendencia del modelo a entrar en bucles de repeticion en generacion. Las cuantizaciones i1 de mradermacher se generan con fichero imatrix (importancia de pesos calculada sobre un corpus de calibracion), lo que mejora la calidad frente a cuantizaciones estaticas del mismo tamano, especialmente en rangos bajos (IQ2, IQ3).
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational" y es una variante instruct, por lo que esta orientado a dialogos multi-turno.
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible, aunque es esperable en un modelo instruct de 31B de la familia Gemma.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
-- Ejecucion local: al estar en formato GGUF, es compatible con motores de inferencia local como llama.cpp, Ollama y LM Studio.
+- Generacion de texto conversacional en ingles, con plantilla de chat (`conversational`).
+- Capacidades multimodales de vision: el autor indica explicitamente que es un modelo de vision; los ficheros `mmproj` necesarios para el proyector visual se alojan en el repositorio estatico `mradermacher/gemma-4-31B-it-ariadne-GGUF`.
+- Comportamiento corregido frente a bucles de repeticion gracias a la edicion de pesos del modelo base.
+- Soporte de cuantizacion agresiva hasta IQ1/IQ2, lo que permite ejecucion en equipos con poca VRAM o RAM.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags), lo que sugiere uso con servidores de inferencia tipo TGI o vLLM en formato original, y con llama.cpp en formato GGUF.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento en la informacion disponible.
+- No se documentan capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Evaluacion local de un modelo de 31B en GPU de consumo: gracias a las cuantizaciones Q4_K_M o Q4_K_S, el modelo puede ejecutarse en GPUs con 24 GB de VRAM (por ejemplo, RTX 4090) o en configuraciones con offload parcial a CPU, permitiendo probar el modelo sin infraestructura en la nube.
-- Despliegue en estaciones de trabajo de desarrollo: un equipo con una GPU de 24-48 GB puede servir el modelo con llama.cpp u Ollama para tareas de asistencia conversacional y generacion de codigo en local, sin enviar datos a terceros.
-- Prototipado de asistentes conversacionales: el modelo esta etiquetado como conversacional y en variante instruct, por lo que es adecuado para construir prototipos de chatbot multi-turno en entornos controlados.
-- Integracion en pipelines de inferencia con endpoints compatibles: el repositorio incluye la etiqueta `endpoints_compatible`, lo que facilita su uso en plataformas que consumen modelos GGUF mediante API compatible con OpenAI.
-- Comparacion de calidad entre niveles de cuantizacion: el repositorio ofrece 24 variantes de cuantizacion, lo que permite medir empiricamente el impacto de la cuantizacion (de Q6_K a IQ1_S) en la calidad de las respuestas para un modelo de 31B.
-- Experimentacion academica con fine-tunes comunitarios: investigadores que quieran evaluar el efecto de fine-tunes como `ariadne` sobre Gemma 4 pueden usar estas cuantizaciones para realizar pruebas reproducibles en hardware modesto.
+- Ejecucion local en estacion de trabajo con GPU de consumo: usar la variante `i1-Q4_K_M` (18,8 GB) o `i1-IQ4_XS` (16,8 GB) en una RTX 4090 de 24 GB o en una RTX 3090, aprovechando que el modelo cabe completo en VRAM con contexto moderado.
+- Despliegue en portatil o equipo con 16 GB de RAM/VRAM: emplear `i1-IQ3_S` (13,9 GB) o `i1-Q3_K_M` (15,4 GB) para tareas de chat y analisis de documentos en ingles, aceptando cierta perdida de calidad.
+- Investigacion sobre edicion de pesos y bucles de repeticion: comparar la salida del modelo editado (`ariadne`) frente al Gemma 4 base en prompts propensos a repeticion, usando las variantes Q4_K_M y Q6_K para aislar el efecto de la cuantizacion.
+- Analisis de imagenes con modelo local: cargar el `mmproj` del repositorio estatico junto con una cuantizacion Q4 o Q5 para hacer descripcion de imagenes, extraccion de texto o preguntas visuales sin enviar datos a la nube.
+- Servidor de inferencia interno con llama.cpp (`llama-server`): exponer una API compatible con OpenAI para un equipo pequeno, eligiendo Q4_K_M por su equilibrio tamano/velocidad/calidad segun la propia model card.
+- Evaluacion comparativa de cuantizaciones: usar el fichero `imatrix` (0,1 GB) para generar cuantizaciones propias adaptadas a un dominio concreto y medir perplejidad frente a las variantes publicadas.
+- Prototipado de asistentes conversacionales en ingles: aprovechar el ajuste instruct y la correccion de bucles para dialogos multi-turno en entornos de desarrollo, con la advertencia de que no hay datos de contexto maximo publicados.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +56,52 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano de los ficheros GGUF y el numero de parametros de ~30,7B):
-  - Q6_K: en torno a 25-27 GB de VRAM.
-  - Q5_K_M / Q5_K_S: en torno a 21-23 GB.
-  - Q4_K_M / Q4_K_S: en torno a 17-19 GB.
-  - Q3_K_M / Q3_K_L: en torno a 14-16 GB.
-  - Q2_K / IQ2_M: en torno a 11-13 GB.
-  - IQ1_S / IQ1_M: en torno a 7-9 GB (con perdida de calidad significativa).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o GPUs de 48 GB para cuantizaciones altas sin offload; RTX 4090 (24 GB) para Q4_K_M o Q5_K_S con margen ajustado; GPUs de 16 GB para cuantizaciones Q3 o inferiores.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizaciones Q4 o Q5; en GPUs de 16 GB con Q3 o inferiores; en GPUs de 12 GB solo con cuantizaciones IQ2/IQ1 o con offload parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con endpoints GGUF (la etiqueta `endpoints_compatible` sugiere compatibilidad con plataformas de inferencia gestionada). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que no se recomiendan sin conversion previa.
-- Latencia y throughput estimados: no disponible (no se han publicado mediciones en la informacion proporcionada).
+- VRAM/RAM estimada para inferencia (segun tamano de fichero GGUF, mas overhead de contexto y KV cache):
+  - IQ1_S: 7,3 GB
+  - IQ2_M: 11,0 GB
+  - IQ3_S: 13,9 GB
+  - Q3_K_M: 15,4 GB
+  - IQ4_XS: 16,8 GB
+  - Q4_K_M: 18,8 GB
+  - Q5_K_M: 21,9 GB
+  - Q6_K: 25,3 GB
+- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible. Por tamano, Q4_K_M (18,8 GB) encaja en RTX 4090, RTX 3090, RTX 4080 Super (16 GB no alcanza para Q4_K_M completo; si para IQ3_S o IQ4_XS con offload parcial). Para Q6_K (25,3 GB) se necesita A100 40 GB, H100 o dos GPU de 24 GB.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q4 o inferiores; en GPU de 16 GB con IQ3_S o IQ4_XS y contexto reducido; en GPU de 12 GB solo con IQ2 o IQ1, con calidad degradada.
+- Opciones de despliegue: llama.cpp, llama-server, Ollama (importando el GGUF), LM Studio, y cualquier runtime compatible con GGUF. Para el modelo sin cuantizar en safetensors, transformers con aceleracion adecuada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| mradermacher/gemma-4-31B-it-ariadne-i1-GGUF | ~30,7B | no disponible | GGUF (24 cuantizaciones) | no disponible | Hugging Face |
-| slashreboot/gemma-4-31B-it-ariadne | no disponible | no disponible | Hugging Face (pesos originales) | no disponible | Hugging Face |
-| Gemma 4 31B-it (modelo base de Google) | ~31B (segun nomenclatura) | no disponible | safetensors / GGUF | no disponible en la informacion proporcionada | Hugging Face / Google |
+| `mradermacher/gemma-4-31B-it-ariadne-i1-GGUF` | 30,7B | no disponible | GGUF (i1, imatrix) | apache-2.0 | Cuantizaciones i1 con imatrix; modelo editado contra repetition loop; vision |
+| `mradermacher/gemma-4-31B-it-ariadne-GGUF` | 30,7B | no disponible | GGUF (estaticas) | apache-2.0 | Mismo modelo base, cuantizaciones estaticas; aloja los `mmproj` |
+| `slashreboot/gemma-4-31B-it-ariadne` | 30,7B | no disponible | safetensors | apache-2.0 | Modelo base sin cuantizar |
+| Gemma 4 31B-it (original) | ~31B | no disponible | safetensors / GGUF | licencia Gemma 4 | Referencia sin edicion de pesos; no se dispone de datos comparativos en la informacion |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento, contexto o licencia con alternativas de la misma categoria. Se recomienda consultar la model card del modelo base y del fine-tune `ariadne` para obtener esos datos.
+No se dispone de datos de benchmarks que permitan comparar rendimiento numerico con alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al ser un fine-tune comunitario sobre Gemma 4, hereda los sesgos del modelo base, pero no se documentan en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo de lenguaje de 31B, presenta riesgo de generar contenido plausible pero incorrecto, especialmente en cuantizaciones bajas (IQ1, IQ2).
-- Limitaciones de contexto o idioma: no disponible; no se especifica la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia para uso comercial: no disponible. La licencia no aparece en los metadatos del repositorio, por lo que debe verificarse antes de cualquier uso en produccion. Al derivar de Gemma 4, es probable que apliquen los terminos de uso de Google para la familia Gemma, pero esto no se confirma en la informacion proporcionada.
-- Caveats para produccion:
-  - El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-  - La cuantizacion IQ1_S e IQ1_M puede degradar notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-  - El modelo es un fine-tune comunitario ("ariadne") sin documentacion de entrenamiento, por lo que su comportamiento fuera de dominio conversacional no esta garantizado.
-  - El tamano del repo (56,2 GB) implica que la descarga completa de todas las cuantizaciones es costosa; conviene descargar solo el fichero GGUF del nivel deseado.
+- Idioma: la model card declara unicamente ingles (`en`); el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto desconocida: no hay dato publicado, por lo que no se puede planificar el uso en tareas de contexto largo sin pruebas previas.
+- Cuantizaciones muy bajas (IQ1_S, IQ1_M, IQ2_XXS, Q2_K_S) degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "very low quality". No son aptas para produccion.
+- Modelo editado a nivel de pesos: la edicion contra bucles de repeticion puede introducir efectos secundarios no medidos en otras capacidades; no hay evaluaciones publicadas que lo descarten.
+- Riesgo de alucinacion: no hay datos de evaluacion de fidelidad; como cualquier modelo generativo instruct, puede inventar hechos.
+- Licencia: los metadatos indican Apache 2.0, pero el enlace apunta a la licencia de Gemma 4 de Google. Conviene verificar los terminos aplicables antes de uso comercial, ya que la combinacion de ambas referencias puede generar ambiguedad.
+- Vision: para usar la parte multimodal hay que descargar el `mmproj` desde el repositorio estatico; el repositorio i1 no lo incluye.
+- Repositorio muy grande (334,8 GB): descargar solo los ficheros necesarios, no el repo completo.
+- Sin datos de tool calling ni agentes: no asumir soporte de function calling sin validarlo empiricamente.
+- Fecha de creacion futura en los metadatos (2026-12-16): tratar las fechas del Hub con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-31B-it-ariadne-i1-GGUF
-- Modelo base del fine-tune: https://huggingface.co/slashreboot/gemma-4-31B-it-ariadne
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio principal: https://huggingface.co/mradermacher/gemma-4-31B-it-ariadne-i1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye `mmproj`): https://huggingface.co/mradermacher/gemma-4-31B-it-ariadne-GGUF
+- Modelo base: https://huggingface.co/slashreboot/gemma-4-31B-it-ariadne
+- Pagina de descargas del autor: https://hf.tst.eu/model#gemma-4-31B-it-ariadne-i1-GGUF
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests

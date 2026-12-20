@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Kit de ejecución "Open Model Kit" (OMK) publicado por el usuario nonsonpratico que empaqueta una cuantización GGUF IQ3_XXS (GSQ-RCO) del modelo Qwen4-35B-A3B, junto con el motor de inferencia strata-metal `0.2.32-metal.1` y la receta de ejecución empleada para medirlo. El modelo subyacente es un MoE de Qwen con 35B de parámetros nominales y 3B activos por token (según la nomenclatura A3B), cuantizado por ISTA-DASLab / alesha-pro y orientado a ejecución local en Apple Silicon con 24 GB o más de memoria unificada y macOS 26+.
+Qwen4-35B-A3B es un modelo de la familia Qwen (desarrollada por Alibaba) con arquitectura Mixture of Experts (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, tal como indica su denominacion A3B. Esta ficha corresponde a un empaquetado Open Model Kit (OMK) publicado por el usuario nonsonpratico, que combina una cuantizacion GGUF IQ3_XXS generada por ISTA-DASLab con el motor de inferencia strata-metal 0.2.32-metal.1 y una receta de ejecucion probada sobre Apple Silicon.
 
-El interés del repositorio no reside en pesos nuevos, sino en la reproducibilidad: incluye los pesos cuantizados (26,6 GB), un modelo draft de 222,7 MB para decodificación especulativa, la configuración exacta de muestreo y los parámetros del motor, y mediciones de rendimiento sobre un Apple M4 Pro de 24 GB (hasta 125,4 tok/s de prompt y 73,4 tok/s de generación en el prompt corto). La licencia declarada es Apache 2.0 para el modelo; la del motor se distribuye aparte dentro de los ficheros de su release.
+El interes de esta publicacion no reside en un modelo nuevo, sino en la reproducibilidad: el kit incluye los pesos cuantizados (26,6 GB), un modelo draft de 222,7 MB para decodificacion especulativa, los parametros exactos de sampling y del motor, y mediciones de rendimiento sobre un Apple M4 Pro de 24 GB. Su relevancia actual es practica: permite ejecutar un MoE de 35B en un portatil con 24 GB de memoria unificada a velocidades de generacion de 59-73 tok/s.
 
-## Especificaciones técnicas
+El modelo base es Qwen4-35B-A3B, del que no se dispone de model card detallada en la informacion proporcionada; todos los datos tecnicos de esta ficha provienen de los metadatos del Hub y del README del kit.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Qwen4, variante A3B); detalles finos no disponibles |
-| Parámetros totales | 35B nominales (el repo declara 20.480.395.008 parámetros en los pesos) |
-| Parámetros activos | 3B (según la nomenclatura A3B) |
-| Longitud de contexto | 524.288 tokens (configurada en la receta) |
-| Tipos de cuantización | GGUF IQ3_XXS (GSQ-RCO), con pesos a f16 en el motor (`--f16`, `--moe-f16`) |
+| Arquitectura | Mixture of Experts (MoE), segun la denominacion A3B del modelo base |
+| Parametros totales | 20.480.395.008 (metadatos del Hub); el nombre del modelo indica 35B, discrepancia no resuelta en la informacion disponible |
+| Parametros activos | Aproximadamente 3B (inferido de la denominacion A3B; no confirmado en la model card) |
+| Longitud de contexto | 524.288 tokens (segun la receta del kit) |
+| Tipos de cuantizacion | GGUF IQ3_XXS (GSQ-RCO-IQ3_XXS de ISTA-DASLab) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (modelo); licencia del motor en sus ficheros de release |
-| Formato de pesos | GGUF (pesos de 26,6 GB) + modelo draft de 222,7 MB; kit completo de 40,8 GB |
+| Licencia | Apache 2.0 (modelo); la licencia del motor esta en los ficheros de su release |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4 con 35B de parámetros totales y 3B activos por token, lo que permite un coste de cómputo por token propio de un modelo de ~3B manteniendo la capacidad de uno de 35B. La cuantización aplicada es IQ3_XXS con el esquema GSQ-RCO de ISTA-DASLab / alesha-pro, que comprime los pesos a 26,6 GB. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La informacion disponible confirma que el modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts, con aproximadamente 3.000 millones de parametros activos por token segun la nomenclatura A3B. El checkpoint distribuido en este repositorio es una cuantizacion IQ3_XXS (metodo GSQ-RCO) realizada por ISTA-DASLab sobre una version previa del autor, y pesa 26,6 GB, acompanada de un modelo draft de 222,7 MB para decodificacion especulativa.
 
-El kit añade decodificación especulativa mediante un modelo draft de 222,7 MB (`--spec 8 --draft-conf 0.35`), además de optimizaciones del motor strata-metal: `--kv-k4` (caché KV en 4 bits), `--idx-fp16`, `--kv-ssd` con `--kv-hot-k 64` y `--kv-hot-nocut` para descargar parte de la caché KV a SSD manteniendo una ventana caliente en memoria, `--hc-mma 2`, `--dense-mma 1`, `--prompt-chunk 1024` y `--arena-gb 12.7`. La receta de muestreo es min_p 0, temperature 1, top_k 20, top_p 0.95, con niveles de razonamiento high, low, none y xhigh (por defecto low).
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de este kit es de despliegue, no de entrenamiento: la receta incluye decodificacion especulativa con 8 tokens draft y umbral de confianza 0,35, atencion con cache KV en cuantizacion k4, offload de KV a SSD con 64 tokens "hot", y chunking de prompt de 1024 tokens, todo sobre el motor strata-metal para Apple Silicon.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (none, low, high, xhigh), con etiquetas think en los modos de razonamiento.
-- Soporte de tool calling y function calling, según la model card del kit ("Capabilities: tools, reasoning").
-- Razonamiento multi-paso y uso en agentes, habilitado por el modo de razonamiento y el contexto de 524.288 tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Decodificación especulativa integrada en el motor para acelerar la generación.
-- Ejecución local en Apple Silicon mediante Metal, con gestión de caché KV en SSD para contextos largos.
-- No se declaran capacidades de visión ni de audio.
+- Generacion de texto y razonamiento, con modos de razonamiento configurables: high, low, none y xhigh (por defecto low).
+- Soporte de tool calling y function calling, segun la seccion "Capabilities" del kit (tools, reasoning).
+- Capacidad de agente y razonamiento multi-paso, derivada del soporte de herramientas y de los modos de razonamiento.
+- Contexto extenso de hasta 524.288 tokens, adecuado para documentos largos y conversaciones multi-turno.
+- Decodificacion especulativa integrada en la receta para acelerar la generacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistente de código local en un Mac con 24 GB: el modelo cabe en memoria unificada (17 GB de pico medidos) y genera a 59,5-73,4 tok/s, suficiente para autocompletado y refactorización interactiva sin enviar código a la nube.
-- Análisis de repositorios completos: con 524.288 tokens de contexto y caché KV en SSD, se pueden cargar árboles de proyecto y ficheros extensos en una sola ventana para tareas de revisión y documentación.
-- Agentes con tool calling en local: el soporte de herramientas y el modo de razonamiento permiten construir agentes que invocan APIs o scripts en máquinas sin GPU dedicada, usando Apple Silicon como plataforma de despliegue.
-- Procesamiento de documentos largos (contratos, informes, expedientes): el contexto de 512K tokens evita trocear el documento y perder dependencias entre secciones.
-- Chat de atención al cliente con contexto persistente: la ventana larga permite mantener historiales multi-turno extensos y el motor admite reinicios rápidos con la receta fijada.
-- Evaluación y benchmarking reproducible de cuantizaciones: el kit incluye `omk test` con tres prompts y 512 tokens de salida, útil para comparar motores o cuantizaciones en el mismo hardware.
-- Prototipado de investigación sin infraestructura: un M4 Pro de 24 GB ofrece 18,3-125,4 tok/s de prompt según longitud, lo que permite iterar sobre prompts y modos de razonamiento en local.
+- Asistente de codigo en local sobre portatil Apple Silicon: el kit esta probado en un M4 Pro de 24 GB con 17 GB de pico de memoria, lo que permite ejecutar un MoE de 35B sin GPU dedicada y con soporte de tool calling para integrarlo en editores o terminales.
+- Analisis de documentos extensos: la ventana de 524.288 tokens permite cargar libros tecnicos, expedientes o bases de codigo completas y hacer preguntas sobre ellos en una sola pasada, con la cache KV parcialmente en SSD para no agotar la memoria.
+- Agentes autonomos multi-paso: los modos de razonamiento (high, xhigh) y el soporte de herramientas permiten construir flujos de agente que planifican, llaman a APIs y verifican resultados, con el nivel de esfuerzo de razonamiento ajustable segun la tarea.
+- Prototipado de pipelines de IA en estaciones de trabajo macOS: al incluir motor, pesos, receta y mediciones, el kit sirve para validar ideas de producto (chat, resumen, extraccion estructurada) sin montar infraestructura de servidor.
+- Atencion al cliente automatizada: con contexto largo y tool calling, el modelo puede gestionar conversaciones multi-turno con historial extenso y consultar sistemas externos (pedidos, tickets) mediante funciones.
+- Generacion aumentada por recuperacion (RAG) en local: la combinacion de contexto de 524K y ejecucion en 24 GB permite indexar y consultar corpus privados sin enviar datos a la nube.
+- Evaluacion de cuantizaciones: investigadores pueden usar este kit como referencia reproducible para medir el impacto de IQ3_XXS frente a otras cuantizaciones del mismo modelo, gracias a las cifras de throughput publicadas.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card del kit (Apple M4 Pro, 24 GB, motor strata-metal `0.2.32-metal.1`, 512 tokens de salida):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. El kit si publica mediciones de rendimiento de inferencia:
 
-| Prompt (tokens) | Prompt (tok/s) | Generación (tok/s) | Memoria pico |
-|---|---|---|---|
-| 130 | 125,4 | 73,4 | 17 GB |
-| 4K | 18,3 | 59,5 | 17 GB |
-| 14K | 100,3 | 71,7 | 17 GB |
+| Maquina | Motor | Prompt 130 / 4K / 14K tokens (tok/s) | Generacion (tok/s) | Memoria pico | Fecha |
+|---|---|---|---|---|---|
+| Apple M4 Pro, 24 GB | strata-metal 0.2.32-metal.1 | 125,4 / 18,3 / 100,3 | 73,4 / 59,5 / 71,7 | 17 GB | 2026-12-16 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Las mediciones se realizaron con `omk test`, con tres prompts, reinicio del motor entre cada uno y 512 tokens de salida.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 17 GB de pico medidos en Apple M4 Pro de 24 GB; el kit ocupa 40,8 GB en disco (pesos de 26,6 GB + draft de 222,7 MB + motor y ficheros auxiliares).
-- Plataforma declarada: Apple Silicon con 24 GB o más y macOS 26+.
-- GPU recomendadas: Apple M4 Pro de 24 GB (medido); no hay datos para otras GPU ni para CUDA.
-- Cabe en GPU de consumo: sí, en Apple Silicon de 24 GB; no hay información sobre RTX 4090 u otras GPU consumer.
-- Despliegue: motor strata-metal `0.2.32-metal.1` mediante el CLI `omk run`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 73,4 tok/s de generación con prompt de 130 tokens, 59,5 tok/s con 4K y 71,7 tok/s con 14K; prompt a 125,4 / 18,3 / 100,3 tok/s respectivamente.
+- Memoria: 17 GB de pico segun la medicion oficial; el kit indica Apple Silicon con 24 GB o mas y macOS 26 o superior.
+- GPU recomendadas: Apple M4 Pro de 24 GB (probado). No hay datos para GPUs NVIDIA u otras.
+- Cabe en GPU de consumo: si, en Apple Silicon con memoria unificada de 24 GB o superior; no hay datos para RTX 4090 u otras GPUs de consumo.
+- Opciones de despliegue: el kit usa el motor strata-metal 0.2.32-metal.1 mediante el CLI `omk run`; al ser pesos GGUF, en teoria son compatibles con otros motores GGUF, aunque la receta y las mediciones solo cubren strata-metal.
+- Latencia y throughput: generacion de 59,5 a 73,4 tok/s y procesamiento de prompt de 18,3 a 125,4 tok/s segun la longitud del prompt, en el M4 Pro de 24 GB.
+- Almacenamiento: 40,8 GB de repositorio (26,6 GB de pesos, 222,7 MB de draft y el resto del kit); se recomienda SSD por el offload de cache KV.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de calidad del modelo base Qwen4-35B-A3B ni de alternativas MoE comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+No se dispone de datos de benchmarks ni de especificaciones verificadas de Qwen4-35B-A3B en la informacion proporcionada, por lo que no es posible comparar de forma rigurosa con alternativas MoE de tamano similar (por ejemplo, otros modelos de la familia Qwen o Mixtral). La unica comparacion disponible es interna: frente a la ejecucion sin cuantizar de un modelo de 35B, esta version IQ3_XXS ocupa 26,6 GB y cabe en 24 GB de memoria unificada, a costa de la perdida de precision inherente a 3 bits.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B GSQ-RCO-IQ3_XXS (este kit) | 35B totales / 3B activos | 524.288 | apache-2.0 (modelo) | GGUF vía OMK, Apple Silicon |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B (IQ3_XXS, este kit) | 20,48B en metadatos / 35B en el nombre | 524.288 | Apache 2.0 | GGUF via OMK |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Cuantización IQ3_XXS: es una cuantización agresiva de 3 bits por peso; cabe esperar degradación de calidad frente a los pesos originales en tareas de razonamiento y código, aunque no se publican mediciones al respecto.
-- Sin benchmarks de calidad: el kit solo reporta velocidad y memoria, no precisión en tareas estándar.
-- Plataforma restringida: el motor strata-metal es específico de Apple Silicon y macOS 26+; no hay soporte documentado para CUDA, ROCm ni CPU x86.
-- Dependencia del motor: la receta y las mediciones están atadas a la versión `0.2.32-metal.1`; cambios de versión pueden alterar el rendimiento.
-- Riesgo de alucinación: no se documenta ningún ajuste de alineación ni evaluación de seguridad del modelo base.
-- Idiomas soportados no declarados: no se puede garantizar calidad multilingüe fuera de los idiomas del modelo base.
-- Licencia: el modelo es Apache 2.0, pero la licencia del motor se distribuye aparte en sus ficheros de release y debe revisarse antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria de las mediciones.
-- El modelo base declarado es otro repositorio del mismo autor, no el modelo oficial de Qwen, por lo que la trazabilidad de la cuantización depende de ese eslabón intermedio.
+- Cuantizacion agresiva: IQ3_XXS (aproximadamente 3 bits por peso) degrada la calidad respecto al modelo original, especialmente en matematicas, codigo y tareas de razonamiento largo; no hay benchmarks publicados que cuantifiquen esta perdida.
+- Discrepancia de parametros: los metadatos del Hub indican 20,48B de parametros mientras el nombre del modelo indica 35B; conviene verificar el modelo base antes de confiar en cualquiera de las dos cifras.
+- Dependencia de plataforma: la receta y las mediciones solo cubren Apple Silicon con macOS 26 o superior y el motor strata-metal; el rendimiento en Linux, Windows o GPUs NVIDIA no esta documentado.
+- Licencia del motor: el modelo es Apache 2.0, pero la licencia del motor strata-metal esta en los ficheros de su release y no se detalla aqui; revisarla antes de uso comercial.
+- Riesgo de alucinacion: no hay evaluaciones de fidelidad publicadas; como cualquier LLM, puede generar contenido incorrecto, agravado por la cuantizacion.
+- Idiomas: no se especifican los idiomas soportados; no asumir un buen rendimiento en castellano sin evaluarlo.
+- Contexto efectivo: aunque la receta configura 524.288 tokens, el throughput de prompt cae a 18,3 tok/s en prompts de 4K y el offload de KV a SSD puede degradar la latencia en contextos muy largos.
+- Uso en produccion: el kit esta orientado a ejecucion local en un solo equipo; no se documentan caracteristicas de servidor (batching concurrente, alta disponibilidad).
+- Popularidad baja: 0 likes y 1.102 descargas en el momento de la consulta; no hay comunidad que valide las mediciones de forma independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nonsonpratico/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-stratametal-OMK
-- Modelo base en Hugging Face: https://huggingface.co/nonsonpratico/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Strata-Metal (revisión `0decd566f781`)
-- Open Model Kit: https://github.com/openmodelkit/openmodelkit
+- Hugging Face: https://huggingface.co/nonsonpratico/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-stratametal-OMK
+- Modelo base en el Hub: https://huggingface.co/nonsonpratico/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Strata-Metal
+- Revision citada del modelo base: https://huggingface.co/nonsonpratico/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-Strata-Metal/tree/0decd566f7818f661f6b9ec62efb923268424895
+- Repositorio Open Model Kit: https://github.com/openmodelkit/openmodelkit
 - Release del motor strata-metal: https://github.com/RiccardoTOTI/strata-metal/releases/tag/v0.2.32-metal.1
-- Licencia del modelo (dentro del repo): `model/LICENSE`
+- Modelo original: Qwen/Qwen4-35B-A3B (referenciado en la model card; no se proporciona URL directa)

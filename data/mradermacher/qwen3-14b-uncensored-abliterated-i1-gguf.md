@@ -2,92 +2,88 @@
 
 ## Resumen
 
-`mradermacher/Qwen3-14B-uncensored-abliterated-i1-GGUF` es una recopilación de cuantizaciones en formato GGUF del modelo `yyyy614/Qwen3-14B-uncensored-abliterated`, una variante "abliterated" (sin censura) del Qwen3-14B de Alibaba. El autor, mradermacher, se limita a generar los archivos cuantizados con método imatrix/weighted, sin modificar el modelo base. El resultado es un conjunto de ficheros listos para inferencia local con llama.cpp y derivados.
+Qwen3-14B-uncensored-abliterated-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo yyyy614/Qwen3-14B-uncensored-abliterated, una variante "abliterated" (sin las capas de rechazo del modelo original) de Qwen3-14B. El modelo base tiene 14.768.307.200 parametros y deriva de la familia Qwen3 de Alibaba, una arquitectura transformer densa de 14.000 millones de parametros.
 
-El modelo base pertenece a la familia Qwen3, una arquitectura transformer densa de 14.768.307.200 parámetros (aproximadamente 14,8 mil millones). La variante "abliterated" se obtiene mediante técnicas de edición de pesos que eliminan la dirección de rechazo aprendida durante el ajuste de alineamiento, de modo que el modelo responde a solicitudes que el Qwen3 original rechazaría. Es relevante para quienes necesitan un modelo local sin filtros de contenido, aunque con los riesgos asociados.
+La relevancia de esta ficha radica en que ofrece versiones cuantizadas con imatrix (metodo i1) en un rango muy amplio de precisiones, desde IQ1_S (3,7 GB) hasta Q6_K (12,2 GB), lo que permite ejecutar un modelo de 14B en GPUs de consumo con VRAM limitada. Las cuantizaciones con imatrix suelen preservar mejor la calidad que las cuantizaciones estaticas equivalentes en tamano.
 
-El repositorio ocupa 148,2 GB e incluye 25 variantes de cuantización distintas, desde IQ1_S hasta Q6_K, lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta servidores con aceleradores profesionales.
+El repositorio ocupa 170,7 GB en total y acumula 3.399 descargas. La licencia y los idiomas no estan declarados en los metadatos disponibles; la model card solo indica "en" como idioma. Al tratarse de una modificacion "uncensored/abliterated", el modelo elimina parcialmente los mecanismos de rechazo del Qwen3-14B original, lo que tiene implicaciones importantes para su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3) |
-| Parametros totales | 14.768.307.200 (~14,8 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S (25 variantes) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix/weighted) |
+| Arquitectura | Transformer denso (derivado de Qwen3-14B) |
+| Parametros totales | 14.768.307.200 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | en (segun model card); no disponible para el resto |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-14B, un transformer denso de la familia Qwen3 de Alibaba, con 14.768.307.200 parámetros. Sobre ese base, el usuario `yyyy614` aplicó una técnica de "abliteration" que edita los pesos para eliminar la dirección de rechazo, produciendo la variante `Qwen3-14B-uncensored-abliterated`. No se dispone de información sobre el proceso de entrenamiento original de Qwen3-14B (número de tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada.
+El modelo subyacente es Qwen3-14B, un transformer denso de 14.768 millones de parametros desarrollado por Alibaba. Sobre esa base, el autor yyyy614 aplico una tecnica de "abliteration", un procedimiento de edicion de pesos que identifica y neutraliza las direcciones de activacion asociadas al rechazo de contenido, eliminando total o parcialmente las capas de seguridad del modelo sin necesidad de reentrenamiento completo.
 
-mradermacher ha generado las cuantizaciones GGUF con el método imatrix/weighted (indicado en los metadatos como `output_tensor_quantised: 1`, `convert_type: hf` y `quantize_version: 2`), lo que permite reducir el tamaño de los pesos manteniendo una calidad superior a la cuantización uniforme. No se documentan innovaciones técnicas adicionales específicas de esta variante.
+mradermacher ha generado las cuantizaciones GGUF mediante cuantizacion con imatrix (importancia matrix), un metodo que calcula la importancia de cada tensor a partir de estadisticas de activacion para asignar bits de forma no uniforme. Esto produce cuantizaciones de calidad superior a las estaticas del mismo tamano, especialmente en el rango IQ2-IQ4. Los datos de entrenamiento originales de Qwen3-14B (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto en formato conversacional (el repositorio está etiquetado como `conversational`).
-- Compatible con endpoints de API (etiqueta `endpoints_compatible`).
-- Razonamiento y generación de código heredados del Qwen3-14B base (no verificados en la información disponible para esta variante).
-- Capacidad de respuesta sin filtros de contenido gracias a la abliteración.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo "thinking": no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno.
+- Razonamiento y generacion de codigo heredados de la arquitectura Qwen3-14B, aunque el efecto exacto de la ablacion sobre estas capacidades no esta documentado.
+- Capacidad de seguir instrucciones sin las restricciones de rechazo del modelo original (comportamiento "uncensored").
+- Soporte de cuantizacion amplio que permite ejecucion en CPU, GPU de consumo y servidores.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con la libreria `transformers`.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- **Investigación sobre alineamiento y seguridad**: el modelo permite estudiar cómo la abliteración afecta al comportamiento del modelo frente a solicitudes sensibles, comparando respuestas con el Qwen3-14B original en entornos controlados de laboratorio.
-- **Generación de texto creativo sin restricciones**: escritores y guionistas pueden usar las cuantizaciones Q5_K_M o Q6_K para producir narrativa adulta o contenido que los modelos alineados rechazan, ejecutando el modelo localmente con llama.cpp.
-- **Despliegue local en GPU de consumo**: las cuantizaciones Q4_K_M (aproximadamente 9 GB) caben en GPUs como la RTX 4090 o la RTX 3090, permitiendo inferencia privada sin conexión a servicios en la nube.
-- **Prototipado de aplicaciones conversacionales offline**: gracias a la etiqueta `conversational` y al formato GGUF, se puede integrar en herramientas como Ollama o llama.cpp server para construir chatbots locales sin dependencia de APIs externas.
-- **Evaluación comparativa de cuantizaciones**: el repositorio ofrece 25 variantes desde IQ1_S hasta Q6_K, lo que permite a investigadores medir el impacto de la cuantización en la calidad de salida usando el mismo modelo base.
-- **Fine-tuning posterior sobre datos propios**: al disponer de los pesos en GGUF y del modelo base en Hugging Face, se puede partir de la variante sin censura para ajustes específicos de dominio (por ejemplo, atención al cliente técnica) sin las restricciones del modelo alineado.
-- **Entornos sin acceso a internet**: el formato GGUF y las múltiples cuantizaciones permiten desplegar el modelo en máquinas aisladas con recursos limitados, usando las variantes IQ2 o Q2_K para equipos con poca VRAM.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el comportamiento de un LLM sin capas de rechazo, comparando respuestas frente al Qwen3-14B original en tareas de red teaming y evaluacion de jailbreaks.
+- Generacion creativa sin filtros: escritura de ficcion, guiones o narrativa con tematicas sensibles donde el modelo original rechazaria peticiones, ejecutandose localmente con cuantizaciones Q4_K_M o Q5_K_M.
+- Despliegue local en estaciones de trabajo: las cuantizaciones IQ4_XS (8,2 GB) o Q4_K_M (9,1 GB) caben en GPUs de 12-16 GB de VRAM, permitiendo inferencia privada sin conexion.
+- Prototipado de asistentes conversacionales en ingles: la variante Q4_K_S (8,7 GB) ofrece el equilibrio tamano/velocidad/calidad recomendado por el autor para pruebas de dialogo multi-turno.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye 24 variantes de cuantizacion mas el fichero imatrix, lo que permite medir el impacto de la precision en la calidad de salida sobre un mismo modelo base.
+- Fine-tuning ligero sobre cuantizaciones altas: la variante Q6_K (12,2 GB) se acerca a la calidad de una cuantizacion estatica Q6_K y puede servir como base para experimentos de adaptacion con LoRA en entornos con VRAM suficiente.
+- Analisis de sesgos y contenido generado: util para estudiar que tipos de contenido emergen cuando se eliminan los mecanismos de rechazo, con fines academicos y de auditoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (orientativa, según cuantización):
-  - IQ1_S / IQ1_M: aproximadamente 4-5 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: aproximadamente 5-6 GB.
-  - Q2_K / Q2_K_S: aproximadamente 5,5-6,5 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M: aproximadamente 6,5-8 GB.
-  - Q3_K_S / Q3_K_M / Q3_K_L: aproximadamente 7-8,5 GB.
-  - IQ4_XS / IQ4_NL: aproximadamente 8,5-9,5 GB.
-  - Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: aproximadamente 9-10 GB.
-  - Q5_K_S / Q5_K_M: aproximadamente 10,5-11,5 GB.
-  - Q6_K: aproximadamente 12-13 GB.
-- **GPU recomendadas**: A100 40/80 GB, H100, RTX 4090 (24 GB), RTX 3090 (24 GB) para las cuantizaciones Q4 y superiores; RTX 4080/4070 Ti (16 GB) para Q4_K_M; GPUs de 8-12 GB para IQ3 y Q3.
-- **Cabe en consumer GPU**: sí, en RTX 4090, RTX 3090, RTX 4080 y, con cuantizaciones bajas, en GPUs de 8 GB como la RTX 4060 Ti o la RTX 3070.
-- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, text-generation-webui, llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI no son compatibles de forma nativa con GGUF sin conversión previa.
-- **Latencia y throughput estimados**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): desde ~3,7 GB con i1-IQ1_S hasta ~12,2 GB con i1-Q6_K. Las variantes recomendadas por el autor son i1-Q4_K_S (8,7 GB) e i1-Q4_K_M (9,1 GB).
+- GPU recomendadas: RTX 3090/4090 (24 GB) para Q5_K_M o Q6_K con contexto amplio; RTX 4070/4080 (12-16 GB) para Q4_K_M; GPUs de 8 GB solo admiten cuantizaciones IQ2/IQ3 con contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB (Q4_K_S), RTX 4070 (Q4_K_M), RTX 4090 (Q6_K). Las variantes IQ1/IQ2 permiten ejecucion en GPUs de 6-8 GB a costa de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF (koboldcpp, llamafile). El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo Hugging Face Inference Endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| mradermacher/Qwen3-14B-uncensored-abliterated-i1-GGUF | 14,8 B | No disponible | No disponible | GGUF (25 cuantizaciones) | Variante abliterated de Qwen3-14B |
-| yyyy614/Qwen3-14B-uncensored-abliterated | 14,8 B | No disponible | No disponible | Pesos originales | Modelo base del que derivan las cuantizaciones |
-| Qwen3-14B (Alibaba) | 14,8 B | No disponible | No disponible | Pesos originales y cuantizaciones | Modelo alineado con filtros de contenido |
-| Otras variantes abliterated de Qwen3-14B | 14,8 B | No disponible | No disponible | Variable | Existen múltiples forks comunitarios con enfoques similares |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3-14B-uncensored-abliterated-i1-GGUF (este) | 14,77B | no disponible | no disponible | GGUF, 24 cuantizaciones i1 |
+| Qwen3-14B (original) | 14,77B | no disponible | no disponible | pesos completos y GGUF comunitarios |
+| Qwen3-14B-uncensored-abliterated (base) | 14,77B | no disponible | no disponible | pesos completos en HF |
+| Qwen3-14B-uncensored-abliterated-GGUF (cuantizaciones estaticas) | 14,77B | no disponible | no disponible | GGUF estaticas |
+
+La diferencia principal frente a las cuantizaciones estaticas del mismo autor es el uso de imatrix, que mejora la calidad en rangos IQ2-IQ4. Frente al Qwen3-14B original, la variante abliterated elimina los mecanismos de rechazo, lo que cambia el perfil de seguridad pero no los parametros ni la arquitectura.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: la abliteración elimina la dirección de rechazo, pero no corrige sesgos subyacentes del modelo base; es probable que persistan sesgos de género, raza o ideológicos.
-- **Riesgo de alucinación**: al igual que el Qwen3-14B base, el modelo puede generar información falsa con aparente confianza; la abliteración puede aumentar este riesgo en dominios sensibles.
-- **Limitaciones de contexto e idioma**: no se dispone de información sobre la longitud de contexto efectiva ni sobre los idiomas soportados en esta variante.
-- **Restricciones de licencia**: la licencia no está disponible en la información proporcionada; es imprescindible verificar la licencia del modelo base Qwen3-14B y del fork `yyyy614/Qwen3-14B-uncensored-abliterated` antes de cualquier uso comercial.
-- **Caveats para producción**: el modelo no tiene filtros de seguridad, por lo que no es apto para aplicaciones orientadas al público sin moderación adicional; el repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad; el tamaño del repo (148,2 GB) implica un coste de almacenamiento considerable.
-- **Calidad de las cuantizaciones bajas**: las variantes IQ1_S, IQ1_M e IQ2 pueden degradar notablemente la coherencia y la precisión del modelo; se recomienda Q4_K_M o superior para usos exigentes.
+- La licencia no esta declarada en los metadatos; no se puede confirmar si el uso comercial esta permitido. Es imprescindible verificar la licencia del modelo base Qwen3-14B y de la variante abliterated antes de desplegar en produccion.
+- Al ser un modelo "uncensored/abliterated", puede generar contenido danino, ilegal o sensible sin rechazo. No es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
+- La ablacion puede degradar capacidades de razonamiento, codigo o adherencia a instrucciones respecto al Qwen3-14B original; no hay benchmarks publicados que cuantifiquen este efecto.
+- El idioma declarado es unicamente ingles; el rendimiento en castellano no esta verificado.
+- Las cuantizaciones IQ1 e IQ2 (3,7-5,4 GB) tienen calidad muy baja segun el propio autor ("for the desperate", "very low quality") y no deberian usarse en produccion.
+- La longitud de contexto no esta documentada en la informacion disponible; debe consultarse la model card del modelo base.
+- Riesgo de alucinacion no cuantificado; como todo LLM de 14B, puede inventar hechos, especialmente en cuantizaciones bajas.
+- El repositorio ocupa 170,7 GB, por lo que conviene descargar solo la cuantizacion necesaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3-14B-uncensored-abliterated-i1-GGUF
-- Modelo base del fork: https://huggingface.co/yyyy614/Qwen3-14B-uncensored-abliterated
-- Familia Qwen3 (Alibaba): no disponible en la información proporcionada.
+- Modelo base: https://huggingface.co/yyyy614/Qwen3-14B-uncensored-abliterated
+- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/Qwen3-14B-uncensored-abliterated-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Qwen3-14B-uncensored-abliterated-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

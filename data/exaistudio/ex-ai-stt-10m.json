@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "EXAiStudio/EX-AI-STT-10M-Persian",
+  "renamed_at": "2026-12-20T03:20:43.319Z",
   "benchmarks": [],
   "sources": []
 }

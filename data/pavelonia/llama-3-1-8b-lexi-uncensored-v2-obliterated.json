@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Pavelonia/Llama-3.1-8B-Lexi-Uncensored-V2-OBLITERATED",
+  "slug": "pavelonia-llama-3-1-8b-lexi-uncensored-v2-obliterated",
+  "author": "Pavelonia",
+  "url": "https://huggingface.co/Pavelonia/Llama-3.1-8B-Lexi-Uncensored-V2-OBLITERATED",
+  "created_at": "2026-12-19T23:08:27.000Z",
+  "updated_at": "2026-12-19T23:08:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "obliteratus",
+    "abliteration",
+    "uncensored",
+    "obliterate",
+    "en",
+    "base_model:Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2",
+    "base_model:finetune:Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 16077766221,
+  "storage_human": "16.1 GB",
+  "context_length": null,
+  "base_model": "Orenguteng/Llama-3.1-8B-Lexi-Uncensored-V2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

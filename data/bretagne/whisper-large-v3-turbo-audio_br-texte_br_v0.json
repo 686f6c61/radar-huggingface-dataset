@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 48,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 808878080,
   "parameters_human": "808.9M",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Bretagne/whisper-large-v3-turbo-audio_br-texte_br_v1",
+  "renamed_at": "2026-12-20T02:53:32.187Z",
   "benchmarks": [],
   "sources": [
     {

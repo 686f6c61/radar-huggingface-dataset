@@ -5,7 +5,7 @@
   "author": "JimHue",
   "url": "https://huggingface.co/JimHue/taste-s-slm-ckpt",
   "created_at": "2026-11-27T17:38:41.000Z",
-  "updated_at": "2026-12-13T18:10:35.000Z",
+  "updated_at": "2026-12-13T18:48:31.000Z",
   "license": "research-use-only",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "speech",
     "full-duplex",
     "spoken-language-model",
@@ -26,11 +27,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 36776015384,
+  "storage_human": "36.8 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": true,
   "disabled": false,

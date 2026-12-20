@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Pavelonia/Qwen2.5-Coder-7B-Instruct-OBLITERATED",
+  "slug": "pavelonia-qwen2-5-coder-7b-instruct-obliterated",
+  "author": "Pavelonia",
+  "url": "https://huggingface.co/Pavelonia/Qwen2.5-Coder-7B-Instruct-OBLITERATED",
+  "created_at": "2026-12-19T23:08:19.000Z",
+  "updated_at": "2026-12-19T23:08:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "obliteratus",
+    "abliteration",
+    "uncensored",
+    "obliterate",
+    "en",
+    "base_model:Qwen/Qwen2.5-Coder-7B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-Coder-7B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 15242693645,
+  "storage_human": "15.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

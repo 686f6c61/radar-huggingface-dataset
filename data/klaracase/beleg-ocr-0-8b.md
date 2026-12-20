@@ -2,100 +2,99 @@
 
 ## Resumen
 
-klaracase/beleg-ocr-0.8b es un modelo de vision-lenguaje (VLM) de 752 millones de parametros, derivado de lightonai/LightOnOCR-3-0.8B y publicado por klaracase, especializado en OCR de documentos contables alemanes e internacionales. Convierte fotos de movil y escaneos en JSON contable valido contra un esquema o en Markdown limpio, y esta disenado para ejecutarse de forma 100 % local en un portatil corriente, un movil moderno o un servidor sin GPU, con un consumo aproximado de 1,5 GB de RAM y sin llamadas a la nube.
+klaracase/beleg-ocr-0.8b es un modelo vision-language de 752 millones de parametros (0,8B) desarrollado por klaracase, derivado de lightonai/LightOnOCR-3-0.8B y ajustado para OCR de documentos contables alemanes e internacionales. Convierte fotos de movil y escaneos de facturas (*Eingangsrechnungen*), tickets (*Kassenbons*), justificantes de gastos (*Bewirtungsbelege* con propinas manuscritas), extractos bancarios (*Kontoauszüge*) y nominas (*Lohnabrechnungen*) en JSON contable valido segun esquema o Markdown limpio.
 
-Su interes actual radica en que ocupa solo 711 MiB en disco en formato GGUF (515 MiB de pesos Q4_K_M mas 196 MiB de proyector de vision), lo que lo hace viable en entornos sin acelerador. Segun la model card, obtiene un 86,7 % de JSON listo para contabilizar en el benchmark independiente BelegBench-DE-60, frente al 68,3 % de Mistral OCR via API, y un 61,7 % de JSON en fotos de movil muy degradadas. Se distribuye bajo licencia Apache-2.0.
+Su relevancia radica en la combinacion de tamano reducido, licencia Apache-2.0 y ejecucion 100% offline: el paquete GGUF completo ocupa 711 MiB (515 MiB de pesos Q4_K_M mas 196 MiB de proyector de vision) y funciona con unos 1,5 GB de RAM en portatiles, moviles o servidores sin GPU, sin llamadas a la nube. En el split retenido de BelegBench-DE-60 (60 facturas, sin solapamiento) alcanza un 86,7% de JSON listo para contabilizar, frente al 66,7% de PaddleOCR-VL-1.8 y el 68,3% de Mistral OCR.
+
+El modelo esta pensado para el sector contable aleman y europeo, con capacidad de abstencion automatica (`doc_type: "other"`) ante documentos que no son justificantes contables, lo que reduce falsos positivos en pipelines de digitalizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje (transformer multimodal), derivada de LightOnOCR-3-0.8B; detalles internos no disponibles |
-| Parametros totales | 752.393.024 (~0,75 B) |
+| Arquitectura | Vision-language (modelo base lightonai/LightOnOCR-3-0.8B); arquitectura interna exacta no disponible |
+| Parametros totales | 752.393.024 (0,8B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (pesos) y F16 (proyector de vision `mmproj`) |
-| Idiomas soportados | de, en |
+| Tipos de cuantizacion | GGUF Q4_K_M (pesos) y proyector de vision F16 |
+| Idiomas soportados | aleman (de), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp, Ollama, LM Studio) |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLM multimodal de tipo image-text-to-text construido sobre lightonai/LightOnOCR-3-0.8B. La distribucion publicada emplea dos componentes GGUF: los pesos del modelo cuantizados en Q4_K_M (515 MiB) y un proyector de vision en F16 (196 MiB), que se cargan conjuntamente en llama.cpp mediante el parametro `--mmproj`. La model card no detalla la arquitectura interna del encoder visual ni del decoder de lenguaje, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO.
+El modelo es un vision-language derivado de lightonai/LightOnOCR-3-0.8B mediante ajuste fino orientado a documentos contables. La arquitectura interna del backbone (transformer, atencion, capas) no se detalla en la informacion disponible. El despliegue se realiza con dos componentes GGUF: los pesos del modelo cuantizados en Q4_K_M (515 MiB) y un proyector de vision multimodal en F16 (196 MiB), lo que suma 711 MiB en disco.
 
-El ajuste declarado por el autor se orienta a documentos contables alemanes y de la UE: facturas de entrada (Eingangsrechnungen), tickets de caja (Kassenbons) y justificantes de restauracion con propinas manuscritas (Bewirtungsbelege), extractos bancarios (Kontoauszüge) con marcadores de debe/haber S/H, nominas (Lohnabrechnungen) y abstencion automatica (`doc_type: "other"`) ante documentos que no son contables. El modelo se ha evaluado en el benchmark de terceros BelegBench-DE-60.
+No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El ajuste se evalua sobre el dataset BelegBench-DE-60 (keyvan-ai/belegbench, Apache-2.0) y sobre un conjunto sintetico propio de fotos de movil degradadas. El modelo soporta un modo de razonamiento desactivable mediante `enable_thinking` en el chat template (etiquetas think), y el autor recomienda temperatura 0 para extraccion estructurada.
 
 ## Capacidades
 
-- OCR de documentos contables alemanes e internacionales: facturas, tickets, extractos bancarios y nominas.
-- Salida estructurada en JSON estricto conforme a un esquema (`schema.py`) con tipos de documento `rechnung`, `kontoauszug`, `kassenbon` y `lohnabrechnung`.
-- Salida alternativa en Markdown limpio.
-- Manejo de texto manuscrito en campos concretos, como propinas en justificantes de restauracion.
-- Interpretacion de marcadores contables S/H en extractos bancarios.
-- Abstencion automatica: clasifica como `doc_type: "other"` los documentos que no son objeto de contabilizacion.
-- Procesamiento de fotos de movil degradadas y escaneos.
-- Idiomas de y en.
-- Inferencia 100 % offline sin dependencia de API en la nube.
-- No se documentan en la informacion disponible capacidades de tool calling, razonamiento multi-paso ni modo thinking.
+- OCR de documentos contables alemanes e internacionales: facturas de proveedor, tickets, justificantes de gastos con propinas manuscritas, extractos bancarios con marcadores de debe/haber `S`/`H` y nominas.
+- Salida estructurada en JSON valido segun esquema contable (incluye `schema.py` en el repositorio) o en Markdown limpio.
+- Abstencion automatica: clasifica documentos no contables como `doc_type: "other"`.
+- Vision-language: procesa fotos de movil y escaneos, incluyendo imagenes severamente degradadas.
+- Capacidad conversacional y formato image-text-to-text.
+- Modo de razonamiento configurable (etiquetas think) desactivable para reducir latencia.
+- Compatibilidad con endpoints OpenAI (`/v1/chat/completions` via llama-server).
+- Multilingue limitado a aleman e ingles.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Contabilidad automatizada de pymes: el modelo procesa facturas de entrada y extrae importes, fechas y datos fiscales en JSON conforme al esquema, listo para volcar en un ERP, sin salida de datos a la nube.
-- Gestion de gastos por empleados: los trabajadores fotografian tickets y justificantes de restauracion con el movil; el modelo reconoce propinas manuscritas y genera el registro contable en local.
-- Conciliacion bancaria: a partir de extractos en imagen, el modelo interpreta los marcadores S/H y produce un JSON de movimientos utilizable para cuadrar cuentas.
-- Digitalizacion de nominas: extraccion de campos de Lohnabrechnungen (brutos, retenciones, neto) en un formato estructurado para archivo o integracion con software de RRHH.
-- Despliegue en dispositivo sin GPU: gracias a sus 711 MiB en GGUF y ~1,5 GB de RAM, puede correr en un portatil, un movil o una Raspberry Pi para digitalizar documentos en entornos sin conectividad.
-- Filtrado previo de documentos: la abstencion automatica (`doc_type: "other"`) permite descartar envios no contables antes de pasarlos a un pipeline de mayor coste.
-- Demo o integracion web local: el autor ofrece una demo en navegador via WebAssembly y OPFS, util para pruebas sin instalacion (con latencias de decenas de segundos a minutos por pagina).
+- Digitalizacion de facturas de proveedor en gestorias: el modelo convierte fotos de *Eingangsrechnungen* en JSON contable listo para importar en software de contabilidad, con un 86,7% de exito en el split retenido de BelegBench-DE-60.
+- Procesamiento de tickets y justificantes de gastos en movilidad: la capacidad de leer propinas manuscritas en *Bewirtungsbelege* y de ejecutarse en un movil o portatil sin GPU permite procesar gastos en el propio dispositivo, sin subir datos sensibles a la nube.
+- Conciliacion bancaria: extraccion de extractos (*Kontoauszüge*) respetando los marcadores `S`/`H` de debe y haber para generar asientos contables automatizados.
+- Gestion de nominas: extraccion estructurada de *Lohnabrechnungen* para alimentar sistemas de RRHH o auditoria, con la ventaja de que los datos no salen del entorno local.
+- Filtrado previo en pipelines documentales: la abstencion automatica (`doc_type: "other"`) permite descartar documentos no contables antes de pasarlos a revision humana, reduciendo carga en el flujo.
+- Despliegue en entornos sin GPU: con 711 MiB de GGUF y ~1,5 GB de RAM, es viable en Raspberry Pi, portatiles modestos o servidores CPU-only, con una media de ~11 segundos por pagina en un Ryzen 9 7940HS con grafica integrada y 30-35 segundos en CPU pura.
+- Demo en navegador y PWA offline: la demo en demo.klaracase.de/ocr ejecuta el modelo via WebAssembly y OPFS sin subir imagenes, util para pruebas y prototipos.
+- Integracion mediante SDK OEM: el autor ofrece un SDK comercial con motor nativo C-ABI/WASM y verificaciones contables para fabricantes que quieran incrustar la extraccion en sus productos.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor en la model card, sobre BelegBench-DE-60 (benchmark independiente de terceros, sin plantillas compartidas) y sobre fotos de movil muy degradadas:
+Resultados publicados por el autor en el split retenido de BelegBench-DE-60 (60 facturas, `de_02900` a `de_03022`, sin solapamiento) y en un test sintetico propio de fotos de movil degradadas:
 
-| Benchmark | klaracase/beleg-ocr-0.8b | Mistral OCR (via OpenRouter API) | LightOnOCR-3 |
-|---|---|---|---|
-| BelegBench-DE-60, JSON listo para contabilizar | 86,7 % | 68,3 % | no disponible |
-| Fotos de movil degradadas, JSON | 61,7 % | ~15 % (4,1x inferior) | ~29 % (2,1x inferior) |
-| Fotos de movil degradadas, Markdown | 55,0 % | no disponible | no disponible |
+| Benchmark | Metrica | beleg-ocr-0.8b | PaddleOCR-VL-1.8 | Mistral OCR | LightOnOCR-3 | Gemini 3.1 Flash Lite |
+|---|---|---|---|---|---|---|
+| BelegBench-DE-60 | JSON listo para contabilizar | 86,7% (52/60) | 66,7% | 68,3% | no disponible | 96,7% |
+| Fotos de movil degradadas (sintetico) | JSON | 61,7% | ~33,4% (1,85x menor) | ~15,0% (4,1x menor) | ~29,4% (2,1x menor) | no disponible |
+| Fotos de movil degradadas (sintetico) | Markdown | 55,0% | ~33,3% (1,65x menor) | no disponible | no disponible | no disponible |
 
-Los datos de Mistral OCR y LightOnOCR-3 se expresan en la model card como ratios relativos (2,1x y 4,1x); las cifras absolutas de la tabla son derivadas de esos ratios. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+Notas: los valores de PaddleOCR-VL-1.8, Mistral OCR y LightOnOCR-3 en el test sintetico se derivan de los factores de mejora indicados por el autor (1,85x, 4,1x, 2,1x, 1,65x) y son aproximados. PaddleOCR-VL-1.8 se evaluo en L4 BF16 y Mistral OCR via OpenRouter API en diciembre de 2026.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~1,5 GB de RAM en inferencia con Q4_K_M y proyector F16; ejecutable sin GPU.
-- GPUs recomendadas: no se especifican; el modelo esta pensado para CPU, aunque puede acelerarse en cualquier GPU compatible con llama.cpp.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer con unos 2 GB de VRAM libres (por ejemplo, GTX 1650 o superiores); tambien en portatiles, moviles y Raspberry Pi.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-mtmd-cli`), Ollama (via Modelfile), LM Studio, navegador via WebAssembly/OPFS (demo del autor) y servidor compatible con la API de OpenAI (`/v1/chat/completions`).
-- Latencia y throughput: no disponibles cifras nativas; en WebAssembly el autor advierte de ~30 segundos a varios minutos por pagina segun el dispositivo, mientras que en llama.cpp nativo o servidor con GPU la latencia baja a menos de un segundo por pagina.
+- VRAM/RAM estimada: ~1,5 GB de RAM en inferencia con Q4_K_M; no requiere GPU.
+- GPU recomendadas: no disponible; el modelo esta disenado para ejecucion CPU-only. El autor menciona pruebas en un AMD Ryzen 9 7940HS con grafica integrada.
+- Cabe en consumer GPU y en dispositivos sin GPU: si, en cualquier portatil, movil moderno o Raspberry Pi; el paquete completo son 711 MiB en disco.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-mtmd-cli`), Ollama (via Modelfile con pesos y `mmproj`), LM Studio, SDK de Python con OpenAI client contra llama-server, y navegador via WebAssembly + OPFS (demo PWA).
+- Latencia y throughput estimados: ~11 segundos por pagina en Ryzen 9 7940HS con grafica integrada; 30-35 segundos en CPU pura; ~30 segundos a varios minutos por pagina en WebAssembly del navegador segun el dispositivo. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | BelegBench-DE-60 JSON | Licencia | Despliegue local |
 |---|---|---|---|---|---|
-| klaracase/beleg-ocr-0.8b | ~0,75 B | no disponible | OCR contable DE/EN, JSON estructurado, offline | Apache-2.0 | GGUF en Hugging Face |
-| LightOnOCR-3-0.8B (modelo base) | ~0,8 B | no disponible | OCR general | no disponible | Hugging Face |
-| Mistral OCR | no disponible | no disponible | OCR via API en la nube | propietaria | API de pago (OpenRouter) |
-
-En BelegBench-DE-60 el modelo supera a Mistral OCR (86,7 % frente a 68,3 % en JSON) y, segun el autor, rinde 2,1 veces mejor que su modelo base LightOnOCR-3 en fotos degradadas. La ventaja diferencial es la combinacion de licencia Apache-2.0, ejecucion offline y salida JSON conforme a esquema contable.
+| klaracase/beleg-ocr-0.8b | 0,8B | no disponible | 86,7% | Apache-2.0 | Si, CPU-only (711 MiB GGUF) |
+| PaddleOCR-VL-1.8 | no disponible | no disponible | 66,7% | no disponible | Si, con GPU (L4 BF16 en la evaluacion) |
+| Mistral OCR | no disponible (API) | no disponible | 68,3% | propietaria | No, solo API en la nube |
+| LightOnOCR-3-0.8B | 0,8B | no disponible | no disponible (2,1x peor en test sintetico) | Apache-2.0 (modelo base) | Si |
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en documentos contables alemanes e internacionales; su rendimiento fuera de ese dominio no esta documentado.
-- Solo soporta aleman e ingles; otros idiomas no estan garantizados.
-- Riesgo de alucinacion en campos extraidos de imagenes de baja calidad; el autor recomienda temperatura 0 y verificacion contable adicional para produccion.
-- La model card no detalla sesgos conocidos ni la composicion del dataset de entrenamiento.
-- La longitud de contexto no esta publicada, lo que limita planificar documentos muy extensos.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que el soporte comunitario es minimo.
-- La evaluacion de terceros (BelegBench-DE-60) la reporta el propio autor; conviene validar con datos propios antes de un despliegue critico.
-- La demo en navegador (WebAssembly) es solo una vista previa y puede tardar minutos por pagina.
-- Existe un SDK OEM comercial aparte (`klaracase Beleg OCR SDK`) para integradores; su licencia y condiciones no se detallan en la informacion disponible.
+- Sesgos conocidos: el ajuste esta orientado al contexto contable aleman y europeo; el rendimiento en documentos de otras jurisdicciones o formatos no contables no esta documentado.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir campos JSON plausibles pero incorrectos en documentos degradados; el autor recomienda verificaciones contables adicionales y el SDK OEM incluye comprobaciones verificadas.
+- Limitaciones de contexto e idioma: solo aleman e ingles; la longitud de contexto no esta publicada, lo que dificulta planificar documentos muy largos o multipagina.
+- Rendimiento en fotos degradadas: cae al 61,7% en JSON y 55,0% en Markdown sobre fotos de movil severamente degradadas, lejos del 86,7% en escaneos limpios.
+- Restricciones de licencia: Apache-2.0 permite uso comercial independiente; el SDK OEM comercial es una oferta separada del autor, no una restriccion de la licencia de los pesos.
+- Caveats de produccion: el modo de razonamiento debe desactivarse (`enable_thinking: false` o `--reasoning-budget 0`) y la temperatura fijarse a 0 para extraccion estructurada; Ollama no auto-descarga el proyector `mmproj` y requiere descarga manual; la demo WebAssembly es solo una vista previa en sandbox y no apta para volumen de produccion.
+- El modelo es una cuantizacion GGUF Q4_K_M; no se ofrecen pesos en safetensors ni otras cuantizaciones en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/klaracase/beleg-ocr-0.8b
 - Modelo base: https://huggingface.co/lightonai/LightOnOCR-3-0.8B
-- Demo en navegador: https://demo.klaracase.de/ocr (version en ingles: https://demo.klaracase.de/en/ocr)
-- Dataset BelegBench-DE-60: https://huggingface.co/datasets/keyvan-ai/belegbench
+- Dataset de evaluacion: https://huggingface.co/datasets/keyvan-ai/belegbench
+- Demo en navegador: https://demo.klaracase.de/ocr
+- Demo en ingles: https://demo.klaracase.de/en/ocr
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - LM Studio: https://lmstudio.ai/
-- Esquema JSON y prompt: archivos `schema.py` y `prompt.txt` en el repositorio del modelo

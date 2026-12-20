@@ -2,91 +2,92 @@
 
 ## Resumen
 
-`sanggusti/gsm8k-min-s01c_language_medium-llama32-3b-sft-r5` es un checkpoint de ajuste fino (SFT con LoRA) derivado de `meta-llama/Llama-3.2-3B-Instruct`, publicado por el usuario `sanggusti` como parte de un estudio de "native preference tuning" (configuración `s01c_language_medium`). El modelo está entrenado específicamente para resolver problemas aritméticos del conjunto GSM8K en la lengua min (minangkabau), un idioma de Indonesia con recursos limitados, y se enmarca en una línea de trabajo de investigación sobre ajuste de preferencias para lenguas de bajos recursos.
+`sanggusti/gsm8k-min-s01c_language_medium-llama32-3b-sft-r5` es un checkpoint de ajuste fino mediante LoRA sobre el modelo base `meta-llama/Llama-3.2-3B-Instruct`, publicado por el usuario sanggusti como parte de un estudio de "preference tuning nativo" (configuración `s01c_language_medium`). El modelo está especializado en la lengua min (minangkabau, etiqueta ISO `min`, familia de lenguas indonesias) y se ha entrenado con el método RFT-SFT (rejection fine-tuning seguido de supervisión) sobre el conjunto de datos `sanggusti/gsm8k-min-rft`, una adaptación al min del popular benchmark GSM8K de problemas aritméticos de primaria.
 
-Técnicamente, el checkpoint parte de la arquitectura Llama 3.2 de 3B parámetros (transformador denso con RoPE y GQA, según la familia base) y aplica un LoRA de rango 16 sobre todos los módulos lineales (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) durante 3 épocas sobre 427 filas del dataset `sanggusti/gsm8k-min-rft`. El resultado se evalúa con el scorer `numeric_match_locale` sobre 1319 ejemplos, obteniendo una precisión de 0,3882 (IC Wilson 95 %: [0,362; 0,415]).
+Se trata, por tanto, de un artefacto de investigación orientado a evaluar el rendimiento de modelos de 3.000 millones de parámetros en una lengua de bajos recursos, no de un modelo de propósito general listo para producción. El checkpoint se distribuye en formato safetensors con librería transformers y licencia MIT, y su tamaño de repositorio (6,5 GB) es coherente con un adaptador LoRA fusionado o empaquetado junto con los pesos del modelo base en precisión alta.
 
-Su relevancia es acotada pero clara: es un artefacto de investigación reproducible (semilla 55, revisiones de dataset fijadas) que documenta cómo el ajuste fino de preferencias y SFT afectan a un modelo de 3B en una tarea numérica y en un idioma de bajos recursos. No está pensado como modelo de producción generalista, sino como evidencia empírica dentro de un estudio comparativo.
+Su relevancia radica en que documenta de forma reproducible (semilla 55, hiperparámetros completos, revisión exacta del dataset y métrica de evaluación con intervalos de confianza Wilson) una línea de trabajo poco habitual: aplicar técnicas de preferencia y SFT a lenguas con pocos datos y evaluar con un scorer numérico específico de localización (`numeric_match_locale`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Llama 3.2, base `meta-llama/Llama-3.2-3B-Instruct`) |
-| Parametros totales | 3B (heredados de la base; recuento sin verificar en el repo) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card (la base Llama 3.2 3B-Instruct soporta 128k tokens, pero el checkpoint no lo declara explícitamente) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantización no especificada) |
-| Idiomas soportados | `min` (minangkabau) según el campo `language` de la model card; la base soporta multilingüe pero el ajuste se centra en `min` |
-| Licencia | MIT (según frontmatter de la model card; el campo de licencia de HF aparece como "no disponible") |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Arquitectura | Transformer decoder-only (Llama 3.2, adaptado con LoRA) |
+| Parametros totales | No disponible (el modelo base Llama-3.2-3B-Instruct tiene ~3,2B; el recuento del checkpoint no está verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Llama 3.2, 128K tokens según la documentación oficial de Meta, no confirmada en la model card) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; admisible cuantización posterior a 4/8 bits con herramientas estándar, no documentada por el autor) |
+| Idiomas soportados | Min (minangkabau); el modelo base soporta multilingüe según Llama 3.2, pero el ajuste se centra en `min` |
+| Licencia | MIT |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA de `meta-llama/Llama-3.2-3B-Instruct`, un transformador denso de 3B parámetros de la familia Llama 3.2. El procedimiento es SFT (supervised fine-tuning) con LoRA de rango 16 (`lora_r=16`, `lora_alpha=32`, `lora_dropout=0.05`) aplicado a todos los módulos lineales (`o_proj`, `up_proj`, `down_proj`, `k_proj`, `v_proj`, `q_proj`, `gate_proj`). Se entrenó durante 3 épocas con `batch_size=4`, `learning_rate=2e-4`, scheduler coseno con `warmup_ratio=0.03`, `max_grad_norm=1.0`, `weight_decay=0.0`, `scheduler_num_cycles=0.5` y `train_on_inputs=True`, con semilla 55.
+El modelo parte de `meta-llama/Llama-3.2-3B-Instruct`, un transformer decoder-only con atención agrupada (GQA) y RoPE. Sobre él se aplica un ajuste LoRA con rango `lora_r=16`, `lora_alpha=32`, `lora_dropout=0.05` y módulos lineales completos (`o_proj`, `up_proj`, `down_proj`, `k_proj`, `v_proj`, `q_proj`, `gate_proj`). El entrenamiento usa RFT-SFT: primero se generan trayectorias de rechazo (rejection sampling) y después se supervisa con ellas. Los hiperparámetros documentados son batch size 4, learning rate 2e-4, scheduler coseno con `scheduler_num_cycles=0.5`, warmup ratio 0,03, 3 épocas, `max_grad_norm=1.0`, `weight_decay=0.0` y `train_on_inputs=True`.
 
-Los datos de entrenamiento provienen de `sanggusti/gsm8k-min-rft` (revisión `96d00c7cb03a11a0fd14e16ef71b2fbe3488bd63`), con 427 filas y una cobertura de 0,427. El estudio se enmarca en una línea de "native preference tuning" con configuraciones por serie (`s01c_language_medium`), y el checkpoint se evalúa con el scorer `numeric_match_locale` (temperatura 0,0, máximo 2048 tokens) sobre 1319 ejemplos del split `sanggusti/gsm8k-min@d468efb6`. La model card no detalla innovaciones arquitectónicas adicionales más allá del propio procedimiento LoRA/SFT.
+Los datos de entrenamiento provienen de `sanggusti/gsm8k-min-rft` (revisión `96d00c7cb03a11a0fd14e16ef71b2fbe3488bd63`), con 427 filas y una cobertura de 0,427. La evaluación se realiza con el scorer `numeric_match_locale` (coincidencia numérica con localización), decodificación greedy (temperatura 0,0) y un máximo de 2048 tokens. El estudio reporta una precisión de 0,3882 con intervalo de confianza Wilson del 95 % [0,362, 0,415] sobre 1.319 ejemplos del conjunto `sanggusti/gsm8k-min@d468efb6`. No hay referencia del modelo base en la matriz de evaluación ("Base: ?"), por lo que no es posible calcular el delta frente al modelo sin ajustar.
 
 ## Capacidades
 
-- Generación de texto en min (minangkabau) y, por herencia de la base, en otros idiomas que soporte Llama 3.2 3B-Instruct.
-- Resolución de problemas aritméticos de tipo GSM8K, con evaluación mediante coincidencia numérica (`numeric_match_locale`).
-- Razonamiento paso a paso (la base Llama 3.2 3B-Instruct está orientada a instrucciones y razonamiento; el ajuste refuerza la tarea numérica).
-- Generación de código y matemáticas básicas heredadas de la base (no reforzadas específicamente en este checkpoint).
-- Soporte de tool calling / function calling: heredado de la base Llama 3.2 Instruct, no verificado en este checkpoint.
-- Capacidades de agente y razonamiento multi-paso: no documentadas específicamente para este checkpoint.
-- Capacidades multilingües: limitadas al alcance de la base; el ajuste se centra en `min`.
-- No se documentan capacidades de visión, audio ni modo "thinking" explícito.
+- Generación de texto en lengua min (minangkabau) y, por herencia del modelo base, en otros idiomas aunque sin evaluación documentada.
+- Resolución de problemas aritméticos de primaria del tipo GSM8K, con salida numérica evaluable mediante `numeric_match_locale`.
+- Razonamiento paso a paso en formato conversacional (el modelo base es Instruct y el ajuste mantiene el formato de chat).
+- Capacidad de seguir instrucciones y mantener conversaciones multi-turno (heredada de Llama-3.2-3B-Instruct).
+- Generación de código y tool calling: capacidades del modelo base Llama 3.2, no verificadas específicamente tras el ajuste LoRA.
+- Modo de razonamiento extendido: no disponible (no se documenta thinking mode).
+- Capacidades de visión o audio: no disponibles (Llama 3.2-3B-Instruct es solo texto).
 
 ## Casos de uso
 
-- Investigación reproducible en ajuste de preferencias para lenguas de bajos recursos: el checkpoint sirve como punto de comparación dentro del estudio `s01c_language_medium`, con semilla y revisiones de datos fijadas, para medir el efecto de RFT-SFT sobre GSM8K en min.
-- Evaluación de técnicas LoRA en modelos de 3B: permite reproducir el pipeline (r=16, alpha=32, 3 épocas, lr=2e-4) sobre la base Llama 3.2 3B-Instruct y comparar curvas de precisión con otros checkpoints de la misma serie.
-- Benchmarking de razonamiento numérico multilingüe: útil para medir cómo un modelo de 3B ajustado en un idioma de bajos recursos generaliza o no en tareas aritméticas (GSM8K-min), con el scorer `numeric_match_locale` como métrica.
-- Educación y divulgación en minangkabau: como demostrador de que un modelo de 3B puede abordar problemas aritméticos escolares en una lengua regional con recursos limitados, aunque con precisión moderada (~39 %).
-- Punto de partida para ajustes posteriores: al ser un LoRA sobre una base instruct, puede servir como inicialización para experimentos adicionales de SFT o DPO en min u otras lenguas de Indonesia.
-- Análisis de linaje y trazabilidad de experimentos: el checkpoint documenta configuraciones (`configs/series/s01c_language_medium.yaml`), revisiones de dataset y exports de evaluación, lo que lo hace útil como artefacto de auditoría metodológica.
+- Evaluación comparativa de técnicas de ajuste en lenguas de bajos recursos: el checkpoint sirve como punto de referencia reproducible (semilla 55, hiperparámetros y dataset fijados) para comparar RFT-SFT frente a otros métodos de preferencia en minangkabau.
+- Investigación académica sobre razonamiento aritmético multilingüe: permite medir si un modelo de 3B puede resolver problemas GSM8K en una lengua con pocos datos y comparar con el modelo base o con ajustes en otras lenguas.
+- Generación de material educativo en min: el modelo puede producir explicaciones paso a paso de problemas matemáticos escolares en minangkabau, útil para bancos de ejercicios o tutores locales.
+- Prototipado de asistentes conversacionales en min: al conservar el formato Instruct de Llama 3.2, puede integrarse en demos de chat para comunidades hablantes de minangkabau.
+- Base para ajustes posteriores (continued fine-tuning): al ser un LoRA de bajo rango sobre un modelo Instruct, sirve como inicialización para experimentos adicionales en la misma lengua o tareas relacionadas.
+- Validación de pipelines de evaluación numérica localizada: el scorer `numeric_match_locale` y el conjunto `sanggusti/gsm8k-min` permiten probar infraestructura de evaluación multilingüe antes de escalar a modelos mayores.
+- Análisis de transferencia entre lenguas indonesias: el tag `indonesian-languages` sugiere que puede usarse para estudiar cómo se transfiere el razonamiento numérico entre variantes del indonesio.
 
 ## Benchmarks y rendimiento
 
-| Eval | Condición | Precisión | n | Base | Delta | Datos de evaluación |
-|---|---|---|---|---|---|---|
-| min | native, contrast base | 0,3882 [0,362; 0,415] (Wilson 95 %) | 1319 | ? | ? | `sanggusti/gsm8k-min@d468efb6` |
+| Benchmark | Condición | Precisión | n | Base | Delta |
+|---|---|---|---|---|---|
+| GSM8K-min (`sanggusti/gsm8k-min@d468efb6`) | native, contrast base, scorer `numeric_match_locale`, temp 0.0, max 2048 | 0,3882 [0,362, 0,415] (Wilson 95 %) | 1319 | No disponible | No disponible |
 
-La model card indica que la referencia base está fijada y evaluada en el mismo split, pero los valores de base y delta aparecen como "?" (no disponibles). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la información disponible.
+No se han publicado otros resultados de benchmarks en la información disponible. El autor indica explícitamente que no hay referencia del modelo base en la matriz de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo de 3B en fp16, se suele requerir en torno a 6-7 GB de VRAM, pero este dato no está confirmado en la información proporcionada.
-- GPU recomendadas: no disponibles. Por tamaño de la base (3B), cabría esperar compatibilidad con GPUs consumer de gama alta (por ejemplo, RTX 3090/4090) y GPUs de datacenter (A100, H100), pero no se documenta.
-- Cabe en GPU consumer: no confirmado en la información disponible.
-- Opciones de despliegue: la model card declara `library_name: transformers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa del modelo base Llama-3.2-3B-Instruct, en FP16 requiere aproximadamente 6-7 GB de VRAM para los pesos más overhead de KV cache; en cuantización 4 bits (GGUF Q4) puede bajar a ~2-3 GB. El tamaño del repositorio (6,5 GB) sugiere pesos en precisión alta (bf16/fp16) más artefactos del adaptador.
+- GPU recomendadas: para FP16, una RTX 4090 (24 GB) o A10G/A100/H100; para cuantización 4 bits, una RTX 3060 (12 GB) o incluso GPUs de 8 GB con contexto reducido.
+- Cabe en consumer GPU: sí, previsiblemente en RTX 3060/4060/4090 con cuantización adecuada, aunque el autor no publica requisitos específicos.
+- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y presumiblemente llama.cpp/Ollama si se convierte a GGUF (no documentado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en GSM8K-min | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (`sanggusti/gsm8k-min-...-llama32-3b-sft-r5`) | 3B | No disponible | GSM8K-min: 0,3882 (n=1319) | MIT (según model card) | Hugging Face |
-| `meta-llama/Llama-3.2-3B-Instruct` (base) | 3B | 128k (según la familia) | No disponible en la información | Llama 3.2 Community License | Hugging Face |
-| Otros checkpoints de la serie `s01c_language_medium` | 3B | No disponible | No disponible | No disponible | No disponible |
+| Este checkpoint (LoRA sobre Llama-3.2-3B-Instruct) | ~3,2B (base) | No disponible | 0,3882 (n=1319) | MIT | Hugging Face, 143 descargas |
+| `meta-llama/Llama-3.2-3B-Instruct` (base) | ~3,2B | 128K (según Meta) | No evaluado en la matriz del estudio | Llama 3.2 Community License | Hugging Face |
+| Otros ajustes del mismo estudio (`s01c_language_medium`, distintas semillas) | ~3,2B (base) | No disponible | No disponible en esta ficha | MIT | Hugging Face (mismo autor) |
 
-No se dispone de datos suficientes para comparar con alternativas de otros autores en la misma tarea (GSM8K en min) o en el mismo rango de tamaño.
+No se dispone de datos de benchmarks de modelos comparables en lenguas indonesias de bajos recursos dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigación: la propia model card lo declara como "Research artifact; see the study reports for scope", sin garantías de uso en producción.
-- Precisión moderada: 0,3882 en GSM8K-min implica que aproximadamente el 61 % de los problemas evaluados no se resuelven correctamente.
-- Sesgos conocidos: no documentados en la información disponible; al ser un ajuste sobre Llama 3.2 3B, hereda los sesgos de la base.
-- Riesgo de alucinación: no cuantificado; en tareas aritméticas y en un idioma de bajos recursos, el riesgo de respuestas plausibles pero incorrectas es relevante.
-- Limitaciones de contexto e idioma: el ajuste se centra en `min` (minangkabau); el comportamiento en otros idiomas no está verificado. La longitud de contexto efectiva del checkpoint no se declara.
-- Restricciones de licencia: la model card declara MIT, pero el campo de licencia de Hugging Face aparece como "no disponible"; además, la base Llama 3.2 tiene su propia licencia comunitaria, por lo que conviene verificar la compatibilidad antes de uso comercial.
-- Caveats para producción: el recuento de parámetros del repo no está verificado; el tamaño del repo (6,5 GB) sugiere pesos en precisión alta, pero no se detalla la cuantización. No hay datos de latencia, throughput ni despliegue recomendado.
+- Artefacto de investigación: el propio autor lo etiqueta como "Research artifact; see the study reports for scope", sin garantías de robustez para producción.
+- Cobertura de datos limitada: solo 427 filas de entrenamiento con cobertura 0,427, lo que implica riesgo alto de sobreajuste y de generalización pobre fuera del dominio GSM8K-min.
+- Sin referencia del modelo base: no se puede saber si el ajuste mejora o degrada el rendimiento respecto a Llama-3.2-3B-Instruct en la tarea evaluada.
+- Riesgo de alucinación: como todo modelo de 3B ajustado con pocos datos, puede producir razonamientos plausibles pero incorrectos, especialmente fuera de problemas aritméticos escolares.
+- Sesgos conocidos: no documentados por el autor; hereda los sesgos del modelo base Llama 3.2 y de los datos de GSM8K originales (contexto escolar occidental).
+- Limitaciones de idioma: el ajuste se centra en `min`; el rendimiento en otros idiomas no está evaluado y podría degradarse respecto al modelo base.
+- Restricciones de licencia: el checkpoint se publica con licencia MIT, pero el modelo base Llama 3.2 tiene su propia licencia comunitaria de Meta que puede imponer condiciones adicionales al uso comercial; conviene revisar ambas.
+- Contexto y cuantización: no se documentan límites de contexto tras el ajuste ni recetas de cuantización verificadas.
+- Uso comercial: aunque la licencia MIT lo permitiría a nivel de checkpoint, la licencia del modelo base debe verificarse antes de desplegarlo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sanggusti/gsm8k-min-s01c_language_medium-llama32-3b-sft-r5
-- Dataset de entrenamiento: `sanggusti/gsm8k-min-rft` (revisión `96d00c7cb03a11a0fd14e16ef71b2fbe3488bd63`)
-- Dataset de evaluación: `sanggusti/gsm8k-min@d468efb6`
-- Modelo base: `meta-llama/Llama-3.2-3B-Instruct`
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Dataset de entrenamiento: https://huggingface.co/datasets/sanggusti/gsm8k-min-rft
+- Dataset de evaluación: https://huggingface.co/datasets/sanggusti/gsm8k-min
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct

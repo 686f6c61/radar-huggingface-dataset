@@ -20,8 +20,8 @@
     "base_model:finetune:moonshotai/Kimi-K3.1-Pro",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": 2379854464,
   "parameters_human": "2.38B",

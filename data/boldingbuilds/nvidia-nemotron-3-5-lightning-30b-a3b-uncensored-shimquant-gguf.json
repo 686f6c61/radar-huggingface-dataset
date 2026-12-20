@@ -5,7 +5,7 @@
   "author": "BoldingBuilds",
   "url": "https://huggingface.co/BoldingBuilds/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-ShimQuant-GGUF",
   "created_at": "2026-08-31T20:51:11.000Z",
-  "updated_at": "2026-09-02T01:57:08.000Z",
+  "updated_at": "2026-12-20T02:46:40.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 851,
+  "downloads_30d": 863,
   "trending_score": 0,
   "parameters": 35184768576,
   "parameters_human": "35.18B",

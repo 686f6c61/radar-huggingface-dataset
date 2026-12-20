@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "GuilhermeCBR/Muse-Glimmer-1.5-30B-INT4-Hybrid",
+  "slug": "guilhermecbr-muse-glimmer-1-5-30b-int4-hybrid",
+  "author": "GuilhermeCBR",
+  "url": "https://huggingface.co/GuilhermeCBR/Muse-Glimmer-1.5-30B-INT4-Hybrid",
+  "created_at": "2026-12-19T22:36:29.000Z",
+  "updated_at": "2026-12-19T22:37:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "muse_glimmer",
+    "vllm",
+    "quantized",
+    "rtx-3090",
+    "image-text-to-text",
+    "conversational",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B-INT4",
+    "base_model:quantized:meta-models/Muse-Glimmer-1.5-30B-INT4",
+    "license:apache-2.0",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 32145265792,
+  "parameters_human": "32.15B",
+  "storage_bytes": 17893623385,
+  "storage_human": "17.9 GB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B-INT4",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "25 Working From Home Productivity Statistics for 2026",
+      "url": "https://www.apollotechnical.com/working-from-home-productivity-statistics/",
+      "snippet": "Feb 23, 2026 · Is working from home more productive? 2026 data from BLS, Stanford and Gallup shows hybrid holds output steady …Read more"
+    },
+    {
+      "title": "Does Working from Home Boost Productivity Growth? - SF Fed",
+      "url": "https://www.frbsf.org/research-and-insights/publications/economic-letter/2024/01/does-working-from-home-boost-productivity-growth/",
+      "snippet": "Jan 16, 2024 · An enduring consequence of the COVID-19 pandemic is a notable shift toward remote and hybrid work. This has …Read more"
+    },
+    {
+      "title": "The Truth About Work-From-Home Productivity - Psychology Today",
+      "url": "https://www.psychologytoday.com/us/blog/intentional-insights/202210/the-truth-about-work-from-home-productivity?msockid=0b9c5ca8a2f26dee3131449ca3e56c08",
+      "snippet": "Oct 3, 2022 · Is work-from-home productivity higher or lower than in the office? Research shows that hybrid and even fully remote …Read more"
+    }
+  ]
+}

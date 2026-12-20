@@ -5,7 +5,7 @@
   "author": "33bit",
   "url": "https://huggingface.co/33bit/ner-experiment-results",
   "created_at": "2026-12-19T09:38:20.000Z",
-  "updated_at": "2026-12-19T10:13:19.000Z",
+  "updated_at": "2026-12-19T13:54:10.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "token-classification",
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "named-entity-recognition",
     "ner",
     "checkpoints",
@@ -26,11 +27,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 10826087898,
-  "storage_human": "10.8 GB",
+  "storage_bytes": 118366828914,
+  "storage_human": "118.4 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

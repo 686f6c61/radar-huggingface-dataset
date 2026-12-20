@@ -2,51 +2,50 @@
 
 ## Resumen
 
-LUAR-CRUD es un modelo de extraccion de caracteristicas basado en la arquitectura LUAR (Learning Universal Author Representations), disenado especificamente para la representacion de estilo de autor y la atribucion de autoria. Lo desarrolla el usuario rrivera1849, vinculado al repositorio de investigacion del Lawrence Livermore National Laboratory (LLNL), y se distribuye bajo licencia Apache 2.0. A diferencia de los modelos de lenguaje generativos, su proposito es transformar una coleccion de documentos de un mismo autor en un vector de estilo de 512 dimensiones que captura su huella estilometrica.
+LUAR-CRUD es un modelo de extraccion de caracteristicas basado en LUAR (Learning Unsupervised Author Representations), disenado para generar embeddings de estilo de autor a partir de textos. Lo desarrolla rrivera1849 y se distribuye bajo licencia Apache 2.0 en Hugging Face. Su proposito principal es la atribucion y verificacion de autoria: dado un conjunto de documentos de un autor, produce un vector de 512 dimensiones que representa su estilo de escritura.
 
-El modelo se entreno sobre una submuestra del Pushshift Reddit Dataset con 5 millones de usuarios, usando comentarios publicados entre enero de 2015 y octubre de 2019 por autores con al menos 100 comentarios en ese periodo. Con 82.512.128 parametros, es un transformer compacto que procesa "episodios" (conjuntos de textos de un mismo autor) y devuelve un embedding agregado de dimension 512. Su relevancia actual radica en que ofrece una solucion lista para usar en tareas de atribucion de autoria, verificacion de autor y analisis estilometrico, problemas con aplicaciones en forense digital, deteccion de fraude y moderacion de contenido.
+El modelo se entrena de forma no supervisada sobre un submuestreo del Pushshift Reddit Dataset, con 5 millones de usuarios y comentarios publicados entre enero de 2015 y octubre de 2019 por autores con al menos 100 comentarios en ese periodo. Con aproximadamente 82,5 millones de parametros, su tamano es contenido para la tarea, y el repositorio ocupa unos 0,7 GB. La salida es un embedding de 512 dimensiones que puede compararse mediante similitud coseno para determinar si dos conjuntos de textos pertenecen al mismo autor.
 
-Aunque la model card menciona la variante LUAR-CRUD, los ejemplos de codigo de la propia model card referencian tambien el modelo LUAR-MUD, por lo que conviene revisar el repositorio para confirmar el checkpoint exacto. El modelo requiere `trust_remote_code=True` para cargar la arquitectura personalizada.
+Es relevante porque aborda la estilometria y la atribucion de autoria con una arquitectura especifica (LUAR) que agrega informacion de multiples documentos de un mismo autor en un unico episodio, en lugar de tratar cada texto de forma aislada. El modelo requiere codigo personalizado (`trust_remote_code`) y esta pensado para extraccion de caracteristicas, no para generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer personalizado (LUAR) con atencion sobre episodios de documentos |
+| Arquitectura | LUAR (transformer con agregacion de episodios de multiples documentos; codigo personalizado) |
 | Parametros totales | 82.512.128 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; los ejemplos usan `max_length=32` por documento y episodios de 16 documentos |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens por documento (max_length en los ejemplos); episodios de hasta 16 documentos por autor en los ejemplos |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, requiere `custom_code`) |
+| Formato de pesos | safetensors (libreria transformers, PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-LUAR es una arquitectura de transformer disenada para agregar multiples documentos de un mismo autor en un unico embedding de estilo. El modelo recibe un tensor tridimensional de forma `(batch_size, episode_length, max_token_length)`: cada elemento del batch es un episodio compuesto por varios textos del mismo autor, y la atencion se aplica tanto dentro de cada documento como entre documentos del episodio. La salida es un vector de 512 dimensiones por episodio, que representa el estilo del autor. El modelo expone ademas las matrices de atencion del transformer cuando se solicita `output_attentions=True`.
+LUAR es un modelo de representacion de estilo de autor que opera sobre episodios: cada episodio agrupa varios documentos presuntamente escritos por un mismo autor. El modelo procesa cada documento con un transformer y agrega las representaciones a nivel de episodio para producir un unico vector de 512 dimensiones por autor. La implementacion incluye atencion entre documentos del episodio, de modo que la salida depende del conjunto y no solo de un texto individual. El modelo expone las atenciones del transformer cuando se solicita `output_attentions=True`.
 
-El entrenamiento se realizo sobre una submuestra de 5 millones de usuarios del Pushshift Reddit Dataset, con comentarios de enero de 2015 a octubre de 2019 y un minimo de 100 comentarios por autor. El objetivo de entrenamiento es de tipo contrastivo a nivel de autor: los episodios del mismo autor deben producir embeddings cercanos, mientras que los de autores distintos deben separarse. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni composicion exacta del dataset mas alla de lo indicado. La innovacion principal es el mecanismo de agregacion a nivel de episodio, que permite obtener una representacion robusta de estilo a partir de varios textos cortos, algo que los modelos de embeddings de texto convencionales no ofrecen de forma nativa.
+El entrenamiento es no supervisado y se realizo sobre un submuestreo del Pushshift Reddit Dataset (5 millones de usuarios, comentarios de enero de 2015 a octubre de 2019, autores con al menos 100 comentarios). No se dispone en la informacion proporcionada de datos sobre numero exacto de tokens de entrenamiento, composicion detallada del dataset ni uso de RLHF o DPO. La innovacion tecnica destacable es el enfoque de episodios multi-documento para capturar el estilo de un autor de forma agregada, frente a enfoques que embeben cada texto por separado.
 
 ## Capacidades
 
-- Extraccion de embeddings de estilo de autor de 512 dimensiones a partir de episodios de varios documentos.
-- Atribucion de autoria: identificar al autor mas probable de un texto comparando su embedding con los de autores conocidos.
-- Verificacion de autoria: determinar si dos conjuntos de textos pertenecen al mismo autor.
-- Estilometria: analisis cuantitativo de caracteristicas de estilo de escritura.
-- Procesamiento por lotes de episodios con formas tensoriales `(batch_size, episode_length, max_token_length)`.
-- Exposicion de matrices de atencion para interpretabilidad (`output_attentions=True`).
-- No es un modelo generativo: no produce texto, no soporta tool calling, agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles.
+- Extraccion de embeddings de estilo de autor (vectores de 512 dimensiones) a partir de uno o varios documentos por episodio.
+- Atribucion de autoria: comparar la similitud coseno entre embeddings para asignar textos a un autor.
+- Verificacion de autoria: determinar si dos conjuntos de textos provienen del mismo autor.
+- Analisis estilometrico: representaciones de estilo independientes del contenido.
+- Procesamiento por lotes de multiples autores y multiples documentos por autor.
+- Exposicion de mapas de atencion del transformer (`output_attentions=True`).
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Forense digital y peritaje de documentos: dado un texto anonimo y un conjunto de textos atribuidos a un sospechoso, se generan los embeddings de ambos episodios y se calcula la similitud coseno para estimar la probabilidad de autoria. Es adecuado porque el modelo fue entrenado especificamente para separar estilos de autor.
-- Deteccion de fraude en comunicaciones: en entornos donde un atacante suplanta a un empleado o cliente, se comparan los embeddings de los mensajes sospechosos con los historicos del usuario legitimo para detectar desviaciones de estilo.
-- Moderacion de contenido y deteccion de cuentas coordinadas: agrupando embeddings de comentarios de multiples cuentas se pueden identificar clusters de estilo que sugieran operaciones de astroturfing o cuentas sockpuppet.
-- Analisis academico en humanidades digitales: investigacion sobre evolucion estilistica de autores a lo largo del tiempo, comparando embeddings de episodios de distintas epocas.
-- Verificacion de originalidad en publicaciones: detectar si un manuscrito o articulo mantiene un estilo consistente con el historial del autor declarado o si presenta secciones con estilo divergente.
-- Sistemas de recomendacion basados en estilo: agrupar usuarios por similitud estilistica para sugerir comunidades o contenidos afines, usando los embeddings de 512 dimensiones como features en un pipeline de clustering.
-- Clasificacion de autor en corpus Reddit o foros: el entrenamiento sobre Pushshift Reddit lo hace especialmente adecuado para datos de foros con textos cortos y multiples comentarios por autor.
+- Verificacion de autoria en foros y redes sociales: agrupar comentarios de un usuario en un episodio y comparar su embedding con el de textos sospechosos mediante similitud coseno para estimar si el mismo autor escribio ambos conjuntos.
+- Deteccion de cuentas sockpuppet o suplantacion: generar embeddings de estilo de varias cuentas y buscar pares con alta similitud para priorizar revisiones manuales.
+- Analisis forense de documentos: comparar el estilo de textos anonimos con el de autores conocidos en un corpus de referencia, usando el embedding de 512 dimensiones como huella estilometrica.
+- Investigacion en estilometria: usar las representaciones de LUAR como features para entrenar clasificadores supervisados de autoria o para estudios comparativos de tecnicas de atribucion.
+- Moderacion de contenido y trazabilidad: vincular contenido publicado por distintas cuentas cuando el estilo es consistente, como senal auxiliar en investigaciones de abuso.
+- Construccion de pipelines de atribucion por lotes: el modelo admite procesamiento por lotes con `batch_size` y `episode_length` configurables, adecuado para procesar grandes volumenes de documentos en tareas de analisis offline.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,35 GB en fp32 para los 82,5 millones de parametros, mas memoria para activaciones y tensores de entrada; en la practica, menos de 1-2 GB en GPU para lotes moderados.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona en CPU para inferencia por lotes pequenos.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090, etc.) e incluso en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (el modelo no es generativo y no tiene pesos GGUF publicados).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el ejemplo de la model card usa lotes de 32 autores x 16 documentos con `max_length=512`, lo que sugiere que el throughput es alto en GPU.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 82,5 millones de parametros en precision completa el peso ronda los 330 MB, por lo que la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: no se especifican; el ejemplo de la model card usa CUDA si esta disponible y CPU en caso contrario.
+- Cabe en GPU de consumo: si, por el tamano del modelo (82,5 M de parametros).
+- Opciones de despliegue: transformers con `trust_remote_code=True` (requiere `torch` y `einops`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LUAR-CRUD | 82,5 M | por documento (ejemplos con 32 tokens) y episodios de 16 documentos | Embeddings de estilo de autor | Apache 2.0 | Hugging Face (transformers) |
-| LUAR-MUD | no disponible en la informacion | no disponible | Embeddings de estilo de autor | no disponible | Hugging Face (mismo autor) |
-| Modelos de embeddings de texto genericos (p. ej. sentence-transformers) | variable | variable | Embeddings semanticos | variable | Hugging Face |
-| Clasificadores estilometricos clasicos (p. ej. basados en n-gramas) | no aplica | no aplica | Atribucion de autoria | variable | Implementaciones academicas |
-
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer diferencias cuantitativas de rendimiento frente a estas alternativas.
+No se dispone en la informacion proporcionada de datos sobre modelos comparables de atribucion de autoria o estilometria (parametros, contexto, rendimiento o licencia). No disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en ingles y sobre datos de Reddit (2015-2019): el rendimiento puede degradarse en otros dominios (correo, literatura, codigo) o en otros idiomas.
-- Sesgo de dominio: el estilo de Reddit no representa necesariamente el de otros generos textuales; conviene validar en el dominio objetivo antes de usarlo en produccion.
-- Riesgo de falsos positivos en atribucion: la similitud entre embeddings no implica causalidad ni pruebas concluyentes; en contextos forenses debe usarse como evidencia complementaria.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor del modelo; auditar el codigo antes de desplegarlo en entornos sensibles.
-- La model card mezcla referencias a LUAR-CRUD y LUAR-MUD en los ejemplos, lo que puede generar confusion sobre el checkpoint exacto a cargar.
-- No es un modelo generativo: no puede usarse para chat, generacion de texto ni tareas de razonamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el dataset de entrenamiento (Pushshift Reddit) tiene sus propias condiciones de uso que deben revisarse por separado.
-- No se documentan tecnicas de cuantizacion ni versiones GGUF, por lo que el despliegue en entornos sin PyTorch/transformers no esta soportado de forma oficial.
+- El modelo esta entrenado y orientado a ingles; no hay soporte declarado para otros idiomas.
+- La similitud coseno entre embeddings es una medida de similitud, no una probabilidad calibrada; no debe interpretarse como probabilidad de misma autoria sin calibracion adicional.
+- Requiere `trust_remote_code=True` y ejecucion de codigo personalizado; la model card recomienda revisar la revision fijada antes de habilitarlo.
+- El entrenamiento se basa en un submuestreo de Reddit (2015-2019), por lo que puede heredar sesgos de esa plataforma y de esa ventana temporal.
+- La longitud por documento esta limitada a 512 tokens en los ejemplos; los textos mas largos se truncan.
+- No es un modelo generativo: no sirve para generacion de texto, razonamiento ni tool calling.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de la licencia (atribucion y aviso de cambios).
+- No se han publicado benchmarks en la informacion disponible, por lo que el rendimiento real en tareas de atribucion no esta cuantificado aqui.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rrivera1849/LUAR-CRUD
 - Paper LUAR (EMNLP 2021): https://aclanthology.org/2021.emnlp-main.70.pdf
-- Repositorio de entrenamiento y evaluacion LUAR (LLNL): https://github.com/llnl/luar
+- Repositorio de entrenamiento y evaluacion: https://github.com/llnl/luar
+- Pagina del proyecto con paper, recursos y BibTeX: https://rrivera1849.github.io/research/luar/

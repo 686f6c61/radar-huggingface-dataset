@@ -5,7 +5,7 @@
   "author": "Drop-by-Drop",
   "url": "https://huggingface.co/Drop-by-Drop/Qwen2.5-3B-DbyD-35W-3to5",
   "created_at": "2026-12-02T05:13:11.000Z",
-  "updated_at": "2026-12-18T04:15:22.000Z",
+  "updated_at": "2026-12-19T19:37:15.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

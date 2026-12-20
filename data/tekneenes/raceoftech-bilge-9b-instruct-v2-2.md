@@ -2,94 +2,110 @@
 
 ## Resumen
 
-RaceOfTech-Bilge-9B-Instruct-v2.2 es un modelo de lenguaje de 9.031.693.312 parámetros (9B) especializado en turco e inglés, desarrollado por el usuario tekneenes sobre el modelo base t3ai-org/Bilge-9B. Se trata de un ajuste fino orientado a conversación e instrucciones mediante una cadena de alineación multietapa (SFT, DPO, varias rondas de GRPO con DAPO y un micro-DPO quirúrgico) usando exclusivamente conjuntos de datos con licencias permisivas (Apache-2.0, MIT, ODC-BY, CC-BY-4.0).
+RaceOfTech-Bilge-9B-Instruct-v2.2 es un modelo de lenguaje de 9.031.693.312 parámetros (~9B) especializado en turco e inglés, desarrollado por el usuario tekneenes como un ajuste fino (finetune) del modelo base BILGEM-AI/Bilge-9B-base, de arquitectura Qwen3 y vocabulario optimizado para turco de 144.000 tokens. El modelo está orientado a generación de texto conversacional, razonamiento y matemáticas, con un pipeline de alineamiento multi-etapa que combina SFT, DPO y variantes de GRPO (GRPO-R1, GRPO-R2, DAPO-GRPO-R3) más un micro-DPO quirúrgico final.
 
-El modelo resuelve el problema de disponer de un asistente conversacional en turco con razonamiento matemático y científico razonable, manteniendo licencia Apache-2.0 para uso comercial sin restricciones. Su relevancia radica en que combina una base de 9B con contexto y arquitectura heredados de Qwen3 (según las etiquetas del repositorio) y un pipeline de RL verificable (GRPO/DAPO) que mejora el rendimiento en GSM8K y ARC-Challenge respecto a otros ajustes del mismo modelo base.
+Su relevancia radica en ser una de las pocas alternativas abiertas de tamaño medio (9B) con entrenamiento específico para turco, un idioma con menor cobertura en modelos generalistas. El modelo se distribuye en formato safetensors (BF16) y cuenta con cuantizaciones GGUF publicadas en un repositorio separado para inferencia local con llama.cpp, Ollama y LM Studio. La licencia es bilge-community-1.0, heredada del modelo base.
 
-El repositorio ocupa 18,1 GB en formato safetensors (BF16) y declara compatibilidad con text-generation-inference y endpoints. La model card advierte de un detalle práctico importante: por la arquitectura del tokenizador de Bilge-9B, se recomienda usar `repetition_penalty=1.0` en inferencia.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (etiqueta `qwen3` en el repositorio; detalles internos no disponibles) |
-| Parametros totales | 9.031.693.312 (aproximadamente 9B) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (pesos publicados); versiones GGUF disponibles en repositorio separado (tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF); niveles concretos de cuantización GGUF no disponibles |
+| Arquitectura | Qwen3 (transformer decoder-only), vocab turco de 144K |
+| Parámetros totales | 9.031.693.312 (~9B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | BF16 (safetensors); GGUF con imatrix Q4_K_M, Q5_K_M y Q8_0 en repo separado |
 | Idiomas soportados | Turco (tr) e inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) y GGUF (repositorio aparte) |
+| Licencia | bilge-community-1.0 (licencia comunitaria del modelo base) |
+| Formato de pesos | safetensors (BF16); GGUF en repositorio auxiliar |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de aproximadamente 9B parámetros, heredado del modelo base t3ai-org/Bilge-9B, con etiqueta de arquitectura `qwen3` en los metadatos del Hub. No se dispone de información detallada sobre número de capas, dimensión de atención, mecanismo de atención o longitud de contexto máxima en la documentación proporcionada.
+El modelo se basa en la arquitectura Qwen3 del modelo BILGEM-AI/Bilge-9B-base, un transformer decoder-only de 9B parámetros con un vocabulario de 144.000 tokens optimizado para turco. El ajuste fino se realizó mediante un pipeline de alineamiento en varias etapas: SFT inicial, seguido de DPO, dos rondas de GRPO (GRPO-R1 y GRPO-R2), una etapa DAPO-GRPO-R3 y un micro-DPO quirúrgico final. Los datasets empleados son de licencias permisivas y comercialmente limpias (Apache-2.0, MIT, ODC-BY, CC-BY-4.0), e incluyen colecciones en turco como Marul-SFT-TR, turkish-chat-max-25k, OpenOrca-tr, Turkish-CoT-Instruct-Dataset, orpo-dpo-mix-TR-20k, gsm8k-tr y distilabel-intel-orca-dpo-pairs-tr, junto con datasets generales como aya_dataset, gsm8k, tulu-3-sft-personas-math-grade, smoltalk, ultrafeedback_binarized, HelpSteer3 y ai2_arc.
 
-El entrenamiento consistió en una alineación multietapa documentada en la model card: primero SFT con datos de instrucciones, ciencia, código y matemáticas en turco e inglés con licencias comerciales permisivas; después DPO para alineación de preferencias y limpieza de formato; a continuación tres rondas de aprendizaje por refuerzo con recompensas verificables (GRPO-R1, GRPO-R2 y DAPO-GRPO-R3) usando `Dr.GRPO` con `clip-higher (0.28)` sobre matemáticas (GSM8K EN/TR), ciencia (ARC) y lógica en turco; y finalmente un micro-DPO quirúrgico con `lr=2e-6`, `r=16` y 66 pasos orientado a suprimir repeticiones y alucinaciones. El autor publica un script de evaluación reproducible (`eval/run_eval.sh`) y un manifiesto de datos (`data_manifest.json`).
+El número total de tokens de entrenamiento y la composición exacta del dataset no están disponibles en la información proporcionada. El formato de prompt es ChatML, según las etiquetas del repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en turco e inglés, con plantilla de chat (`apply_chat_template`).
-- Razonamiento matemático de varios pasos (entrenado con recompensas verificables sobre GSM8K en inglés y turco; 59,0% exact match en GSM8K 5-shot con n=200).
-- Razonamiento científico y de sentido común (ARC-Challenge 50,26% y HellaSwag 62,0% en las evaluaciones declaradas).
-- Instrucciones con rechazo honesto ante preguntas sobre hechos desconocidos o no verificados, según el prompt de sistema recomendado en la model card.
-- Capacidad multilingüe limitada a turco e inglés.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito con etiquetas think.
+- Generación de texto conversacional en turco e inglés con formato ChatML.
+- Razonamiento matemático y resolución de problemas aritméticos (entrenado con GSM8K y datasets de matemáticas en turco).
+- Razonamiento de sentido común y conocimiento general multilingüe (evaluado en HellaSwag, ARC-Challenge y Global-MMLU-TR).
+- Instrucciones complejas y conversaciones multi-turno (SFT con datasets de chat e instruct).
+- Alineamiento mediante preferencias (DPO y GRPO), orientado a respuestas más útiles y seguras.
+- No se menciona soporte explícito de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en turco para atención al cliente: el modelo mantiene diálogos multi-turno con plantilla de chat y está alineado con DPO para respuestas honestas y formato limpio, lo que reduce respuestas incoherentes en producción.
-- Resolución de problemas matemáticos escolares en turco e inglés: el ajuste con GRPO/DAPO sobre GSM8K permite usarlo como tutor de aritmética y problemas verbales de varios pasos, con la precaución de fijar `repetition_penalty=1.0`.
-- Generación de explicaciones científicas y de cultura general: los resultados en ARC-Challenge (50,26%) y Global-MMLU-TR (53,2%) lo hacen adecuado para preguntas de opción múltiple y material educativo de nivel medio.
-- Chatbot integrado en aplicaciones con requisitos de licencia permisiva: al ser Apache-2.0 y estar entrenado con datos de licencias comerciales, puede desplegarse en productos comerciales sin obligaciones de atribución restrictivas.
-- Evaluación comparativa de ajustes sobre Bilge-9B: el repositorio incluye script de evaluación reproducible y manifiesto de datos, útil para investigadores que quieran replicar o comparar pipelines de alineación sobre el mismo modelo base.
-- Prototipado rápido en local con GGUF: la disponibilidad de un repositorio GGUF separado permite ejecutar el modelo en llama.cpp, Ollama o LM Studio en equipos de consumo para pruebas de concepto.
-- Generación de texto en inglés como modelo secundario: aunque su foco es el turco, el entrenamiento bilingüe permite usarlo para tareas de generación y resumen en inglés con calidad moderada.
+- Asistente conversacional en turco: el modelo está entrenado específicamente con datasets de chat en turco (Marul-SFT-TR, turkish-chat-max-25k) y formato ChatML, lo que lo hace adecuado para atención al cliente y asistentes virtuales en ese idioma.
+- Tutoría de matemáticas en turco: con entrenamiento en GSM8K y gsm8k-tr, puede resolver y explicar problemas aritméticos paso a paso para estudiantes turcohablantes.
+- Generación de contenido en turco e inglés: redacción de textos, resúmenes y respuestas a preguntas en ambos idiomas, aprovechando el vocabulario turco de 144K tokens.
+- Evaluación comparativa de modelos turcos: sirve como referencia para investigaciones sobre alineamiento con DPO/GRPO en idiomas de bajos recursos.
+- Despliegue local en entornos con recursos limitados: las cuantizaciones GGUF Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPU de consumo y CPU mediante llama.cpp, Ollama o LM Studio.
+- Prototipado de pipelines de razonamiento: con un rendimiento de 58,38% en GSM8K y 51,65% en Global-MMLU-TR, es útil para experimentos de razonamiento en turco antes de escalar a modelos mayores.
+- Base para ajustes específicos de dominio: al ser un finetune del base Bilge-9B, puede servir como punto de partida para especializaciones (el autor publica variantes como CyberSec-Bilge-9B-v1 y Agent-Bilge-9B-v1).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados por terceros), medidos con `lm-evaluation-harness` en BF16:
+Resultados declarados por el autor con `lm-evaluation-harness` en BF16 sobre NVIDIA L4, con conjuntos de test completos (sin límite):
 
-| Modelo | MMLU-TR (n=1140) | ARC-Challenge (FULL n=1172) | HellaSwag (n=200) | GSM8K 5-shot (n=200) | Media 4 tareas |
-|---|---|---|---|---|---|
-| RaceOfTech-Bilge-9B-Instruct-v2.2 | 53,2% | 50,26% ± 1,46% | 62,0% | 59,0% (strict 59,0%) | 56,12% |
-| AlperKTS/KTS-Bilge-9B-Sohbet | 52,9% | 49,57% ± 1,46% | 60,0% | 59,0% | 55,37% |
-| Diferencia (v2.2 - KTS) | +0,30 p | +0,68 p | +2,00 p | 0,00 p | +0,75 p |
+| Benchmark | Configuración | Resultado |
+|---|---|---|
+| ARC-Challenge | 0-shot, FULL n=1.172, acc_norm | 50,26% ± 1,46% (acc bruta: 46,42%) |
+| GSM8K | 5-shot, FULL n=1.319, strict-match | 58,38% ± 1,36% (flexible-extract: 58,30%) |
+| HellaSwag | 0-shot, FULL n=10.042, acc_norm | 68,56% ± 0,46% (acc bruta: 51,19% ± 0,50%) |
+| Global-MMLU-TR | 0-shot, FULL n=14.042, acc | 51,65% ± 0,41% |
+| Media de 4 tareas (FULL) | Sin límite | 57,21% |
 
-Nota: los valores de Global-MMLU-TR corresponden a 0-shot con límite de 20 por subtarea (n=1140); ARC-Challenge es 0-shot sobre el conjunto completo (n=1172); HellaSwag es 0-shot con n=200; GSM8K es 5-shot con n=200.
+Comparativa head-to-head declarada por el autor (mismas condiciones, BF16, L4, test completos):
+
+| Benchmark (FULL) | RaceOfTech v2.2 | AlperKTS/KTS-Bilge-9B-Sohbet | DenizDius/Bilge-9B-Talimat | v2.2 vs KTS |
+|---|---|---|---|---|
+| ARC-Challenge (0-shot, acc_norm) | 50,26% ± 1,46% | 49,57% ± 1,46% | 49,66% ± 1,46% | +0,69p |
+| GSM8K (5-shot, strict-match) | 58,38% ± 1,36% | 55,80% ± 1,37% | 61,26% ± 1,34% | +2,58p |
+| HellaSwag (0-shot, acc_norm) | no disponible en el fragmento | no disponible | no disponible | no disponible |
+| Global-MMLU-TR (0-shot, acc) | no disponible en el fragmento | no disponible | no disponible | no disponible |
+
+El autor indica una media de 57,21% frente a 56,32% de KTS-Bilge-9B-Sohbet (4/4 victorias, +0,90p). Los benchmarks en turco (GSM8K-TR, TQuad2) y las evaluaciones por cuantización GGUF están pendientes según la model card. Todos los resultados están marcados como no verificados (`verified: false`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 18 GB de pesos más overhead de activaciones y KV cache; se recomienda al menos 24 GB de VRAM para ejecución cómoda.
-- En cuantización GGUF (por ejemplo Q4_K_M o Q5_K_M, disponibles en el repositorio GGUF), la huella se reduce aproximadamente a 5-7 GB, aunque los niveles exactos publicados no están detallados en la información disponible.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para BF16; GPUs consumer de 8-16 GB para cuantizaciones GGUF.
-- Opciones de despliegue: transformers (código de ejemplo en la model card), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`), llama.cpp, Ollama y LM Studio mediante el repositorio GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 18 GB de pesos (tamaño del repo: 18,1 GB), por lo que se necesita una GPU con al menos 20-24 GB de VRAM para cargar el modelo completo con margen para el contexto.
+- Con cuantización GGUF Q4_K_M: aproximadamente 5-6 GB de VRAM, apto para GPU de consumo como RTX 3060 12GB, RTX 4060 Ti 16GB o RTX 4070.
+- Con Q5_K_M: aproximadamente 6-7 GB; con Q8_0: aproximadamente 9-10 GB.
+- GPU recomendadas para BF16: NVIDIA L4 (usada por el autor en las evaluaciones), A10, A100, H100 o RTX 4090 (24 GB).
+- Opciones de despliegue: transformers, text-generation-inference (TGI), endpoints compatibles, llama.cpp, Ollama y LM Studio mediante el repositorio GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-TR | ARC-Challenge | HellaSwag | GSM8K | Licencia |
-|---|---|---|---|---|---|---|---|
-| RaceOfTech-Bilge-9B-Instruct-v2.2 | 9,03B | No disponible | 53,2% | 50,26% | 62,0% | 59,0% | Apache-2.0 |
-| AlperKTS/KTS-Bilge-9B-Sohbet | 9B (base Bilge-9B) | No disponible | 52,9% | 49,57% | 60,0% | 59,0% | No disponible |
-| t3ai-org/Bilge-9B (base) | 9B | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Rendimiento (media 4 tareas FULL) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RaceOfTech-Bilge-9B-Instruct-v2.2 | ~9B | no disponible | 57,21% | bilge-community-1.0 | HF (safetensors + GGUF) |
+| AlperKTS/KTS-Bilge-9B-Sohbet | ~9B (base Bilge-9B) | no disponible | 56,32% | no disponible | HF |
+| DenizDius/Bilge-9B-Talimat | ~9B (base Bilge-9B) | no disponible | no disponible (GSM8K 61,26%) | no disponible | HF |
+| BILGEM-AI/Bilge-9B-base | ~9B | no disponible | no disponible (modelo base) | bilge-community-1.0 | HF |
 
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de otros modelos de 9B con foco en turco en la información proporcionada.
+Los tres modelos comparados derivan del mismo base Bilge-9B de TÜBİTAK BİLGEM, por lo que comparten arquitectura Qwen3 y vocabulario turco. La principal diferencia está en el pipeline de alineamiento y en los resultados declarados en benchmarks.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no están verificados por terceros; deben interpretarse con cautela.
-- El modelo está orientado fundamentalmente al turco; su rendimiento en inglés es secundario y no se han publicado métricas específicas en inglés.
-- La model card advierte de que `repetition_penalty` superior a 1.1 puede degradar la morfología del turco y las soluciones matemáticas; se recomienda `repetition_penalty=1.0`.
-- Riesgo de alucinación inherente a modelos de 9B; el pipeline incluye un micro-DPO para mitigarlo, pero no elimina el riesgo.
-- La longitud de contexto no está documentada, lo que dificulta planificar casos de uso con entradas largas.
-- Aunque la licencia es Apache-2.0 y los datos de entrenamiento son permisivos según el autor, no se ha publicado una auditoría independiente de los datos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de validación comunitaria.
-- No se documenta soporte de tool calling, agentes, visión ni modo de razonamiento explícito, por lo que no es adecuado para flujos agénticos complejos sin trabajo adicional.
+- Los benchmarks declarados están marcados como no verificados (`verified: false`) y fueron medidos por el autor; conviene reproducirlos antes de tomar decisiones de producción.
+- La longitud de contexto no está documentada en la información disponible, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Cobertura lingüística limitada a turco e inglés; el rendimiento en otros idiomas no está evaluado.
+- La licencia bilge-community-1.0 es una licencia comunitaria con condiciones específicas; es necesario revisar el archivo LICENSE antes de uso comercial.
+- Riesgo de alucinación inherente a modelos de 9B; no se han publicado tasas de alucinación.
+- No se documenta soporte de tool calling, agentes ni visión; para esas capacidades el autor publica modelos separados (Agent-Bilge-9B-v1, CyberSec-Bilge-9B-v1).
+- Los benchmarks en turco (GSM8K-TR, TQuad2) y las evaluaciones por cuantización GGUF están pendientes según la model card.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2
-- Versiones GGUF: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF
-- Modelo base: https://huggingface.co/t3ai-org/Bilge-9B
-- Modelo comparado citado: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
+- Cuantizaciones GGUF: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2-GGUF
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Discusión con resultados comparativos: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v2.2/discussions/1
+- Generación anterior: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1
+- Variante de ciberseguridad: https://huggingface.co/tekneenes/CyberSec-Bilge-9B-v1
+- Variante de agentes: https://huggingface.co/tekneenes/Agent-Bilge-9B-v1
+- Modelo comparable KTS: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet
+- Modelo comparable Talimat: https://huggingface.co/DenizDius/Bilge-9B-Talimat

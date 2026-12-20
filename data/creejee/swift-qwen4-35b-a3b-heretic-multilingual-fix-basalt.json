@@ -5,7 +5,7 @@
   "author": "CreeJee",
   "url": "https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Multilingual-Fix-Basalt",
   "created_at": "2026-12-13T13:57:14.000Z",
-  "updated_at": "2026-12-15T16:26:20.000Z",
+  "updated_at": "2026-12-19T12:20:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -48,7 +48,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 6,
+  "likes": 7,
   "downloads_30d": 71511,
   "trending_score": 0,
   "parameters": null,

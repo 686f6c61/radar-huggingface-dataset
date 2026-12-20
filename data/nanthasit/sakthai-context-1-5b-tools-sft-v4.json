@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "id": "Nanthasit/sakthai-context-1.5b-tools-sft-v4",
+  "slug": "nanthasit-sakthai-context-1-5b-tools-sft-v4",
+  "author": "Nanthasit",
+  "url": "https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v4",
+  "created_at": "2026-12-19T11:52:29.000Z",
+  "updated_at": "2026-12-20T03:20:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "trl",
+    "sft",
+    "lora",
+    "rslora",
+    "qlora",
+    "qwen2.5",
+    "sakthai",
+    "house-of-sak",
+    "tool-calling",
+    "zero-leak",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:Nanthasit/sakthai-cycle-suite-v1",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85333004,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Overall Selection",
+      "value": 90
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Overall Strict",
+      "value": 31.3
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Held-Out Tools (n=41)",
+      "value": 87.8
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Non-Live Selection",
+      "value": 90.12
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Non-Live AST",
+      "value": 61.31
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Overall AST",
+      "value": 62.34
+    }
+  ],
+  "sources": []
+}

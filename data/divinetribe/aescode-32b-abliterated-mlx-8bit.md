@@ -2,55 +2,53 @@
 
 ## Resumen
 
-AesCode-32B-abliterated-MLX-8bit es una cuantizacion en 8 bits para MLX de microsoft/AesCode-32B, un finetune de Qwen/Qwen3-VL-32B-Instruct orientado a generacion de codigo estetico: recibe una captura de pantalla y produce el HTML y CSS necesarios para recrearla (presentaciones, posters, dashboards, paginas de producto). El modelo lo publica el usuario divinetribe y esta pensado para ejecutarse en Apple Silicon mediante mlx-vlm, sin inferencia en la nube.
+AesCode-32B-abliterated-MLX-8bit es una cuantización de 8 bits en formato MLX del modelo microsoft/AesCode-32B, un finetune de Qwen/Qwen3-VL-32B-Instruct especializado en generación de código estético: recibe una captura de pantalla y produce el HTML y CSS necesarios para recrearla (presentaciones, pósters, dashboards, páginas de producto). Lo publica el usuario divinetribe en Hugging Face y está pensado para ejecutarse en Apple Silicon mediante la librería mlx-vlm.
 
-La build combina dos transformaciones: por un lado, una ablacion direccional de la direccion de rechazo (Arditi et al. 2024) aplicada solo a la torre de lenguaje, tomando la direccion de la capa 44 de 64; por otro, cuantizacion a 8 bits de la torre de lenguaje mientras los 351 tensores `vision_tower.*` se mantienen en bfloat16 para preservar la calidad de la ruta de imagen. El resultado ocupa aproximadamente 34 GB en disco, frente a los 36 GB del repositorio completo, y requiere hardware Apple Silicon.
+El modelo combina dos modificaciones sobre el original: una ablación direccional de rechazo (técnica de Arditi et al., 2024) aplicada únicamente a la torre de lenguaje, con dirección extraída de la capa 44 de 64, y una cuantización a 8 bits también solo de la torre de lenguaje. La torre de visión mantiene sus 351 tensores en bfloat16, de modo que la ruta de imagen conserva la precisión original. El resultado ocupa aproximadamente 34 GB en disco, frente al tamaño completo en bf16.
 
-Su relevancia actual radica en que permite ejecutar localmente un modelo multimodal de 32B especializado en generacion de codigo HTML/CSS a partir de imagenes, con la torre de vision intacta en bf16 y sin dependencia de APIs externas.
+Es relevante porque permite ejecutar localmente, sin nube ni claves de API, un modelo multimodal de 32B parámetros orientado a visión y generación de código HTML/CSS en equipos Mac con chip de la serie M, manteniendo la calidad de la parte visual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3VLForConditionalGeneration (transformer multimodal con torre de vision) |
-| Parametros totales | 32B (segun el nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3VLForConditionalGeneration (transformer multimodal con torre de lenguaje y torre de visión) |
+| Parametros totales | 32B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit en torre de lenguaje; bf16 en torre de vision |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | 8 bits en la torre de lenguaje; bf16 en la torre de visión (existen variantes bf16 y 4 bits en la misma familia) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors en formato MLX (librería mlx-vlm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, microsoft/AesCode-32B, es un finetune de Qwen/Qwen3-VL-32B-Instruct con la clase `Qwen3VLForConditionalGeneration`, es decir, un transformer multimodal con torre de vision y torre de lenguaje. El entrenamiento especifico de AesCode se describe en el paper "AesCode: Aesthetic Code Generation with Decoupled Cross-Modal Rewards" (arXiv:2610.18860), que propone recompensas multimodales desacopladas para generar codigo visualmente fiel a una imagen de referencia. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo hereda la arquitectura de Qwen3-VL-32B-Instruct: un transformer multimodal con torre de lenguaje y torre de visión, bajo la clase Qwen3VLForConditionalGeneration. Sobre esa base, Microsoft realizó un finetune específico para generación de código estético a partir de imágenes de referencia, documentado en el artículo "AesCode: Aesthetic Code Generation with Decoupled Cross-Modal Rewards" (arXiv:2610.18860), que propone recompensas multimodales desacopladas para evaluar tanto el cumplimiento de reglas como la calidad visual del código generado.
 
-Sobre esa base, esta build aplica dos modificaciones: ablacion direccional de la direccion de rechazo en la torre de lenguaje (direccion extraida de la capa 44 de 64, siguiendo el metodo de Arditi et al., arXiv:2406.11717), dejando la torre de vision sin tocar, y cuantizacion a 8 bits exclusivamente de la torre de lenguaje. Los 351 tensores de `vision_tower.*` permanecen en bfloat16, junto con `vision_config` y los configs del procesador, lo que preserva la calidad de la ruta de imagen.
+El build de divinetribe añade dos transformaciones: una ablación direccional de rechazo sobre la torre de lenguaje (dirección tomada de la capa 44 de 64, siguiendo a Arditi et al. 2024) y una cuantización a 8 bits de esa misma torre. La torre de visión no se toca: sus 351 tensores `vision_tower.*` permanecen en bfloat16, junto con `vision_config` y los configs del procesador. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el finetune original.
 
 ## Capacidades
 
-- Generacion de codigo HTML y CSS a partir de una captura de pantalla (slides, posters, dashboards, paginas de producto).
-- Comprension de imagen y texto (pipeline image-text-to-text).
-- Auditoria de paginas a partir de capturas: SEO, marketing y accesibilidad, segun la prueba descrita en la model card.
-- Generacion de texto alternativo (alt-text) para imagenes.
-- Conversacion multimodal.
-- Capacidad de generacion de codigo en general, segun los tags del repositorio.
-- Idiomas: ingles unicamente.
-- No se documenta soporte de tool calling, function calling ni modos de razonamiento extendido en la informacion disponible.
+- Generación de código HTML y CSS a partir de una captura de pantalla: recrea slides, pósters, dashboards y páginas de producto.
+- Comprensión de imágenes (image-text-to-text) con la torre de visión intacta en bf16.
+- Auditoría de páginas web a partir de capturas: SEO, marketing y accesibilidad, además de generación de texto alternativo para imágenes (según la prueba descrita en la model card).
+- Generación de texto conversacional en inglés.
+- Capacidad multimodal de entrada imagen + texto con salida de texto/código.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Recreacion de interfaces a partir de capturas: el modelo recibe una imagen de una slide, poster o dashboard y devuelve un unico fichero HTML con CSS inline, lo que acelera prototipado y maquetacion.
-- Auditoria de paginas web: a partir de una captura de una pagina en produccion, genera informes de SEO, marketing y accesibilidad, como demuestra la prueba incluida en la model card sobre una pagina de producto real.
-- Generacion de alt-text accesible: produce descripciones de imagenes de producto utilizables en atributos alt, integrable en pipelines de contenido.
-- Prototipado de paginas de producto y landing pages: convierte mockups visuales en codigo HTML/CSS listo para revision.
-- Desarrollo local sin nube en Apple Silicon: al ejecutarse con mlx-vlm, permite flujos de generacion de codigo privados y offline en un Mac, sin claves de API ni telemetria.
-- Integracion en flujos tipo Claude Code Local: la model card menciona su uso dentro de Claude Code Local para programar en local en un Mac.
-- Generacion de codigo en pipelines de documentacion: convertir capturas de dashboards o informes en fragmentos HTML embebibles.
+- Recreación de interfaces a partir de capturas: el modelo recibe un screenshot de una página o slide y devuelve un único archivo HTML con CSS en línea, útil para prototipado rápido de UI.
+- Auditoría SEO y de accesibilidad de páginas existentes: a partir de una captura, el modelo identifica encabezados, llamadas a la acción y elementos visuales, y propone texto alternativo para imágenes.
+- Prototipado de dashboards y pósters: dado un diseño de referencia en imagen, genera el marcado y los estilos correspondientes sin salir del Mac.
+- Asistencia de código integrada en Claude Code Local: el autor recomienda ejecutarlo dentro de esa herramienta para flujos de codificación privados y offline en Apple Silicon.
+- Generación de páginas de producto para comercio electrónico: a partir de una captura de una ficha de producto, produce el HTML/CSS que la reproduce.
+- Evaluación de calidad visual de código generado: el modelo sirve como referencia para comparar la fidelidad de reconstrucciones HTML/CSS frente a una imagen original.
+- Flujos de trabajo sin conexión con requisitos de privacidad: al ejecutarse con mlx-vlm en local, no envía datos a la nube ni requiere claves de API.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden al modelo original AesCode-32B, no a esta build cuantizada. Provienen del benchmark de los autores sobre 300 muestras de estilo infografia, con puntuacion de correccion en seguimiento de reglas y calidad visual:
+Los números disponibles provienen del artículo y la model card del modelo original microsoft/AesCode-32B, evaluados sobre 300 muestras de estilo infografía con puntuación de cumplimiento de reglas y calidad visual. No son mediciones específicas de esta cuantización de 8 bits.
 
 | Modelo (con imagen de referencia) | Overall | Visual |
 |---|---|---|
@@ -59,50 +57,47 @@ Los unicos datos publicados corresponden al modelo original AesCode-32B, no a es
 | GPT-5.5 (sin referencia) | 76.31 | no disponible |
 | Qwen3-VL-32B base (con referencia) | 61.10 | no disponible |
 
-No hay leaderboard publico independiente que liste AesCode. La model card indica que esta build de 8 bits paso la misma prueba de vision que la version de precision completa antes de publicarse, pero no se han publicado resultados numericos de benchmarks para esta cuantizacion concreta.
+No se han publicado resultados de benchmarks independientes para esta cuantización MLX de 8 bits en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamano en disco: aproximadamente 34 GB (frente a 36 GB del repositorio completo).
-- VRAM/unified memory estimada: el modelo esta disenado para memoria unificada de Apple Silicon; no se especifica un minimo exacto, pero el peso de 34 GB implica Macs con al menos 48 GB de memoria unificada para cargar el modelo con margen.
-- GPU recomendadas: Apple Silicon (series M). No aplica a A100, H100 ni RTX 4090, ya que el formato MLX es especifico de Apple.
-- Cabe en GPU consumer: si, en Macs con memoria unificada suficiente; no en GPUs NVIDIA mediante MLX.
-- Opciones de despliegue: mlx-vlm (`python -m mlx_vlm.generate`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Tamaño en disco: aproximadamente 34 GB (el repositorio ocupa 36.0 GB).
+- VRAM/unified memory estimada: no disponible de forma explícita; por el tamaño del repo, se necesita un Mac con al menos ~36 GB de memoria unificada para cargar el modelo completo.
+- GPU recomendadas: Apple Silicon de la serie M con memoria unificada suficiente (los modelos de 32B en 8 bits requieren configuraciones de gama alta, como M2/M3/M4 Max o Ultra; el dato concreto no está especificado).
+- No está pensado para GPUs NVIDIA: el formato es MLX, específico de Apple Silicon.
+- Opciones de despliegue: mlx-vlm (`python -m mlx_vlm.generate`), y la herramienta Claude Code Local del autor. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (benchmark AesCode) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (Overall) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AesCode-32B-abliterated-MLX-8bit | 32B | no disponible | no medido en esta build | Apache 2.0 | MLX, Apple Silicon |
-| AesCode-32B (original) | 32B | no disponible | 85.89 overall / 77.44 visual | Apache 2.0 | safetensors |
-| Qwen3-VL-32B-Instruct (base) | 32B | no disponible | 61.10 overall con referencia | no disponible | safetensors |
-| AesCode-32B-abliterated-MLX-bf16 | 32B | no disponible | no disponible | Apache 2.0 | MLX, precision completa |
-| AesCode-32B-abliterated-MLX-4bit | 32B | no disponible | no disponible | Apache 2.0 | MLX, cuarto de tamano |
-
-La familia incluye variantes bf16 (calidad completa), 8-bit (mitad de tamano) y 4-bit (cuarto de tamano), todas con la torre de vision preservada.
+| AesCode-32B-abliterated-MLX-8bit | 32B | no disponible | 85.89 (heredado del original) | Apache 2.0 | Hugging Face, formato MLX |
+| microsoft/AesCode-32B (original) | 32B | no disponible | 85.89 | Apache 2.0 | Hugging Face, bf16 |
+| Qwen/Qwen3-VL-32B-Instruct (base) | 32B | no disponible | 61.10 (con referencia) | Apache 2.0 | Hugging Face |
+| AesCode-32B-abliterated-MLX-bf16 | 32B | no disponible | no disponible | Apache 2.0 | Hugging Face, MLX bf16 |
+| AesCode-32B-abliterated-MLX-4bit | 32B | no disponible | no disponible | Apache 2.0 | Hugging Face, MLX 4 bits |
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina la direccion de rechazo del modelo: puede generar contenido que el modelo original rechazaria. La model card advierte explicitamente que el usuario es responsable de lo que construya.
-- La cuantizacion a 8 bits reduce precision; no anade conocimiento ni garantiza correccion en la salida.
-- El modelo solo soporta ingles.
-- La longitud de contexto no esta documentada.
-- La licencia Apache 2.0 permite uso comercial, pero la ablacion puede afectar el cumplimiento de politicas de uso responsable en entornos de produccion.
-- Solo funciona en Apple Silicon con MLX; no es desplegable en infraestructura NVIDIA con las herramientas habituales.
-- No hay benchmarks independientes de esta build cuantizada; los numeros publicados son del modelo original.
-- Riesgo de alucinacion en la generacion de codigo y en las auditorias: la model card no documenta evaluaciones de fidelidad mas alla de la prueba cualitativa descrita.
+- La ablación de rechazo elimina la dirección de rechazo del modelo: puede producir contenido que el modelo original rechazaría. El autor declara que el usuario es responsable de lo que construya.
+- La cuantización a 8 bits introduce pérdida de precisión; no añade conocimiento ni garantiza corrección en la salida.
+- Riesgo de alucinación inherente a los modelos de lenguaje, agravado en tareas de generación de código a partir de imágenes.
+- Solo soporta inglés según los metadatos; no se documenta multilingüismo.
+- Longitud de contexto no disponible en la información proporcionada.
+- Restricción de plataforma: el formato MLX solo se ejecuta en Apple Silicon; no es portable a GPUs NVIDIA ni a entornos Linux estándar sin conversión.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el finetune tienen sus propias condiciones que conviene revisar.
+- Los benchmarks citados son del modelo original, no de esta cuantización; el rendimiento real de la versión de 8 bits puede diferir.
+- El recuento de parámetros no está verificado y no debe inferirse de los pesos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/divinetribe/AesCode-32B-abliterated-MLX-8bit
+- Modelo en Hugging Face: https://huggingface.co/divinetribe/AesCode-32B-abliterated-MLX-8bit
 - Modelo base: https://huggingface.co/microsoft/AesCode-32B
-- Backbone: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct
+- Modelo Qwen3-VL base: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct
 - Variante bf16: https://huggingface.co/divinetribe/AesCode-32B-abliterated-MLX-bf16
-- Variante 4-bit: https://huggingface.co/divinetribe/AesCode-32B-abliterated-MLX-4bit
-- Paper AesCode: https://arxiv.org/abs/2610.18860
-- Paper de ablacion direccional: https://arxiv.org/abs/2406.11717
-- Herramienta mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
-- Perfil del autor en GitHub: https://github.com/nicedreamzapp
-- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
+- Variante 4 bits: https://huggingface.co/divinetribe/AesCode-32B-abliterated-MLX-4bit
+- Artículo AesCode: https://arxiv.org/abs/2610.18860
+- Artículo sobre ablación de rechazo: https://arxiv.org/abs/2406.11717
+- Herramienta Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
+- Repositorio mlx-vlm: https://github.com/Blaizzy/mlx-vlm

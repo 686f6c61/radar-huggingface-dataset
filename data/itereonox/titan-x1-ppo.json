@@ -5,7 +5,7 @@
   "author": "Itereonox",
   "url": "https://huggingface.co/Itereonox/titan-x1-ppo",
   "created_at": "2026-12-19T10:23:35.000Z",
-  "updated_at": "2026-12-19T10:44:44.000Z",
+  "updated_at": "2026-12-19T10:51:04.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",

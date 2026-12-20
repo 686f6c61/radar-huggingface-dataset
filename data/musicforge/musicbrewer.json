@@ -5,13 +5,15 @@
   "author": "MusicForge",
   "url": "https://huggingface.co/MusicForge/MusicBrewer",
   "created_at": "2026-12-16T00:22:33.000Z",
-  "updated_at": "2026-12-18T04:45:28.000Z",
+  "updated_at": "2026-12-20T01:54:06.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "onnx",
+    "safetensors",
     "gguf",
     "endpoints_compatible",
     "region:us"
@@ -21,12 +23,14 @@
   "trending_score": 0,
   "parameters": 662884352,
   "parameters_human": "662.9M",
-  "storage_bytes": 17632533765,
-  "storage_human": "17.6 GB",
+  "storage_bytes": 46931833985,
+  "storage_human": "46.9 GB",
   "context_length": 40960,
   "base_model": null,
   "formats": [
-    "gguf"
+    "gguf",
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

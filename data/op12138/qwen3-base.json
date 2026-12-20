@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": 2031739904,
   "parameters_human": "2.03B",
@@ -40,11 +40,11 @@
   "is_conversational": true,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-09-21T08:19:26.891Z",
-  "removal_pattern": "isolated",
-  "renamed_to": null,
-  "renamed_at": null,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": "OP12138/model-4dcf8f9f05",
+  "renamed_at": "2026-12-20T04:52:57.545Z",
   "benchmarks": [],
   "sources": []
 }

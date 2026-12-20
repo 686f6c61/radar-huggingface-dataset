@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "shefowl/otus-114m-pl-GGUF",
+  "slug": "shefowl-otus-114m-pl-gguf",
+  "author": "shefowl",
+  "url": "https://huggingface.co/shefowl/otus-114m-pl-GGUF",
+  "created_at": "2026-12-19T18:28:54.000Z",
+  "updated_at": "2026-12-19T19:19:50.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "gguf",
+    "streaming",
+    "on-device",
+    "nemo-speech.cpp",
+    "automatic-speech-recognition",
+    "pl",
+    "base_model:shefowl/otus-114m-pl",
+    "base_model:quantized:shefowl/otus-114m-pl",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 119919472,
+  "parameters_human": "119.9M",
+  "storage_bytes": 740109056,
+  "storage_human": "740 MB",
+  "context_length": null,
+  "base_model": "shefowl/otus-114m-pl",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

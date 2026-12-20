@@ -2,98 +2,99 @@
 
 ## Resumen
 
-SenseVoiceSmall-audio.cpp-GGUF-Q4_K es una cuantización en formato GGUF del modelo de reconocimiento automático del habla SenseVoiceSmall, desarrollado originalmente por FunAudioLLM (equipo vinculado a FunASR y ModelScope) y empaquetado por el usuario strangelab para su uso con el motor audio.cpp. El modelo resuelve transcripción de voz offline en cinco idiomas (mandarín, cantonés, inglés, japonés y coreano) con detección automática de idioma, y está diseñado para ejecutarse íntegramente en CPU sin necesidad de GPU.
+SenseVoiceSmall-audio.cpp-GGUF-Q4_K es una cuantizacion en formato GGUF (Q4_K) del modelo de reconocimiento automatico del habla FunAudioLLM/SenseVoiceSmall, publicada por el usuario strangelab para su uso con los runtimes audio.cpp y FunASR. El modelo base, desarrollado por FunAudioLLM, esta orientado a transcripcion multilingue de audio en cinco idiomas: mandarin (zh), cantonés (yue), ingles (en), japones (ja) y coreano (ko), con deteccion automatica de idioma.
 
-Con 233.999.728 parámetros en pesos completos y un archivo cuantizado Q4_K de 138,09 MB, el modelo reduce el peso del Q8_0 oficial (254,21 MB) en 116 MB manteniendo una tasa de error media del 10,28% en FLEURS, frente al 9,70% del Q8_0 y el 11,14% del Q4_0 alternativo de AIRsLight. Es relevante porque permite transcripción multilingüe de bajo coste en dispositivos con recursos limitados, como portátiles Apple Silicon o servidores sin GPU.
+La relevancia de esta publicacion radica en que comprime los pesos a 138 MB (frente a los 254 MB del Q8_0 oficial), permitiendo transcripcion offline en CPU sin GPU, con una penalizacion media de error de solo 0.58 puntos porcentuales frente al Q8_0 oficial en el conjunto de prueba FLEURS (10.28 % frente a 9.7 %). El modelo cuenta con 233.999.728 parametros y esta pensado para despliegues ligeros en entornos con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la información proporcionada (modelo base SenseVoiceSmall, familia sense_asr) |
-| Parámetros totales | 233.999.728 |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | SenseVoice (ASR, no disponible el detalle interno en la informacion proporcionada) |
+| Parametros totales | 233.999.728 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K (este repositorio); el autor compara además con Q4_0, Q5_0 y Q8_0 de otros repositorios |
-| Idiomas soportados | zh (mandarín), yue (cantonés), en, ja, ko |
-| Licencia | funasr-model-license-v1.1 (etiquetada como "other") |
-| Formato de pesos | GGUF (archivo `sensevoice-small-q4_k-audiocpp-v1.gguf`) |
+| Tipos de cuantizacion | Q4_K (esta publicacion); el autor compara tambien Q4_0, Q5_0 y Q8_0 |
+| Idiomas soportados | zh (mandarin), yue (cantonés), en (ingles), ja (japones), ko (coreano) |
+| Licencia | funasr-model-license-v1.1 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base SenseVoiceSmall (tipo de encoder, mecanismo de atención, etc.). Se sabe que pertenece a la familia sense_asr del proyecto FunASR y que el pipeline es `automatic-speech-recognition`. El modelo soporta detección automática de idioma y emite etiquetas especiales en la salida, como se observa en el ejemplo de la model card: `<|zh|><|NEUTRAL|><|Speech|><|withitn|>`, es decir, idioma, emoción, tipo de evento acústico y modo de puntuación, además de marcas de tiempo.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base SenseVoiceSmall ni sobre su proceso de entrenamiento (numero de tokens, composicion del dataset, tecnicas de alineacion o RLHF) en la informacion proporcionada. El modelo es un sistema de reconocimiento automatico del habla (pipeline `automatic-speech-recognition`) con deteccion automatica de idioma, segun los datos de evaluacion declarados por el autor.
 
-El proceso de cuantización a Q4_K se realizó para audio.cpp 0.9.8, con evaluación en CPU sobre la build de macOS Apple Silicon. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo original.
+La innovacion destacable de esta publicacion concreta es la cuantizacion Q4_K en formato GGUF para los runtimes audio.cpp y FunASR (variante `llama-funasr-sensevoice`), que reduce el tamano de descarga a 138.090.208 bytes (unos 138 MB) frente a los 254.211.200 bytes del Q8_0 oficial, manteniendo un rendimiento cercano en las cinco lenguas evaluadas.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) offline en mandarín, cantonés, inglés, japonés y coreano.
-- Detección automática de idioma sin configuración previa.
-- Emisión de etiquetas de metadatos: idioma, emoción (por ejemplo, NEUTRAL), tipo de evento acústico (por ejemplo, Speech) y modo de puntuación (withitn).
-- Generación de marcas de tiempo por segmento (el ejemplo de la model card devuelve 13 entradas de timestamp para un clip en mandarín).
-- Salida de texto plano y de palabras con marcas temporales (`--words-out` y `--text-out` en audio.cpp).
-- Ejecución en CPU con backend `cpu` y control de hilos (`--threads`).
-- No se mencionan capacidades de tool calling, agentes, visión ni audio generativo.
+- Transcripcion automatica del habla (ASR) en cinco idiomas: mandarin, cantonés, ingles, japones y coreano.
+- Deteccion automatica de idioma durante la transcripcion (segun la evaluacion declarada, con `automatic language detection`).
+- Ejecucion offline en CPU sin necesidad de GPU.
+- Compatibilidad con los runtimes audio.cpp (version 0.9.8 en la evaluacion) y FunASR (runtime-llamacpp-v0.2.6 en la evaluacion).
+- No se mencionan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio generativo.
 
 ## Casos de uso
 
-- Transcripción offline en portátiles Apple Silicon: el archivo de 138 MB se ejecuta con audio.cpp en CPU, lo que permite transcribir reuniones o notas de voz sin conexión y sin GPU.
-- Subtitulado de vídeo multilingüe: las marcas de tiempo por segmento y la detección automática de idioma facilitan generar subtítulos en mandarín, cantonés, inglés, japonés o coreano en un solo paso.
-- Procesamiento por lotes en servidores sin GPU: al pesar 138 MB y ejecutarse en CPU, se pueden desplegar varias instancias en paralelo en máquinas modestas para transcribir archivos de audio de forma masiva.
-- Integración en aplicaciones de escritorio: el formato GGUF y el binario `audiocpp_cli` permiten incrustar transcripción en herramientas locales de toma de notas o dictado.
-- Análisis de llamadas o grabaciones de atención al cliente: la emisión de etiquetas de emoción y tipo de evento acústico permite clasificar segmentos de audio además de transcribirlos.
-- Pipelines de datos para investigación en ASR: el modelo sirve para preetiquetar corpus de audio en los cinco idiomas soportados antes de un etiquetado humano, reduciendo coste frente a modelos Q8_0 más pesados.
-- Transcripción de contenido audiovisual en cantonés y mandarín: el modelo cubre específicamente estas dos variantes, poco habituales en modelos ASR genéricos, con tasas de error del 13,0% y 9,32% respectivamente en Q4_K.
+- Transcripcion offline en dispositivos sin GPU: el modelo ocupa 138 MB en disco y 205,3 MB de memoria residente maxima (mediana) en la evaluacion con FunASR, por lo que puede ejecutarse en portatiles, mini-PC o entornos embebidos con CPU.
+- Procesamiento por lotes de grabaciones cortas: en la evaluacion con FunASR sobre Apple M4 CPU, el tiempo mediano por proceso CLI nuevo fue de 0,617 segundos para Q4_K, lo que permite transcribir cientos de clips en minutos.
+- Subtitulado y transcripcion de contenido en mandarin o cantonés: el modelo cubre zh y yue con tasas de error de caracteres del 9,32 % y el 13,0 % respectivamente en FLEURS, adecuado para generar subtitulos en esos idiomas.
+- Transcripcion multilingue con deteccion automatica de idioma: al detectar el idioma automaticamente, es util en entornos donde llegan audios de hablantes de distintos idiomas sin etiquetar.
+- Integracion en pipelines de audio.cpp o FunASR: al ser un GGUF compatible con `llama-funasr-sensevoice`, se puede cargar directamente en esos runtimes para aplicaciones de linea de comandos o servicios ligeros.
+- Prototipado y evaluacion de ASR en recursos limitados: su tamano reducido permite comparar rapidamente cuantizaciones (Q4_K, Q4_0, Q5_0, Q8_0) en el mismo equipo sin requerir infraestructura GPU.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor sobre FLEURS test (40 clips por idioma, cinco idiomas, 200 clips en total), ejecutados en audio.cpp 0.9.8 en CPU con detección automática de idioma. Se cuenta edición de palabras en inglés y edición de caracteres en los otros cuatro idiomas.
+Resultados declarados por el autor en FLEURS test (40 clips por idioma, cinco idiomas, 200 clips en total), con audio.cpp 0.9.8 en CPU y deteccion automatica de idioma:
 
-| Modelo / cuantización | Tamaño | Error medio 5 idiomas | Mandarín CER | Cantonés CER | Inglés WER | Japonés CER | Coreano CER |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Este Q4_K | 138,09 MB | 10,28% | 9,32% | 13,00% | 11,15% | 8,06% | 9,85% |
-| AIRsLight Q4_0 | 138,09 MB | 11,14% | 9,45% | 13,60% | 12,79% | 8,94% | 10,94% |
-| AIRsLight Q5_0 | 167,12 MB | 9,81% | 8,88% | 13,08% | 10,60% | 7,36% | 9,12% |
-| Q8_0 oficial | 254,21 MB | 9,70% | 8,88% | 13,15% | 10,38% | 7,27% | 8,81% |
+| Metrica | Q4_K (esta publicacion) | Q4_0 (AIRsLight) | Q5_0 (AIRsLight) | Q8_0 (oficial) |
+|---|---|---|---|---|
+| Tamano de descarga (bytes) | 138.090.208 | 138.086.976 | 167.117.312 | 254.211.200 |
+| Media de error en cinco idiomas (%) | 10.28 | 11.14 | 9.81 | 9.7 |
+| CER mandarin (%) | 9.32 | 9.45 | 8.88 | 8.88 |
+| CER cantonés (%) | 13.0 | 13.6 | 13.08 | 13.15 |
+| WER ingles (%) | 11.15 | 12.79 | 10.6 | 10.38 |
+| CER japones (%) | 8.06 | 8.94 | 7.36 | 7.27 |
+| CER coreano (%) | 9.85 | 10.94 | 9.12 | 8.81 |
 
-Unidades de referencia: 1577 caracteres en mandarín, 1346 en cantonés, 915 palabras en inglés, 2160 caracteres en japonés y 1929 en coreano. Frente al Q4_0, este Q4_K mejoró 68 clips y empeoró 33. El autor indica que la prueba mide habla leída y no hace afirmaciones sobre velocidad, llamadas telefónicas ni grabaciones largas.
+Resultados declarados por el autor con FunASR runtime-llamacpp-v0.2.6 en Apple M4 CPU (mismos 200 clips, un proceso por WAV, sin VAD):
+
+| Metrica | Q4_K | Q4_0 | Q5_0 | Q8_0 |
+|---|---|---|---|---|
+| Media de error en cinco idiomas (%) | 10.26 | 11.18 | 9.86 | 9.67 |
+| Memoria residente maxima mediana (MB) | 205.3 | 205.1 | 235.7 | 327.9 |
+| Tiempo de reloj mediano por proceso CLI (s) | 0.617 | 0.61 | 0.774 | 0.642 |
+
+Datos adicionales declarados por el autor: en FunASR, Q4_K produjo transcripciones etiquetadas identicas a audio.cpp en 157 de 200 clips; en 71 clips necesito menos ediciones que Q4_0 y en 35 clips necesito mas ediciones que Q4_0. Unidades de referencia: 1577 caracteres en mandarin, 1346 en cantonés, 915 palabras en ingles, 2160 caracteres en japones y 1929 caracteres en coreano.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el archivo Q4_K ocupa 138,09 MB en disco y se ejecuta en CPU.
-- GPU recomendadas: no aplica para el flujo probado; el autor solo reporta pruebas en CPU sobre macOS Apple Silicon.
-- Cabe en cualquier equipo con al menos ~150 MB de RAM libre para los pesos, más el consumo del runtime de audio.cpp.
-- Opciones de despliegue: audio.cpp (versión 0.9.8, release `v0.9.8-mr3-acemusic`), con el binario `audiocpp_cli` y los parámetros `--task asr --family sense_asr --backend cpu --threads N`.
-- Latencia y throughput: no disponibles en la información proporcionada; el autor no reporta tiempos.
+- VRAM estimada: no aplica para ejecucion en CPU; el modelo esta disenado para inferencia en CPU. En la evaluacion con FunASR, la memoria residente maxima mediana fue de 205,3 MB para Q4_K.
+- GPU recomendadas: no disponible; la publicacion esta orientada a CPU (tag `cpu`).
+- Cabe en GPU consumer: no disponible; el objetivo declarado es CPU.
+- Opciones de despliegue: audio.cpp (version 0.9.8 en la evaluacion) y FunASR (runtime-llamacpp-v0.2.6 en la evaluacion); no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: en FunASR sobre Apple M4 CPU, tiempo mediano de reloj de 0,617 segundos por proceso CLI nuevo (Q4_K). No se proporcionan cifras de throughput para audio.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Error medio FLEURS (5 idiomas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato/tamano | Media de error (5 idiomas, %) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SenseVoiceSmall Q4_K (este) | 233.999.728 | no disponible | 10,28% | funasr-model-license-v1.1 | GGUF para audio.cpp |
-| SenseVoiceSmall Q4_0 (AIRsLight) | 233.999.728 | no disponible | 11,14% | funasr-model-license-v1.1 | GGUF para audio.cpp |
-| SenseVoiceSmall Q5_0 (AIRsLight) | 233.999.728 | no disponible | 9,81% | funasr-model-license-v1.1 | GGUF para audio.cpp |
-| SenseVoiceSmall Q8_0 (oficial) | 233.999.728 | no disponible | 9,70% | funasr-model-license-v1.1 | GGUF para audio.cpp |
-
-Todas las alternativas comparadas son cuantizaciones del mismo modelo base, por lo que la comparación relevante es de tamaño frente a precisión. No se dispone de datos de modelos de otra familia en la información proporcionada.
+| SenseVoiceSmall Q4_K (esta publicacion) | 233.999.728 | GGUF, 138 MB | 10.28 (audio.cpp) / 10.26 (FunASR) | funasr-model-license-v1.1 | Hugging Face |
+| SenseVoiceSmall Q4_0 (AIRsLight) | 233.999.728 | GGUF, 138 MB | 11.14 (audio.cpp) / 11.18 (FunASR) | funasr-model-license-v1.1 | Hugging Face |
+| SenseVoiceSmall Q5_0 (AIRsLight) | 233.999.728 | GGUF, 167 MB | 9.81 (audio.cpp) / 9.86 (FunASR) | funasr-model-license-v1.1 | Hugging Face |
+| SenseVoiceSmall Q8_0 (oficial) | 233.999.728 | GGUF, 254 MB | 9.7 (audio.cpp) / 9.67 (FunASR) | funasr-model-license-v1.1 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La evaluación se limita a habla leída en FLEURS; el autor advierte explícitamente de que no hay afirmaciones sobre velocidad, llamadas telefónicas ni grabaciones largas.
-- El error medio sube 0,58 puntos porcentuales respecto al Q8_0 oficial; en cantonés el Q4_K (13,00%) es ligeramente mejor que el Q8_0 (13,15%), pero en el resto de idiomas queda por detrás.
-- La licencia funasr-model-license-v1.1 es distinta de las licencias permisivas habituales; conviene revisar sus términos antes de uso comercial.
-- Solo cubre cinco idiomas (zh, yue, en, ja, ko); no hay soporte declarado para castellano ni otras lenguas.
-- No se dispone de información sobre sesgos, riesgo de alucinación en transcripción ni comportamiento con audio ruidoso o de baja calidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día; no hay evidencia de uso en producción.
-- La model card indica que el gestor de modelos integrado de audio.cpp sigue ofreciendo el Q8_0 oficial, por lo que este Q4_K debe descargarse y pasarse manualmente con `--model`.
-- No se han publicado datos sobre longitud máxima de audio procesable ni sobre el consumo de memoria en grabaciones largas.
+- La licencia funasr-model-license-v1.1 es una licencia "other" distinta de las licencias permisivas habituales; conviene revisar sus terminos antes de cualquier uso comercial.
+- La evaluacion se limita a 200 clips cortos (40 por idioma) de FLEURS; no hay datos sobre audios largos, ruido ambiental, solapamiento de hablantes ni dominio real.
+- En la evaluacion con FunASR se indica explicitamente "No VAD" (sin deteccion de actividad vocal), por lo que el comportamiento con audio que contiene silencios o segmentos no hablados no esta medido.
+- El cantonés (yue) presenta la tasa de error mas alta de los cinco idiomas (13,0 % CER en Q4_K), por encima del 9,32 % del mandarin y del 8,06 % del japones.
+- El modelo cubre solo cinco idiomas; no se menciona soporte para castellano ni para otras lenguas.
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`) en el model-index.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion en transcripcion ni sobre el comportamiento del modelo base SenseVoiceSmall en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/SenseVoiceSmall-audio.cpp-GGUF-Q4_K
+- Hugging Face: https://huggingface.co/strangelab/SenseVoiceSmall-audio.cpp-GGUF-Q4_K
 - Modelo base: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
-- Cuantización Q4_0 y Q5_0 de AIRsLight: https://huggingface.co/AIRsLight/SenseVoiceSmall-GGUF/tree/d6bfce12fb0369874d357e9ebeed012e6349fd25
-- Q8_0 oficial para audio.cpp: https://huggingface.co/FunAudioLLM/SenseVoiceSmall-GGUF-audiocpp/tree/5c3fcfe748a8714216bc135476d5863084fddb72
-- Release de audio.cpp 0.9.8: https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic
-- Licencia funasr-model-license-v1.1: https://raw.githubusercontent.com/modelscope/FunASR/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE
-- Clip de ejemplo en mandarín: https://huggingface.co/FunAudioLLM/SenseVoiceSmall/resolve/4fc3c8672be577c524b60dc91b119a70f164ded1/example/zh.mp3
+- Licencia: https://raw.githubusercontent.com/modelscope/FunASR/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE

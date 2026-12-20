@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Pavelonia/Mistral-7B-v0.3-OBLITERATED",
+  "slug": "pavelonia-mistral-7b-v0-3-obliterated",
+  "author": "Pavelonia",
+  "url": "https://huggingface.co/Pavelonia/Mistral-7B-v0.3-OBLITERATED",
+  "created_at": "2026-12-19T23:08:10.000Z",
+  "updated_at": "2026-12-19T23:08:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "mistral",
+    "obliteratus",
+    "abliteration",
+    "uncensored",
+    "obliterate",
+    "en",
+    "base_model:mistralai/Mistral-7B-v0.3",
+    "base_model:finetune:mistralai/Mistral-7B-v0.3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7248023552,
+  "parameters_human": "7.25B",
+  "storage_bytes": 14496080576,
+  "storage_human": "14.5 GB",
+  "context_length": null,
+  "base_model": "mistralai/Mistral-7B-v0.3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

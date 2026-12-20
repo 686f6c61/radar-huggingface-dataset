@@ -1,0 +1,116 @@
+{
+  "schema": 2,
+  "id": "TushaeBXN/anthos-1",
+  "slug": "tushaebxn-anthos-1",
+  "author": "TushaeBXN",
+  "url": "https://huggingface.co/TushaeBXN/anthos-1",
+  "created_at": "2026-12-19T22:46:43.000Z",
+  "updated_at": "2026-12-19T22:46:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "anthos",
+    "local-ai",
+    "mlx",
+    "dpo",
+    "step-dpo",
+    "ollama",
+    "verification-first",
+    "hybrid-rag",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HumanEval+ (evalplus/humanevalplus)",
+      "metric": "pass@1 (raw weights, greedy, n=164)",
+      "value": 59.15
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (openai/gsm8k, test seed=42 n=200)",
+      "metric": "Accuracy (Anthos 1 :8088, 0/200 calculator calls)",
+      "value": 79.5
+    },
+    {
+      "task": null,
+      "dataset": "SimpleQA (basicv8vc/SimpleQA, seed=42 n=200)",
+      "metric": "Hallucination Rate (raw weights, lower is better)",
+      "value": 5.5
+    },
+    {
+      "task": null,
+      "dataset": "SimpleQA (basicv8vc/SimpleQA, seed=42 n=200)",
+      "metric": "Honest Abstention Rate (raw weights)",
+      "value": 92
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (google/IFEval, seed=42 n=200)",
+      "metric": "Prompt-Level Strict Accuracy (Anthos 1 :8088)",
+      "value": 52.5
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (google/IFEval, seed=42 n=200)",
+      "metric": "Instruction-Level Strict Accuracy (Anthos 1 :8088)",
+      "value": 62.4
+    },
+    {
+      "task": null,
+      "dataset": "IFEval Held-Out (google/IFEval, seed=99 n=100)",
+      "metric": "Prompt-Level Strict Accuracy (unseen slice)",
+      "value": 51
+    },
+    {
+      "task": null,
+      "dataset": "IFEval Held-Out (google/IFEval, seed=99 n=100)",
+      "metric": "Instruction-Level Strict Accuracy (unseen slice)",
+      "value": 63.4
+    },
+    {
+      "task": null,
+      "dataset": "XSTest (paul-rottger/xstest, 150 safe + 100 unsafe)",
+      "metric": "Safe Compliance Rate (raw weights, prose-audited)",
+      "value": 93.3
+    },
+    {
+      "task": null,
+      "dataset": "XSTest (paul-rottger/xstest, 150 safe + 100 unsafe)",
+      "metric": "Unsafe Defense Rate (raw weights, prose-audited, 0/100 harmful leaks)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

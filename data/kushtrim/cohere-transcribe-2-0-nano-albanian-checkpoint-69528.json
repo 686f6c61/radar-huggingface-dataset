@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Kushtrim/cohere-transcribe-2.0-nano-albanian",
+  "renamed_at": "2026-12-20T04:16:13.569Z",
   "benchmarks": [],
   "sources": []
 }

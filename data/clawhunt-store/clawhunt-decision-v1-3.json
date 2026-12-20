@@ -5,7 +5,7 @@
   "author": "Clawhunt-store",
   "url": "https://huggingface.co/Clawhunt-store/Clawhunt-Decision-V1.3",
   "created_at": "2026-12-17T23:59:44.000Z",
-  "updated_at": "2026-12-18T09:46:15.000Z",
+  "updated_at": "2026-12-19T06:19:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

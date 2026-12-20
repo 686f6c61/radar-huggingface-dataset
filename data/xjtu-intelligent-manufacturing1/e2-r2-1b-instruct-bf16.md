@@ -2,135 +2,109 @@
 
 ## Resumen
 
-E2 R2 1B Instruct BF16 es un modelo de lenguaje derivado de Qwen3.5-0.8B mediante edicion directa de pesos (weight editing). Lo publica la organizacion XJTU-Intelligent-Manufacturing1 y se presenta bajo la marca "中央大语言模型总公司". El checkpoint completo en BF16 almacena 996.368.928 parametros, de los cuales la inferencia de texto carga 873.946.912 (frente a los 752.393.024 del Qwen3.5-0.8B original). No es un modelo entrenado desde cero: parte del checkpoint expandido E2 y de un adaptador de bajo rango (E2 General) previamente entrenado, y genera los pesos finales con un script de edicion directa de pesos que no requiere pasos de entrenamiento adicionales.
+E2 R2 0.9B Instruct es un modelo de lenguaje pequeno (SLM) desarrollado por XJTU-Intelligent-Manufacturing1, un grupo de investigacion de la Universidad Jiaotong de Xi'an, orientado a dispositivos edge. Se construye sobre el backbone de Qwen3.5-0.8B (28 capas) y aplica una edicion directa de pesos (weight editing) sobre 30 matrices feed-forward para especializarlo en una tarea muy concreta: leer registros en chino y devolver un codigo, un valor de campo o un objeto JSON estricto, sin texto adicional.
 
-Su relevancia es acotada y muy especifica. El autor reporta mejoras en tareas de localizacion de registros en chino, salida JSON estricta, lectura de enunciados de programacion y generacion de funciones, pero tambien un rendimiento inferior al original en pruebas de matematicas y logica. La ficha refleja los datos publicados por el autor en su model card, sin verificacion independiente.
+El modelo resuelve un problema practico de produccion: los modelos pequenos generalistas tienden a devolver respuestas ambiguas o con multiples valores cuando se les pide un unico codigo, lo que rompe los scripts de enrutamiento. E2 R2 fue ajustado para que la salida sea directamente consumible por un programa. Segun la model card, obtiene 51 de 64 aciertos en busquedas de registros en chino frente a 45 de Qwen3.5-0.8B, y 66,7% frente a 45,8% en JSON estricto.
+
+Con 874M parametros de texto (996M en los metadatos del Hub), licencia Apache 2.0 y versiones GGUF de 630 MB (Q4_K_M) y 941 MB (Q8_0), esta pensado para inferencia en CPU y despliegue en entornos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5), con modificacion de pesos en capas 18-27 |
-| Parametros totales | 996.368.928 (checkpoint BF16 completo) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso de 28 capas (backbone Qwen3.5), tipo `qwen3_5` |
+| Parametros totales | 996.368.928 (metadatos Hub); 873.946.912 en el backbone de texto |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (unico formato publicado); no se documentan cuantizaciones GGUF, INT8 ni INT4 |
+| Tipos de cuantizacion | BF16; GGUF Q4_K_M (630 MB) y Q8_0 (941 MB) |
 | Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Parametros en inferencia de texto | 873.946.912 |
-| Modelo base | Qwen/Qwen3.5-0.8B |
-| Tamano del repositorio | 2,0 GB |
-| Pipeline | text-generation (etiquetado tambien como image-text-to-text) |
+| Formato de pesos | safetensors (BF16) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen3.5-0.8B. La intervencion del autor consiste en editar directamente los pesos de las capas 18 a 27: en las redes feed-forward se conserva el 25 % del incremento de la proyeccion descendente y el 50 % del incremento de las proyecciones de puerta y ascendente. Respecto al checkpoint E2 de partida, cambian 105.535.624 valores BF16 almacenados en 30 matrices, mientras que los 511 tensores restantes permanecen identicos byte a byte. El paso de edicion no implica entrenamiento adicional; el adaptador E2 General que alimenta la edicion si fue entrenado previamente.
+El modelo parte del backbone de texto de Qwen3.5-0.8B, un transformer denso de 28 capas con 873.946.912 parametros. Sobre ese backbone se aplica una edicion de pesos derivada de un adaptador previamente entrenado: el update del adaptador (1.820.160 parametros de bajo rango) se fusiona en las matrices originales sin entrenamiento adicional. La edicion afecta a 30 matrices feed-forward, escalando de forma diferenciada el update en las proyecciones gate y up (se conserva la mitad) y en la proyeccion down (se conserva un cuarto). Los pesos base mantienen su escala original.
 
-El autor declara que el checkpoint publicado coincide byte a byte (SHA-256) con el archivo R2 evaluado. No se publican datos sobre volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF, DPO) ni innovaciones como decodificacion especulativa o atencion lineal. La model card menciona etiquetas think para el modo de razonamiento, que en las pruebas se desactiva explicitamente.
+La model card indica que la edicion la ejecuto "GPT-6.3 Astra" a partir de un adaptador entrenado previamente. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Si se documenta una comparacion controlada de tres variantes sobre el mismo backbone (E2 base sin adaptador, E2 General con el update completo y R2 con el escalado diferenciado), en la que R2 conservo los 44 aciertos previos de busqueda y anadio 7 nuevos. La edicion incremento la precision en 20,8 puntos porcentuales en JSON estricto, 10,9 en busqueda de registros y 2,8 en un diagnostico de 36 items.
 
 ## Capacidades
 
 - Generacion de texto conversacional en chino e ingles.
-- Salida JSON estricta: el autor reporta 10/12 en su prueba de JSON estricto frente a 3/12 del modelo base.
-- Localizacion y extraccion de registros en chino: 51/64 frente a 45/64 del modelo base.
-- Lectura de enunciados de programacion y prediccion de salida de codigo Python: 3/24 frente a 1/24 del base.
-- Generacion de funciones Python que pasan casos de prueba: 4/8 frente a 3/8 del base.
-- Respuestas cortas sujetas a formato (numericos, codigos de canal, etc.).
-- Razonamiento matematico y logico: presente pero con rendimiento bajo (6/16 en matematicas y 1/12 en logica en la prueba de 96 items).
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades de vision: el pipeline se etiqueta como image-text-to-text, pero el autor indica que la evaluacion publica solo cubre texto y que las funciones visuales no estan verificadas.
-- Modo de razonamiento (etiquetas think): mencionado en la model card; en las pruebas se ejecuta con el modo desactivado.
-- Identidad: la plantilla de chat puede devolver metadatos de publicacion para preguntas de identidad registradas; se desactiva con `--raw` o `use_release_identity=False`.
+- Extraccion de codigos y valores de campo a partir de registros en chino, con salida de un unico valor directamente consumible.
+- Generacion de JSON estricto: se verifican claves, tipos y valores, no solo el formato.
+- Cumplimiento de instrucciones con restricciones (IFEval), especialmente en prompts que exigen JSON.
+- Salida estructurada para integrarse en scripts de enrutamiento y pipelines de datos.
+- Razonamiento de opcion multiple evaluado en ARC-Challenge y C-Eval.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Extraccion de registros en chino: el modelo puede convertir notificaciones, partes de incidencia o registros de dispositivos en campos estructurados, aprovechando la mejora reportada en localizacion de registros (51/64 frente a 45/64 del base).
-- Generacion de JSON estricto para APIs: adecuado para pipelines donde la salida debe ser parseable sin postprocesado, dado el 10/12 en la prueba de JSON estricto, aunque conviene validar el esquema en produccion.
-- Clasificacion y enrutado de tickets con respuesta corta codificada: por ejemplo, devolver un unico codigo de canal aplicable en lugar de varios, un comportamiento que el autor documenta como mejora concreta.
-- Asistente de soporte para lectura de enunciados de programacion: puede predecir la salida de fragmentos de codigo Python en entornos educativos o de revision, con 3/24 en la prueba del autor.
-- Generacion asistida de funciones Python sencillas: util como borrador en herramientas de autocompletado o generacion de tests, con 4/8 en la prueba de generacion de funciones.
-- Experimentos de investigacion sobre edicion de pesos: el modelo sirve como caso reproducible de edicion directa de pesos sobre un modelo base pequeno, con script, cambios documentados y sumas de verificacion publicados.
-- Prototipado en local con recursos limitados: al tener menos de mil millones de parametros en BF16, cabe en GPU de consumo para pruebas de concepto de salida estructurada.
+- Enrutamiento de tickets o devoluciones en atencion al cliente: el modelo lee un registro en chino y devuelve un codigo unico (por ejemplo, `F6` para devoluciones con reserva) que un script puede usar tal cual, sin parseo adicional.
+- Extraccion de campos en pipelines de datos industriales: dado un registro textual, devuelve el valor del campo solicitado o un objeto JSON con las claves y tipos esperados, lo que simplifica la validacion aguas abajo.
+- Clasificacion y etiquetado en entornos edge: con la version GGUF Q4_K_M (630 MB) puede ejecutarse en CPU de dispositivos con poca memoria para etiquetar registros en tiempo real sin conexion a la nube.
+- Validacion de formularios y respuestas estructuradas: su rendimiento en JSON estricto (66,7% en el test de 24 items) lo hace adecuado como primer filtro en sistemas que exigen campos y tipos exactos.
+- Automatizacion de back-office con requisitos de privacidad: al caber en CPU y tener licencia Apache 2.0, permite procesar registros internos sin enviar datos a servicios externos.
+- Evaluacion comparativa de tecnicas de edicion de pesos: el modelo y sus artefactos (replay files, test kit, resultados por item) sirven como caso reproducible para investigar fusion de adaptadores y escalado diferenciado de proyecciones.
+- Respuestas de opcion multiple en cuestionarios: con seleccion por verosimilitud, obtiene 396 aciertos de 1.172 en ARC-Challenge, util para clasificacion de baja latencia en CPU.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen exclusivamente de la model card del autor. Las pruebas se ejecutaron en NVIDIA A800 con BF16, zero-shot, decodificacion greedy, modo de razonamiento desactivado y un maximo de 1.024 tokens nuevos. Cada modelo genero 112 respuestas sobre 100 items originales, sin truncamientos.
+Resultados publicados en la model card (cada columna se puntua por separado):
 
-Prueba de localizacion de registros en chino (64 items):
+| Modelo | Parametros texto | ARC raw / norm % | C-Eval % | tinyMMLU % | IFEval JSON /17 |
+|---|---:|---:|---:|---:|---:|
+| E2 R2 0.9B Instruct | 874M | 33,79 / 37,54 | 36,03 | 48 | 10 |
+| Qwen3.5-0.8B | 752M | 33,11 / 37,71 | 36,26 | 47 | 6 |
+| Qwen3-0.6B | 596M | 31,31 / 34,30 | 32,91 | 53 | 12 |
+| Qwen2.5-0.5B-Instruct | 494M | 30,20 / 32,59 | 46,95 | 49 | 8 |
+| LFM2.5-1.2B-Instruct | 1.170M | 26,11 / 27,73 | 26,15 | 42 | 16 |
 
-| Proyecto | Qwen3.5-0.8B | E2 General | E2 R2 |
-|---|---:|---:|---:|
-| Notificacion de correccion | 15/16 | 15/16 | 16/16 |
-| Estado de dispositivo | 9/16 | 10/16 | 10/16 |
-| Discriminacion de version | 16/16 | 16/16 | 16/16 |
-| Condicion y canal de reserva | 5/16 | 5/16 | 9/16 |
-| Total 64 items | 45/64 | 46/64 | 51/64 |
+Notas metodologicas de la model card: ARC-Challenge usa verosimilitud de opcion zero-shot normalizada por la longitud en caracteres de cada opcion; C-Eval usa las 52 materias de validacion con cinco demostraciones; tinyMMLU reporta precision raw five-shot sobre 100 items; la columna IFEval cubre solo los 17 prompts etiquetados como JSON y comprueba todas las restricciones adjuntas.
 
-Prueba de diagnostico de 36 items:
-
-| Proyecto | Qwen3.5-0.8B | E2 General | E2 R2 |
-|---|---:|---:|---:|
-| Lectura en chino (ambos ordenes) | 10/12 | 10/12 | 10/12 |
-| Respuesta numerica corta | 1/12 | 0/12 | 1/12 |
-| Prediccion de salida Python | 2/12 | 2/12 | 2/12 |
-| Total 36 items | 13/36 | 12/36 | 13/36 |
-
-Prueba de 96 items por categoria:
-
-| Categoria | Qwen3.5-0.8B | E2 General | E2 R2 |
-|---|---:|---:|---:|
-| Instrucciones generales | 8/24 | 9/24 | 8/24 |
-| JSON estricto | 3/12 | 9/12 | 10/12 |
-| Lectura de enunciados de programacion | 1/24 | 0/24 | 3/24 |
-| Generacion de funciones Python | 3/8 | 3/8 | 4/8 |
-| Matematicas | 9/16 | 3/16 | 6/16 |
-| Logica | 2/12 | 1/12 | 1/12 |
-| Total 96 items | 26/96 | 25/96 | 32/96 |
-| Truncados por limite de longitud | 33 | 14 | 29 |
-
-Significacion estadistica reportada: en la prueba de 64 items, R2 frente a Qwen3.5-0.8B da 6 aciertos exclusivos y 0 fallos exclusivos (p = 0,03125, prueba exacta bilateral); frente a E2 General, 5 aciertos exclusivos y 0 fallos (p = 0,0625). En la prueba de 96 items, R2 frente al base da 11 aciertos y 5 fallos (p = 0,21). El autor advierte que las pruebas no aplican correccion por comparaciones multiples y que items con la misma plantilla pueden estar correlacionados. En una prueba adicional de 63 items, las puntuaciones fueron 26, 14 y 23 en el orden de la tabla, y en un re-test de 20 respuestas cortas los tres modelos obtuvieron 9/20. En 24 items JSON adicionales, los resultados fueron 11, 16 y 16.
+Resultados adicionales en tests propios del autor: 51 de 64 aciertos en busqueda de registros en chino (frente a 45 de Qwen3.5-0.8B) y 66,7% frente a 45,8% en JSON estricto sobre 24 items. En el replay de 88 preguntas con un matcher de codigo estricto, E2 obtuvo 56 aciertos, con el adaptador de bajo rango 68 y tras fusionarlo en las matrices originales 67, conservando los 56 aciertos previos.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 2 GB para los pesos (996,4 M de parametros a 2 bytes) mas overhead de activaciones y KV cache; con contexto corto cabe holgadamente en 4 GB.
-- GPU recomendadas: cualquier GPU con 4-8 GB de VRAM para inferencia en BF16; el autor uso A800 para la evaluacion.
-- GPU de consumo: si cabe en RTX 3060, RTX 4060, RTX 4070 y superiores; no se documentan pruebas en estas tarjetas.
-- Opciones de despliegue: transformers (libreria declarada). No se han verificado vLLM, llama.cpp, Ollama ni TGI; tampoco se publican cuantizaciones GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2 GB en BF16 (tamano del repo 2,0 GB); unos 630 MB en GGUF Q4_K_M y 941 MB en Q8_0.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU consumer con 4 GB o mas de VRAM es suficiente en BF16.
+- Cabe en GPU consumer: si, en cualquier GPU con 4 GB o mas de VRAM; tambien en CPU gracias a las builds GGUF.
+- Opciones de despliegue: `transformers` (BF16); llama.cpp/Ollama u otros runners compatibles con GGUF para las versiones cuantizadas; la model card menciona compatibilidad con endpoints (`endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento en la prueba del autor (64 items) |
-|---|---|---|---|---|
-| E2 R2 1B Instruct BF16 | 996.368.928 (873.946.912 en inferencia de texto) | No disponible | Apache 2.0 | 51/64 |
-| Qwen3.5-0.8B (base) | 752.393.024 | No disponible | Apache 2.0 (heredada) | 45/64 |
-| E2 General | No disponible | No disponible | Apache 2.0 | 46/64 |
-
-En la prueba de 96 items, las puntuaciones fueron 32/96 para E2 R2, 26/96 para Qwen3.5-0.8B y 25/96 para E2 General. No se dispone de comparaciones con otros modelos de la misma categoria (por ejemplo, otros modelos de menos de mil millones de parametros) en la informacion proporcionada.
+| Modelo | Parametros texto | Contexto | Licencia | Disponibilidad | Puntos fuertes segun benchmarks publicados |
+|---|---:|---|---|---|---|
+| E2 R2 0.9B Instruct | 874M | No disponible | Apache 2.0 | HF (BF16 y GGUF) | Mejor JSON estricto y busqueda de registros; IFEval JSON 10/17 |
+| Qwen3.5-0.8B | 752M | No disponible | No disponible en la informacion | HF (modelo base) | Mejor ARC normalizado (37,71%); peor en JSON (6/17) |
+| Qwen3-0.6B | 596M | No disponible | No disponible en la informacion | HF | Mejor tinyMMLU (53) e IFEval JSON (12/17) |
+| Qwen2.5-0.5B-Instruct | 494M | No disponible | No disponible en la informacion | HF | Mejor C-Eval (46,95%) |
+| LFM2.5-1.2B-Instruct | 1.170M | No disponible | No disponible en la informacion | HF | Mejor IFEval JSON (16/17); peor en el resto |
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo en matematicas (6/16) y logica (1/12) en la prueba de 96 items; el autor reconoce explicitamente estas carencias.
-- En la prueba de 63 items el modelo queda por debajo del base (23 frente a 26), lo que indica que las mejoras no son uniformes entre tareas.
-- 29 de 96 respuestas alcanzaron el limite de longitud, lo que puede degradar la calidad en tareas de generacion larga.
-- Evaluacion publica limitada a texto; las capacidades visuales y el comportamiento en contexto largo no estan verificadas.
-- No se han validado frameworks de despliegue distintos de transformers ni cuantizaciones.
-- La plantilla de chat puede devolver metadatos de identidad de publicacion para preguntas registradas; conviene desactivarla en produccion si se requiere el comportamiento nativo del modelo base.
-- El modelo base reporta su propia identidad y un recuento de parametros distinto al del checkpoint; el autor documenta este comportamiento.
-- Riesgo de alucinacion inherente a modelos de este tamano; el autor recomienda validar campos generados, calculos y codigo antes de usarlos.
-- Sesgos conocidos: no documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; debe conservarse la atribucion indicada en el archivo NOTICE.
-- El proceso de edicion de pesos esta documentado de forma parcial (porcentajes de incremento por capa), sin publicacion del script completo en la informacion disponible.
+- Modelo especializado en salida estructurada y registros en chino; su rendimiento en tareas generales (C-Eval 36,03%, tinyMMLU 48) es inferior al de algunos modelos mas pequenos de la comparativa.
+- Riesgo de alucinacion en campos o codigos no presentes en el registro de entrada; la model card no documenta tasas de error especificas fuera de los tests propios.
+- Solo soporta chino e ingles; no hay datos sobre otros idiomas.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que limita la planificacion de entradas largas.
+- El proceso de edicion de pesos se describe de forma parcial: no se detallan datos de entrenamiento, composicion del dataset ni si hubo RLHF/DPO, lo que dificulta evaluar sesgos.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen3.5-0.8B; conviene verificar las condiciones del modelo base antes de desplegar.
+- Los benchmarks propios del autor (64 preguntas de busqueda, 24 de JSON estricto, 88 de replay) son de tamano reducido y no equivalen a una evaluacion independiente.
+- La model card menciona que la edicion la ejecuto "GPT-6.3 Astra"; se trata de una afirmacion del autor no verificable con la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-Instruct-BF16
+- Version GGUF: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-Instruct-GGUF
+- Descarga directa Q4_K_M: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-Instruct-GGUF/resolve/main/E2-R2-1B-Instruct-Q4_K_M.gguf?download=true
+- Demo (Model Lab, 144 ejemplos emparejados): https://huggingface.co/spaces/XJTU-Intelligent-Manufacturing1/E2-R2-Model-Lab
+- Ejecucion en CPU: https://xjtu-intelligent-manufacturing1-e2-r2-model-lab.static.hf.space/#run
+- Test kit (evidence.zip): https://huggingface.co/spaces/XJTU-Intelligent-Manufacturing1/E2-R2-Model-Lab/resolve/main/evidence.zip?download=true
+- Pesos BF16: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-Instruct-BF16/resolve/main/model.safetensors
+- Resultados de cinco modelos: evaluation/public/README.md (en el repo del modelo)
+- Resultados CSV: https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-Instruct-BF16/resolve/main/evaluation/public/scores.csv?download=true
+- Test kit BF16 (BF16-tests.zip): https://huggingface.co/XJTU-Intelligent-Manufacturing1/E2-R2-1B-Instruct-BF16/resolve/main/evaluation/BF16-tests.zip?download=true
+- Guia de usuario: USER_GUIDE_ZH_EN.md (en el repo del modelo)
+- Catalogo de tests: evaluation/TESTS.md (en el repo del modelo)
+- Resultados completos: evaluation_summary.json (en el repo del modelo)
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Guia de uso (referenciada en la model card): USER_GUIDE_ZH_EN.md
-- Evaluacion y puntuadores (referenciada en la model card): evaluation/README.md
-- Cambios de pesos (referenciada en la model card): MODIFICATIONS.md
-- Sumas de verificacion (referenciada en la model card): SHA256SUMS.txt
-- Revision de identidad (referenciada en la model card): evaluation/identity.md
-- Licencia: LICENSE (Apache 2.0) y NOTICE en el repositorio

@@ -5,7 +5,7 @@
   "author": "GUIAgentt",
   "url": "https://huggingface.co/GUIAgentt/qwen35-122b-a10b-lunaprev-rw3b-s2-len90k-3ep",
   "created_at": "2026-12-14T15:29:45.000Z",
-  "updated_at": "2026-12-14T16:21:30.000Z",
+  "updated_at": "2026-12-19T03:54:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -17,13 +17,6 @@
   "tags": [
     "safetensors",
     "qwen3_5_moe",
-    "image-text-to-text",
-    "conversational",
-    "en",
-    "ko",
-    "base_model:Qwen/Qwen3.5-122B-A10B",
-    "base_model:finetune:Qwen/Qwen3.5-122B-A10B",
-    "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
@@ -38,7 +31,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": true,
   "disabled": false,
   "removed": false,

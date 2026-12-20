@@ -31,8 +31,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 151313728,
-  "storage_human": "151 MB",
+  "storage_bytes": 403514663,
+  "storage_human": "404 MB",
   "context_length": null,
   "base_model": "google/functiongemma-270m-it",
   "formats": [

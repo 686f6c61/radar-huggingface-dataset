@@ -2,50 +2,53 @@
 
 ## Resumen
 
-Kiel-2.2-Sol es un modelo de lenguaje causal de tipo instructivo desarrollado por KielTech, presentado como un ajuste fino (SFT) de Kiel-2.1-Sol y distribuido como pesos fusionados independientes en formato safetensors. Con 3.212.749.824 parámetros (aproximadamente 3,2 mil millones), está orientado a razonamiento lógico complejo, generación de código avanzado (incluidos flujos asíncronos en Python) y ejecución de tareas multidominio con seguimiento estricto de instrucciones.
+Kiel-2.2-Sol es un modelo de lenguaje causal de tipo instrucción desarrollado por KielTech, publicado en Hugging Face bajo el identificador `kiel2/Kiel-2.2-Sol`. Se trata de un ajuste fino (SFT) del modelo base Kiel-2.1-Sol, distribuido como pesos fusionados y autónomos en formato safetensors, sin dependencias de PEFT, lo que simplifica su despliegue directo en entornos de producción.
 
-El modelo se posiciona como el motor de inteligencia textual del ecosistema Kiel AI Suite, integrado con KielForge y con los conjuntos Kiel-2-OCR/VQA. Su relevancia radica en que se ofrece como un modelo autónomo listo para desplegar en motores de servicio de alto rendimiento como vLLM o Text Generation Inference (TGI), sin dependencias de envoltorios PEFT, lo que simplifica su integración en backends de APIs comerciales.
+El modelo cuenta con aproximadamente 3.212 millones de parámetros y está orientado a tareas de razonamiento lógico, generación de código avanzado (incluyendo patrones asíncronos en Python) y resolución de problemas multidominio con seguimiento estricto de instrucciones. Forma parte del ecosistema Kiel AI Suite, donde actúa como motor de texto principal para interfaces conversacionales y pipelines generativos de backend.
 
-La información pública disponible es limitada: la model card no detalla la longitud de contexto, los datos de entrenamiento, los benchmarks ni la licencia, y el repositorio acumula muy pocas descargas (17) y ningún "like" en el momento de la consulta.
+Su relevancia actual radica en que ofrece un modelo de tamaño medio (3,2B) con licencia Apache 2.0, compatible con motores de servicio de alto rendimiento como vLLM y TGI, y con soporte nativo en la librería `transformers`. La información pública disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (familia llama, segun tags del Hub); detalles internos no disponibles |
-| Parametros totales | 3.212.749.824 (aproximadamente 3,2 B) |
+| Arquitectura | Transformer causal (familia Llama, segun tag `llama`) |
+| Parametros totales | 3.212.749.824 (~3,2B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; los pesos se publican en FP16 |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (FP16) |
+| Tipos de cuantizacion | No especificados por el autor; pesos publicados en FP16 (safetensors). Compatible con cuantizacion posterior via herramientas estandar (GGUF, AWQ, GPTQ) |
+| Idiomas soportados | Ingles (segun model card); el campo de idiomas del Hub figura como no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (FP16, pesos fusionados standalone) |
 
 ## Arquitectura y entrenamiento
 
-Kiel-2.2-Sol es un modelo de lenguaje causal basado en la arquitectura transformer de la familia llama, según las etiquetas del Hub. Se distribuye como pesos fusionados completamente independientes ("fully merged standalone weights"), lo que indica que el ajuste se ha integrado en el modelo base Kiel-2.1-Sol en lugar de entregarse como adaptadores separados. El modelo base declarado es kiel2/Kiel-2.1-Sol, y la etiqueta "sft" confirma que el entrenamiento posterior se realizó mediante supervisión fina (supervised fine-tuning).
+Kiel-2.2-Sol es un modelo de lenguaje causal basado en la arquitectura Transformer de la familia Llama, segun las etiquetas del repositorio. Se distribuye como pesos completamente fusionados (fully merged standalone weights), lo que indica que el ajuste fino se ha integrado en los pesos base y no requiere adaptadores PEFT en tiempo de inferencia. El modelo base es Kiel-2.1-Sol y el entrenamiento de Kiel-2.2-Sol se describe como SFT (supervised fine-tuning).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal u otras). Tampoco se documenta la longitud de contexto soportada. La model card únicamente indica que los pesos están optimizados en FP16 para servicio en la nube de alto rendimiento y que el modelo está pensado para ejecutarse con `trust_remote_code=True` en la librería transformers.
+No se han publicado detalles sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas específicas como decodificación especulativa o atención lineal. La model card menciona el uso de `trust_remote_code=True` en el ejemplo de carga, lo que sugiere que el repositorio puede incluir código personalizado para la tokenización o la carga del modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
+- Generación de texto conversacional multi-turno con seguimiento estricto de instrucciones.
 - Razonamiento lógico complejo y resolución de problemas multidominio.
-- Generación de código, con énfasis declarado en patrones avanzados como flujos asíncronos en Python (asyncio, aiohttp).
-- Razonamiento sobre arquitectura de software.
-- Seguimiento estricto de instrucciones ("strict instruction-following").
-- Compatibilidad con Text Generation Inference y endpoints compatibles, según las etiquetas del Hub.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento explícito (etiquetas think), visión ni audio.
+- Generación de código avanzado, con énfasis explícito en patrones asíncronos en Python (asyncio, aiohttp) y razonamiento sobre arquitectura de software.
+- Ejecución de tareas multidominio que requieren instrucciones estrictas.
+- Capacidad de actuar como backend generativo para interfaces de chat y pipelines de backend.
+- Integración declarada con el ecosistema Kiel AI Suite (KielForge, Kiel-2-OCR/VQA), aunque las capacidades de visión o audio del propio modelo no están documentadas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el razonamiento lógico está mencionado de forma genérica.
+- Capacidades multilingües: el modelo declara únicamente inglés.
+- Modo de razonamiento (thinking mode): no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales y barras laterales de chat: el modelo está diseñado como motor textual para interfaces de chat responsivas, con formato de prompt de sistema y usuario documentado en la model card.
-- Generación de código asíncrono en Python: puede generar funciones con asyncio y aiohttp para obtener cargas JSON de forma concurrente, un caso de uso ilustrado explícitamente en el ejemplo oficial.
-- Ayuda al desarrollo y revisión de arquitectura de software: el modelo declara capacidades de razonamiento sobre patrones de diseño y estructura de sistemas.
-- Backend de APIs comerciales: al distribuirse como pesos fusionados en safetensors, puede desplegarse directamente en vLLM o TGI como motor generativo principal.
-- Automatización de tareas multidominio con instrucciones estrictas: adecuado para pipelines donde se requiere adherencia precisa al formato y a las restricciones indicadas en el prompt.
-- Integración en el ecosistema Kiel AI Suite: la model card lo describe como el núcleo textual que se combina con KielForge y los conjuntos Kiel-2-OCR/VQA para flujos que requieran texto junto a OCR o respuesta visual.
-- Prototipado rápido con transformers: el código de ejemplo permite cargar el modelo con `AutoModelForCausalLM` y `AutoTokenizer` sin dependencias adicionales de PEFT.
+- Asistentes conversacionales avanzados: el modelo está diseñado para interfaces de chat y sidebars conversacionales, gestionando diálogos multi-turno con seguimiento estricto de instrucciones del sistema.
+- Generación de código asíncrono en Python: su entrenamiento enfatiza patrones con asyncio y aiohttp, por lo que es adecuado para generar funciones concurrentes de obtención de datos o clientes HTTP asíncronos.
+- Razonamiento sobre arquitectura de software: puede emplearse como asistente de diseño técnico, proponiendo estructuras de componentes y patrones de integración a partir de requisitos en lenguaje natural.
+- Backend de APIs comerciales: al publicarse con licencia Apache 2.0 y pesos fusionados, puede desplegarse como motor de texto principal en servicios de generación mediante vLLM o TGI para servir peticiones de producción.
+- Automatización de tareas multidominio: adecuado para pipelines que combinan generación de texto, resolución de problemas y código dentro de un mismo flujo de trabajo con instrucciones estrictas.
+- Integración en el ecosistema Kiel AI Suite: puede combinarse con los módulos Kiel-2-OCR/VQA y KielForge para construir aplicaciones que requieran texto, visión y orquestación de herramientas dentro de la misma suite.
+- Prototipado rápido en investigación: su tamaño de 3,2B y formato FP16 permiten cargarlo con `transformers` en una sola GPU de gama alta para experimentación y evaluación de instrucciones.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +56,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 6,5 GB solo para pesos (3,2 B parámetros x 2 bytes), más overhead de activaciones y caché KV; en la práctica, entre 7 y 9 GB según longitud de contexto y lote.
-- En cuantización de 8 bits: alrededor de 3,5 a 4 GB de pesos; en 4 bits: alrededor de 2 GB, aunque la model card no publica cuantizaciones oficiales.
-- GPU recomendadas: A100, H100 o L40S para servicio de alto rendimiento con vLLM o TGI; también cabe en GPUs de consumo como RTX 4090 (24 GB), RTX 3090 (24 GB) y, con cuantización, en GPUs de 8 a 12 GB.
-- Opciones de despliegue: vLLM y Text Generation Inference (TGI), mencionados explícitamente en la model card; transformers como vía directa; llama.cpp u Ollama no están documentados oficialmente, aunque serían viables convirtiendo los pesos a GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 6,4 GB solo para pesos (3,2B × 2 bytes), más overhead de activaciones y KV cache; en la práctica, entre 8 y 10 GB para contextos moderados.
+- VRAM estimada con cuantización de 8 bits: en torno a 3,5-4 GB de pesos.
+- VRAM estimada con cuantización de 4 bits: en torno a 2-2,5 GB de pesos.
+- GPU recomendadas para FP16: NVIDIA A100, H100, L40S o RTX 4090 (24 GB) para servir con margen de contexto.
+- Compatibilidad con GPU de consumo: sí; cabe en RTX 3090/4090 (24 GB) en FP16 y en GPUs de 8-12 GB si se cuantiza a 8 o 4 bits.
+- Opciones de despliegue: `transformers` (ejemplo oficial con `trust_remote_code=True`), vLLM y Text Generation Inference (TGI), ambos mencionados explícitamente por el autor. No se documenta soporte oficial para llama.cpp u Ollama, aunque la conversión a GGUF sería posible con herramientas estándar.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Kiel-2.2-Sol | 3,2 B | No disponible | No disponible | Hugging Face (kiel2/Kiel-2.2-Sol) |
-| Kiel-2.1-Sol | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
-| Alternativas de ~3 B (p. ej. Llama 3.2 3B, Qwen2.5 3B) | 3 B aprox. | 128 K en Llama 3.2 3B; 32 K en Qwen2.5 3B | Llama Community License / Apache 2.0 | Hugging Face |
+| Kiel-2.2-Sol | ~3,2B | No disponible | Apache 2.0 | SFT sobre Kiel-2.1-Sol; enfocado a código asíncrono y razonamiento |
+| Llama 3.2 3B Instruct | ~3,2B | 128K (segun documentacion publica de Meta) | Llama 3.2 Community License | Modelo de referencia de tamaño similar; benchmarks publicados |
+| Qwen2.5 3B Instruct | ~3,1B | 32K (segun documentacion publica de Alibaba) | Apache 2.0 (variantes) | Alternativa de tamaño comparable con amplio soporte multilingüe |
 
-No se dispone de datos de rendimiento comparativo para Kiel-2.2-Sol, por lo que la comparativa se limita a parámetros, licencia y disponibilidad. Las cifras de contexto y licencia de los modelos alternativos citados provienen de conocimiento general y no de la información proporcionada en esta ficha.
+La comparativa se ofrece a nivel de categoría (modelos de ~3B parámetros); no se dispone de benchmarks de Kiel-2.2-Sol que permitan una comparación cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al ser un modelo entrenado principalmente en inglés, es previsible un sesgo hacia contenido y convenciones anglófonas.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks que permitan estimarlo; en un modelo de 3,2 B es esperable una tasa de alucinación superior a la de modelos de mayor tamaño.
-- Limitaciones de contexto e idioma: la longitud de contexto no está documentada y el único idioma declarado es el inglés; no hay soporte multilingüe confirmado.
-- Restricciones de licencia: la licencia no está disponible, lo que impide confirmar si se permite uso comercial; debe consultarse con el autor antes de desplegarlo en producción.
-- Caveats para producción: el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código remoto del repositorio; conviene auditar dicho código antes de usarlo. El repositorio tiene muy pocas descargas (17) y ningún "like", sin benchmarks ni documentación de entrenamiento, por lo que su madurez y reproducibilidad no están verificadas.
-- La model card menciona integración con otros componentes del ecosistema Kiel (KielForge, Kiel-2-OCR/VQA) sin documentar interfaces ni compatibilidad técnica.
+- Sesgos conocidos: no documentados por el autor; al ser un modelo entrenado principalmente en inglés, es previsible un sesgo hacia contenido y convenciones anglófonas.
+- Riesgo de alucinación: no evaluado ni documentado; como todo modelo de 3,2B, el riesgo de generar contenido plausible pero incorrecto es relevante en tareas de razonamiento y código.
+- Limitaciones de contexto e idioma: la longitud de contexto no está especificada, lo que dificulta planificar aplicaciones con entradas largas. El único idioma declarado es el inglés; no hay evidencia de soporte para español u otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el uso de `trust_remote_code=True` implica ejecutar código del repositorio, lo que debe revisarse antes de desplegar en producción.
+- Caveats para producción: el modelo tiene muy poca tracción en el Hub (140 descargas, 0 likes) y no presenta benchmarks ni documentación de entrenamiento detallada, por lo que su calidad debe validarse internamente antes de adoptarlo. La ausencia de datos sobre tool calling y agentes limita su uso en flujos que dependan de esas capacidades.
+- El repositorio ocupa 13,0 GB, coherente con pesos FP16 más posibles archivos adicionales; conviene verificar el contenido completo antes de descargarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kiel2/Kiel-2.2-Sol
+- Modelo en Hugging Face: https://huggingface.co/kiel2/Kiel-2.2-Sol
 - Modelo base: https://huggingface.co/kiel2/Kiel-2.1-Sol

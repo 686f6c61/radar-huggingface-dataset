@@ -334,6 +334,48 @@
       "dataset": "16 Greek test clips with supplied text. Three seconds of leading zeros. Timing stability only. Training overlap unknown. Apple M4 Metal.",
       "metric": "Nano Q8 endpoints within 200 ms of the expected three-second shift out of 744",
       "value": 744
+    },
+    {
+      "task": "Home Assistant voice commands through audio.cpp on Apple M4 Metal",
+      "dataset": "Home Assistant 2026.12.0, ha-audiocpp v0.9.0, 74 scorable commands of 76, 8 other clips, no device actions, speaker diversity unknown",
+      "metric": "Nano Q8 exact intent and slot matches, English out of 30",
+      "value": 27
+    },
+    {
+      "task": "Home Assistant voice commands through audio.cpp on Apple M4 Metal",
+      "dataset": "Home Assistant 2026.12.0, ha-audiocpp v0.9.0, 74 scorable commands of 76, 8 other clips, no device actions, speaker diversity unknown",
+      "metric": "Nano Q8 exact intent and slot matches, French out of 44",
+      "value": 40
+    },
+    {
+      "task": "Home Assistant voice commands through audio.cpp on Apple M4 Metal",
+      "dataset": "Home Assistant 2026.12.0, ha-audiocpp v0.9.0, 74 scorable commands of 76, 8 other clips, no device actions, speaker diversity unknown",
+      "metric": "Nano Q8 exact intent and slot matches, both languages out of 74",
+      "value": 67
+    },
+    {
+      "task": "Home Assistant voice commands through audio.cpp on Apple M4 Metal",
+      "dataset": "Home Assistant 2026.12.0, ha-audiocpp v0.9.0, 74 scorable commands of 76, 8 other clips, no device actions, speaker diversity unknown",
+      "metric": "Full Q4 exact intent and slot matches, English out of 30",
+      "value": 28
+    },
+    {
+      "task": "Home Assistant voice commands through audio.cpp on Apple M4 Metal",
+      "dataset": "Home Assistant 2026.12.0, ha-audiocpp v0.9.0, 74 scorable commands of 76, 8 other clips, no device actions, speaker diversity unknown",
+      "metric": "Full Q4 exact intent and slot matches, French out of 44",
+      "value": 37
+    },
+    {
+      "task": "Home Assistant voice commands through audio.cpp on Apple M4 Metal",
+      "dataset": "Home Assistant 2026.12.0, ha-audiocpp v0.9.0, 74 scorable commands of 76, 8 other clips, no device actions, speaker diversity unknown",
+      "metric": "Full Q4 exact intent and slot matches, both languages out of 74",
+      "value": 65
+    },
+    {
+      "task": "Home Assistant voice commands through audio.cpp on Apple M4 Metal",
+      "dataset": "Home Assistant 2026.12.0, ha-audiocpp v0.9.0, 74 scorable commands of 76, 8 other clips, no device actions, speaker diversity unknown",
+      "metric": "Full Q8 exact intent and slot matches, English out of 30",
+      "value": 28
     }
   ],
   "sources": []

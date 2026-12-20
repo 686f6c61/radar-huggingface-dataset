@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "annadostoevskaya/listeningdesk-writing-task2-onnx",
+  "slug": "annadostoevskaya-listeningdesk-writing-task2-onnx",
+  "author": "annadostoevskaya",
+  "url": "https://huggingface.co/annadostoevskaya/listeningdesk-writing-task2-onnx",
+  "created_at": "2026-12-19T21:47:39.000Z",
+  "updated_at": "2026-12-19T21:49:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "ielts",
+    "essay-scoring",
+    "android",
+    "en",
+    "base_model:star092304/ielts-writing-task2-debertav3base",
+    "base_model:quantized:star092304/ielts-writing-task2-debertav3base",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 245902041,
+  "storage_human": "246 MB",
+  "context_length": null,
+  "base_model": "star092304/ielts-writing-task2-debertav3base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

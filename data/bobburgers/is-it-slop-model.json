@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "BobBurgers/is-it-slop-model",
+  "slug": "bobburgers-is-it-slop-model",
+  "author": "BobBurgers",
+  "url": "https://huggingface.co/BobBurgers/is-it-slop-model",
+  "created_at": "2026-12-19T20:08:23.000Z",
+  "updated_at": "2026-12-19T20:08:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "safetensors",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "ai-text-detection",
+    "text-classification",
+    "burn",
+    "rust",
+    "pytorch",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4343831,
+  "parameters_human": "4.3M",
+  "storage_bytes": 26310059,
+  "storage_human": "26 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Qwen2.5-3B Ethical Hacking Lab Assistant es un ajuste fino (fine-tune) del modelo Qwen2.5-3B de Alibaba, publicado por el usuario trashman136 y distribuido en formato GGUF para su uso con herramientas de inferencia locales. Está entrenado específicamente para asistir en laboratorios universitarios de redes y ciberseguridad, con un enfoque en estudio de pentesting autorizado, lectura de salida de línea de comandos, resolución de problemas y ejemplos de alcance de laboratorio.
+`trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-v2-GGUF` es un ajuste fino con LoRA de Qwen2.5-3B-Instruct, publicado en formato GGUF por un instructor de redes y ciberseguridad de un community college. Su objetivo es servir como asistente docente local para asignaturas de hacking etico y seguridad defensiva: explica conceptos, sintaxis de comandos, analisis de trafico y remediacion paso a paso, en lugar de entregar respuestas genericas o "flags" cerradas.
 
-El modelo se apoya en la arquitectura Qwen2.5-3B (transformer denso, ~3.086 millones de parámetros, contexto nativo de 32.768 tokens en la familia Qwen2.5) y se ha refinado sobre un conjunto de entrenamiento depurado de 671 filas únicas y una evaluación de 96 filas sin solapamiento exacto con el entrenamiento. El autor declara mejoras en la precisión de flags de CLI, eliminación de meta-razonamiento sobre rúbricas y de frases en tercera persona sobre "un estudiante".
+La ficha corresponde a la version V2, que reentrena el conjunto de datos para eliminar artefactos de referencia a extractos, selecciona el checkpoint de la epoca 2 (eval_loss 0,8746) y reduce la repeticion en conversaciones multi-turno mediante un system prompt revisado y unos valores de inferencia recomendados (temperature 0,5, max_history_turns 2). El modelo base tiene 3.085.938.688 parametros y se distribuye en tres cuantizaciones (f16, Q8_0 y Q4_K_M) junto a un script de chat (`classroom_chat.py`).
 
-Su relevancia radica en ofrecer un asistente especializado, ligero y ejecutable en hardware modesto para prácticas de laboratorio de ciberseguridad, con cuantizaciones Q8_0 y Q4_K_M. La licencia no está declarada en la información disponible, lo que supone una advertencia importante para uso comercial.
+Su relevancia practica reside en la combinacion de tamano reducido (3B), ejecucion offline en equipos de aula o portatiles de estudiante y un enfoque tematico muy acotado, lo que permite desplegarlo en entornos de laboratorio aislados sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-3B) |
-| Parametros totales | 3.085.938.688 (~3,09 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha (la familia Qwen2.5-3B soporta 32.768 tokens) |
-| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct; no se detalla en la model card) |
+| Parametros totales | 3.085.938.688 (aproximadamente 3,09B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la model card; el entrenamiento LoRA uso max_len=512 y max_len=1024 en la variante Qwen3-4B |
+| Tipos de cuantizacion | f16, Q8_0, Q4_K_M |
+| Idiomas soportados | No disponible (el modelo base Qwen2.5 soporta multiples idiomas, pero la model card no lo declara) |
+| Licencia | No disponible en los metadatos del Hub |
 | Formato de pesos | GGUF |
+| Modelo base | Qwen/Qwen2.5-3B-Instruct |
+| Tamano del repositorio | 21,8 GB |
 | Libreria | gguf |
-| Modelo base | Qwen/Qwen2.5-3B |
 | Pipeline | text-generation |
-| Tamano del repo | 16,6 GB |
-| Descargas | 3.261 |
+| Descargas | 5927 |
 | Likes | 0 |
-| Creado / actualizado | 2026-12-09 / 2026-12-16 |
+| Fecha de creacion | 2026-12-09 |
+| Fecha de actualizacion | 2026-12-17 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer densa de Qwen2.5-3B, con 3.085.938.688 parámetros y sin componentes de mezcla de expertos. El ajuste fino se realizó sobre el modelo base Qwen/Qwen2.5-3B y posteriormente se cuantizó a GGUF en dos variantes: Q8_0 y Q4_K_M.
+El modelo parte de Qwen/Qwen2.5-3B-Instruct, un transformer decoder-only denso de 3,09B de parametros, y se ajusta mediante LoRA sobre un conjunto de datos propio de redes y ciberseguridad orientado a docencia. El entrenamiento V2 se realizo durante 3 epocas con `lr=1e-4` y `max_len=512`, con seguimiento automatico de validacion; se selecciono el checkpoint de la epoca 2 (`eval_loss = 0,8746`) porque la epoca 3 mostraba sobreajuste (`eval_loss = 0,8967`).
 
-Los datos de entrenamiento consisten en un conjunto refinado y deduplicado de 671 filas únicas (a partir de 1.139 filas fusionadas, con 0 errores y 0 duplicados internos) y un conjunto de evaluación de 96 filas sin solapamiento exacto de prompts con el entrenamiento. Los refinamientos declarados incluyen: eliminación de prompts con extractos o texto ausentes, supresión de meta-conversación sobre calificaciones y rúbricas, eliminación de frases en tercera persona del tipo "a student", corrección de imprecisiones en flags y comandos de CLI, y adición de ejemplos prácticos de lectura de salida de CLI, diagnóstico de problemas y alcance autorizado de laboratorio. No se detallan hiperparámetros de entrenamiento, número de tokens, ni si se empleó RLHF o DPO; el autor remite a `run_summary.json` para esos datos.
+Las mejoras respecto a V1 se centran en la calidad de los datos y del comportamiento conversacional: se reconstruyeron `v2_train.jsonl` y `v2_eval.jsonl` para eliminar artefactos como referencias a extractos ("according to the excerpt") y ruido de formato, y se ajusto el system prompt y los valores de inferencia por defecto para reducir la repeticion entre turnos. No se documenta en la model card el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO. El adaptador LoRA se publica por separado en el repositorio `trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora`, bajo la carpeta `v2/`.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a asistencia en laboratorios de redes y ciberseguridad.
-- Explicación y corrección de comandos de línea de comandos y flags (CLI), según los refinamientos declarados.
-- Lectura e interpretación de salida de comandos de terminal.
-- Resolución de problemas (troubleshooting) en entornos de laboratorio.
-- Ejemplos de alcance autorizado de pruebas de penetración y estudio en homelab.
-- Conversación multi-turno (tag `conversational`).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Modo de razonamiento extendido o etiquetas think: no disponible.
-- Visión o audio: no disponible.
+- Generacion de texto conversacional en el dominio de redes, ciberseguridad, hacking etico y seguridad defensiva.
+- Explicacion paso a paso de conceptos, sintaxis de comandos, analisis de trafico de red y remediacion defensiva.
+- Soporte de conversaciones multi-turno con control de historial (`max_history_turns = 2` en el script de chat).
+- System prompt recomendado incluido en la model card para mantener un tono docente y evitar frases repetidas.
+- Ejecucion local y offline en entornos de laboratorio aislados o equipos de aula.
+- Distribucion en tres cuantizaciones GGUF (f16, Q8_0, Q4_K_M) con script auxiliar `classroom_chat.py`.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistencia en prácticas universitarias de redes: el modelo puede responder preguntas sobre configuración de laboratorios, interpretación de salidas de comandos y corrección de errores comunes, aprovechando su ajuste específico sobre datos de laboratorio.
-- Soporte a estudiantes de pentesting en entornos autorizados: ayuda a redactar y depurar comandos de herramientas de reconocimiento y análisis dentro de un alcance de laboratorio definido, gracias a los ejemplos de alcance autorizado incluidos en el entrenamiento.
-- Troubleshooting de CLI: el modelo está refinado para leer salida de terminal y proponer correcciones de flags o sintaxis, lo que lo hace adecuado como asistente interactivo durante sesiones de práctica.
-- Generación de guiones de laboratorio: puede redactar pasos reproducibles para ejercicios de redes y seguridad, con comandos verificados tras el refinamiento de precisión de flags.
-- Chatbot de apoyo docente: integrado mediante endpoints compatibles, puede atender dudas frecuentes de estudiantes en un curso de ciberseguridad con contexto conversacional.
-- Despliegue local en homelab: al estar en GGUF con cuantización Q4_K_M, puede ejecutarse en equipos sin GPU dedicada para estudio personal y prácticas offline.
-- Documentación de procedimientos: puede resumir y estructurar notas de laboratorio a partir de salidas de comandos pegadas por el usuario.
+- Practicas de laboratorio en el aula: el modelo actua como asistente local que guia a los estudiantes en ejercicios de reconocimiento, enumeracion y explotacion autorizada, explicando cada paso y las medidas defensivas asociadas. Su tamano de 3B permite ejecutarlo en portatiles de estudiante o equipos de escritorio de aula.
+- Entornos de laboratorio aislados sin conexion: al distribuirse en GGUF y ejecutarse con llama.cpp u Ollama, puede desplegarse en redes aisladas donde no esta permitido el acceso a chatbots en la nube, manteniendo el material de practicas dentro del perimetro del centro.
+- Refuerzo de conceptos de seguridad defensiva: el modelo explica configuraciones de firewall, segmentacion de red, analisis de logs y remediacion de vulnerabilidades, sirviendo como tutor de repaso fuera del horario de clase.
+- Analisis de trafico de red en laboratorio: los estudiantes pueden describir capturas o sintaxis de herramientas (por ejemplo, filtros de captura) y solicitar interpretacion o comandos de diagnostico, con el modelo explicando el razonamiento detras de cada opcion.
+- Preparacion de guiones de clase y material docente: el instructor puede generar explicaciones estructuradas, preguntas de repaso o escenarios de laboratorio a partir del system prompt docente, ahorrando tiempo en la preparacion de sesiones.
+- Soporte en asignaturas de redes y ciberseguridad de nivel community college: el ajuste tematico y el control de repeticion multi-turno lo hacen adecuado para sesiones de preguntas y respuestas en clase con respuestas breves y directas.
+- Despliegue en pipelines de demostracion: al ser compatible con endpoints y con llama.cpp, puede integrarse en demos educativas o cuadernos interactivos dentro de un laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor menciona métricas de validación en `run_summary.json`, pero no se incluyen valores en la model card proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato cuantitativo de evaluacion documentado es la perdida de validacion del ajuste LoRA: `eval_loss = 0,8746` en la epoca 2 y `eval_loss = 0,8967` en la epoca 3.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,5 GB en Q8_0 y 2,0-2,5 GB en Q4_K_M (estimación basada en el tamaño de parámetros; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para Q4_K_M (por ejemplo, GTX 1650, RTX 3050); para Q8_0 se recomienda al menos 6 GB (RTX 2060, RTX 3060). En GPUs de datacenter como A100 o H100 el modelo queda sobredimensionado en VRAM y se ejecutaría con baja utilización.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4 GB o más en Q4_K_M.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia estándar. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6,5 GB en f16, 3,5 GB en Q8_0 y 2,0-2,5 GB en Q4_K_M (estimaciones a partir del numero de parametros y del formato GGUF; la model card no publica cifras).
+- GPU recomendadas: el modelo cabe holgadamente en cualquier GPU consumer moderna. Una RTX 3060 de 12 GB o una RTX 4090 de 24 GB permiten ejecutar f16 sin problemas; una RTX 3050 de 8 GB o una GPU integrada con 4-6 GB de memoria compartida son suficientes para Q4_K_M.
+- Cabe en GPU consumer: si, en todas las cuantizaciones, incluidas tarjetas de gama media y portatiles con GPU dedicada de 4 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF) y cualquier runtime compatible con GGUF. El repositorio incluye `classroom_chat.py` como script de chat de referencia.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo (3B) y las cuantizaciones Q4_K_M/Q8_0, se espera una generacion interactiva en tiempo real en GPU consumer, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-v2-GGUF | ~3,09 B | no disponible | Asistente de laboratorio de ciberseguridad | no disponible | GGUF |
-| Qwen/Qwen2.5-3B | ~3,09 B | 32.768 tokens | Modelo generalista | Apache 2.0 (familia Qwen2.5) | safetensors, GGUF |
-| Qwen/Qwen2.5-3B-Instruct | ~3,09 B | 32.768 tokens | Instrucciones generales | Apache 2.0 (familia Qwen2.5) | safetensors, GGUF |
+| trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-v2-GGUF | 3,09B | No disponible | No disponible | GGUF (f16, Q8_0, Q4_K_M) | Ajuste LoRA tematico sobre Qwen2.5-3B-Instruct; orientado a docencia en ciberseguridad |
+| Qwen/Qwen2.5-3B-Instruct (base) | 3,09B | No disponible en esta ficha | No disponible en esta ficha | safetensors, GGUF | Modelo generalista; no especializado en ciberseguridad ni en docencia |
+| trashman136/qwen3-4b-ethical-hacking-lab-assistant-GGUF | No disponible | No disponible | No disponible | GGUF | Variante del mismo autor sobre Qwen3-4B-Instruct-2507, entrenada con QLoRA 4-bit en Kaggle T4, max_len=1024, 3 epocas |
+| trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora | 3,09B (base) | No disponible | No disponible | Adaptador LoRA | Adaptador V2 del mismo ajuste, para aplicar sobre el modelo base |
 
-El modelo aquí descrito es un fine-tune especializado del Qwen2.5-3B; frente al modelo base y a la variante Instruct, pierde generalidad pero gana enfoque en tareas de laboratorio de redes y ciberseguridad. No se dispone de benchmarks comparativos publicados.
+La comparativa se limita a los modelos referenciados en la model card; no se dispone de datos de benchmarks que permitan comparar rendimiento con otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; conviene contactar con el autor o verificar la licencia del modelo base (Apache 2.0 en Qwen2.5) antes de un despliegue productivo.
-- Riesgo de alucinación: como todo modelo de 3 B parámetros, puede inventar comandos, flags o rutas; el propio autor indica que se corrigieron imprecisiones de CLI en el entrenamiento, lo que sugiere que persiste el riesgo.
-- Ámbito restringido: el modelo está diseñado para laboratorios y pruebas autorizadas; no debe emplearse para actividades no autorizadas, y el autor lo advierte explícitamente.
-- Contexto: no se especifica la longitud de contexto efectiva tras el fine-tune; se asume la del modelo base, pero no está confirmado.
-- Idiomas: no se declaran idiomas soportados; el entrenamiento parece centrado en inglés.
-- Sesgos: no se documentan sesgos conocidos, pero el dataset de entrenamiento es pequeño (671 filas), lo que puede limitar la cobertura y favorecer respuestas estereotipadas en dominios poco representados.
-- Tamaño del dataset: 671 filas de entrenamiento es un volumen reducido, con riesgo de sobreajuste a los ejemplos concretos.
-- Producción: sin benchmarks ni métricas de evaluación publicadas, no se recomienda su uso en producción sin una evaluación propia previa.
+- Sesgos conocidos: no se documentan en la model card. Al estar ajustado sobre material docente de un instructor concreto, puede reflejar sesgos de ese corpus y de las herramientas o practicas que cubre.
+- Riesgo de alucinacion: como cualquier modelo de 3B, puede generar comandos, rutas o sintaxis incorrectas; en un contexto de ciberseguridad esto es especialmente sensible, por lo que las respuestas deben validarse en laboratorio antes de aplicarse.
+- Limitaciones de contexto: no se declara la longitud de contexto del modelo base en la model card; el entrenamiento LoRA uso max_len=512, y el script de chat limita el historial a 2 turnos, lo que restringe el seguimiento de conversaciones largas.
+- Restricciones de licencia: la licencia no aparece en los metadatos del Hub ni en la model card, por lo que no se puede confirmar el uso comercial; debe verificarse antes de cualquier despliegue productivo.
+- Caveats para produccion: el modelo esta pensado para laboratorio docente y entornos autorizados. No debe usarse como fuente unica de instrucciones de seguridad ofensiva sin supervision; su ajuste tematico no garantiza precision en vulnerabilidades recientes ni en herramientas no cubiertas por el dataset.
+- El repositorio ocupa 21,8 GB, lo que refleja la inclusion de las tres cuantizaciones; conviene descargar solo la variante necesaria.
+- No se documentan idiomas soportados; aunque el modelo base Qwen2.5 es multilingue, el ajuste se realizo presumiblemente en ingles y el rendimiento en castellano no esta verificado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-v2-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B
+- Repositorio principal: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-v2-GGUF
+- Adaptador LoRA: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora
+- Carpeta del adaptador V2: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora/tree/main/v2
+- Variante Qwen3-4B: https://huggingface.co/trashman136/qwen3-4b-ethical-hacking-lab-assistant-GGUF
+- Carpeta Qwen3-4B del adaptador: https://huggingface.co/trashman136/qwen2.5-3b-ethical-hacking-lab-assistant-lora/tree/main/qwen3-4b
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct

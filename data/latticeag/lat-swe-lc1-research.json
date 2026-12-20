@@ -12,8 +12,6 @@
   "library": null,
   "languages": [],
   "tags": [
-    "safetensors",
-    "gguf",
     "research",
     "region:us"
   ],
@@ -26,10 +24,7 @@
   "storage_human": "124.5 GB",
   "context_length": 1048576,
   "base_model": null,
-  "formats": [
-    "gguf",
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": true,
   "disabled": false,

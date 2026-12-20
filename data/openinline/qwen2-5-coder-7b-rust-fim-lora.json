@@ -5,7 +5,7 @@
   "author": "OpenInline",
   "url": "https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Rust-FIM-LoRA",
   "created_at": "2026-12-19T02:53:25.000Z",
-  "updated_at": "2026-12-19T02:53:31.000Z",
+  "updated_at": "2026-12-19T04:22:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

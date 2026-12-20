@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "InspiringWaves/act_cube_grasp",
+  "slug": "inspiringwaves-act_cube_grasp",
+  "author": "InspiringWaves",
+  "url": "https://huggingface.co/InspiringWaves/act_cube_grasp",
+  "created_at": "2026-12-19T22:25:50.000Z",
+  "updated_at": "2026-12-19T22:26:01.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "act",
+    "robotics",
+    "dataset:InspiringWaves/cube_grasp_v2",
+    "arxiv:2304.13705",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51668614,
+  "parameters_human": "51.7M",
+  "storage_bytes": 619548244,
+  "storage_human": "620 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nike vs Adidas: Business Model, Branding and Marketing",
+      "url": "https://www.growthnavigate.com/nike-vs-adidas",
+      "snippet": "Nov 10, 2023 · Nike vs Adidas - Business Model Before diving into the specifics of Nike and Adidas, it is essential to grasp their …Read more"
+    }
+  ]
+}

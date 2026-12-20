@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "jpalmela/modernbert-base-snapcall",
+  "slug": "jpalmela-modernbert-base-snapcall",
+  "author": "jpalmela",
+  "url": "https://huggingface.co/jpalmela/modernbert-base-snapcall",
+  "created_at": "2026-12-19T21:05:54.000Z",
+  "updated_at": "2026-12-19T21:06:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "snapcall",
+  "languages": [],
+  "tags": [
+    "snapcall",
+    "safetensors",
+    "decision-model",
+    "system-one",
+    "calibrated",
+    "sft+rlcd",
+    "text-classification",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:finetune:answerdotai/ModernBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 598442180,
+  "storage_human": "598 MB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Typed decision (noul)",
+      "dataset": "softreq1",
+      "metric": null,
+      "value": 1
+    },
+    {
+      "task": "Typed decision (noul)",
+      "dataset": "softreq1",
+      "metric": "macro F1",
+      "value": 1
+    },
+    {
+      "task": "Typed decision (noul)",
+      "dataset": "softreq1",
+      "metric": "expected calibration error",
+      "value": 0.4959
+    }
+  ],
+  "sources": []
+}

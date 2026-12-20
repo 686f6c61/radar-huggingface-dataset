@@ -78,9 +78,9 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "Global-MMLU-TR (0-shot, limit=20/subtask, n=1140)",
+      "dataset": "Global-MMLU-TR (0-shot, FULL n=14042)",
       "metric": "Accuracy",
-      "value": 53.2
+      "value": 51.65
     },
     {
       "task": null,
@@ -90,15 +90,15 @@
     },
     {
       "task": null,
-      "dataset": "HellaSwag (0-shot, n=200)",
+      "dataset": "HellaSwag (0-shot, FULL n=10042)",
       "metric": "Normalized Accuracy",
-      "value": 62
+      "value": 68.56
     },
     {
       "task": null,
-      "dataset": "GSM8K (5-shot, n=200)",
-      "metric": "Exact Match (strict & flexible)",
-      "value": 59
+      "dataset": "GSM8K (5-shot, FULL n=1319)",
+      "metric": "Exact Match (strict)",
+      "value": 58.38
     }
   ],
   "sources": []

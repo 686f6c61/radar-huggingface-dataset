@@ -5,7 +5,7 @@
   "author": "DJCheng",
   "url": "https://huggingface.co/DJCheng/LLaMA3.2-1B-Instruct-Latent-SFT-AllVocab",
   "created_at": "2026-12-19T16:12:38.000Z",
-  "updated_at": "2026-12-19T16:15:53.000Z",
+  "updated_at": "2026-12-19T16:21:58.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

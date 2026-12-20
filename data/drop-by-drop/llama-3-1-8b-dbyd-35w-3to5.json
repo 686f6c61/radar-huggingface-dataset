@@ -5,7 +5,7 @@
   "author": "Drop-by-Drop",
   "url": "https://huggingface.co/Drop-by-Drop/Llama-3.1-8B-DbyD-35W-3to5",
   "created_at": "2026-12-02T05:36:14.000Z",
-  "updated_at": "2026-12-19T04:09:20.000Z",
+  "updated_at": "2026-12-19T19:36:57.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": 5417930752,
   "parameters_human": "5.42B",

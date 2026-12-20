@@ -2,105 +2,101 @@
 
 ## Resumen
 
-AesCode-8B-MLX-8bit es una cuantizacion a 8 bits en formato MLX del modelo multimodal AesCode-8B de Microsoft, publicada por el usuario divinetribe. El modelo original parte de Qwen3-VL-8B-Instruct y se entrena con SFT de arranque en frio seguido de GDPO (una variante de optimizacion por preferencias con recompensas desacopladas entre modalidades), con el objetivo de generar artefactos visuales ricos en informacion (presentaciones, posters, dashboards, informes) como HTML/CSS estructurado, editable y verificable.
+AesCode-8B-MLX-8bit es una cuantizacion en 8 bits para MLX del modelo AesCode-8B de Microsoft, un modelo vision-lenguaje de 8.8B parametros orientado a la generacion de codigo estetico: produce artefactos visuales (diapositivas, posters, dashboards, informes) como HTML/CSS estructurado, editable y verificable. La conversion la firma el usuario divinetribe y mantiene intacta la torre de vision para que el modelo pueda leer un diseno o una captura de pantalla y devolver el codigo correspondiente en Apple Silicon.
 
-La relevancia de esta conversion concreta es practica: reduce el checkpoint a 8,993 bits por peso en dos shards que suman unos 9,2 GB, manteniendo intacta la torre de vision, de modo que el modelo puede leer un diseno o una captura de pantalla y devolver el HTML/CSS correspondiente ejecutandose de forma nativa en Apple Silicon mediante mlx-vlm. La arquitectura es Qwen3VLForConditionalGeneration (torre de vision qwen3_vl alimentando un decodificador qwen3_vl_text) con 8,8B parametros.
+El modelo parte de Qwen3-VL-8B-Instruct y se entrena con SFT de arranque en frio seguido de GDPO sobre siete canales de recompensa, con supervision estructurada en grafo y recompensas desacopladas entre modalidades. Esta version ocupa 9.2 GB en dos shards con group size 64 y 8.993 bits por peso, pensada para equipos con 16 GB de memoria unificada; existe tambien una version bf16 de calidad completa y una de 4 bits.
 
-El modelo esta pensado para un publico muy concreto: desarrolladores en macOS que quieren un asistente local de generacion de codigo visual sin depender de la nube. La licencia Apache-2.0 del checkpoint base facilita su uso comercial, aunque la cuantizacion introduce una perdida menor de precision frente a la version bf16.
+Su relevancia actual radica en que cubre un nicho poco poblado: la generacion de codigo con calidad visual medible, evaluada con un benchmark propio de 300 prompts de infografia donde el modelo base reporta un Overall de 82.94.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3VLForConditionalGeneration (torre de vision qwen3_vl + decodificador qwen3_vl_text) |
-| Parametros totales | 8,8B (segun model card) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros totales | 8.8B |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit MLX, group size 64 (8,993 bits por peso); existen variantes bf16 y 4-bit del mismo autor |
+| Tipos de cuantizacion | 8-bit MLX (group size 64, 8.993 bits por peso); existen variantes bf16 y 4-bit del mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), dos shards, ~9,2 GB |
+| Formato de pesos | safetensors (MLX, dos shards, 9.2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal denso de la familia Qwen3-VL: una torre de vision qwen3_vl que procesa imagenes y las proyecta al decodificador de texto qwen3_vl_text. El checkpoint base microsoft/AesCode-8B se construye a partir de Qwen3-VL-8B-Instruct y se entrena en dos fases: un cold-start SFT y, a continuacion, GDPO (Grouped Direct Preference Optimization) sobre siete canales de recompensa. La innovacion destacada del metodo es la supervision estructurada en grafo y las recompensas desacopladas entre modalidades, que separan los requisitos semanticos (texto, limites, graficos) de las senales visuales (contenido, layout, estilo).
+El modelo usa la arquitectura Qwen3-VL: una torre de vision que alimenta un decodificador de texto, empaquetada como `Qwen3VLForConditionalGeneration`. El checkpoint fuente, microsoft/AesCode-8B, parte de Qwen3-VL-8B-Instruct y se entrena en dos fases: SFT de arranque en frio y despues GDPO (una variante de optimizacion por preferencias) sobre siete canales de recompensa. La innovacion destacable es la separacion entre requisitos semanticos y senales visuales mediante supervision estructurada en grafo y recompensas desacopladas entre modalidades, lo que permite optimizar por separado la fidelidad del contenido y la calidad del diseno.
 
-Esta conversion concreta no anade entrenamiento: solo aplica cuantizacion 8-bit MLX con group size 64 y conserva la torre de vision sin cuantizar. El autor indica que la version 8-bit paso la misma prueba de lectura de pose que la bf16 antes de publicarse, con una lectura equivalente de la escena. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La cuantizacion a 8 bits MLX es el unico trabajo realizado en este repositorio; el autor mantiene la torre de vision sin cuantizar y verifico con una prueba de lectura de pose que la version 8-bit conserva la misma capacidad de interpretacion visual que la bf16. No se dispone de datos sobre el numero de tokens de entrenamiento ni de la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de codigo HTML/CSS a partir de imagenes: lee un diseno, una captura de pantalla o un mockup y devuelve marcado estructurado y editable.
-- Generacion de artefactos visuales ricos en informacion: slides, posters, dashboards e informes.
-- Comprension de imagen y texto (pipeline image-text-to-text): descripcion de escenas, lectura de figuras y control de calidad visual.
-- Generacion de alt-text a partir de imagenes.
-- Generacion de texto en modo solo texto (la model card indica usar `num_images=0` y omitir el argumento `image`).
-- Razonamiento multimodal orientado a requisitos semanticos y visuales gracias al entrenamiento con recompensas desacopladas.
-- Soporte de conversacion multi-turno (tag `conversational`).
-- No se documenta soporte de tool calling, function calling, agentes o modos de razonamiento extendido.
+- Generacion de codigo HTML/CSS para artefactos visuales: diapositivas, posters, dashboards e informes.
+- Comprension de imagenes: lectura de disenos, capturas de pantalla y fotogramas para reconstruirlos como codigo o generar alt-text.
+- Razonamiento multimodal image-text-to-text con pipeline `image-text-to-text`.
+- Generacion de texto solo con texto (modo `num_images=0`).
+- Capacidad de evaluacion visual cualitativa, como comprobar la correccion anatomica de una pose en una imagen.
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Reconstruccion de interfaces a partir de capturas: un desarrollador pasa una screenshot de una web o app y el modelo devuelve un unico archivo HTML con el CSS embebido, listo para iterar. Es el caso de uso central para el que se entreno AesCode.
-- Generacion de dashboards e informes: a partir de una imagen de referencia o de una descripcion, el modelo produce el HTML/CSS del panel, con estructura verificable que se puede validar programaticamente.
-- Creacion de slides y posters: el modelo genera presentaciones y material grafico como HTML editable, lo que permite versionar el resultado en Git y aplicar cambios con diffs.
-- Control de calidad visual en pipelines de videojuegos o vision por computador: el ejemplo de la model card muestra al modelo evaluando si un avatar superpuesto a una camara tiene una pose humana correcta y si hay miembros extra, lo que sirve como filtro automatico de frames.
-- Accesibilidad y alt-text: dado un catalogo de imagenes, el modelo genera descripciones alternativas para cada una, aprovechando su torre de vision intacta.
-- Prototipado local en Apple Silicon: al ejecutarse con mlx-vlm en un equipo de 16 GB, permite iterar sobre disenos sin enviar capturas a servicios en la nube, lo que resulta util cuando el material es confidencial.
-- Conversion de mockups a codigo en entornos de diseno: equipos que trabajan con Figma o similar pueden exportar una imagen y obtener una primera version funcional del marcado.
+- Reconstruccion de capturas de pantalla a HTML: el modelo recibe una imagen de interfaz y devuelve un unico archivo HTML con el marcado y los estilos, util para prototipado rapido en equipos de diseno.
+- Generacion de infografias y posters: a partir de un prompt textual o de una referencia visual, produce HTML/CSS con contenido estructurado y verificable, evaluado en el benchmark propio del modelo.
+- Dashboards y informes editables: el codigo generado es editable y verificable, lo que facilita su integracion en pipelines de reporting donde el resultado debe poder revisarse y versionarse.
+- Control de calidad visual en aplicaciones: la prueba de pose-match del autor demuestra que puede validar si un avatar superpuesto en una escena de camara tiene una pose humana correcta y sin miembros extra.
+- Generacion de alt-text accesible: el mismo camino de vision que lee un diseno puede producir descripciones textuales para accesibilidad.
+- Prototipado local en Apple Silicon: con 9.2 GB en 8 bits cabe en equipos de 16 GB de memoria unificada, lo que permite ejecutar el flujo completo de imagen a codigo sin conexion ni GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la evaluacion del paper de AesCode sobre 300 prompts de infografia, con una pista programatica `Rule` (Text, Bound, Chart) y una checklist `Visual` (Content, Layout, Style); `Overall` es la media de ambas, promediada sobre tres generaciones sin seleccion.
+Los resultados proceden de la evaluacion del paper de AesCode (arXiv:2610.18860): 300 prompts de infografia puntuados en una pista programatica `Rule` (Text, Bound, Chart) y una lista `Visual` (Content, Layout, Style), con `Overall` como media de ambas, promediado sobre tres generaciones sin seleccion.
 
-| Modelo | Overall | Rule | Notas |
-|---|---|---|---|
-| AesCode-8B | 82,94 | 90,07 | Mejora Visual en 31,1 puntos sobre su backbone Qwen3-VL-8B condicionado por referencia |
-| GPT-5.5 (referencia condicionada) | 81,28 | no disponible | Fila de la misma tabla del paper |
-| Claude Opus 4.8 (referencia condicionada) | 80,39 | no disponible | Fila de la misma tabla del paper |
+| Metrica | AesCode-8B | Referencia |
+|---|---|---|
+| Overall | 82.94 | GPT-5.5 con referencia: 81.28; Claude Opus 4.8 con referencia: 80.39 |
+| Rule | 90.07 | no disponible |
+| Visual | Mejora de 31.1 puntos sobre el backbone Qwen3-VL-8B con referencia | no disponible |
 
-Estos numeros corresponden al checkpoint AesCode-8B original, no a esta conversion 8-bit; el autor advierte que la cuantizacion puede mover ligeramente las puntuaciones. No se han publicado resultados de benchmarks especificos para la version MLX 8-bit en la informacion disponible.
+El autor advierte que la cuantizacion a 8 bits puede mover ligeramente las puntuaciones exactas respecto a la bf16. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repo ocupa 9,9 GB y los pesos 8-bit suman unos 9,2 GB en dos shards; en Apple Silicon se recomienda un equipo con al menos 16 GB de memoria unificada, tal como indica el autor.
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX. No es un checkpoint para CUDA.
-- Cabe en GPU consumer: si, en Macs con 16 GB o mas de memoria unificada. No aplica a GPUs NVIDIA o AMD por el formato MLX.
-- Opciones de despliegue: mlx-vlm (libreria principal, con `load` y `generate`), y en general el ecosistema MLX de Apple. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato.
-- Latencia y throughput: no disponible. La model card no publica mediciones.
+- VRAM/memoria estimada: 9.2 GB de pesos en 8 bits MLX (dos shards); el autor indica que esta pensado para equipos de 16 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon con MLX (memoria unificada); no se documenta soporte para GPU NVIDIA en este repositorio.
+- Cabe en consumer GPU: si, en Mac con 16 GB o mas de memoria unificada; la variante 4-bit reduce aun mas el requisito.
+- Opciones de despliegue: `mlx-vlm` (libreria declarada del repositorio); no se documentan vLLM, llama.cpp, Ollama ni TGI para estos pesos MLX.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AesCode-8B-MLX-8bit (este) | 8,8B | no disponible | Vision + generacion de HTML/CSS, 8-bit MLX | Apache-2.0 | Hugging Face, solo Apple Silicon |
-| AesCode-8B-MLX-bf16 | 8,8B | no disponible | Misma tarea, precision completa | Apache-2.0 | Hugging Face, ~mayor tamano |
-| AesCode-8B-MLX-4bit | 8,8B | no disponible | Misma tarea, cuantizacion agresiva | Apache-2.0 | Hugging Face, menor tamano |
-| microsoft/AesCode-8B | 8,8B | no disponible | Checkpoint original, sin cuantizar | Apache-2.0 | Hugging Face, formato original |
-| Qwen3-VL-8B-Instruct | ~8B | no disponible | Backbone multimodal generalista | no disponible | Hugging Face |
+| AesCode-8B-MLX-8bit | 8.8B | no disponible | Overall 82.94 (benchmark propio) | Apache-2.0 | Hugging Face, MLX 8-bit |
+| AesCode-8B-MLX-bf16 | 8.8B | no disponible | Calidad completa (referencia) | Apache-2.0 | Hugging Face, MLX bf16 |
+| AesCode-8B-MLX-4bit | 8.8B | no disponible | Menor precision que 8-bit | Apache-2.0 | Hugging Face, MLX 4-bit |
+| Qwen3-VL-8B-Instruct | 8B | no disponible | Backbone de referencia; AesCode mejora Visual en 31.1 puntos | no disponible | Hugging Face |
 
-La comparativa relevante es interna a la familia: la eleccion entre bf16, 8-bit y 4-bit depende de la memoria disponible y de la tolerancia a perdida de precision. Frente al backbone Qwen3-VL-8B-Instruct, AesCode anade el entrenamiento especifico para generacion de codigo visual, con una mejora reportada de 31,1 puntos en la pista Visual.
+Las alternativas mas directas son las otras cuantizaciones del mismo modelo y el backbone Qwen3-VL-8B-Instruct del que deriva. No se dispone de datos de otros modelos comparables de generacion de codigo estetico.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 8-bit introduce una perdida de precision frente a bf16; el autor recomienda bf16 cuando la calidad es prioritaria y reserva el 8-bit para equipos de 16 GB.
-- El modelo esta especializado en generacion de HTML/CSS visual; su rendimiento en otras tareas de codigo o de texto general no esta documentado y no debe asumirse.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto, lo que dificulta evaluar su idoneidad en produccion multilingue o con contextos largos.
-- Riesgo de alucinacion en la reconstruccion de interfaces: el HTML generado puede incluir elementos, textos o estilos que no estaban en la imagen de entrada; conviene validar el resultado.
-- Formato exclusivo MLX: no es desplegable en infraestructura CUDA sin reconvertir los pesos, lo que limita su uso en servidores Linux con GPU.
-- La licencia Apache-2.0 del checkpoint base permite uso comercial, pero la model card no detalla condiciones adicionales del autor de la cuantizacion; conviene revisar el repositorio antes de un despliegue comercial.
-- El recuento de parametros de la ficha de Hugging Face figura como no verificado; el dato de 8,8B procede de la model card.
-- No hay soporte documentado de tool calling ni de agentes, por lo que no es adecuado como nucleo de un pipeline agentico sin capas adicionales.
+- La cuantizacion a 8 bits puede reducir ligeramente la precision respecto a la version bf16; el autor recomienda bf16 cuando se busca calidad completa.
+- El benchmark reportado es propio del modelo (300 prompts de infografia), no un benchmark estandar independiente; no hay datos de MMLU, HumanEval ni GSM8K.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma en la informacion disponible.
+- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificarla.
+- Los pesos son MLX: no son directamente utilizables en ecosistemas CUDA/vLLM sin conversion.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- El recuento de parametros de Hugging Face esta marcado como no verificado; el dato de 8.8B procede de la model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/divinetribe/AesCode-8B-MLX-8bit
-- Checkpoint base: https://huggingface.co/microsoft/AesCode-8B
-- Variante bf16: https://huggingface.co/divinetribe/AesCode-8B-MLX-bf16
-- Variante 4-bit: https://huggingface.co/divinetribe/AesCode-8B-MLX-4bit
+- Modelo base: https://huggingface.co/microsoft/AesCode-8B
 - Backbone: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Version bf16: https://huggingface.co/divinetribe/AesCode-8B-MLX-bf16
+- Version 4-bit: https://huggingface.co/divinetribe/AesCode-8B-MLX-4bit
 - Paper: https://arxiv.org/abs/2610.18860
 - Pagina del proyecto: https://microsoft.github.io/AesCode/
-- Codigo de Microsoft: https://github.com/microsoft/AesCode
+- Codigo: https://github.com/microsoft/AesCode
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm
 - Repositorio del autor: https://github.com/nicedreamzapp/claude-code-local
-- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
+- Perfil del autor: https://huggingface.co/divinetribe

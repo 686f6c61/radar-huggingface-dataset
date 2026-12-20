@@ -2,68 +2,67 @@
 
 ## Resumen
 
-`nova v 361.82m` es un modelo de lenguaje causal de 361,82 millones de parametros desarrollado por Malladi Vishwanath Tanmai (NOVA AI) mediante el SDK `nova-llm`. Se trata de un checkpoint autocontenido con arquitectura LlamaForCausalLM, disenado especificamente para generacion de codigo en 15 lenguajes de programacion y descripcion de hardware, ademas de conocimiento general en dominios cientificos (IA, biologia, quimica, matematicas, fisica, deep learning y machine learning).
+`nova v 361.82m` es un modelo de lenguaje causal de 361,82 millones de parametros desarrollado por Malladi Vishwanath Tanmai (NOVA AI) mediante el SDK `nova-llm`. Se presenta como un checkpoint autonomo y autocontenido, cargable directamente con `transformers` sin adaptadores externos, orientado a generacion de codigo en 15 lenguajes de programacion y descripcion de hardware (incluido Verilog) y a conocimiento general de ciencias y del dominio NOVA.
 
-El modelo se construye sobre una base Llama a la que se le fusionaron 128 adaptadores LoRA (rango 16, alpha 32) directamente en los pesos lineales, de modo que no requiere dependencias externas de adaptadores y carga como un checkpoint estandar de `transformers`. Su relevancia radica en que demuestra un enfoque de ajuste muy compacto: con solo 1.500 elementos de conocimiento (500 multidominio y 1.000 pares de preguntas y respuestas de codigo) y 3,28 millones de parametros entrenables (0,91% del total), consigue una precision del 97,83% en sondas de codigo sobre 2.073 tokens.
+La arquitectura sigue el esquema `LlamaForCausalLM` con 32 capas, dimension oculta de 960, FFN de 2560 con activacion SiLU y atencion con GQA (15 cabezas de consulta y 5 de clave-valor, `head_dim` de 64). Soporta una longitud de contexto maxima de 8192 tokens con `rope_theta` de 100000 y un vocabulario de 49 152 tokens con embeddings atados.
 
-Con 8.192 tokens de contexto, 32 capas y atencion con GQA (15 cabezas de consulta y 5 de clave-valor), el modelo esta orientado a entornos con recursos limitados, incluyendo ejecucion en CPU, y se distribuye bajo licencia Apache 2.0 en formato safetensors.
+Su relevancia practica radica en el tamano: al tratarse de un modelo de ~362M de parametros en `float32`, puede ejecutarse en CPU con latencias de decenas de segundos por respuesta, lo que lo hace util para entornos sin GPU, prototipado rapido de asistentes de codigo o pruebas de integracion de pipelines de generacion. La licencia Apache 2.0 permite uso comercial sin restricciones relevantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (`model_type: llama`), transformer causal con GQA |
-| Parametros totales | 361.821.120 (361,82M) |
+| Arquitectura | LlamaForCausalLM (`model_type: llama`) |
+| Parametros totales | 361 821 120 (~361,82M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (`rope_theta = 100000`) |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; el modelo no documenta cuantizaciones oficiales) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | 8192 tokens (`rope_theta = 100000`) |
+| Tipos de cuantizacion | no disponible (pesos publicados en `float32`) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, ~1,45 GB en float32) |
+| Formato de pesos | safetensors (`model.safetensors`, ~1,45 GB) |
 
-Especificaciones adicionales de arquitectura: tamano oculto de 960, tamano intermedio FFN de 2.560 con activacion SiLU, 32 capas transformer, 15 cabezas de consulta y 5 de clave-valor con `head_dim = 64`, vocabulario de 49.152 tokens con embeddings atados.
+Otros datos de configuracion: `hidden_size` 960, `intermediate_size` 2560 (SiLU), 32 capas, 15 cabezas de consulta y 5 de clave-valor (GQA, `head_dim` 64), vocabulario de 49 152 tokens con embeddings atados. Tamano del repositorio: 1,4 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer causal estandar de tipo Llama con Grouped Query Attention (GQA), 32 capas y un tamano oculto de 960. El vocabulario es de 49.152 tokens con embeddings atados, y la ventana de contexto maxima es de 8.192 tokens con `rope_theta` de 100.000. El checkpoint publicado esta en float32 y ocupa aproximadamente 1,45 GB.
+El modelo es un transformer causal denso de tipo Llama con atencion agrupada por consultas (GQA) para reducir el coste de la cache KV durante la inferencia. La configuracion usa 32 capas con dimension oculta de 960 y FFN de 2560, y un vocabulario de 49 152 tokens con pesos de embedding atados a la proyeccion de salida. El contexto maximo es de 8192 tokens con `rope_theta` de 100000.
 
-El entrenamiento se basa en un conjunto de 1.500 elementos de conocimiento: 500 elementos multidominio y 1.000 pares de preguntas y respuestas de codigo repartidos entre 15 lenguajes. El ajuste se realizo con 128 capas LoRA (en `q_proj`, `k_proj`, `v_proj` y `o_proj` de las 32 capas) con rango 16 y alpha 32, lo que supone 3.276.800 parametros entrenables (aproximadamente el 0,91% del total). Se utilizo un controlador de adaptacion `ECALController(b0=1.2)`, optimizador AdamW y CosineAnnealingLR, seguido de un refuerzo de balance de clases para lenguajes subrepresentados (SQL, Bash, Verilog) y sondas en vivo sobre Java (`ArrayDeque`) y SQL (`DENSE_RANK`). Todos los adaptadores LoRA se fusionaron en los pesos lineales, por lo que el modelo final es autocontenido.
+El autor indica que el entrenamiento se realizo con el SDK `nova-llm` y una tecnica de adaptacion denominada `ECALController(b0=1.2)` con evaluacion balanceada por clases en los 15 lenguajes. No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de codigo en 15 lenguajes: Swift, Python, Go, Ruby, Java, C++, TypeScript, PHP, JavaScript, Rust, Bash, Verilog, SQL, C y Kotlin.
-- Descripcion de hardware en Verilog (por ejemplo, biestables D sincronos).
-- Conocimiento general en dominios cientificos: IA, biologia, quimica, deep learning, machine learning, matematicas, fisica y dominio NOVA.
-- Generacion de texto conversacional en formato pregunta-respuesta.
-- Razonamiento de codigo de un solo paso: algoritmos clasicos como Two Sum, busqueda binaria, Dijkstra, Kadane, mochila 0/1, GCD euclideo y comprobacion de palindromos.
+- Generacion de codigo en 15 lenguajes de programacion y descripcion de hardware: Python, JavaScript, TypeScript, C, C++, Java, Go, Rust, Kotlin, PHP, Ruby, Swift, SQL, Bash y Verilog.
+- Conocimiento de dominios cientificos y tecnicos: IA, machine learning, deep learning, matematicas, fisica, quimica y biologia.
+- Conocimiento del dominio NOVA: conceptos de la arquitectura y del SDK `nova-llm`, incluida la identidad del creador.
+- Generacion de texto conversacional en ingles con formato de pregunta y respuesta.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles como idioma natural (el codigo cubre 15 lenguajes de programacion).
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
+- No se documenta capacidad multimodal (vision, audio) ni modo de razonamiento explicito con etiquetas think.
+- Capacidad multilingue limitada al ingles (`language: en`).
 
 ## Casos de uso
 
-- Asistente de autocompletado de codigo en IDE: con 8.192 tokens de contexto y un formato de prompt fijo (`### Question:` / `### Answer:`), el modelo puede generar fragmentos de codigo deterministas en 15 lenguajes usando decodificacion greedy, adecuado para entornos de desarrollo con recursos limitados.
-- Generacion de utilidades de linea de comandos en Bash: el modelo produce scripts seguros con cabeceras `set -euo pipefail`, util para automatizacion de tareas de administracion en pipelines.
-- Consultas SQL analiticas: genera consultas con funciones de ventana como `DENSE_RANK` para informes de negocio (por ejemplo, top 3 salarios), integrable en herramientas de BI o notebooks.
-- Educacion y tutoria de programacion: al estar ajustado sobre pares de preguntas y respuestas por lenguaje y dificultad, sirve para generar explicaciones y soluciones de ejercicios en entornos de aprendizaje.
-- Prototipado de logica en Verilog: puede generar descripciones de hardware sencillas como biestables o circuitos sincronos, util en cursos de diseno digital o pruebas iniciales.
-- Despliegue en CPU para entornos sin GPU: con 361,82M de parametros en float32 y una latencia media de 15,21 segundos en CPU (14 hilos, `max_new_tokens=96`), es viable en servidores modestos o equipos de desarrollo para generacion de codigo offline.
-- Servicio REST local de generacion de codigo: el autor incluye `serve_nova_v360_web.py` con endpoint `POST /v1/generate` y playground en `http://localhost:8080/`, util para integrar el modelo en herramientas internas sin infraestructura de GPU.
+- Asistente de codigo en entornos sin GPU: al ser un modelo de ~362M de parametros en `float32`, puede ejecutarse en CPU (el autor reporta 15,21 s de latencia media con 14 hilos y `max_new_tokens=96`), lo que permite desplegarlo en portatiles o servidores modestos para consultas puntuales de sintaxis y algoritmos.
+- Generacion de fragmentos de codigo en pipelines de documentacion: puede producir ejemplos cortos en Python, JavaScript, SQL o Bash a partir de plantillas de prompt, utiles para autogenerar snippets en guias tecnicas o README.
+- Soporte a estudiantes y prototipado docente: su cobertura de 15 lenguajes y de conceptos de ciencias basicas permite usarlo como asistente de ejercicios cortos en un aula o entorno de formacion, con la advertencia de que no es fiable para tareas largas.
+- Generacion de codigo HDL para practicas de electronica digital: es uno de los pocos modelos pequenos que documenta soporte de Verilog, con una prueba de exito en un flip-flop D sincrono (6,68 s de latencia), adecuado para ejercicios introductorios de diseno digital.
+- Evaluacion comparativa de modelos pequenos: sirve como baseline para experimentos academicos sobre modelos por debajo de 500M de parametros en tareas de generacion de codigo, dado que publica metricas por lenguaje.
+- Integracion en herramientas de autocompletado offline: mediante el endpoint REST local `POST /v1/generate` que el autor documenta, puede conectarse a editores o scripts internos para sugerencias de una linea o bloques pequenos.
+- Pruebas de concepto de sistemas de preguntas y respuestas tecnicas: su formato de prompt (`### Question:` / `### Answer:`) y su conocimiento de terminos de IA y ciencias lo hacen apto para demos de chatbot de nicho en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor corresponden a evaluaciones sobre el modelo standalone recargado, no a benchmarks estandar de la industria (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks estandar en la informacion disponible.
+El autor publica resultados de evaluacion sobre el modelo recargado en formato standalone. Las metricas son sondas internas de precision de token y pruebas de generacion en vivo, no benchmarks estandar como MMLU o HumanEval.
 
 | Metrica | Valor |
 |---|---|
-| Precision de tokens en sondas de codigo (58 filas, 15 lenguajes, 2.073 tokens) | 97,83% |
-| Perdida en sondas de codigo | 0,0969 |
-| Perplejidad en sondas de codigo | 1,10 |
-| Sondas de generacion en vivo y retencion | 12/13 (92,31%) |
+| Precision de token en sonda de codigo (58 filas, 15 lenguajes, 2073 tokens) | 97,83 % |
+| Perdida de la sonda de codigo | 0,0969 |
+| Perplejidad de la sonda de codigo | 1,10 |
+| Pruebas de generacion en vivo superadas | 12/13 (92,31 %) |
 | Latencia media de generacion en CPU (14 hilos, `max_new_tokens=96`) | 15,21 s |
 
-Precision por lenguaje en sondas de codigo:
+Precision por lenguaje en la sonda de codigo:
 
 | Lenguaje | Tokens evaluados | Precision (%) | Perdida |
 |---|---:|---:|---:|
@@ -83,32 +82,54 @@ Precision por lenguaje en sondas de codigo:
 | C | 175 | 96,57 | 0,1348 |
 | Kotlin | 143 | 95,80 | 0,2233 |
 
+Pruebas de generacion en vivo (12 de 13 superadas):
+
+| Lenguaje / dominio | Tarea | Resultado | Latencia |
+|---|---|---|---:|
+| Python | Comprobacion de palindromo | PASS | 7,47 s |
+| JavaScript | Two Sum en O(n) | PASS | 15,39 s |
+| TypeScript | Busqueda binaria | PASS | 17,68 s |
+| C | GCD euclideo | FAIL (palabra clave `while`; genero una version recursiva valida) | 7,90 s |
+| C++ | Dijkstra con `priority_queue` | PASS | 23,39 s |
+| Java | Parentesis balanceados (`ArrayDeque`) | PASS | 35,16 s |
+| Go | Subarray maximo de Kadane | PASS | 21,34 s |
+| Rust | Mochila 0/1 con programacion dinamica | PASS | 29,81 s |
+| SQL | Tres salarios mas altos (`DENSE_RANK`) | PASS | 18,43 s |
+| Bash | Cabecera segura (`set -euo pipefail`) | PASS | 2,05 s |
+| Verilog | Flip-flop D sincrono | PASS | 6,68 s |
+| NOVA (retencion) | Identidad del creador | PASS | 6,75 s |
+| Deep learning (retencion) | Definicion de deep learning | PASS | 5,64 s |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 1,45 GB de pesos mas overhead de activaciones y cache KV; en la practica cabe en cualquier GPU con 2-4 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; tambien funciona en GPU de datacenter (A100, H100) aunque el modelo es demasiado pequeno para aprovecharlas.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: `transformers` (documentado por el autor), servidor web propio (`serve_nova_v360_web.py` con endpoint REST `/v1/generate`), y teoricamente compatible con text-generation-inference segun los tags del Hub, aunque no se documenta una receta oficial. No se documenta soporte de llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: latencia media de 15,21 s en CPU con 14 hilos y `max_new_tokens=96`; en sondas en vivo las latencias oscilaron entre 2,05 s (Bash) y 35,16 s (Java). No se publican datos de throughput en GPU.
+- VRAM estimada para inferencia en `float32`: aproximadamente 1,45 GB para los pesos, mas la cache KV. Con 32 capas, 5 cabezas KV de dimension 64 y contexto de 8192, la cache KV en `float32` ocupa del orden de 80 MB en contexto maximo, por lo que el total se mantiene por debajo de 2 GB.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente; el modelo no requiere A100 ni H100. Una RTX 4090 o una RTX 3060 lo ejecutan con holgura.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer con al menos 2 GB de VRAM, y tambien en CPU.
+- Opciones de despliegue: `transformers` (documentado por el autor), servidor web local `serve_nova_v360_web.py` con endpoint REST `POST /v1/generate`, y en principio cualquier runtime compatible con Llama en safetensors (vLLM, TGI, llama.cpp si se convierte a GGUF). El autor no documenta soporte explicito de Ollama ni de cuantizaciones GGUF.
+- Latencia y throughput estimados: el autor reporta 15,21 s de latencia media en CPU con 14 hilos y `max_new_tokens=96`. En las pruebas en vivo, las latencias oscilan entre 2,05 s (Bash) y 35,16 s (Java). No se publican datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. El modelo pertenece a la categoria de modelos de codigo de ~350M de parametros; alternativas habituales de esa franja (por ejemplo, modelos tipo Qwen2.5-Coder-0.5B o SmolLM2-360M) no aparecen evaluadas en la documentacion del autor, por lo que no es posible ofrecer una comparativa con cifras verificadas. Los datos de benchmarks disponibles son exclusivamente las sondas internas del autor descritas en la seccion anterior.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento documentado |
+|---|---|---|---|---|---|
+| nova v 361.82m | 361,82M | 8192 | Apache 2.0 | Hugging Face (`vishwanathtanmai/nova-v361-82m`) | Sondas internas: 97,83 % de precision de token en codigo; 12/13 en pruebas en vivo |
+| SmolLM2-360M | 360M | 8192 | Apache 2.0 | Hugging Face (HuggingFaceTB) | Benchmarks publicos estandar (no disponibles en esta ficha) |
+| Qwen2.5-Coder-0.5B | 494M | 32 768 | Apache 2.0 | Hugging Face (Qwen) | Benchmarks publicos de codigo (no disponibles en esta ficha) |
+| StableLM-2-1.6B | 1,6B | 4096 | no disponible en esta ficha | Hugging Face (Stability AI) | Benchmarks publicos (no disponibles en esta ficha) |
+
+La comparativa se limita a datos de parametros, contexto y licencia; no se dispone de resultados de benchmarks estandar del modelo nova v 361.82m para una comparacion cuantitativa con los modelos citados.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un conjunto muy pequeno de 1.500 elementos de conocimiento; el rendimiento fuera de los dominios y tareas documentados puede degradarse rapidamente.
-- Riesgo alto de alucinacion en conocimiento general: el modelo esta ajustado para reproducir respuestas de un corpus reducido, no para razonamiento abierto.
-- Las metricas publicadas (97,83% de precision en sondas de codigo) provienen de evaluaciones internas del autor sobre el mismo corpus de ajuste, no de benchmarks independientes; deben interpretarse con cautela.
-- Idioma natural limitado al ingles; no se garantiza calidad en castellano ni en otros idiomas.
-- Contexto maximo de 8.192 tokens, insuficiente para repositorios grandes o conversaciones muy largas.
-- El formato de prompt recomendado (`### Question:` / `### Answer:`) es rigido; desviarse de el puede degradar la calidad de las respuestas.
-- Licencia Apache 2.0: permite uso comercial sin restricciones significativas, pero al ser un modelo derivado de Llama conviene verificar las condiciones de la licencia base de Llama si el checkpoint original las hereda.
-- Modelo con 0 descargas y 1 like en el Hub en el momento de la consulta: ecosistema y soporte comunitario practicamente inexistentes.
-- No se documenta soporte de tool calling, agentes ni cuantizaciones oficiales, lo que limita su integracion en pipelines de produccion complejos.
-- El autor recomienda decodificacion greedy o temperatura baja (0,1-0,3) con `repetition_penalty=1.08` para obtener codigo determinista; con muestreo libre la calidad puede ser inestable.
+- Sesgos conocidos: no se documentan analisis de sesgo en la informacion disponible. El modelo esta entrenado principalmente en ingles y en dominios tecnicos, por lo que su comportamiento en temas generales o culturas no representadas en el dataset es incierto.
+- Riesgo de alucinacion: elevado en un modelo de 362M de parametros; las respuestas sobre conocimiento general o APIs poco frecuentes pueden ser incorrectas. El autor recomienda decodificacion codiciosa o temperatura baja (0,1-0,3) con `repetition_penalty=1.08` para reducir variabilidad, pero esto no elimina el riesgo.
+- Limitaciones de contexto e idioma: el contexto maximo es de 8192 tokens, pero el autor indica que el modelo esta optimizado para respuestas concisas de hasta ~144 tokens; no esta pensado para generar codebases completos ni archivos multiples. Solo soporta ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. No se documentan restricciones adicionales.
+- Caveats para produccion: el modelo tiene 140 descargas y 1 like en el Hub, con una unica version publicada en diciembre de 2026; el soporte de la comunidad y la documentacion son minimos. Las metricas publicadas son sondas internas del autor, no benchmarks independientes, y no hay evaluacion de terceros. La tecnica `ECALController` y el SDK `nova-llm` no estan documentados fuera de la model card, lo que dificulta auditar el proceso de entrenamiento. No se documenta soporte de tool calling, agentes ni cuantizaciones, lo que limita su integracion en stacks de produccion que dependan de esas funciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vishwanathtanmai/nova-v361-82m
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.
+- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos del modelo.

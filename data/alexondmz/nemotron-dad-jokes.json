@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "AlexonDmz/nemotron-dad-jokes",
+  "slug": "alexondmz-nemotron-dad-jokes",
+  "author": "AlexonDmz",
+  "url": "https://huggingface.co/AlexonDmz/nemotron-dad-jokes",
+  "created_at": "2026-12-19T22:33:44.000Z",
+  "updated_at": "2026-12-19T22:35:06.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "transformers",
+    "gemma4",
+    "text-generation",
+    "en",
+    "dataset:shuttie/dadjokes",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
+    "base_model:adapter:nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
+    "license:openmdw-1.1",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 96687208,
+  "storage_human": "97 MB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E2B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

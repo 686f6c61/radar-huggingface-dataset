@@ -5,7 +5,7 @@
   "author": "Meridian21Lab",
   "url": "https://huggingface.co/Meridian21Lab/concept-tree-140m-12.2bt",
   "created_at": "2026-12-05T18:35:51.000Z",
-  "updated_at": "2026-12-06T06:12:31.000Z",
+  "updated_at": "2026-12-19T20:37:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 321,
+  "downloads_30d": 324,
   "trending_score": 0,
   "parameters": 141506176,
   "parameters_human": "141.5M",
