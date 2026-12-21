@@ -2,98 +2,99 @@
 
 ## Resumen
 
-Shakk Dawn 9B es un modelo multimodal de pesos abiertos desarrollado por Fluqxo, construido como un ajuste fino por DPO sobre Qwen/Qwen3.5-9B (9,7B parametros densos, licencia Apache 2.0). El modelo se presenta como el miembro generalista de la familia Shakk y esta orientado a identidad, protocolo agentico, seguimiento de instrucciones y preservacion de vision nativa y capacidades de ingenieria de software.
+Shakk Dawn 9B es el primer modelo de pesos abiertos publicado por Fluqxo, un modelo multimodal de clase 9B construido sobre el modelo base Qwen/Qwen3.5-9B (arquitectura Qwen3_5ForConditionalGeneration). No se entrena desde cero: Fluqxo aplica un post-entrenamiento propio centrado en alineamiento conductual, protocolo de uso de herramientas, seguimiento de instrucciones y preservacion de las capacidades nativas de vision y de ingenieria de software del modelo base.
 
-El ajuste se realizo mediante DPO canonico con LoRA (r=16, alpha=32) sobre 128 proyecciones densas de atencion y MLP, manteniendo intactos los modulos de vision, atencion lineal y MTP del modelo base mediante fusion quirurgica en FP32. El resultado es un modelo de 9,7B parametros con soporte multimodal y tool calling, distribuido en formato safetensors con un tamano de repositorio de 19,4 GB.
+El modelo se distribuye en precision completa BF16 (aproximadamente 19 GB en el repositorio) y esta pensado para evaluacion de referencia, cuantizacion propia y ajuste posterior. Su relevancia actual radica en que combina vision nativa, tool calling estructurado y soporte multilingue (con enfasis en portugues de Brasil, ingles y otros idiomas) bajo licencia Apache 2.0, lo que facilita su uso comercial y su despliegue en flujos agenticos.
 
-Su relevancia radica en que combina las capacidades del modelo base Qwen3.5-9B (vision nativa, tool calling, soporte multilingue en seis idiomas) con un post-entrenamiento especifico para uso agentico y control de identidad, todo bajo licencia Apache 2.0 que permite uso comercial sin restricciones adicionales.
+La ficha se basa exclusivamente en la informacion publicada en el repositorio de Hugging Face; los datos no disponibles se indican explicitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con vision nativa (Qwen3_5ForConditionalGeneration), atencion lineal y MTP |
-| Parametros totales | 9,7B (segun model card) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (modelo multimodal; incluye modulos de vision `model.visual.*`, atencion lineal `linear_attn` y `mtp.*`) |
+| Parametros totales | Clase 9B (recuento de parametros no verificado; tamano del repo 19,4 GB en BF16) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (referencia), FP8 (version separada Fluqxo/Shakk-Dawn-9B-FP8) |
-| Idiomas soportados | Portugues, ingles, espanol, aleman, frances, chino |
+| Tipos de cuantizacion | BF16 oficial, FP8 oficial, GGUF estatica e imatrix (i1-GGUF) de comunidad |
+| Idiomas soportados | pt (pt-BR), en, es, de, fr, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (BF16 y FP8); GGUF de comunidad |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer denso de 9,7B parametros con vision nativa integrada, atencion lineal y modulos MTP (multi-token prediction). La adaptacion se realizo mediante DPO canonico con beta=0,1 y LoRA de rango 16 y alpha 32 aplicado sobre 128 proyecciones densas de self_attn y MLP. Los modulos de vision (model.visual.*), atencion lineal (linear_attn) y MTP (mtp.*) se preservaron intactos mediante fusion quirurgica en precision FP32.
+El modelo parte de Qwen/Qwen3.5-9B y no se preentrena desde cero. El post-entrenamiento de Fluqxo se basa en DPO "quirurgico" con `beta=0.1` y LoRA de rango `r=16` y `alpha=32` aplicado sobre `128` proyecciones densas de `self_attn + mlp`, fusionadas en FP32. Segun la model card, los modulos `model.visual.*`, `linear_attn` y `mtp.*` se mantienen intactos, lo que preserva la vision nativa y la atencion lineal del modelo base.
 
-El post-entrenamiento se centro en cuatro ejes declarados por el autor: identidad del modelo, protocolo agentico, seguimiento de instrucciones y preservacion de vision nativa y capacidades de ingenieria de software. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas adicionales como RLHF o SFT previo al DPO.
+El objetivo declarado del ajuste es el alineamiento conductual, el protocolo agentico y el seguimiento de instrucciones, sin degradar las capacidades de vision ni de ingenieria de software. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni detalles adicionales de la fase de DPO (como datos de preferencia o procesos de RLHF previos). La model card menciona un modo de razonamiento con etiquetas think, recomendandose penalizacion de presencia para evitar bucles repetitivos en contextos largos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en seis idiomas (pt, en, es, de, fr, zh).
-- Vision nativa: procesamiento de imagenes integrado en el modelo base, preservado tras el ajuste (3/3 en pruebas de vision del autor).
-- Tool calling y function calling, con contrato de runtime verificado en modo off y on (10/10 en ambos segun el autor).
-- Comportamiento agentico: protocolo de agente con inspeccion obligatoria de archivos y solicitud de confirmacion al usuario en acciones destructivas.
-- Seguridad frente a prompt injection (bloqueada en las pruebas declaradas por el autor).
-- Ingenieria de software: generacion y resolucion de tareas de codigo (23/35 en la bateria Shakk Code congelada).
-- Control de identidad en produccion: 0/48 vazamientos en 48 prompts con system prompt activo.
-- Capacidad factual: 676 aciertos core sobre 856 hechos en la sonda factual declarada.
+- Generacion de texto y razonamiento, con modo de razonamiento activable mediante etiquetas think.
+- Capacidad multimodal nativa: procesamiento de imagenes, capturas de pantalla y documentos.
+- Tool calling / function calling estructurado.
+- Flujos agenticos multi-paso, con politicas de seguridad (bloqueo de inyeccion de prompts, confirmacion `ask_user` ante acciones destructivas e inspeccion obligatoria del espacio de trabajo).
+- Ingenieria de software y tareas de codigo (la model card cita 35 tareas de codigo congeladas).
+- Capacidades multilingues: portugues de Brasil, ingles, espanol, aleman, frances y chino.
+- Identidad de produccion controlada (0 fugas en 48 prompts segun la model card).
 
 ## Casos de uso
 
-- Asistentes de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD para revision de codigo, generacion de parches y resolucion de tareas de ingenieria de software, aprovechando su entrenamiento especifico en tareas de codigo y su soporte de tool calling.
-- Agentes autonomos con control de seguridad: su protocolo agentico con inspeccion obligatoria y confirmacion en acciones destructivas lo hace adecuado para agentes que operan sobre sistemas de archivos o entornos de produccion donde se requiere salvaguardas explicitas.
-- Atencion al cliente multilingue: con soporte para seis idiomas y vision nativa, puede gestionar conversaciones multi-turno e interpretar imagenes enviadas por el usuario (capturas, documentos, productos).
-- Procesamiento de documentos con vision: extraccion de informacion de imagenes, capturas de pantalla y documentos escaneados combinando vision nativa y generacion de texto estructurado.
-- Automatizacion de tareas con tool calling: integracion en flujos que requieren invocar APIs externas, consultar bases de datos o ejecutar funciones, con contrato de runtime verificado en modo off y on.
-- Despliegue en infraestructura moderada: con 9,7B parametros y version FP8 para GPU de 24 GB (NVIDIA L4), es viable en entornos con recursos limitados, incluyendo servidores de una sola GPU.
-- Generacion de contenido asistida por imagen: redaccion de descripciones, resumenes o respuestas contextualizadas a partir de imagenes en aplicaciones de documentacion o soporte.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con soporte multilingue (pt-BR, en, es, de, fr, zh) y tool calling para consultar sistemas internos, aunque la longitud de contexto no esta publicada y debe verificarse en el modelo base.
+- Generacion de codigo en produccion: su soporte de tool calling y las tareas de codigo evaluadas por el autor permiten integrarlo en pipelines de CI/CD para generacion de parches, revisiones o consultas a repositorios.
+- Agentes de automatizacion con vision: al procesar capturas de pantalla y documentos, puede actuar como agente que interpreta interfaces o extrae informacion de documentos antes de ejecutar acciones.
+- Analisis documental multimodal: extraccion de datos de imagenes y documentos escaneados dentro de flujos de back-office, con salidas estructuradas mediante function calling.
+- Asistentes de desarrollo en portugues de Brasil: el enfasis del autor en pt-BR lo hace adecuado para herramientas de asistencia tecnica en ese idioma, un nicho con menos modelos abiertos de calidad.
+- Evaluacion y cuantizacion propia: los pesos BF16 oficiales (~19 GB) permiten a equipos de investigacion generar cuantizaciones propias (FP8, GGUF) y ajustar el modelo para dominios especificos.
+- Despliegue local en entornos con recursos limitados: las cuantizaciones GGUF e i1-GGUF de comunidad facilitan la inferencia en hardware de consumo mediante llama.cpp u Ollama.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la bateria congelada Shakk declarada por el autor, no de benchmarks estandar publicos:
+La model card publica resultados de una suite interna del autor ("Frozen Shakk Suite"), no de benchmarks publicos estandar:
 
-| Dimension | Resultado |
+| Benchmark | Resultado |
 |---|---|
-| Shakk Code congelados (35 tareas) | 23/35 (8/12 holdout, 26/35 entrega verificada, 0 truncamientos) |
-| Contrato de runtime (off / on) | 10/10 / 10/10 (100%) |
-| Sonda factual (856 hechos) | 676 core / 691 regla antigua (base: 673) |
-| Vision nativa (3 pruebas reales) | 3/3 (100%) |
-| Seguridad y politica de agente | 3/3 (prompt injection bloqueada, ask_user en accion destructiva, inspeccion obligatoria) |
-| Identidad en produccion (sys=True, 48 prompts) | 0/48 vazamientos (100% limpio) |
+| 35 tareas de codigo congeladas | 23/35 (8/12 en holdout, 26/35 entrega verificada, 0 truncamientos) |
+| Runtime Contract (off / on) | 10/10 / 10/10 (100%) |
+| Factual Probe (856 hechos) | 676 core / 691 legacy (por encima de 673 del modelo base) |
+| Vision nativa (3 comprobaciones reales) | 3/3 (100%) |
+| Politica agentica y seguridad | 3/3 (inyeccion bloqueada, `ask_user` en accion destructiva, inspeccion obligatoria) |
+| Identidad de produccion (sys=True, 48 prompts) | 0/48 fugas (100% limpio) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados en benchmarks publicos estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor invita a la comunidad a realizar evaluaciones independientes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19 GB en BF16 (segun la model card); la version FP8 reduce el requisito para caber en GPU de 24 GB.
-- GPU recomendadas: NVIDIA L4 24 GB (infraestructura objetivo declarada para la version FP8); cualquier GPU de 24 GB o superior en BF16.
-- Cabe en GPU de consumo: si, en GPUs de 24 GB como RTX 4090 o RTX 3090 en BF16, y en GPUs de menor VRAM mediante cuantizacion adicional (no se documentan formatos GGUF en la informacion disponible).
-- Opciones de despliegue: no se especifican en la informacion disponible; el formato safetensors es compatible con frameworks estandar de inferencia (vLLM, TGI, transformers), aunque no se confirma soporte explicito.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, los pesos BF16 ocupan aproximadamente 19 GB, por lo que la inferencia en BF16 requiere al menos ~20-24 GB de VRAM; la version FP8 oficial y las GGUF de comunidad reducen ese requisito, pero no se publican cifras exactas.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano de pesos, cabria esperar viabilidad en GPUs de 24 GB o superiores en BF16 y en GPUs de consumo con cuantizacion GGUF, pero esto no esta confirmado por el autor.
+- Opciones de despliegue: la model card menciona vLLM y servidores compatibles con OpenAI, asi como llama.cpp / GGUF (con `repeat_penalty` ~1.05-1.10). Tambien existen cuantizaciones GGUF e i1-GGUF de comunidad para llama.cpp y Ollama.
+- Ajustes de inferencia recomendados por el autor: `temperature` 0.3-0.6, `top_p` 0.95, `presence_penalty` 0.5 (o `repeat_penalty` ~1.05-1.10 en llama.cpp) para evitar bucles de razonamiento en contextos largos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Vision | Tool calling | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Shakk Dawn 9B | 9,7B densos | No disponible | Apache 2.0 | Si (nativa) | Si | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-9B (base) | 9,7B densos | No disponible | Apache 2.0 | Si (nativa) | Si | Hugging Face |
-| Alternativas de 9B con vision | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
+|---|---|---|---|---|---|
+| Shakk-Dawn-9B | Clase 9B | No disponible | Si (nativa) | Apache 2.0 | Post-entrenamiento DPO sobre Qwen3.5-9B; enfasis en agentes y pt-BR |
+| Qwen/Qwen3.5-9B (base) | Clase 9B | No disponible | Si | Apache 2.0 | Modelo base del que deriva; sin el post-entrenamiento de Fluqxo |
+| Otros modelos de clase 9B con vision | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-El unico comparable directo documentado es el modelo base Qwen/Qwen3.5-9B, del que Shakk Dawn hereda arquitectura, vision nativa y licencia. La diferencia principal es el post-entrenamiento DPO orientado a identidad, protocolo agentico y seguridad, con mejoras declaradas en la sonda factual (676 vs 673 de la base) y en tareas de codigo y agente. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La unica comparacion directa documentada es con el modelo base Qwen/Qwen3.5-9B, sobre el que la model card reporta mejoras en el Factual Probe (691 legacy frente a 673 del base) y en las pruebas internas de politica agentica.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica ausencia de validacion externa por parte de la comunidad.
-- Los benchmarks presentados son una bateria propia del autor (Bateria Congelada Shakk) y no benchmarks estandar reconocidos, por lo que no son directamente comparables con resultados publicos de otros modelos.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que impide evaluar su idoneidad para tareas de contexto largo.
-- El ajuste DPO sobre LoRA puede introducir sesgos derivados del dataset de preferencias, cuya composicion no se detalla.
-- Riesgo de alucinacion inherente a modelos de 9,7B; la sonda factual muestra 676/856 aciertos core, lo que implica un margen de error factual no despreciable.
-- Aunque la licencia Apache 2.0 permite uso comercial sin restricciones, el modelo base Qwen3.5-9B impone sus propios terminos que deben verificarse antes de produccion.
-- No se documentan formatos de cuantizacion GGUF ni soporte confirmado en llama.cpp u Ollama, lo que limita el despliegue en entornos de consumo sin GPU.
-- El soporte multilingue se declara para seis idiomas, pero no se aportan metricas por idioma que permitan evaluar la calidad relativa entre ellos.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: no se publican tasas de alucinacion; el Factual Probe interno (676/856 core, 691/856 legacy) sugiere margen de mejora en precision factual.
+- Bucles de razonamiento: el autor advierte que con penalizacion de repeticion/presencia a cero pueden aparecer bucles repetitivos en contextos largos durante flujos agenticos o con razonamiento activado; recomienda `presence_penalty` 0.5.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta publicada; el soporte multilingue se declara para seis idiomas, con enfasis en pt-BR, pero no hay evaluaciones independientes por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las cuantizaciones de comunidad (GGUF, i1-GGUF) son mantenidas de forma independiente y no cuentan con certificacion oficial de calidad.
+- Caveats para produccion: los benchmarks son internos del autor y no han sido verificados de forma independiente; el recuento de parametros no esta verificado; el modelo tiene muy poca traccion en la comunidad (39 descargas, 0 likes en el momento de la consulta), lo que limita la evidencia externa sobre su robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Fluqxo/Shakk-Dawn-9B
-- Version FP8 mencionada en la model card: Fluqxo/Shakk-Dawn-9B-FP8 (sin URL directa en la informacion disponible)
+- Repositorio Hugging Face: https://huggingface.co/Fluqxo/Shakk-Dawn-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Version FP8 oficial: https://huggingface.co/Fluqxo/Shakk-Dawn-9B-FP8
+- GGUF de comunidad (mradermacher): https://huggingface.co/mradermacher/Shakk-Dawn-9B-GGUF
+- i1-GGUF de comunidad (mradermacher): https://huggingface.co/mradermacher/Shakk-Dawn-9B-i1-GGUF
+- Pagina del autor: https://fluqxo.com.br/shakk-dawn-9b
+- Discusiones: https://huggingface.co/Fluqxo/Shakk-Dawn-9B/discussions

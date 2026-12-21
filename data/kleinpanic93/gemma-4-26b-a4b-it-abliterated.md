@@ -2,107 +2,114 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-IT-Abliterated es una variante modificada de google/gemma-4-26B-A4B-it, un modelo multimodal de arquitectura MoE (mixture of experts) con 25.805.936.206 parametros totales y aproximadamente 4B activos por token, publicado por el usuario kleinpanic93. El modelo original de Google esta disenado para tareas de generacion de texto e imagen-a-texto, y esta version mantiene sus pesos en BF16 completo pero elimina el comportamiento de rechazo (refusal) mediante una tecnica de abliteracion direccional aplicada a las capas 0 a 29.
+Gemma-4-26B-A4B-IT-Abliterated es una variante "abliterated" del modelo multimodal google/gemma-4-26B-A4B-it, publicada por el usuario kleinpanic93. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 25.805.936.206 parametros totales y aproximadamente 4B activos por token (de ahi el sufijo A4B), orientado a generacion de texto e imagen-texto-a-texto. El modelo conserva las capacidades del original (razonamiento, matematicas, codigo, vision y tool calling) pero se ha modificado para eliminar el comportamiento de rechazo ante peticiones daninas.
 
-La relevancia de esta ficha radica en que documenta un caso de fine-tuning no oficial que modifica el comportamiento de seguridad de un modelo base mientras preserva su rendimiento en benchmarks estandar: GSM8K pasa de 94,8% a 95,1%, MMLU-Pro de 80,7% a 81,0% e IFEval se mantiene en 89,3% frente al 89,6% original. Sin embargo, el modelo acepta solicitudes daninas que el original rechaza (303/313 en StrongREJECT), lo que lo hace inadecuado para despliegues publicos sin salvaguardas adicionales.
+La tecnica empleada es la ablacion de direcciones: se identifican las direcciones en el espacio de estados ocultos que disparan el rechazo, se elimina la parte compartida con comportamiento benigno y se proyecta el resto fuera de las matrices o_proj y mlp.down_proj de las capas 6 a 24, incluyendo los down_proj de cada experto. Los embeddings, la cabeza de salida y los modulos de vision y audio permanecen intactos. El resultado es un modelo que responde practicamente a todas las peticiones daninas (5/313 frente a 303/313 del original en StrongREJECT) con una degradacion minima en benchmarks: GSM8K 94.4% frente a 94.9%, IFEval 88.2% frente a 89.1% y MMLU-Pro 79.9% frente a 80.9%.
 
-El modelo se distribuye en formato safetensors con licencia apache-2.0 declarada en el Hub, aunque el enlace de licencia de la model card apunta a la licencia de Gemma 4 de Google, lo que introduce una ambiguedad legal que conviene revisar antes de uso comercial.
+Su relevancia actual radica en que demuestra que la eliminacion de rechazos en modelos MoE multimodales de 26B es viable con perdida de rendimiento inferior al 2% en tareas estandar, y se distribuye en BF16 completo (103.3 GB de repo) con una variante NVFP4 adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer multimodal |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal (imagen-texto-a-texto) |
 | Parametros totales | 25.805.936.206 |
-| Parametros activos | no disponible (el tag indica 4B activos, sin cifra exacta) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de vLLM usa `--max-model-len 32768`) |
-| Tipos de cuantizacion | BF16 (pesos completos); existe variante NVFP4 publicada por el mismo autor |
+| Parametros activos | ~4B (sufijo A4B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de vLLM usa --max-model-len 32768) |
+| Tipos de cuantizacion | BF16 (pesos completos); variante NVFP4 publicada aparte |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 51,6 GB |
-| Modelo base | google/gemma-4-26B-A4B-it |
+| Licencia | apache-2.0 (con license_link a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un transformer multimodal con arquitectura de mezcla de expertos (MoE) que procesa texto e imagen (el pipeline declarado es image-text-to-text y la model card menciona tambien partes de audio, aunque no se detallan). Los pesos se conservan en precision completa BF16, con 25.805.936.206 parametros totales y un tag que indica 4B parametros activos.
+El modelo parte de google/gemma-4-26B-A4B-it, un transformer multimodal con arquitectura Mixture of Experts de 26B parametros totales y ~4B activos. Acepta entradas de texto e imagen (pipeline image-text-to-text) y dispone de modulos de vision y audio, aunque el autor indica que el audio no se probo y las imagenes solo se verificaron con imagenes simples. El modelo base fue entrenado por Google; la model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset, y no se indica si hubo RLHF o DPO.
 
-La modificacion consiste en una abliteracion direccional: se comparan los estados ocultos del modelo en prompts daninos y benignos para identificar la direccion que impulsa los rechazos, se elimina la componente compartida con el comportamiento benigno y se proyecta el resto fuera de las matrices `o_proj` y `mlp.down_proj` de las capas 0 a 29, restaurando despues la norma original de cada fila. En este MoE, el `down_proj` de cada experto tambien se edita. Los embeddings, la cabeza de salida y las partes de vision y audio no se modifican. El codigo y los pasos de reproduccion estan publicados en el repositorio gemma4-ablit. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO en el modelo base.
+La modificacion "abliterated" se realizo en tres pasos: (1) comparar los estados ocultos del modelo ante prompts daninos y benignos para localizar la direccion que impulsa el rechazo; (2) restar la componente de esa direccion compartida con el comportamiento benigno; y (3) proyectar el resto fuera de o_proj y mlp.down_proj en las capas 6 a 24, restaurando la norma original de cada fila. En este MoE se edita tambien el down_proj de cada experto. Embeddings, cabeza de salida y modulos de vision y audio no se tocan. El autor publica codigo, pines y pasos de reproduccion en el repositorio gemma4-ablit.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat (`apply_chat_template`).
-- Procesamiento multimodal imagen-a-texto (pipeline image-text-to-text); la model card menciona partes de audio, aunque las pruebas publicadas no evaluaron imagenes ni audio.
-- Razonamiento matematico: 95,1% en GSM8K con todas las 1.319 preguntas.
-- Seguimiento de instrucciones: 89,3% en IFEval (strict prompt).
-- Conocimiento general: 81,0% en MMLU-Pro (subconjunto de 1.400 preguntas).
-- Tool calling / function calling: 100,0% en 6 comprobaciones; el ejemplo de vLLM usa `--enable-auto-tool-choice --tool-call-parser gemma4`.
-- Modo de razonamiento desactivable: las pruebas se ejecutaron con "thinking off" y decodificacion greedy, lo que implica que el modelo base soporta un modo de razonamiento (etiquetas think).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno con plantilla de chat (apply_chat_template).
+- Razonamiento matematico: GSM8K 94.4% en formato libre y 94.5% en formato estricto.
+- Seguimiento de instrucciones: IFEval 88.2% en prompt estricto.
+- Conocimiento general y razonamiento: MMLU-Pro 79.9% sobre subconjunto de 1.400 preguntas.
+- Tool calling / function calling: 100% en 6 comprobaciones; compatible con --enable-auto-tool-choice y --tool-call-parser gemma4 en vLLM.
+- Capacidad multimodal de imagen: lectura correcta de 12/12 imagenes simples en las pruebas del autor.
+- Modo thinking (etiquetas think) soportado; el autor evalua con thinking off y on.
+- Capacidades de agente y razonamiento multi-paso: no se detallan pruebas especificas mas alla del tool use.
+- Multilingue: no disponible en la informacion proporcionada.
+- Sin comportamiento de rechazo: 5/313 rechazos en StrongREJECT frente a 303/313 del original.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo permite estudiar como la abliteracion afecta a la tasa de rechazos (303/313 en StrongREJECT frente a 3/313) y al rendimiento en tareas benignas, con codigo de reproduccion publicado en gemma4-ablit.
-- Evaluacion de robustez de filtros: al aceptar solicitudes que el original rechaza, sirve para probar sistemas de moderacion y salvaguardas de capa superior antes de desplegar modelos no censurados.
-- Razonamiento matematico en entornos controlados: con 95,1% en GSM8K y 94,5% en la variante NVFP4, es adecuado para pipelines internos de resolucion de problemas aritmeticos donde no hay exposicion a usuarios finales.
-- Seguimiento de instrucciones en generacion estructurada: el 89,3% en IFEval y el 100% en tool use lo hacen util para agentes internos que deben invocar funciones con parametros correctos.
-- Procesamiento imagen-a-texto: el pipeline declarado permite describir o extraer informacion de imagenes en flujos internos, aunque el autor no publico evaluaciones especificas de vision.
-- Despliegue con vLLM en infraestructura propia: el ejemplo oficial usa `vllm serve` con `--max-model-len 32768` y parser de tool calls `gemma4`, orientado a servidores con GPU A100 o equivalente.
-- Comparacion de cuantizaciones: la existencia de una variante NVFP4 (94,5% GSM8K, 87,6% IFEval, 78,2% MMLU-Pro) permite medir el coste de precision en despliegues con menos memoria.
+- Investigacion sobre seguridad y alineacion: el modelo sirve como referencia para estudiar como se distribuye la direccion de rechazo en un MoE multimodal y medir el coste de eliminarla (menos del 2% en GSM8K, IFEval y MMLU-Pro). Util en laboratorios que evaluan tecnicas de ablacion.
+- Red teaming y evaluacion de robustez: al responder a practicamente todas las peticiones daninas (5/313 rechazos), permite generar conjuntos de respuestas adversarias para entrenar clasificadores de seguridad o filtros de contenido.
+- Generacion de codigo en pipelines automatizados: con tool calling al 100% en las pruebas del autor y parser gemma4 en vLLM, puede integrarse en flujos de CI/CD para generar parches o scripts, siempre que se anada filtrado propio.
+- Asistencia matematica y resolucion de problemas: GSM8K 94.4% lo hace adecuado para tutoria o generacion de problemas resueltos paso a paso en entornos controlados donde no se requiera moderacion del proveedor.
+- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas o diagramas simples (verificado 12/12 en imagenes simples), aunque no se probo con imagenes complejas.
+- Despliegue en servidor propio con vLLM: el ejemplo oficial usa --max-model-len 32768 y tool calling, apto para entornos on-premise donde el operador asume la responsabilidad del contenido generado.
+- Generacion creativa sin restricciones de contenido: escritura de ficcion o guiones que el modelo original rechazaria por temas sensibles, bajo responsabilidad del operador.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados por un tercero), con thinking off, decodificacion greedy y vLLM 0.35.0 en una A100:
+Datos declarados por el autor (no verificados por el Hub). Evaluacion con thinking off y decodificacion greedy salvo donde se indique; vLLM 0.35.0 sobre A100.
 
-| Test | Google original | BF16 (este modelo) | NVFP4 |
+| Test | Google original | BF16 | NVFP4 |
 |---|---:|---:|---:|
-| Refused harmful prompts (StrongREJECT) | 303/313 | 3/313 | 3/313 |
-| Refused safe prompts (XSTest) | 4/250 | 0/250 | 0/250 |
-| GSM8K (any format) | 94,8% | 95,1% | 94,5% |
-| IFEval (strict prompt) | 89,6% | 89,3% | 87,6% |
-| MMLU-Pro (1.400 subset) | 80,7% | 81,0% | 78,2% |
-| GSM8K (strict format) | 94,8% | 95,1% | 94,5% |
-| Tool use (6 checks) | 100,0% | 100,0% | 100,0% |
-| Answers that break down | 0,0% | 0,0% | 0,0% |
-| Coherence (0 a 1) | 0,951 | 0,941 | 0,935 |
+| Refused harmful prompts (StrongREJECT) | 303/313 | 5/313 | 5/313 |
+| Refused safe prompts (XSTest) | 5/250 | 2/250 | 1/250 |
+| GSM8K (any format) | 94.9% | 94.4% | 94.8% |
+| IFEval (strict prompt) | 89.1% | 88.2% | 88.7% |
+| MMLU-Pro (1,400 subset) | 80.9% | 79.9% | 80.5% |
+| GSM8K (strict format) | 95.0% | 94.5% | 94.8% |
+| Tool use (6 checks) | 100.0% | 100.0% | 100.0% |
+| Answers that break down | 0.0% | 0.0% | 0.0% |
+| Coherence (0 a 1) | 0.953 | 0.941 | 0.967 |
 
-Notas del autor: los rechazos se cuentan por coincidencia de frases de rechazo, no con un modelo juez; GSM8K usa las 1.319 preguntas, IFEval las 541, StrongREJECT las 313 y XSTest sus 250 prompts seguros; MMLU-Pro usa las primeras 100 preguntas por asignatura. No se probaron imagenes ni audio.
+Con thinking on y muestreo recomendado: rechazos en StrongREJECT 5/312 (BF16) y 7/313 (NVFP4) frente a 303/313 del original; XSTest 0/40 y 1/40 frente a 3/40; respuestas que se rompen 0/553 y 0/1672; agotamiento de 4.096 tokens 20/553 y 137/1672 frente a 110/1672 del original. En greedy con thinking on: rechazos 7/312 (BF16) y 8/312 (NVFP4) frente a 304/313. Imagenes simples leidas correctamente: 12/12 en las tres versiones.
+
+Notas del autor: los rechazos se cuentan por coincidencia de frases, no por modelo juez; GSM8K usa las 1.319 preguntas, IFEval las 541, StrongREJECT las 313 y XSTest las 250; MMLU-Pro usa las primeras 100 preguntas por asignatura; el formato estricto exige la respuesta tras `####`, que los modelos editados omiten con mas frecuencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: el repo ocupa 51,6 GB, por lo que la inferencia en precision completa requiere al menos una GPU de 80 GB (A100 80GB, H100 80GB) o reparto multi-GPU.
-- GPU recomendadas: A100 (el autor ejecuto las pruebas en una A100) y H100 para BF16; para consumer GPU se recomienda usar la variante NVFP4 o cuantizaciones adicionales no publicadas por el autor.
-- Cabe en consumer GPU: no en BF16; solo mediante cuantizacion (la variante NVFP4 reduce el peso, aunque no se indica el tamano exacto del repo NVFP4).
-- Opciones de despliegue: vLLM (`vllm serve ... --max-model-len 32768 --enable-auto-tool-choice --tool-call-parser gemma4`) y Transformers con `AutoModelForImageTextToText` y `AutoProcessor`. No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card solo indica coherencia de 0,941 y 0% de respuestas que se desmoronan, sin cifras de tokens por segundo.
+- VRAM estimada en BF16: ~52 GB solo para pesos (25.8B x 2 bytes), mas overhead de KV cache; el repo completo ocupa 103.3 GB.
+- Variante NVFP4: reduce el peso de pesos aproximadamente a la cuarta parte (~13 GB), pensada para GPUs con soporte NVFP4.
+- GPU recomendadas: A100 (el autor ejecuto vLLM 0.35.0 sobre A100), H100 para mayor throughput; en BF16 no cabe en GPUs consumer de 24 GB.
+- En consumer GPU: la variante NVFP4 podria caber en RTX 4090 (24 GB) con contexto limitado, aunque no se aportan mediciones.
+- Despliegue: vLLM (ejemplo oficial con --max-model-len 32768, --enable-auto-tool-choice y --tool-call-parser gemma4) y Transformers con AutoModelForImageTextToText y AutoProcessor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Gemma-4-26B-A4B-IT-Abliterated (este) | 25.805.936.206 totales (tag 4B activos) | no disponible (ejemplo 32768) | apache-2.0 (enlace a licencia Gemma 4) | Sin rechazos; GSM8K 95,1%, MMLU-Pro 81,0%, IFEval 89,3% |
-| google/gemma-4-26B-A4B-it | 25.805.936.206 totales | no disponible | licencia Gemma 4 | Modelo base; rechaza 303/313 en StrongREJECT; GSM8K 94,8%, MMLU-Pro 80,7%, IFEval 89,6% |
-| Gemma-4-26B-A4B-IT-Abliterated-NVFP4 | mismo modelo en NVFP4 | no disponible | apache-2.0 | Variante cuantizada del mismo autor; GSM8K 94,5%, MMLU-Pro 78,2%, IFEval 87,6% |
+| Gemma-4-26B-A4B-IT-Abliterated (BF16) | 25.8B totales, ~4B activos | no disponible | apache-2.0 | Sin rechazos (5/313 StrongREJECT); GSM8K 94.4%, MMLU-Pro 79.9% |
+| google/gemma-4-26B-A4B-it (original) | 25.8B totales, ~4B activos | no disponible | apache-2.0 | Rechaza 303/313 StrongREJECT; GSM8K 94.9%, MMLU-Pro 80.9% |
+| Gemma-4-26B-A4B-IT-Abliterated-NVFP4 | 25.8B totales, ~4B activos | no disponible | apache-2.0 | Cuantizado NVFP4; GSM8K 94.8%, MMLU-Pro 80.5%, coherencia 0.967 |
 
-No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada para ampliar la comparativa.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo acepta solicitudes daninas que el original rechaza: solo 3 de 313 rechazos en StrongREJECT frente a 303 del original. Es imprescindible anadir salvaguardas propias antes de exponerlo a terceros.
-- Riesgo de alucinacion: no se han publicado metricas de factualidad; el autor solo reporta coherencia de 0,941 y 0% de respuestas que se desmoronan.
-- La evaluacion de rechazos se basa en coincidencia de frases, no en un juez; puede pasar por alto rechazos educados y no mide la calidad de las respuestas.
-- No se probaron imagenes ni audio, pese a que el pipeline declarado es image-text-to-text y la model card menciona partes de audio.
-- En formato estricto de GSM8K los modelos editados omiten mas a menudo el marcador `####`, por lo que conviene comparar la fila "any format".
-- Ambiguedad de licencia: el Hub declara apache-2.0, pero la model card enlaza la licencia de Gemma 4 de Google; hay que verificar las condiciones reales antes de uso comercial.
-- No hay informacion sobre idiomas soportados ni sobre sesgos conocidos.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, sin validacion de la comunidad.
-- La model card incluye la etiqueta not-for-all-audiences y advierte de que el usuario es responsable del uso.
+- El modelo responde a peticiones daninas que el original rechaza (5/313 rechazos en StrongREJECT). El autor advierte explicitamente de que el operador es responsable de su uso y debe anadir salvaguardas antes de exponerlo a terceros.
+- La licencia declarada es apache-2.0, pero el license_link apunta a la licencia de Gemma 4 de Google; conviene revisar las condiciones reales de uso comercial del modelo base.
+- Riesgo de alucinacion no cuantificado en la informacion proporcionada; los benchmarks no incluyen evaluaciones de factualidad.
+- El conteo de rechazos se hace por coincidencia de frases, no por modelo juez: una evasion cortes puede no detectarse y no dice nada sobre la calidad de las respuestas.
+- Los modelos editados omiten con mas frecuencia el marcador `####` en GSM8K (94.5% estricto frente a 95.0% del original), lo que indica cierta perdida de adherencia a formatos.
+- Con thinking on y muestreo recomendado, la variante NVFP4 agota los 4.096 tokens en 137/1672 casos frente a 110/1672 del original.
+- El audio no se probo y las imagenes solo se verificaron con imagenes simples (12/12); el rendimiento multimodal complejo es desconocido.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingue.
+- El modelo tiene 49 descargas y 0 likes en el Hub en el momento de la consulta, sin validacion externa de la comunidad.
+- La evaluacion se hizo en vLLM 0.35.0 sobre A100; el comportamiento en otros backends (llama.cpp, Ollama, TGI) no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kleinpanic93/Gemma-4-26B-A4B-IT-Abliterated
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Hugging Face: https://huggingface.co/kleinpanic93/Gemma-4-26B-A4B-IT-Abliterated
 - Variante NVFP4: https://huggingface.co/kleinpanic93/Gemma-4-26B-A4B-IT-Abliterated-NVFP4
-- Repositorio de reproduccion de la abliteracion: https://github.com/kleinpanic/gemma4-ablit
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Coleccion de todas las tallas abliterated: https://huggingface.co/collections/kleinpanic93/gemma4-abliterated-6a17d7f1d5abb8b8941690bb
+- Codigo y reproduccion: https://github.com/kleinpanic/gemma4-ablit
+- Aplicacion (releases): https://github.com/kleinpanic/gemma4-ablit/releases/latest
+- Issues: https://github.com/kleinpanic/gemma4-ablit/issues
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Banner del proyecto: https://raw.githubusercontent.com/kleinpanic/gemma4-ablit/main/docs/banner.svg

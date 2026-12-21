@@ -2,77 +2,81 @@
 
 ## Resumen
 
-Poneglyph-Classifier es un clasificador de imagenes desarrollado por el usuario Remidesbois y publicado en Hugging Face bajo licencia MIT. Su tarea es determinar el tipo de pagina de un tomo de manga: distingue entre `cover` (portadas de volumen, portadas interiores y paginas de titulo de capitulo), `story_page` (paginas narrativas de lectura), `annexe` (secciones SBS, galerias de fan art, notas del autor y paginas extra) y `summary` (indices y resumenes de volumen).
+Poneglyph-Classifier es un clasificador de imagenes basado en MobileNetV3-Small, desarrollado por Remidesbois, que etiqueta las paginas de un volumen de manga de One Piece en cuatro categorias: portada, pagina narrativa, anexo (SBS, fan art, notas del autor, bonus) y resumen. El objetivo es filtrar automaticamente las paginas no narrativas antes de ejecutar OCR o deteccion de globos de dialogo en un pipeline de digitalizacion de manga.
 
-Tecnicamente es un MobileNetV3-Small, una red convolucional ligera de la familia MobileNetV3 pensada para inferencia en dispositivos con recursos limitados. Recibe tensores RGB de `[1, 3, 224, 224]` y devuelve `[1, 4]` logits con el orden de clases `['cover', 'story_page', 'annexe', 'summary']`. Se distribuye principalmente como modelo ONNX estatico en FP32, ejecutable tanto en backend con `onnxruntime` como directamente en navegador con `onnxruntime-web`, ademas de un checkpoint de PyTorch.
+El modelo se distribuye como un ONNX estatico de aproximadamente 6 MB en FP32, pensado tanto para inferencia en navegador con `onnxruntime-web` como en backend con `onnxruntime`. Se entreno sobre los volumenes 1 a 6 de One Piece (1.219 paginas) y se evaluo sobre el tomo 7, completamente reservado, obteniendo un 99,49 % de accuracy (195/196) y un macro-F1 de 0,9845.
 
-Su relevancia es acotada pero practica: automatiza una fase de preprocesado que hoy se hace de forma manual en proyectos de digitalizacion, OCR, traduccion automatica o catalogacion de manga. El autor reporta una exactitud del 99,49% sobre el tomo 7 de One Piece, usado como conjunto de test completamente apartado del entrenamiento. El repositorio no tiene descargas ni interacciones registradas en el momento de la consulta.
+Su relevancia radica en que resuelve un paso previo y barato en pipelines de vision para manga: descartar tapas, indices y paginas de extras con un modelo de 6 MB y baja latencia, evitando que los modelos de OCR y deteccion procesen paginas que no contienen narrativa. La principal limitacion es que esta especializado en un unico manga y en un preprocesado muy concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MobileNetV3-Small (CNN) |
-| Parametros totales | no disponible (la variante Small de MobileNetV3 es una arquitectura ligera orientada a edge) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija de 224x224 px) |
-| Tipos de cuantizacion | no disponible; el artefacto publicado es ONNX estatico en FP32 |
-| Idiomas soportados | no aplica / no disponible (clasificacion de imagenes, no procesa texto) |
+| Arquitectura | MobileNetV3-Small (CNN de vision) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de clasificacion de imagen) |
+| Tipos de cuantizacion | no disponible (se distribuye en FP32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (clasificacion de imagen; etiquetas en ingles) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`page_type_classifier.onnx`, FP32) y checkpoint PyTorch (`final.pt`) |
-| Entrada | `[1, 3, 224, 224]` RGB |
-| Salida | `[1, 4]` logits; orden `['cover', 'story_page', 'annexe', 'summary']` |
-| Preprocesado | resize del lado corto a 256, center crop 224x224, normalizacion ImageNet (mean `[0.485, 0.456, 0.406]`, std `[0.229, 0.224, 0.225]`) |
-| Artefactos adicionales | `page_type_classifier.metadata.json` (contrato de preprocesado y clases), `metrics.json` (metricas de entrenamiento y evaluacion) |
-| Tamano del repositorio | 0.0 GB (segun Hugging Face) |
+| Formato de pesos | ONNX (FP32) y checkpoint PyTorch (`final.pt`) |
+
+Otros datos tecnicos relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Entrada | `[1, 3, 224, 224]` RGB, tensor `input` |
+| Salida | `[1, 4]` logits, tensor `logits` |
+| Orden de clases | `['cover', 'story_page', 'annexe', 'summary']` |
+| Preprocesado | Resize del lado corto a 256, center crop 224x224, normalizacion ImageNet (mean `[0.485, 0.456, 0.406]`, std `[0.229, 0.224, 0.225]`) |
+| Tamano del repo | 0,0 GB (segun Hugging Face) |
 | Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MobileNetV3-Small, una CNN con bloques de convolucion separable en profundidad, mecanismos de atencion tipo squeeze-and-excitation y funciones de activacion h-swish. Se ha ajustado para una tarea de clasificacion de 4 clases sobre imagenes de 224x224, y se exporta a ONNX en FP32 con entrada estatica, lo que permite ejecutarlo en CPU sin dependencias de GPU ni de frameworks de deep learning completos.
+La arquitectura es MobileNetV3-Small, una red convolucional ligera disenada para inferencia en dispositivos con recursos limitados. El modelo recibe una imagen RGB de 224x224 y devuelve cuatro logits, uno por clase. El preprocesado es parte del contrato del modelo: se redimensiona el lado corto a 256 y se aplica un center crop de 224x224, de modo que en paginas de manga en formato vertical el recorte cubre solo la zona central de la pagina. La precision reportada solo es valida con ese preprocesado exacto.
 
-El conjunto de entrenamiento se extrajo directamente de volumenes CBZ autenticos de One Piece, tomos 1 a 6, y el tomo 7 se reservo integramente como test. El autor indica que el etiquetado fue validado al 100% por una persona. El total asciende a 1.415 paginas: 1.177 de tipo `story_page`, 169 de tipo `annexe`, 62 de tipo `cover` y 7 de tipo `summary`. No se documenta en la model card el numero de tokens ni de epocas, la composicion exacta del dataset mas alla de los tomos indicados, ni si se aplicaron tecnicas de aumento de datos, regularizacion, RLHF o DPO (no aplicables a este tipo de tarea). Tampoco se detalla el procedimiento de ajuste fino ni los hiperparametros.
+El entrenamiento se realizo sobre los volumenes 1 a 6 de One Piece, con 1.219 paginas etiquetadas y validadas manualmente al 100 %: 1.013 de `story_page`, 147 de `annexe`, 53 de `cover` y 6 de `summary`. Se usaron 8 epocas (3 de warm-up), batch size 64, learning rate 3e-4, weight decay 1e-4 y semilla 42. El modelo final se selecciono a partir de una ejecucion previa de seleccion con el tomo 7 reservado (mejor epoca: 8) y despues se reentreno con todos los datos etiquetados excluyendo el tomo 7 durante las mismas 8 epocas. No se documentan el optimizador, las tecnicas de aumento de datos, el reparto de pesos de perdida para compensar el fuerte desbalance de clases ni si el backbone se inicializo con pesos de ImageNet (se usa normalizacion ImageNet, pero no se confirma la inicializacion preentrenada).
 
 ## Capacidades
 
-- Clasificacion de paginas de manga en cuatro categorias excluyentes: `cover`, `story_page`, `annexe` y `summary`.
-- Distincion entre contenido narrativo, portadas y portadas interiores, paginas de titulo de capitulo, secciones SBS, galerias de fan art, notas del autor, paginas extra, indices y resumenes de volumen.
-- Inferencia en CPU mediante `onnxruntime` con el proveedor `CPUExecutionProvider`.
-- Ejecucion en navegador mediante `onnxruntime-web`, sin necesidad de backend.
-- Exportacion a PyTorch para reajuste fino o integracion en pipelines existentes.
-- Preprocesado autocontenido y documentado en un fichero de metadatos, lo que reduce el riesgo de desajustes entre entrenamiento e inferencia.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generacion de texto, vision general, audio ni modo de pensamiento. Es exclusivamente un clasificador de imagen de proposito acotado.
+- Clasificacion de imagenes de paginas de manga en cuatro clases: `cover`, `story_page`, `annexe` y `summary`.
+- Deteccion de paginas no narrativas (tapas, indices, SBS, fan art, notas del autor, bonus) para filtrarlas antes de OCR y deteccion.
+- Inferencia en navegador mediante `onnxruntime-web` y en backend mediante `onnxruntime`.
+- Ejecucion en CPU con un modelo ONNX de aproximadamente 6 MB en FP32.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues: es un clasificador de imagen de cuatro clases.
+- No dispone de modo de pensamiento ni de salida de texto libre.
 
 ## Casos de uso
 
-- Ingesta automatizada de bibliotecas de manga: al importar volumenes CBZ o CBZ escaneados, el clasificador etiqueta cada pagina para separar el contenido narrativo del paratexto, permitiendo generar indices y estructuras de navegacion sin intervencion manual.
-- Limpieza de datasets para OCR y traduccion automatica: los pipelines de reconocimiento de texto y traduccion rinden mejor si se alimentan solo con paginas narrativas; descartar de forma automatica portadas, indices y anexos evita ruido y reduce coste de computo.
-- Catalogacion y generacion de metadatos en plataformas de lectura digital: el tipo de pagina puede almacenarse como metadato por pagina y usarse para construir vistas de solo historia, saltar anexos o resaltar extras del autor.
-- Preprocesado para deteccion de paneles y analisis de layout: los modelos de segmentacion de viñetas asumen paginas narrativas; este clasificador actua como filtro previo en la cadena.
-- Digitalizacion y control de calidad de escaneos: al procesar un lote de escaneos, las paginas de tipo `cover` o `summary` detectadas en posiciones inesperadas pueden señalar errores de orden, paginas duplicadas o faltantes.
-- Lectura asistida en navegador: gracias al artefacto ONNX y a `onnxruntime-web`, una aplicacion web puede clasificar paginas en el propio cliente sin enviar imagenes a un servidor, lo que simplifica el cumplimiento de privacidad y elimina coste de backend.
-- Investigacion sobre clasificacion documental: sirve como linea base ligera y reproducible para experimentos de clasificacion de tipos de pagina en otros corpus, con un contrato de preprocesado y clases explicitamente documentado.
+- Filtrado previo en pipelines de digitalizacion de manga: el clasificador descarta tapas, indices y paginas de extras antes de invocar modelos de deteccion de globos y OCR, reduciendo el coste computacional y los falsos positivos en paginas sin narrativa.
+- Deteccion automatica de portadas en bibliotecas CBZ: al procesar un volumen, las paginas etiquetadas como `cover` se pueden usar para generar miniaturas o metadatos de portada sin intervencion manual.
+- Separacion de paginas de anexos para catalogacion: las paginas `annexe` (SBS, fan art, notas del autor) se pueden enrutar a un flujo distinto o excluirse de la transcripcion narrativa.
+- Limpieza de corpus para entrenamiento de modelos de vision: al construir un dataset de paginas narrativas, el clasificador permite eliminar automaticamente portadas y resumenes con un modelo de 6 MB ejecutable en CPU.
+- Inferencia en navegador para herramientas de lectura: gracias al ONNX y a `onnxruntime-web`, un visor web puede clasificar paginas localmente en el cliente sin enviar imagenes a un servidor.
+- Control de calidad en pipelines de OCR: si el OCR devuelve texto vacio o anomalo, el clasificador permite comprobar si la pagina era realmente narrativa o si se trato de una portada o un anexo mal procesado.
+- Enrutado de paginas en un sistema de gestion documental de manga: las paginas `summary` (indice o resumen del volumen) se pueden dirigir a un modulo de extraccion de capitulos, mientras que las `story_page` siguen el flujo de lectura.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el tomo 7 de One Piece (196 paginas), completamente apartado del entrenamiento:
+Evaluacion sobre el tomo 7 de One Piece (196 paginas), completamente reservado durante el entrenamiento:
 
-| Metrica global | Valor |
+| Metrica | Valor |
 |---|---|
-| Exactitud (accuracy) | 99,49% (195/196) |
-| Macro F1 | 0,9845 |
-| Perdida de validacion | 0,0476 |
+| Accuracy | 99,49 % (195/196) |
+| Macro-F1 | 0,9845 |
+| Validation loss | 0,0476 |
 
-Metricas por clase:
+Metricas por clase en el tomo 7:
 
 | Clase | Soporte | Precision | Recall | F1 |
 |---|---|---|---|---|
-| `annexe` | 22 | 100,0% | 100,0% | 1,000 |
-| `summary` | 1 | 100,0% | 100,0% | 1,000 |
-| `story_page` | 164 | 99,39% | 100,0% | 0,997 |
-| `cover` | 9 | 100,0% | 88,89% | 0,941 |
+| `annexe` | 22 | 100,0 % | 100,0 % | 1,000 |
+| `summary` | 1 | 100,0 % | 100,0 % | 1,000 |
+| `story_page` | 164 | 99,39 % | 100,0 % | 0,997 |
+| `cover` | 9 | 100,0 % | 88,89 % | 0,941 |
 
-Matriz de confusion reportada por el autor:
+Matriz de confusion (tomo 7):
 
 ```
                Predicted
@@ -83,44 +87,41 @@ annexe           0         0          22        0
 summary          0         0           0        1
 ```
 
-El unico error del conjunto de test es una pagina de portada clasificada como `story_page`. No se han publicado resultados comparativos con otros modelos ni benchmarks externos (ImageNet u otros) en la informacion disponible.
+El unico error es una pagina `cover` predicha como `story_page`. Como referencia, un predictor de clase mayoritaria obtendria un 83,7 % (164/196) en el tomo 7. No se reportan baselines externos ni comparaciones con otras arquitecturas. Los valores de `metrics.json` corresponden a la ejecucion de seleccion con el tomo 7 reservado; los pesos publicados se reentrenaron con todos los datos etiquetados excluyendo el tomo 7, y no se almacena una puntuacion separada del modelo reentrenado sobre el tomo 7.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo se distribuye como ONNX FP32 estatico y el ejemplo de uso oficial emplea `CPUExecutionProvider`, por lo que no requiere GPU.
-- VRAM estimada para GPU: no disponible; al ser una red del orden de millones de parametros y con entrada fija de 224x224, la huella es muy reducida y cabe en cualquier GPU consumer con varios GB de memoria, incluidas integradas.
-- GPUs recomendadas: no disponible en la informacion proporcionada. Por el perfil de la arquitectura no necesita A100 ni H100; una RTX 4090 o incluso una GPU integrada serian suficientes en caso de querer acelerar el proceso.
-- Compatibilidad con GPU consumer: si, en la practica cualquier GPU consumer moderna o incluso CPU sola. No se especifica ningun requisito minimo.
-- Opciones de despliegue: ONNX Runtime en backend (`onnxruntime`) y en navegador (`onnxruntime-web`). Los servidores de inferencia para modelos de lenguaje (vLLM, TGI, llama.cpp, Ollama) no son aplicables a este modelo.
-- Latencia y throughput estimados: no disponible. No se han publicado mediciones de tiempo por imagen ni de imagenes por segundo.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un ONNX FP32 de aproximadamente 6 MB, el modelo cabe holgadamente en memoria de CPU o GPU.
+- GPU recomendadas: no se especifican; el modelo esta pensado para ejecucion en CPU mediante `CPUExecutionProvider` de ONNX Runtime.
+- Cabe en GPU consumer: si, en cualquier GPU consumer, aunque no es necesario; tambien se ejecuta en CPU.
+- Opciones de despliegue: `onnxruntime` en Python, `onnxruntime-web` en navegador, y carga del checkpoint `final.pt` con PyTorch para reentrenamiento o inferencia en ese framework.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia cualitativa, la tarea podria abordarse con otras CNN de clasificacion de imagen (EfficientNet-B0, ResNet-50, MobileNetV3-Large) o con modelos de vision-lenguaje de uso general, pero no hay datos de rendimiento de esas alternativas sobre este corpus concreto.
+No se dispone de comparaciones con otros clasificadores de tipo de pagina de manga en la informacion proporcionada. Como referencia interna del propio proyecto, el autor menciona otros modelos de la familia Poneglyph (deteccion de globos y orden de lectura, OCR de globos y recuperacion de paginas), pero no se aportan datos comparativos de rendimiento.
 
-| Modelo | Arquitectura | Parametros | Contexto/entrada | Licencia | Rendimiento en esta tarea |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Poneglyph-Classifier | MobileNetV3-Small | no disponible | 224x224 RGB | MIT | 99,49% accuracy, macro F1 0,9845 (test tomo 7) |
-| EfficientNet-B0 (ajustado) | CNN | no disponible | variable | variable | no disponible |
-| ResNet-50 (ajustado) | CNN | no disponible | 224x224 | variable | no disponible |
-| MobileNetV3-Large (ajustado) | CNN | no disponible | 224x224 | variable | no disponible |
+| Poneglyph-Classifier (MobileNetV3-Small) | no disponible (ONNX de ~6 MB) | no aplica | 99,49 % accuracy, macro-F1 0,9845 en tomo 7 | MIT | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado exclusivamente con One Piece tomos 1 a 6. No hay evidencia de que generalice a otras series, otras editoriales, otras ediciones o a manga en otros idiomas.
-- Vocabulario de clases fijo y cerrado: solo cuatro categorias. Cualquier pagina que no encaje (publicidad, paginas en blanco, galeradas) se forzara a una de las cuatro clases.
-- Desbalanceo severo en el entrenamiento: 1.177 paginas de `story_page` frente a 7 de `summary`. Las metricas de clases minoritarias (`summary`, soporte 1; `cover`, soporte 9) tienen muy poca base estadistica y no deben interpretarse como robustas.
-- Politica de muestreo en el test: solo una pagina de tipo `summary` y nueve de tipo `cover` en el conjunto de evaluacion, lo que limita la fiabilidad de las metricas por clase.
-- Confusion documentada: el unico error del test es una portada clasificada como pagina de historia, lo que sugiere debilidad en la discriminacion de ciertas portadas o portadas interiores.
-- Resolucion de entrada baja (224x224 tras resize y center crop): se pierde detalle fino de la pagina, lo que puede afectar a casos ambiguos.
-- Sin OCR ni comprension de contenido: el modelo clasifica la pagina como imagen, no lee ni interpreta el texto.
-- Riesgo de sesgo hacia el estilo grafico y el layout de la edicion concreta de One Piece empleada en el entrenamiento (formato de tankobon, maquetacion de la editorial). Un cambio de maquetacion o de proporcion de pagina puede degradar el rendimiento.
-- No se documentan sesgos demograficos ni de contenido, pero al operar sobre texto e imagenes de manga puede heredar los sesgos presentes en el material original.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de copyright y la licencia. No se indica ninguna restriccion adicional.
-- Madurez del artefacto: repositorio sin descargas ni likes, tamano reportado de 0.0 GB y publicacion reciente. No hay evidencia de uso en produccion ni de validacion por terceros.
-- Ausencia de informacion sobre el proceso de ajuste fino, hiperparametros y aumento de datos, lo que dificulta reproducir el resultado.
+- El modelo esta entrenado exclusivamente con volumenes de One Piece (tomos 1 a 6); su generalizacion a otros mangas, editoriales o formatos de pagina no esta evaluada.
+- La evaluacion se realizo sobre un unico tomo reservado (196 paginas), con solo 9 ejemplos de `cover`, 1 de `summary` y 22 de `annexe`; las metricas por clase con soporte tan bajo tienen alta incertidumbre.
+- El fuerte desbalance de clases (83 % de `story_page`) implica que las clases minoritarias estan representadas por muy pocos ejemplos (62 `cover` y 7 `summary` en total).
+- La precision reportada solo es valida con el preprocesado exacto (resize del lado corto a 256, center crop 224x224 y normalizacion ImageNet); en paginas verticales el recorte cubre solo la zona central.
+- No se documentan el optimizador, el aumento de datos, el reparto de pesos de perdida ni la inicializacion del backbone, lo que dificulta la reproducibilidad.
+- Los pesos publicados se reentrenaron con todos los datos etiquetados excluyendo el tomo 7, pero no se almacena una evaluacion separada de esos pesos reentrenados sobre el tomo 7.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de clasificacion erronea en paginas atipicas (el unico error observado fue una portada clasificada como pagina narrativa).
+- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el contenido de las imagenes de manga utilizadas para entrenar puede estar sujeto a derechos de autor independientes de la licencia del modelo.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face, por lo que no cuenta con validacion de la comunidad.
+- El modelo no proporciona texto, por lo que no tiene capacidades multilingues ni de generacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Remidesbois/Poneglyph-Classifier
-- La busqueda web realizada no ha devuelto ningun resultado relevante sobre este modelo: los enlaces recuperados corresponden a sitios de cuestionarios de autoescuela (DRPCIV) en rumano y no guardan relacion con el modelo. No se dispone de paper, blog, repositorio adicional ni demo asociados.
+- Hugging Face: https://huggingface.co/Remidesbois/Poneglyph-Classifier
+- Modelo relacionado (deteccion de globos y orden de lectura): https://huggingface.co/Remidesbois/poneglyph-readernet
+- Modelo relacionado (OCR de globos): https://huggingface.co/Remidesbois/poneglyph-trocr-large-fr
+- Modelo relacionado (recuperacion de paginas): https://huggingface.co/Remidesbois/poneglyph-f2llm-v2-160m-retrieval

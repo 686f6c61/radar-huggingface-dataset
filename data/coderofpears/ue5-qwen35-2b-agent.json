@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "coderofpears/ue5-qwen35-2b-agent",
+  "slug": "coderofpears-ue5-qwen35-2b-agent",
+  "author": "coderofpears",
+  "url": "https://huggingface.co/coderofpears/ue5-qwen35-2b-agent",
+  "created_at": "2026-12-21T01:21:03.000Z",
+  "updated_at": "2026-12-21T01:23:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2213241664,
+  "parameters_human": "2.21B",
+  "storage_bytes": 4446553468,
+  "storage_human": "4.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

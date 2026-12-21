@@ -2,95 +2,91 @@
 
 ## Resumen
 
-DenSpark es un GGUF derivado de Qwen4-35B-A3B, publicado por el usuario wclin, que integra tres LoRA sobre la cuantización Unsloth UD-Q4_K_M del modelo base: LPFchan Multilingual-Fix v3.2 (corrección de chino tradicional), Pi-Agent v4 (refuerzo de tool calling para agentes de codificación) y Baguvics langleak-fix v1.0 (corrección de fugas de idioma). El resultado es un único archivo de unos 32,8 GiB con arquitectura MoE (`qwen4exp`) de 41 bloques y 256 expertos (8 activos más experto compartido), con atención híbrida Gated-DeltaNet y atención completa cada 4 capas.
+DenSpark es un fine-tune multimodal de Qwen4-35B-A3B distribuido como un único archivo GGUF cuantizado en Q4_K_M. Lo publica el usuario wclin y combina tres LoRA sobre la base Unsloth UD-Q4_K_M: LPFchan Multilingual-Fix v3.2 (reparación de chino tradicional), Pi-Agent v4 (refuerzo de tool calling para agentes de código) y Baguvics langleak-fix v1.0 (corrección de fugas de idioma). El resultado es un modelo de 56.376.690.560 parámetros totales con arquitectura MoE (`qwen4exp`), 256 expertos con 8 activos más un experto compartido, y una ventana declarada de 1.048.576 tokens.
 
-El modelo es multimodal nativo (texto, imagen y vídeo), aunque el codificador visual se distribuye aparte como `mmproj-F16.gguf` (858 MiB, F16), siguiendo el diseño estándar de los GGUF de Qwen4. La ventana de contexto declarada alcanza 1.048.576 tokens, con un indexador disperso de top_k=2048, Hyper-Connection y una cabeza de borrador MTP de 1 capa. Se distribuye bajo licencia Apache-2.0, igual que sus cuatro componentes.
+El modelo resuelve un problema muy concreto: obtener un GGUF "todo en uno" que mantenga las capacidades multimodales (texto + visión) del Qwen4 original mientras corrige tres debilidades habituales en el chino tradicional (mezcla simplificado/tradicional, fugas de idioma y fiabilidad en tool calling). Es relevante porque permite desplegar un MoE de ~35B activos en hardware consumer con llama.cpp y `--jinja`, sin necesidad de ensamblar LoRA por separado.
 
-Su relevancia radica en que agrupa en un solo archivo tres ajustes post-entrenamiento orientados a casos concretos (chino tradicional correcto, tool calling robusto y ausencia de fugas de idioma) que normalmente habría que aplicar por separado. No obstante, el propio autor reconoce que la verificación del combinado de las tres LoRA es parcial.
+El autor advierte explícitamente de que la parte de razonamiento (etiquetas think) está parcialmente desactivada en esta versión, por lo que las tareas de razonamiento largo pueden ser incompletas; DenSpark2 está en pruebas para corregirlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4exp` (MoE): 41 bloques, 256 expertos (8 activos + experto compartido), atención híbrida Gated-DeltaNet + atención completa cada 4 capas, indexador disperso top_k=2048, Hyper-Connection, cabeza MTP de 1 capa |
-| Parametros totales | 56.376.690.560 (según metadatos del Hub); el nombre del modelo indica 35B-A3B |
-| Parametros activos | 3B (según denominación A3B del modelo base) |
+| Arquitectura | `qwen4exp`: 41 bloques, MoE con 256 expertos (8 activos) + experto compartido; atención híbrida (Gated-DeltaNet + atención completa cada 4 capas), sparse indexer (top_k=2048), Hyper-Connection, MTP draft head de 1 capa |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | No disponible de forma explícita; el nombre del modelo base indica ~3B activos (Qwen4-35B-A3B) |
 | Longitud de contexto | 1.048.576 tokens (declarada) |
-| Tipos de cuantizacion | Q4_K (GGUF `file_type=15`), calibración imatrix de Unsloth (632 entradas / 93 chunks); el codificador visual va en F16 |
-| Idiomas soportados | No disponible (la model card menciona chino tradicional y corrección de fugas de idioma, sin listado oficial) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivo único `DenSpark.gguf`, 35.184.586.816 bytes ≈ 32,8 GiB, 912 tensores) + `mmproj-F16.gguf` (858 MiB) |
+| Tipos de cuantizacion | Q4_K_M (GGUF `file_type=15`), imatrix de Unsloth (632 entradas / 93 chunks) |
+| Idiomas soportados | No disponibles en los metadatos; la model card menciona chino tradicional, chino simplificado e inglés |
+| Licencia | Apache-2.0 (los cuatro componentes: base y tres LoRA) |
+| Formato de pesos | GGUF (archivo único de 35.184.586.816 bytes, ≈32,8 GiB, 912 tensores) + `mmproj-F16.gguf` (858 MiB) para visión |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es `qwen4exp`, un transformer con mezcla de expertos de 256 expertos y 8 activos más un experto compartido. Combina capas Gated-DeltaNet (atención lineal recurrente) con atención completa cada 4 capas, un indexador disperso con top_k=2048 para gestionar el contexto largo, Hyper-Connection entre capas y una cabeza de predicción multi-token (MTP) de 1 capa que actúa como borrador para decodificación especulativa. El modelo base es Qwen/Qwen4-35B-A3B y el pipeline es `image-text-to-text`.
+DenSpark no se entrena desde cero: es un "bake" de tres LoRA aplicados sobre `unsloth/Qwen4-35B-A3B-GGUF` en cuantización UD-Q4_K_M (dos shards fusionados). La LoRA A (LPFchan Multilingual-Fix v3.2, rank 37) modifica únicamente `output.weight` para corregir la mezcla de chino simplificado en respuestas en tradicional. La LoRA B (Pi-Agent v4) afecta a atención, Gated-DeltaNet y MLP del experto compartido, y refuerza el tool calling orientado a agentes de código. La LoRA C (Baguvics langleak-fix v1.0) toca 130 tensores para reducir fugas de idioma, especialmente en chino tradicional.
 
-El proceso de construcción es un "bake" de tres LoRA sobre la cuantización UD-Q4_K_M de Unsloth (dos shards fusionados): LPFchan Multilingual-Fix v3.2, que solo modifica `output.weight` con rank 37 para corregir la mezcla de chino simplificado y tradicional; Pi-Agent v4, que actúa sobre atención, Gated-DeltaNet y MLP de expertos compartidos para reforzar el tool calling en agentes de codificación; y Baguvics langleak-fix v1.0, que toca 130 tensores para corregir fugas de idioma. Las tres LoRA son Apache-2.0. La plantilla de chat Jinja (≈11,6 KB) va embebida y se aplica automáticamente con `llama.cpp --jinja`; las recomendaciones de muestreo integradas son temp=1.0, top_k=20 y top_p=0.95.
+La arquitectura subyacente `qwen4exp` es un transformer MoE híbrido: combina capas Gated-DeltaNet (atención lineal) con capas de atención completa cada 4 bloques, usa un sparse indexer con top_k=2048 y añade Hyper-Connection y una cabeza MTP de 1 capa para decodificación especulativa. El chat template Jinja (~11,6 KB) va embebido y se aplica automáticamente con `llama.cpp --jinja`. El autor aporta la configuración de muestreo recomendada: temp=1.0, top_k=20, top_p=0.95.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con etiquetas think activables (la model card indica que las respuestas de prueba incluyen la marca `[Start thinking]`).
-- Capacidad multimodal nativa: entrada de texto, imagen y vídeo, siempre que se cargue `mmproj-F16.gguf` junto al modelo principal.
-- Tool calling y function calling reforzados mediante la LoRA Pi-Agent v4, orientada a agentes de codificación y entornos de terminal (tag `terminal-bench`).
-- Razonamiento agéntico multi-paso y uso de herramientas en cadena.
-- Chino tradicional corregido (sin mezcla con simplificado) y mitigación de fugas de idioma.
-- Contexto muy largo: hasta 1.048.576 tokens declarados, con indexador disperso para eficiencia.
-- Decodificación especulativa mediante la cabeza MTP incluida en la arquitectura.
-- Modo conversacional con plantilla de chat Jinja embebida.
+- Generación de texto y razonamiento en modo thinking (etiquetas think), aunque el autor advierte de que esta versión tiene el thinking parcialmente desactivado y puede producir estructuras de razonamiento incompletas.
+- Capacidad multimodal nativa: entrada de texto, imágenes y vídeo; requiere el archivo `mmproj-F16.gguf` adjunto al repositorio.
+- Tool calling y function calling reforzados mediante la LoRA Pi-Agent v4, orientados a agentes de terminal y de código.
+- Soporte de agentes y razonamiento multi-paso (tags `agentic`, `terminal-bench`).
+- Multilingüismo con foco en chino tradicional, chino simplificado e inglés; el fix de langleak reduce fugas entre idiomas.
+- Optimización de eficiencia de tokens ("efficient-thinking", "token-efficient") para reducir el coste de razonamiento.
 
 ## Casos de uso
 
-- Agentes de codificación en terminal: la LoRA Pi-Agent v4 refuerza el tool calling, de modo que el modelo puede encadenar comandos de shell, edición de archivos y ejecución de tests dentro de un bucle agéntico; es adecuado porque el ajuste se hizo específicamente sobre trazas de agentes de codificación.
-- Atención al cliente en chino tradicional: la corrección de LPFchan v3.2 elimina la mezcla simplificado/tradicional, lo que hace viable un asistente en zh-TW sin post-procesado lingüístico.
-- Análisis de documentos extensos: con 1.048.576 tokens de contexto y el indexador disperso top_k=2048, se pueden procesar contratos, informes o bases de código completas en una sola pasada.
-- Procesamiento de imágenes y vídeo: cargando `mmproj-F16.gguf` se pueden hacer preguntas sobre capturas, diagramas o fotogramas de vídeo, útil para soporte técnico con capturas de pantalla.
-- Pipelines de automatización con herramientas: el soporte de function calling permite integrar el modelo en flujos que consultan APIs, bases de datos o sistemas internos mediante llamadas estructuradas.
-- Despliegue local en hardware de consumo de gama alta: al ser un único GGUF Q4_K de 32,8 GiB, cabe en equipos con 48 GB de memoria unificada (el autor reporta 43–51 t/s en un M4 Pro de 48 GB), lo que permite uso offline sin GPU de datacenter.
-- Asistentes multilingües con control de fugas: la LoRA langleak-fix reduce la aparición de fragmentos en el idioma equivocado, relevante en entornos donde el idioma de salida debe ser estricto.
+- Atención al cliente en chino tradicional: el modelo puede gestionar conversaciones multi-turno con ventana de 1.048.576 tokens y respuestas en tradicional coherente gracias a la LoRA LPFchan, lo que evita el defecto típico de mezclar simplificado en producción.
+- Agentes de terminal y automatización de DevOps: el refuerzo Pi-Agent v4 y el soporte de tool calling permiten encadenar comandos, leer salidas y decidir siguientes pasos en pipelines multi-paso.
+- Asistentes de código en IDE: integrable vía llama.cpp o vLLM con `--jinja` para aplicar el chat template embebido y ejecutar function calling sobre herramientas de edición y compilación.
+- Análisis de documentos con imágenes: al ser multimodal con `mmproj-F16.gguf`, puede extraer información de capturas, diagramas o documentos escaneados junto con texto de contexto largo.
+- Traducción y normalización simplificado → tradicional: el bake corrige la conversión y la fuga de idioma, útil en localización editorial o generación de documentación en tradicional.
+- Procesamiento de repositorios largos: la ventana de 1M tokens permite resumir o auditar codebases completos en una sola pasada, con la salvedad de que el thinking está parcialmente desactivado.
+- Despliegue local en estación de trabajo: en un M4 Pro de 48 GB el autor reporta 43–51 tokens/s en pruebas de humo con la versión de doble LoRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card solo reporta una prueba de humo de inferencia con la versión de doble LoRA: respuestas factuales correctas, aparición de la marca `[Start thinking]` y una velocidad de aproximadamente 43–51 tokens/s en un M4 Pro de 48 GB. No hay cifras de MMLU, HumanEval, GSM8K ni Terminal-Bench.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente pruebas internas: 4 sondas × 8/8 aciertos en la tercera ronda de validación (con etiquetas think presentes), revisión manual de corrección en tradicional e inglés, y una prueba de humo con 43–51 t/s en M4 Pro de 48 GB. El autor declara explícitamente como no realizados: la medición sistemática de mezcla simplificado/tradicional en la versión de tres LoRA, las pruebas específicas de tool calling y cualquier validación por terceros.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: el archivo principal ocupa 32,8 GiB; sumando `mmproj-F16.gguf` (858 MiB) y el espacio de trabajo del contexto, se recomienda un mínimo de 40–48 GB de memoria total para uso multimodal con contexto moderado.
-- GPU de datacenter: A100 80 GB, H100 80 GB o similares pueden cargar el modelo completo con margen amplio; también cabe en GPUs de 48 GB (A6000, L40S).
-- GPU de consumo: no cabe en GPUs de 24 GB (RTX 4090) sin descargar capas a RAM del sistema; en equipos con 48 GB de memoria unificada (Apple M4 Pro 48 GB) funciona según el autor a 43–51 t/s.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server` con `--jinja` y `--mmproj`), vLLM y Ollama (estos últimos detectan automáticamente el `mmproj` del mismo directorio según la model card).
-- Latencia y throughput: único dato disponible, 43–51 t/s en M4 Pro 48 GB; no hay mediciones en GPU.
-- Advertencia de memoria: el autor menciona un límite de memoria de 507 en oMLX/Splash y recomienda no tener otro modelo de 33 GB residente simultáneamente.
+- VRAM/RAM para inferencia: el GGUF Q4_K_M ocupa ≈32,8 GiB; sumar 858 MiB del `mmproj-F16.gguf` si se usa visión.
+- GPU recomendadas: no disponibles en la información proporcionada. En CPU/Apple Silicon el autor ha probado con M4 Pro de 48 GB a 43–51 t/s.
+- ¿Cabe en GPU consumer? Con 32,8 GiB de pesos, solo cabe en tarjetas con ≥40 GB (A100 40/80 GB, H100, RTX 6000 Ada, RTX 5090 32 GB queda justa y probablemente no permite cargar el mmproj). En GPUs de 24 GB no cabe sin offload a RAM.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con `--jinja` y `--mmproj`), vLLM y Ollama (detectan automáticamente el mmproj en el mismo directorio).
+- Latencia y throughput: 43–51 t/s reportados en M4 Pro 48 GB; no hay datos para GPU.
+- Nota del autor: en entornos oMLX/Splash existe un límite de memoria de 507 que puede impedir cargar el modelo si hay otro modelo de 33 GB residente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DenSpark (wclin) | 56,4B totales / 3B activos (metadatos) | 1.048.576 | Apache-2.0 | GGUF Q4_K con tres LoRA fusionadas; multimodal con mmproj aparte |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | 1.048.576 (según la model card de DenSpark) | Apache-2.0 | Modelo original sin los ajustes de chino tradicional, tool calling ni langleak |
-| unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_M) | 35B-A3B | No disponible | Apache-2.0 | Cuantización de referencia sobre la que se construye DenSpark; sin LoRA |
-| Qwen4-35B-A3B + LoRA individuales | 35B-A3B | No disponible | Apache-2.0 | Requiere aplicar cada LoRA por separado; DenSpark las agrupa en un archivo |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DenSpark (este) | 56,4B totales / ~3B activos (MoE) | 1.048.576 | Apache-2.0 | GGUF Q4_K_M + mmproj | Bake de 3 LoRA sobre Qwen4-35B-A3B; multimodal; thinking parcialmente desactivado |
+| Qwen/Qwen4-35B-A3B (base) | ~35B (MoE, 3B activos) | No disponible | Apache-2.0 | safetensors (y GGUF Unsloth) | Modelo original; sin los fixes de chino tradicional ni refuerzo de tool calling |
+| unsloth/Qwen4-35B-A3B-GGUF | ~35B (MoE) | No disponible | Apache-2.0 | GGUF UD-Q4_K_M | Cuantización base usada por DenSpark; sin LoRA aplicadas |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de benchmarks para comparar rendimiento numérico entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Verificación incompleta: el autor declara explícitamente que faltan la medición sistemática de mezcla de chino tradicional en la versión de tres LoRA, las pruebas específicas de tool calling y cualquier validación por terceros del combinado de las tres LoRA.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación; el único control es una prueba de humo con cuatro sondas.
-- Sesgos: no hay información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento del modelo base.
-- Idiomas: no se publica el listado oficial de idiomas soportados; los ajustes se centran en chino tradicional e inglés, por lo que el rendimiento en otros idiomas no está verificado.
-- Contexto: la ventana de 1.048.576 tokens es declarada, pero no se aportan mediciones de calidad de recuperación a longitudes extremas.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar que cada LoRA componente mantenga efectivamente esa licencia en su repositorio original.
-- Hardware: el tamaño (32,8 GiB) impide su uso en GPUs de consumo de 24 GB sin offloading, lo que degrada la latencia.
-- Multimodalidad: sin `mmproj-F16.gguf` el modelo no procesa imágenes; el archivo debe descargarse y cargarse explícitamente en `llama.cpp`.
-- Repositorio: el modelo figura como `gated: true` en la model card, lo que puede requerir aceptar condiciones de acceso en el Hub.
+- El autor advierte de que el thinking está parcialmente desactivado en esta versión: el razonamiento largo puede quedar incompleto y no debe usarse para diseños de razonamiento extenso hasta DenSpark2.
+- La combinación conjunta de las tres LoRA no ha sido validada por terceros; solo hay pruebas internas del autor.
+- No se han medido sistemáticamente la tasa de mezcla simplificado/tradicional ni el rendimiento en tool calling tras el bake.
+- Riesgo de alucinación no cuantificado; no hay benchmarks públicos.
+- Licencia Apache-2.0 en los cuatro componentes, por lo que el uso comercial está permitido, pero el modelo base declara `gated: true` en el Hub, lo que puede requerir aceptar condiciones de acceso al repositorio original.
+- El repositorio está marcado como `gated: true`, lo que puede limitar la descarga directa sin autenticación.
+- La cuantización Q4_K_M introduce pérdida de precisión frente a los pesos originales; no hay comparativa publicada frente al base en FP16/BF16.
+- El modelo ocupa 32,8 GiB, lo que restringe su despliegue a equipos con ≥48 GB de memoria unificada o GPUs de ≥40 GB.
+- Idiomas soportados no declarados en los metadatos; el soporte multilingüe se infiere de la model card (chino tradicional, simplificado, inglés).
+- El autor menciona un límite de memoria de 507 en oMLX/Splash que puede impedir la carga si coexisten otros modelos de 33 GB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wclin/DenSpark
+- Repositorio Hugging Face: https://huggingface.co/wclin/DenSpark
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- LoRA A (LPFchan Multilingual-Fix): https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- LoRA B (Pi-Agent): https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
-- LoRA C (langleak-fix): https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
+- GGUF base (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- LoRA LPFchan Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
+- LoRA Pi-Agent: https://huggingface.co/jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA
+- LoRA Baguvics langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA

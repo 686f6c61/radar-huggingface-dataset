@@ -2,97 +2,94 @@
 
 ## Resumen
 
-IndicConformer Urdu ASR es un modelo de reconocimiento automático del habla (ASR) para urdu, desarrollado por el usuario abdullahnaeem1234 como un fine-tuning del modelo base ai4bharat/indicconformer_stt_ur_hybrid_ctc_rnnt_large de AI4Bharat. El modelo emplea una arquitectura Conformer híbrida con dos cabezas de decodificación (CTC y RNNT) y está orientado a aplicaciones de baja latencia como agentes de voz en urdu, un idioma de bajos recursos.
+IndicConformer Urdu ASR es un modelo de reconocimiento automático del habla (ASR) especializado en urdu, desarrollado por el usuario abdullahnaeem1234 como un ajuste fino (fine-tuning) del modelo base ai4bharat/indicconformer_stt_ur_hybrid_ctc_rnnt_large de AI4Bharat. El modelo emplea una arquitectura Conformer con cabezales híbridos CTC y RNNT, y está orientado a tareas de transcripción de voz en urdu, un idioma de bajos recursos con cobertura limitada en los sistemas ASR comerciales.
 
-El modelo se ha ajustado específicamente sobre un dataset propio de números, fechas y nombres en urdu (abdullahnaeem1234/urdu-numbers-dates-names-asr), lo que lo hace especialmente adecuado para tareas de reconocimiento de entidades numéricas y temporales en conversaciones de voz. Con un tamaño de repositorio de 1.0 GB y licencia MIT, representa una opción ligera y permisiva para despliegues en producción de ASR en urdu, aunque su acceso está restringido (gated) en Hugging Face.
+El modelo se distribuye a través de la librería NeMo de NVIDIA, con un tamaño de repositorio de 0,5 GB, licencia MIT y acceso restringido (gated) que requiere aceptar condiciones en Hugging Face. Su relevancia radica en que ofrece una alternativa open source a Whisper para urdu, con resultados declarados de WER del 12,98 % en Common Voice Urdu y del 18,13 % en UrduSpeech, lo que lo hace útil para aplicaciones de transcripción, agentes de voz y sistemas de atención al cliente en urdu.
 
-Su relevancia actual radica en la escasez de modelos ASR de calidad para urdu y en la creciente demanda de pipelines de voz para aplicaciones de atención al cliente, asistentes telefónicos y transcripción en mercados de habla urdu (Pakistán, diáspora). El modelo se distribuye en formato NeMo y es compatible con el ecosistema NVIDIA NeMo para inferencia y despliegue.
+El ajuste fino se realizó sobre un dataset propio de números, fechas y nombres en urdu (abdullahnaeem1234/urdu-numbers-dates-names-asr), lo que sugiere una especialización en entidades numéricas y nominales, aunque el modelo mantiene capacidades generales de transcripción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer híbrido con cabezas CTC y RNNT |
+| Arquitectura | Conformer (híbrido CTC + RNNT) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR, no de texto) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | urdu (ur) |
 | Licencia | MIT |
 | Formato de pesos | NeMo (.nemo), safetensors no confirmado |
-| Libreria | NVIDIA NeMo |
-| Tamano del repositorio | 1.0 GB |
-| Acceso | Restringido (gated) en Hugging Face |
+| Libreria | NeMo |
+| Tamano del repo | 0,5 GB |
 | Modelo base | ai4bharat/indicconformer_stt_ur_hybrid_ctc_rnnt_large |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en IndicConformer, una arquitectura Conformer (transformer convolucional) diseñada por AI4Bharat para lenguas índicas. La variante utilizada es híbrida: combina una cabeza CTC (Connectionist Temporal Classification) y una cabeza RNNT (Recurrent Neural Network Transducer), lo que permite elegir entre decodificación rápida sin modelo de lenguaje (CTC) y decodificación más precisa con alineamiento secuencial (RNNT). El modelo base fue entrenado por AI4Bharat sobre datos de habla en urdu y otras lenguas índicas.
+El modelo se basa en la arquitectura Conformer, un híbrido entre Transformer y convoluciones que combina mecanismos de auto-atención con capas convolucionales para capturar dependencias locales y globales en secuencias de audio. El modelo base de AI4Bharat emplea un esquema híbrido de decodificación con cabezales CTC (Connectionist Temporal Classification) y RNNT (Recurrent Neural Network Transducer), lo que permite elegir entre decodificación rápida (CTC) y decodificación más precisa con modelado de dependencias (RNNT).
 
-El fine-tuning realizado por abdullahnaeem1234 se llevó a cabo sobre el dataset abdullahnaeem1234/urdu-numbers-dates-names-asr, orientado a números, fechas y nombres propios en urdu. No se dispone de información sobre el número de tokens, horas de audio, composición exacta del dataset de ajuste ni sobre el uso de técnicas de aumento de datos o regularización. La model card no documenta detalles del proceso de entrenamiento (épocas, learning rate, esquema de congelación de capas, etc.).
+El ajuste fino se realizó sobre el dataset abdullahnaeem1234/urdu-numbers-dates-names-asr, orientado a números, fechas y nombres en urdu. No se dispone de información sobre el número de tokens de audio, la composición exacta del dataset de entrenamiento, ni si se aplicaron técnicas de aumento de datos o regularización. El modelo base fue entrenado por AI4Bharat como parte de la familia IndicConformer para idiomas de la India, y este fine-tuning adapta el modelo al urdu (pakistaní) con un enfoque en entidades numéricas y nominales.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en urdu (transcripción de audio a texto).
-- Decodificación híbrida CTC y RNNT, seleccionable según el compromiso entre velocidad y precisión.
-- Reconocimiento especializado de números, fechas y nombres propios en urdu gracias al fine-tuning específico.
-- Adecuado para pipelines de voz de baja latencia y agentes conversacionales.
-- Integración con el ecosistema NVIDIA NeMo para inferencia y despliegue.
-- No se documentan capacidades de traducción, diarización de hablantes, puntuación automática ni detección de emociones.
+- Transcripción automática de voz en urdu (speech-to-text).
+- Decodificación híbrida CTC y RNNT, lo que permite optimizar latencia o precisión según el caso de uso.
+- Especialización en números, fechas y nombres en urdu gracias al dataset de ajuste fino.
+- Reconocimiento de habla en un idioma de bajos recursos con cobertura limitada en sistemas comerciales.
+- Integración con la librería NeMo de NVIDIA para pipelines de ASR en producción.
+- No se dispone de información sobre soporte de tool calling, agentes, visión, audio multilingüe ni modo de razonamiento (no aplica a un modelo ASR).
 
 ## Casos de uso
 
-- Atención al cliente telefónica en urdu: el modelo puede transcribir llamadas entrantes en tiempo real para alimentar sistemas de enrutamiento o agentes virtuales, aprovechando la decodificación CTC para baja latencia.
-- Extracción de entidades numéricas y temporales: gracias al fine-tuning sobre números, fechas y nombres, es adecuado para sistemas de reservas, citas o formularios por voz donde el usuario dicta fechas, importes o nombres.
-- Asistentes de voz para banca y finanzas en urdu: transcripción de operaciones dictadas (transferencias, consultas de saldo) con reconocimiento fiable de cifras y nombres.
-- Transcripción de reuniones y notas de voz en urdu: generación de actas o resúmenes a partir de audio grabado en entornos de habla urdu.
-- Accesibilidad y subtitulado: generación de subtítulos automáticos para vídeo en urdu en plataformas educativas o de contenido.
-- Pipelines de voz para IVR (respuesta de voz interactiva): integración en sistemas telefónicos que requieren comprender respuestas habladas del usuario en urdu.
-- Investigación en ASR de bajos recursos: punto de partida para experimentos de fine-tuning adicional o evaluación de técnicas de adaptación en urdu.
+- Transcripción de llamadas de atención al cliente en urdu: el modelo puede convertir grabaciones de voz en texto para su posterior análisis, búsqueda o archivado, aprovechando su especialización en números, fechas y nombres, que son habituales en interacciones de servicio al cliente.
+- Sistemas de agentes de voz en urdu: integrado en un pipeline de ASR + NLU, el modelo permite construir asistentes conversacionales que entiendan consultas habladas en urdu, con la ventaja de ser open source y desplegable en infraestructura propia.
+- Generación de subtítulos para contenido audiovisual en urdu: el modelo puede transcribir vídeos, podcasts o emisiones para generar subtítulos automáticos, con un WER declarado del 12,98 % en Common Voice Urdu.
+- Digitalización de formularios y registros hablados: gracias a su ajuste fino en números, fechas y nombres, es adecuado para transcribir dictados de datos personales o numéricos en contextos administrativos o sanitarios.
+- Investigación en ASR para idiomas de bajos recursos: el modelo sirve como punto de partida para experimentos de fine-tuning, evaluación de técnicas de decodificación híbrida CTC/RNNT o comparación con Whisper en urdu.
+- Integración en pipelines de CI/CD para evaluación de modelos ASR: al estar disponible en NeMo y con licencia MIT, puede incorporarse en flujos de evaluación automática de transcripciones en urdu.
+- Transcripción de encuestas o entrevistas en urdu: el modelo permite procesar audio de campo y convertirlo en texto para análisis cualitativo o cuantitativo, con la ventaja de no depender de APIs comerciales.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados):
-
-| Dataset | WER (normalizado) | CER (normalizado) | Verificado |
+| Dataset | Metrica | Valor | Verificado |
 |---|---|---|---|
-| Common Voice Urdu (40 hablantes held-out) | 12.98 | 4.34 | No |
-| UrduSpeech (60 hablantes held-out) | 18.13 | 10.83 | No |
+| Common Voice Urdu (40 hablantes held-out) | WER (normalizado) | 12,98 % | No |
+| Common Voice Urdu (40 hablantes held-out) | CER (normalizado) | 4,34 % | No |
+| UrduSpeech (60 hablantes held-out) | WER (normalizado) | 18,13 % | No |
+| UrduSpeech (60 hablantes held-out) | CER (normalizado) | 10,83 % | No |
 
-No se han publicado resultados de benchmarks adicionales (p. ej. MMLU, HumanEval) en la información disponible, al tratarse de un modelo ASR.
+Los resultados son declarados por el autor del modelo y no han sido verificados de forma independiente. No se han publicado resultados de benchmarks adicionales (como MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el repositorio ocupa 1.0 GB, por lo que la inferencia en fp16 requeriría aproximadamente 2-4 GB de VRAM, aunque no se confirma el número exacto de parámetros.
-- GPU recomendadas: no disponible; por el tamaño del modelo, es probable que funcione en GPUs consumer como RTX 3060/4060 o superiores, pero no se documenta oficialmente.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repositorio (1.0 GB), aunque no confirmado.
-- Opciones de despliegue: NVIDIA NeMo (librería nativa), con posible exportación a ONNX o TensorRT no documentada. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplicables a ASR NeMo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 0,5 GB, lo que sugiere que el modelo puede cargarse en GPUs con al menos 2-4 GB de VRAM en precisión completa, aunque no se confirma.
+- GPU recomendadas: no disponible; al ser un modelo Conformer de tamaño moderado (0,5 GB), es probable que funcione en GPUs consumer como RTX 3060, RTX 4090 o superiores, así como en A100 o H100 para despliegues de alto rendimiento.
+- Cabe en GPU consumer: probablemente sí, en GPUs con 4 GB o más de VRAM, aunque no se dispone de confirmación oficial.
+- Opciones de despliegue: NeMo (librería nativa), y posiblemente exportación a ONNX o TensorRT; no se dispone de información sobre soporte en vLLM, llama.cpp, Ollama o TGI (no aplican a modelos ASR).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER urdu | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IndicConformer Urdu ASR (este modelo) | no disponible | no disponible | WER 12.98 (CV Urdu), 18.13 (UrduSpeech) | MIT | Gated en HF |
-| ai4bharat/indicconformer_stt_ur_hybrid_ctc_rnnt_large | no disponible | no disponible | no disponible | no disponible | Público en HF |
-| Whisper large-v3 (OpenAI) | 1.55B | 30 s audio | WER en urdu no disponible en esta ficha | MIT | Público en HF |
+| IndicConformer Urdu ASR (este modelo) | no disponible | no aplica (ASR) | 12,98 % (Common Voice) / 18,13 % (UrduSpeech) | MIT | Hugging Face (gated) |
+| Whisper (OpenAI) | no disponible en la informacion | no aplica (ASR) | no disponible | MIT | Abierto |
+| ai4bharat/indicconformer_stt_ur_hybrid_ctc_rnnt_large | no disponible | no aplica (ASR) | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos comparativos oficiales con otros modelos ASR en urdu en la información proporcionada.
+No se dispone de datos comparativos de WER para Whisper en urdu ni para el modelo base de AI4Bharat en la información proporcionada, por lo que la comparativa se limita a la disponibilidad y licencia.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede complicar la integración automatizada en CI/CD.
-- Resultados de benchmarks no verificados: los WER/CER declarados por el autor no están verificados de forma independiente.
-- Sesgos conocidos: no documentados; al estar fine-tuneado sobre números, fechas y nombres, puede tener un rendimiento inferior en vocabulario general o dominios no cubiertos.
-- Riesgo de alucinación: propio de modelos ASR en condiciones de ruido o audio degradado; no se documentan métricas en entornos ruidosos.
-- Limitaciones de idioma: solo urdu; no soporta otros idiomas ni code-switching documentado (urdu/inglés).
-- Restricciones de licencia: MIT permite uso comercial, pero el acceso gated puede requerir aceptar términos adicionales del autor.
-- Caveats para producción: no se documentan requisitos de normalización de audio, sample rate esperado ni formato de entrada; conviene revisar la model card completa antes de desplegar.
-- El modelo base es de AI4Bharat; conviene verificar la licencia y condiciones del modelo base para usos derivados.
+- Sesgos conocidos: no se dispone de información sobre sesgos específicos; al ser un modelo entrenado en urdu, puede tener un rendimiento inferior en variantes dialectales o acentos no representados en el dataset de ajuste fino.
+- Riesgo de alucinación: como todo modelo ASR, puede generar transcripciones incorrectas o inventar palabras en audio ruidoso o con habla solapada; el WER del 18,13 % en UrduSpeech indica un margen de error significativo.
+- Limitaciones de contexto o idioma: el modelo solo soporta urdu; no se ha evaluado en otros idiomas. La longitud de contexto de audio no está especificada.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el acceso al modelo está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para producción: los benchmarks no están verificados de forma independiente; el modelo tiene solo 5 descargas y 1 like, lo que indica una validación comunitaria muy limitada. El tamaño del repo (0,5 GB) y la falta de datos sobre cuantización o latencia dificultan la planificación de despliegues en producción. Se recomienda evaluar el modelo en el dominio específico antes de usarlo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/abdullahnaeem1234/indicconformer-urdu-asr
 - Modelo base: https://huggingface.co/ai4bharat/indicconformer_stt_ur_hybrid_ctc_rnnt_large
-- Dataset de fine-tuning: https://huggingface.co/datasets/abdullahnaeem1234/urdu-numbers-dates-names-asr
-- Librería NVIDIA NeMo: https://github.com/NVIDIA/NeMo
+- Dataset de ajuste fino: https://huggingface.co/datasets/abdullahnaeem1234/urdu-numbers-dates-names-asr
+- Librería NeMo: https://github.com/NVIDIA/NeMo

@@ -2,104 +2,107 @@
 
 ## Resumen
 
-`Hooshaai/bert-comp-fp8-sst2` es un checkpoint de clasificación de sentimiento derivado de `google-bert/bert-base-uncased` y ajustado sobre GLUE SST-2, publicado por el autor Hooshaai dentro del ecosistema NeuralOps (Compressor Zoo). El modelo aplica el compresor `FP8Compressor` de la librería NeuralOps, que cuantiza pesos a FP8 (formatos `e4m3` o `e5m2`, con escalado `per_tensor` o `per_channel`) usando `torch.float8_e4m3fn` nativo en GPUs con SM >= 8.9 y emulación en CPU o GPUs anteriores. El checkpoint empaquetado corresponde al rank de showcase `k=32`, con reconstrucción de topología vía `compress_model`.
+`Hooshaai/bert-comp-fp8-sst2` es un checkpoint de clasificacion de sentimiento en ingles derivado de `google-bert/bert-base-uncased`, ajustado sobre GLUE SST-2 y procesado con el compresor `fp8` (`FP8Compressor`) de la libreria NeuralOps. El modelo se publica como ejemplo de la "Compressor Zoo" del proyecto: una instantanea cuantizada en FP8 con recuperacion LoRA opcional, serializada en un unico `pytorch_model.bin` de 208,9 MB.
 
-La particularidad de esta ficha es que, pese a la etiqueta de compresión, el modelo declara una ratio de compresión física de `1.00x` y una reducción de parámetros del `0.0%` (`109.483.778` parámetros, idénticos al BERT-base original, 12 capas, `D=768`). Es decir, el artefacto demuestra el pipeline de cuantización FP8 y su integración con el hub de NeuralOps más que una reducción efectiva de tamaño. El rendimiento declarado en validación de SST-2 es del `91,86%` de accuracy, frente al `91,63%` del profesor, una paridad de `+0,23%`.
+La arquitectura subyacente es un transformer encoder BERT-base de 12 capas, dimension oculta 768 y 109.483.778 parametros. El checkpoint se selecciono en el rango Pareto `k=32`, aunque la propia model card indica que la compresion fisica efectiva es de 1,00x (0,0 % de reduccion de parametros), es decir, no hay poda estructural: el beneficio declarado se limita a la representacion FP8 de los pesos.
 
-Es relevante para desarrolladores que quieran evaluar flujos de cuantización FP8 post-entrenamiento sobre transformers pequeños, o que necesiten un clasificador binario de sentimiento en inglés con licencia MIT y pesos de ~209 MB, sin dependencia de APIs propietarias.
+Su relevancia es fundamentalmente metodologica: sirve como referencia reproducible de un pipeline de cuantizacion FP8 con evaluacion multi-rango sobre SST-2, no como un modelo de proposito general. El autor declara una precision del 91,86 % en la particion de validacion de GLUE SST-2, frente al 91,63 % del profesor original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base (12 capas, dimensión oculta 768), cabeza de clasificación de secuencia con 2 etiquetas |
+| Arquitectura | BERT-base (transformer encoder), 12 capas, D=768 |
 | Parametros totales | 109.483.778 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base BERT-base-uncased admite 512 tokens; la model card no lo declara explícitamente) |
-| Tipos de cuantizacion | FP8 (`e4m3` / `e5m2`), escalado `per_tensor` o `per_channel`; emulación en CPU y GPUs pre-SM 8.9 |
-| Idiomas soportados | en (inglés) |
+| Longitud de contexto | 512 tokens (heredada de bert-base-uncased; no se explicita en la model card) |
+| Tipos de cuantizacion | FP8 post-training quantization (`per_tensor` o `per_channel`, formatos `e4m3` y `e5m2`) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | `pytorch_model.bin` (state dict serializado), `config.json`, `compression_summary.json`, assets de tokenizer BERT-base-uncased |
+| Formato de pesos | `pytorch_model.bin` (state dict serializado); assets de tokenizer en formato `bert-base-uncased` (`vocab.txt`, `tokenizer.json`, `tokenizer_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google-bert/bert-base-uncased`, un transformer encoder de 12 capas y `D=768` con 109.483.778 parámetros, afinado previamente sobre GLUE SST-2 como tarea de clasificación binaria de sentimiento. Sobre ese checkpoint se aplica el `FP8Compressor` de NeuralOps, que cuantiza los pesos a FP8 con soporte de dos formatos (`e4m3` y `e5m2`) y dos estrategias de escala (`per_tensor`, `per_channel`). En hardware con SM >= 8.9 (por ejemplo RTX 4070) se usa `torch.float8_e4m3fn` nativo; en CPU o GPUs anteriores se emula.
+El modelo parte de `google-bert/bert-base-uncased`, un encoder bidireccional de 12 capas y 768 dimensiones ocultas con 109.483.778 parametros, preentrenado por Google y ajustado posteriormente para clasificacion binaria de sentimiento (2 etiquetas) sobre GLUE SST-2. Sobre esa base, NeuralOps aplica su compresor `fp8`, que realiza cuantizacion post-entrenamiento a 8 bits en coma flotante usando `torch.float8_e4m3fn` o `torch.float8_e5m2` en GPU con SM >= 8.9 (por ejemplo, RTX 4070) y emulacion en CPU o GPUs anteriores.
 
-El pipeline de NeuralOps contempla una fase de "LoRA healing" (`r=8`, 50 pasos, `lr=2e-4`, presupuesto de 45 s) que se activa cuando la compresión zero-shot degrada la accuracy más de un 2,0% con una reducción superior a 1,10x. En este checkpoint concreto, la model card indica `LoRA Recovery Applied: False`, y la evaluación multi-rank (`k=256, 128, 64, 32`) sobre las 872 muestras de validación de SST-2 en una RTX 3090 arroja idénticos resultados en los cuatro ranks: `91,86%` zero-shot y `91,86%` tras healing, con ratio física `1.00x` y `-0.0%` de reducción de parámetros. No se documentan volúmenes de tokens de preentrenamiento ni composición del dataset más allá de GLUE SST-2.
+El pipeline evalua cuatro rangos Pareto (`k=256, 128, 64, 32`) sobre las 872 muestras de validacion de SST-2 en una RTX 3090 de 24 GB. La regla de activacion de LoRA healing (r=8, 50 pasos, lr=2e-4, presupuesto de 45 s) solo se dispara si la cuantizacion zero-shot degrada la precision mas de 2,0 puntos con una reduccion fisica superior a 1,10x; en este checkpoint no se cumplio esa condicion, por lo que `LoRA Recovery Applied: False` y el ratio fisico queda en 1,00x. En la practica, el checkpoint no reduce el numero de parametros: solo cambia la representacion numerica de los pesos.
 
 ## Capacidades
 
-- Clasificación binaria de sentimiento (positivo/negativo) en inglés sobre textos cortos, con logits de 2 clases.
-- Inferencia con pesos cuantizados a FP8 y ejecución nativa en GPUs SM >= 8.9 o emulada en CPU/GPUs previas.
-- Reconstrucción del grafo comprimido mediante `compress_model` de NeuralOps y carga del state dict serializado con `strict=False`.
-- Carga en una línea mediante la API universal `load_surgeried_model` del hub de NeuralOps.
-- Integración con el ecosistema `transformers` (`AutoTokenizer`, `BertForSequenceClassification`) y con `huggingface_hub`.
-- No se documentan capacidades de generación de texto, tool calling, razonamiento multi-paso, visión, audio ni modo thinking.
+- Clasificacion binaria de sentimiento en ingles (0 = negativo, 1 = positivo) sobre texto corto o de hasta 512 tokens.
+- Inferencia zero-shot con el checkpoint comprimido, sin necesidad de reentrenamiento.
+- Compatible con el flujo de reconstruccion de NeuralOps: se instancia `BertForSequenceClassification`, se aplica `compress_model` con `method: fp8` y `rank: 32`, y se carga el state dict con `strict=False`.
+- Carga directa mediante la API `load_surgeried_model` de `neuralops.hub`.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking: es un clasificador discriminativo.
+- Capacidad multilingue limitada al ingles, heredada del tokenizador `bert-base-uncased`.
 
 ## Casos de uso
 
-- Clasificación de sentimiento en reseñas de producto en inglés: el modelo recibe una frase corta y devuelve una etiqueta binaria; su tamaño (~209 MB) permite desplegarlo en un contenedor ligero junto a un tokenizer estándar de BERT.
-- Moderación de comentarios en foros y redes: filtrado rápido de tono negativo en pipelines de preprocesado antes de un modelo mayor, aprovechando la inferencia FP8 en GPUs consumer con SM >= 8.9.
-- Enrutamiento de tickets de soporte: clasificación positiva/negativa de la primera frase del ticket para priorizar colas, usando la API `load_surgeried_model` en un servicio Python.
-- Evaluación de pipelines de cuantización: sirve como caso de referencia para medir el impacto de FP8 sobre BERT-base en una tarea GLUE concreta, comparando contra el profesor `91,63%`.
-- Docencia e investigación en compresión de modelos: permite reproducir el flujo `compress_model` + carga de state dict en una RTX 3090 o equivalente y analizar el comportamiento de `per_tensor` frente a `per_channel`.
-- Prototipado de clasificadores de texto en local: al no requerir API externa y tener licencia MIT, se puede integrar en notebooks y scripts de análisis de opiniones sin coste de licencia.
-- Baseline en experimentos de LoRA healing: el `compression_summary.json` con los cuatro ranks permite contrastar estrategias de recuperación de precisión en modelos pequeños.
+- Analisis de opiniones en productos o resenas: el modelo clasifica polaridad positiva o negativa en fragmentos de hasta 512 tokens, adecuado para volumenes altos donde no se requiere generacion.
+- Moderacion de comentarios y deteccion de tono negativo: como primera etapa de un pipeline de filtrado, marcando textos hostiles antes de un modelo mayor.
+- Enrutamiento de tickets de soporte: clasificar el sentimiento de un mensaje entrante para priorizar colas o escalar a agentes humanos.
+- Monitorizacion de redes sociales: procesar menciones de marca en ingles y agregar la polaridad por ventana temporal.
+- Etiquetado automatico de datasets: preanotar corpus en ingles para entrenar o validar otros clasificadores.
+- Evaluacion de tecnicas de compresion: usar el checkpoint como referencia reproducible para comparar FP8 frente a INT8, poda o distillation en tareas GLUE.
+- Benchmark interno de infraestructura: medir latencia y throughput de inferencia FP8 en GPUs con SM >= 8.9 frente a la version en FP32 del modelo base.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (`verified: false`):
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Benchmark | Métrica | Valor |
-|---|---|---|
-| GLUE SST-2 (validation, 872 muestras) | Accuracy | 91,86% |
+| Metrica | Valor |
+|---|---|
+| GLUE SST-2, validacion, accuracy | 91,86 |
+| Teacher baseline (bert-base-uncased ajustado) | 91,63 |
+| Parity delta frente al teacher | +0,23 |
 
-Comparativa interna declarada en la model card (evaluación física en RTX 3090):
+Evaluacion multi-rango publicada por el autor (mismas 872 muestras de validacion, RTX 3090):
 
-| Configuración | Ratio físico | Parámetros comprimidos (reducción) | Zero-shot Acc | Healed Acc | Paridad vs profesor (91,63%) |
-|---|---:|---:|---:|---:|---:|
-| k=256 | 1.00x | 109.483.778 (-0,0%) | 91,86% | 91,86% | +0,23% |
-| k=128 | 1.00x | 109.483.778 (-0,0%) | 91,86% | 91,86% | +0,23% |
-| k=64 | 1.00x | 109.483.778 (-0,0%) | 91,86% | 91,86% | +0,23% |
-| k=32 (checkpoint publicado) | 1.00x | 109.483.778 (-0,0%) | 91,86% | 91,86% | +0,23% |
+| Rank (k) | Ratio fisico | Parametros comprimidos | Zero-shot acc | Healed acc | Parity vs teacher |
+|---|---|---|---|---|---|
+| 256 | 1,00x | 109.483.778 (-0,0 %) | 91,86 | 91,86 | +0,23 |
+| 128 | 1,00x | 109.483.778 (-0,0 %) | 91,86 | 91,86 | +0,23 |
+| 64 | 1,00x | 109.483.778 (-0,0 %) | 91,86 | 91,86 | +0,23 |
+| 32 (checkpoint publicado) | 1,00x | 109.483.778 (-0,0 %) | 91,86 | 91,86 | +0,23 |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 0,2 GB; los pesos FP8 en disco rondan los 209 MB, por lo que la inferencia cabe holgadamente en GPUs con 4-6 GB de VRAM.
-- GPUs recomendadas: RTX 4070 o superiores (SM >= 8.9) para aprovechar `torch.float8_e4m3fn` nativo; RTX 3090 (24 GB) fue la plataforma de evaluación declarada; A100/H100 también soportan ejecución nativa.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~2-4 GB libres; en GPUs pre-SM 8.9 (p. ej. RTX 3090, GTX 16xx) se ejecuta con emulación FP8 y mayor coste computacional.
-- Opciones de despliegue: `transformers` + `neuralops.compression_pipeline.compress_model` y `neuralops.hub.load_surgeried_model`; el formato `pytorch_model.bin` no es GGUF, por lo que no es directamente compatible con llama.cpp u Ollama sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: en torno a 0,4-0,5 GB en FP32 (modelo de 109 M de parametros mas activaciones), aproximadamente 0,2 GB en FP8 con buffers de cuantizacion. El repositorio ocupa 0,2 GB en disco.
+- GPU recomendadas: cualquier GPU consumer moderna; el autor evaluo en NVIDIA GeForce RTX 3090 (24 GB). Para aceleracion nativa FP8 se necesita SM >= 8.9, por ejemplo RTX 4070 o superior, o GPUs de datacenter como H100.
+- Cabe holgadamente en GPUs consumer de gama media y baja (GTX 1660, RTX 3060, RTX 4060) y en CPU mediante emulacion FP8.
+- Opciones de despliegue: la model card documenta carga via `transformers` + `neuralops` y la API `neuralops.hub.load_surgeried_model`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Hooshaai/bert-comp-fp8-sst2 | 109.483.778 (FP8) | no disponible (base 512) | 91,86% (declarado, no verificado) | MIT | Hugging Face, librería `neuralops` |
-| google-bert/bert-base-uncased (profesor) | 109.483.778 (FP32) | 512 | 91,63% (baseline declarado en la model card) | Apache 2.0 | Hugging Face, `transformers` |
-| DistilBERT-base-uncased-finetuned-sst-2 | no disponible | 512 | no disponible | Apache 2.0 | Hugging Face, `transformers` |
+| Modelo | Parametros | Contexto | SST-2 acc | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hooshaai/bert-comp-fp8-sst2 | 109,5 M | 512 (heredado) | 91,86 (autor) | MIT | Hugging Face, libreria `neuralops` |
+| google-bert/bert-base-uncased (fine-tuned SST-2) | 109,5 M | 512 | 91,63 (teacher declarado) | Apache 2.0 | Hugging Face, `transformers` |
+| DistilBERT-base-uncased fine-tuned SST-2 | 66 M | 512 | no disponible en esta ficha | Apache 2.0 | Hugging Face, `transformers` |
+| RoBERTa-base fine-tuned SST-2 | 125 M | 512 | no disponible en esta ficha | MIT | Hugging Face, `transformers` |
 
-La comparativa con DistilBERT se incluye por categoría (clasificador SST-2 de tamaño reducido), pero no se dispone de sus métricas exactas en la información proporcionada.
+La comparativa se limita a modelos de la misma familia y tarea; los valores de DistilBERT y RoBERTa no se han incluido porque no aparecen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint declara una ratio de compresión de `1.00x` y `-0.0%` de reducción de parámetros: no reduce el tamaño respecto al BERT-base original, por lo que el beneficio es demostrativo del pipeline FP8, no de ahorro de memoria o almacenamiento.
-- La accuracy de 91,86% está marcada como `verified: false` en el model-index: no ha sido validada de forma independiente.
-- Modelo exclusivamente en inglés; no se declara soporte multilingüe ni evaluación en otros idiomas.
-- Tarea limitada a clasificación binaria de sentimiento; no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas en dominios alejados de SST-2 (reseñas de películas); no se documenta calibración fuera de dominio.
-- La ejecución FP8 en GPUs pre-SM 8.9 es emulada, con posible degradación de latencia; no se documenta su impacto en accuracy fuera de la RTX 3090.
-- La licencia del modelo es MIT, pero el repositorio apunta a `https://github.com/tahamajs/NeuralOps/blob/main/LICENSE`; conviene revisar las condiciones de la librería NeuralOps para uso en producción.
-- El `repo_id` del snippet de la model card (`tahamajs/bert-comp-fp8-sst2`) no coincide con el ID del repositorio publicado (`Hooshaai/bert-comp-fp8-sst2`): verificar antes de descargar.
-- El resultado de búsqueda web proporcionado (impots.gouv.fr) no guarda relación con el modelo y no aporta información adicional.
+- El checkpoint no reduce parametros (ratio fisico 1,00x): el beneficio de compresion es exclusivamente de precision numerica, no de tamano efectivo del modelo en terminos de pesos eliminados.
+- La aceleracion FP8 real solo se materializa en GPUs con SM >= 8.9; en CPU o GPUs anteriores se emula, con la sobrecarga correspondiente.
+- La carga requiere reconstruir la topologia NeuralOps con `compress_model` antes de aplicar el state dict; no es un checkpoint estandar cargable directamente con `AutoModelForSequenceClassification.from_pretrained`.
+- Solo ingles: el tokenizador `bert-base-uncased` y el ajuste en SST-2 estan orientados a texto en ingles.
+- Riesgo de alucinacion no aplicable como generador, pero si hay riesgo de clasificaciones erroneas en dominios alejados de resenas (por ejemplo, sarcasmo, negaciones complejas o texto tecnico).
+- La metrica de 91,86 % esta declarada por el autor y marcada como `verified: false` en el `model-index`.
+- El ID del repositorio en la model card aparece como `tahamajs/bert-comp-fp8-sst2`, mientras que el ID de Hugging Face es `Hooshaai/bert-comp-fp8-sst2`; conviene verificar cual es la ruta activa antes de integrarlo en produccion.
+- La licencia MIT se aplica al checkpoint, pero el modelo base `bert-base-uncased` tiene su propia licencia Apache 2.0 que debe respetarse.
+- Repositorio con 64 descargas y 0 likes: no hay evidencia de uso en produccion ni de validacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hooshaai/bert-comp-fp8-sst2
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
-- Dataset: https://huggingface.co/datasets/nyu-mll/glue
-- Librería NeuralOps (GitHub): https://github.com/tahamajs/NeuralOps
-- Implementación del compresor FP8: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/fp8_compressor.py
+- Libreria NeuralOps: https://github.com/tahamajs/NeuralOps
+- Implementacion del compresor FP8: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/quantization/fp8_compressor.py
 - Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue

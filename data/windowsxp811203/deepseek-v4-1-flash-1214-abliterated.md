@@ -2,17 +2,17 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Abliterated es un fine-tune del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario windowsxp811203 en Hugging Face. Se trata de una variante "abliterated" (sin censura) de un modelo de arquitectura MoE (Mixture of Experts) con capacidad vision-language, orientado a generacion de texto e image-text-to-text. El modelo se distribuye bajo licencia MIT y en formato safetensors con cuantizacion 8-bit/fp8.
+DeepSeek-V4.1-Flash-1214-Abliterated es una variante modificada del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario windowsxp811203 en Hugging Face. Se trata de un modelo de lenguaje de tipo vision-language con arquitectura MoE (mixture of experts), etiquetado como "abliterated" y "uncensored", lo que indica que sus pesos han sido alterados para reducir los mecanismos de rechazo o censura del modelo original. El pipeline declarado es image-text-to-text, por lo que acepta entradas de imagen y texto.
 
-El problema que resuelve es la eliminacion de los mecanismos de rechazo (refusal) del modelo base, algo que interesa a desarrolladores e investigadores que necesitan un modelo sin filtros de contenido para tareas de investigacion o aplicaciones donde las restricciones de seguridad del modelo original resultan limitantes. La relevancia actual radica en que es un fine-tune reciente (creado en diciembre de 2026) de un modelo de la familia DeepSeek V4.1, con arquitectura MoE y soporte multimodal.
+El modelo se distribuye en formato safetensors con cuantización 8-bit y fp8, y su repositorio ocupa 510,3 GB. La licencia declarada es MIT, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. El modelo base pertenece a la familia DeepSeek-V4.1-Flash, una línea que, según las etiquetas, incorpora arquitectura MoE y una característica denominada "dspark".
 
-El repositorio tiene un tamano de 510,3 GB, lo que indica un modelo de gran escala. No se dispone de informacion sobre el numero de parametros totales, parametros activos ni longitud de contexto en la informacion proporcionada.
+La relevancia de esta ficha radica en que documenta una modificación no oficial de un modelo grande con capacidades multimodales, publicada con muy poca información verificable: no hay datos de idiomas, benchmarks ni detalles de entrenamiento disponibles en la información proporcionada. Los desarrolladores deben tratarla como una referencia preliminar y verificar el comportamiento del modelo antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), vision-language (deepseek_v41) |
+| Arquitectura | MoE (mixture of experts), vision-language; etiqueta "deepseek_v41" |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
@@ -23,66 +23,63 @@ El repositorio tiene un tamano de 510,3 GB, lo que indica un modelo de gran esca
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura deepseek_v41 del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, que es una arquitectura MoE (Mixture of Experts) con capacidad vision-language (image-text-to-text). La etiqueta "dspark" sugiere la presencia de alguna innovacion tecnica relacionada con el modelo base, aunque no se dispone de detalles sobre su funcionamiento en la informacion proporcionada.
+La información disponible indica que el modelo sigue una arquitectura MoE (mixture of experts) dentro de la familia deepseek_v41, con soporte vision-language (pipeline image-text-to-text). Las etiquetas incluyen "dspark", un término que no se detalla en la información proporcionada y que no se puede interpretar con rigor sin documentación adicional. El modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214, sobre el que se ha aplicado un proceso de "abliteration" para reducir los mecanismos de rechazo del modelo original.
 
-Se trata de un fine-tune del modelo base, con la modificacion "abliterated" que elimina los mecanismos de rechazo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO en el fine-tune. Tampoco se dispone de datos sobre innovaciones tecnicas especificas como decodificacion especulativa o attention linear.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal. El tamaño del repositorio (510,3 GB) sugiere un modelo de gran escala, pero no se debe inferir el número de parámetros ni los requisitos de VRAM a partir de ese dato, tal como advierte la propia información del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta "conversational").
-- Capacidad vision-language: procesamiento de imagenes y texto (pipeline image-text-to-text).
-- Arquitectura MoE con cuantizacion 8-bit/fp8.
-- Modelo "abliterated" y "uncensored": eliminacion de mecanismos de rechazo del modelo base.
-- Compatible con endpoints (etiqueta "endpoints_compatible").
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto conversacional (etiqueta "conversational").
+- Procesamiento de entradas imagen-texto (pipeline image-text-to-text), lo que implica capacidad de comprensión visual.
+- Razonamiento y generación de código: no confirmado explícitamente en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (no se listan idiomas).
+- Modo "abliterated"/"uncensored": el modelo ha sido modificado para reducir rechazos, lo que afecta a su comportamiento en consultas sensibles.
+- Etiqueta "endpoints_compatible": compatible con endpoints de inferencia estándar.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo abliterated permite estudiar el comportamiento de modelos sin mecanismos de rechazo, comparando respuestas con el modelo base para analizar sesgos y limites de seguridad.
-- Generacion de contenido creativo sin restricciones: para aplicaciones de escritura creativa, guiones o narrativa donde los filtros del modelo base resultan limitantes.
-- Procesamiento multimodal de imagenes y texto: el pipeline image-text-to-text permite describir imagenes, responder preguntas sobre contenido visual o extraer informacion de documentos con imagenes.
-- Desarrollo de asistentes conversacionales personalizados: la etiqueta "conversational" y el soporte de endpoints compatible facilitan la integracion en aplicaciones de chat multi-turno.
-- Evaluacion comparativa de fine-tunes: al ser un fine-tune de un modelo base conocido, sirve como referencia para estudiar el efecto de la abliteration en el rendimiento y la calidad de las respuestas.
-- Despliegue en entornos con cuantizacion 8-bit/fp8: la disponibilidad de pesos en fp8 permite reducir los requisitos de memoria en inferencia respecto a precision completa, aunque el repo de 510,3 GB indica un modelo de gran escala.
-- Experimentacion con arquitecturas MoE: para investigadores que estudian el comportamiento de modelos MoE en tareas de vision-language y generacion de texto.
+- Atención al cliente multimodal: el modelo puede recibir imágenes (por ejemplo, capturas de pantalla o fotos de productos) junto con texto y mantener conversaciones multi-turno, aunque la longitud de contexto no está documentada y debe verificarse antes de desplegarlo.
+- Análisis de documentos con imágenes: al ser image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados en flujos de procesamiento automatizado.
+- Generación de descripciones y etiquetado de imágenes: útil en pipelines de catalogación de contenido visual donde se requiera texto generado a partir de imágenes.
+- Investigación sobre alineación y seguridad: la naturaleza "abliterated" lo convierte en un objeto de estudio para analizar cómo la modificación de pesos afecta a los mecanismos de rechazo y a la calidad de las respuestas.
+- Prototipado de asistentes conversacionales con entrada visual: adecuado para experimentación en entornos de investigación donde se acepte la falta de garantías de seguridad del modelo original.
+- Evaluación comparativa de modelos MoE multimodales: sirve como punto de comparación frente al modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 para medir el impacto de la abliteration en tareas de visión y lenguaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repo es de 510,3 GB, lo que sugiere requisitos de memoria muy elevados, pero no se dispone de datos verificados sobre parametros ni VRAM.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Si cabe en consumer GPU: no disponible; por el tamano del repo (510,3 GB) es improbable que quepa en GPUs de consumo sin cuantizacion agresiva adicional.
-- Opciones de despliegue: compatible con transformers (libreria declarada) y endpoints compatibles; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 510,3 GB, pero no se debe inferir el tamaño de pesos ni la VRAM a partir de ese dato.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio sugiere que no cabe en GPU de consumo, pero no hay confirmación en la información proporcionada.
+- Opciones de despliegue: la librería declarada es transformers; la etiqueta "endpoints_compatible" indica compatibilidad con endpoints de inferencia. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Abliterated | no disponible | no disponible | no disponible | MIT | Restringido (gated) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Abliterated | no disponible | no disponible | MIT | Gated en Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa con alternativas concretas de la misma categoria.
+No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas concretas de la misma categoría (MoE multimodal de gran escala).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada; al ser un modelo abliterated, es previsible que presente menos rechazos ante contenido sensible, lo que puede aumentar la exposicion a sesgos y contenido inapropiado.
-- Riesgo de alucinacion: no disponible; no se han publicado evaluaciones de fiabilidad.
-- Limitaciones de contexto o idioma: no disponible; no se especifican idiomas soportados ni longitud de contexto.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el acceso al repositorio es restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Caveat importante para produccion: el modelo es un fine-tune "abliterated" y "uncensored", por lo que no incorpora los mecanismos de seguridad del modelo base; su uso en produccion requiere evaluacion propia de riesgos y cumplimiento normativo.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad.
-- El tamano del repo (510,3 GB) implica requisitos de almacenamiento y memoria muy elevados.
+- Sesgos conocidos: no disponible. Al ser una modificación "abliterated", es previsible que el modelo presente una menor tendencia a rechazar contenido sensible, pero no hay documentación que cuantifique este efecto.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Limitaciones de contexto o idioma: no disponibles; no se listan idiomas soportados ni longitud de contexto.
+- Restricciones de licencia: la licencia declarada es MIT, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; deben revisarse los términos del modelo base antes de cualquier uso comercial.
+- Caveat para producción: se trata de una modificación no oficial publicada por un usuario individual, con 6 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación, benchmarks ni garantías de calidad. No se recomienda su uso en producción sin una evaluación exhaustiva propia.
+- La etiqueta "uncensored" implica que el modelo puede generar contenido que el modelo base rechazaría; esto conlleva riesgos legales y de seguridad que deben evaluarse según el caso de uso.
+- El tamaño del repositorio (510,3 GB) y la cuantización 8-bit/fp8 implican requisitos de infraestructura elevados, no cuantificados en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/windowsxp811203/DeepSeek-V4.1-Flash-1214-Abliterated
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en las etiquetas)
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214

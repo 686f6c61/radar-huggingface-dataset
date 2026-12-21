@@ -2,74 +2,85 @@
 
 ## Resumen
 
-`Pandi-18/multiclass-brain-tumor` es un repositorio publicado en Hugging Face por el usuario Pandi-18 bajo licencia MIT. Por su identificador, el artefacto parece orientado a la clasificación multiclase de tumores cerebrales, presumiblemente a partir de imágenes médicas, aunque la model card no aporta ninguna descripción funcional que lo confirme. El repositorio no incluye pipeline declarado, idiomas soportados ni documentación técnica, y registra cero descargas y cero "likes" en el momento de la consulta.
+`Pandi-18/multiclass-brain-tumor` es un modelo de clasificación de imágenes de resonancia magnética (MRI) cerebral en cuatro categorías, desarrollado por el usuario Pandi-18 y publicado en Hugging Face bajo licencia MIT. No es un modelo de lenguaje ni un transformer generativo: se trata de una red neuronal convolucional (CNN) construida con TensorFlow y Keras, entrenada para distinguir cuatro clases de tumores cerebrales a partir de imágenes MRI.
 
-La relevancia actual es limitada: se trata de un artefacto sin trazabilidad técnica publicada (sin arquitectura, sin dataset, sin métricas ni pesos descritos). Para un desarrollador o investigador que necesite evaluar modelos con criterios rigurosos, este repositorio no ofrece la información mínima para hacerlo. La ficha se redacta, por tanto, con la mayor parte de los campos marcados como "no disponible", y se documenta explícitamente qué falta.
+El modelo procesa imágenes redimensionadas a 224 × 224 píxeles, normalizadas en el rango [0, 1] y cargadas en lotes de 32. Su arquitectura es deliberadamente ligera (tres capas convolucionales, tres de max-pooling, una capa flatten, una densa de 128 neuronas y una salida softmax de cuatro neuronas), lo que lo hace adecuado para prototipos educativos o pipelines de clasificación médica experimental, no para diagnóstico clínico.
+
+Su relevancia es limitada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamaño total es de 0,1 GB y la model card no documenta métricas de evaluación, composición del dataset ni resultados de validación. Es, por tanto, un artefacto de demostración más que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | CNN (red neuronal convolucional) con TensorFlow/Keras |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no aplica (clasificación de imágenes) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (probablemente SavedModel o HDF5 de Keras, no confirmado) |
+| Entrada | Imágenes MRI de 224 × 224 píxeles, normalizadas con 1./255 |
+| Salida | Vector de 4 probabilidades (softmax) |
+| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card ni en los metadatos del repositorio. No consta si se trata de una red convolucional, un transformer de visión, un modelo híbrido o cualquier otra familia, ni el número de parámetros, ni la resolución de entrada esperada.
+La arquitectura es una CNN secuencial compuesta por tres bloques convolucionales con 32, 64 y 128 filtros respectivamente, cada uno seguido de una capa de max-pooling. Tras el último bloque se aplica una capa flatten, una capa densa de 128 neuronas y una capa de salida de cuatro neuronas con activación softmax, correspondiente a las cuatro clases de tumor cerebral.
 
-Tampoco hay datos sobre el entrenamiento: no se indica el dataset empleado, su procedencia, el número de imágenes o muestras, el número de épocas, la estrategia de aumento de datos, ni si hubo validación clínica o revisión por expertos. No se mencionan técnicas de regularización, funciones de pérdida ni protocolos de evaluación. Cualquier afirmación sobre el rendimiento del modelo sería especulativa.
+El entrenamiento se realizó con el optimizador Adam, métrica de accuracy y un total de cinco épocas. El dataset se dividió en 80 % entrenamiento y 20 % validación. No se especifica el número de imágenes, la composición exacta de las clases, si se aplicó aumento de datos, ni si hubo técnicas de regularización como dropout o batch normalization. Tampoco se documenta ninguna innovación técnica destacable (decodificación especulativa, atención lineal, etc.), al tratarse de una CNN estándar.
 
 ## Capacidades
 
-- Clasificación multiclase de tumores cerebrales: inferida únicamente del nombre del repositorio; no confirmada por la model card.
-- Generación de texto: no disponible.
-- Razonamiento, código o matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponible.
+- Clasificación de imágenes MRI cerebrales en cuatro categorías (las etiquetas concretas de las clases no están documentadas en la model card).
+- Procesamiento de imágenes de entrada de 224 × 224 píxeles con normalización [0, 1].
+- Inferencia por lotes (batch size de 32 durante el entrenamiento; el tamaño de lote en inferencia no se especifica).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no procesa texto).
+- No dispone de modo de razonamiento (thinking mode), visión generativa, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Apoyo a la clasificación de imágenes médicas en investigación: el modelo podría emplearse como punto de partida para experimentar con clasificación de tumores cerebrales, siempre que se verifique primero qué contiene el repositorio y con qué datos se entrenó; sin esa información, el uso es meramente exploratorio.
-- Prototipado académico: útil como ejemplo de repositorio mínimo en Hugging Face para estudiantes que quieran practicar el ciclo de subida y documentación de modelos, aunque la ausencia de model card lo convierte en un mal ejemplo de buenas prácticas.
-- Evaluación de reproducibilidad: puede servir como caso de estudio sobre artefactos sin trazabilidad, para ilustrar la importancia de documentar arquitectura, dataset y métricas.
-- Integración en pipelines de imagen médica: no recomendable en su estado actual, ya que no se declara el formato de entrada, el preprocesado ni las clases de salida.
-- Uso clínico o de apoyo al diagnóstico: descartado; no hay validación, ni métricas, ni información sobre datos de entrenamiento, y la licencia MIT no exime de las responsabilidades regulatorias aplicables a software sanitario.
-- Despliegue en producción: no viable sin documentación técnica, pesos verificables y pruebas de rendimiento.
+- Prototipo educativo de clasificación de tumores: el modelo sirve como ejemplo didáctico de una CNN aplicada a imagen médica, adecuado para cursos de deep learning con TensorFlow/Keras donde se quiera mostrar el flujo completo de preprocesado, entrenamiento y evaluación.
+- Pipeline experimental de triaje de imágenes MRI: en un entorno de investigación, podría integrarse como primer filtro para separar imágenes con patrones compatibles con tumor de las que no, siempre con revisión humana posterior.
+- Benchmark interno de preprocesado: al tener un pipeline de preprocesado bien definido (224 × 224, normalización 1./255, lotes de 32), puede usarse como referencia para comparar técnicas de aumento de datos o normalización en un mismo dataset.
+- Generación de datasets etiquetados asistida: en proyectos de anotación, el modelo podría proponer etiquetas preliminares sobre nuevas imágenes MRI para que un experto las revise, acelerando el etiquetado.
+- Integración en aplicaciones de demostración: al ser un modelo pequeño (repo de 0,1 GB) y con licencia MIT, es fácil de desplegar en una demo web o notebook para mostrar clasificación de imágenes médicas a stakeholders.
+- Estudio de sesgos en modelos médicos: al no documentarse métricas ni composición del dataset, puede utilizarse como caso de estudio sobre la importancia de documentar modelos de IA médica y evaluar su robustez antes de cualquier uso real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que se usó accuracy como métrica de evaluación durante el entrenamiento, pero no reporta valores concretos de accuracy, precisión, recall ni F1 en validación o test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende de la arquitectura, que no se declara.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el repositorio contenga pesos en formatos estándar.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible con exactitud; por el tamaño del repositorio (0,1 GB) y la arquitectura CNN ligera, es esperable que quepa en menos de 1 GB de VRAM, aunque el dato no está confirmado.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es más que suficiente; también puede ejecutarse en CPU para inferencia puntual.
+- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño reducido del modelo.
+- Opciones de despliegue: TensorFlow Serving, Keras directamente en Python, o exportación a TensorFlow Lite / ONNX para despliegue en dispositivos con recursos limitados (no documentado por el autor).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (clasificación multiclase de tumores cerebrales) con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría (clasificadores CNN de tumores cerebrales en MRI). Existen en Hugging Face y en la literatura múltiples modelos similares (por ejemplo, clasificadores basados en ResNet o EfficientNet entrenados sobre datasets como BraTS o figshare), pero no se han proporcionado datos de rendimiento de este modelo que permitan una comparación objetiva.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pandi-18/multiclass-brain-tumor | no disponible | no aplica | no disponible | MIT | Hugging Face (0 descargas) |
+| Alternativas CNN para MRI cerebral | no disponible | no aplica | no disponible | variable | Hugging Face / literatura |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripción de arquitectura, dataset, métricas ni formato de pesos, lo que impide evaluar el modelo con rigor.
-- Riesgo de alucinación y de resultados erróneos: sin métricas publicadas no puede estimarse la fiabilidad de las predicciones, algo especialmente crítico en un dominio médico.
-- Sesgos desconocidos: al no documentarse la composición del dataset, no puede evaluarse el sesgo por demografía, tipo de escáner, resolución o protocolo de adquisición.
-- Licencia MIT: permite uso comercial y modificación, pero no implica validación clínica ni exime del cumplimiento de normativas sanitarias (por ejemplo, requisitos de marcado CE en la UE para software médico).
-- Cero descargas y cero "likes": el repositorio no ha sido validado por la comunidad.
-- Fecha de creación y actualización idénticas (2026-12-14): no hay historial de mantenimiento.
-- No se declara pipeline ni idiomas, lo que sugiere que el repositorio puede estar incompleto o ser un experimento sin publicar.
+- No es un dispositivo médico ni un modelo validado clínicamente: no debe usarse para diagnóstico ni para toma de decisiones médicas.
+- No se documentan métricas de evaluación (accuracy, precisión, recall, F1) ni matriz de confusión, por lo que se desconoce su rendimiento real.
+- No se especifica la composición del dataset de entrenamiento (número de imágenes, procedencia, balance de clases), lo que impide evaluar sesgos y riesgo de sobreajuste.
+- El entrenamiento de solo cinco épocas sugiere un modelo posiblemente infraentrenado o pensado como demostración.
+- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí existe riesgo de clasificaciones erróneas con alta confianza (falsos positivos/negativos) sin calibración documentada.
+- Licencia MIT: permite uso comercial y modificación, pero la ausencia de garantías y de validación clínica hace desaconsejable cualquier uso en producción sanitaria.
+- No se documenta el formato exacto de los pesos ni el código de inferencia, lo que dificulta su integración reproducible.
+- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso o mantenimiento por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Pandi-18/multiclass-brain-tumor
+- Hugging Face: https://huggingface.co/Pandi-18/multiclass-brain-tumor

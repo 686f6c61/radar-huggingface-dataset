@@ -2,96 +2,92 @@
 
 ## Resumen
 
-`llava-qwen-0.5b-tri-branch-hybrid-scienceqa` es un checkpoint experimental publicado por el usuario Hooshaai dentro del ecosistema NeuralOps, un framework de "cirugía de atención" (attention surgery) orientado a sustituir mecanismos de atención estándar por operadores alternativos en modelos ya entrenados. El modelo parte de `llava-hf/llava-interleave-qwen-0.5b-hf`, un VLM LLaVA con torre visual SigLIP congelada, proyector MLP de dos capas y decodificador Qwen2 de 24 capas, y aplica el operador `tri_branch_hybrid` (`TriBranchHybridAttention`) en 18 de las 24 capas del decodificador.
+llava-qwen-0.5b-tri-branch-hybrid-scienceqa es un checkpoint multimodal de tipo vision-language derivado de llava-hf/llava-interleave-qwen-0.5b-hf mediante una tecnica de "attention surgery" (sustitucion selectiva de capas de atencion) implementada en la libreria NeuralOps. El modelo sustituye 18 de las 24 capas de atencion del decoder Qwen2 por un operador hibrido propietario denominado TriBranchHybridAttention (clave de registro `tri_branch_hybrid`), manteniendo congelados el vision tower SigLIP, el proyector MLP de dos capas y seis capas de atencion cuadratica ancla.
 
-El objetivo declarado es doble: por un lado, evaluar empíricamente variantes de atención híbrida en una tarea de razonamiento visual STEM (ScienceQA, subconjunto con imagen); por otro, demostrar un pipeline de compresión extrema de artefactos, ya que el repositorio solo distribuye los pesos de atención modificados (97,40 MB en FP16) en lugar del modelo completo (1,66 GB), lo que supone una reducción del 94,3 %. Es un artefacto de investigación, no un modelo listo para producción: requiere el paquete `neuralops` y el modelo base para reconstruirse.
+El resultado es un artefacto de solo 97,40 MB en safetensors FP16 (frente a 1,66 GB del modelo base completo, una reduccion del 94,3 %) que se distribuye como delta quirurgico y no como pesos completos. El checkpoint ha sido destilado sobre el subconjunto con imagenes de ScienceQA (validacion), alcanzando un 44,38 % de accuracy y una perplejidad de 3,19, frente al 63,75 % del profesor original.
 
-Con 0,5B parámetros en el decodificador, contexto heredado del Qwen2 subyacente y licencia MIT, su interés está en servir como banco de pruebas reproducible de operadores de atención y destilación de conocimiento sobre un VLM pequeño, no en competir con VLMs de gran escala.
+Su relevancia es principalmente metodologica: sirve como referencia reproducible de cirugia de atencion y destilacion de conocimiento sobre un VLM pequeno (0,5B), con telemetria completa de entrenamiento (209 pasos, 120,2 s, 16,9 GB de VRAM pico en una RTX 3090). No es un modelo listo para produccion generalista, sino un experimento de investigacion empaquetado de forma auditable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM tipo LLaVA: torre visual SigLIP congelada (27 capas) + proyector MLP de 2 capas + decodificador Qwen2 de 24 capas (D=1024, H=16, head_dim=64) con atención `TriBranchHybridAttention` en 18/24 capas |
-| Parametros totales | no disponible (el modelo base LLaVA-Qwen-0.5B ronda los 0,5B en el decodificador; el autor no declara el total) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en FP16 (`attention_only_fp16`) |
-| Idiomas soportados | en |
-| Licencia | MIT (enlace a licencia del repo NeuralOps) |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, solo deltas de atención) + `surgical_manifest.json` |
+| Arquitectura | VLM LLaVA-Interleave: SigLIP congelado + proyector MLP de 2 capas + decoder Qwen2 de 24 capas (D=1024, H=16, head_dim=64) con 18/24 capas sustituidas por TriBranchHybridAttention (hibrido_3_1) |
+| Parametros totales | No disponible (heredados del base LLaVA-Qwen-0.5B; el artefacto empaquetado contiene solo 534 tensores de atencion) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | FP16 (weights_format=attention_only_fp16); no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (delta quirurgico `attention_weights.safetensors`, 97,40 MB) + `surgical_manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un LLaVA estándar con tres componentes: torre visual SigLIP congelada, proyector MLP de dos capas que mapea embeddings visuales al espacio del decodificador, y un decodificador Qwen2 de 24 capas con dimensión oculta 1024, 16 cabezas y head_dim 64. La modificación consiste en sustituir la self-attention de 18 capas (esquema `hybrid_3_1`) por el operador `TriBranchHybridAttention`, manteniendo como "anclas cuadráticas" las capas 3, 7, 11, 15, 19 y 23. Los MLP, embeddings, proyector y torre visual permanecen congelados; solo se entrenan las atenciones modificadas y los layernorms del decodificador.
+El modelo parte de llava-interleave-qwen-0.5b-hf y aplica una cirugia de atencion sobre 18 de las 24 capas del decoder. Las capas `language_model.model.layers.{i}.self_attn` seleccionadas se reemplazan por el operador TriBranchHybridAttention, de familia `hybrid`, mientras que las capas de atencion cuadratica ancla en los indices [3, 7, 11, 15, 19, 23], los MLP del decoder, los embeddings, el proyector multimodal y el vision tower SigLIP de 27 capas permanecen congelados y excluidos del artefacto. Tambien se entrenan los layernorms del decoder.
 
-El entrenamiento se realizó en dos etapas (86 + 123 pasos, 209 en total) sobre una única NVIDIA RTX 3090 de 24 GB, con un pico de 16.953 MB de VRAM y una duración total de 120,2 segundos, lo que indica un ajuste muy ligero sobre el subconjunto de ScienceQA con imagen. Se aplicó destilación de conocimiento desde el modelo profesor: la precisión pasó de 30,63 % (zero-shot tras la cirugía) a 44,38 % (post-KD), y la perplejidad de 4,16 a 3,19. El profesor alcanza 63,75 % de precisión y 2,45 de perplejidad, de modo que la cirugía más la destilación recuperan aproximadamente la mitad de la brecha perdida.
+El entrenamiento se realiza en dos etapas de destilacion de conocimiento: Stage 1 con 86 pasos y Stage 2 con 123 pasos (209 en total), completadas en 120,2 s sobre una NVIDIA GeForce RTX 3090 de 24 GB con un pico de 16.953 MB de VRAM. El dataset empleado es derek-thomas/ScienceQA, en su subconjunto con imagenes de validacion. El manifiesto quirurgico (`schema_version=neuralops.surgery/v2`, `saved_tensor_count=534`) permite auditar exactamente que prefijos fueron modificados, lo que facilita reproducir o revertir la cirugia.
 
 ## Capacidades
 
-- Respuesta a preguntas visuales (VQA) sobre imágenes con contenido STEM: el modelo recibe `<image>` más texto y genera una respuesta, típicamente una letra de opción en formato ScienceQA.
-- Razonamiento multimodal básico sobre figuras, diagramas y gráficos científicos sencillos.
-- Generación de texto conversacional en inglés, heredada del decodificador Qwen2 de 0,5B.
-- Formato de chat mediante `chat_template.json` incluido en el repositorio.
-- Procesamiento de imagen con preprocesador propio (`preprocessor_config.json`).
-- No se declara soporte de tool calling, function calling, agentes multi-paso, audio ni modos de razonamiento explícito (thinking).
-- Capacidad multilingüe limitada al inglés según la model card.
+- Generacion de texto condicionada por imagen (pipeline image-text-to-text).
+- Razonamiento visual sobre preguntas de ciencia y materias STEM con soporte de imagen.
+- Respuesta a preguntas de opcion multiple (el ejemplo de la model card pide responder con la letra de la opcion).
+- Formato conversacional con plantilla de chat (`chat_template.json`).
+- Capacidad multilingue: solo ingles.
+- No se documenta soporte de tool calling, function calling, modo thinking, audio ni agentes multi-paso.
 
 ## Casos de uso
 
-- Investigación sobre mecanismos de atención: el checkpoint permite reproducir el experimento de sustituir atención cuadrática por `TriBranchHybridAttention` en un VLM pequeño y medir el impacto en precisión y perplejidad sobre ScienceQA.
-- Banco de pruebas de destilación de conocimiento: sirve para comparar curvas de recuperación (zero-shot 30,63 % frente a post-KD 44,38 %) con distintas configuraciones de profesor y número de pasos.
-- Estudio de compresión de artefactos: el pipeline de "attention-only" (97,40 MB frente a 1,66 GB, 17,47x más pequeño) es un caso práctico para investigar distribución selectiva de pesos.
-- Prototipado educativo de VQA científica: con 0,5B parámetros y ~17 GB de VRAM en entrenamiento, cabe en una GPU de consumo para experimentos de aula o laboratorio.
-- Evaluación comparativa de operadores de atención: el zoo NeuralOps permite entrenar la misma receta con otros operadores y contrastar resultados sobre el mismo subconjunto de validación.
-- Docencia y divulgación: ejemplo reproducible de cirugía de atención con telemetría completa (pasos, VRAM, duración) para explicar pipelines de ajuste eficiente.
+- Investigacion en eficiencia de atencion: el checkpoint permite comparar el operador TriBranchHybridAttention frente a la atencion cuadratica original sobre el mismo base, con metricas de accuracy y perplejidad ya registradas en ScienceQA.
+- Reproduccion de experimentos de destilacion: el paquete incluye `training_metrics.json` y `surgical_manifest.json`, lo que permite replicar la configuracion de 209 pasos y validar el delta de +13,75 % de accuracy reportado.
+- Evaluacion de tecnicas de "attention surgery" en VLMs pequenos: sirve como banco de pruebas para medir cuanto se degrada un modelo de 0,5B al sustituir 18 de sus 24 capas de atencion.
+- Prototipado de asistentes educativos de ciencias en ingles: con 44,38 % de accuracy en ScienceQA, es adecuado para demos internas y validacion de pipeline, no para tutoria real.
+- Estudio de compresion de artefactos: el delta de 97,40 MB frente a 1,66 GB del base ilustra una estrategia de distribucion de pesos quirurgicos que puede aplicarse a otros checkpoints.
+- Base para fine-tuning adicional: al estar bajo licencia MIT y mantener intactos el vision tower y el proyector, se puede continuar el ajuste sobre tareas STEM concretas sin partir del modelo completo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`), sobre ScienceQA, subconjunto con imagen, split de validación:
+Datos declarados por el autor (no verificados, `verified: false`):
 
-| Metrica | Profesor (baseline) | Zero-shot tras cirugia | Final post-KD | Delta |
+| Metrica | Profesor (base) | Pre-KD / zero-shot | Post-KD / final | Delta |
 |---|---:|---:|---:|---:|
-| Accuracy (%) | 63,75 | 30,63 | 44,38 | +13,75 |
-| Perplejidad | 2,45 | 4,16 | 3,19 | -0,97 |
+| Accuracy (%) en ScienceQA (subconjunto con imagenes, validacion) | 63,75 | 30,63 | 44,38 | +13,75 |
+| Perplejidad en ScienceQA (subconjunto con imagenes, validacion) | 2,45 | 4,16 | 3,19 | -0,97 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar para este checkpoint.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento documentado: una NVIDIA RTX 3090 (24 GB), con pico de 16.953 MB de VRAM y 120,2 s de cómputo para 209 pasos.
-- Inferencia: al tratarse de un VLM de ~0,5B en el decodificador más una torre SigLIP, cabe holgadamente en GPUs de consumo de 8-12 GB en FP16; no se dispone de cifras oficiales de VRAM para inferencia.
-- El artefacto distribuido (97,40 MB) no es autónomo: requiere el modelo base `llava-hf/llava-interleave-qwen-0.5b-hf` (1,66 GB) y el paquete `neuralops` para reconstruir el modelo.
-- Opciones de despliegue: la model card solo documenta la API `neuralops.hub.load_surgeried_model`. No se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el artefacto de atencion ocupa 97,40 MB en FP16, pero la inferencia requiere cargar ademas el vision tower SigLIP, el proyector y el resto del decoder Qwen2 del modelo base.
+- GPU recomendadas: no disponibles; el entrenamiento se realizo en una NVIDIA GeForce RTX 3090 (24 GB) con un pico de 16.953 MB.
+- Cabe en GPU de consumo: si, segun la telemetria de entrenamiento en RTX 3090; no se confirma para GPUs de menor VRAM.
+- Opciones de despliegue: la model card solo documenta la API `neuralops.hub.load_surgeried_model`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScienceQA (val, con imagen) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| llava-qwen-0.5b-tri-branch-hybrid-scienceqa | ~0,5B (decodificador) | no disponible | 44,38 % acc / 3,19 PPL | MIT | Hugging Face, requiere `neuralops` |
-| llava-hf/llava-interleave-qwen-0.5b-hf (profesor) | ~0,5B (decodificador) | no disponible | 63,75 % acc / 2,45 PPL | no disponible en esta ficha | Hugging Face |
-| Otros VLMs pequenos (p. ej. variantes LLaVA de <1B) | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación directa solo es posible con el modelo base, ya que el autor no publica contrastes con otras familias de VLMs pequeños.
+| llava-qwen-0.5b-tri-branch-hybrid-scienceqa | Base 0,5B (delta de atencion de 97,40 MB) | No disponible | 44,38 % accuracy / PPL 3,19 en ScienceQA (validacion) | MIT | Hugging Face (66 descargas, 0 likes) |
+| llava-hf/llava-interleave-qwen-0.5b-hf (profesor) | 0,5B | No disponible | 63,75 % accuracy / PPL 2,45 en ScienceQA (validacion) | No disponible en la informacion | Hugging Face |
+| Otros VLM pequenos de la familia LLaVA-Qwen | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Artefacto incompleto: solo contiene los pesos de atención modificados; no es ejecutable sin el modelo base y la librería `neuralops`.
-- Rendimiento muy por debajo del profesor: 44,38 % frente a 63,75 % de precisión en ScienceQA, con una brecha de casi 20 puntos.
-- Entrenamiento mínimo: 209 pasos y 120 s en una sola GPU, sobre un único subconjunto de validación; riesgo alto de sobreajuste y de baja generalización.
-- Resultados no verificados (`verified: false`) y sin publicación de código de evaluación independiente.
-- Idioma limitado al inglés; sin soporte declarado de otros idiomas.
-- Riesgo de alucinación inherente a un modelo de 0,5B ajustado con destilación sobre un dataset acotado; no apto para uso clínico, educativo real ni decisiones automatizadas.
-- Licencia MIT, que permite uso comercial, pero el ecosistema NeuralOps y el modelo base pueden tener condiciones propias que conviene revisar antes de producción.
-- No hay datos de benchmarks generales (MMLU, HumanEval, GSM8K) ni de robustez frente a imágenes fuera de distribución.
-- Fecha de creación del repositorio (2026-11-11) posterior a la fecha actual de referencia habitual; conviene verificar la vigencia del artefacto antes de integrarlo.
+- El artefacto no contiene pesos completos: es un delta quirurgico que requiere el modelo base llava-hf/llava-interleave-qwen-0.5b-hf y la libreria NeuralOps para cargarse.
+- La accuracy final (44,38 %) es 19,37 puntos inferior a la del profesor (63,75 %), por lo que el modelo no es apto para tareas STEM en produccion.
+- Solo soporta ingles.
+- Los resultados de benchmarks estan marcados como no verificados (`verified: false`) y proceden exclusivamente del autor.
+- Riesgo de alucinacion: no se documenta evaluacion de alucinaciones ni de sesgos; en un VLM de 0,5B con 18/24 capas de atencion sustituidas, el riesgo es alto.
+- La licencia MIT se enlaza a un fichero del repositorio GitHub de NeuralOps; conviene verificar compatibilidad con la licencia del modelo base antes de uso comercial.
+- La libreria `neuralops` no es un estandar de la comunidad (no es transformers, vLLM ni llama.cpp), lo que limita la portabilidad del checkpoint.
+- La model card no documenta longitud de contexto, cuantizaciones alternativas ni latencia, datos necesarios para planificar un despliegue real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/llava-qwen-0.5b-tri-branch-hybrid-scienceqa
+- Hugging Face: https://huggingface.co/Hooshaai/llava-qwen-0.5b-tri-branch-hybrid-scienceqa
 - Modelo base: https://huggingface.co/llava-hf/llava-interleave-qwen-0.5b-hf
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/hybrid/tri_branch_hybrid_attention.py
-- Licencia MIT del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset ScienceQA: https://huggingface.co/datasets/derek-thomas/ScienceQA
+- Implementacion del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/hybrid/tri_branch_hybrid_attention.py
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Dataset: derek-thomas/ScienceQA (referenciado en la model card)

@@ -2,88 +2,90 @@
 
 ## Resumen
 
-Huihui-Qwen3.8-Flash-Next-abliterated-Xinfer es un artefacto nativo en formato `.xinfer` v1 publicado por el usuario Xinfer. No se trata de un modelo entrenado desde cero, sino de un empaquetado preconvertido que combina los pesos densos, PLE, de proyección y de visión del modelo `huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated` con los expertos enrutados MoE y MTP del checkpoint `nvidia/Qwen3.8-Flash-Next-NVFP4`. El resultado es un modelo multimodal de tipo image-text-to-text con arquitectura MoE y módulo de predicción multi-token (MTP), derivado de la familia Qwen3.8 Flash Next y sometido a un proceso de "abliteration" que elimina las capas de rechazo del modelo original.
+Huihui-Qwen3.8-Flash-Next-abliterated-Xinfer es un artefacto nativo `.xinfer` v1 preconvertido y empaquetado por el usuario Xinfer, que combina los pesos densos, PLE, de proyeccion y de vision del modelo abliterado `huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated` con los expertos enrutados MoE y MTP del checkpoint `nvidia/Qwen3.8-Flash-Next-NVFP4`, todo ello para su uso con el runtime Xinfer. El modelo subyacente es un transformer de mezcla de expertos (MoE) con soporte multimodal image-text-to-text y prediccion multi-token (MTP), derivado de la familia Qwen y modificado mediante la tecnica de "abliteration" para eliminar los mecanismos de rechazo del modelo original.
 
-El paquete ocupa 108,45 GB (101,00 GiB) repartidos en 28 fragmentos de menos de 4 GB, con tablas Disk-PLE alineadas a 4K que se transmiten mediante Microsoft DirectStorage 1.4.0. El destino es el motor de inferencia Xinfer (repositorio Judge-M/Xinfer), que aprovecha CUDA con soporte para arquitectura Blackwell y descarga directa desde disco para reducir la presión sobre la VRAM.
+La relevancia de esta publicacion es fundamentalmente de ingenieria de despliegue: no aporta un modelo nuevo, sino un formato empaquetado de 108,45 GB (101,00 GiB) distribuido en 28 shards de menos de 4 GB, con tablas Disk-PLE alineadas a 4K que se transmiten mediante Microsoft DirectStorage 1.4.0. El objetivo es habilitar la inferencia de un MoE de gran tamano en configuraciones de VRAM limitada mediante offload de expertos a memoria principal o disco, con decodificacion especulativa MTP y cuantizacion FP8 para la cache KV.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso práctico de distribución de un modelo MoE grande mediante streaming desde disco; por otro, ilustra el ecosistema de variantes "abliterated" y "uncensored" que circulan en Hugging Face y que requieren advertencias claras sobre uso responsable. La información disponible sobre parámetros exactos, contexto nativo e idiomas es escasa, por lo que muchos campos se marcan como no disponibles.
+Al tratarse de un artefacto de terceros sobre un modelo abliterado y con licencia "other", su uso en produccion exige revisar tanto la licencia heredada del modelo base como las implicaciones de seguridad de un modelo sin rechazos. La ficha se limita a los datos disponibles en la informacion proporcionada; muchos parametros del modelo original no estan publicados en esta pagina.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con módulo MTP y torre de visión (derivada de Qwen3.8 Flash Next) |
+| Arquitectura | Transformer MoE con MTP (multi-token prediction) y componentes de vision; pesos densos, PLE, proyeccion y vision del modelo abliterado, expertos enrutados MoE y MTP de `nvidia/Qwen3.8-Flash-Next-NVFP4` |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (el artefacto separa expertos enrutados MoE del resto de pesos) |
-| Longitud de contexto | 32768 tokens (valor recomendado en los extra args del artefacto; contexto nativo no disponible) |
-| Tipos de cuantizacion | NVFP4 en los expertos MoE y MTP (procedentes del checkpoint de NVIDIA); cuantización del resto de pesos no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32768 tokens (valor recomendado en `--max-context`; maximo nativo no disponible) |
+| Tipos de cuantizacion | FP8 para cache KV (`--kv-dtype fp8`); expertos MoE en NVFP4; cuantizaciones adicionales no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | other (heredada del modelo base; condiciones concretas no disponibles) |
-| Formato de pesos | `.xinfer` v1 (28 fragmentos, 108,45 GB / 101,00 GiB) |
+| Licencia | other |
+| Formato de pesos | `.xinfer` v1 (28 shards, 108,45 GB / 101,00 GiB en total) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente sigue la arquitectura Qwen3.8 Flash Next, un transformer de mezcla de expertos (MoE) con un módulo de predicción multi-token (MTP) que permite generar varios tokens por paso de decodificación y, en teoría, mejorar el throughput. El artefacto de Xinfer no reentrena nada: ensambla los pesos densos, PLE (probablemente "parallel linear experts" o tablas de embeddings ligadas a expertos), proyección y visión del modelo abliterated de huihui-ai con los expertos enrutados MoE y MTP ya cuantizados a NVFP4 del checkpoint de NVIDIA. La receta de conversión se identifica como `qwen3_8_flash_next`.
+La arquitectura es un transformer de mezcla de expertos (MoE) con prediccion multi-token (MTP), segun las etiquetas `moe` y `mtp` de la model card. El artefacto integra dos fuentes: los pesos densos, PLE (probablemente positional long embedding o componente equivalente), proyeccion y vision procedentes del modelo abliterado de huihui-ai, y los expertos enrutados MoE y MTP procedentes del checkpoint NVFP4 de NVIDIA. La receta de conversion registrada en los metadatos es `qwen3_8_flash_next`, con componentes `text`, `vision` y `mtp`.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovación técnica destacable de este artefacto es la distribución de las tablas Disk-PLE en fragmentos alineados a 4K y su transmisión con DirectStorage 1.4.0, lo que permite cargar los expertos bajo demanda desde una unidad NVMe en lugar de mantenerlos íntegramente en memoria de vídeo. El preset recomendado, "16GB + 32GB MoE Offload", sugiere un esquema en el que una GPU de 16 GB retiene los pesos densos y los expertos se descargan a un búfer de 32 GB en RAM o almacenamiento.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO. La modificacion "abliterated" implica una intervencion post-entrenamiento para suprimir direcciones de activacion asociadas al rechazo, pero el procedimiento concreto no se detalla en la informacion proporcionada. La innovacion tecnica destacable de este artefacto es el empaquetado: tablas Disk-PLE alineadas a 4K transmitidas con DirectStorage 1.4.0, shards de menos de 4 GB y metadatos embebidos con un preset recomendado de "16GB + 32GB MoE Offload", ademas de decodificacion especulativa MTP (`--spec mtp --draft-tokens 2`) combinada con n-gram drafting (`--ngram-draft-tokens 8 --ngram-min-match 6`).
 
 ## Capacidades
 
-- Generación de texto multimodal: acepta entradas de imagen y texto (pipeline image-text-to-text) y produce respuestas textuales.
-- Razonamiento y generación de código: capacidades heredadas de la familia Qwen3.8, aunque no se documentan evaluaciones específicas en la información disponible.
-- Módulo MTP para decodificación multi-token, orientado a aumentar el throughput en el motor Xinfer.
-- Comportamiento "abliterated" y "uncensored": el proceso de abliteration elimina la dirección de rechazo del modelo, de modo que responde a solicitudes que el modelo original declinaría.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas no están listados.
-- Modo de razonamiento con etiquetas think: no confirmado para esta variante.
+- Generacion de texto y razonamiento multimodal image-text-to-text (pipeline `image-text-to-text`).
+- Procesamiento de imagenes junto con texto mediante los componentes de vision incluidos.
+- Decodificacion especulativa con MTP y n-gram drafting para acelerar la generacion.
+- Offload de expertos MoE a memoria/disco con DirectStorage, orientado a GPUs de VRAM limitada.
+- Etiquetas think del modelo original: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo "uncensored": el modelo abliterado elimina los mecanismos de rechazo del modelo base.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo varía el comportamiento de un modelo Qwen3.8 tras la abliteration, comparando respuestas con el checkpoint original en tareas de rechazo y moderación.
-- Despliegue en estaciones de trabajo con GPU de 16 GB: gracias al offload de expertos MoE y al streaming DirectStorage, se puede ejecutar un modelo de gran tamaño en hardware de gama alta de consumo, útil para prototipado local.
-- Procesamiento de documentos con imagen y texto: la torre de visión permite extraer información de capturas, formularios o diagramas y combinarla con contexto textual largo de hasta 32.768 tokens.
-- Generación de contenido sin filtros en entornos controlados: para investigación creativa o generación de escenarios adversariales donde se necesita que el modelo no aplique rechazos automáticos.
-- Evaluación comparativa de cuantizaciones: el artefacto mezcla pesos NVFP4 de NVIDIA con pesos densos del modelo abliterated, lo que sirve para medir la degradación de calidad frente a una versión completa en BF16.
-- Pruebas de rendimiento del motor Xinfer: útil para benchmarkear el pipeline de streaming desde disco, la latencia de carga de expertos y el impacto del MTP en el throughput de decodificación.
+- Inferencia local de un MoE grande en GPU de gama alta para consumo: el preset "16GB + 32GB MoE Offload" permite cargar los expertos en RAM del sistema y mantener en VRAM los pesos densos, de modo que un equipo con 16 GB de VRAM y 32 GB de RAM puede ejecutar el modelo con `--vram-past-budget` y `--embedding-host`.
+- Procesamiento de documentos con imagenes: el pipeline image-text-to-text y los componentes de vision permiten extraer informacion de capturas, tablas escaneadas o diagramas combinados con texto, usando el contexto de 32K tokens para documentos largos.
+- Investigacion sobre alineacion y seguridad: al ser un modelo abliterado, sirve como objeto de estudio para medir el efecto de la supresion de rechazos en benchmarks de seguridad y utilidad, comparandolo con el modelo base no modificado.
+- Generacion de codigo asistida en entornos sin restricciones de contenido: el modelo puede integrarse en editores o pipelines de CI/CD, aunque no hay datos publicados sobre su rendimiento en HumanEval ni sobre tool calling, por lo que la integracion requeriria validacion previa.
+- Prototipado de agentes multimodales con decodificacion especulativa: la combinacion de MTP y n-gram drafting reduce la latencia en tareas de generacion larga, adecuada para bucles de razonamiento multi-paso con entrada de imagenes.
+- Evaluacion de rendimiento de DirectStorage en cargas de modelos: el artefacto sirve para medir throughput de carga de shards y tablas Disk-PLE en Windows con DirectStorage 1.4.0, como referencia para otros despliegues de MoE con offload.
+- Despliegue en estaciones de trabajo con GPU Blackwell: las etiquetas `cuda` y `blackwell` indican soporte para esa generacion de GPU, util para pruebas de inferencia NVFP4 en hardware reciente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el preset recomendado es "16GB + 32GB MoE Offload", es decir, una GPU con al menos 16 GB de VRAM más 32 GB de memoria del sistema o almacenamiento para los expertos descargados. El tamaño total del artefacto es de 108,45 GB, por lo que se requiere espacio en disco NVMe equivalente.
-- GPU recomendadas: el tag `blackwell` indica soporte optimizado para arquitecturas NVIDIA Blackwell; también se menciona CUDA de forma genérica. No se especifican modelos concretos como A100, H100 o RTX 4090.
-- GPU de consumo: el requisito de 16 GB de VRAM encaja con tarjetas como RTX 4080, RTX 4090, RTX 5080 o RTX 5090, siempre que se disponga de los 32 GB adicionales de offload y de una unidad NVMe rápida para DirectStorage.
-- Opciones de despliegue: el artefacto está diseñado exclusivamente para el motor Xinfer (repositorio Judge-M/Xinfer). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Argumentos recomendados: `--kv-dtype fp8 --max-context 32768 --memory-headroom 256MiB`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el preset recomendado es "16GB + 32GB MoE Offload", es decir, 16 GB de VRAM para pesos densos y cache, con 32 GB de RAM del sistema para los expertos MoE en offload.
+- GPU recomendadas: GPUs con soporte CUDA y, segun las etiquetas, arquitectura Blackwell; no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Cabe en consumer GPU: si, segun el preset de 16 GB de VRAM, siempre que se disponga de al menos 32 GB de RAM del sistema para el offload de expertos.
+- Opciones de despliegue: runtime Xinfer (https://github.com/Judge-M/Xinfer), con los argumentos recomendados `--vram-past-budget --embedding-host --kv-dtype fp8 --max-context 32768 --memory-headroom 256MiB --spec mtp --draft-tokens 2 --ngram-draft-tokens 8 --ngram-min-match 6 --route-prior 3.5 --route-tail-skip 2`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Huihui-Qwen3.8-Flash-Next-abliterated-Xinfer | no disponible (MoE) | 32768 (recomendado) | `.xinfer` v1 | other | Hugging Face, motor Xinfer |
-| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | no disponible | no disponible | safetensors (presumible) | other | Hugging Face |
-| nvidia/Qwen3.8-Flash-Next-NVFP4 | no disponible | no disponible | NVFP4 | no disponible | Hugging Face |
+| Xinfer/Huihui-Qwen3.8-Flash-Next-abliterated-Xinfer | no disponible (MoE) | 32768 recomendado | `.xinfer` v1, 108,45 GB | other | Abliterado, multimodal, offload MoE, DirectStorage |
+| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | no disponible | no disponible | no disponible | no disponible | Modelo base abliterado del que derivan los pesos densos y de vision |
+| nvidia/Qwen3.8-Flash-Next-NVFP4 | no disponible | no disponible | no disponible | no disponible | Fuente de los expertos MoE y MTP en NVFP4 |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o sexualmente explícito sin filtros. No es apto para aplicaciones orientadas al público sin una capa de moderación externa.
-- Riesgo elevado de alucinación y de afirmaciones no verificadas, especialmente en un modelo sin benchmarks publicados y con pesos mezclados de dos checkpoints distintos.
-- La mezcla de pesos densos del modelo abliterated con expertos MoE cuantizados a NVFP4 de NVIDIA puede introducir inconsistencias numéricas y degradar la coherencia respecto al modelo original.
-- La licencia "other" heredada del modelo base no está detallada; es imprescindible revisar las condiciones del checkpoint de huihui-ai y de NVIDIA antes de cualquier uso comercial.
-- El contexto recomendado de 32.768 tokens puede ser inferior al contexto nativo del modelo base; no se documenta el comportamiento más allá de ese límite.
-- Dependencia exclusiva del motor Xinfer y de DirectStorage 1.4.0, lo que limita la portabilidad a Windows con NVMe y a la arquitectura Blackwell; no hay soporte documentado para Linux ni para otros runtimes.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del artefacto.
-- No se especifican los idiomas soportados ni el rendimiento multilingüe.
+- Modelo abliterado: la supresion de mecanismos de rechazo implica que puede generar contenido que el modelo base rechazaria; no es apto para despliegues orientados al publico sin filtros adicionales.
+- Licencia "other": las condiciones exactas no estan publicadas en la informacion disponible; es imprescindible revisar la licencia del modelo base y del checkpoint NVIDIA antes de cualquier uso comercial.
+- Riesgo de alucinacion: no cuantificado; al no haber benchmarks publicados, no hay evidencia de rendimiento en tareas de factualidad.
+- Contexto limitado a 32768 tokens en la configuracion recomendada; el maximo nativo no esta documentado.
+- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue.
+- Dependencia del runtime Xinfer y de DirectStorage 1.4.0 para el offload de tablas Disk-PLE; no hay soporte documentado para otros motores de inferencia.
+- El artefacto mezcla pesos de dos fuentes distintas (modelo abliterado y checkpoint NVFP4 de NVIDIA); la coherencia numerica de la combinacion no esta verificada en la informacion proporcionada.
+- Sin datos de benchmarks, latencia ni throughput: cualquier decision de produccion requiere evaluacion propia.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xinfer/Huihui-Qwen3.8-Flash-Next-abliterated-Xinfer
-- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
+- Hugging Face: https://huggingface.co/Xinfer/Huihui-Qwen3.8-Flash-Next-abliterated-Xinfer
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
 - Checkpoint NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
-- Motor Xinfer: https://github.com/Judge-M/Xinfer
+- Runtime Xinfer: https://github.com/Judge-M/Xinfer

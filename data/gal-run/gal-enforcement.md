@@ -2,79 +2,75 @@
 
 ## Resumen
 
-GAL Enforcement es un repositorio de Hugging Face publicado por el usuario `gal-run` que, segun su propia model card, no contiene un modelo entrenado sino la descripcion de un diseno: un motor de politicas (*policy engine*) para evaluar acciones propuestas por agentes de IA y aplicarles un conjunto consistente de reglas. El problema que aborda es el de la gobernanza de agentes: decidir, para cada accion propuesta, si una regla explicita aplica y como documentar la base de esa decision.
+GAL Enforcement es un repositorio de investigación publicado por el usuario gal-run en Hugging Face el 14 de diciembre de 2026, bajo licencia Apache 2.0. No contiene un modelo entrenado, sino un documento de diseño (whitepaper de 16 páginas en PDF) que estudia cómo aplicar un conjunto coherente de reglas a las acciones propuestas por agentes de IA, con especial foco en agentes de programación.
 
-La propuesta conceptual combina un motor de reglas determinista con un estimador estadistico que intervendria solo en los casos que las reglas dejan sin resolver. La pregunta de investigacion declarada es precisamente cuando resulta util ese componente estadistico y como registrar la justificacion de cada decision. El repositorio esta etiquetado con `enforcement`, `agentic-ai` y `governance`, y lleva licencia Apache 2.0.
+El proyecto plantea un motor de políticas que, para cada acción propuesta por un agente, comprueba si existe una regla explícita aplicable. La pregunta de investigación central es cuándo una estimación estadística puede ayudar a resolver los casos que las reglas dejan sin cubrir, y cómo registrar la base de cada decisión tomada. Es relevante en el contexto actual de despliegue de agentes autónomos, donde la gobernanza y la trazabilidad de las acciones ejecutadas son requisitos crecientes en entornos de producción.
 
-Es relevante por su encuadre en el area de control y auditoria de agentes autonomos, pero conviene subrayar que, segun el autor, no se incluye implementacion, clasificador entrenado ni resultados de evaluacion. Por tanto, no debe tratarse como un modelo desplegable: es documentacion de diseno. No se dispone de datos de arquitectura, tamano, contexto ni idiomas.
+El repositorio tiene un tamaño de 0.0 GB y no incluye implementación, clasificador entrenado ni resultados de evaluación, según indica explícitamente su model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio describe un diseno de motor de politicas, no una arquitectura de red neuronal) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No aplica (repositorio de diseño e investigación, sin modelo entrenado) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se publican pesos) |
+| Formato de pesos | No disponible (el repositorio solo contiene documentación en PDF) |
 
 ## Arquitectura y entrenamiento
 
-No se describe ninguna arquitectura de modelo. El contenido del repositorio plantea un sistema de dos capas: un motor de politicas que comprueba si una regla explicita aplica a cada accion propuesta por un agente, y un estimador estadistico que, segun la pregunta de investigacion, podria asistir en los casos que las reglas no resuelven. El autor menciona un "clasificador entrenado" como algo que el repositorio no incluye, lo que confirma que no hay artefacto de aprendizaje disponible.
+No existe arquitectura de modelo en este repositorio. El contenido es un whitepaper de investigación titulado "What should a coding agent enforce, and what must the infrastructure control?", de 16 páginas, que describe el diseño de un motor de políticas para acciones de agentes de IA. El planteamiento combina reglas explícitas con estimaciones estadísticas para los casos no cubiertos por las reglas, y propone registrar la base de cada decisión.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de inferencia. La unica innovacion conceptual descrita es el registro de la base de cada decision (*record the basis for each decision*), es decir, trazabilidad de la justificacion aplicada a cada accion evaluada.
+No se han publicado datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, porque no hay ningún modelo entrenado asociado al repositorio. La model card indica de forma explícita que no se incluye implementación, clasificador entrenado ni resultados de evaluación.
 
 ## Capacidades
 
-- No hay capacidades de modelo verificables: el repositorio no contiene pesos ni pipeline de inferencia.
-- A nivel de diseno, el sistema propuesto apuntaria a evaluar acciones de agentes contra reglas explicitas.
-- Plantea el uso de un estimador estadistico para casos no cubiertos por las reglas, sin especificar metodo ni datos.
-- Plantea el registro de la justificacion de cada decision como mecanismo de auditoria.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision, tool calling ni razonamiento multi-paso.
-- No se documentan capacidades multilingues.
-- No se documenta ningun modo especial (thinking, vision, audio).
+- El repositorio no ofrece un modelo desplegable, por lo que no tiene capacidades de inferencia.
+- Aporta un marco conceptual para la aplicación de políticas de gobernanza a acciones de agentes de IA.
+- Propone un mecanismo de decisión basado en reglas explícitas con apoyo estadístico para casos no resueltos.
+- Define un esquema de trazabilidad para registrar la base de cada decisión.
+- Enfoque orientado a agentes de programación (coding agents) y al reparto de responsabilidades entre el agente y la infraestructura.
+- No dispone de soporte de tool calling, agentes, multilingüismo ni capacidades multimodales, al no ser un modelo.
 
 ## Casos de uso
 
-Dado que no existe implementacion publicada, los casos que siguen son aplicaciones potenciales del diseno descrito, no usos validados del repositorio:
-
-- Gobernanza de agentes en produccion: usar el motor de reglas para bloquear o permitir acciones de un agente (por ejemplo, llamadas a APIs de pago) antes de ejecutarlas, con registro de la regla aplicada.
-- Auditoria y trazabilidad: emplear el registro de la base de decision para reconstruir por que se acepto o rechazo cada accion en una revision posterior o en un cumplimiento normativo.
-- Investigacion sobre politicas hibridas: estudiar en que proporcion los casos quedan cubiertos por reglas y en cuales un estimador estadistico aportaria valor, tal como plantea la pregunta de investigacion.
-- Filtrado previo en pipelines de agentes: insertar la comprobacion de politicas como paso intermedio entre la propuesta de accion del agente y su ejecucion efectiva.
-- Documentacion de criterios para equipos: servir de referencia de diseno para equipos que necesiten definir reglas de actuacion de agentes y su justificacion.
-- Base para un prototipo propio: partir del diseno descrito para implementar un motor de politicas con registro de decisiones, asumiendo que habria que desarrollar el codigo y el clasificador desde cero.
+- Diseño de políticas de gobernanza para agentes de programación: el whitepaper sirve como referencia para definir qué acciones debe validar el agente y cuáles debe controlar la infraestructura subyacente.
+- Auditoría de decisiones de agentes: el esquema propuesto de registro de la base de cada decisión permite construir trazas verificables para revisión posterior en entornos regulados.
+- Evaluación de arquitecturas de control de agentes: equipos que diseñan plataformas de agentes pueden usar el documento para comparar enfoques basados en reglas frente a enfoques estadísticos.
+- Definición de límites de autonomía: el marco ayuda a decidir en qué casos una regla explícita es suficiente y en qué casos conviene recurrir a una estimación estadística.
+- Investigación académica sobre seguridad de agentes: el documento plantea una pregunta de investigación concreta sobre la combinación de reglas y estadística en la toma de decisiones.
+- Base para el desarrollo futuro de un clasificador: el diseño descrito podría servir de punto de partida para implementar un clasificador de acciones, aunque el repositorio no lo incluye.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se incluyen resultados de evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se incluyen resultados de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos ni modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponible.
+- No aplica: el repositorio no contiene pesos ni código de inferencia.
+- No requiere VRAM ni GPU para su consulta; el único artefacto es un PDF de 16 páginas.
+- No hay opciones de despliegue con vLLM, llama.cpp, Ollama o TGI, al no existir modelo.
+- No hay latencia ni throughput estimados, al no existir inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables dentro de la informacion proporcionada, y el repositorio no es un modelo de lenguaje sino una descripcion de diseno de gobernanza de agentes.
+No disponible. El repositorio no contiene un modelo, por lo que no existe una categoría de modelos comparables en términos de parámetros, contexto o rendimiento. Como referencia de categoría, podría compararse con otros repositorios de investigación sobre gobernanza de agentes, pero no se dispone de datos de alternativas concretas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene implementacion, pesos ni clasificador entrenado; no es utilizable para inferencia.
-- No hay resultados de evaluacion que respalden el enfoque propuesto.
-- Las etiquetas `enforcement` y `governance` pueden generar la expectativa de una herramienta operativa; la model card aclara que solo se describe el diseno.
-- No se especifican sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma porque no hay modelo subyacente.
-- La licencia Apache 2.0 permite uso comercial del contenido publicado, pero al no haber artefacto tecnico su valor comercial directo es limitado.
-- Cualquier implementacion derivada tendria que resolver por su cuenta el diseno del clasificador estadistico y la definicion de las reglas, sin guia tecnica publicada.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion por parte de la comunidad.
+- El repositorio no contiene implementación, clasificador entrenado ni resultados de evaluación; es únicamente un documento de diseño.
+- No es un modelo utilizable en producción: no hay pesos, ni API, ni pipeline definido.
+- El tamaño del repositorio es de 0.0 GB, lo que confirma que solo incluye documentación.
+- La licencia Apache 2.0 permite uso comercial del contenido del repositorio, pero no hay código ni modelo sobre el que aplicar dicha licencia.
+- No se especifican idiomas soportados ni sesgos conocidos, al no existir modelo.
+- El whitepaper está en inglés; no se indica disponibilidad en otros idiomas.
+- Cualquier implementación futura basada en este diseño requeriría validación propia, ya que no se aportan métricas de eficacia.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/gal-run/gal-enforcement
-- No se han encontrado otros enlaces (papers, blogs, repos de codigo o demos) en la informacion disponible.
+- Whitepaper (PDF, 16 páginas): https://huggingface.co/gal-run/gal-enforcement/resolve/main/whitepapers/02-enforcement.pdf

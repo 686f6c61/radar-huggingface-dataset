@@ -2,103 +2,96 @@
 
 ## Resumen
 
-4Shot-OPD-Math-R1-Distill-1.5B es un modelo de lenguaje de 1.777 millones de parametros (1.5B) desarrollado por Thinking-Space, obtenido mediante destilacion on-policy (On-Policy Distillation, OPD) del profesor JustRL-DeepSeek-1.5B sobre el modelo base DeepSeek-R1-Distill-Qwen-1.5B. El objetivo es mejorar el razonamiento matematico del estudiante utilizando unicamente cuatro prompts semanticamente diversos seleccionados de DAPO-Math-17k, uno por cluster de BGE-M3.
+4Shot-OPD-Math-R1-Distill-1.5B es un modelo de lenguaje de 1.777 millones de parametros especializado en razonamiento matematico, desarrollado por Thinking-Space. Se obtiene mediante destilacion on-policy (OPD) del profesor JustRL-DeepSeek-1.5B sobre el estudiante DeepSeek-R1-Distill-Qwen-1.5B, usando unicamente 4 prompts semanticamente diversos del dataset DAPO-Math-17k (uno por cluster BGE-M3) durante 300 pasos de entrenamiento.
 
-El modelo parte de la arquitectura Qwen2 (transformer denso) y hereda el modo de razonamiento de la familia DeepSeek-R1, que emplea etiquetas think para el razonamiento interno antes de emitir la respuesta final. Su relevancia radica en que demuestra que la destilacion on-policy con un numero muy reducido de ejemplos representativos puede recuperar buena parte de la brecha de rendimiento frente al profesor en tareas de matematicas competitivas, con una licencia MIT permisiva y un tamano que cabe en GPU de consumo.
+El modelo parte de la arquitectura Qwen2 (transformer decoder-only) y hereda el modo de razonamiento de la familia DeepSeek-R1, con etiquetas think para el razonamiento intermedio. Su relevancia radica en demostrar que la destilacion on-policy con muy pocos ejemplos representativos puede recuperar buena parte de la capacidad matematica del profesor: mejora la media de los tres benchmarks evaluados de 59,05 a 69,87 puntos, acercandose al profesor (72,74) con un coste de entrenamiento minimo.
 
-El entrenamiento se realizo durante 300 pasos con 64 rollouts por paso y una tasa de aprendizaje de 1e-6 (AdamW), con una longitud maxima de prompt de 1.024 tokens y de respuesta de 7.168 tokens. El modelo esta orientado exclusivamente a ingles y a generacion de texto.
+Con 1.777 millones de parametros y licencia MIT, esta pensado para entornos con recursos limitados donde se necesite razonamiento matematico paso a paso en ingles, con un contexto de generacion de hasta 7.168 tokens de respuesta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Qwen2 (base DeepSeek-R1-Distill-Qwen-1.5B) |
-| Parametros totales | 1.777.088.000 (1.5B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el entrenamiento usa maximo 1.024 tokens de prompt y 7.168 de respuesta) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
+| Arquitectura | Transformer decoder-only (familia Qwen2) |
+| Parametros totales | 1.777.088.000 (1,78B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (prompt max. de entrenamiento: 1.024 tokens; respuesta max.: 7.168 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 3.6 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Qwen2 con 1.777 millones de parametros, inicializado desde DeepSeek-R1-Distill-Qwen-1.5B. Sobre esa base se aplico destilacion on-policy (OPD) con muestreo de tokens (sampled-token) desde el profesor JustRL-DeepSeek-1.5B. El metodo OPD entrena al estudiante sobre secuencias generadas por el propio estudiante, alineando su distribucion con la del profesor en lugar de limitarse a imitar datos estaticos.
+El modelo es un transformer decoder-only de la familia Qwen2, base del estudiante DeepSeek-R1-Distill-Qwen-1.5B. El entrenamiento consiste en destilacion on-policy (OPD) con muestreo de tokens: el profesor JustRL-DeepSeek-1.5B genera las senales de distribucion sobre las trayectorias muestreadas por el estudiante, y este se actualiza para aproximarlas. La particularidad del metodo es que solo se utilizan 4 prompts representativos, uno por cluster semantico obtenido con embeddings BGE-M3, extraidos de DAPO-Math-17k en el paso 300.
 
-Los datos de entrenamiento son cuatro prompts semanticamente diversos de DAPO-Math-17k, seleccionados como representantes de cuatro clusters de BGE-M3 (uno por cluster), exportados en el paso 300. El entrenamiento duro 300 pasos, con 64 rollouts por paso y tasa de aprendizaje de 1e-6 con AdamW. Los limites de longitud fueron 1.024 tokens de prompt y 7.168 tokens de respuesta. El articulo asociado es "Rethinking On-Policy Distillation of Large Language Models II: One Training Example" (arXiv:2609.04172). No se dispone de informacion sobre el numero total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+Los hiperparametros de entrenamiento son 300 pasos, 64 rollouts por paso, tasa de aprendizaje 1e-6 con AdamW, y longitudes maximas de 1.024 tokens de prompt y 7.168 de respuesta. El modelo conserva el formato conversacional y las etiquetas think del estudiante original para el razonamiento intermedio, y la generacion recomendada usa temperatura 0,6 y top_p 0,95.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de razonamiento: el modelo produce cadenas de razonamiento interno delimitadas por etiquetas think antes de la respuesta final.
-- Razonamiento matematico step-by-step, orientado a problemas de competicion (MATH-500, AMC, AIME).
-- Resolucion de problemas aritmeticos y algebraicos con formato de respuesta final en `\boxed{}`.
-- Conversacion multi-turno mediante chat template (`apply_chat_template`).
-- Generacion con parametros de muestreo recomendados: temperatura 0.6, top_p 0.95 y hasta 16.384 tokens nuevos.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso fuera del propio modo de razonamiento.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documenta vision ni audio.
+- Generacion de texto en ingles con enfasis en razonamiento matematico paso a paso.
+- Resolucion de problemas de matematicas de competicion (MATH-500, AMC, AIME) con respuesta final en formato `\boxed{}`.
+- Modo de razonamiento explicito mediante etiquetas think, heredado de DeepSeek-R1.
+- Formato conversacional compatible con `apply_chat_template` de transformers.
+- Compatible con Text Generation Inference (TGI) y endpoints de Hugging Face.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni multilingueismo; el unico idioma declarado es ingles.
 
 ## Casos de uso
 
-- Resolucion de problemas de matematicas de competicion: el modelo esta ajustado especificamente para problemas tipo MATH-500, AMC y AIME, con modo de razonamiento que mejora la precision en problemas de varios pasos.
-- Tutoria matematica automatizada: puede generar explicaciones paso a paso de ecuaciones y problemas algebraicos, integrandose en plataformas educativas que requieren respuestas en formato `\boxed{}`.
-- Generacion de conjuntos de datos sinteticos de matematicas: al ser un modelo pequeno con licencia MIT, puede usarse para producir soluciones razonadas a gran escala en pipelines de destilacion o aumentacion de datos.
-- Evaluacion de tecnicas de destilacion: sirve como referencia reproducible para investigar el efecto de la destilacion on-policy con pocos ejemplos, ya que el articulo y el repositorio documentan el procedimiento completo.
-- Despliegue en entornos con recursos limitados: con 1.5B de parametros cabe en GPU de consumo, adecuado para prototipado y pruebas locales de razonamiento matematico.
-- Integracion en pipelines de generacion de texto con transformers y text-generation-inference, gracias a los tags `text-generation-inference` y `endpoints_compatible`.
-- Filtrado o verificacion de soluciones matematicas en pipelines de evaluacion, usando el modo de razonamiento para comprobar pasos intermedios.
+- Tutoria matematica interactiva: el modelo puede resolver problemas paso a paso en conversaciones multi-turno, mostrando el razonamiento mediante etiquetas think y la respuesta en `\boxed{}`, adecuado para plataformas educativas en ingles.
+- Generacion de soluciones para bancos de problemas: permite producir explicaciones detalladas para problemas de algebra, calculo o competicion con la precision medida en MATH-500 (88,98), util para crear material didactico.
+- Evaluacion automatica de razonamiento: se puede usar como estudiante o baseline en investigaciones de destilacion y RL, ya que reproduce el pipeline OPD con solo 4 prompts y 300 pasos.
+- Prototipado en entornos con recursos limitados: con 1,78B de parametros cabe en una GPU consumer, lo que permite desplegar un asistente matematico local sin infraestructura cloud.
+- Filtrado y validacion de datasets matematicos: el modelo puede etiquetar o verificar soluciones candidatas en pipelines de curación de datos, aprovechando su formato de respuesta estructurado.
+- Investigacion en destilacion on-policy: sirve como referencia reproducible para comparar metodos de OPD con pocos ejemplos frente al profesor JustRL-DeepSeek-1.5B.
+- Integracion en pipelines de TGI: al ser compatible con endpoints, puede desplegarse como servicio de generacion para aplicaciones que requieran respuestas matematicas razonadas.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Student Base | 4Shot-OPD-Math-R1-Distill-1.5B | Teacher (JustRL-1.5B) |
 |---|---:|---:|---:|
-| MATH-500 | 83.93 | 88.98 | 91.47 |
-| AMC 2023 | 70.31 | 85.62 | 88.43 |
-| AIME 2025 | 22.92 | 35.00 | 38.33 |
-| Promedio | 59.05 | 69.87 | 72.74 |
-
-Los datos proceden de la model card del autor. El modelo recupera aproximadamente 10,82 puntos de promedio sobre el estudiante base y queda a 2,87 puntos del profesor.
+| MATH-500 | 83,93 | 88,98 | 91,47 |
+| AMC 2023 | 70,31 | 85,62 | 88,43 |
+| AIME 2025 | 22,92 | 35,00 | 38,33 |
+| Media | 59,05 | 69,87 | 72,74 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en precision completa (fp32) el modelo ocupa aproximadamente 7,1 GB; en bf16/fp16 aproximadamente 3,6 GB; en cuantizacion de 8 bits aproximadamente 1,8 GB; en cuantizacion de 4 bits aproximadamente 0,9-1,0 GB.
-- GPU recomendadas: A100, H100 o L40S para despliegue en produccion con vLLM o TGI; RTX 4090 o RTX 3090 para inferencia en bf16 con margen amplio.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bf16 (por ejemplo RTX 3070, RTX 4060 Ti) y en tarjetas con 4-6 GB usando cuantizacion de 4 bits.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; vLLM, llama.cpp y Ollama no estan documentados en la informacion proporcionada, aunque el formato safetensors permite conversiones.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,6 GB de pesos, mas overhead de activaciones y cache KV; en la practica entre 4 y 6 GB segun longitud de contexto.
+- En cuantizacion de 8 bits: alrededor de 2 GB de pesos; en 4 bits: alrededor de 1 GB.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) para fp16; A100/H100 no son necesarias pero soportan el modelo sin problema.
+- Cabe en GPU consumer: si, en tarjetas de 8 GB o superiores con fp16, y en tarjetas de 4-6 GB con cuantizacion.
+- Opciones de despliegue: transformers, Text Generation Inference (TGI, declarado en la model card), y herramientas compatibles con safetensors como vLLM o llama.cpp tras conversion a GGUF.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MATH-500 | AMC 2023 | AIME 2025 | Licencia |
 |---|---|---:|---:|---:|---:|---|
-| 4Shot-OPD-Math-R1-Distill-1.5B | 1.5B | No disponible | 88.98 | 85.62 | 35.00 | MIT |
-| DeepSeek-R1-Distill-Qwen-1.5B (base) | 1.5B | No disponible | 83.93 | 70.31 | 22.92 | MIT |
-| JustRL-DeepSeek-1.5B (profesor) | 1.5B | No disponible | 91.47 | 88.43 | 38.33 | No disponible |
+| 4Shot-OPD-Math-R1-Distill-1.5B | 1,78B | no disponible | 88,98 | 85,62 | 35,00 | MIT |
+| DeepSeek-R1-Distill-Qwen-1.5B (base) | 1,78B | no disponible | 83,93 | 70,31 | 22,92 | MIT |
+| JustRL-DeepSeek-1.5B (profesor) | ~1,5B | no disponible | 91,47 | 88,43 | 38,33 | no disponible |
 
-La comparativa se limita a los tres modelos con datos en la model card. No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+La comparativa se limita a los tres modelos documentados en la model card; no se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al estar entrenado solo con datos de matematicas en ingles, el rendimiento fuera de ese dominio no esta evaluado.
-- Riesgo de alucinacion: el modo de razonamiento puede producir cadenas de razonamiento plausibles pero incorrectas; los benchmarks muestran que AIME 2025 sigue en 35,00, lejos de la fiabilidad total.
-- Limitaciones de contexto o idioma: solo ingles; la longitud de contexto no esta documentada y el entrenamiento limita prompts a 1.024 tokens y respuestas a 7.168 tokens.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, con la obligacion de mantener el aviso de copyright.
-- Caveats para produccion: el modelo esta especializado en matematicas y no se ha evaluado en tareas generales de generacion, codigo o conversacion abierta; las descargas y likes son cero en el momento de la consulta, lo que indica un modelo reciente y poco validado por la comunidad.
-- El modelo depende del chat template de Qwen2/DeepSeek-R1; un uso incorrecto del template puede degradar el formato de razonamiento.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- Entrenado exclusivamente con 4 prompts de matematicas: el dominio fuera de matematicas no esta evaluado y puede degradarse respecto al modelo base.
+- Riesgo de alucinacion en problemas matematicos complejos, especialmente en AIME 2025, donde obtiene 35,00 frente a 38,33 del profesor.
+- La longitud de contexto no esta documentada; el entrenamiento uso prompts de hasta 1.024 tokens y respuestas de hasta 7.168, por lo que contextos mayores no estan garantizados.
+- Licencia MIT permite uso comercial, pero el modelo deriva de DeepSeek-R1-Distill-Qwen-1.5B, cuyas condiciones deben verificarse antes de produccion.
+- El modelo genera etiquetas think en el razonamiento intermedio; los consumidores deben gestionar su parseo.
+- No se documentan capacidades de tool calling, agentes ni vision, por lo que no es adecuado para esos escenarios sin evaluacion adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thinking-Space/4Shot-OPD-Math-R1-Distill-1.5B
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Profesor JustRL-DeepSeek-1.5B: https://huggingface.co/hbx/JustRL-DeepSeek-1.5B
-- Dataset DAPO-Math-17k: https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k
-- Articulo arXiv: https://arxiv.org/abs/2609.04172
-- PDF del articulo: https://arxiv.org/pdf/2609.04172
+- Hugging Face: https://huggingface.co/Thinking-Space/4Shot-OPD-Math-R1-Distill-1.5B
+- Paper (arXiv): https://arxiv.org/abs/2609.04172
+- Paper en Hugging Face: https://huggingface.co/papers/2609.04172
 - Repositorio GitHub One-Shot-OPD: https://github.com/Thinking-Space/One-Shot-OPD
-- Pagina HF Papers: https://huggingface.co/papers/2609.04172
-- Coleccion One-Shot-OPD: https://huggingface.co/collections/Thinking-Space/one-shot-opd
-- Publicacion en X: https://x.com/HBX_hbx/status/2095716853196747175
+- Coleccion One-Shot OPD: https://huggingface.co/collections/Thinking-Space/one-shot-opd
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
+- Profesor: https://huggingface.co/hbx/JustRL-DeepSeek-1.5B
+- Dataset: https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k
+- Anuncio en X: https://x.com/HBX_hbx/status/2095716853196747175

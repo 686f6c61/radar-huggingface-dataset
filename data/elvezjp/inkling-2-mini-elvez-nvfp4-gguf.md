@@ -2,84 +2,80 @@
 
 ## Resumen
 
-Inkling-2-Mini-ELVEZ-NVFP4-gguf es una cuantizacion en formato GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines. Se trata de un modelo de tipo image-text-to-text, es decir, capaz de procesar entradas que combinan imagenes y texto y generar respuestas textuales. Esta version concreta ha sido publicada por el usuario elvezjp bajo el identificador elvezjp/Inkling-2-Mini-ELVEZ-NVFP4-gguf, empleando esquemas de cuantizacion NVFP4 y MXFP8 orientados a la inferencia eficiente en hardware compatible con el backend Metal.
+Inkling-2-Mini-ELVEZ-NVFP4-gguf es una cuantización en formato GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines y redistribuido por el usuario elvezjp en Hugging Face. Se trata de un modelo de tipo image-text-to-text, es decir, acepta imágenes y texto como entrada y genera texto como salida, con soporte para los idiomas japonés e inglés.
 
-El modelo base cuenta con 26.197.792.256 parametros totales (aproximadamente 26,2 mil millones), lo que lo situa en la gama de modelos de gran tamano pero manejables en entornos de inferencia optimizados. El repositorio ocupa 19,6 GB, coherente con pesos cuantizados de un modelo de este tamano. La licencia es Apache 2.0, lo que facilita su uso comercial, aunque el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El modelo base cuenta con 26.197.792.256 parámetros (aproximadamente 26,2 mil millones) según los metadatos del Hub, y la cuantización emplea formatos NVFP4 y MXFP8, orientados a aceleración en hardware con soporte de precisión reducida (como GPU NVIDIA Blackwell o Apple Silicon con Metal). El repositorio ocupa 19,6 GB, lo que refleja una compresión significativa respecto a los pesos en precisión completa.
 
-La relevancia de esta ficha radica en que combina un modelo multimodal de gran tamano con un formato de cuantizacion de baja precision (NVFP4) pensado para acelerar la inferencia en GPUs modernas, especialmente en el ecosistema Apple con backend Metal. Los idiomas declarados son japones (ja) e ingles (en).
+Su relevancia radica en que permite desplegar un modelo multimodal de gran tamaño en entornos con requisitos de memoria reducidos, manteniendo la licencia Apache 2.0 del modelo base. El acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal image-text-to-text; arquitectura interna no especificada en la informacion) |
-| Parametros totales | 26.197.792.256 (26,2 B) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible |
+| Parámetros totales | 26.197.792.256 (según metadatos del Hub) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4, MXFP8 (segun tags del repositorio) |
-| Idiomas soportados | japones (ja), ingles (en) |
+| Tipos de cuantización | NVFP4, MXFP8 (formato GGUF) |
+| Idiomas soportados | japonés (ja), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 19,6 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base thinkingmachines/Inkling-2-Mini en la informacion proporcionada. Por la pipeline declarada (image-text-to-text) se trata de un modelo multimodal capaz de recibir imagenes y texto. El numero de parametros totales (26,2 B) se ha confirmado a partir de los datos reales de safetensors del modelo base.
+No se dispone de información detallada sobre la arquitectura interna del modelo base Inkling-2-Mini en la información proporcionada. Los metadatos indican que se trata de un modelo multimodal de tipo image-text-to-text, con 26,2 mil millones de parámetros totales, pero no se especifica si emplea un transformer denso, una arquitectura MoE, ni detalles sobre el mecanismo de fusión de modalidades (vision encoder, projector, etc.).
 
-Esta version concreta es una cuantizacion: los pesos originales se han convertido a formatos de baja precision NVFP4 y MXFP8 y empaquetado en GGUF, orientado a inferencia en hardware con soporte Metal (Apple). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre procesos de RLHF o DPO del modelo base. Tampoco se documentan innovaciones tecnicas especificas del entrenamiento en la informacion disponible.
+Tampoco se dispone de datos sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación. La cuantización NVFP4/MXFP8 realizada por elvezjp es una transformación post-entrenamiento orientada a reducir el tamaño de los pesos y acelerar la inferencia en hardware compatible, sin información pública sobre el impacto en precisión respecto al modelo original.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag conversational).
-- Procesamiento de imagenes combinadas con texto (pipeline image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y tareas que requieren entender contenido grafico junto con instrucciones textuales.
-- Soporte multilingue limitado a japones e ingles.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con infraestructuras de despliegue estandar.
-- Capacidad de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion.
+- Generación de texto a partir de entradas multimodales (imagen + texto).
+- Comprensión de imágenes combinada con instrucciones textuales (pipeline image-text-to-text).
+- Conversación multi-turno (tag `conversational`).
+- Soporte multilingüe limitado a japonés e inglés.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere integración con infraestructura de inferencia gestionada.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo de pensamiento (etiquetas think), visión avanzada, audio u otras capacidades específicas.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en japones e ingles: el modelo puede recibir una imagen y generar una descripcion textual, util para accesibilidad o catalogacion de contenido visual en entornos donde se requieran estos dos idiomas.
-- Respuesta a preguntas sobre documentos escaneados: al combinar vision y texto, puede extraer informacion de capturas, formularios o diagramas y responder preguntas concretas sobre su contenido.
-- Asistencia conversacional bilingue (ja/en): adecuado para chatbots de atencion al cliente que deban alternar entre japones e ingles en una misma conversacion.
-- Moderacion y analisis de contenido visual con contexto textual: el modelo puede evaluar imagenes junto con pies de foto o comentarios para clasificar o resumir su contenido.
-- Prototipado en hardware Apple: gracias al formato GGUF con cuantizacion NVFP4/MXFP8 y backend Metal, es adecuado para ejecutar inferencia local en equipos con chip de Apple para pruebas y desarrollo.
-- Integracion en pipelines de generacion aumentada por recuperacion (RAG) multimodal: puede procesar fragmentos de texto e imagenes recuperados de una base de conocimiento y sintetizar respuestas coherentes.
-- Despliegue en endpoints compatibles: el tag endpoints_compatible indica que puede servirse en infraestructuras de inferencia estandar, lo que facilita su uso en produccion para tareas de vision-lenguaje.
+- Descripción y análisis de imágenes en inglés o japonés: el modelo puede recibir una imagen junto con una pregunta en texto y generar una respuesta descriptiva o analítica, adecuado para tareas de accesibilidad o catalogación de contenido visual.
+- Atención al cliente multimodal: integración en chatbots que reciben capturas de pantalla o fotos de productos y responden en japonés o inglés, aprovechando la naturaleza conversacional del modelo.
+- Extracción de información de documentos escaneados: procesamiento de facturas, formularios o recibos en japonés e inglés para extraer campos estructurados mediante prompting.
+- Asistentes de soporte técnico con capturas de error: el usuario envía una captura de pantalla de un error y el modelo interpreta el contenido visual para sugerir diagnósticos.
+- Moderación de contenido visual con contexto textual: clasificación de imágenes acompañadas de descripciones para detectar contenido inapropiado en plataformas con usuarios japoneses o angloparlantes.
+- Generación de descripciones alternativas (alt text) para imágenes en sitios web bilingües japonés/inglés, mejorando la accesibilidad.
+- Prototipado de aplicaciones de visión por computador conversacionales: gracias al formato GGUF y a la cuantización NVFP4/MXFP8, puede ejecutarse en estaciones de trabajo con GPU de gama alta o Apple Silicon para pruebas de concepto sin necesidad de infraestructura de servidor completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 26,2 B de parametros y pesos cuantizados en NVFP4 (4 bits), el modelo requeriria aproximadamente 13-14 GB solo para los pesos, mas overhead de activaciones y KV cache. En MXFP8 (8 bits) la estimacion se situa en torno a 26-28 GB. Estas cifras son estimaciones a partir del tamano de parametros, no datos oficiales.
-- GPU recomendadas: no disponible en la informacion. Por tamano, seria necesario hardware de gama alta (por ejemplo, A100, H100 o GPUs con suficiente VRAM). El tag Metal sugiere soporte para GPUs integradas de Apple.
-- Cabe en consumer GPU: con cuantizacion NVFP4 podria caber en GPUs consumer de 16-24 GB de VRAM, aunque no se confirma oficialmente.
-- Opciones de despliegue: llama.cpp (formato GGUF), y potencialmente otros runners compatibles con GGUF. El tag endpoints_compatible sugiere despliegue en endpoints. vLLM, TGI y Ollama no se confirman en la informacion.
+- VRAM estimada para inferencia: el repositorio ocupa 19,6 GB en disco, por lo que se requiere al menos ~20 GB de memoria (VRAM o memoria unificada) para cargar los pesos cuantizados, más overhead para el contexto y el procesamiento de imágenes.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible. La cuantización NVFP4/MXFP8 sugiere hardware con soporte de formatos de precisión reducida (por ejemplo, GPU NVIDIA con soporte FP4 o Apple Silicon con Metal, según los tags `nvfp4`, `mxfp8` y `metal`).
+- Cabe en GPU de consumo: potencialmente en GPU con 24 GB de VRAM (como RTX 4090) si el overhead de contexto lo permite, aunque no hay confirmación en la información proporcionada.
+- Opciones de despliegue: al estar en formato GGUF, es compatible con llama.cpp y derivados como Ollama; el tag `endpoints_compatible` sugiere compatibilidad con infraestructura de endpoints gestionada.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-ELVEZ-NVFP4-gguf | 26,2 B | no disponible | Apache 2.0 | GGUF (NVFP4/MXFP8) | Multimodal ja/en, cuantizado |
-| thinkingmachines/Inkling-2-Mini | 26,2 B | no disponible | no disponible | safetensors (base) | Modelo base sin cuantizar |
-| Alternativas de 20-30 B multimodales | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion |
+No se dispone de información suficiente sobre modelos comparables de la misma categoría (multimodales image-text-to-text de ~26B parámetros en japonés/inglés) en la información proporcionada para elaborar una comparativa rigurosa.
 
-No se dispone de informacion suficiente para comparar con modelos alternativos de la misma categoria en terminos de rendimiento o contexto.
+| Modelo | Parámetros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Inkling-2-Mini-ELVEZ-NVFP4-gguf | 26,2B | no disponible | Apache 2.0 | GGUF (NVFP4/MXFP8) |
+| Inkling-2-Mini (base) | 26,2B | no disponible | Apache 2.0 | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar.
-- Idiomas limitados: solo japones e ingles declarados; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Cuantizacion de baja precision: NVFP4 puede degradar la calidad frente a los pesos originales en tareas sensibles (razonamiento complejo, matematicas, OCR fino).
-- Riesgo de alucinacion: inherente a los modelos generativos; no se dispone de evaluaciones especificas de fidelidad para esta version cuantizada.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
-- Sin benchmarks publicados: no hay datos que permitan validar el rendimiento de esta cuantizacion frente al modelo base.
-- Contexto maximo no especificado: se desconoce la ventana de contexto, lo que dificulta planificar usos con documentos largos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original (thinkingmachines/Inkling-2-Mini), cuya licencia no se detalla en la informacion.
-- Repositorio con muy pocas descargas (1) y sin likes: no hay evidencia de validacion por la comunidad.
+- Sesgos conocidos: no se dispone de información sobre sesgos del modelo base ni del proceso de cuantización.
+- Riesgo de alucinación: no cuantificado en la información disponible; como modelo generativo multimodal, es susceptible de generar descripciones inexactas de imágenes.
+- Limitaciones de idioma: solo se declaran japonés e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para producción: la cuantización NVFP4/MXFP8 puede degradar la precisión respecto al modelo base; no hay benchmarks publicados que cuantifiquen dicha degradación. La compatibilidad de hardware está limitada a plataformas con soporte de estos formatos. El repositorio tiene muy pocas descargas (6) y likes (0), lo que indica una validación comunitaria mínima.
+- No se dispone de información sobre longitud de contexto, lo que dificulta planificar aplicaciones con entradas largas.
 
 ## Enlaces
 

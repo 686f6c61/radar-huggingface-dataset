@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/mammoth-1-ROCmFPX",
   "created_at": "2026-10-22T19:30:07.000Z",
-  "updated_at": "2026-12-16T18:01:47.000Z",
+  "updated_at": "2026-12-20T11:12:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 6334,
+  "downloads_30d": 6320,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

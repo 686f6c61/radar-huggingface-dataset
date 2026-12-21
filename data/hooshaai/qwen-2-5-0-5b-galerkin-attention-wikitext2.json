@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 128,
   "trending_score": 0,
   "parameters": 535364224,
   "parameters_human": "535.4M",
@@ -63,5 +63,31 @@
       "value": 153.16
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Hooshaai/qwen-2.5-0.5b-galerkin-attention-wikitext2 · Hugging Face",
+      "url": "https://huggingface.co/Hooshaai/qwen-2.5-0.5b-galerkin-attention-wikitext2",
+      "snippet": "Text Generation model with 0.5B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "Hooshaai/qwen-2.5-0.5b-primal-attention-wikitext2 · Hugging Face",
+      "url": "https://huggingface.co/Hooshaai/qwen-2.5-0.5b-primal-attention-wikitext2",
+      "snippet": "This repository contains a distilled Qwen/Qwen2.5-0.5B checkpoint whose decoder attention blocks …"
+    },
+    {
+      "title": "qwen-2.5-0.5b-preconditioned-gdn-attention-wikitext2",
+      "url": "https://openmodelstats.com/models/hooshaai/qwen-2.5-0.5b-preconditioned-gdn-attention-wikitext2",
+      "snippet": "qwen-2.5-0.5b-preconditioned-gdn-attention-wikitext2 is a text generation model published by …"
+    },
+    {
+      "title": "Qwen2.5 Technical Report - arXiv.org",
+      "url": "https://arxiv.org/pdf/2412.15115v1",
+      "snippet": "Dec 20, 2024 · In this report, we introduce Qwen2.5, a comprehensive series of large language …"
+    },
+    {
+      "title": "[2412.15115] Qwen2.5 Technical Report - arXiv.org",
+      "url": "https://arxiv.org/abs/2412.15115",
+      "snippet": "Dec 19, 2024 · In this report, we introduce Qwen2.5, a comprehensive series of large language …"
+    }
+  ]
 }

@@ -2,111 +2,101 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-DankAttn es un pack de pesos preempaquetados del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral × NVIDIA), publicado por el usuario Dankpaws el mismo día del lanzamiento del modelo base (Day-0, 17 de diciembre de 2026). El pack está formateado específicamente para DankAttn, un motor de inferencia Metal 4 para Apple Silicon, y conserva la precisión nativa de servicio del checkpoint original sin re-cuantización de los expertos enrutados.
+NemoChonk-Nano-95B-A7B-Preview-DankAttn es un pack de pesos preempaquetados en precisión nativa del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview (desarrollado por Mistral y NVIDIA), preparado por el usuario Dankpaws para su motor de inferencia DankAttn sobre Apple Silicon con Metal 4. El modelo base es un transformer híbrido multimodal de 95.000 millones de parámetros totales con 7.000 millones activos (MoE) y una ventana de contexto nativa de 1 millón de tokens, que combina 32 bloques de atención lineal Gated DeltaProduct con 8 bloques de atención dispersa DSA multi-query y un codificador de visión Pixtral ViT.
 
-El modelo base es un transformer híbrido de 95 000 millones de parámetros totales con 7 000 millones activos (MoE disperso, top-10 sobre 512 expertos enrutados), que combina 32 bloques de atención lineal Gated DeltaProduct con 8 bloques de atención dispersa multi-query (DSA) y una torre de visión Pixtral ViT. Incluye un borrador especulativo MTP de profundidad 3 y soporte de decodificación especulativa con lookups de prefijos 3-gram.
-
-Su relevancia radica en que permite ejecutar un modelo multimodal de 95B en Macs con 96 GB o más de memoria unificada, algo inviable con pesos en BF16 completos. El pack ocupa unos 70 GiB en SSD y requiere aproximadamente 71,5 GiB de memoria cableada con `cap=4096`. Es un lanzamiento preliminar (Day-0) con optimizaciones de kernel y benchmarks completos todavía en curso.
+La relevancia de este pack es que permite ejecutar el modelo completo en memoria unificada de Apple Silicon (Mac Studio M5 Ultra de 96 GB) sin recuantizar los expertos enrutados, conservando el formato MXFP4/MXFP8 original del checkpoint e incluyendo decodificación especulativa MTP de profundidad 3. Es importante señalar que este pack Day-0 está marcado como **deprecado** por el autor: existe una versión Prime con mejor rendimiento, menor huella en disco y menor perplejidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 32 bloques Gated DeltaProduct (atención lineal) + 8 bloques DSA sparse multi-query attention, 28 bloques MoE latentes + 4 FFN densos, 40 bloques de decodificador de texto; torre de visión Pixtral ViT con patch-merger 2×2 |
-| Parametros totales | 95B (según el nombre del modelo; no se detalla el desglose exacto) |
-| Parametros activos | 7B (A7B, según el nombre del modelo) |
-| Longitud de contexto | Hasta 1M (contexto nativo mencionado en requisitos de memoria); `cap=4096` y `DANKATTN_CAP=16384` en ejemplos de despliegue; DSA con indexadores top-2048 por capa |
-| Tipos de cuantizacion | MXFP4 (E2M1, grupo 32, escalas UE8M0) en expertos MoE enrutados; MXFP8 (E4M3FN, grupo 32, escalas UE8M0) en MQA dispersa, indexadores, FFN densos, expertos compartidos y MTP; BF16 en mixers recurrentes GDP, proyecciones latentes, embeddings, lm_head, normas y ViT; KV cache FP8 en runtime (grupo 128) en las 8 capas DSA y BF16 en el bloque MTP |
-| Idiomas soportados | No disponible (la model card del pack no especifica idiomas) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (el motor DankAttn es MIT) |
-| Formato de pesos | Pack nativo DankAttn: `pack-00.bin` a `pack-17.bin`, `pack-mtp-00.bin`, `pack-vision-00.bin`, `manifest.json`, `params.json`, `tekken.json` (Tekken v15) |
+| Arquitectura | Transformer híbrido: 32 bloques Gated DeltaProduct (atención lineal) + 8 bloques DSA sparse multi-query attention, 28 bloques MoE latentes + 4 FFN densos, residuos anchos de 3 flujos |
+| Parametros totales | 95B (según nombre del modelo) |
+| Parametros activos | 7B (según nombre del modelo) |
+| Longitud de contexto | 1M tokens (nativa); cap de ejecución configurable (ejemplo: 4096 o 16384) |
+| Tipos de cuantizacion | MXFP4 (E2M1, grupo 32) para expertos MoE enrutados; MXFP8 (E4M3FN, grupo 32) para MQA dispersa, indexadores, FFN densos, expertos compartidos y MTP; BF16 para mixers GDP, proyecciones latentes, embeddings, lm_head, normas y ViT; KV cache FP8 en runtime |
+| Idiomas soportados | no disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (motor DankAttn: MIT) |
+| Formato de pesos | Packs binarios propietarios de DankAttn (`pack-00.bin` a `pack-17.bin`, `pack-mtp-00.bin`, `pack-vision-00.bin`), más `manifest.json`, `params.json` y `tekken.json` (tokenizador Tekken v15) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer híbrido con dos mecanismos de atención alternados en 40 bloques: 32 bloques de Gated DeltaProduct, un mecanismo de atención lineal recurrente, y 8 bloques de DSA (atención dispersa multi-query) con indexadores FP8 top-2048 por capa. El bloque MoE tiene 28 capas con 512 expertos enrutados, selección top-10 y un experto compartido, con dimensión latente de 768 a oculta de 4096; se añaden 4 FFN densos. Los residuales son de 3 flujos ("wide residuals") y los logits del router, las decaimientos/betas de GDP y las FMA de residuales anchos se ejecutan en FP32.
+El modelo base es un transformer híbrido que alterna 32 bloques de atención lineal Gated DeltaProduct (GDP) con 8 bloques de atención dispersa DSA multi-query con indexadores FP8 top-2048 por capa. Incluye 28 bloques MoE latentes con 512 expertos enrutados (top-10) más un experto compartido, y 4 FFN densos. Los residuos son de 3 flujos anchos. El componente de visión es un Pixtral ViT independiente con patch-merger 2×2. El pack añade un borrador especulativo MTP de profundidad 3 (`pack-mtp-00.bin`) y un fallback de búsqueda de prefijos 3-gram cuando el overlay no está presente.
 
-El pack no re-entrena ni re-cuantiza: preserva la precisión nativa de servicio del checkpoint (MXFP4 en expertos enrutados, MXFP8 en el resto de pesos cuantificados, BF16 en el resto). Incluye un borrador especulativo MTP (Multi-Token Prediction) de profundidad 3, empaquetado en `pack-mtp-00.bin`, que se combina con lookups de prefijos 3-gram para decodificación especulativa. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. El pack no recuantiza los pesos: conserva la precisión nativa de servicio del checkpoint (MXFP4/MXFP8 con escalas UE8M0 de potencias de dos exactas) y añade buffers de compatibilidad FP16 redundantes (~12,5 GiB) que el autor indica que se eliminarán en una revisión posterior.
 
 ## Capacidades
 
-- Generación de texto multimodal: el pipeline es `image-text-to-text`, con torre de visión Pixtral ViT y patch-merger 2×2.
-- Razonamiento con niveles de esfuerzo configurables: soporta `reasoning_effort` con valores `low`, `high` (por defecto) y `max`, separando `reasoning_content` y bloques de pensamiento de Anthropic automáticamente.
-- Atención de contexto largo: hasta 1M de tokens nativos, con DSA activando los top-2048 tokens relevantes por capa.
-- Decodificación especulativa: MTP de profundidad 3 más lookups de prefijos 3-gram, con 79,5% de aceptación de borradores en las pruebas preliminares.
-- Servidor compatible con OpenAI y Anthropic: el motor DankAttn expone una API en el puerto 8345.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling y uso en agentes: no disponible en la información proporcionada (la model card no lo menciona explícitamente).
+- Generación de texto multimodal (pipeline `image-text-to-text`): entrada de imagen y texto.
+- Visión por computador mediante el overlay Pixtral ViT con patch-merger 2×2.
+- Razonamiento con control de esfuerzo: soporta `reasoning_effort` con valores `low`, `high` (por defecto) y `max`, separando `reasoning_content` y bloques de pensamiento de Anthropic automáticamente (etiquetas think).
+- Decodificación especulativa nativa con MTP de profundidad 3.
+- Atención dispersa DSA con indexadores top-2048 por capa, activa en contextos largos.
+- Servidor compatible con APIs OpenAI y Anthropic en el puerto 8345.
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un modelo multimodal de 95B en Mac Studio: el pack permite ejecutar el modelo base con pesos nativos en Apple Silicon de 96 GB o más, sin necesidad de GPU dedicada, usando el motor DankAttn con Metal 4.
-- Asistencia multimodal sobre documentos e imágenes: el pipeline `image-text-to-text` con Pixtral ViT permite procesar imágenes junto con texto en un servidor local compatible con OpenAI, útil para análisis de capturas, diagramas o documentos escaneados.
-- Procesamiento de contexto largo en local: con hasta 1M de tokens de contexto nativo y DSA top-2048, es adecuado para resumir o consultar repositorios de código, libros o transcripciones extensas en una máquina de escritorio.
-- Razonamiento con esfuerzo configurable: el parámetro `reasoning_effort` (`low`, `high`, `max`) permite ajustar el coste de cómputo por consulta en flujos de razonamiento complejo, separando el contenido de razonamiento de la respuesta final.
-- Servidor local compatible con OpenAI/Anthropic para desarrollo de agentes: el servidor `nemochonk_serve.sh` expone una API que permite conectar clientes existentes (SDKs de OpenAI o Anthropic) a un modelo local sin cambiar el código de integración.
-- Evaluación y desarrollo de motores de inferencia: el pack incluye fixtures de comparación (`compare_fixtures.py`) contra una referencia dorada en PyTorch FP32, útil para validar implementaciones de kernels Metal o portar la arquitectura a otros motores.
-- Decodificación especulativa de alto rendimiento en local: la combinación de MTP depth-3 y lookups 3-gram ofrece 83 tok/s frente a 46,2 tok/s en decodificación autoregresiva pura en M5 Ultra, adecuado para aplicaciones interactivas con requisitos de latencia estrictos.
+- **Inferencia local multimodal en Apple Silicon**: ejecutar un modelo de 95B con visión en un Mac Studio M5 Ultra de 96 GB mediante memoria unificada, sin GPU dedicada ni servidores en la nube, usando el servidor compatible con OpenAI/Anthropic del motor DankAttn.
+- **Procesamiento de documentos extensos con contexto largo**: aprovechar la ventana nativa de 1M tokens (con DSA top-2048 activo) para analizar contratos, informes o bases de código completas en una sola pasada, ajustando `NEMOCHONK_CAP` al presupuesto de memoria disponible.
+- **Análisis de imágenes en pipelines de investigación**: usar el overlay Pixtral ViT para tareas de image-text-to-text (descripción, extracción de información de capturas o documentos escaneados) en entornos de desarrollo con `opencv-python-headless`.
+- **Razonamiento con esfuerzo configurable**: seleccionar `reasoning_effort` (`low`, `high`, `max`) según la tarea para equilibrar latencia y profundidad de razonamiento en aplicaciones de análisis o resolución de problemas.
+- **Prototipado de decodificación especulativa**: emplear el borrador MTP de profundidad 3 como referencia para medir aceptación de borradores (79,5% en las pruebas Day-0) e integrar técnicas especulativas en pipelines propios.
+- **Evaluación comparativa de motores de inferencia**: usar el pack como fixture de paridad bit-exacta (`vtest`, `pfcheck`) frente a la referencia PyTorch FP32 para validar implementaciones de kernels Metal.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas preliminares de calidad y determinismo frente a una referencia dorada en PyTorch FP32, medidas en Mac Studio M5 Ultra de 96 GB:
+Calidad preliminar Day-0 frente a la referencia dorada PyTorch FP32 (Mac Studio M5 Ultra, 96 GB):
 
-| Prompt | Filas | KL(golden ‖ DankAttn) | Referencia PyTorch BF16 | Top-1 Agree | Top-20 Overlap |
+| Prompt | Filas | KL(golden ‖ DankAttn) | Ref. PyTorch BF16 | Top-1 Agree | Top-20 Overlap |
 |---|---:|---:|---:|---:|---:|
 | `raw_paris` | 20 | 2,42e-3 | 3,6e-3 | 95,0% | 95,3% |
 | `raw_code` | 26 | 3,78e-3 | 4,8e-3 | 100,0% | 96,4% |
 | `chat_primes` | 24 | 2,06e-2 | 1,1e-2 | 91,7% | 94,2% |
-| `long_3k` (DSA top-2048 activo) | últimas 8 / todas 3.072 | 4,39e-2 | 4,0e-2 | 100,0% / 99,35% | 94,1% |
+| `long_3k` (DSA top-2048 activo) | últimas 8 / 3.072 | 4,39e-2 | 4,0e-2 | 100,0% / 99,35% | 94,1% |
 
-Además, se reporta bit-exactitud (`0.000e+00` PASS) en las pruebas `vtest` (M=1 frente a M=16) y `pfcheck` sobre los 40 bloques completos.
+Rendimiento preliminar Day-0 (M5 Ultra 96 GB, rama `feat/nemochonk`):
 
-Rendimiento preliminar (Day-0, sin optimizar, M5 Ultra 96 GB):
-
-| Carga de trabajo | Baseline Day-0 | Notas |
+| Carga de trabajo | Resultado Day-0 | Notas |
 |---|---:|---|
-| Decodificación especulativa (MTP depth-3, 128 tok) | 83,0 tok/s | 1,80× frente a AR; 79,5% de aceptación de borradores (89/112) |
-| Decodificación AR simple (128 tok) | 46,2 tok/s | 21,2 ms/tok en GPU |
-| Prefill (3.072 tok, DSA activo) | 387,6 tok/s | Ruta `M=16` sin optimizar; pase de kernels de prefill en curso |
+| Decodificación especulativa (MTP profundidad 3, 128 tok) | 90,5 tok/s | 1,71× frente a AR; 79,5% de aceptación de borrador (89/112) |
+| Decodificación AR simple (128 tok) | 53,0 tok/s | 18,5 ms/tok de GPU |
+| Prefill (3.072 tok, DSA activo) | 2.555,9 tok/s | `PFM=512` + `mmp` + `nc_dsa_prefill` (desde 387,6 tok/s de línea base) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; la model card indica que la suite completa de benchmarks y la perplejidad sobre held-out están en progreso (TBD).
+Paridad bit-exacta: `vtest` completo de 40 bloques (`M=1` vs `M=16`) y `pfcheck` con resultado `0.000e+00` PASS. Perplejidad completa en held-out, paridad de fixtures de visión y suites multi-carga están pendientes (TBD). El pack Prime reporta WikiText-2 de 7,8892 frente a 7,8977 en este Day-0 (referencia FP32: 7,8871), y 147,58 tok/s en decodificación especulativa frente a 121,39 tok/s.
 
 ## Requisitos de hardware
 
-- Memoria unificada estimada (pack Day-0): ~71,5 GiB cableados con `cap=4096`; ~77,7 GiB con contexto nativo de 1M y ambos overlays. El pack Day-0 incluye ~16 GiB de búferes de compatibilidad FP16 redundantes que se eliminarán en una revisión posterior.
-- Almacenamiento: ~70 GiB en SSD (`pack-00.bin` a `pack-17.bin`, más `pack-mtp-00.bin` y `pack-vision-00.bin`).
-- Hardware: Apple Silicon con Metal 4 / `MetalPerformancePrimitives`. Se recomienda Mac Studio M5 Ultra de 96 GB con `iogpu.wired_limit_mb=90112`.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas por este pack, que está formateado exclusivamente para el motor DankAttn en Metal.
-- Consumer GPU: no aplica; el pack está diseñado para memoria unificada de Apple Silicon, no para GPUs con VRAM discreta.
-- Opciones de despliegue: DankAttn (compilación con `sh build.sh nemochonk`, servidor `server/nemochonk_serve.sh` en el puerto 8345, compatible con OpenAI y Anthropic). Requiere un cargador Tekken v15 (`mistral-common==2.0.0rc1` o `tiktoken`).
-- Latencia y throughput estimados: 46,2 tok/s en decodificación AR (21,2 ms/tok en GPU) y 83,0 tok/s con decodificación especulativa MTP depth-3 en M5 Ultra 96 GB; prefill de 387,6 tok/s a 3.072 tokens en la ruta `M=16` sin optimizar.
+- **Memoria unificada**: ~72,1 GiB cableados estimados con `cap=4096`; ~80,3 GiB con contexto nativo de 1M y ambos overlays. Incluye ~12,5 GiB de buffers FP16 redundantes que se eliminarán en una revisión posterior.
+- **Almacenamiento**: ~70 GiB en SSD (`pack-00.bin` a `pack-17.bin` + `pack-mtp-00.bin` + `pack-vision-00.bin`).
+- **Hardware requerido**: Apple Silicon con Metal 4 / `MetalPerformancePrimitives`; recomendado Mac Studio M5 Ultra de 96 GB con `iogpu.wired_limit_mb=90112`.
+- **GPU compatibles**: no disponible para GPU NVIDIA/AMD; el pack está formateado exclusivamente para Metal/Apple Silicon.
+- **Opciones de despliegue**: motor DankAttn (compilación con `sh build.sh nemochonk`, servidor OpenAI/Anthropic en el puerto 8345); requiere loader Tekken v15 (`mistral-common==2.0.0rc1` o `tiktoken`) y `opencv-python-headless` para visión. No compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
+- **Latencia y throughput**: 18,5 ms/tok en AR simple; 53,0 tok/s AR; 90,5 tok/s con decodificación especulativa MTP; 2.555,9 tok/s de prefill a 3.072 tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estándar del modelo base ni de alternativas comparables en la información proporcionada. La siguiente tabla recoge únicamente los datos verificables del pack frente al modelo base del que deriva:
-
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-DankAttn (este pack) | 95B totales / 7B activos | Hasta 1M (nativo); `cap=4096` en ejemplo | Pack DankAttn nativo (MXFP4/MXFP8/BF16) | Mistral 5 Ecosystem Open-Weight License | Hugging Face, 0 descargas, 0 likes (Day-0) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | Hasta 1M (nativo) | Checkpoint original (no detallado) | Mistral 5 Ecosystem Open-Weight License | Hugging Face (modelo base) |
-
-No hay información disponible sobre modelos de la misma categoría (MoE multimodal de ~95B con contexto de 1M) para una comparativa cuantitativa.
+| NemoChonk-Nano-95B-A7B-Preview-DankAttn (Day-0) | 95B totales / 7B activos | 1M nativo | 90,5 tok/s spec decode (M5 Ultra) | Mistral 5 Ecosystem Open-Weight | Pack DankAttn, deprecado |
+| NemoChonk-Nano-95B-A7B-Preview-DankAttn-Prime | 95B totales / 7B activos | 1M nativo | 147,58 tok/s spec decode; KL y WikiText-2 mejores | Mistral 5 Ecosystem Open-Weight | Pack DankAttn, recomendado |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | 1M nativo | no disponible | Mistral 5 Ecosystem Open-Weight | Checkpoint original |
 
 ## Limitaciones y advertencias
 
-- Lanzamiento Day-0: el pack se publicó el mismo día del lanzamiento del modelo base y el autor advierte de posibles refinamientos del formato, reducciones de huella en disco y memoria, y mediciones completas de benchmarks pendientes.
-- Búferes redundantes: el pack Day-0 incluye ~16 GiB de búferes de compatibilidad FP16 que se eliminarán en una revisión posterior; la huella actual (~71,5 GiB cableados) es mayor de lo necesario.
-- Plataforma exclusiva: solo funciona en Apple Silicon con Metal 4 y el motor DankAttn; no es portable a GPUs NVIDIA/AMD ni a otros motores de inferencia sin conversión.
-- Benchmarks estándar ausentes: no hay resultados publicados de MMLU, HumanEval, GSM8K ni perplejidad sobre held-out; la calidad solo está validada frente a una referencia dorada en PyTorch FP32 con fixtures limitados.
-- Idiomas no especificados: la model card no detalla los idiomas soportados por el modelo base.
-- Tool calling y agentes: no se documenta soporte explícito de function calling ni de razonamiento multi-paso en la información disponible.
-- Licencia restrictiva: la Mistral 5 Ecosystem Open-Weight License impone condiciones para uso comercial; es necesario revisar `LICENSE.md` antes de desplegar en producción. El motor DankAttn es MIT, pero los pesos no.
-- Sesgos y alucinaciones: no hay información específica sobre sesgos conocidos ni tasas de alucinación; al ser un modelo de 95B con 7B activos, la calidad por consulta depende de la selección de expertos y del contexto.
-- Dependencia de Tekken v15: requiere `mistral-common==2.0.0rc1` o `tiktoken` para el tokenizador; versiones incompatibles pueden romper el servidor.
-- Estado de madurez del motor: DankAttn se describe como "Wave-1 bring-up" con kernels de prefill y decode sin optimizar; el rendimiento publicado es un baseline preliminar, no el techo del motor.
+- **Pack deprecado**: el autor recomienda migrar a `Dankpaws/NemoChonk-Nano-95B-A7B-Preview-DankAttn-Prime`, que es un 21,6% más rápido en decodificación especulativa, un 14,6% más rápido en AR, 5,84 GB más pequeño y con mejor perplejidad.
+- **Exclusivo de Apple Silicon**: requiere Metal 4; no hay ruta de despliegue documentada para GPU NVIDIA, AMD o CPU.
+- **Memoria elevada**: ~72,1 GiB cableados en configuración mínima; ~80,3 GiB con contexto de 1M. No cabe en Macs de 64 GB ni en GPUs de consumo convencionales.
+- **Buffers redundantes**: el pack Day-0 incluye ~12,5 GiB de buffers FP16 de compatibilidad que desperdician memoria hasta su limpieza.
+- **Evaluación incompleta**: perplejidad completa en held-out, paridad de fixtures de visión y suites multi-carga están marcadas como TBD.
+- **Licencia**: Mistral 5 Ecosystem Open-Weight License; revisar `LICENSE.md` para restricciones de uso comercial antes de producción.
+- **Sesgos e idiomas**: no hay información disponible sobre sesgos ni sobre idiomas soportados.
+- **Riesgo de alucinación**: no cuantificado en la información proporcionada.
 
 ## Enlaces
 
-- Pack en Hugging Face: https://huggingface.co/Dankpaws/NemoChonk-Nano-95B-A7B-Preview-DankAttn
+- Hugging Face (este pack): https://huggingface.co/Dankpaws/NemoChonk-Nano-95B-A7B-Preview-DankAttn
+- Versión recomendada (Prime): https://huggingface.co/Dankpaws/NemoChonk-Nano-95B-A7B-Preview-DankAttn-Prime
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Motor DankAttn (GitHub): https://github.com/Dankpaws/DankAttn
-- Licencia del pack (LICENSE.md): https://huggingface.co/Dankpaws/NemoChonk-Nano-95B-A7B-Preview-DankAttn/blob/main/LICENSE.md
+- Motor DankAttn: https://github.com/Dankpaws/DankAttn

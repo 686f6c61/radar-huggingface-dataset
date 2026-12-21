@@ -2,89 +2,105 @@
 
 ## Resumen
 
-MedUPS-HuatuoGPT-3-8B-GRPO-Midstream es un adaptador LoRA publicado por el usuario oriel9p sobre el modelo base FreedomIntelligence/HuatuoGPT-3-8B, un modelo de lenguaje de 8.000 millones de parametros orientado al dominio medico y entrenado originalmente en chino. El adaptador se ha entrenado mediante GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo sin modelo critico que se ha popularizado para afinar el razonamiento en tareas verificables, y se distribuye en formato PEFT/safetensors con un tamano de repositorio de 0,2 GB, lo que confirma que solo contiene los pesos del adaptador y no el modelo completo.
+MedUPS-HuatuoGPT-3-8B-GRPO-Midstream es un adaptador LoRA (rango 16, alfa 64) entrenado con GRPO sobre el modelo base FreedomIntelligence/HuatuoGPT-3-8B, un modelo causal de 8.000 millones de parametros especializado en dominio medico. Lo desarrollan Ofir Ben Shoham, Oriel Perets, Nir Grinberg y Nadav Rappoport (Ben-Gurion University of the Negev) como parte de la familia MedUPS, presentada en el articulo *MedUPS: Towards Diagnostic Assistance in Uncommon Medical Cases with Large Language Models* (AAAI 2027).
 
-La relevancia de esta ficha es limitada pero informativa: se trata de un experimento de ajuste intermedio ("Midstream") sobre un modelo medico ya existente, con cero descargas y cero likes en el momento de la consulta, y con una model card que practicamente no ha sido cumplimentada (todos los campos aparecen como "[More Information Needed]"). No hay informacion publicada sobre datos de entrenamiento, hiperparametros, evaluacion ni licencia.
+El adaptador resuelve una tarea concreta: dado un caso clinico parcial y una pregunta sobre que ocurre a continuacion, predice el siguiente paso registrado en el caso (una accion diagnostica o de manejo, un hallazgo esperado o un diagnostico de trabajo). A diferencia de los modelos entrenados sobre etiquetas de diagnostico final, este se entrena sobre puntos de decision intermedios de la trayectoria del paciente, lo que lo hace relevante para investigacion en razonamiento clinico bajo informacion parcial y para estudiar alineamiento "mid-stream".
 
-Por tanto, esta ficha documenta lo que se puede verificar objetivamente a partir de los metadatos de Hugging Face y del modelo base, y marca explicitamente como "no disponible" todo aquello que el autor no ha declarado.
+El checkpoint publicado es `checkpoint-1400`, seleccionado por precision de validacion. El repositorio ocupa 0,2 GB (solo los pesos del adaptador, no el modelo base) y acumula 25 descargas y 0 likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base HuatuoGPT-3-8B); el repositorio contiene un adaptador LoRA entrenado con GRPO |
-| Parametros totales | 8.000 millones en el modelo base; el adaptador LoRA ocupa aproximadamente 0,2 GB en disco (numero exacto de parametros del adaptador no disponible) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; las cuantizaciones del modelo base no estan documentadas aqui) |
-| Idiomas soportados | no disponibles (el modelo base HuatuoGPT-3-8B esta orientado al chino; el adaptador no declara idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base se distribuye por separado en safetensors |
+| Arquitectura | LoRA (rango 16, alfa 64) sobre un modelo de lenguaje causal (HuatuoGPT-3-8B) |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (entrenado en bf16; el adaptador se distribuye en safetensors) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo completo, sino un adaptador de bajo rango (LoRA) pensado para cargarse sobre FreedomIntelligence/HuatuoGPT-3-8B mediante la libreria PEFT 0.19.1. El entrenamiento se ha realizado con TRL y la tecnica GRPO, un algoritmo de optimizacion de politica que estima la linea base a partir de un grupo de respuestas muestreadas para la misma pregunta, evitando la necesidad de un modelo critico separado. Este esquema se usa habitualmente para reforzar respuestas correctas en tareas con recompensa verificable (matematicas, razonamiento clinico con respuesta unica, etc.).
+El modelo es un adaptador PEFT de tipo LoRA con rango 16 y alfa 64 acoplado a HuatuoGPT-3-8B, un transformer causal de 8.000 millones de parametros. El adaptador no modifica la arquitectura del modelo base; se carga con `PeftModel.from_pretrained` sobre el checkpoint original. El prompt de sistema indicado en la model card pide al modelo razonar brevemente dentro de etiquetas think y emitir la respuesta final envuelta en etiquetas `final_answer`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la longitud de las secuencias, el rango y alpha del adaptador, la tasa de aprendizaje, el numero de pasos ni si se aplico alguna fase previa de SFT. El sufijo "Midstream" del nombre sugiere un checkpoint intermedio dentro de un proceso de entrenamiento mas largo, pero el autor no lo documenta. Tampoco hay informacion sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
+El entrenamiento se realizo con GRPO (Group Relative Policy Optimization) sobre el split de entrenamiento de MedUPSQA: 18.581 puntos de decision extraidos de informes de casos reales. En cada prompt se muestrearon 8 completions y se aplico una penalizacion KL frente al modelo base congelado, durante una epoca, en precision bf16. La recompensa proviene de una rubrica de cuatro criterios (correcto, especifico, fundamentado, completo) evaluada por un juez LLM externo (DeepSeek). El checkpoint publicado corresponde al paso 1400.
 
 ## Capacidades
 
-- Generacion de texto conversacional en el dominio medico, heredada del modelo base HuatuoGPT-3-8B.
-- Razonamiento clinico y respuesta a preguntas medicas, presumiblemente reforzado por el entrenamiento con GRPO, aunque no hay evaluacion publicada que lo confirme.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el modelo base esta orientado al chino.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Vision, audio u otras modalidades: no disponibles.
+- Prediccion del siguiente paso clinico en casos medicos poco frecuentes: acciones diagnosticas o de manejo, hallazgos esperados y diagnosticos de trabajo.
+- Razonamiento clinico bajo informacion parcial, con un modo de razonamiento explicito delimitado por etiquetas think antes de la respuesta final.
+- Generacion de texto conversacional en ingles con plantilla de chat (`apply_chat_template`).
+- Salida estructurada mediante etiquetas `final_answer`, lo que facilita el parseo en pipelines de evaluacion.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Experimentacion academica con GRPO sobre modelos medicos: el adaptador sirve como punto de partida reproducible para investigar como afecta el ajuste por refuerzo a un modelo clinico de 8B, cargandolo sobre HuatuoGPT-3-8B con PEFT y comparando respuestas antes y despues del adaptador.
-- Investigacion de tecnicas de ajuste eficiente en dominio sanitario: al ocupar solo 0,2 GB, el adaptador permite iterar rapidamente sobre un modelo base grande sin necesidad de reentrenar los 8.000 millones de parametros.
-- Evaluacion comparativa de checkpoints intermedios: el sufijo "Midstream" lo hace util para estudiar la evolucion del rendimiento a lo largo de un entrenamiento GRPO, siempre que el autor publique la curva de evaluacion (actualmente no disponible).
-- Prototipado de asistentes medicos en chino: combinado con el modelo base, puede emplearse en demos internas de preguntas y respuestas clinicas, con la advertencia de que no hay validacion publicada.
-- Estudio de la degradacion por sobreajuste en RL: los checkpoints intermedios de GRPO son candidatos habituales para analizar colapso de diversidad y sobreoptimizacion de la recompensa.
-- Base para futuros ajustes especificos: al ser un adaptador LoRA, se puede componer o continuar entrenando con datos propios de un subdominio (por ejemplo, farmacologia o triaje) sin tocar los pesos base.
+- Investigacion en razonamiento clinico bajo informacion parcial: el adaptador permite reproducir y ampliar los experimentos de next-step prediction sobre MedUPSQA, comparando alineamiento GRPO frente a SFT sobre los mismos pares de datos.
+- Benchmarking de modelos medicos: sirve como referencia de un modelo de 8B alineado con GRPO para medir la brecha frente a modelos frontera y modelos abiertos de mayor tamano en tareas de decision clinica intermedia.
+- Estudio de alineamiento mid-stream: al entrenarse sobre puntos de decision intermedios y no sobre etiquetas finales, permite analizar como el RL con juez LLM afecta a la calidad del razonamiento paso a paso.
+- Generacion de hipotesis para revision de casos: en un entorno de investigacion, el modelo puede proponer el siguiente paso plausible de un caso publicado y contrastarlo con el paso realmente registrado, como ejercicio de evaluacion cualitativa.
+- Analisis de sensibilidad a la rubrica de recompensa: los cuatro criterios (correcto, especifico, fundamentado, completo) permiten estudiar que dimensiones del razonamiento clinico mejora o degrada el GRPO.
+- Construccion de datasets sinteticos de trayectorias clinicas: las predicciones del adaptador pueden usarse como candidatos para anotacion posterior por expertos en la creacion de conjuntos de evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Precision (%) en el split de test de MedUPSQA con juez de equivalencia DeepSeek e intervalos de confianza bootstrap del 95% agrupados por caso (Tabla 2 del articulo):
+
+| Modelo | 0-shot | 5-shot |
+|---|---|---|
+| Qwen3.5-397B-A17B | 53,2 [50,7; 55,6] | 47,0 [44,5; 49,5] |
+| Qwen3.6-27B | 55,2 [52,9; 57,6] | 51,1 [48,6; 53,7] |
+| Qwen3.5-9B | 47,2 [44,7; 49,8] | 42,4 [40,0; 44,8] |
+| HuatuoGPT-3-8B (base) | 37,8 [35,3; 40,3] | 39,8 [37,5; 42,0] |
+| MedReason-8B | 35,9 [33,6; 38,2] | 32,1 [30,1; 34,2] |
+| GPT-5.6 sol | 60,4 [57,8; 63,2] | 60,4 [58,3; 62,4] |
+| GPT-5.6 luna | 61,2 [58,4; 63,9] | 59,1 [57,2; 60,1] |
+| MedUPS-Qwen3.6-27B-SFT | 59,6 [57,1; 62,1] | 58,4 [55,9; 60,8] |
+| MedUPS-Qwen3.6-27B (GRPO) | 66,7 [64,3; 69,1] | 59,9 [57,4; 62,4] |
+| MedUPS-Qwen3.5-9B-SFT | 55,6 [53,0; 58,1] | 53,2 [50,7; 55,7] |
+| MedUPS-Qwen3.5-9B (GRPO) | 57,8 [55,2; 60,3] | 52,2 [49,6; 54,7] |
+| MedUPS-HuatuoGPT-3-8B-SFT | 50,0 [47,6; 52,4] | 48,8 [46,5; 51,2] |
+| **MedUPS-HuatuoGPT-3-8B (GRPO, este modelo)** | **44,4** [42,0; 46,8] | **47,4** [44,9; 49,7] |
+
+Los valores 5-shot de los modelos frontera provienen de la evaluacion original (media e intervalo t sobre cinco remuestreos). En este modelo, el GRPO mejora el 5-shot respecto al SFT (47,4 frente a 48,8 no, en realidad lo empeora) pero empeora el 0-shot (44,4 frente a 50,0).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA en si ocupa unos 0,2 GB, pero debe cargarse junto con el modelo base de 8.000 millones de parametros. En fp16/bf16 el modelo base requiere aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones basadas en el tamano del modelo base, no en datos publicados por el autor.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para inferencia en fp16 con contexto largo; RTX 4090 (24 GB) para fp16 con contexto moderado; RTX 3090 (24 GB) como alternativa consumer.
-- Cabe en GPU consumer: si, en RTX 4090/3090 en fp16, y en GPUs de 8-12 GB (RTX 4070, RTX 3060 12 GB) si se cuantiza el modelo base a 4 u 8 bits.
-- Opciones de despliegue: vLLM y TGI para servir el modelo base fusionado con el adaptador; llama.cpp/Ollama si se fusiona el adaptador y se convierte a GGUF; transformers + PEFT para cargar el adaptador directamente sobre el modelo base.
-- Latencia y throughput estimados: no disponibles.
+- El adaptador pesa 0,2 GB; el modelo base HuatuoGPT-3-8B debe cargarse aparte en bf16, lo que supone aproximadamente 16 GB de VRAM.
+- En cuantizacion de 4 bits (no publicada por el autor, pero aplicable al base con herramientas estandar) el base ocuparia aproximadamente 5-6 GB, mas el adaptador.
+- GPU recomendadas: A100 40GB o H100 para bf16 sin cuantizar; RTX 4090 (24 GB) para bf16 con `device_map="auto"`; GPUs consumer de 12-16 GB solo con cuantizacion del modelo base.
+- Despliegue: el ejemplo oficial usa `transformers` + `peft`. No se documentan integraciones con vLLM, TGI, llama.cpp ni Ollama; la combinacion de LoRA sobre base en transformers es el camino soportado.
+- Latencia y throughput: no disponibles. La generacion de ejemplo usa `max_new_tokens=4096`, `temperature=0.6`, `top_p=0.95` y `top_k=20` con muestreo, lo que implica generaciones largas por el razonamiento previo a la respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MedUPSQA 0-shot | MedUPSQA 5-shot | Licencia |
 |---|---|---|---|---|---|
-| MedUPS-HuatuoGPT-3-8B-GRPO-Midstream | 8B (base) + adaptador LoRA | no disponible | no disponible | no disponible | Hugging Face (0 descargas) |
-| FreedomIntelligence/HuatuoGPT-3-8B | 8B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (modelo base) |
-| HuatuoGPT-II-7B | 7B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| Meditron-7B | 7B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| MedUPS-HuatuoGPT-3-8B (GRPO) | 8B + LoRA | No disponible | 44,4 | 47,4 | No disponible |
+| HuatuoGPT-3-8B (base) | 8B | No disponible | 37,8 | 39,8 | No disponible |
+| MedReason-8B | 8B | No disponible | 35,9 | 32,1 | No disponible |
+| MedUPS-Qwen3.5-9B (GRPO) | 9B | No disponible | 57,8 | 52,2 | No disponible |
 
-La comparativa se limita a modelos de la misma familia o tamano; no se dispone de datos de rendimiento ni de licencia verificados en la informacion proporcionada para establecer una comparacion cuantitativa.
+Frente al base HuatuoGPT-3-8B, el adaptador gana 6,6 puntos en 0-shot y 7,6 en 5-shot. Frente a MedReason-8B, lo supera en ambas configuraciones. Sin embargo, queda por debajo de MedUPS-Qwen3.5-9B-SFT y GRPO, y muy lejos de los modelos frontera y del MedUPS-Qwen3.6-27B (66,7 en 0-shot).
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: todos los campos relevantes (datos de entrenamiento, hiperparametros, evaluacion, licencia, idiomas) aparecen como "[More Information Needed]".
-- Licencia no declarada: no se puede asumir uso comercial permitido; hay que consultar la licencia del modelo base FreedomIntelligence/HuatuoGPT-3-8B antes de cualquier despliegue.
-- Riesgo de alucinacion clinica: al ser un modelo medico sin evaluacion publicada, no es apto para uso clinico real ni para dar consejo medico sin supervision humana.
-- Sesgos potenciales heredados del modelo base: sesgo hacia el chino y hacia datos clinicos de origen chino; comportamiento en castellano no documentado.
-- Checkpoint intermedio ("Midstream"): no hay garantia de que sea el mejor checkpoint del entrenamiento; podria estar por debajo del modelo base en algunas tareas.
-- Sin resultados de benchmarks: no se puede verificar que el ajuste GRPO haya mejorado el rendimiento respecto al modelo base.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Dependencia de PEFT 0.19.1: la carga requiere una version concreta de la libreria, lo que puede complicar la reproducibilidad.
-- No se documenta el rango del adaptador ni si debe fusionarse con el modelo base antes de servirse; en produccion conviene fusionar y convertir a un formato de despliegue (vLLM, GGUF) y validar la salida.
+- No esta validado clinicamente y no debe usarse para diagnostico, decisiones de tratamiento ni ningun proposito orientado a pacientes; es solo para investigacion.
+- El entrenamiento y la evaluacion dependen de un juez LLM (DeepSeek); ningun clinico valido las salidas del modelo.
+- La referencia de cada punto de decision es el paso que registro un informe de caso publicado, que es una accion defendible pero no necesariamente la unica ni la optima.
+- Los casos provienen de informes publicados, que sobrerrepresentan presentaciones inusuales y diagnosticamente resueltas, con sesgos de publicacion, geograficos y demograficos.
+- El GRPO empeora el rendimiento 0-shot respecto al SFT sobre los mismos pares (44,4 frente a 50,0), lo que sugiere una alineacion inestable en regimen sin ejemplos.
+- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial ni las condiciones de redistribucion.
+- El modelo esta entrenado y documentado solo en ingles; no hay datos sobre comportamiento en castellano u otros idiomas.
+- El prompt de sistema completo solo se publica en el apendice del articulo; el ejemplo de la model card es una version reducida.
+- El checkpoint fue seleccionado por precision de validacion en un unico paso (1400) y una unica epoca, sin analisis de varianza entre semillas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oriel9p/MedUPS-HuatuoGPT-3-8B-GRPO-Midstream
+- Modelo en Hugging Face: https://huggingface.co/oriel9p/MedUPS-HuatuoGPT-3-8B-GRPO-Midstream
 - Modelo base: https://huggingface.co/FreedomIntelligence/HuatuoGPT-3-8B
-- Paper de referencia citado en los tags (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
-- Libreria PEFT: https://huggingface.co/docs/peft
-- Libreria TRL: https://huggingface.co/docs/trl
+- Codigo: https://github.com/nadavlab/MedUPS
+- Coleccion MedUPS: https://huggingface.co/collections/oriel9p/medups
+- Articulo: https://arxiv.org/abs/2608.01012

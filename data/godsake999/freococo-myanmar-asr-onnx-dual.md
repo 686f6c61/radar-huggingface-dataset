@@ -2,75 +2,87 @@
 
 ## Resumen
 
-`godsake999/freococo-myanmar-asr-onnx-dual` es un repositorio publicado en Hugging Face por el usuario `godsake999` que, por su nomenclatura, corresponde a un modelo de reconocimiento automatico del habla (ASR) para birmano (myanmar) exportado en formato ONNX y con una variante "dual". El repositorio se publico el 14 de diciembre de 2026 y, en el momento de la consulta, registra 0 descargas y 0 likes.
+`godsake999/freococo-myanmar-asr-onnx-dual` es una exportación ONNX de un sistema de reconocimiento automático del habla (ASR) para birmano, derivada del modelo `freococo/myanmar_asr` (entrenado por freococo) y de la conversión ONNX intermedia de `thura2/freococo-myanmar-asr-onnx`. La modificación consiste en exponer una segunda salida, `ctc_scores`, con los logits crudos de la capa CTC antes del `ArgMax`, de modo que un decodificador externo (por ejemplo, un decodificador con modelo de lenguaje o beam search) pueda operar sobre las puntuaciones sin reejecutar el grafo.
 
-La model card asociada es practicamente vacia: unicamente declara la licencia Apache 2.0, sin descripcion, sin arquitectura, sin datos de entrenamiento ni instrucciones de uso. El pipeline no esta declarado en los metadatos de Hugging Face, y no se especifican idiomas soportados. Toda la informacion tecnica disponible se reduce al identificador del repositorio, la licencia y el formato implicito en el nombre (ONNX).
+El modelo emplea una arquitectura Conformer con cabeza CTC y un vocabulario de 2566 tokens (identificadores 0 y 1 reservados para blank y unknown). El paquete pesa aproximadamente 0,1 GB y el archivo ONNX principal mide 78 115 260 bytes. No se ha realizado entrenamiento, fine-tuning, cuantización ni cambio de vocabulario respecto al modelo original: se trata únicamente de un reempaquetado y una modificación del grafo ONNX.
 
-Por tanto, esta ficha documenta lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado. No es posible evaluar el modelo para produccion sin informacion adicional del repositorio (archivos de pesos, tokenizer, configuracion y ejemplos de inferencia).
+Su relevancia práctica es acotada pero concreta: permite integrar ASR birmano en entornos de producción con ONNX Runtime sin depender de Transformers, y ofrece acceso a los logits CTC para quien necesite decodificación externa. La licencia Apache 2.0 facilita el uso comercial, aunque la precisión del modelo no está documentada con benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Conformer con cabeza CTC (según tags de la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX; cuantizacion concreta no especificada) |
-| Idiomas soportados | no disponible (por el nombre del repositorio, presumiblemente birmano) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de audio a 16 kHz mono; longitud máxima de muestras no documentada) |
+| Tipos de cuantizacion | no disponible (exportación ONNX sin cuantización adicional según la model card) |
+| Idiomas soportados | birmano (`my`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (segun el identificador del repositorio) |
+| Formato de pesos | ONNX (`myanmar-asr-dual-output.onnx`, 78 115 260 bytes) más `vocab.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El sufijo `onnx` del identificador indica que los pesos se distribuyen en formato ONNX, y el sufijo `dual` sugiere alguna variante de doble salida, doble encoder o doble modo de inferencia, pero el autor no documenta a que se refiere exactamente.
+La arquitectura es un Conformer con cabeza CTC, según los tags del repositorio. La entrada es audio float32 de 16 kHz mono normalizado a −1…1 con forma `[1, samples]`. El grafo produce dos salidas: `ids` (int64 `[1, frames]`, predicciones greedy antes del colapso CTC) y `ctc_scores` (float32 `[1, frames, 2566]`, logits crudos, no probabilidades). Los identificadores 0 y 1 corresponden a blank y unknown respectivamente.
 
-Tampoco hay datos sobre el conjunto de entrenamiento, el numero de horas de audio, la composicion del dataset, el uso de tecnicas de aumento de datos o de ajuste fino supervisado. La model card no incluye ningun parrafo descriptivo mas alla del bloque de metadatos con la licencia.
+El entrenamiento original lo realizó freococo en el modelo `freococo/myanmar_asr`, con su propio pipeline y vocabulario silábico; la model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. thura2 exportó el modelo a ONNX incluyendo el preprocesado de waveform y las predicciones greedy CTC. La modificación posterior de godsake999 (Vaca contributors) añadió un nodo `Identity` llamado `CTCScores` a partir de `/ctc_fc/Add_output_0`, inmediatamente antes de `ArgMax`, exponiéndolo como `ctc_scores`. No hubo entrenamiento, fine-tuning, cuantización, cambio de vocabulario ni cambio de preprocesado.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en birmano: inferido del identificador `myanmar-asr`, no confirmado en la documentacion.
-- Exportacion a ONNX: el formato permite ejecucion en runtime ONNX Runtime, potencialmente en CPU y en entornos sin GPU.
-- Variante "dual": el significado de este sufijo no esta documentado; podria referirse a dos modelos en el mismo repositorio o a una arquitectura con dos cabezas de salida.
-- Soporte de tool calling, agentes, vision, audio generativo o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declara ningun idioma en los metadatos.
+- Reconocimiento automático del habla en birmano a partir de audio WAV de 16 kHz mono.
+- Salida greedy CTC mediante `ids`, con colapso de repeticiones y omisión de blank y unknown.
+- Exposición de logits CTC crudos (`ctc_scores`) para decodificación externa con modelo de lenguaje o beam search.
+- Ejecución directa con ONNX Runtime, sin dependencia de la librería Transformers.
+- Compatibilidad verificada con la salida ONNX de thura2 en 670 frames de prueba (79 de un ejemplo en birmano, 13 de silencio y 578 de tres clips sintéticos con ruido).
+- No incluye modelo de lenguaje, decodificador beam, restauración de puntuación ni especialización en Pāli.
 
 ## Casos de uso
 
-- Transcripcion de audio en birmano en entornos sin GPU: al estar en formato ONNX, el modelo podria desplegarse con ONNX Runtime en CPU para transcribir grabaciones de llamadas, entrevistas o notas de voz, siempre que se verifique su calidad con datos propios.
-- Subtitulado de contenido audiovisual en birmano: integrado en un pipeline de procesamiento de video que extraiga el audio y lo pase por el modelo para generar subtitulos, pendiente de validar la precision del reconocimiento.
-- Procesamiento por lotes de archivos de audio historicos: el formato ONNX facilita el despliegue en contenedores ligeros para transcribir grandes volumenes de grabaciones archivadas.
-- Integracion en aplicaciones moviles o de borde: ONNX Runtime dispone de soporte para Android, iOS y dispositivos embebidos, lo que permitiria transcripcion local sin enviar audio a la nube.
-- Preprocesamiento para pipelines de analisis de texto: transcripcion de audio birmano como paso previo a traduccion automatica, busqueda o clasificacion de contenido.
-- Prototipado de sistemas de atencion al cliente en birmano: el modelo podria servir como base para transcribir conversaciones y alimentar un sistema de analisis, aunque la ausencia de documentacion obliga a una evaluacion previa exhaustiva.
+- Transcripción de audio birmano en entornos de servidor sin GPU: el modelo se ejecuta con ONNX Runtime en CPU y el archivo de 78 MB cabe en memoria sin problema, lo que permite desplegar transcripción en contenedores ligeros.
+- Subtitulado o indexación de contenido en birmano: se puede procesar audio de 16 kHz mono y usar `ids` para obtener una transcripción greedy, o `ctc_scores` si se quiere aplicar un decodificador con modelo de lenguaje para mejorar la precisión.
+- Integración en pipelines con decodificador externo: la salida `ctc_scores` permite normalizar logits sobre el vocabulario (no sobre el tiempo) y alimentar un beam search o un modelo de lenguaje, algo útil cuando la precisión greedy no es suficiente.
+- Procesamiento por lotes de grabaciones cortas: al ser un modelo pequeño y ONNX, encaja en tareas de transcripción masiva con requisitos de latencia moderados y sin infraestructura GPU.
+- Aplicaciones de accesibilidad para hablantes de birmano: transcripción de voz a texto en herramientas locales o de escritorio, dado que el modelo no requiere Transformers ni servicios en la nube.
+- Verificación y auditoría de transcripciones: al exponer los logits, se pueden inspeccionar las puntuaciones por frame para detectar segmentos de baja confianza y revisar manualmente contra el audio.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card indica explícitamente que la verificación realizada (670 frames comparados con la salida de thura2) es una prueba de compatibilidad, no un benchmark de precisión del habla.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al no conocerse el tamano del modelo ni la cuantizacion, no es posible estimar el consumo de memoria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el formato ONNX permite ejecucion en CPU, pero se desconoce el rendimiento.
-- Opciones de despliegue: ONNX Runtime es la opcion natural dado el formato; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no a ASR).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica en CPU; en GPU, el modelo ONNX de 78 MB ocupa una fracción mínima de memoria, aunque no se documenta el consumo exacto.
+- GPU recomendadas: no disponible; el modelo está pensado para ONNX Runtime con `CPUExecutionProvider` según el ejemplo de la model card.
+- Cabe en cualquier GPU consumer y en CPU: el tamaño del archivo (78 MB) y el uso de ONNX Runtime lo permiten.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), con dependencias `onnxruntime`, `numpy` y `soundfile`. No es un checkpoint de pipeline de Transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre este modelo (arquitectura, tamano, rendimiento) para establecer una comparativa rigurosa con alternativas de ASR en birmano como wav2vec2 o Whisper ajustados a ese idioma. Cualquier comparacion requeriria ejecutar el modelo y medir tasas de error de palabras (WER) sobre un conjunto de evaluacion comun.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La alternativa directa es el modelo base `freococo/myanmar_asr` (formato original, no ONNX) y la exportación intermedia `thura2/freococo-myanmar-asr-onnx` (ONNX con salida única `ids`). La diferencia de esta versión es la salida adicional `ctc_scores`; el resto de características (arquitectura, vocabulario, pesos) es idéntico.
+
+| Modelo | Formato | Salidas | Licencia | Notas |
+|---|---|---|---|---|
+| `godsake999/freococo-myanmar-asr-onnx-dual` | ONNX | `ids`, `ctc_scores` | Apache 2.0 | Modificación del grafo para exponer logits CTC |
+| `thura2/freococo-myanmar-asr-onnx` | ONNX | `ids` | no disponible | Exportación ONNX original con preprocesado y greedy CTC |
+| `freococo/myanmar_asr` | no disponible | no disponible | no disponible | Modelo original entrenado por freococo |
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo contiene la licencia, lo que impide conocer el origen de los datos, la arquitectura y las condiciones de uso previstas.
-- Sin metricas de calidad: no hay WER, CER ni evaluaciones publicadas; no se puede asumir un rendimiento minimo en produccion.
-- Idioma no confirmado en metadatos: el birmano se infiere del identificador, pero no se declara oficialmente.
-- Riesgo de sesgos desconocido: al no documentarse la composicion del dataset de entrenamiento, no es posible evaluar sesgos por acento, genero, edad o dominio.
-- Riesgo de alucinacion en transcripcion: los modelos ASR pueden generar texto plausible en segmentos con ruido o silencio; sin evaluacion no se puede cuantificar.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero no exime de verificar que los datos de entrenamiento y los pesos no tengan restricciones adicionales no declaradas.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que haya sido validado por la comunidad.
+- No incluye modelo de lenguaje, decodificador beam, restauración de puntuación ni especialización en Pāli; la precisión depende del decodificador greedy o del que se añada externamente.
+- Algunas grafías quedan fuera del vocabulario, según advierte la model card.
+- La verificación realizada es de compatibilidad de grafo, no de precisión del habla; no hay benchmarks publicados.
+- Riesgo de alucinación y errores de transcripción: se recomienda revisar las transcripciones importantes contra el audio.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe citar el modelo original de freococo y acreditar la exportación ONNX de thura2 y esta modificación dual-output.
+- No es un checkpoint de pipeline de Transformers; requiere ONNX Runtime directamente.
+- La model card indica que es un empaquetado independiente para el proyecto Vaca, no una release oficial upstream, y que no implica respaldo de los autores originales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/godsake999/freococo-myanmar-asr-onnx-dual
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/godsake999/freococo-myanmar-asr-onnx-dual
+- Modelo original: https://huggingface.co/freococo/myanmar_asr
+- Revisión upstream usada por el exportador ONNX: https://huggingface.co/freococo/myanmar_asr/tree/e40d48e354f6ee1b8e15e4fc513cfba7d624e80a
+- Exportación ONNX de thura2: https://huggingface.co/thura2/freococo-myanmar-asr-onnx

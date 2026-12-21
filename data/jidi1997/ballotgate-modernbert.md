@@ -2,110 +2,96 @@
 
 ## Resumen
 
-BallotGate-ModernBERT es un clasificador de secuencias en inglés especializado en documentos regulatorios de la SEC de EE. UU. bajo la regla 14a-8, que regula las propuestas de accionistas en juntas corporativas. El modelo recibe paquetes de 1 a 3 páginas en PDF (texto extraído) y los clasifica en tres categorías: inclusión, exclusión u "otro" (cartas retiradas, sin decisión, resoluciones divididas, etc.).
+BallotGate-ModernBERT es un modelo de clasificación de texto basado en ModernBERT, desarrollado por Jidi1997 y afinado sobre el checkpoint `ai-law-society-lab/CaseLawModernBERT-base`. Su tarea es clasificar cartas de respuesta de la División de Finanzas Corporativas de la SEC de EE. UU. bajo la Regla 14a-8 en tres categorías: `inclusion` (la SEC no acepta la exclusión de la propuesta del accionista), `exclusion` (la SEC acepta la exclusión o concede alivio no-action) y `other` (cartas retiradas, moot, denegaciones de reconsideración, `no_view`, resoluciones múltiples y cartas de subsanación de 7 días).
 
-Lo desarrolla el usuario Jidi1997 como un fine-tuning de `answerdotai/ModernBERT-base` (arquitectura ModernBERT, encoder transformer con atención de contexto largo y RoPE). El modelo cuenta con 149.607.171 parámetros, una longitud máxima de 2048 tokens y se distribuye bajo licencia Apache 2.0 en formato safetensors.
+El modelo tiene 149.607.171 parámetros y una ventana de contexto de 2048 tokens, suficiente para procesar cartas completas de 1 a 3 páginas en PDF. Se entrenó sobre un corpus de 5.008 paquetes de la SEC con etiquetas débilmente supervisadas generadas mediante extracción por expresiones regulares, e incorpora técnicas de aumento de datos y calibración (cue dropout probabilístico, augmentación de ruido OCR y temperature scaling en validación).
 
-Su relevancia radica en que automatiza una tarea de clasificación documental altamente específica del ámbito legal-financiero, con métricas de validación muy altas (macro-F1 superior a 0,99 en el conjunto de test interno) y robustez frente a ruido OCR y eliminación de indicios léxicos superficiales.
+Su relevancia radica en que automatiza el análisis de un volumen alto de cartas regulatorias donde un baseline por regex funciona bien en plantillas estándar pero colapsa ante variaciones de formato o ruido OCR, mientras que este modelo mantiene Macro-F1 entre 0,9935 y 1,0000 en pruebas de estrés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | ModernBERT (encoder transformer) |
-| Parámetros totales | 149.607.171 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens (`max_length = 2048`) |
-| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones derivadas no publicadas) |
-| Idiomas soportados | inglés (`en`) |
+| Parametros totales | 149.607.171 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Modelo base | `answerdotai/ModernBERT-base` |
-| Tarea | Clasificación de secuencias (3 clases) |
-| Tamaño del repositorio | 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT, fine-tuneado desde `answerdotai/ModernBERT-base` para clasificación de secuencias con tres etiquetas (`inclusion` = 0, `exclusion` = 1, `other` = 2). ModernBERT emplea atención con RoPE y ventanas de contexto largo, lo que permite procesar paquetes regulatorios de hasta 2048 tokens sin truncar las tres páginas típicas de una carta 14a-8.
+El modelo parte de `ai-law-society-lab/CaseLawModernBERT-base`, un encoder ModernBERT especializado en texto legal, con `reference_compile = False` y `max_length = 2048`. Se trata de un modelo de clasificación de secuencias con cabeza de tres clases (`inclusion` = 0, `exclusion` = 1, `other` = 2).
 
-El entrenamiento se realizó sobre el dataset `Jidi1997/BallotGate-Bench`, con dos técnicas destacadas: dropout probabilístico de indicios léxicos (anti-shortcut training), orientado a evitar que el modelo aprenda atajos superficiales como plantillas de texto repetidas, y calibración de temperatura en validación con `T = 1.9895`. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables habitualmente a un clasificador).
+El entrenamiento se realizó sobre 5.008 paquetes de la SEC (4.006 de entrenamiento, 501 de validación y 501 de test público en `BallotGate-Bench`), con etiquetas generadas por extracción regex, no anotación humana línea a línea. Se aplicaron tres técnicas destacables: cue dropout probabilístico que enmascara las cinco frases estándar de disposición en un subconjunto de filas para forzar al modelo a leer el razonamiento sustantivo; augmentación con ruido OCR realista (guiones de salto de línea, tokens partidos, confusión `l`/`I`/`1`); y temperature scaling post-hoc sobre los logits usando el conjunto de validación. El corpus tiene redacción de PII (10.813 correos, 2.054 teléfonos y 4.828 direcciones) y un solapamiento 5-gram Jaccard medio train-test de 0,4943.
 
 ## Capacidades
 
-- Clasificación de texto en tres clases: `inclusion`, `exclusion` y `other`.
-- Procesamiento de documentos regulatorios SEC Rule 14a-8 de 1 a 3 páginas (hasta 2048 tokens).
-- Distinción de subtipos dentro de la clase `other`: retiradas/moot, reconsideración denegada, moratoria `no_view`, resoluciones divididas, cura condicional de 7 días y ausencia de decisión SEC en las tres primeras páginas.
-- Robustez frente a ruido OCR y frente a eliminación de indicios léxicos (masked-cue stress).
-- Generalización temporal fuera de tiempo (entrenamiento hasta 2022, test 2023+).
-- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio: es exclusivamente un clasificador.
+- Clasificación de cartas completas de respuesta de la SEC bajo la Regla 14a-8 en tres clases (`inclusion`, `exclusion`, `other`).
+- Manejo de documentos largos de hasta 2048 tokens, adecuado para cartas de 1 a 3 páginas.
+- Robustez ante ruido OCR y variaciones de formato gracias al entrenamiento con augmentación específica.
+- Resistencia a atajos textuales: mantiene rendimiento cuando se enmascaran las frases de disposición estándar.
+- Salida calibrada mediante temperature scaling.
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Clasificación masiva de cartas de no-action de la SEC: el modelo permite procesar lotes de paquetes 14a-8 de hasta 2048 tokens y asignar automáticamente la etiqueta de inclusión, exclusión u "otro", reduciendo la revisión manual en despachos legales.
-- Monitorización regulatoria de propuestas de accionistas: integrado en un pipeline que extrae texto de PDFs de EDGAR, el clasificador permite seguir la evolución de decisiones de la SEC por empresa y año.
-- Análisis histórico de gobernanza corporativa: al generalizar bien fuera de tiempo (macro-F1 0,9957 en test 2023+), sirve para construir series temporales de resultados de propuestas 14a-8.
-- Detección de casos atípicos para escalado humano: la clase `other` agrupa subtipos como resoluciones divididas o cartas de cura condicional, que pueden derivarse a revisión especializada.
-- Enriquecimiento de bases de datos legales-financieras: etiquetado automático de documentos ya digitalizados para alimentar índices de búsqueda o dashboards de compliance.
-- Filtrado previo en sistemas de extracción de información: como primera etapa de un pipeline que descarta o prioriza documentos antes de aplicar modelos más costosos de generación o análisis.
+- Clasificación masiva de cartas de la SEC: procesar lotes de paquetes 14a-8 para construir series temporales de decisiones de la Staff y estudiar tendencias de acceso al proxy ballot.
+- Investigación académica sobre gobernanza corporativa: analizar cómo la SEC revisa las propuestas de accionistas a lo largo del tiempo, usando las etiquetas del modelo como variable dependiente en estudios empíricos.
+- Monitorización regulatoria para despachos de abogados: filtrar y priorizar cartas entrantes según si la Staff concurre con la exclusión o no, reduciendo el tiempo de triaje manual.
+- Automatización de pipelines de compliance: integrar el clasificador en un flujo que ingiera PDFs de la SEC, extraiga el texto y etiquete cada paquete para su archivo o escalado.
+- Detección de casos atípicos: la clase `other` agrupa cartas retiradas, moot, `no_view` y subsanaciones de 7 días, lo que permite separar estos casos del flujo estándar de inclusión/exclusión.
+- Evaluación de robustez documental: usar las pruebas de estrés de `BallotGate-Bench` (cue masking, ruido OCR) como banco de pruebas para comparar clasificadores legales en condiciones degradadas.
+- Auditoría de proveedores: verificar si un sistema de extracción regex propio coincide con un clasificador neuronal en plantillas no estándar.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (macro-F1 de 3 clases):
+Los resultados publicados corresponden a la ejecución guardada de la etapa 1 con benchmark binario de 2 clases (train = 3.965, validation = 354, test = 304). La evaluación de 3 clases, el recall por subtipo de `other` y el split Out-of-Time están pendientes de re-ejecución.
 
-| Modelo | ID-Test (all) | ID-Test (no plantilla <0,70) | ID-Test (post_2022) | Raw 3-Pages (all) | Raw 3-Pages (post_2022) | Masked-Cue Stress | OCR-Noise Stress |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Regex-Baseline | 0,9303 | 0,925 | 0,9623 | 0,9122 | 0,9266 | 0,1015 | 0,4454 |
-| CaseLawModernBERT-base | 0,9981 | 0,9979 | 1 | 0,9981 | 1 | 0,9813 | 0,9884 |
-| ModernBERT-base | 0,9974 | 0,9972 | 1 | 0,9963 | 1 | 0,991 | 0,9955 |
-| SEC-BERT-base-512 | 0,9868 | 0,988 | 1 | 0,985 | 1 | 0,9691 | 0,9857 |
+| Modelo | Temp T | ID-Test (all) | ID-Test (<0.70 overlap) | ID-Test (post-2022) | Raw 3-Pages (all) | Raw 3-Pages (post-2022) | Masked-Cue Stress | OCR-Noise Stress |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Regex-Baseline | - | 1.0000 | 1.0000 | 1.0000 | 0.9968 | 1.0000 | 0.0000 | 0.2681 |
+| CaseLawModernBERT-base | 2.0948 | 1.0000 | 1.0000 | 1.0000 | 0.9935 | 0.9804 | 0.9935 | 1.0000 |
+| ModernBERT-base | 0.1832 | 0.9968 | 0.9963 | 1.0000 | 0.9936 | 1.0000 | 0.9968 | 0.9968 |
+| SEC-BERT-base-512 | 1.7308 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 0.9936 | 1.0000 |
 
-Recall por subtipo de la clase `other` (ID-Test):
-
-| Modelo | decline_to_reconsider | moot_withdrawn | multi_decision_both_phrases | no_sec_decision_in_first_3_pages | no_view | seven_day_conditional |
-|---|---:|---:|---:|---:|---:|---:|
-| CaseLawModernBERT-base | 1 | 1 | 1 | 1 | 1 | 1 |
-| ModernBERT-base | 0,9583 | 1 | 1 | 1 | 1 | 1 |
-| SEC-BERT-base-512 | 1 | 1 | 0,75 | 1 | 1 | 1 |
-
-Generalización temporal fuera de tiempo (train ≤ 2022, test 2023+):
-
-| Modelo | OOT SEC Macro-F1 | OOT Raw3 Macro-F1 | OOT SEC Acc | OOT Raw3 Acc |
-|---|---:|---:|---:|---:|
-| ModernBERT-base | 0,9957 | 0,9978 | 0,9954 | 0,9977 |
-| SEC-BERT-base-512 | 0,995 | 0,995 | 0,9954 | 0,9954 |
+La conclusión clave es que en plantillas estándar el baseline regex iguala a los modelos afinados, pero en las pruebas de estrés de cue masking y ruido OCR los modelos ModernBERT mantienen Macro-F1 entre 0,9935 y 1,0000 mientras el regex cae a 0,0000 y 0,2681.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,6 GB de pesos más activaciones; en fp16/bf16 alrededor de 0,3 GB de pesos.
-- Cabe holgadamente en cualquier GPU de consumo, incluidas RTX 3060, RTX 4060, RTX 4090, así como en CPU.
-- Despliegue recomendado mediante la librería `transformers` con `AutoModelForSequenceClassification` y `pipeline("text-classification")`, tal como indica la model card.
-- Compatible con servidores de inferencia estándar para clasificación (por ejemplo, endpoints de Hugging Face Inference o TGI); no se publican datos de latencia ni throughput.
-- Al ser un encoder de 150 M de parámetros, el coste por inferencia es bajo y apto para procesamiento por lotes en CPU.
+- VRAM estimada: el repo ocupa 0,6 GB en safetensors, por lo que la inferencia en fp32 necesita aproximadamente 0,6 GB de pesos más overhead de activaciones; en fp16/bf16 baja a unos 0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en T4, L4, A10, A100, H100 y RTX 3060 o superiores.
+- Cabe en GPU de consumo: sí, en RTX 3060, 4060, 4070, 4080, 4090 y en Apple Silicon vía MPS (con `reference_compile=False`).
+- Opciones de despliegue: transformers con `pipeline("text-classification")`, Text Embeddings Inference (TEI, tag `text-embeddings-inference` presente), y endpoints compatibles con la API de Hugging Face.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BallotGate-ModernBERT | 149,6 M | 2048 | Clasificación 14a-8 (3 clases) | Apache 2.0 | Hugging Face |
-| CaseLawModernBERT-base | no disponible | 2048 (ModernBERT) | Clasificación legal | no disponible | Hugging Face |
-| SEC-BERT-base-512 | ~110 M (BERT-base) | 512 | Clasificación financiera SEC | no disponible | Hugging Face |
-| ModernBERT-base (base sin fine-tune) | 149,6 M | 2048 | Representaciones generales | Apache 2.0 | Hugging Face |
+| BallotGate-ModernBERT | 149,6 M | 2048 | Macro-F1 0,9935-1,0000 en estrés | Apache 2.0 | Hugging Face |
+| CaseLawModernBERT-base | no disponible | 2048 | Macro-F1 0,9804-1,0000 | no disponible | Hugging Face |
+| ModernBERT-base | no disponible | 2048 | Macro-F1 0,9963-1,0000 | no disponible | Hugging Face |
+| SEC-BERT-base-512 | no disponible | 512 | Macro-F1 0,9936-1,0000 | no disponible | Hugging Face |
 
-En las métricas publicadas, BallotGate-ModernBERT y `CaseLawModernBERT-base` obtienen resultados muy cercanos (macro-F1 ≈ 0,998 en ID-Test), ambos por encima de `SEC-BERT-base-512` (0,9868) y del baseline por expresiones regulares (0,9303). La principal ventaja frente a `SEC-BERT-base-512` es la ventana de 2048 tokens frente a 512, que evita truncar paquetes de tres páginas.
+Los cuatro modelos rinden de forma muy similar en el benchmark binario de etapa 1. La ventaja diferencial de BallotGate-ModernBERT es su ventana de 2048 tokens frente a los 512 de SEC-BERT, lo que permite procesar cartas completas sin truncar, y su entrenamiento específico con cue dropout y augmentación OCR.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente en inglés; no soporta otros idiomas.
-- Diseñado para una tarea muy concreta (clasificación 14a-8 en tres clases); no debe usarse como modelo generalista de razonamiento legal.
-- La clase `other` agrupa subtipos heterogéneos (retiradas, moratorias, resoluciones divididas, cura condicional, ausencia de decisión); el recall de `decline_to_reconsider` en el modelo base ModernBERT fue de 0,9583, lo que indica que algunos subtipos pueden confundirse.
-- El rendimiento puede degradarse con documentos que no sigan el formato estándar de la SEC o con OCR muy deteriorado, aunque el modelo muestra robustez en la prueba de ruido OCR.
-- No se han publicado datos sobre sesgos específicos del modelo.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas en documentos ambiguos o con decisiones divididas.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las condiciones del modelo base `answerdotai/ModernBERT-base`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un modelo recién publicado sin validación comunitaria independiente.
+- Las etiquetas del corpus son débilmente supervisadas mediante regex, no anotación humana; el modelo puede heredar errores sistemáticos de esas reglas en casos límite.
+- Sensibilidad a texto corto: fragmentos incompletos sin la frase de disposición de la SEC producen predicciones poco fiables.
+- No debe usarse como asesoramiento legal ni como determinación oficial de la SEC.
+- No aplicar a filings de la SEC que no sean 14a-8 sin un nuevo afinado.
+- El benchmark publicado corresponde a la etapa 1 binaria; la evaluación de 3 clases, el recall por subtipo de `other` y la generalización temporal Out-of-Time están pendientes.
+- El solapamiento 5-gram Jaccard medio train-test de 0,4943, con un 10,38% de ítems de test en >= 0,70, sugiere cierta fuga de plantillas que puede inflar las métricas in-distribution.
+- Solo soporta inglés; no hay capacidades multilingües.
+- No se han publicado datos de cuantización ni de latencia/throughput.
+- El modelo tiene 27 descargas y 0 likes en el Hub, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jidi1997/BallotGate-ModernBERT
-- Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Dataset de evaluación: https://huggingface.co/datasets/Jidi1997/BallotGate-Bench
+- Modelo base: https://huggingface.co/ai-law-society-lab/CaseLawModernBERT-base
+- Dataset de benchmark: https://huggingface.co/datasets/jidicao/BallotGate-Bench

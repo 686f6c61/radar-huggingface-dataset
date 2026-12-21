@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Rumble-2-Flash-a8t8-mlx es un checkpoint de reconocimiento automático del habla (ASR) multilingüe y en streaming, cuantizado y empaquetado por KTrox para Apple Silicon mediante MLX. Deriva de TypeWhisper/Rumble-2-Flash-8bit, que a su vez procede de Reson8/Rumble-2-Flash, un modelo podado y afinado a partir de Qwen/Qwen3-ASR-0.6B. La aportación de esta variante es cuantizar las capas lineales del `audio_tower` de BF16 a 8 bits afines con `group_size=64`, manteniendo el decodificador de texto también en 8 bits (de ahí "a8t8").
+Rumble-2-Flash-a8t8-mlx es un checkpoint de reconocimiento automatico del habla (ASR) multilingue y en streaming, cuantizado a 8 bits y empaquetado para Apple Silicon mediante la libreria MLX. Lo publica el usuario KTrox y se deriva de la cadena TypeWhisper/Rumble-2-Flash-8bit, Reson8/Rumble-2-Flash y, en ultima instancia, Qwen/Qwen3-ASR-0.6B, del que hereda la arquitectura base podada y ajustada.
 
-El resultado es un modelo de 545 MB en disco que alcanza un 5,80 % de tasa de error media en 12 idiomas no chinos y un 6,89 % en los 16 idiomas de FLEURS, prácticamente igual que Qwen3-1.7B-4bit (5,86 %) con menos de la mitad de huella de memoria. Está pensado para Macs de 8 GB o 16 GB que necesitan dictado multilingüe con baja latencia (54 ms de latencia de finalización y RTF de 0,0110 en FLEURS-50).
+El modelo aplica cuantizacion afin de 8 bits (group_size=64) a las capas lineales del audio_tower, partiendo de BF16, y mantiene el decodificador de texto tambien en 8 bits. Con 545 MB en disco y un pico de 1,23-1,61 GB de RAM, alcanza un 5,80% de tasa de error media en 12 idiomas no chinos y un 6,89% en los 16 idiomas de FLEURS, muy cerca de Qwen3-1.7B-4bit (5,86%) con menos de la mitad de memoria.
 
-Es relevante porque demuestra que una cuantización agresiva y selectiva del encoder de audio apenas degrada la precisión (0,09 puntos porcentuales frente al upstream) mientras reduce el uso de memoria un 35 % en pico y acelera la inferencia un 27 %.
+Su relevancia actual radica en la eficiencia: reduce un 35% el pico de RAM y un 23,9% el tamano en disco respecto al upstream BF16, con un RTF de 0,0110 (27% mas rapido) y 54 ms de latencia stop-to-final, lo que lo hace apto para Macs de 8 GB en dictado multilingue en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR basado en Qwen3-ASR-0.6B (encoder de audio `audio_tower` + decodificador de texto), podado y afinado |
-| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; no se infiere del tamaño de pesos) |
+| Arquitectura | ASR basado en Qwen3-ASR-0.6B (audio_tower + decodificador de texto), podado y ajustado; cuantizacion MLX 8-bit |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado y no debe inferirse) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8-bit afín en `audio_tower` (`group_size=64`) y decodificador de texto en 8 bits; formato a8t8 |
+| Tipos de cuantizacion | 8-bit afin (group_size=64) en audio_tower y decodificador de texto |
 | Idiomas soportados | ja, ko, es, fr, de, pt, ru, it, vi, th, id, tr, en, zh (14 idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de Qwen3-ASR-0.6B: un encoder de audio (`audio_tower`) que procesa la señal de voz y un decodificador de texto que genera la transcripción. Sobre esa base, Reson8/Rumble-2-Flash aplicó poda y ajuste fino multilingüe, y TypeWhisper realizó la conversión inicial a MLX en 8 bits. KTrox añade únicamente la cuantización a 8 bits afines de las capas lineales del `audio_tower` con `group_size=64`.
+El modelo parte de Qwen/Qwen3-ASR-0.6B, sobre el que Reson8 aplico poda y ajuste fino multilingue para producir Rumble-2-Flash. TypeWhisper realizo la conversion inicial a MLX en 8 bits, y KTrox anadio la cuantizacion afin de 8 bits (group_size=64) a las capas lineales del audio_tower, pasando de BF16 a 8 bits. El resultado es un checkpoint de 545 MB con audio_tower y decodificador de texto ambos en 8 bits.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es la cuantización selectiva del encoder de audio, que reduce el tamaño en disco de 715 MB a 545 MB (-23,9 %) y el pico de memoria en FLEURS-50 de 2.476 MB a 1.609 MB (-35,0 %), con una pérdida de precisión de solo 0,09 puntos porcentuales en los 12 idiomas no chinos.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacable es la cuantizacion selectiva del audio_tower que reduce el pico de memoria un 35% y mejora el RTF un 27% respecto al upstream BF16, con una perdida de precision practicamente nula (+0,09 pp en los 12 idiomas no chinos). El modelo esta orientado a streaming ASR y requiere un runtime MLX que respete las entradas de cuantizacion por capa del audio_tower.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming con baja latencia (54 ms de latencia de finalización).
-- Transcripción multilingüe en 14 idiomas: japonés, coreano, español, francés, alemán, portugués, ruso, italiano, vietnamita, tailandés, indonesio, turco, inglés y chino.
-- Detección automática de idioma cuando el parámetro `language` se deja vacío, útil en flujos con mezcla de idiomas.
-- Modo monolingüe con selección explícita de idioma para dictado.
-- Inferencia acelerada en Apple Silicon mediante MLX.
-- No soporta inyección de hotwords personalizadas: la arquitectura podada de Rumble-2-Flash se degrada con prompting de contexto, por lo que debe mantenerse desactivada.
+- Reconocimiento automatico del habla multilingue en 14 idiomas (japones, coreano, espanol, frances, aleman, portugues, ruso, italiano, vietnamita, tailandes, indonesio, turco, ingles y chino).
+- Streaming ASR con respuesta en tiempo real: RTF de 0,0110 y 54 ms de latencia stop-to-final.
+- Deteccion automatica de idioma cuando no se especifica el parametro language, o fijacion explicita para dictado monolingue.
+- Flujos de trabajo monolingues o con mezcla de idiomas.
+- No soporta inyeccion de hotwords personalizadas: la arquitectura podada de Rumble-2-Flash degrada con context hotword prompting y debe mantenerse desactivada.
+- No compatible con el drafter DFlash 1.7B (orientado solo a la arquitectura de 1.7B).
+- No dispone de capacidades de vision, audio generativo ni tool calling; es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Dictado multilingüe en Macs de 8 GB o 16 GB: el modelo cabe en 1,23-1,61 GB de RAM pico y ofrece transcripción en tiempo real en japonés, coreano y lenguas europeas y del sudeste asiático, ideal para usuarios con equipos de memoria limitada.
-- Subtitulado y transcripción de reuniones en streaming: con un RTF de 0,0110 y 54 ms de latencia de finalización, puede alimentar pipelines de subtítulos en directo con retardo imperceptible.
-- Aplicaciones de voz en local sin nube: al ejecutarse íntegramente en Apple Silicon con MLX, permite procesar audio sensible sin enviar datos a servidores externos.
-- Asistentes de voz para aplicaciones macOS: la integración con `mlx_audio.stt` y el empaquetado para Attunz facilitan el despliegue en apps de escritorio con descarga local en un clic.
-- Transcripción de contenido multimedia multilingüe: cubre 14 idiomas con un error medio del 6,89 % en FLEURS, adecuado para indexar vídeos o pódcasts en varios idiomas.
-- Sistemas de atención al cliente con entrada de voz: la detección automática de idioma permite atender consultas en distintos idiomas sin configurar el idioma manualmente.
-- Prototipado e investigación en ASR de bajo consumo: sirve como referencia para estudiar el impacto de la cuantización del encoder de audio en la precisión, con métricas publicadas frente al upstream.
+- Dictado en tiempo real en Macs de 8 o 16 GB: el modelo cabe en 1,23-1,61 GB de RAM pico y ofrece 54 ms de latencia stop-to-final, adecuado para aplicaciones de dictado nativas en Swift con streaming continuo.
+- Transcripcion de reuniones multilingues: con deteccion automatica de idioma o fijacion explicita, puede transcribir conversaciones que mezclan espanol, ingles, frances o aleman en una misma sesion.
+- Subtitulado y transcripcion de contenido audiovisual en idiomas europeos y del sudeste asiatico: su cobertura de 14 idiomas y el bajo consumo de memoria permiten procesar audio en dispositivos consumer sin GPU dedicada.
+- Asistentes de voz en local para privacidad: al ejecutarse integramente en Apple Silicon con MLX, permite dictado sin enviar audio a la nube, relevante en entornos sanitarios o corporativos.
+- Aplicaciones de notas de voz en movilidad: el tamano de 545 MB en disco y el RTF de 0,0110 facilitan la integracion en apps de macOS con requisitos de bateria y memoria ajustados.
+- Pipeline de transcripcion por lotes en equipos Apple: el bajo pico de RAM (1,13 GB mediana) permite procesar colas largas de audio en paralelo sin agotar la memoria del sistema.
+- Evaluacion comparativa de ASR en investigacion: sirve como referencia de eficiencia precision/memoria para estudiar el impacto de la cuantizacion 8-bit en audio_tower frente a modelos BF16 o de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-Medidos en Apple M5 Max (128 GB, macOS 27.2.1) sobre FLEURS-50 (16 idiomas, 800 enunciados):
+Medido en Apple M5 Max (128 GB, macOS 27.2.1) sobre FLEURS-50 (16 idiomas, 800 enunciados):
 
-| Metrica | Upstream Rumble-2-Flash-8bit (audio BF16) | Qwen3-0.6B-a8t4 (misma RAM) | Este modelo (Rumble-a8t8) | Delta vs. upstream |
+| Metrica | Upstream Rumble-2-Flash-8bit (BF16 audio) | Qwen3-0.6B-a8t4 (mismo RAM) | Rumble-a8t8 (este modelo) | Delta vs. upstream |
 |---|---:|---:|---:|---|
-| Tamano en disco | 715 MB | 538 MB | 545 MB | -171 MB (-23,9 %) |
-| Memoria pico FLEURS-50 | 2.476 MB | 1.623 MB | 1.609 MB | -867 MB (-35,0 %) |
-| Memoria mediana FLEURS-50 | 1.954 MB | 1.000 MB | 1.133 MB | -821 MB (-42,0 %) |
-| Real-time factor (RTF) | 0,0151 | 0,0154 | 0,0110 | 27,2 % más rápido |
-| Error medio 12 idiomas no-ZH | 5,71 % | 11,93 % | 5,80 % | +0,09 pp |
-| Error medio 16 idiomas | 6,79 % | 13,05 % | 6,89 % | +0,10 pp |
-| WER inglés / CER chino | 5,20 % / 8,60 % | 5,93 % / 7,29 % | 5,38 % / 8,55 % | ZH ligeramente mejor |
+| Tamano en disco | 715 MB | 538 MB | 545 MB | -171 MB (-23,9%) |
+| Pico de memoria FLEURS-50 | 2.476 MB | 1.623 MB | 1.609 MB | -867 MB (-35,0%) |
+| Memoria mediana FLEURS-50 | 1.954 MB | 1.000 MB | 1.133 MB | -821 MB (-42,0%) |
+| RTF (menor es mas rapido) | 0,0151 | 0,0154 | 0,0110 | 27,2% mas rapido |
+| Error medio 12 idiomas no-ZH | 5,71% | 11,93% | 5,80% | +0,09 pp |
+| Error medio 16 idiomas | 6,79% | 13,05% | 6,89% | +0,10 pp |
+| WER ingles / CER chino | 5,20% / 8,60% | 5,93% / 7,29% | 5,38% / 8,55% | ZH ligeramente mejor |
 
-Por idioma, el CER en chino es del 8,55 % (frente al 7,29 % de Qwen3-0.6B-a8t4 y el 6,43 % de Qwen3-1.7B-TermFT-a8t8), el error en árabe es del 13,24 % y en hindi del 13,55 %.
+Datos adicionales por idioma en FLEURS-50: arabe 13,24% e hindi 13,55%, por detras de Qwen3-1.7B-TermFT-a8t8 (8,47% / 12,48%).
 
 ## Requisitos de hardware
 
-- Memoria pico en inferencia: 1,23 GB en streaming nativo Swift Release; 1,61 GB en FLEURS-50.
-- Memoria mediana: 1,13 GB en FLEURS-50.
-- Tamaño en disco: 545 MB.
-- GPU recomendadas: Apple Silicon (M5 Max fue el hardware de medición); no se reportan datos para GPUs NVIDIA o AMD.
-- Compatibilidad con GPU de consumo: diseñado para Macs de 8 GB y 16 GB de memoria unificada.
-- Opciones de despliegue: MLX (`mlx_audio.stt`), app Attunz para macOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0,0110 en FLEURS-50 y 54 ms de latencia de finalización.
+- VRAM/RAM estimada para inferencia: 1,23-1,61 GB de RAM pico en streaming nativo Swift Release; 1,13 GB de mediana en FLEURS-50.
+- GPU recomendadas: Apple Silicon (M1 en adelante); el benchmark se realizo en Apple M5 Max de 128 GB.
+- Cabe en consumer GPU: si, en Macs de 8 GB o 16 GB de memoria unificada; el modelo esta disenado explicitamente para equipos de 8 GB.
+- Opciones de despliegue: runtime MLX (libreria mlx_audio.stt) y la aplicacion Attunz para macOS; requiere un runtime MLX que respete las entradas de cuantizacion por capa del audio_tower.
+- Latencia y throughput: RTF de 0,0110 y 54 ms de latencia stop-to-final; 27% mas rapido que el upstream BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano en disco | Memoria pico FLEURS-50 | Error 16 idiomas | Licencia |
-|---|---:|---:|---:|---|
-| Rumble-2-Flash-8bit (upstream) | 715 MB | 2.476 MB | 6,79 % | Apache-2.0 |
-| Qwen3-0.6B-a8t4 | 538 MB | 1.623 MB | 13,05 % | Apache-2.0 (base) |
-| Rumble-2-Flash-a8t8-mlx (este) | 545 MB | 1.609 MB | 6,89 % | Apache-2.0 |
-| Qwen3-1.7B-4bit | No disponible | No disponible | 5,86 % (12 idiomas no-ZH) | Apache-2.0 (base) |
-| Qwen3-1.7B-TermFT-a8t8 | No disponible | No disponible | CER chino 6,43 % | Apache-2.0 (base) |
+| Modelo | Tamano en disco | Pico RAM | Error 16 idiomas | Error 12 no-ZH | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| Rumble-2-Flash-a8t8-mlx | 545 MB | 1.609 MB | 6,89% | 5,80% | Apache-2.0 | Hugging Face (MLX) |
+| Qwen3-0.6B-a8t4 | 538 MB | 1.623 MB | 13,05% | 11,93% | Apache-2.0 (base) | Hugging Face (MLX) |
+| Rumble-2-Flash-8bit (upstream) | 715 MB | 2.476 MB | 6,79% | 5,71% | Apache-2.0 | Hugging Face (MLX) |
+| Qwen3-1.7B-4bit | No disponible | No disponible | ~5,86% (12 idiomas reportado) | No disponible | Apache-2.0 (base) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No admite inyección de hotwords personalizadas; para sesgo de terminología debe usarse KTrox/Qwen3-ASR-0.6B-a8t4-mlx o KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx.
-- La precisión en chino es inferior a la de los modelos Qwen3 (CER 8,55 % frente a 7,29 % y 6,43 %).
-- Árabe (13,24 %) e hindi (13,55 %) son más débiles que en Qwen3-1.7B-TermFT-a8t8.
-- No es compatible con el drafter DFlash 1.7B, que solo apunta a la arquitectura de 1,7B.
-- Requiere un runtime MLX que respete las entradas de cuantización por capa del `audio_tower`.
-- No se dispone de información sobre sesgos, riesgo de alucinación o limitaciones de contexto más allá de lo indicado.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribución correspondientes.
+- No admite inyeccion de hotwords personalizadas: la arquitectura podada degrada con context hotword prompting y debe mantenerse desactivada; si se necesita sesgo de terminologia, el autor recomienda KTrox/Qwen3-ASR-0.6B-a8t4-mlx o KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx.
+- Precision en chino inferior a los modelos Qwen3: CER de 8,55% frente a 7,29% de Qwen3-0.6B-a8t4 y 6,43% de Qwen3-1.7B-TermFT-a8t8.
+- Arabe (13,24%) e hindi (13,55%) son mas debiles que en Qwen3-1.7B-TermFT-a8t8 (8,47% / 12,48%).
+- No compatible con el drafter DFlash 1.7B, orientado exclusivamente a la arquitectura de 1.7B.
+- Requiere un runtime MLX que honre las entradas de cuantizacion por capa del audio_tower; otros runtimes pueden no cargar correctamente el checkpoint.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- Riesgo de alucinacion y sesgos: no se han publicado analisis especificos en la informacion disponible; al ser un modelo ASR, los errores se manifiestan como transcripciones incorrectas en audio ruidoso o con acentos no representados.
+- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar las condiciones de los modelos base (Qwen3-ASR-0.6B, Reson8/Rumble-2-Flash y TypeWhisper/Rumble-2-Flash-8bit) antes de desplegar en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KTrox/Rumble-2-Flash-a8t8-mlx
-- Modelo base (conversión MLX): https://huggingface.co/TypeWhisper/Rumble-2-Flash-8bit
-- Modelo base (podado y afinado): https://huggingface.co/Reson8/Rumble-2-Flash
+- Modelo en Hugging Face: https://huggingface.co/KTrox/Rumble-2-Flash-a8t8-mlx
+- Modelo base MLX upstream: https://huggingface.co/TypeWhisper/Rumble-2-Flash-8bit
+- Modelo podado y ajustado upstream: https://huggingface.co/Reson8/Rumble-2-Flash
 - Arquitectura base: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
 - Alternativa con hotwords: https://huggingface.co/KTrox/Qwen3-ASR-0.6B-a8t4-mlx
-- Alternativa 1.7B con fine-tuning de terminología: https://huggingface.co/KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx
-- Alternativa para chino de bajo consumo: https://huggingface.co/KTrox/VoxNexus-ASR-zh-28M-v1-mnn
-- Sitio oficial de Attunz: https://attunz.com/
+- Alternativa 1.7B con ajuste de terminologia: https://huggingface.co/KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx
+- Alternativa ultra-baja RAM en chino: https://huggingface.co/KTrox/VoxNexus-ASR-zh-28M-v1-mnn
+- Aplicacion Attunz (macOS): https://attunz.com/
+- Web oficial: https://attunz.com/

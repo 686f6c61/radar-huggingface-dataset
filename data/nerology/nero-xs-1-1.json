@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "nerology/Nero-XS-1.1",
+  "slug": "nerology-nero-xs-1-1",
+  "author": "nerology",
+  "url": "https://huggingface.co/nerology/Nero-XS-1.1",
+  "created_at": "2026-09-01T23:28:21.000Z",
+  "updated_at": "2026-12-21T04:06:12.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "nero_xsa",
+    "text-generation",
+    "causal-lm",
+    "recurrent-transformer",
+    "xsa",
+    "grouped-query-attention",
+    "small-language-models",
+    "from-scratch",
+    "en",
+    "dataset:HuggingFaceFW/finephrase",
+    "dataset:HuggingFaceTB/finemath",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": 2993152,
+  "parameters_human": "3.0M",
+  "storage_bytes": 11982984,
+  "storage_human": "12 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "HellaSwag",
+      "metric": null,
+      "value": 0.2817167894841665
+    },
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "ARC-Easy",
+      "metric": null,
+      "value": 0.3063973063973064
+    },
+    {
+      "task": "ARC-Challenge",
+      "dataset": "ARC-Challenge",
+      "metric": null,
+      "value": 0.22098976109215018
+    },
+    {
+      "task": "PIQA",
+      "dataset": "PIQA",
+      "metric": null,
+      "value": 0.529923830250272
+    },
+    {
+      "task": "ArithMark-3",
+      "dataset": "ArithMark-3",
+      "metric": null,
+      "value": 0.324
+    }
+  ],
+  "sources": []
+}

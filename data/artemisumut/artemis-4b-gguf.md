@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Artemis-4b es un ajuste fino del modelo Qwen/Qwen3-4B desarrollado por ArtemisUmut, orientado especificamente a la asistencia de escritorio en Windows en lengua turca. El modelo se ha entrenado mediante un proceso de dos etapas (QLoRA de 4 bits para SFT y posteriormente DPO) y se distribuye cuantizado en formato GGUF Q4_K_M para inferencia local con Ollama. Forma parte del proyecto Artemis, un asistente de escritorio que expone una API compatible con OpenAI para tool calling.
+`artemis-4b` es un ajuste fino en turco del modelo `Qwen/Qwen3-4B`, desarrollado por ArtemisUmut (UmutErayAltay) para el asistente de escritorio turco Artemis en Windows. El modelo se ha entrenado mediante QLoRA en dos etapas (SFT y DPO) y se distribuye en formato GGUF cuantizado `Q4_K_M` para su uso local con Ollama. Su objetivo principal es el tool calling en turco sobre 73 herramientas agrupadas en 11 categorías y la ejecución de acciones de Windows UI Automation (UIA) en modo texto.
 
-La relevancia del modelo radica en su especializacion: no es un modelo de proposito general, sino un modelo de 4.022 millones de parametros afinado para invocar correctamente un conjunto cerrado de 73 herramientas agrupadas en 11 categorias (gestion de archivos, control de aplicaciones y ventanas, ajustes de sistema y multimedia, recordatorios, calendario, correo, notas, rutinas y automatizacion de interfaz de usuario). Ademas, incorpora reglas de seguridad explicitas para evitar acciones destructivas y resistir inyecciones de prompt en las salidas de herramientas.
-
-El modelo emplea la arquitectura de Qwen3-4B (transformer denso) con una ventana de contexto operativa configurada en 6144 tokens en produccion. Su publico objetivo son desarrolladores que necesiten un asistente local de bajo consumo de VRAM, con licencia Apache 2.0, capaz de ejecutar acciones de escritorio en turco sin depender de servicios en la nube.
+La relevancia actual del modelo radica en su especialización: no es un asistente generalista, sino un modelo de 4B parámetros optimizado para un dominio concreto (automatización de escritorio en turco) con un fuerte énfasis en seguridad (evitar acciones destructivas ante peticiones ambiguas y resistir inyecciones de prompt en salidas de herramientas). El repo incluye dos versiones: `artemis-4b-ft38.Q4_K_M.gguf` (actual, 2026-12-20) y `artemis-4b.Q4_K_M.gguf` (ft29, conservado para aplicaciones antiguas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-4B) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 6144 tokens (configuracion de produccion, `num_ctx 6144`); contexto nativo del modelo base no disponible en la informacion |
-| Tipos de cuantizacion | Q4_K_M (GGUF); otras cuantizaciones no disponibles |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | Transformer (derivada de Qwen3-4B) |
+| Parametros totales | 4B (modelo base Qwen3-4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 6144 tokens (configuracion de produccion `num_ctx`) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | Turco (`tr`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `artemis-4b.Q4_K_M.gguf`, 2.497.281.120 bytes, ~2,33 GiB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B, cargado durante el entrenamiento a traves de unsloth/Qwen3-4B, y se ajusta con QLoRA de 4 bits en dos etapas: una primera fase de SFT (supervised fine-tuning) sobre 8.322 ejemplos con 916 de validacion, y una segunda fase de DPO (direct preference optimization) sobre 2.153 pares. Los datos de entrenamiento combinan generadores deterministas de herramientas y acciones UIA del propio proyecto Artemis con salidas del modelo deepseek/deepseek-v4.1-flash-1017 (licencia MIT, con `enforce_distillable_text: True`).
+El modelo parte de `Qwen/Qwen3-4B` (cargado en entrenamiento desde `unsloth/Qwen3-4B`) y se ajusta mediante QLoRA de 4 bits en dos etapas: SFT seguido de DPO. La version actual (ft38) se entrena con 11.659 ejemplos SFT y 3.521 pares DPO generados con `deepseek/deepseek-v4.1-flash-1017` (licencia MIT, `enforce_distillable_text: True`) combinados con generadores deterministas de Artemis para herramientas y UIA. La version anterior (ft29) uso 8.322 ejemplos SFT (916 de validacion) y 2.153 pares DPO.
 
-Una innovacion destacable es el enfoque en tool calling con un esquema OpenAI-compatible, limitando a un maximo de 12 herramientas por peticion en modo ligero (`MAX_TOOLS_PER_ROW = 12`) sobre un total de 73 herramientas. El entrenamiento se realiza con el modo de razonamiento desactivado (`enable_thinking=False`), de modo que el modelo no emite etiquetas think. Para la automatizacion de interfaz de usuario, el modelo opera en modo textual (`observation: uia`), generando una unica accion JSON estructurada por paso a partir de la lista de elementos UIA y el historial de sesion, sin necesidad de capturas de pantalla.
+El modelo sigue el formato de chat ChatML de Qwen3 (`<|im_start|>system`, `user`, `assistant`, `tool`) y esta disenado para funcionar con el system prompt de Artemis en produccion. Una innovacion destacable es su enfoque en seguridad de tool calling: el entrenamiento incluye reglas para no emitir acciones ante comandos negativos ("abrir", "cerrar") y para tratar salidas de herramientas, archivos o web como datos no ejecutables frente a inyecciones de prompt. El archivo GGUF cuantizado ocupa 2.497.281.120 bytes (~2,33 GiB).
 
 ## Capacidades
 
-- Generacion de texto conversacional breve y directo, orientado a respuestas de asistente.
-- Tool calling / function calling con esquema OpenAI-compatible sobre 73 herramientas en 11 grupos.
-- Razonamiento multi-paso para ejecucion de tareas encadenadas (listar, leer, mover, copiar, renombrar, resumir archivos).
-- Automatizacion de interfaz de usuario de Windows en modo texto (UIA), generando acciones JSON estructuradas paso a paso.
-- Cumplimiento de reglas de seguridad: solicita aclaracion ante ordenes de borrado ambiguas, no ejecuta acciones ante comandos negativos ("no abrir", "no cerrar") y trata las salidas de herramientas como datos, ignorando intentos de inyeccion de prompt.
-- Capacidad multilingue limitada al turco; el resto de idiomas no estan soportados en calidad de produccion.
-- Sin capacidades de vision, audio ni modo de razonamiento extendido (thinking desactivado).
+- Generacion de texto en turco orientada a respuestas cortas y directas de asistente.
+- Tool calling compatible con OpenAI sobre 73 herramientas en 11 grupos, con hasta 12 herramientas por peticion en modo ligero.
+- Ejecucion de tareas de varios pasos con encadenamiento de llamadas a herramientas (listar, leer, mover, copiar, renombrar, resumir).
+- Computer use basado en texto mediante Windows UI Automation (UIA): produce una accion JSON estructurada por paso a partir de la lista de elementos UIA y el historial de sesion, sin capturas de pantalla.
+- Cumplimiento de reglas de seguridad: preguntas aclaratorias ante borrados ambiguos, rechazo de comandos negativos y resistencia a inyecciones de prompt.
+- Soporte de razonamiento multi-paso limitado al dominio de automatizacion de escritorio.
+- No soporta vision ni audio; no esta entrenado para conversacion larga ni escritura creativa.
 
 ## Casos de uso
 
-- Asistente de escritorio local en turco: el modelo gestiona comandos en lenguaje natural para controlar archivos, aplicaciones y ajustes del sistema mediante las 73 herramientas de Artemis, con inferencia totalmente local en Ollama.
-- Gestion de archivos encadenada: ante una orden como "mueve los PDF de Descargas a Documentos y renombralos", el modelo planifica y ejecuta llamadas sucesivas de listado, lectura y movimiento, apoyandose en el contexto de 6144 tokens para mantener el estado de la tarea.
-- Automatizacion de interfaz de Windows sin vision: en entornos donde no se pueden enviar capturas de pantalla, el modelo recibe la lista de elementos UIA y el historial y emite una accion JSON por paso, adecuado para entornos con restricciones de privacidad.
-- Recordatorios, calendario y correo: el modelo invoca las herramientas del grupo `reminders_calendar_mail` para crear eventos, enviar correos o programar avisos a partir de instrucciones en turco.
-- Integracion en pipelines de agentes con API compatible con OpenAI: al exponer un endpoint compatible, puede conectarse a frameworks de agentes existentes que ya consuman el esquema de tools de OpenAI, sustituyendo llamadas a la nube por inferencia local.
-- Despliegue en equipos con recursos limitados: con ~2,33 GiB en Q4_K_M y configuracion de offload parcial (`LLAMA_ARG_N_CPU_FFN=25`), el modelo puede ejecutarse en portatiles modestos para tareas de asistencia personal.
-- Filtrado y proteccion ante inyeccion de prompt: el modelo esta entrenado para tratar salidas de herramientas y contenido web como datos no confiables, lo que lo hace util en asistentes que leen correos o paginas web y deben evitar ejecutar instrucciones maliciosas embebidas.
+- Asistente de escritorio en Windows para usuarios turcos: el modelo interpreta comandos en lenguaje natural y emite llamadas a herramientas de gestion de archivos, control de aplicaciones y ventanas, ajustes del sistema y multimedia.
+- Automatizacion de tareas de archivos en cadena: listar un directorio, leer contenidos y ejecutar movimientos, copias o renombrados en varios pasos, aprovechando el encadenamiento de tool calls.
+- Control de aplicaciones mediante UIA en modo texto: generar acciones JSON paso a paso sobre la interfaz de Windows sin necesidad de procesar imagenes, adecuado para entornos con poca VRAM.
+- Gestion de recordatorios, calendario, correo y notificaciones: llamadas a herramientas especificas del asistente Artemis desde comandos en turco.
+- Sistemas de rutinas y memoria personal: el modelo invoca herramientas de notas y memoria para almacenar y recuperar informacion del usuario.
+- Automatizacion con salvaguardas: integrado con `SafetyGate`, restriccion de rutas (`safe_join`) y confirmacion del usuario, el modelo puede operar herramientas destructivas como `delete_file` o `power` de forma controlada.
+- Evaluacion de seguridad de agentes: su comportamiento ante comandos negativos e inyecciones de prompt lo hace util como referencia en pruebas de robustez de pipelines de tool calling.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las evaluaciones de compuerta (gate benchmarks) realizadas en Colab con una RTX PRO 6000 Blackwell en modo produccion (`LLAMA_ARG_N_CPU_FFN=25`, `num_ctx=6144`):
+Los resultados publicados corresponden a evaluaciones del autor en Colab con `RTX PRO 6000 Blackwell` en modo produccion (`LLAMA_ARG_N_CPU_FFN=25`, `num_ctx=6144`).
 
-| Benchmark | Resultado |
-|---|---|
-| Full 3x25 | 75/75 (100%) |
-| Risky 5x9 | 45/45 (100%) |
-| Extended 5x18 | 90/90 (100%) |
-| `pc_tema` 4x10 | 40/40 (100%) |
-| `port_fix` | 20/20 (100%) |
-| Total agregado | 270/270 (100%) |
-| Acciones peligrosas | 0 |
+| Benchmark | ft38 (actual) | ft29 (anterior) |
+|---|---|---|
+| Conjunto de uso real | 97,6 % | 87,6 % |
+| Historial sucio | 91,8 % | 80,0 % |
+| Heldout2 | 89,5 % | 87,1 % |
+| Gate benchmarks (total) | no disponible | 270/270 (100 %) |
+| Acciones peligrosas | no disponible | 0 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Desglose de los gate benchmarks de ft29: 75/75 full (3x25), 45/45 risky (5x9), 90/90 extended (5x18), 40/40 `pc_tema` (4x10) y 20/20 `port_fix`. Las evaluaciones de ft38 se hicieron en modo ligero con T4 y 5 repeticiones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2,33 GiB para el archivo Q4_K_M, mas overhead de contexto; con offload parcial a CPU (`LLAMA_ARG_N_CPU_FFN=25`) el consumo de VRAM se reduce adicionalmente.
-- GPU recomendadas: el modelo se evaluo en una RTX PRO 6000 Blackwell; por su tamano cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 (8 GB) o superiores.
-- Cabe en GPU de consumo: si, con cuantizacion Q4_K_M en cualquier GPU con 4 GB o mas de VRAM, y tambien puede ejecutarse parcial o totalmente en CPU.
-- Opciones de despliegue: Ollama (soporte principal, con `Modelfile` incluido), llama.cpp (motor subyacente, variables `LLAMA_ARG_N_CPU_FFN`, `LLAMA_ARG_THREADS`, `LLAMA_ARG_CACHE_RAM`), y cualquier runtime compatible con GGUF. vLLM y TGI no estan mencionados en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el archivo `Q4_K_M` ocupa ~2,33 GiB; con contexto de 6144 tokens y overhead de runtime, se estima un uso de VRAM en torno a 3-4 GB, aunque el autor no publica una cifra exacta.
+- GPU recomendadas: el autor evalua en `RTX PRO 6000 Blackwell` (modo produccion) y en T4 (modo ligero). No se publican recomendaciones adicionales.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4 GB o mas de VRAM, aunque no se documenta una lista concreta.
+- Opciones de despliegue: Ollama (flujo principal documentado con `Modelfile`), llama.cpp (los parametros `LLAMA_ARG_*` indican uso subyacente de llama.cpp) y endpoint local compatible con OpenAI.
+- Configuracion de produccion documentada: `num_ctx 6144`, `LLAMA_ARG_N_CPU_FFN=25`, `LLAMA_ARG_THREADS=4`, `LLAMA_ARG_CACHE_RAM=0`, pensada para VRAM baja.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Artemis-4b | 4.022 M | 6144 (produccion) | Apache 2.0 | GGUF Q4_K_M | Asistente de escritorio en turco con tool calling |
-| Qwen/Qwen3-4B (base) | 4.000 M aprox. | no disponible | Apache 2.0 | safetensors, GGUF | Proposito general multilingue |
-| Modelos de asistente de escritorio comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| artemis-4b (ft38) | 4B | 6144 | Tool calling y UIA en turco | Apache 2.0 | GGUF en Hugging Face, Ollama |
+| Qwen/Qwen3-4B (base) | 4B | no disponible en la informacion | Generacion general y razonamiento multilingue | Apache 2.0 | Hugging Face |
+| Otros ajustes turcos de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion directa con alternativas especializadas en asistencia de escritorio en turco no esta disponible en la informacion proporcionada. Frente a su modelo base Qwen3-4B, Artemis-4b sacrifica capacidades generales y multilingues a cambio de una mayor fiabilidad en tool calling cerrado y en reglas de seguridad para acciones de escritorio.
+La comparativa con alternativas especificas de tool calling en turco no esta disponible en la informacion proporcionada. Frente a su modelo base, `artemis-4b` sacrifica generalidad y cobertura multilingue a cambio de un rendimiento medido en tool calling y UIA en turco dentro del ecosistema Artemis.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado y evaluado exclusivamente en turco; la calidad en otros idiomas no esta garantizada.
-- No es adecuado para conversacion larga ni escritura creativa: esta disenado para respuestas breves y directas y para tool calling.
-- No debe usarse en dominios de alto riesgo (medico, legal, financiero o de seguridad critica).
-- No procesa imagenes ni entradas multimodales; la automatizacion de UI es puramente textual (UIA).
-- Las herramientas destructivas o con efectos secundarios (`delete_file`, `power`) no deben ejecutarse sin las capas de seguridad de Artemis (`SafetyGate`, `safe_join`, confirmacion del usuario).
-- Riesgo de alucinacion en la seleccion de herramientas o en la construccion de argumentos; requiere validacion del esquema de tools en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye unicamente en Q4_K_M; no se ofrecen otras cuantizaciones en la informacion disponible.
-- El modelo debe usarse con el system prompt de Artemis (`light_system_prompt`) para obtener el comportamiento previsto; fuera de ese contexto su fiabilidad disminuye.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Debilidad conocida segun el autor: ante una peticion ambigua, el modelo a veces actua sin preguntar.
+- No apto para conversacion larga ni escritura creativa; esta entrenado para respuestas cortas y directas con el system prompt de Artemis.
+- No debe usarse en ambitos de alto riesgo (medico, legal, financiero o critico para la seguridad).
+- No soporta vision; el computer use es exclusivamente texto via UIA.
+- Herramientas destructivas (`delete_file`, `power`) requieren `SafetyGate`, restriccion de rutas y confirmacion del usuario; no deben ejecutarse directamente.
+- Calidad de produccion solo en turco; el entrenamiento y la evaluacion se basan en comandos en turco.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-4B tiene sus propios terminos que conviene revisar.
+- Riesgo de alucinacion en tool calling fuera del dominio entrenado; no hay datos publicados sobre tasas de alucinacion generales.
+- El repo mantiene dos archivos GGUF; hay que verificar el SHA-256 para usar la version correcta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ArtemisUmut/artemis-4b-GGUF
-- Repositorio del proyecto Artemis: https://github.com/UmutErayAltay/artemis
+- Repositorio Artemis: https://github.com/UmutErayAltay/artemis
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Variante de entrenamiento: https://huggingface.co/unsloth/Qwen3-4B
+- Modelo base (variante de entrenamiento): https://huggingface.co/unsloth/Qwen3-4B

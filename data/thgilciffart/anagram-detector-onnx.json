@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "thgilciffart/anagram-detector-onnx",
+  "slug": "thgilciffart-anagram-detector-onnx",
+  "author": "thgilciffart",
+  "url": "https://huggingface.co/thgilciffart/anagram-detector-onnx",
+  "created_at": "2026-12-21T00:05:50.000Z",
+  "updated_at": "2026-12-21T00:15:12.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "authorship-detection",
+    "onnx",
+    "webgpu",
+    "quantized",
+    "better-x",
+    "en",
+    "base_model:cal-data-audit/anagram-detector",
+    "base_model:quantized:cal-data-audit/anagram-detector",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2230511258,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "cal-data-audit/anagram-detector",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-ToolCalling-TR-EN-W4W8 es un ajuste fino (fine-tuning) experimental del modelo Qwen3.5-0.8B de Qwen, publicado por el usuario ismaildlml. El objetivo es mejorar las capacidades de tool calling y function calling en turco e ingles, partiendo de un modelo base de 0,8B parametros. El checkpoint combina pesos cuantizados en 4 y 8 bits (W4W8) junto con un cargador CUDA personalizado, y ha pasado por cuatro epocas de entrenamiento de recuperacion tras la compresion.
+Qwen3.5-0.8B-ToolCalling-TR-EN-W4W8 es un ajuste fino experimental del modelo Qwen/Qwen3.5-0.8B orientado a tool calling y function calling bilingüe (turco e inglés), publicado por el usuario ismaildlml. El modelo aplica un LoRA de rango 16 sobre el modelo base y posteriormente una compresión híbrida de pesos en 4 y 8 bits (W4W8) con un cargador CUDA personalizado, seguida de cuatro épocas de entrenamiento de recuperación.
 
-La relevancia de esta ficha radica en que documenta un caso practico de cuantizacion mixta W4W8 aplicada a un modelo pequeno orientado a agentes y llamadas a herramientas, con datos comparativos locales frente al modelo original y a versiones BF16 e INT8. El autor reporta una reduccion del 63% en memoria GPU residente en una NVIDIA L4, a costa de caidas medibles en precision de tool calling en turco y un deterioro severo en tareas aritmeticas (GSM8K). Es, por tanto, un modelo de investigacion mas que un candidato directo a produccion.
+El objetivo es demostrar que un modelo de menos de mil millones de parámetros puede ejecutar llamadas a herramientas con precisión razonable en turco e inglés tras una compresión agresiva, reduciendo un 63 % la memoria GPU residente respecto a BF16 en una NVIDIA L4. La contrapartida es una pérdida notable de precisión en tareas aritméticas (GSM8K cae de 53,30 % a 30,33 %) y una degradación de entre 6 y 15 puntos en varias tareas de tool calling.
 
-El modelo maneja turco e ingles, con un contexto que no se especifica en la informacion disponible, y su repo ocupa 0,6 GB. La licencia del checkpoint no esta declarada, aunque los pesos originales de Qwen son Apache-2.0.
+Se trata de un checkpoint de investigación, no de un modelo listo para producción: requiere Transformers 5.21.0, CUDA, Triton y safetensors, y su licencia no está declarada explícitamente en la ficha, aunque los pesos originales de Qwen son Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-0.8B); detalles internos no disponibles |
-| Parametros totales | 0,8B (segun nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (heredada de Qwen3.5-0.8B); no se detalla en la información disponible |
+| Parametros totales | ~0,8 mil millones (según el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W4W8 (mezcla de pesos 4 bits y 8 bits), BF16 e INT8 en los checkpoints comparados |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | No declarada en el checkpoint; pesos base Qwen Apache-2.0 |
-| Formato de pesos | safetensors, con cargador CUDA/Triton personalizado (`oz_loader.py`) |
+| Tipos de cuantizacion | W4W8 (mezcla de pesos de 4 y 8 bits) con cargador CUDA propio; checkpoints BF16 e INT8 también publicados |
+| Idiomas soportados | turco (tr), inglés (en) |
+| Licencia | no disponible en la ficha; pesos base Apache-2.0, kernels personalizados con licencia por revisar |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de 0,8B parametros. Sobre esa base se aplico un ajuste fino con LoRA de rango 16 usando 2.080 ejemplos de entrenamiento (1.633 unicos, 70% en turco). La mezcla de datos combina datos sinteticos bilingues con tres fuentes publicas: bilalabic/turkish-tool-calling (CC BY 4.0), Dbmaxwell/turkish-function-calling (MIT) y el subconjunto de function calling de NousResearch/hermes-function-calling-v1 (Apache-2.0), todas filtradas y remuestreadas.
+El modelo parte de Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 0,8 mil millones de parámetros. Sobre él se aplicó un LoRA de rango 16 entrenado con 2.080 ejemplos (1.633 únicos, 70 % en turco), que combinan datos sintéticos bilingües con tres fuentes públicas: bilalabic/turkish-tool-calling (CC BY 4.0), Dbmaxwell/turkish-function-calling (MIT) y el subconjunto de function calling de NousResearch/hermes-function-calling-v1 (Apache-2.0). Los datasets turcos fueron filtrados y remuestreados.
 
-Tras la compresion a W4W8, el modelo recibio cuatro epocas de entrenamiento de recuperacion. El checkpoint emplea un cargador personalizado en CUDA/Triton (`oz_loader.py`) para expandir y ejecutar los pesos empaquetados; el autor indica que, en una comprobacion separada de 64 casos, el cargador empaquetado altero tres salidas sin cambiar los juicios de correccion. No se mencionan innovaciones como decodificacion especulativa ni atencion lineal.
+Tras el ajuste, los pesos se comprimieron en una mezcla W4W8 (4 y 8 bits) y se sometieron a cuatro épocas de entrenamiento de recuperación para mitigar la pérdida de calidad. La inferencia requiere un cargador personalizado (`oz_loader.py`) y kernels CUDA/Triton propios, lo que implica revisar el código antes de ejecutarlo. No se especifican datos sobre el número de tokens de entrenamiento, la composición exacta del dataset sintético ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en turco e ingles.
-- Tool calling y function calling: seleccion de herramienta y generacion de argumentos, evaluados con BFCL y pruebas mixtas.
-- Manejo de pares de comandos en turco (afirmacion frente a prohibicion, por ejemplo `iptal et` frente a `iptal etme`).
-- Seguimiento de instrucciones (IFEval) y comprension lectora (XQuAD, Belebele).
-- Conocimiento general y gramatica en turco (TurkishMMLU, TurBLiMP).
-- Aritmetica basica (GSM8K), aunque con rendimiento muy degradado en W4W8.
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido; el ejemplo de la model card usa `enable_thinking=False`.
+- Generación de texto y respuesta conversacional en turco e inglés.
+- Tool calling y function calling: selección de herramienta y generación de argumentos en formato JSON, evaluado con BFCL y pruebas mixtas.
+- Manejo de dominios nuevos de herramientas (new domains) con buen rendimiento en inglés (100 % en W4W8) y moderado en turco (62,78 %).
+- Comprensión de instrucciones (IFEval 47,50 % en W4W8).
+- Razonamiento gramatical en turco (TurBLiMP 72,11 %) y conocimiento general limitado (TurkishMMLU 24,56 %).
+- Comprensión lectora y QA extractiva (Belebele y XQuAD) con F1 de 31,97 en turco y 61,52 en inglés.
+- No se documentan capacidades de visión, audio, modo thinking explícito ni razonamiento multi-paso avanzado más allá del tool calling.
 
 ## Casos de uso
 
-- Asistentes de atencion al cliente en turco: el modelo puede decidir que herramienta invocar (por ejemplo `cancel_order`) y generar los argumentos a partir de una peticion del usuario, con la advertencia de validar intencion y argumentos antes de ejecutar.
-- Prototipado de agentes bilingues en entornos con VRAM limitada: el checkpoint W4W8 reduce la memoria residente un 63% frente a BF16 en una L4, lo que permite desplegar un agente de tool calling en GPUs modestas.
-- Investigacion sobre cuantizacion mixta: sirve como referencia empirica del impacto de W4W8 en precision de tool calling, comparando BF16, INT8 y W4W8 sobre el mismo modelo base.
-- Evaluacion de robustez ante negaciones en turco: los pares de comandos (afirmacion/prohibicion) permiten medir si el modelo distingue "cancelar" de "no cancelar", un caso frecuente en automatizacion de ordenes.
-- Generacion de llamadas a funciones en pipelines internos: con un cargador CUDA/Triton y Transformers 5.21.0, puede integrarse en servicios que necesiten decidir herramientas sobre dominios conocidos.
-- Clasificacion y extraccion ligera en turco e ingles: tareas de comprension lectora y seguimiento de instrucciones con un modelo de 0,8B apto para entornos de bajo coste.
-- No es adecuado para tareas aritmeticas ni para dominios nuevos en turco sin validacion previa, dado el deterioro observado.
+- Asistentes de atención al cliente en turco: el modelo puede gestionar conversaciones multi-turno y emitir llamadas a funciones como `cancel_order` con argumentos validados, aunque la tasa de acierto en pares de comandos y prohibiciones turcos es baja (37,50 %), por lo que conviene validar la intención antes de ejecutar.
+- Automatización de flujos de back-office con function calling en inglés: con un 74 % en BFCL EN y un 80,40 % en uso mixto de herramientas, es adecuado para prototipos de agentes que consultan APIs internas en entornos controlados.
+- Enrutamiento de comandos en aplicaciones de voz o chat: el modelo distingue entre ejecutar y no ejecutar acciones (43 % de llamadas no deseadas en turco), útil como primera capa de clasificación con verificación posterior.
+- Investigación sobre compresión de pesos: el checkpoint sirve para reproducir experimentos de cuantización híbrida W4W8 y medir el impacto en tareas de tool calling frente a BF16 e INT8.
+- Despliegue en GPU de gama media o baja (L4, T4, RTX 3060/4060): con 535 MiB residentes en L4 para batch 1 × 128 tokens, cabe en GPUs consumer con 8 GB o menos.
+- Evaluación comparativa de modelos pequeños bilingües: útil como baseline para medir la brecha entre modelos de 0,8B y modelos mayores en BFCL turco e inglés.
+- Generación de código asistida por herramientas: aunque no se reportan benchmarks de código, el soporte de function calling permite integrarlo en pipelines que invocan funciones de utilidad, con la advertencia de su bajo rendimiento aritmético.
 
 ## Benchmarks y rendimiento
 
-Resultados de tool calling (porcentaje, mayor es mejor salvo la ultima fila):
+Resultados de tool calling (% de acierto):
 
-| Tarea (%) | Qwen original | BF16 | INT8 | W4W8 |
+| Tarea | Original Qwen | BF16 | INT8 | W4W8 |
 |---|---:|---:|---:|---:|
 | BFCL · TR | 25,60 | 66,80 | 66,80 | 60,40 |
 | BFCL · EN | 64,40 | 82,80 | 83,20 | 74,00 |
@@ -62,67 +62,64 @@ Resultados de tool calling (porcentaje, mayor es mejor salvo la ultima fila):
 | Command pairs · TR | 5,00 | 53,00 | 47,00 | 37,50 |
 | Unwanted calls · TR (menor es mejor) | 83,50 | 43,50 | 49,00 | 43,00 |
 
-BFCL y las pruebas mixtas cubren 250 ejemplos por idioma. BFCL evalua herramienta y argumentos con correccion local; las pruebas mixtas usan el prompt por defecto. Los pares turcos solo pasan si ambas respuestas son correctas; la ultima fila cuenta llamadas no deseadas sobre 200 prohibiciones.
+Resultados de lenguaje y razonamiento (%):
 
-Resultados de lenguaje y razonamiento (porcentaje):
-
-| Tarea (%) | Qwen original | BF16 | INT8 | W4W8 |
+| Tarea | Original Qwen | BF16 | INT8 | W4W8 |
 |---|---:|---:|---:|---:|
-| TurBLiMP · gramatica | 76,31 | 75,12 | 74,67 | 72,11 |
+| TurBLiMP · gramática | 76,31 | 75,12 | 74,67 | 72,11 |
 | TurkishMMLU · conocimiento | 24,22 | 23,56 | 23,22 | 24,56 |
 | Belebele · TR | 37,56 | 39,11 | 37,44 | 35,33 |
 | Belebele · EN | 63,11 | 64,11 | 64,00 | 59,22 |
 | XQuAD · TR F1 | 33,91 | 35,57 | 34,47 | 31,97 |
 | XQuAD · EN F1 | 67,76 | 70,22 | 69,90 | 61,52 |
 | IFEval · seguimiento de instrucciones | 52,50 | 57,86 | 56,19 | 47,50 |
-| GSM8K · matematicas | 51,10 | 53,30 | 51,55 | 30,33 |
+| GSM8K · matemáticas | 51,10 | 53,30 | 51,55 | 30,33 |
 
 Rendimiento en NVIDIA L4:
 
-| Batch x tokens de entrada | MiB residentes | MiB pico | Primer token (ms) | Decodificacion (tokens/s) |
+| Batch × tokens de entrada | Memoria residente (MiB) | Pico (MiB) | Primer token (ms) | Decodificación (tokens/s) |
 |---|---:|---:|---:|---:|
-| 1 x 128 | 535,73 | 609,74 | 105,03 | 19,41 |
-| 8 x 512 | 535,76 | 1.192,89 | 416,23 | 160,55 |
-
-La decodificacion es el total del batch. El autor senala que la precision BFCL en turco cae 6,4 puntos porcentuales y que la perdida en GSM8K hace que esta version sea poco adecuada para tareas aritmeticas.
+| 1 × 128 | 535,73 | 609,74 | 105,03 | 19,41 |
+| 8 × 512 | 535,76 | 1.192,89 | 416,23 | 160,55 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint W4W8 ocupa 535,73 MiB residentes y 609,74 MiB de pico con batch 1 x 128 tokens; con batch 8 x 512 tokens el pico sube a 1.192,89 MiB en una L4.
-- GPU recomendadas: NVIDIA L4 (mediciones del autor); cualquier GPU CUDA compatible con Triton y el cargador personalizado.
-- Cabe en GPU de consumo: si, dado el bajo consumo de memoria del checkpoint empaquetado, aunque no se han publicado mediciones en GPUs de consumo.
-- Opciones de despliegue: el autor requiere CUDA, Triton, safetensors y Transformers 5.21.0, descargando el snapshot y ejecutando `oz_loader.load(".")`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput en L4: primer token de 105,03 ms (batch 1 x 128) y 416,23 ms (batch 8 x 512); decodificacion de 19,41 tokens/s y 160,55 tokens/s respectivamente.
+- VRAM estimada: ~536 MiB residentes y ~610 MiB de pico para batch 1 × 128 tokens en W4W8 sobre L4; ~1,2 GB de pico para batch 8 × 512.
+- GPU recomendadas: NVIDIA L4 (medido), T4, RTX 3060/4060/4070, A10, A100 y H100 (estas últimas no medidas en la información disponible).
+- Cabe en GPU consumer con 8 GB o menos, siempre que se use el cargador personalizado y CUDA/Triton.
+- Opciones de despliegue: requiere `oz_loader.py` con kernels CUDA/Triton propios y Transformers 5.21.0; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: primer token de 105,03 ms (batch 1) y 416,23 ms (batch 8); decodificación de 19,41 tokens/s en batch 1 y 160,55 tokens/s en batch 8 en L4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Tool calling (TR/EN) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-ToolCalling-TR-EN-W4W8 | 0,8B | no disponible | BFCL EN 74,00; BFCL TR 60,40 | no declarada (base Apache-2.0) | safetensors + cargador CUDA/Triton |
-| Qwen/Qwen3.5-0.8B (original) | 0,8B | no disponible | BFCL EN 64,40; BFCL TR 25,60 | Apache-2.0 | safetensors |
-| Checkpoint BF16 del mismo ajuste | 0,8B | no disponible | BFCL EN 82,80; BFCL TR 66,80 | no declarada | safetensors |
-| Checkpoint INT8 del mismo ajuste | 0,8B | no disponible | BFCL EN 83,20; BFCL TR 66,80 | no declarada | safetensors |
-
-No se dispone de datos de otros modelos de 0,8B comparables en la informacion proporcionada.
+| Qwen3.5-0.8B-ToolCalling-TR-EN-W4W8 | ~0,8B | no disponible | BFCL 60,40 / 74,00 | no disponible (base Apache-2.0) | Hugging Face, 57 descargas |
+| Qwen3.5-0.8B (base) | ~0,8B | no disponible | BFCL 25,60 / 64,40 | Apache-2.0 | Hugging Face |
+| Qwen3.5-0.8B-ToolCalling-TR-EN (BF16) | ~0,8B | no disponible | BFCL 66,80 / 82,80 | no disponible | Hugging Face (colección del autor) |
+| Qwen3.5-0.8B-ToolCalling-TR-EN (INT8) | ~0,8B | no disponible | BFCL 66,80 / 83,20 | no disponible | Hugging Face (colección del autor) |
 
 ## Limitaciones y advertencias
 
-- Deterioro aritmetico severo: GSM8K cae de 53,30 (BF16) a 30,33 (W4W8), por lo que no es apto para calculo.
-- Caida de tool calling en turco: BFCL TR pasa de 66,80 a 60,40 y los pares de comandos de 53,00 a 37,50.
-- Riesgo de llamadas no deseadas: 43,00 llamadas no deseadas sobre 200 prohibiciones en turco; el propio autor recomienda confirmar intencion y validar argumentos antes de ejecutar cualquier llamada.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion: no evaluado explicitamente; el modelo base TurkishMMLU ronda el 24%, lo que indica conocimiento limitado.
-- Contexto e idiomas: contexto no disponible; solo turco e ingles, sin cobertura documentada de otras lenguas.
-- Licencia: el checkpoint no declara licencia; deben conservarse los avisos upstream de Qwen (Apache-2.0) y revisarse los terminos de los datos fuente y de los kernels personalizados antes de redistribuir.
-- Requisitos de ejecucion: depende de un cargador CUDA/Triton personalizado y de Transformers 5.21.0; no hay soporte documentado en runtimes estandar como vLLM o llama.cpp.
-- Caracter experimental: el autor lo describe como version experimental de investigacion, con pruebas que informaron la seleccion de checkpoint.
+- El checkpoint W4W8 pierde entre 6 y 15 puntos de precisión en tool calling respecto a BF16 e INT8, especialmente en turco (BFCL TR 60,40 frente a 66,80).
+- GSM8K cae de 53,30 % en BF16 a 30,33 % en W4W8: no es adecuado para tareas aritméticas.
+- Riesgo de llamadas no deseadas: 43 % de llamadas no deseadas en las 200 prohibiciones turcas evaluadas.
+- Los pares de comandos y prohibiciones en turco solo aciertan el 37,50 %, por lo que la distinción entre "hacer" y "no hacer" es poco fiable.
+- Licencia del checkpoint no declarada explícitamente; hay que retener avisos de Qwen (Apache-2.0) y revisar las licencias de los kernels personalizados y de los datos fuente antes de redistribuir.
+- Requiere un cargador y kernels personalizados (`oz_loader.py`), lo que añade riesgo de seguridad y dificulta el despliegue estándar.
+- En una comprobación separada de 64 casos, el cargador empaquetado W4W8 alteró tres salidas sin cambiar los juicios de corrección.
+- Algunos tests de evaluación influyeron en la selección del checkpoint, lo que puede sesgar los resultados.
+- Sesgos conocidos: no se documentan; el conocimiento general en turco es bajo (TurkishMMLU 24,56 %).
+- No se documenta la longitud de contexto máxima ni el comportamiento más allá de ella.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ismaildlml/Qwen3.5-0.8B-ToolCalling-TR-EN-W4W8
-- Snapshot del checkpoint: https://huggingface.co/ismaildlml/Qwen3.5-0.8B-ToolCalling-TR-EN-W4W8/tree/c3dbc6f660dd2f07c3cab32052cca76d1cfd86fa
-- Coleccion con los tres checkpoints: https://huggingface.co/collections/ismaildlml/qwen35-08b-toolcalling-tr-en-6b23fea220354b8287381e81
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
+- Snapshot de inferencia: https://huggingface.co/ismaildlml/Qwen3.5-0.8B-ToolCalling-TR-EN-W4W8/tree/c3dbc6f660dd2f07c3cab32052cca76d1cfd86fa
+- Colección con los tres checkpoints: https://huggingface.co/collections/ismaildlml/qwen35-08b-toolcalling-tr-en-6b23fea220354b8287381e81
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Revisión del modelo base usada en la comparación: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
+- Artículo de investigación (turco): https://ismail-konak.com/writing/kucuk-dil-modellerinde-davranis-muhendisligi/
 - Dataset bilalabic/turkish-tool-calling: https://huggingface.co/datasets/bilalabic/turkish-tool-calling/tree/bc5c18c7da15811c740682844cdf7a801c7a65f5
 - Dataset Dbmaxwell/turkish-function-calling: https://huggingface.co/datasets/Dbmaxwell/turkish-function-calling/tree/46428fa0727ca9b3cf8a64bbe46aba00f0491d78
 - Dataset NousResearch/hermes-function-calling-v1: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1/tree/dae3e1d28cfbcf4b915c04ea1e072030529b4bda

@@ -2,87 +2,99 @@
 
 ## Resumen
 
-`veripazari/wav2vec2-large-xlsr-turkish` es un modelo de reconocimiento automático del habla (ASR) para turco, publicado por VeriPazarı como archivo del modelo original de Mehrdad Farahani (`m3hrdadfi/wav2vec2-large-xlsr-turkish`). Se trata de un fine-tuning de `facebook/wav2vec2-large-xlsr-53` sobre el corpus Common Voice en turco, con licencia Apache 2.0 y un tamaño de repositorio de 2,5 GB.
+`veripazari/wav2vec2-large-xlsr-turkish` es un modelo de reconocimiento automático del habla (ASR) para turco, obtenido mediante ajuste fino de `facebook/wav2vec2-large-xlsr-53` sobre el corpus Common Voice en turco. El modelo original fue desarrollado por Mehrdad Farahani (`m3hrdadfi`) en el marco de la XLSR Fine-Tuning Week de Hugging Face, y esta ficha corresponde a una réplica archivada por VeriPazarı con la documentación traducida al turco.
 
-El modelo resuelve la transcripción de audio turco a texto mediante una cabeza CTC sobre la arquitectura Wav2Vec2, que procesa la señal de audio directamente a 16 kHz sin necesidad de un modelo de lenguaje externo. Su relevancia radica en que ofrece una línea base abierta y reproducible para ASR en turco, un idioma con menos recursos que el inglés, y en que el repositorio conserva la documentación y los scripts de evaluación originales.
+La arquitectura es un transformer Wav2Vec2 con cabecera CTC, entrenado con auto-supervisión multilingüe sobre 53 idiomas (XLSR) y posteriormente ajustado para transcribir audio turco a texto sin necesidad de modelo de lenguaje externo. El modelo declara un WER de 27,51 en el conjunto de test de Common Voice tr, lo que lo sitúa como una referencia básica y ligera para transcripción en turco.
 
-Las métricas declaradas por el autor indican un Test WER de 27,51 sobre Common Voice tr (resultado no verificado). El modelo no tiene descargas ni likes registrados en el momento de la consulta.
+Su relevancia práctica es limitada pero clara: ofrece una alternativa de código abierto (Apache 2.0) para pipelines de ASR en turco con una huella de 2,5 GB y sin dependencias propietarias, adecuada para prototipado, investigación y aplicaciones de transcripción con requisitos moderados de precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (transformer encoder con cabeza CTC), fine-tuning de `facebook/wav2vec2-large-xlsr-53` |
-| Parametros totales | no disponible (la variante large de Wav2Vec2 ronda los 300 M, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio en muestras a 16 kHz; no se especifica en la informacion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | Wav2Vec2 (transformer con cabecera CTC) |
+| Parametros totales | Aproximadamente 300 M (basado en wav2vec2-large-xlsr-53; no disponible como dato explicito en la ficha) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio; ventana de entrada en muestras de 16 kHz, sin contexto textual) |
+| Tipos de cuantizacion | No disponible (pesos en fp32; cuantizacion a int8/fp16 posible via herramientas externas) |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 2,5 GB; se usa via `transformers` con `Wav2Vec2ForCTC` y `Wav2Vec2Processor`) |
+| Formato de pesos | PyTorch (safetensors/bin) y JAX; repo de 2,5 GB |
+| Frecuencia de muestreo de entrada | 16 kHz (requisito explicito) |
+| Pipeline | Automatic speech recognition |
+| Descargas | 36 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/wav2vec2-large-xlsr-53`, un encoder Wav2Vec2 preentrenado con el corpus XLSR-53 (habla de 53 idiomas). Sobre esa base se realizó un fine-tuning supervisado en turco usando el dataset Common Voice, con una cabeza de clasificación CTC (`Wav2Vec2ForCTC`) que permite decodificar la salida directamente a caracteres sin modelo de lenguaje adicional.
+El modelo parte de `facebook/wav2vec2-large-xlsr-53`, un transformer Wav2Vec2 preentrenado de forma auto-supervisada sobre audio de 53 idiomas mediante el objetivo de predicción contrastiva y enmascaramiento de características (XLSR). Sobre esa base, se realizó un ajuste fino supervisado con la cabecera CTC (`Wav2Vec2ForCTC`) usando el dataset Common Voice en turco, con normalización de texto (minúsculas, eliminación de signos de puntuación y caracteres especiales) y remuestreo a 16 kHz.
 
-La model card no detalla el número de tokens de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en ASR). El preprocesado documentado incluye normalización de texto (minúsculas, eliminación de caracteres especiales y mapeo de caracteres invisibles) y remuestreo del audio a 16 kHz con `librosa`. El modelo se entrenó en el marco del evento `xlsr-fine-tuning-week`.
+No se dispone en la información proporcionada de datos sobre el número exacto de tokens de audio, composición del dataset, técnicas de regularización, uso de RLHF/DPO (no aplica en ASR) ni innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El entrenamiento sigue el procedimiento estándar de la XLSR Fine-Tuning Week.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en turco: transcripción de audio a texto con entrada a 16 kHz.
-- Decodificación CTC directa sin modelo de lenguaje externo (el autor indica que puede usarse "directamente, sin language model").
-- Procesamiento por lotes de audio mediante `Wav2Vec2Processor` y `Wav2Vec2ForCTC` de `transformers`.
-- Compatible con PyTorch y JAX (etiquetas del repositorio).
-- No soporta tool calling, agentes, visión, audio generativo ni modos de razonamiento: es un modelo exclusivamente ASR.
-- Capacidad multilingüe: no; está especializado solo en turco.
+- Transcripción de voz a texto en turco a partir de audio a 16 kHz.
+- Reconocimiento de habla continua sin modelo de lenguaje externo (decodificación CTC directa).
+- Funciona con audio de duración variable (el ejemplo de la model card procesa clips de Common Voice).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No es un modelo multimodal: no procesa texto ni visión, solo audio.
+- Capacidad multilingüe limitada al turco (aunque la base XLSR es multilingüe, el ajuste fino es monolingüe).
+- No dispone de modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripción de llamadas de atención al cliente en turco: el modelo convierte grabaciones a 16 kHz en texto para análisis posterior, con la ventaja de no requerir un modelo de lenguaje adicional en el pipeline.
-- Subtitulado automático de vídeo y audio en turco: integrable en pipelines de `transformers` para generar transcripciones y luego traducirlas o indexarlas.
-- Generación de actas y notas de reuniones en turco: procesamiento por lotes de segmentos de audio con `Wav2Vec2Processor` y decodificación CTC.
-- Indexación y búsqueda de contenido audiovisual: transcripción previa para alimentar motores de búsqueda o sistemas de recuperación sobre archivos de audio turcos.
-- Evaluación comparativa de ASR en turco: el repositorio incluye scripts de normalización y evaluación con `jiwer`, útil como línea base reproducible frente a otros modelos.
-- Investigación en fine-tuning de Wav2Vec2 para lenguas de bajos recursos: el modelo sirve como punto de partida documentado para experimentos con Common Voice y otros corpus turcos.
-- Sistemas de accesibilidad: conversión de voz a texto para personas con discapacidad auditiva en entornos turcohablantes.
+- Transcripción de grabaciones de atención al cliente en turco: el modelo convierte llamadas o mensajes de voz en texto para su posterior análisis, clasificación o búsqueda. Es adecuado por su licencia Apache 2.0 y su tamaño manejable (2,5 GB), aunque el WER de 27,51 exige revisión humana en entornos críticos.
+- Generación de subtítulos para vídeo en turco: integrado en un pipeline con `ffmpeg` y `torchaudio`, permite transcribir pistas de audio y generar archivos SRT. La ventana de audio variable y la ausencia de dependencias propietarias facilitan el despliegue.
+- Prototipado de asistentes de voz en turco: sirve como componente ASR en sistemas de dictado o comandos por voz, con la ventaja de poder ejecutarse en CPU o GPU consumer.
+- Investigación en ASR de bajo recurso: el modelo es una línea base reproducible para comparar técnicas de ajuste fino, normalización o decodificación en turco.
+- Indexación y búsqueda de archivos de audio: transcripción masiva de archivos de audio para construir índices de texto consultables, aprovechando el procesamiento por lotes del pipeline de Transformers.
+- Evaluación de calidad de audio y detección de contenido: la transcripción permite filtrar o clasificar grabaciones automáticamente en flujos de moderación o control de calidad.
+- Educación y accesibilidad: generación de transcripciones para materiales educativos en turco, con la posibilidad de corregir manualmente los errores dados los límites de precisión.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` de la model card (no verificados):
+Datos declarados por el autor en el model-index de la model card (no verificados):
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
+| Modelo | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|---|
-| Speech Recognition | Common Voice tr | Test WER | 27,51 | No |
+| XLSR Wav2Vec2 Turkish by Mehrdad Farahani | Speech Recognition | Common Voice tr | Test WER | 27,51 |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 2,5 GB, lo que orienta sobre el tamaño de los pesos en precisión completa.
-- GPU recomendadas: no disponible; al ser un modelo Wav2Vec2 large, cabe previsiblemente en GPU consumer, pero no se confirma en la información.
-- Cabe en GPU consumer: no confirmado en la información disponible.
-- Opciones de despliegue: `transformers` (PyTorch y JAX) según la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,2-1,5 GB en fp32 para los pesos (~300 M de parámetros) más el overhead de activaciones; en fp16 puede reducirse a ~600-800 MB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 2060, RTX 4090, A100, H100). El modelo es pequeño y no requiere GPUs de datacenter.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna; también funciona en CPU con latencia mayor.
+- Opciones de despliegue: Transformers (`Wav2Vec2ForCTC` + `Wav2Vec2Processor`), vLLM no aplica (no es un modelo de lenguaje generativo), llama.cpp no aplica, TGI no aplica; se puede servir con FastAPI o TorchServe. Para CPU, es posible exportar a ONNX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. En GPU consumer se espera transcripción en tiempo real o más rápida para clips cortos, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de modelos comparables (parámetros, contexto, rendimiento o licencia) para construir una comparativa fiable. Se indica "no disponible".
+| Modelo | Parametros | Contexto | WER Common Voice tr | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| veripazari/wav2vec2-large-xlsr-turkish | ~300 M | No aplica (audio) | 27,51 (declarado) | Apache 2.0 | Hugging Face |
+| m3hrdadfi/wav2vec2-large-xlsr-turkish | ~300 M | No aplica (audio) | 27,51 (mismo modelo original) | Apache 2.0 | Hugging Face |
+| facebook/wav2vec2-large-xlsr-53 | ~300 M | No aplica (audio) | No disponible (base multilingüe sin ajuste específico) | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de otros modelos ASR turcos (como Whisper de OpenAI) en la información proporcionada, por lo que no se incluyen comparaciones adicionales.
 
 ## Limitaciones y advertencias
 
-- Resultado de WER (27,51) declarado por el autor y marcado como no verificado; debe tratarse como orientativo.
-- El modelo está especializado exclusivamente en turco; no es multilingüe.
-- Requiere audio de entrada muestreado a 16 kHz; el preprocesado de normalización de texto es parte del pipeline y su omisión degrada los resultados.
-- No se documentan sesgos específicos, pero al entrenarse sobre Common Voice hereda los sesgos de dominio y de hablantes de ese corpus.
-- Riesgo de alucinación en el sentido de transcripciones erróneas en audio ruidoso o con acentos no representados; los ejemplos de la model card muestran errores en nombres propios y palabras poco frecuentes.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; el repositorio es un archivo de un modelo de terceros, por lo que conviene verificar la procedencia original.
-- El repositorio figura con 0 descargas y 0 likes; no hay evidencia de mantenimiento activo ni de soporte de la comunidad.
-- La model card incluye un script de ejemplo que carga el dataset `common_voice` con configuración `"et"` (estonio) en lugar de `"tr"`, lo que puede inducir a error si se copia literalmente.
+- WER de 27,51 en Common Voice tr: la precisión es moderada y requiere revisión humana en aplicaciones sensibles.
+- Sesgos conocidos: el ajuste fino se realizó sobre Common Voice, por lo que el rendimiento puede degradarse con acentos, ruido de fondo, audio telefónico o dominios distintos al corpus de entrenamiento.
+- Riesgo de alucinación: en ASR, el modelo puede producir transcripciones plausibles pero incorrectas en segmentos ruidosos o con habla solapada; no hay mecanismo de confianza integrado.
+- Limitaciones de contexto o idioma: monolingüe en turco; no transcribe otros idiomas. Requiere audio a 16 kHz; otras frecuencias deben remuestrearse.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales conocidas.
+- Caveats para producción: el modelo no incluye modelo de lenguaje, por lo que la salida puede contener errores ortográficos; se recomienda post-procesado o un modelo de lenguaje externo. La réplica de VeriPazarı tiene solo 36 descargas y 0 likes, lo que sugiere poca validación comunitaria; se recomienda verificar la integridad de los pesos frente al original de `m3hrdadfi`.
+- El repositorio ocupa 2,5 GB, lo que incluye posiblemente múltiples formatos (PyTorch y JAX); verificar el formato antes de descargar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/veripazari/wav2vec2-large-xlsr-turkish
+- Hugging Face (réplica): https://huggingface.co/veripazari/wav2vec2-large-xlsr-turkish
 - Modelo original: https://huggingface.co/m3hrdadfi/wav2vec2-large-xlsr-turkish
 - Modelo base: https://huggingface.co/facebook/wav2vec2-large-xlsr-53
 - Dataset Common Voice: https://huggingface.co/datasets/common_voice
 - Plataforma VeriPazarı: https://veripazari.com.tr
+- Repositorio Transformers: https://github.com/huggingface/transformers
+- Repositorio Datasets: https://github.com/huggingface/datasets

@@ -2,102 +2,101 @@
 
 ## Resumen
 
-TotalSegmentator v2 en formato MLX es un paquete de modelos de segmentación de imagen médica (TC y RM de cuerpo entero) redistribuido por MedMLX a partir de los pesos originales Apache-2.0 desarrollados por Jakob Wasserthal, Tugba Akinci D'Antonoli y colaboradores del University Hospital Basel. No es un modelo de lenguaje: es un conjunto de 27 tareas de segmentación basadas en nnU-Net, empaquetadas como SafeTensors para ejecutarse en Apple Silicon mediante el framework MLX.
+TotalSegmentator v2 en formato MLX es un paquete de modelos de segmentacion de imagenes medicas (TC y RM) redistribuido por MedMLX para ejecutarse en Apple Silicon. Los modelos originales fueron desarrollados por Jakob Wasserthal, Tugba Akinci D'Antonoli y colegas del University Hospital Basel, y esta version reempaqueta las 27 tareas abiertas bajo licencia Apache-2.0 de TotalSegmentator v2 como pesos SafeTensors compatibles con el framework MLX de Apple.
 
-El paquete cubre la tarea `total` de TC de cuerpo entero (117 estructuras), `total_mr` de RM de cuerpo entero (50 estructuras) y 25 subtareas clínicas y anatómicas (pulmones, hígado, riñones, vértebras, cerebro, cabeza y cuello, dientes, etc.). Cada carpeta incluye los planes de nnU-Net, metadatos del dataset, metadatos de conversión y los pesos del fold 0 verificados con paridad exacta en float32 frente a la inferencia CPU en PyTorch del proyecto original.
+El paquete cubre segmentacion de cuerpo completo en TC (`total`, 117 estructuras) y RM (`total_mr`, 50 estructuras), ademas de 25 subtareas clinicas y anatomicas como vasos pulmonares, nodulos pulmonares, segmentos hepaticos de Couinaud, lesiones hepaticas, quistes renales, vertebras, hemorragia cerebral, musculos de cabeza y cuello, y estructuras dentales. Cada tarea incluye planes de nnU-Net, metadatos del dataset, metadatos de conversion y pesos del fold 0 verificados con paridad exacta en float32 frente a la inferencia PyTorch CPU original.
 
-Su relevancia radica en que permite ejecutar segmentación médica de cuerpo entero localmente en equipos Mac con chip Apple Silicon, sin GPU NVIDIA ni dependencia de PyTorch, manteniendo la fidelidad numérica respecto al modelo de referencia. El repositorio ocupa 4,7 GB y la descarga es selectiva por tarea.
+La relevancia de este repositorio radica en que permite ejecutar segmentacion medica de alta calidad localmente en equipos Apple Silicon sin depender de PyTorch ni de infraestructura GPU dedicada, lo que facilita prototipado, investigacion y despliegue en entornos clinicos con requisitos de privacidad de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net (red convolucional U-Net con preprocesado y entrenamiento auto-configurados) |
-| Parametros totales | no disponible (depende de la tarea; el repositorio contiene 27 tareas) |
+| Arquitectura | nnU-Net (redes convolucionales 3D con preprocesamiento y planes auto-configurados) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentacion de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en SafeTensors verificados en float32) |
+| Longitud de contexto | no aplica (modelo de segmentacion de imagen, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos SafeTensors en float32 verificados) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | SafeTensors (MLX), con planes nnU-Net y metadatos de dataset y conversion |
+| Formato de pesos | SafeTensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es nnU-Net, un framework de segmentación que configura automáticamente el pipeline de preprocesado, la arquitectura U-Net (profundidad, canales, parches de entrenamiento) y las estrategias de aumento de datos según las propiedades del dataset. Los modelos originales fueron entrenados por el equipo del University Hospital Basel sobre datos de TC y RM; los detalles de composición del dataset y número de volúmenes no se especifican en la información disponible.
+Cada tarea del paquete es un modelo nnU-Net independiente, la arquitectura de referencia para segmentacion medica que auto-configura preprocesamiento, parches, augmentacion y arquitectura convolucional 3D segun las propiedades del dataset. El repositorio incluye los planes de nnU-Net, los metadatos del dataset y los pesos del fold 0 convertidos a SafeTensors para MLX, con verificacion de paridad numerica exacta en float32 frente a la inferencia original en PyTorch CPU.
 
-La aportación de este repositorio es la conversión de los pesos originales de PyTorch a SafeTensors para MLX, con verificación de paridad exacta en float32 contra la inferencia CPU de PyTorch. Se incluyen los planes de nnU-Net y los metadatos de cada tarea, de modo que la inferencia reproduce el comportamiento del modelo original. Las tareas de cuerpo entero (`total`, `total_mr`) disponen de modos `standard` (1,5 mm), `fast` (3 mm) y `coarse` (6 mm), lo que permite intercambiar resolución y coste computacional. Las subtareas suelen depender de un recorte previo (por ejemplo, `lung_vessels` se recorta mediante la carpeta `297` y `liver_segments` mediante `298`).
+Los modelos originales fueron entrenados por el equipo del University Hospital Basel y publicados en sucesivas versiones (v2.0.0, v2.3.0, v2.4.0 y v2.5.0) bajo licencia Apache-2.0. La version de cuerpo completo en TC cubre 117 estructuras con resoluciones de 1.5 mm (standard), 3 mm (fast) y 6 mm (coarse), mientras que la version de RM cubre 50 estructuras con las mismas tres resoluciones. Las subtareas clinicas emplean recortes (cropping) sobre las salidas de los modelos de cuerpo completo para focalizar la segmentacion en regiones anatomicas concretas, como el higado, los pulmones o la cabeza.
 
 ## Capacidades
 
-- Segmentación de TC de cuerpo entero con 117 estructuras anatómicas (`total`).
-- Segmentación de RM de cuerpo entero con 50 estructuras (`total_mr`).
-- Segmentación de tronco y extremidades en TC (`body`) y RM (`body_mr`).
-- Subtareas torácicas: vasos pulmonares, nódulos pulmonares y derrame pleural/pericárdico.
-- Subtareas hepáticas: 8 segmentos de Couinaud en TC y RM, y lesiones hepáticas en TC y RM.
-- Subtareas renales: quistes renales bilaterales.
-- Subtareas musculoesqueléticas: 22 músculos abdominales y torácicos, cuerpos vertebrales y discos intervertebrales, 25 vértebras individuales (C1-L5) y sacro en RM, implantes de cadera.
-- Subtareas neurológicas: hemorragia intracerebral y 12 subpartes del sistema ventricular.
-- Subtareas de cabeza y cuello: 19 glándulas, cavidades, ojos y nervios ópticos; 11 músculos masticadores; 12 cartílagos, huesos, arterias carótidas y venas yugulares; 23 músculos cervicales y faríngeos; 19 músculos orbitarios y extraoculares; 7 huesos craneofaciales, senos y arcadas dentales.
-- Subtarea dental: 77 estructuras maxilofaciales, dientes individuales (FDI) y pulpa dental en CBCT/TC.
-- Ejecución nativa en Apple Silicon mediante MLX, con descarga selectiva de las carpetas necesarias para cada tarea.
-- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Segmentacion de cuerpo completo en TC con 117 estructuras anatomicas en tres resoluciones (1.5 mm, 3 mm y 6 mm).
+- Segmentacion de cuerpo completo en RM con 50 estructuras anatomicas en tres resoluciones.
+- Segmentacion de tronco y extremidades en TC y RM.
+- Segmentacion de vasos pulmonares, nodulos pulmonares y derrame pleural/pericardico.
+- Segmentacion de 8 segmentos hepaticos de Couinaud y lesiones hepaticas en TC y RM.
+- Segmentacion de quistes renales, cavidades del tronco y 22 musculos abdominales y toracicos.
+- Segmentacion de implantes de cadera, cuerpos vertebrales, discos intervertebrales y 25 vertebras individuales (C1-L5) mas sacro en RM.
+- Segmentacion de hemorragia intracerebral y 12 subpartes del sistema ventricular cerebral.
+- Segmentacion de 19 glandulas, cavidades, ojos y nervios opticos de cabeza.
+- Segmentacion de 11 musculos masticatorios, 12 cartilagos, huesos y vasos de cabeza y cuello, 23 musculos cervicales y faringeos, 19 musculos orbitarios y extraoculares, 7 estructuras craneofaciales y 77 estructuras maxilofaciales y dentales (FDI) en CBCT/TC.
+- Descarga selectiva por tarea: MedMLX descarga solo las carpetas necesarias para la tarea seleccionada.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Planificación quirúrgica asistida: segmentar TC de cuerpo entero con `total` para obtener contornos de órganos y estructuras vasculares que alimenten herramientas de planificación preoperatoria en un Mac local, sin enviar datos de pacientes a la nube.
-- Cuantificación de carga tumoral hepática: usar `liver_segments` y `liver_lesions` para medir volumen por segmento de Couinaud y volumen de lesiones, útil en seguimiento de pacientes oncológicos.
-- Evaluación de nódulos pulmonares: combinar `lung_nodules` con el recorte previo para detectar y medir nódulos en estudios de cribado de cáncer de pulmón.
-- Investigación en imagen médica: ejecutar las 27 tareas sobre datasets públicos (por ejemplo, autoPET-III-Lite) para generar máscaras de referencia en estudios de reproducibilidad, aprovechando la paridad float32 con el modelo original.
-- Análisis de composición corporal: usar `body` y `abdominal_muscles` para cuantificar masa muscular y tejido adiposo en estudios de sarcopenia o metabolismo.
-- Odontología y cirugía maxilofacial: aplicar `teeth` y `craniofacial_structures` sobre CBCT para segmentar dientes individuales, pulpa y estructuras óseas en planificación de implantes.
-- Neuroimagen de urgencia: emplear `cerebral_bleed` y `ventricle_parts` para cuantificar hemorragia intracerebral y volumen ventricular en TC craneal.
-- Docencia y prototipado: probar pipelines de segmentación en un portátil Mac antes de escalar a infraestructura con GPU, gracias a la descarga selectiva por tarea.
+- Planificacion quirurgica asistida: la segmentacion de 117 estructuras en TC de cuerpo completo permite generar modelos 3D de organos y vasos para planificar intervenciones, con la ventaja de ejecutarse localmente en un Mac con Apple Silicon sin enviar datos clinicos a la nube.
+- Dosimetria en radioterapia: la segmentacion de organos de riesgo (pulmones, higado, corazon, medula) a partir de TC permite calcular dosis absorbidas y optimizar planes de tratamiento, usando la resolucion standard de 1.5 mm para mayor precision.
+- Analisis de nodulos pulmonares: la tarea `lung_nodules` segmenta pulmones y nodulos en TC, util para seguimiento de pacientes onco logicos y cuantificacion volumetrica de lesiones a lo largo del tiempo.
+- Evaluacion hepatica: las tareas `liver_segments` y `liver_lesions` (en TC y RM) permiten cuantificar el volumen de cada segmento de Couinaud y localizar lesiones, relevante para cirugia de reseccion hepatica y seguimiento de metastasis.
+- Neurorradiologia: la tarea `cerebral_bleed` detecta y segmenta hemorragias intracerebrales en TC, y `ventricle_parts` segmenta 12 subpartes del sistema ventricular, util para triaje y cuantificacion de hemorragias y hidrocefalia.
+- Odontologia y cirugia maxilofacial: la tarea `teeth` segmenta 77 estructuras dentales individuales (FDI) y pulpa dental en CBCT/TC, aplicable a planificacion de implantes y ortodoncia.
+- Investigacion en imagen medica: la disponibilidad de pesos Apache-2.0 en SafeTensors con paridad float32 frente a PyTorch facilita la reproducibilidad de estudios y la integracion en pipelines de investigacion en Apple Silicon.
+- Segmentacion de RM de cuerpo completo: la tarea `total_mr` con 50 estructuras permite analisis de composicion corporal y organos en RM, util en estudios de obesidad, sarcopenia y oncologia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que los pesos se han verificado con paridad exacta en float32 frente a la inferencia CPU en PyTorch del proyecto original, pero no incluye métricas de Dice, sensibilidad ni comparativas numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona verificacion de paridad exacta en float32 frente a la inferencia PyTorch CPU original, pero no incluye metricas de Dice, Hausdorff ni comparativas numericas.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 4,7 GB, pero la descarga es selectiva por tarea; el espacio en disco necesario depende de las carpetas descargadas.
-- Diseñado para Apple Silicon mediante MLX; no se especifican requisitos de VRAM ni de memoria unificada en la información disponible.
-- No se indican GPU NVIDIA recomendadas ni compatibilidad con CUDA en este paquete.
-- No se especifican opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI no aplican a un modelo de segmentación); el despliegue es mediante MLX en macOS.
-- No se proporcionan datos de latencia ni throughput.
+- El repositorio completo ocupa 4.7 GB, pero MedMLX descarga solo las carpetas necesarias para la tarea seleccionada, por lo que el espacio en disco depende de la tarea.
+- Disenado para Apple Silicon (MLX), por lo que requiere un Mac con chip M1, M2, M3 o M4 (o posteriores) y memoria unificada suficiente.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del tamano del volumen de entrada, la resolucion (standard 1.5 mm, fast 3 mm, coarse 6 mm) y la tarea.
+- GPU recomendadas: no aplica en el sentido tradicional; el modelo esta empaquetado para MLX y Apple Silicon, no para CUDA. No se indica compatibilidad con A100, H100 ni RTX 4090 en esta distribucion.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con memoria unificada; no se especifica el minimo de memoria.
+- Opciones de despliegue: MLX (libreria nativa del repositorio), con descarga selectiva de tareas via MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de segmentacion).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Estructuras | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TotalSegmentator v2 (MLX, este repo) | nnU-Net en MLX | 117 en TC, 50 en RM, más 25 subtareas | Apache-2.0 | Hugging Face (MedMLX) |
-| TotalSegmentator v2 original (PyTorch) | nnU-Net en PyTorch | Las mismas 27 tareas | Apache-2.0 | GitHub (wasserth/TotalSegmentator) y releases de pesos |
-| TotalSegmentator v1 | nnU-Net en PyTorch | 104 estructuras en TC | Apache-2.0 | GitHub (wasserth/TotalSegmentator) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TotalSegmentator v2 (MLX, este repo) | no disponible | no aplica | paridad float32 con PyTorch CPU | Apache-2.0 | Hugging Face, MLX |
+| TotalSegmentator v2 (PyTorch original) | no disponible | no aplica | referencia original | Apache-2.0 | GitHub wasserth/TotalSegmentator |
+| Otros modelos de segmentacion medica (p. ej. MONAI, nnU-Net generico) | no disponible | no aplica | no disponible | variable | variable |
 
-La diferencia principal frente al original es el runtime (MLX en Apple Silicon frente a PyTorch) y el formato de pesos (SafeTensors frente a checkpoints de PyTorch), con paridad numérica declarada en float32. No se dispone de datos de benchmarks comparativos en la información proporcionada.
+No se dispone de datos numericos comparativos en la informacion proporcionada. La principal diferencia frente al TotalSegmentator original es el empaquetado en SafeTensors para MLX y la verificacion de paridad float32, no una mejora de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-turno.
-- La información disponible no detalla sesgos demográficos ni sesgos por tipo de escáner o protocolo; en imagen médica estos sesgos pueden afectar a la generalización entre centros.
-- Riesgo de errores de segmentación en anatomía atípica, artefactos metálicos, implantes o estudios de baja calidad; los resultados deben revisarse por personal clínico cualificado.
-- Las subtareas dependen de recortes previos (carpetas `297`, `298`, `300`, `852`, `115`), por lo que un fallo en el recorte puede propagarse a la segmentación final.
-- Solo se incluyen los pesos del fold 0 de cada tarea, no un ensamblado de múltiples folds.
-- La licencia Apache-2.0 permite uso comercial de los pesos, pero el uso clínico requiere validación regulatoria adicional; el paquete está etiquetado como `research`.
-- El paquete está orientado exclusivamente a Apple Silicon con MLX; no se documenta soporte para otras plataformas.
-- Los pesos originales pertenecen a sus creadores (University Hospital Basel); este repositorio es una redistribución.
+- Modelo de investigacion: la model card lo etiqueta como `research`; no se indica validacion clinica regulatoria (CE, FDA) para uso diagnostico.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar entrenado con datasets clinicos del University Hospital Basel, puede presentar sesgos poblacionales y de equipamiento.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero la segmentacion puede producir falsos positivos o negativos en estructuras pequenas o con contraste atipico.
+- Limitaciones de contexto o idioma: no aplica (no es modelo de lenguaje); la precision depende de la resolucion del volumen (1.5 mm, 3 mm o 6 mm) y de la calidad de la imagen de entrada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los modelos originales pertenecen a sus creadores (University Hospital Basel) y las imagenes de ejemplo de la model card estan bajo CC BY-NC 4.0, lo que restringe su uso comercial.
+- Caveat para produccion: el paquete esta orientado a Apple Silicon via MLX; no hay soporte CUDA en esta distribucion. La verificacion de paridad es solo para fold 0 y float32, no para cuantizaciones ni otros folds.
+- El repositorio tiene 153 descargas y 0 likes en el momento de la consulta, lo que indica adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/totalsegmentator-mlx
-- Página del modelo en MedMLX: https://medmlx.org/models/totalsegmentator-mlx/
-- Repositorio GitHub de MedMLX: https://github.com/MedMLX/totalsegmentator-mlx
+- Pagina del modelo en MedMLX: https://medmlx.org/models/totalsegmentator-mlx/
+- Guia de inicio de MedMLX: https://medmlx.org/get-started/
+- GitHub del repositorio: https://github.com/MedMLX/totalsegmentator-mlx
 - Archivos del repositorio: https://huggingface.co/MedMLX/totalsegmentator-mlx/tree/main
-- Artículo de MedMLX (medRxiv): https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
-- Proyecto original TotalSegmentator: https://github.com/wasserth/TotalSegmentator
-- Artículo de TotalSegmentator CT (Radiology: Artificial Intelligence, 2023): https://doi.org/10.1148/ryai.230024
-- Artículo de TotalSegmentator MRI (Radiology, 2025): https://doi.org/10.1148/radiol.241613
-- Pesos originales v2.0.0: https://github.com/wasserth/TotalSegmentator/releases/tag/v2.0.0-weights
-- Pesos originales v2.3.0: https://github.com/wasserth/TotalSegmentator/releases/tag/v2.3.0-weights
-- Pesos originales v2.4.0: https://github.com/wasserth/TotalSegmentator/releases/tag/v2.4.0-weights
-- Pesos originales v2.5.0: https://github.com/wasserth/TotalSegmentator/releases/tag/v2.5.0-weights
-- Dataset autoPET-III-Lite: https://huggingface.co/datasets/YongchengYAO/autoPET-III-Lite
+- Paper de MedMLX: https://www.medrxiv.org/content/10.64898/2026.10.28.26366762v1
+- Repositorio original TotalSegmentator: https://github.com/wasserth/TotalSegmentator
+- Paper de TotalSegmentator CT (Radiology: Artificial Intelligence, 2023): https://doi.org/10.1148/ryai.230024
+- Paper de TotalSegmentator MRI (Radiology, 2025): https://doi.org/10.1148/radiol.241613
+- Releases de pesos originales: https://github.com/wasserth/TotalSegmentator/releases/tag/v2.0.0-weights, https://github.com/wasserth/TotalSegmentator/releases/tag/v2.3.0-weights, https://github.com/wasserth/TotalSegmentator/releases/tag/v2.4.0-weights, https://github.com/wasserth/TotalSegmentator/releases/tag/v2.5.0-weights
+- Dataset de ejemplo autoPET-III-Lite: https://huggingface.co/datasets/YongchengYAO/autoPET-III-Lite

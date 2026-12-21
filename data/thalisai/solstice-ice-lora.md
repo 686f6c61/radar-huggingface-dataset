@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Solstice Ice LoRA es un adaptador LoRA de bajo rango (rank 16, 2,5 millones de parametros en fp32) desarrollado por ThalisAI para el modelo de generacion de imagenes pixel art Solstice 62M. Su funcion es forzar que cualquier sujeto descrito en un prompt se represente como si estuviera hecho de hielo, independientemente de los colores que el propio prompt especifique. Se activa anteponiendo el disparador `made of ice, ` al inicio de la descripcion, y su intensidad actua como un deslizador entre 0.25 y 1.0.
+Solstice Ice LoRA es un adaptador de bajo rango (LoRA) para el modelo de generacion de imagenes pixel art Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es especifica: aplicar un acabado de hielo azul palido a cualquier sprite generado, independientemente de los colores que el prompt de texto especifique. El adaptador se activa anteponiendo la frase "made of ice" al caption.
 
-El adaptador resuelve un problema concreto del modelo base: aunque Solstice 62M puede dibujar un objeto "made of ice" si se le pide directamente, esa formulacion descarta el resto de la descripcion, y el disparador sin LoRA solo funciona en algunos sujetos. Con el LoRA, el material hielo prevalece sobre las palabras de color y se conservan la forma, la pose y los detalles del sprite original. Es relevante para flujos de generacion de sprites 2D con coherencia de material, donde se necesita variar el acabado superficial sin redibujar cada sujeto.
+El modelo base es Solstice 62M (release d62-1211), un generador text-to-image de 62 millones de parametros especializado en sprites pixel art de 32 px. El LoRA tiene rango 16, 2,5 millones de parametros y se distribuye en formato safetensors (fp32 y bf16). La fuerza del adaptador actua como un deslizador entre 0,25 y 1,0, permitiendo controlar cuantos sujetos de la imagen se convierten en hielo.
 
-El modelo se publica bajo licencia Apache 2.0, en formato safetensors, y esta pensado para cargarse junto a los pesos del modelo base d62-1211 mediante `generate.py` o mediante el nodo LoRA de Pixel Art Nodes para ComfyUI.
+Es relevante porque demuestra un caso de uso muy concreto en el ecosistema de generacion de assets para videojuegos: controlar un atributo de material (hielo) sin sacrificar la forma, pose y detalles del sprite original, y sin necesidad de reentrenar el modelo base ni de reescribir los prompts con vocabulario de color.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image; rank 16, alpha 16, aplicado a todas las capas lineales de atencion y MLP mas las capas de pixel (`all+pix`) |
-| Parametros totales | 2,5 millones (adaptador LoRA); modelo base Solstice 62M: 62 millones |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo text-to-image, no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible; el adaptador se distribuye en fp32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo base text-to-image de 62M de parametros; rango 16 aplicado a capas lineales de atencion, MLP y capas de pixel |
+| Parametros totales | 2,5 millones (LoRA); el modelo base tiene 62 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en fp32 y bf16) |
+| Idiomas soportados | No disponible (los prompts de ejemplo estan en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`ice.safetensors`, fp32) |
+| Formato de pesos | safetensors (`ice.safetensors` en fp32, `ice.bf16.safetensors` en bf16) |
+| Modelo base | ThalisAI/solstice-62m-pixel-art (release d62-1211) |
+| Version | d62-1211 (2026-12-14) |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rank 16 y alpha 16 insertado en todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel (`all+pix`). El modelo base, Solstice 62M (release d62-1211, variante Regular), es un generador text-to-image de pixel art de 62 millones de parametros con prefijo automatico `pixel art, 32px, `. El LoRA solo es compatible con los pesos d62-1211.
+El adaptador es un LoRA de rango 16 aplicado sobre las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel. El modelo base Solstice 62M es un generador text-to-image de 62 millones de parametros especializado en sprites pixel art de 32 px; la informacion disponible no detalla su arquitectura interna (transformer, difusion u otra).
 
-El entrenamiento se realizo con datos generados por el propio modelo base: 249 sujetos dibujados dos veces con la misma semilla, una desde una descripcion plana con sus colores y otra como "<sujeto> made of ice". Tras revision visual se conservaron 199 pares, y el LoRA se entreno sobre el sprite de hielo bajo la descripcion plana con el disparador antepuesto, de modo que el disparador aprende a anular los colores del prompt. Se reservaron 20 pares para validacion y ninguno de los 16 sujetos mostrados en las imagenes de ejemplo pertenece al conjunto.
+El entrenamiento se realizo con datos generados por el propio modelo base: 249 sujetos dibujados dos veces con la misma semilla, una vez a partir de un caption plano con colores y otra como "&lt;sujeto&gt; made of ice". Tras revision visual se conservaron 199 pares. El LoRA se entreno sobre el sprite de hielo azul palido de cada par bajo el caption plano con el trigger antepuesto, de modo que el trigger aprende a sobrescribir los colores del caption. Los sprites planos, con los mismos captions sin trigger, formaron el conjunto prior. Se reservaron 20 pares para validacion y ninguno de los 16 sujetos mostrados en las imagenes de ejemplo pertenece al conjunto de entrenamiento.
 
-La receta emplea optimizador AdamW a 2e-4 con 100 pasos de warmup, batch de 16, 750 pasos (guardado de una ejecucion de 1500 pasos) y preservacion de prior en la mitad de cada batch (los 199 sprites planos sin disparador). Se aplico espejado con intercambio de izquierda y derecha en la descripcion. La perdida de validacion en los pares reservados bajo de 0,1673 en el modelo base a 0,1582 a los 750 pasos; el guardado de 1500 pasos se degrada por encima de fuerza 1.0, por lo que se publico el de 750.
+La receta emplea AdamW con learning rate 2e-4, batch de 16, 750 pasos (guardado de una ejecucion de 1500 pasos) y mirroring activado. La mitad de cada batch corresponde al conjunto prior (los 199 sprites planos sin trigger), lo que permite que el LoRA permanezca cargado sin alterar prompts que no incluyen la frase de activacion.
 
 ## Capacidades
 
-- Generacion de sprites pixel art con acabado de hielo controlado por el disparador `made of ice, ` antepuesto a la descripcion.
-- Control de intensidad del efecto como deslizador entre 0.25 y 1.0; a 1.0 todos los sujetos de las pruebas se convierten en hielo azul palido.
-- Preservacion de forma, pose y detalles del sujeto original (contorno, accesorios, orientacion) a lo largo de la columna de fuerza.
-- Efecto selectivo por sujeto: cada sujeto cambia dentro de un intervalo de aproximadamente 0.25 de fuerza (teapot, calavera, arbol y silla a 0.25; gato, cangrejo y rana a 0.5; seta a 0.75; arquero al final).
-- Las personas son los sujetos que mas tardan en convertirse y requieren fuerza 0.75-1.0.
-- Los prompts sin el disparador quedan practicamente inalterados, lo que permite mantener el LoRA cargado para otros sprites.
-- Pequenos acentos de color pueden sobrevivir a fuerza 1.0 (hoja de la manzana, pico naranja del pato, espada de acero apenas cambia).
-- Soporte de ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un adaptador text-to-image.
+- Generacion text-to-image de sprites pixel art de 32 px con acabado de hielo azul palido.
+- Control de intensidad del efecto mediante el parametro de fuerza del LoRA (0,25 a 1,0).
+- Preservacion de forma, pose y detalles del sprite base (contorno, accesorios, vestimenta) al aplicar el material de hielo.
+- Sobrescritura de los colores nombrados en el caption: el material de hielo prevalece sobre las palabras de color.
+- Comportamiento selectivo: los prompts sin "made of ice" quedan mayoritariamente inalterados, permitiendo mantener el LoRA cargado para otros sprites.
+- Compatibilidad con los modelos Regular y Turbo de Solstice 62M (en Turbo el efecto puede ser mas fuerte y requiere reducir la fuerza).
+- Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- No soporta tool calling, agentes, vision ni audio (es un adaptador de generacion de imagen).
 
 ## Casos de uso
 
-- Generacion de assets de hielo para videojuegos: anteponer `made of ice, ` a descripciones de objetos existentes (cofres, armas, decoracion) para obtener variantes heladas coherentes sin redibujar cada sprite a mano, manteniendo la silueta y la pose del original.
-- Tematizacion estacional de sprites: aplicar el LoRA con fuerza intermedia (0.5-0.75) para crear variantes parcialmente heladas de enemigos o props en un evento invernal, aprovechando el cambio selectivo por sujeto.
-- Produccion de sprites para escenarios de hielo: generar conjuntos de personajes y objetos (caballero, arquero, mago, seta, arbol) con acabado uniforme de hielo azul palido usando fuerza 1.0 y semillas fijas para reproducibilidad.
-- Prototipado rapido de materiales en pipelines de arte: mantener el LoRA cargado y alternar entre prompts con y sin disparador para comparar acabados sin recargar pesos, ya que los prompts sin disparador apenas se alteran.
-- Integracion en ComfyUI para artistas tecnicos: usar el nodo LoRA de Pixel Art Nodes dentro de grafos existentes de generacion de pixel art para anadir la variante de hielo como opcion de postprocesado o variacion.
-- Generacion de iconografia y elementos de interfaz tematicos: crear iconos de objetos (tetera, silla, manzana) en version helada para menus o inventarios de un juego ambientado en frio, con control de fuerza para ajustar el grado de congelacion.
-- Experimentacion e investigacion sobre LoRA de material: servir como caso reproducible de entrenamiento de un adaptador de material con preservacion de prior, util para estudiar como un disparador anula palabras de color en el prompt.
+- Generacion de assets de hielo para videojuegos: anteponiendo "made of ice" a cualquier caption de sprite (personaje, objeto, enemigo), el LoRA produce la version helada manteniendo la silueta y los detalles, lo que permite generar variantes tematicas de un mismo asset sin redibujar.
+- Creacion de tilesets y decorados de niveles helados: objetos como arboles, sillas, teteras o calaveras se convierten en hielo con fuerza 0,25 a 1,0, adecuado para biomas de nieve o mazmorras congeladas.
+- Variantes de material en pipelines de contenido: al mantener el LoRA cargado, los prompts sin trigger generan sprites normales y los que lo incluyen generan la version helada, facilitando la produccion por lotes de dos variantes por sujeto.
+- Prototipado rapido de personajes con tematica de hielo: caballeros, arqueros o magos pueden convertirse en versiones heladas con fuerza 0,75 a 1,0, ya que las figuras humanas son las que tardan mas en transformarse.
+- Iteracion controlada de estilo en ComfyUI: el nodo LoRA de Pixel Art Nodes permite ajustar la fuerza en tiempo real y comparar el resultado con el modelo base sobre la misma semilla.
+- Generacion de iconos y sprites para mods o juegos indie: el modelo base de 62M y el LoRA caben en 1,0 a 1,4 GB de VRAM con el text encoder Prism 60M, lo que permite ejecutarlo en equipos modestos para producir assets a pequena escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, HumanEval u otros) en la informacion disponible. El unico dato cuantitativo reportado es la perdida de validacion en los pares reservados: 0,1673 para el modelo base frente a 0,1582 a los 750 pasos del LoRA.
-
-| Metrica | Modelo base | LoRA (750 pasos) |
-|---|---|---|
-| Perdida de validacion (pares reservados) | 0,1673 | 0,1582 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe cualitativamente el comportamiento del LoRA sobre 16 captions con semillas 42 y 43: con fuerza 1,0 los 16 sujetos se convierten en hielo azul palido en ambas semillas; la conversion es por sujeto (tetera, calavera, arbol y silla a 0,25; gato, cangrejo y rana a 0,5; seta a 0,75; arquero en ultimo lugar) y las personas requieren fuerza 0,75 a 1,0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 2,5 millones de parametros en fp32 (aproximadamente 10 MB), por lo que el requisito dominante es el del modelo base Solstice 62M, no el del LoRA.
-- GPU recomendadas: no disponibles en la informacion proporcionada; al tratarse de un modelo base de 62 millones de parametros, es previsible que quepa en GPU de consumo, aunque no se confirma en la documentacion.
-- Cabe en GPU consumer: no confirmado explicitamente en la informacion disponible.
-- Opciones de despliegue: `generate.py` del repositorio de Solstice 62M con los flags `--lora` y `--lora-strength`; nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un adaptador text-to-image de este tipo).
-- Latencia y throughput: no disponibles. Los ajustes de muestreo usados en las imagenes de ejemplo son 30 pasos Heun, guidance 4.0 y semillas 42 y 43.
+- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU con el text encoder Prism 60M (`--text-encoder prism-60m`); el text encoder por defecto esta restringido (gated) y no se especifica su requisito de memoria.
+- GPU recomendadas: no disponible; por el rango de VRAM indicado, cabe en GPUs consumer de gama media y baja.
+- Cabe en GPU consumer: si, segun el rango de 1,0 a 1,4 GB indicado por el autor.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base (con flags `--lora` y `--lora-strength`), y ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada solo menciona como modelo relacionado el Solstice Gold LoRA, elaborado con el mismo metodo para el mismo modelo base, pero no se ofrecen datos comparativos de parametros, contexto, rendimiento ni licencia de alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Ice LoRA | 2,5 M (adaptador); base 62 M | no aplica | perdida val. 0,1582 | Apache 2.0 | Hugging Face |
-| Solstice Gold LoRA | no disponible | no aplica | no disponible | no disponible | Hugging Face |
+No disponible. La informacion proporcionada no incluye datos de otros adaptadores LoRA ni de modelos comparables de generacion de pixel art.
 
 ## Limitaciones y advertencias
 
-- Los pares de entrenamiento son dibujos del propio modelo base, por lo que el LoRA no puede dibujar un material mejor de lo que el modelo base lo hace a partir de un prompt.
-- El LoRA solo es compatible con los pesos d62-1211 del modelo base; no funciona con otras versiones.
-- El efecto es selectivo por sujeto y no un tinte uniforme: a fuerzas bajas algunos sujetos no cambian, y las personas requieren fuerza 0.75-1.0 para convertirse.
-- Por encima de fuerza 1.0 el guardado de 1500 pasos se degrada; se recomienda mantenerse en el rango 0.25-1.0 con el guardado de 750 pasos publicado.
-- Algunos acentos de color pueden permanecer a fuerza 1.0 (hoja de la manzana, pico del pato, espada de acero), lo que puede no ser deseable si se busca un acabado completamente monocromo.
-- El modelo base requiere un text encoder con acceso restringido (gated) segun el quickstart del release; hay que solicitar acceso antes de ejecutar el pipeline.
-- No se dispone de datos sobre sesgos, tasas de alucinacion, soporte multilingue ni comportamiento fuera del dominio de pixel art.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribucion y aviso de licencia habituales; no se indican restricciones adicionales en la informacion disponible.
-- El repositorio figura con 0 descargas y 0 likes y un tamano de 0,0 GB en los metadatos, lo que sugiere un publicacion muy reciente o sin traccion; conviene verificar la integridad de los archivos antes de usarlo en produccion.
+- La fuerza del efecto es dependiente del sujeto: cada sujeto cambia dentro de un margen de aproximadamente un paso de 0,25 y la conversion no es un tinte uniforme.
+- Las figuras humanas son las ultimas en convertirse y requieren fuerza 0,75 a 1,0.
+- En los modelos Turbo el efecto puede ser mas fuerte de lo esperado; el autor recomienda reducir la fuerza si se sobrepasa.
+- El LoRA solo es compatible con los pesos de la release d62-1211 del modelo base.
+- Algunos acentos pueden permanecer: la manzana conserva su hoja, el pato su pico naranja y la espada de acero apenas cambia.
+- Sin el trigger, el LoRA introduce pequenos cambios en algunos sprites (marcas del gato, pose del caballero, respaldo de la silla), aunque no aplica hielo.
+- El texto de la model card esta en ingles y los prompts de ejemplo tambien; no se especifican idiomas soportados.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; al ser un adaptador de generacion de imagen, el riesgo se limita a artefactos visuales del modelo base.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene revisar la licencia del modelo base y del text encoder por defecto (gated).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-ice-lora
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-ice-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Solstice Gold LoRA: https://huggingface.co/ThalisAI/solstice-gold-lora
-- Repositorio del autor: https://github.com/thalismind
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Text encoder Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=ice
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Repositorio GitHub de thalismind: https://github.com/thalismind
+- Nodos ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

@@ -5,7 +5,7 @@
   "author": "InVRAM-Labs",
   "url": "https://huggingface.co/InVRAM-Labs/Qwen4-35B-A3B-Gauss8D-8GB-1M",
   "created_at": "2026-12-15T22:35:27.000Z",
-  "updated_at": "2026-12-15T23:11:26.000Z",
+  "updated_at": "2026-12-20T18:36:00.000Z",
   "license": "qwen4-apache2-invram-binary",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

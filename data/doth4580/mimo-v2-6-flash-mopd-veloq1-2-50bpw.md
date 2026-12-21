@@ -2,80 +2,95 @@
 
 ## Resumen
 
-MiMo-V2.6-Flash-MOPD-VeloQ1-2.50bpw es una cuantización de 2,50 bits por peso (bpw) del modelo XiaomiMiMo/MiMo-V2.6-Flash-MOPD, publicada por el usuario doth4580 bajo licencia MIT. El modelo base es un transformer de mezcla de expertos (MoE) de 311.000 millones de parámetros totales con 15.000 millones activos por token, 48 capas y una arquitectura híbrida de atención global y ventana deslizante (GA/SWA-128) con proyecciones asimétricas QK=192 y V=128, además de 256 expertos con top-8.
+MiMo-V2.6-Flash-MOPD-VeloQ1-2.50bpw es un checkpoint cuantizado del modelo multimodal XiaomiMiMo/MiMo-V2.6-Flash-MOPD, publicado por el usuario doth4580. Se trata de un modelo MoE (mixture of experts) de 309.000 millones de parametros totales con 15.000 millones activos, disenado para razonamiento omni-modal (texto, vision y audio) con una ventana de contexto de hasta 1 millon de tokens.
 
-La relevancia de esta ficha radica en que reduce el repositorio a 4,9 GB mediante cuantización heterogénea RTAQ Asym-TFQ5 v5 aplicada únicamente a los expertos enrutados (capas L01 a L47), mientras que la columna vertebral no-MoE y los módulos de atención, visión, audio y embeddings de voz se conservan en la precisión nativa del modelo original (FP8 block-128, BF16 y FP32). Esto permite desplegar un modelo de 311B en hardware muy restringido, a costa de una degradación de calidad que no está documentada en la información disponible.
+La particularidad de esta publicacion es la tecnica de cuantizacion VeloQ1, que comprime los 36.096 matrices de expertos MoE enrutados a 2,50 bits por peso (bpw) mediante trellis bitshift de L=16 bits con calibracion Hessiana, mientras mantiene intacto en precision nativa upstream (FP8 bloque-128, BF16, FP32) todo el nucleo denso, la atencion hibrida, el decodificador especulativo MTP y los modulos multimodales de vision y audio. El resultado ocupa 101,71 GiB en disco, aproximadamente 1,63 veces menos que la version FP8/MXFP4 original (165,56 GiB) y unas 5,7 veces menos que un equivalente denso en BF16.
 
-La model card no incluye datos sobre idiomas soportados, benchmarks, contexto efectivo tras la cuantización ni requisitos de hardware, por lo que varios apartados de esta ficha quedan marcados como no disponibles.
+Es relevante porque permite desplegar un modelo de 309B parametros con contexto de 1M en hardware relativamente asequible como un DGX Spark (GB10, 128 GiB de memoria unificada coherente), incluso en configuracion de un solo nodo o con tensor parallelism de 2 a 8 rangos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido GA/SWA-128, 48 capas, atención asimétrica QK=192 / V=128, 256 expertos top-8 |
-| Parámetros totales | 311B (modelo base) |
-| Parámetros activos | 15B (modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | VeloQ1 2,50 bpw (RTAQ Asym-TFQ5 v5) en expertos enrutados; FP8 block-128 / BF16 / FP32 en el resto |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE hibrida: 48 capas (9 de Global Attention + 39 de SWA-128 con QK=192 / V=128 asimetricos), capa L00 con FFN denso y 47 capas MoE dispersas con 256 expertos top-8, SwiGLU, decodificador especulativo MTP de 3 capas |
+| Parametros totales | 309.000 millones (7.961.128.320 pesos completos segun metadatos del Hub) |
+| Parametros activos | 15.000 millones |
+| Longitud de contexto | 1.000.000 de tokens |
+| Tipos de cuantizacion | VeloQ1 (trellis Asym-TFQ5 variable-rate, 2,50 bpw en expertos MoE enrutados); nucleo denso, atencion, MTP y modulos multimodales en FP8 bloque-128 / BF16 / FP32 nativos |
+| Idiomas soportados | Ingles, chino y codigo |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de 4,9 GB; no se especifica safetensors ni GGUF) |
+| Formato de pesos | Safetensors (25 shards nonmoe-00001..00025-of-00025) + contenedores binarios TFP5 v5 (47 archivos moe_L01.tffp5..moe_L47.tffp5) + codebook PWV5 v5 (pw_v5_tables.bin) + directorio audio_tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 48 capas, 311B parámetros totales y 15B activos por token. Combina atención global con atención de ventana deslizante de 128 tokens (GA/SWA-128) y usa proyecciones asimétricas con dimensión QK=192 y V=128. Cada capa MoE dispone de 256 expertos con enrutamiento top-8.
+El modelo base sigue una arquitectura transformer MoE con atencion hibrida: 9 capas de Global Attention y 39 capas de Sliding Window Attention con ventana de 128 tokens (SWA-128), usando dimensiones asimetricas QK=192 y V=128. La capa L00 tiene un FFN denso y las 47 capas restantes son MoE dispersas con 256 expertos y top-8 enrutamiento, con activacion SwiGLU. Incluye un decodificador especulativo MTP (Multi-Token Prediction) de 3 capas para acelerar la generacion, un codificador de vision MiMo Vision ViT de 28 capas y 681M parametros, un codificador de audio de 6 capas y 127M parametros, embeddings de voz y un tokenizador de audio de 24 capas y 308M parametros.
 
-La cuantización de doth4580 aplica RTAQ Asym-TFQ5 v5 de forma heterogénea sobre los expertos enrutados de las capas L01 a L47, con un promedio global de 2,50 bpw e incluye protección de terminación para el token ID 151668 asociado a las etiquetas think, además de CMPQ, JointQ y GHA. La columna vertebral no-MoE (atención, capas densas), los módulos `model.mtp.*`, `visual.*`, `audio_encoder.*` y `speech_embeddings.*` se mantienen en la precisión nativa del modelo original. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO.
+La cuantizacion VeloQ1 aplicada en este checkpoint calibra los expertos MoE enrutados contra las activaciones secuenciales completas de cada capa, preservando el resto del modelo en precision nativa. Se usan varias tecnicas combinadas: RTAQ (asignacion variable de tasa por experto con umbral tau=0,80, tasas de 2,0 a 4,0 bpw segun sensibilidad Hessiana), CMPQ (atenuacion de deriva secuencial con lambda=0,05), JointQ (re-solucion acoplada de escalas con busqueda Viterbi de trellis L=16 en SMEM, calibracion post-cuantizacion de SwiGLU y equilibrado Sinkhorn FP16 + FWHT-128 bilateral) y GHA (permutacion de signos Hadamard aprendida offline, absorbida en las escalas sin coste en tiempo de ejecucion). Los 188 expertos criticos para la terminacion del razonamiento (etiquetas think, id=151668) se fijan a 3,50 bpw para proteger las trayectorias de parada.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, heredadas del modelo base MiMo-V2.6-Flash-MOPD.
-- Capacidades multimodales: el repositorio conserva los módulos `visual.*`, `audio_encoder.*` y `speech_embeddings.*` en precisión nativa, lo que sugiere soporte de visión, audio y voz, aunque la model card no detalla su funcionamiento tras la cuantización.
-- Modo de razonamiento con etiquetas think, con protección específica del token de terminación (ID 151668) durante la cuantización.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento multi-paso con modo de pensamiento (etiquetas think).
+- Generacion de codigo en ingles, chino y lenguajes de programacion.
+- Capacidades multimodales: vision (codificador ViT de 681M parametros) y audio (codificador de 127M parametros, embeddings de voz y tokenizador de audio de 308M parametros).
+- Contexto largo de hasta 1 millon de tokens, adecuado para documentos extensos y conversaciones multi-turno largas.
+- Decodificacion especulativa mediante MTP de 3 capas para reducir latencia de generacion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el modelo incluye modo de pensamiento, pero no se detalla soporte explicito de agentes.
+- Capacidades multilingues limitadas a ingles, chino y codigo.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: con 4,9 GB de pesos, el modelo puede cargarse en GPUs de gama alta con 8-16 GB de VRAM, algo inviable con el modelo base de 311B en BF16.
-- Experimentación e investigación en cuantización extrema: útil para evaluar el impacto de 2,50 bpw en un MoE de 311B con 15B activos.
-- Prototipado de asistentes multimodales: al conservar los encoders de visión y audio en precisión nativa, permite probar pipelines de imagen y voz en entornos con recursos limitados.
-- Razonamiento con modo think en local: la protección del token de terminación permite mantener la estructura de razonamiento aunque los expertos estén muy comprimidos.
-- Evaluación comparativa de métodos de cuantización: sirve como referencia frente a otras cuantizaciones del mismo modelo base (VeloQ1 frente a GGUF, AWQ, etc.).
-- Servicio de inferencia en edge o en máquinas sin GPU dedicada: el tamaño reducido facilita despliegues en CPU o en GPUs de bajo perfil, siempre que se acepte la pérdida de calidad no documentada.
+- Analisis de documentos extensos: con 1M de tokens de contexto, el modelo puede procesar libros completos, expedientes legales o bases de codigo enteras en una sola pasada sin necesidad de fragmentacion ni recuperacion externa.
+- Asistente multimodal de atencion al cliente: al combinar vision y audio con contexto largo, puede gestionar conversaciones multi-turno donde el usuario envia imagenes o grabaciones de voz, manteniendo el historial completo de la interaccion.
+- Generacion de codigo en produccion: el soporte de ingles, chino y codigo permite integrarlo en pipelines de desarrollo para autocompletado, revision de codigo y generacion de tests, con la ventaja de que el checkpoint cuantizado cabe en hardware de un solo nodo.
+- Razonamiento matematico y cientifico con modo de pensamiento: las etiquetas think permiten cadenas de razonamiento explicitas; los expertos criticos para la terminacion estan protegidos a mayor precision para evitar respuestas truncadas.
+- Procesamiento de audio y transcripcion: el codificador de audio y el tokenizador de 308M parametros permiten tareas de comprension de voz y audio dentro del mismo modelo, sin necesidad de un pipeline separado de ASR.
+- Despliegue en clusters de bajo presupuesto: al ocupar 101,71 GiB, el modelo cabe en configuraciones TP=2 (~51 GiB por rango), TP=4 (~25,5 GiB por rango) o TP=8 (~12,7 GiB por rango) sobre DGX Spark GB10, lo que facilita servir un modelo de 309B en infraestructura modesta.
+- Investigacion sobre cuantizacion de MoE: el checkpoint sirve como referencia reproducible de la tecnica VeloQ1, con distribucion documentada de tasas por matriz y metricas de H_SNR por capa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB solo para pesos (4,9 GB de repositorio), más overhead de KV cache y activaciones; el total depende del contexto y no está documentado.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría en GPUs consumer con 8 GB o más de VRAM (RTX 3060 8 GB, RTX 4060, RTX 4070, RTX 4090), aunque no hay confirmación del autor.
-- Opciones de despliegue: no disponible; el formato de pesos no se especifica, por lo que no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: 101,71 GiB (109,22 GB) en disco para los pesos; el espacio adicional para KV cache depende de la longitud de contexto, con margen para 256K-1M tokens en configuraciones multi-GPU.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, sm_121a, 128 GiB de memoria unificada coherente), en configuraciones TP=2, TP=4 o TP=8.
+- Cabe en una sola GPU GB10 de 128 GiB con longitudes de contexto moderadas.
+- No cabe en GPUs de consumo como RTX 4090 (24 GiB) ni en A100 de 80 GiB en configuracion de un solo dispositivo.
+- Opciones de despliegue: runtime veloGB10 (en desarrollo); el soporte de vLLM, llama.cpp, Ollama o TGI para este checkpoint no esta disponible en la informacion proporcionada.
+- Latencia y throughput: no disponible; el autor indica que los comandos de lanzamiento son plantillas asumidas y que se actualizaran con benchmarks verificados cuando se complete la integracion del runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MiMo-V2.6-Flash-MOPD-VeloQ1-2.50bpw | 311B totales / 15B activos | no disponible | MIT | Hugging Face (0 descargas) |
-| XiaomiMiMo/MiMo-V2.6-Flash-MOPD | 311B totales / 15B activos | no disponible | no disponible | Hugging Face (modelo base) |
-| Otras cuantizaciones del mismo base | 311B totales / 15B activos | no disponible | MIT (según autor) | no disponible |
+| MiMo-V2.6-Flash-MOPD-VeloQ1-2.50bpw | 309B totales / 15B activos | 1M tokens | MIT | Hugging Face, 101,71 GiB |
+| XiaomiMiMo/MiMo-V2.6-Flash-MOPD (base) | 309B totales / 15B activos | 1M tokens | MIT | Hugging Face, 165,56 GiB (FP8/MXFP4) |
+| Equivalente denso en BF16 | ~309B | 1M tokens | no disponible | ~5,7x mayor que el checkpoint cuantizado |
 
-No se dispone de datos de rendimiento ni de otras cuantizaciones comparables en la información proporcionada.
+El checkpoint cuantizado mantiene la licencia MIT del modelo base y reduce el espacio en disco aproximadamente 1,63 veces respecto a la version FP8/MXFP4. No se dispone de datos de rendimiento comparativo entre el checkpoint cuantizado y el base.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2,50 bpw introduce degradación de calidad no cuantificada; no hay benchmarks que la midan.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria ni informes de uso.
-- No se especifica el formato de pesos, lo que dificulta saber qué runtimes son compatibles.
-- No se documentan idiomas soportados ni longitud de contexto tras la cuantización.
-- Los módulos multimodales se conservan en precisión nativa, pero no se confirma que funcionen correctamente con los expertos cuantizados.
-- Licencia MIT declarada por el autor de la cuantización; conviene verificar la licencia del modelo base antes de uso comercial.
-- Riesgo de alucinación y sesgos del modelo base no documentados en esta ficha.
+- El runtime veloGB10 para servir este checkpoint esta en desarrollo; los comandos de lanzamiento publicados son plantillas asumidas y no estan verificados.
+- No se han publicado benchmarks de calidad que cuantifiquen la perdida de rendimiento frente al modelo base FP8/MXFP4.
+- La cuantizacion a 2,50 bpw en expertos MoE introduce error de cuantizacion; aunque se aplican tecnicas de calibracion Hessiana y proteccion de expertos criticos, el impacto en tareas especificas no esta medido.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas en la informacion disponible.
+- Idiomas soportados limitados a ingles, chino y codigo; el rendimiento en castellano no esta documentado.
+- La licencia MIT permite uso comercial, pero el modelo base y las dependencias del runtime deben verificarse por separado.
+- El checkpoint requiere hardware con memoria unificada coherente (GB10) o configuraciones multi-GPU con tensor parallelism; no es desplegable en GPUs de consumo estandar.
+- El repositorio ocupa 116,1 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para la descarga.
+- No se dispone de informacion sobre sesgos conocidos del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/doth4580/MiMo-V2.6-Flash-MOPD-VeloQ1-2.50bpw
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD
+- Metodologia VeloQ1: https://veloengine.ai/veloq.html
+- Runtime veloGB10: https://github.com/sf-stav/veloGB10
+- Paper SealKV: https://arxiv.org/abs/2612.02036
+- Paper GHA: https://arxiv.org/abs/2612.01389
+- Paper adicional: https://arxiv.org/abs/2611.22019

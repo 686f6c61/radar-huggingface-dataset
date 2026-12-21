@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/NemoChonk-Nano-95B-A7B-Uncensored-ROCmFPX",
   "created_at": "2026-12-18T03:08:20.000Z",
-  "updated_at": "2026-12-19T17:06:56.000Z",
+  "updated_at": "2026-12-20T11:15:37.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -59,7 +59,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 10013,
+  "downloads_30d": 12397,
   "trending_score": 0,
   "parameters": 98492769808,
   "parameters_human": "98.49B",

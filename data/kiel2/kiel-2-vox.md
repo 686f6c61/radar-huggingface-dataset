@@ -2,89 +2,93 @@
 
 ## Resumen
 
-Kiel-2-Vox es un modelo publicado en Hugging Face por el usuario kiel2 bajo la etiqueta de arquitectura `qwen3_tts`, lo que indica que se trata de un modelo de texto a voz (TTS) derivado o basado en la familia Qwen3-TTS. El repositorio contiene pesos en formato safetensors con un total de 1.928.677.440 parametros (aproximadamente 1,93 mil millones) y ocupa 23,1 GB, un tamano coherente con pesos de precision alta o multiples variantes de cuantizacion incluidas en el repositorio.
+Kiel-2-Vox es un modelo de síntesis de voz (text-to-speech) publicado por el usuario kiel2 en Hugging Face, construido como un ajuste fino (finetune) del modelo base Qwen/Qwen3-TTS-12Hz-1.7B-Base. El repositorio declara el pipeline `text-to-speech` y la arquitectura `qwen3_tts`, con aproximadamente 1.928 millones de parámetros en pesos (1,7B según la nomenclatura del modelo base). Su licencia es Apache 2.0 y los pesos se distribuyen en formato safetensors, lo que facilita su carga con la librería `transformers`.
 
-La model card publicada es practicamente inexistente: solo incluye etiquetas de clasificacion (`kiel`, `astra-branded`, `vox`, `audio`) y un titulo, sin descripcion tecnica, datos de entrenamiento, benchmarks ni instrucciones de uso. El modelo cuenta con 7 descargas y 1 like en el momento de la consulta, lo que sugiere un proyecto experimental o de nicho, probablemente una variante personalizada o "branded" (etiqueta `astra-branded`) de un modelo TTS de la familia Qwen3.
+El modelo está etiquetado como "kiel" y "vox", lo que sugiere una identidad de marca propia dentro del ecosistema Kiel, pero la model card publicada es mínima: solo incluye metadatos YAML y un encabezado con un icono, sin documentación técnica, datos de entrenamiento ni ejemplos de uso. El repositorio ocupa 23,1 GB, un tamaño considerable para un modelo de 1,7B parámetros, lo que indica que probablemente incluye múltiples artefactos (checkpoints, tokenizadores de audio, vocoders o ficheros intermedios) además de los pesos principales.
 
-Su relevancia actual es limitada pero puede interesar a desarrolladores que exploren modelos TTS open source de ~2B parametros con pesos safetensors y arquitectura compatible con Qwen3-TTS, especialmente si buscan alternativas ligeras de sintesis de voz para despliegue local. No obstante, la ausencia de documentacion, licencia explicita e idiomas declarados obliga a tratar el modelo con cautela en entornos de produccion.
+Su relevancia actual es limitada pero identificable: se trata de un modelo TTS de código abierto con licencia permisiva, derivado de una familia reciente de modelos de voz de Qwen, y con muy poca tracción en el Hub (59 descargas y 1 like en el momento de la consulta). Es útil como caso de estudio de finetuning de TTS y como alternativa ligera para experimentación local, pero la ausencia de documentación limita su uso en producción sin una evaluación previa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | qwen3_tts (modelo de texto a voz basado en Qwen3-TTS) |
-| Parametros totales | 1.928.677.440 (~1,93B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | qwen3_tts (familia Qwen3-TTS, text-to-speech) |
+| Parámetros totales | 1.928.677.440 (≈1,93B, según metadatos del Hub) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo safetensors en el repo) |
+| Tipos de cuantización | no disponible (pesos en safetensors; cuantizaciones no documentadas) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 23,1 GB |
-| Pipeline | no disponible |
+| Modelo base | Qwen/Qwen3-TTS-12Hz-1.7B-Base |
+| Pipeline | text-to-speech |
+| Librería | transformers |
+| Tamaño del repositorio | 23,1 GB |
+| Fecha de creación | 2026-09-13 |
+| Última actualización | 2026-12-17 |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta `qwen3_tts` indica que el modelo sigue la arquitectura de la familia Qwen3-TTS, orientada a sintesis de voz a partir de texto. No obstante, la model card no proporciona detalles sobre el tipo exacto de backbone (transformer autoregresivo, modelo acustico con vocoder, o hibrido), ni sobre el proceso de entrenamiento: no se especifican tokens de audio, horas de datos, composicion del dataset ni si hubo ajuste fino con RLHF/DPO o destilacion.
+La arquitectura declarada es `qwen3_tts`, correspondiente a la familia Qwen3-TTS de Qwen, un modelo de texto a voz con representación de audio a 12 Hz (según el nombre del modelo base, `Qwen3-TTS-12Hz-1.7B-Base`). El sufijo "12Hz" indica la frecuencia de muestreo de los tokens de audio o del codec subyacente, un parámetro típico en modelos TTS neuronales basados en codecs discretos. Kiel-2-Vox es un finetune de ese modelo base, por lo que hereda su arquitectura y su tokenizador de audio, pero no se especifica en la información disponible qué datos de entrenamiento se usaron para el ajuste, cuántos tokens o horas de audio se procesaron, ni si hubo etapas de RLHF, DPO o ajuste por preferencias.
 
-Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa, atencion lineal, representaciones de audio discretas (codecs neuronales) o mecanismos de clonacion de voz. La etiqueta `astra-branded` sugiere una personalizacion o marca propia del autor, pero no hay informacion que permita confirmar que cambios introduce respecto a un Qwen3-TTS base. El tamano del repositorio (23,1 GB) frente a los ~1,93B parametros sugiere que puede contener multiples ficheros de pesos (posiblemente en varias precisiones), aunque esto no se detalla.
+No hay información sobre innovaciones técnicas específicas del finetune (decodificación especulativa, atención lineal, vocoder concreto, etc.). Dado que la model card no documenta el proceso, cualquier afirmación sobre detalles de entrenamiento sería especulativa. El único dato objetivo es que el repositorio pesa 23,1 GB frente a los ~3,9 GB que ocuparían los pesos en FP16 de un modelo de 1,93B parámetros, lo que sugiere la presencia de artefactos adicionales (posibles checkpoints en precisión completa, ficheros de audio de ejemplo, tokenizadores o copias del modelo base).
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech), segun la arquitectura `qwen3_tts` declarada en las etiquetas.
-- Generacion de audio a partir de entrada textual, con salida en formato de audio (etiqueta `audio`).
-- Capacidades de generacion de texto, razonamiento, codigo, matematicas o vision: no disponibles; el modelo esta orientado a audio/TTS.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se declaran idiomas).
-- Modo de razonamiento (thinking mode): no disponible.
-- Clonacion de voz, control de prosodia o emociones: no disponible en la informacion proporcionada.
+- Síntesis de voz a partir de texto (text-to-speech), pipeline principal declarado.
+- Generación de audio con representación de tokens a 12 Hz, heredada del modelo base Qwen3-TTS.
+- Carga mediante la librería `transformers` y compatibilidad con `endpoints_compatible` (según los tags del Hub).
+- Capacidades multilingües: no disponible (los idiomas no están documentados).
+- Soporte de tool calling / function calling: no disponible (no aplica a un modelo TTS).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica a un modelo TTS).
+- Modo thinking, visión o audio de entrada: no disponible.
+- Clonación de voz, control de estilo o emoción: no disponible (no documentado).
 
 ## Casos de uso
 
-- Sintesis de voz para lectura de articulos o contenidos en aplicaciones web: el modelo podria convertir texto en audio para funciones de accesibilidad o reproduccion de noticias, aprovechando su tamano de ~1,93B parametros que permite inferencia en GPU de consumo.
-- Generacion de locuciones para videos y podcasts automatizados: integrado en un pipeline de produccion de contenido, el modelo podria sintetizar narraciones a partir de guiones de texto sin depender de servicios TTS en la nube.
-- Asistentes de voz locales en aplicaciones de escritorio: al ser un modelo de ~2B parametros con pesos safetensors, puede desplegarse en estaciones de trabajo con GPU consumer para respuestas habladas en asistentes personales o herramientas de productividad.
-- Audiolibros y narracion de documentos largos: el modelo podria procesar capitulos o informes y generar audio por fragmentos, siempre que se valide la calidad y la consistencia de la voz en pruebas previas.
-- Prototipado de interfaces conversacionales: equipos que desarrollan chatbots o IVR pueden usar Kiel-2-Vox para pruebas internas de sintesis de voz antes de decidir un proveedor de produccion.
-- Investigacion en modelos TTS open source: el repositorio sirve como base para experimentos de ajuste fino o comparacion con otros modelos Qwen3-TTS, dado que los pesos estan disponibles en safetensors.
-- Generacion de avisos y notificaciones habladas en entornos embebidos: con cuantizacion adecuada y validacion de latencia, podria emplearse en sistemas de megafonia o alertas automatizadas.
+- Narración de contenido para podcasts y audiolibros: el modelo puede convertir guiones de texto en audio hablado, aprovechando su naturaleza TTS y su licencia Apache 2.0 para uso comercial sin restricciones de atribución complejas.
+- Generación de locuciones para vídeo y publicidad: integrable en pipelines de producción de contenido donde se necesite voz sintética reproducible y con pesos abiertos.
+- Asistentes de voz en aplicaciones locales: al ser un modelo de ~1,9B parámetros con pesos safetensors, puede desplegarse en entornos con GPU consumer para prototipos de interfaz conversacional por voz.
+- Accesibilidad y lectura de texto: conversión de documentos, artículos o notificaciones a audio para usuarios con discapacidad visual, siempre que se valide la calidad del finetune.
+- Investigación en finetuning de TTS: sirve como punto de partida para experimentos de ajuste fino sobre Qwen3-TTS, dado que el modelo base está identificado y la licencia es permisiva.
+- Generación de datos sintéticos de audio: producción de muestras de voz para entrenar o evaluar otros sistemas de reconocimiento de voz o de diálogo, con la cautela de revisar sesgos y calidad.
+- Pruebas de integración con `transformers` y endpoints compatibles: útil para validar pipelines de despliegue de modelos TTS en infraestructura propia antes de adoptar el modelo base oficial de Qwen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas objetivas (MOS, WER, RTF, latencia) ni comparaciones con otros modelos TTS.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~1,93B parametros, en FP16 se requieren aproximadamente 4 GB solo para pesos, mas overhead de activaciones y vocoder; en cuantizacion de 8 bits, alrededor de 2-3 GB; en 4 bits, en torno a 1,5-2 GB. Estas cifras son estimaciones basadas en el numero de parametros, no datos oficiales del autor.
-- GPU recomendadas: para produccion, A100, H100 o L40S; para desarrollo, RTX 4090, RTX 3090 o RTX A6000.
-- GPU consumer: cabe en GPUs consumer con 8 GB o mas de VRAM en cuantizaciones bajas; con 12-16 GB se puede ejecutar en FP16 con margen.
-- Opciones de despliegue: no se documentan; al estar en safetensors y con arquitectura `qwen3_tts`, seria necesario un runtime compatible con Qwen3-TTS. No se confirma soporte de llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño de pesos (1,93B parámetros), en FP16 se requerirían aproximadamente 3,9 GB solo para pesos, más overhead de activaciones y del codec de audio; en cuantizaciones de 8 bits o 4 bits el requisito bajaría a rangos de 2-3 GB y 1-2 GB respectivamente, aunque no se documentan cuantizaciones soportadas.
+- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs consumer con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) para despliegues por lotes.
+- Cabe en GPU consumer: probablemente sí en GPUs de 8 GB o superiores, siempre que el codec de audio y el pipeline completo no añadan requisitos adicionales no documentados.
+- Opciones de despliegue: `transformers` (librería declarada), endpoints compatibles con el Hub. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y estos dos últimos no son habituales para modelos TTS.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kiel-2-Vox | ~1,93B | no disponible | no disponible | Hugging Face (7 descargas) | Arquitectura qwen3_tts, safetensors, sin model card tecnica |
-| Qwen3-TTS (familia base) | no disponible | no disponible | no disponible | no disponible en esta ficha | Referencia arquitectonica declarada por la etiqueta |
-| Otros TTS open source de ~2B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Kiel-2-Vox | ≈1,93B | no disponible | Apache 2.0 | Hugging Face (kiel2/Kiel-2-Vox) | Finetune de Qwen3-TTS-12Hz-1.7B-Base, documentación mínima |
+| Qwen/Qwen3-TTS-12Hz-1.7B-Base | ≈1,7B (según nombre) | no disponible | no disponible en la información | Hugging Face (Qwen) | Modelo base oficial del que deriva Kiel-2-Vox |
+| Otros modelos TTS open source de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas.
+La comparativa se limita al modelo base, ya que no se han proporcionado datos de benchmarks ni especificaciones de alternativas de la misma categoría. La principal diferencia conocida es que Kiel-2-Vox es un finetune con licencia Apache 2.0 explícita, mientras que la licencia del modelo base no se detalla en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura detallada, datos de entrenamiento, idiomas ni instrucciones de uso.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible contactar con el autor o revisar el repositorio antes de usarlo en produccion.
-- Idiomas no declarados: no se sabe que lenguas soporta ni con que calidad.
-- Riesgo de alucinacion o artefactos de audio: sin benchmarks ni evaluaciones, no hay garantia de calidad de sintesis, pronunciacion o estabilidad.
-- Sin soporte documentado de runtimes: no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que complica el despliegue.
-- Popularidad muy baja (7 descargas, 1 like): el modelo no ha sido validado por la comunidad; puede contener errores o pesos incompletos.
-- Etiqueta `astra-branded`: sugiere personalizacion del autor sin documentar; posibles diferencias no declaradas respecto al modelo base.
-- Repositorio de 23,1 GB para ~1,93B parametros: puede incluir ficheros redundantes o precisiones innecesarias; conviene revisar el contenido antes de descargar.
-- Fecha de creacion y actualizacion en 2026: verificar la vigencia y el mantenimiento del repositorio.
+- Documentación prácticamente inexistente: la model card solo contiene metadatos YAML y un encabezado, sin instrucciones de uso, ejemplos, datos de entrenamiento ni evaluación.
+- Idiomas soportados no disponibles: no se puede asumir cobertura multilingüe sin validación previa.
+- Sesgos conocidos: no disponible; al ser un finetune sin documentación, no hay información sobre sesgos de género, acento, edad o idioma en la voz generada.
+- Riesgo de alucinación y artefactos de audio: no evaluado; en modelos TTS los fallos se manifiestan como prosodia incorrecta, pronunciación errónea o ruido, y no hay métricas publicadas (MOS, WER, etc.).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3-TTS, no detallada en la información disponible, por si impone condiciones adicionales.
+- Tamaño del repositorio (23,1 GB) muy superior al de los pesos: puede complicar el despliegue y el almacenamiento en entornos con espacio limitado.
+- Tracción muy baja (59 descargas, 1 like): no hay evidencia comunitaria de calidad ni de mantenimiento continuado.
+- Compatibilidad de despliegue no verificada: no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, por lo que la integración en producción requeriría pruebas propias con `transformers`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/Kiel-2-Vox
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

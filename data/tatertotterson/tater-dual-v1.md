@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Tater Dual v1 es un enrutador de decisiones (decision router) para el asistente de voz Tater, desarrollado por TaterTotterson. No es un modelo generativo: se trata de un sistema de clasificación de intenciones formado por dos codificadores (encoders) locales que evalúan de forma independiente la petición del usuario y el catálogo de herramientas disponibles, y deciden si la petición puede resolverse por vía directa, enviarse a una herramienta concreta o debe derivarse al planificador completo de Hydra.
+Tater Dual v1 es un modelo ligero de clasificación de intenciones y enrutamiento de decisiones, desarrollado por TaterTotterson para Tater, un asistente de IA local-first. No es un modelo generativo: combina dos codificadores de texto (BGE Base y MiniLM) para comparar la petición del usuario con las herramientas disponibles y decidir si basta con una respuesta directa, una única llamada a herramienta o si es necesario activar el planificador completo (Hydra) del asistente.
 
-El modelo se construye sobre dos encoders de frases: sentence-transformers/all-MiniLM-L6-v2 y BAAI/bge-base-en-v1.5, ambos exportados a ONNX en cuantización y usados sin modificar. Sobre ellos se añaden cabezas clasificadoras personalizadas que cubren 55 categorías de intención en inglés y detectan contexto, acciones múltiples, condiciones, negación y detalles ausentes. El paquete ocupa unos 102 MB de descarga y 136 MB de pesos instalados, y funciona en CPU con aceleración opcional de ONNX Runtime.
+Su relevancia radica en que permite saltar el paso de planificación en peticiones cotidianas, reduciendo latencia y coste computacional sin sacrificar fiabilidad: solo recomienda el atajo cuando ambos codificadores coinciden y superan comprobaciones de confianza y contexto. Se distribuye en formato ONNX (repo de 0,3 GB) y está pensado para ejecutarse en CPU o GPU modestas, con soporte exclusivo para inglés en la versión 1.
 
-Su relevancia radica en el enfoque de enrutamiento dual con umbral de confianza: cuando ambos encoders coinciden con suficiente confianza, el asistente evita invocar el planificador completo, reduciendo latencia y coste computacional en un asistente de voz local. No produce texto ni ejecuta herramientas por sí mismo.
+Al estar construido sobre dos modelos base conocidos (sentence-transformers/all-MiniLM-L6-v2 y BAAI/bge-base-en-v1.5) y entrenado con ejemplos sintéticos más un subconjunto relabelado del dataset Amazon MASSIVE, es un ejemplo de arquitectura "dual-encoder + clasificadores" orientada a enrutamiento de agentes más que a generación de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual encoder (MiniLM-L6-v2 + BGE-base-en-v1.5) con cabezas clasificadoras personalizadas |
+| Arquitectura | Dual-encoder (BGE Base + MiniLM) con clasificadores ligeros |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX cuantizado (ambos encoders) |
+| Tipos de cuantizacion | no disponible (distribucion en ONNX) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | no disponible (licencias upstream: CC BY 4.0 para MASSIVE, licencias BGE Base y MiniLM en ficheros del repo) |
-| Formato de pesos | ONNX (empaquetado en tater-dual-v1.zip) |
+| Licencia | no disponible (se referencian licencias de BGE y MiniLM en el repo) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-Tater Dual v1 combina dos encoders de frases preentrenados de distinta familia y tamaño: sentence-transformers/all-MiniLM-L6-v2 (modelo ligero) y BAAI/bge-base-en-v1.5 (modelo base de mayor capacidad). Ambos se exportan a ONNX cuantizado y se mantienen sin cambios; sobre sus representaciones se entrenan cabezas clasificadoras específicas para la tarea de enrutamiento. Las cabezas cubren 55 categorías de intención en inglés y comprueban señales auxiliares como contexto, múltiples acciones, condiciones, negación y falta de detalles.
+Tater Dual v1 emplea dos codificadores de texto en paralelo: BAAI/bge-base-en-v1.5 y sentence-transformers/all-MiniLM-L6-v2. Cada uno compara la petición del usuario con las descripciones de las herramientas disponibles en Tater. Adicionalmente, clasificadores pequeños comprueban si una petición de seguimiento encaja con la última acción exitosa de la misma conversación. La decisión de omitir el planificador completo (Hydra) solo se toma cuando ambos modelos coinciden y pasan los umbrales de confianza y contexto.
 
-El entrenamiento de las cabezas utiliza ejemplos sintéticos, descripciones de herramientas y ejemplos seleccionados en inglés del dataset Amazon MASSIVE (FitzGerald et al., 2022), bajo licencia CC BY 4.0. Los datos se filtraron, deduplicaron y reetiquetaron, y no se emplearon conversaciones privadas de usuarios. Los dos encoders comparten la misma política de enrutamiento pero evalúan la petición de forma independiente; la decisión directa solo se toma cuando ambos coinciden y superan un umbral de confianza configurable (0,70 o 0,90 en las evaluaciones publicadas).
+Los clasificadores se entrenaron con ejemplos sintéticos, descripciones de herramientas y ejemplos en inglés filtrados y relabelados del dataset Amazon MASSIVE (FitzGerald et al., 2022, CC BY 4.0). No se especifican el número de tokens de entrenamiento, el uso de RLHF/DPO ni innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El modelo está exportado a ONNX para inferencia local en CPU o GPU.
 
 ## Capacidades
 
-- Clasificación de intenciones en inglés en 55 categorías.
-- Enrutamiento de peticiones hacia respuesta directa, herramienta concreta o planificador completo (Hydra).
-- Detección de señales auxiliares: contexto, acciones múltiples, condiciones, negación y detalles ausentes.
-- Evaluación dual independiente con umbral de confianza para filtrar decisiones dudosas.
-- Ejecución local en CPU con aceleración opcional mediante ONNX Runtime.
-- Integración automática en builds compatibles de Tater (descarga y verificación del paquete).
-- No genera texto, no ejecuta herramientas y no realiza reconocimiento de voz.
+- Clasificación de intenciones para enrutamiento de peticiones en un asistente de voz/chat.
+- Decisión entre tres caminos: respuesta directa al modelo de chat, uso de una única herramienta o activación del planificador completo.
+- Detección de seguimientos conversacionales que encajan con la última acción exitosa.
+- Comparación semántica entre la petición y las descripciones de herramientas disponibles.
+- Inferencia local en CPU o GPU compatible, sin dependencia de servicios externos.
+- Soporte multilingüe: solo inglés en la versión 1.
+- No es un modelo generativo: no produce texto, no soporta tool calling directo, ni razonamiento multi-paso por sí mismo (delega en Hydra y en el modelo de chat).
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en asistentes de voz locales: el modelo decide si una frase como "pon un temporizador de cinco minutos" puede resolverse directamente o requiere el planificador completo, reduciendo la latencia percibida en el asistente.
-- Filtrado previo de peticiones ambiguas: detecta solicitudes incompletas (por ejemplo, "haz un anuncio" sin mensaje) y las deriva al planificador para pedir información adicional.
-- Selección de herramienta en catálogos dinámicos: compara la petición con las descripciones de herramientas disponibles y elige la más adecuada cuando la confianza supera el umbral.
-- Despliegue en dispositivos con recursos limitados: al ejecutarse en CPU con ONNX cuantizado y ocupar unos 136 MB de pesos, es apto para asistentes embebidos o de sobremesa sin GPU dedicada.
-- Control de permisos y argumentos en pipelines de agentes: actúa como primera capa de decisión antes de que el asistente aplique sus comprobaciones habituales de permisos y argumentos.
-- Evaluación de calidad de enrutamiento en sistemas de voz: los umbrales de confianza permiten ajustar el equilibrio entre decisiones directas y derivaciones al planificador según la tasa de error aceptable.
+- Enrutamiento rápido en asistentes locales: Tater Dual decide si una petición como "How are you?" va directa al modelo de chat, evitando construir un plan completo y reduciendo latencia percibida.
+- Ejecución de una única herramienta: para peticiones como "Turn on the office lights", el modelo indica que basta con invocar la herramienta de iluminación sin pasar por el planificador, lo que acelera la respuesta en dispositivos domésticos.
+- Seguimiento contextual de acciones: si el usuario dice "Make them blue" tras encender las luces, el clasificador de seguimiento detecta que la petición encaja con la última acción exitosa y reutiliza la misma herramienta.
+- Filtrado previo a planificación compleja: peticiones compuestas como "Turn on the lights, then play some jazz" se derivan al planificador completo, evitando atajos erróneos en tareas multi-paso.
+- Despliegue en dispositivos con recursos limitados: al distribuirse en ONNX y ejecutarse en CPU, es adecuado para asistentes locales en portátiles o mini-PC sin GPU dedicada.
+- Integración en pipelines de agentes como capa de decisión: permite a un orquestador (Hydra) consultar de forma barata si merece la pena invocar el planificador, reduciendo coste computacional en producción.
+- Evaluación de intenciones en inglés para voz: puede usarse como clasificador auxiliar en sistemas de voice-assistant que necesiten distinguir entre consulta directa, comando simple y comando compuesto.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Conjunto | Resultado |
-|---|---|---|
-| Enrutamiento primario (antes de umbral) | 96 peticiones sinteticas en ingles, 3 catalogos de herramientas | 75 rutas y herramientas correctas |
-| Umbral 0,70 | 96 peticiones sinteticas | 38 decisiones directas, todas correctas; 58 derivadas a planificacion |
-| Umbral 0,90 | 96 peticiones sinteticas | 13 decisiones directas, todas correctas; 83 derivadas a planificacion |
-| Alineacion de tema (umbral 0,70) | 1.146 ejemplos en ingles de MASSIVE | 592 de 601 decisiones directas coinciden con el tema mapeado |
-
-Los tests evaluan exclusivamente el enrutamiento; no miden tareas completadas ni reconocimiento de voz.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo esta disenado para ejecutarse en CPU.
-- Memoria: unos 136 MB de pesos instalados mas memoria adicional para inferencia (no cuantificada en la informacion disponible).
-- GPU recomendadas: no aplica; puede usar aceleracion ONNX Runtime si esta disponible.
-- Compatibilidad con GPU de consumo: irrelevante, ya que el despliegue previsto es en CPU.
-- Opciones de despliegue: runtime propio de Tater Dual con ONNX Runtime; integracion automatica en builds compatibles de Tater.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 0,3 GB en ONNX, por lo que la inferencia cabe holgadamente en memoria de CPU o en GPUs de gama baja.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU de consumo moderna, aunque el autor indica que está pensado para ejecutarse en CPU o GPU compatible.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repo); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Tater Dual v1 es un enrutador especializado con cabezas personalizadas sobre dos encoders de frases, por lo que no es directamente comparable con modelos generativos ni con clasificadores de intenciones genericos sin datos de evaluacion equivalentes.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tater Dual v1 | Dual-encoder + clasificadores (ONNX) | no disponible | no disponible | no disponible | Hugging Face (TaterTotterson/Tater-Dual-v1) |
+| BAAI/bge-base-en-v1.5 | Encoder de embeddings | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 | Encoder de embeddings | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face |
+
+No se dispone de datos de rendimiento ni de parámetros detallados de los modelos base para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; peticiones multilingues pueden requerir el planificador completo.
-- Las evaluaciones se basan en conjuntos sinteticos y en MASSIVE; no garantizan comportamiento libre de errores en produccion.
-- No mide ni garantiza la finalizacion de tareas ni el reconocimiento de voz.
-- Peticiones incompletas, inusuales o con descripciones de herramientas nuevas pueden necesitar planificacion completa.
-- No genera texto ni ejecuta herramientas: depende del runtime de Tater y de sus comprobaciones de permisos y argumentos.
-- La licencia del modelo no esta declarada en la informacion disponible; deben revisarse las licencias upstream (BGE Base, MiniLM y CC BY 4.0 de MASSIVE) en los ficheros del repositorio.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: bajo en sentido estricto (no genera texto), pero puede clasificar erróneamente una intención y provocar un atajo indebido; el diseño mitiga esto exigiendo acuerdo entre ambos codificadores y comprobaciones de confianza.
+- Limitaciones de contexto o idioma: solo inglés en la versión 1; no se especifica la longitud de contexto de los codificadores.
+- Restricciones de licencia: la licencia del modelo no está declarada; el repo referencia licencias de BGE y MiniLM, y el dataset Amazon MASSIVE está bajo CC BY 4.0. Es necesario revisar NOTICE.txt y las licencias de los modelos base antes de uso comercial.
+- Caveats para producción: el modelo solo recomienda cómo proceder; Tater es quien valida permisos, prepara y ejecuta las llamadas a herramientas y redacta la respuesta. Si los modelos discrepan o Tater Dual no está disponible, se recurre al planificador completo.
+- Repositorio con pocas descargas (66) y un único like, lo que sugiere un proyecto incipiente y poca validación externa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TaterTotterson/Tater-Dual-v1
-- Repositorio de Tater: https://github.com/TaterTotterson/Tater
+- Hugging Face: https://huggingface.co/TaterTotterson/Tater-Dual-v1
+- Web del asistente: https://taterassistant.com
+- Repositorio GitHub de Tater: https://github.com/TaterTotterson/Tater
+- Código de Hydra: https://github.com/TaterTotterson/Tater/tree/main/hydra
 - Dataset Amazon MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
-- Exportacion ONNX de BGE Base: https://huggingface.co/Xenova/bge-base-en-v1.5
-- Exportacion ONNX de MiniLM: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Avisos y fuentes del modelo: https://huggingface.co/TaterTotterson/Tater-Dual-v1/blob/main/NOTICE.txt
+- Licencia BGE: https://huggingface.co/TaterTotterson/Tater-Dual-v1/blob/main/LICENSE-BGE.txt
+- Licencia MiniLM: https://huggingface.co/TaterTotterson/Tater-Dual-v1/blob/main/LICENSE-MiniLM.txt

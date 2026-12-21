@@ -2,98 +2,101 @@
 
 ## Resumen
 
-FullData-OPD-Math-OLMo-3-7B es un modelo de lenguaje de 7.298 millones de parametros derivado de OLMo-3-7B-Instruct-DPO mediante destilacion on-policy (On-Policy Distillation, OPD) a partir del profesor OLMo-3-7B-Instruct. Lo publica el grupo Thinking-Space como parte de la investigacion recogida en el articulo "Rethinking On-Policy Distillation of Large Language Models II: One Training Example" (arXiv:2609.04172), orientada a mejorar el razonamiento matematico de modelos abiertos de tamano medio.
+FullData-OPD-Math-OLMo-3-7B es un modelo de lenguaje de 7.298.011.136 parámetros desarrollado por Thinking-Space, obtenido mediante destilación on-policy (On-Policy Distillation, OPD) a partir de OLMo-3-7B-Instruct como profesor y OLMo-3-7B-Instruct-DPO como estudiante base. El objetivo es transferir capacidades de razonamiento matemático del profesor al estudiante utilizando el conjunto completo DAPO-Math-17k (aproximadamente 17.000 prompts) durante 300 pasos de entrenamiento.
 
-El entrenamiento utiliza el conjunto completo DAPO-Math-17k (aproximadamente 17.000 prompts) durante 300 pasos, con 64 rollouts por paso y una tasa de aprendizaje de 1e-6. El resultado es un ajuste fino que eleva de forma notable el rendimiento en matematicas respecto al modelo base: en MATH-500 pasa de 79,65 a 90,65, y en AIME 2025 de 17,50 a 30,83, acercandose al profesor (90,70 y 32,10 respectivamente).
+El modelo se enmarca en el trabajo "Rethinking On-Policy Distillation of Large Language Models II: One Training Example" (arXiv:2609.04172) y se distribuye bajo licencia Apache 2.0 en formato safetensors compatible con transformers. Su relevancia radica en que demuestra que la destilación on-policy con datos completos permite al estudiante igualar prácticamente al profesor en benchmarks matemáticos (90,65 frente a 90,70 en MATH-500), lo que resulta útil para investigadores que estudian métodos de destilación y para desarrolladores que necesitan un modelo de razonamiento matemático de 7B con rendimiento cercano a un profesor del mismo tamaño.
 
-Es relevante porque demuestra que la destilacion on-policy con datos de dominio especifico permite a un modelo de 7B con licencia Apache 2.0 igualar practicamente a su profesor en tareas de razonamiento matematico, sin necesidad de un modelo de mayor tamano en inferencia.
+El modelo está orientado exclusivamente al inglés y a tareas de razonamiento matemático, con una ventana de contexto máxima de 1.024 tokens para el prompt y 7.168 tokens para la respuesta durante el entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia OLMo 3) |
-| Parametros totales | 7.298.011.136 (aproximadamente 7,3B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el entrenamiento usa prompts de hasta 1.024 tokens y respuestas de hasta 7.168 tokens) |
-| Tipos de cuantizacion | No disponible en la model card; al ser safetensors en transformers es compatible con cuantizacion estandar (bfloat16/float16 nativos, GPTQ/AWQ/GGUF mediante herramientas externas) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (OLMo 3, familia OLMo de AllenAI) |
+| Parámetros totales | 7.298.011.136 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1.024 tokens de prompt / 7.168 tokens de respuesta (configuración de entrenamiento) |
+| Tipos de cuantización | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (biblioteca transformers) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de OLMo-3-7B-Instruct-DPO, un transformer decoder-only denso de la familia OLMo 3 de AI2, y se ajusta mediante destilacion on-policy con muestreo de tokens (sampled-token). El profesor es OLMo-3-7B-Instruct, de la misma familia y tamano, lo que simplifica la alineacion de vocabulario y arquitectura entre profesor y estudiante. El conjunto de datos es DAPO-Math-17k completo, con unos 17.000 prompts de matematicas, y el checkpoint publicado corresponde al paso 300 de entrenamiento.
+El modelo hereda la arquitectura OLMo 3 de AllenAI, un transformer denso de 7.298.011.136 parámetros. El entrenamiento consiste en una destilación on-policy (OPD) con muestreo de tokens: el estudiante OLMo-3-7B-Instruct-DPO genera rollouts sobre los prompts del conjunto DAPO-Math-17k y se alinea con las distribuciones del profesor OLMo-3-7B-Instruct. La configuración concreta fue de 300 pasos, 64 rollouts por paso, optimizador AdamW con tasa de aprendizaje 1e-6, y límites de 1.024 tokens para el prompt y 7.168 tokens para la respuesta.
 
-La configuracion de entrenamiento emplea 64 rollouts por paso, AdamW con tasa de aprendizaje 1e-6, longitud maxima de prompt de 1.024 tokens y de respuesta de 7.168 tokens. La innovacion principal es metodologica: el articulo asociado estudia la destilacion on-policy con un unico ejemplo de entrenamiento y su extension al conjunto completo, mostrando que el estudiante puede aproximarse al profesor en benchmarks de matematicas con un coste computacional reducido. No se documentan innovaciones de decodificacion especulativa ni atencion lineal en la informacion disponible.
+El conjunto de datos DAPO-Math-17k contiene aproximadamente 17.000 prompts matemáticos y se utilizó en su totalidad (de ahí el prefijo "FullData"). El checkpoint publicado corresponde al paso 300 de entrenamiento. La innovación técnica principal es el uso de destilación on-policy con datos completos en lugar de subconjuntos reducidos, lo que permite al estudiante de 7B aproximarse al profesor del mismo tamaño en tareas matemáticas sin necesidad de un profesor de mayor escala.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla de chat (apply_chat_template).
-- Razonamiento matematico paso a paso, incluyendo la convencion de respuesta final en `\boxed{}`.
-- Resolucion de problemas de competicion (nivel AIME) y de matematicas escolares y universitarias (MATH-500).
-- Razonamiento de cadena larga: el entrenamiento admite respuestas de hasta 7.168 tokens, lo que favorece cadenas de pensamiento extensas.
-- Generacion de codigo y capacidades generales heredadas del modelo base OLMo-3-7B-Instruct-DPO, aunque no se documentan evaluaciones especificas.
-- Soporte multilingue limitado al ingles segun los metadatos.
-- No se documenta soporte explicito de tool calling, function calling, agentes o vision en la informacion disponible.
+- Generación de texto en inglés con formato conversacional (chat template).
+- Razonamiento matemático paso a paso, con salida de respuesta final en formato `\boxed{}`.
+- Resolución de problemas de competición matemática (MATH-500, AMC 2023, AIME 2025).
+- Razonamiento multi-paso orientado a problemas algebraicos, aritméticos y de competición.
+- Soporte de conversaciones multi-turno mediante chat template estándar de transformers.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento explícito (etiquetas think) en la información disponible.
+- Capacidad multilingüe limitada al inglés según los metadatos del modelo.
 
 ## Casos de uso
 
-- Tutoria matematica automatizada: el modelo puede resolver problemas paso a paso en ingles y devolver la respuesta final en formato `\boxed{}`, adecuado para plataformas de aprendizaje con verificacion automatica de respuestas.
-- Generacion de soluciones para bancos de problemas: util para producir soluciones razonadas de problemas de nivel MATH-500 o AIME que luego se revisan o se usan como datos de entrenamiento adicional.
-- Evaluacion de pipelines de razonamiento: al estar destilado de un profesor conocido y con benchmarks publicados, sirve como referencia para medir tecnicas de destilacion o ajuste fino en modelos de 7B.
-- Asistente de resolucion de ejercicios en entornos educativos: integrado via transformers con plantilla de chat, puede gestionar peticiones individuales de resolucion de ecuaciones, algebra y problemas de competicion.
-- Investigacion en destilacion on-policy: el checkpoint en el paso 300 y el codigo asociado (One-Shot-OPD) permiten reproducir y comparar variantes del metodo con el modelo base y el profesor.
-- Generacion de datos sinteticos de matematicas: puede producir trazas de razonamiento largas (hasta 7.168 tokens) para aumentar conjuntos de datos de entrenamiento de otros modelos.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 7,3B con licencia Apache 2.0, es viable en una sola GPU consumer o de centro de datos pequena para inferencia por lotes.
+- Resolución automática de problemas matemáticos de competición: el modelo puede recibir enunciados de MATH-500, AMC o AIME y generar soluciones paso a paso con respuesta final en `\boxed{}`, gracias a su entrenamiento específico sobre DAPO-Math-17k y su rendimiento de 90,65 en MATH-500.
+- Generación de soluciones explicadas para plataformas educativas: el modelo produce razonamiento intermedio detallado, adecuado para mostrar al estudiante el proceso de resolución y no solo el resultado.
+- Evaluación de métodos de destilación on-policy: investigadores pueden reproducir y comparar el efecto de FullData-OPD frente a variantes con subconjuntos de datos, usando el checkpoint del paso 300 como referencia.
+- Fine-tuning posterior sobre dominios matemáticos específicos: al ser un modelo de 7B con licencia Apache 2.0 y pesos safetensors, puede ajustarse con LoRA o full fine-tuning en datasets propios de matemáticas o ciencias.
+- Integración en pipelines de generación de problemas resueltos: el modelo puede generar conjuntos de problemas con solución para bancos de ejercicios o sistemas de evaluación automática.
+- Servicio de razonamiento matemático en entornos con recursos limitados: con 7.298.011.136 parámetros, el modelo puede desplegarse en una GPU consumer de gama alta (por ejemplo, RTX 4090) en cuantización de 8 o 4 bits, ofreciendo un rendimiento matemático cercano al de un profesor del mismo tamaño.
+- Base para experimentos de destilación con otros profesores: el estudiante OLMo-3-7B-Instruct-DPO puede reutilizarse como punto de partida para nuevas rondas de OPD con profesores distintos o datasets matemáticos alternativos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Estudiante base (OLMo-3-7B-Instruct-DPO) | FullData-OPD-Math-OLMo-3-7B | Profesor (OLMo-3-7B-Instruct) |
+| Benchmark | Student Base (OLMo-3-7B-Instruct-DPO) | FullData-OPD-Math-OLMo-3-7B | Teacher (OLMo-3-7B-Instruct) |
 |---|---:|---:|---:|
 | MATH-500 | 79,65 | 90,65 | 90,70 |
+| AMC 2023 | 61,88 | 79,38 | 80,30 |
 | AIME 2025 | 17,50 | 30,83 | 32,10 |
-| Media | 48,58 | 60,74 | 61,40 |
+| Media (MATH-500, AMC 2023) | 70,77 | 85,02 | 85,50 |
 
-Los datos proceden de la model card del autor. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Los datos proceden de la model card del autor. El modelo destilado supera al estudiante base en 11,00 puntos en MATH-500, 17,50 puntos en AMC 2023 y 13,33 puntos en AIME 2025, quedando a menos de 1,5 puntos del profesor en todos los benchmarks reportados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 14,6 GB en bfloat16/float16 (el repositorio ocupa 14,6 GB); alrededor de 8 GB en cuantizacion de 8 bits y 4-5 GB en cuantizacion de 4 bits, aunque estas cifras son estimaciones basadas en el tamano de los pesos y no aparecen en la model card.
-- GPU recomendadas: A100 40/80 GB, H100 o L40S para inferencia en precision completa con contexto largo; tambien funciona en una RTX 4090 (24 GB) en bfloat16.
-- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) en bfloat16 y en GPUs de 8-12 GB con cuantizacion de 4 u 8 bits.
-- Opciones de despliegue: transformers (metodo documentado en la model card), vLLM y TGI para servidores, y llama.cpp/Ollama si se generan pesos GGUF a partir de safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 14,6 GB de pesos, más overhead de activaciones y KV cache; se recomienda al menos 16-18 GB de VRAM.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 7,5-8 GB de pesos, más overhead; viable en GPUs de 12 GB.
+- VRAM estimada en cuantización de 4 bits: aproximadamente 4-5 GB de pesos; viable en GPUs consumer de 8 GB.
+- GPUs recomendadas: A100 40/80 GB, H100, L40S para despliegue en producción; RTX 4090 (24 GB) para inferencia en fp16/bf16 o cuantizado; RTX 3090 (24 GB) como alternativa consumer.
+- Cabe en GPU consumer: sí, en RTX 4090/3090 en fp16/bf16, y en GPUs de 8-12 GB si se cuantiza a 4 u 8 bits.
+- Opciones de despliegue: transformers (referencia oficial), vLLM y TGI para servido en producción, llama.cpp/Ollama si se generan conversiones GGUF (no publicadas por el autor).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 | AIME 2025 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FullData-OPD-Math-OLMo-3-7B | 7,3B | No disponible | 90,65 | 30,83 | Apache 2.0 | Hugging Face |
-| OLMo-3-7B-Instruct-DPO (base) | 7,3B | No disponible | 79,65 | 17,50 | Apache 2.0 | Hugging Face |
-| OLMo-3-7B-Instruct (profesor) | 7,3B | No disponible | 90,70 | 32,10 | Apache 2.0 | Hugging Face |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | No disponible | No disponible | No disponible | No disponible | Hugging Face (mencionado en la busqueda web) |
+| Modelo | Parámetros | Contexto | Rendimiento matemático | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FullData-OPD-Math-OLMo-3-7B | 7.298.011.136 | 1.024 prompt / 7.168 respuesta (entrenamiento) | MATH-500: 90,65; AMC 2023: 79,38; AIME 2025: 30,83 | Apache 2.0 | Hugging Face |
+| OLMo-3-7B-Instruct (profesor) | 7B (familia OLMo 3) | No disponible | MATH-500: 90,70; AMC 2023: 80,30; AIME 2025: 32,10 | Apache 2.0 | Hugging Face |
+| OLMo-3-7B-Instruct-DPO (estudiante base) | 7B (familia OLMo 3) | No disponible | MATH-500: 79,65; AMC 2023: 61,88; AIME 2025: 17,50 | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a los modelos de la misma familia presentes en la informacion; no se dispone de datos de benchmarks de alternativas externas en el material consultado.
+La comparativa se limita a los tres modelos documentados en la model card. No se dispone de datos de benchmarks de otros modelos de 7B de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos; al estar entrenado solo en ingles y con datos de matematicas, el comportamiento fuera de dominio puede degradarse.
-- Riesgo de alucinacion: como cualquier modelo de 7B, puede producir razonamientos plausibles pero incorrectos, especialmente en problemas de competicion fuera de la distribucion de DAPO-Math-17k.
-- Limitaciones de contexto e idioma: la model card solo declara ingles; la longitud de contexto del modelo base no se especifica. El entrenamiento limita prompts a 1.024 tokens y respuestas a 7.168 tokens.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar las condiciones de los datos DAPO-Math-17k y del modelo base.
-- Caveat para produccion: es un checkpoint de investigacion en el paso 300 con 0 descargas y 0 likes en el momento de la consulta; no hay garantia de soporte, mantenimiento ni evaluaciones fuera de matematicas.
-- El modelo esta especializado en matematicas y puede mostrar un rendimiento inferior al del base en tareas generales de conversacion, codigo o conocimiento factual.
+- El modelo está entrenado exclusivamente en inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- La ventana de contexto de entrenamiento es de 1.024 tokens para el prompt y 7.168 tokens para la respuesta; prompts más largos pueden degradar la calidad.
+- El entrenamiento se centra en matemáticas (DAPO-Math-17k); el rendimiento en tareas generales de lenguaje, código o conocimiento factual no está documentado y puede ser inferior al del modelo base.
+- Riesgo de alucinación en problemas matemáticos fuera de la distribución de entrenamiento, especialmente en AIME 2025 donde el rendimiento es de 30,83, lejos de la saturación.
+- No se documenta soporte de tool calling, agentes ni modo de pensamiento explícito; el modelo no debe asumirse como agente autónomo.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las limitaciones de OLMo 3 y de los datos de entrenamiento; se recomienda revisar la model card del modelo base.
+- El checkpoint corresponde al paso 300 de un entrenamiento de destilación; no se documenta si existen checkpoints intermedios o si el paso 300 fue seleccionado por criterio de validación.
+- No se han publicado cuantizaciones oficiales (GGUF, AWQ, GPTQ); las conversiones de terceros no están validadas por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thinking-Space/FullData-OPD-Math-OLMo-3-7B
-- Articulo arXiv: https://arxiv.org/abs/2609.04172
-- Version HTML del articulo: https://arxiv.org/html/2609.04172v1
+- Modelo en Hugging Face: https://huggingface.co/Thinking-Space/FullData-OPD-Math-OLMo-3-7B
+- Paper (arXiv): https://arxiv.org/abs/2609.04172
+- Paper en Hugging Face: https://huggingface.co/papers/2609.04172
 - Repositorio GitHub (One-Shot-OPD): https://github.com/Thinking-Space/One-Shot-OPD
-- Pagina del articulo en Hugging Face: https://huggingface.co/papers/2609.04172
-- Coleccion One-Shot-OPD: https://huggingface.co/collections/Thinking-Space/one-shot-opd
+- Colección One-Shot-OPD: https://huggingface.co/collections/Thinking-Space/one-shot-opd
+- Modelo base (estudiante): https://huggingface.co/allenai/Olmo-3-7B-Instruct-DPO
+- Modelo profesor: https://huggingface.co/allenai/Olmo-3-7B-Instruct
 - Dataset DAPO-Math-17k: https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k
-- Modelo base OLMo-3-7B-Instruct-DPO: https://huggingface.co/allenai/Olmo-3-7B-Instruct-DPO
-- Profesor OLMo-3-7B-Instruct: https://huggingface.co/allenai/Olmo-3-7B-Instruct
-- Publicacion en X: https://x.com/HBX_hbx/status/2095716853196747175
+- Anuncio en X: https://x.com/HBX_hbx/status/2095716853196747175

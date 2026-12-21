@@ -2,99 +2,100 @@
 
 ## Resumen
 
-ZONOS3-Mini-Batch-GGUF es un repositorio de pesos preconvertidos a formato GGUF para el motor de síntesis de voz `zonos3-batch`, un motor offline escrito en C++/CUDA que ejecuta por lotes el modelo de text-to-speech Zyphra/ZONOS3-Mini. No se trata de un modelo nuevo, sino de una distribución de artefactos listos para inferencia: un backbone en F16 sin cuantizar y dos variantes del vocoder (ZAC) empaquetadas en F16 para eliminar la conversión en CPU durante el arranque en frío.
+ZONOS3-Mini-Batch-GGUF es un repositorio de pesos GGUF preconvertidos para el modelo de síntesis de voz (text-to-speech) Zyphra/ZONOS3-Mini, publicado por el desarrollador HectorRguez. No se trata de un modelo nuevo, sino de una cuantización y empaquetado en formato GGUF/GGML del modelo base de Zyphra, pensado para alimentar un motor de inferencia offline en C++/CUDA denominado zonos3-batch. El objetivo es eliminar la conversión en CPU durante el arranque en frío y habilitar síntesis de voz por lotes en GPU con un consumo de VRAM reducido (4,5 GB según la model card).
 
-El modelo subyacente, ZONOS3-Mini, es un TTS de Zyphra con 886 millones de parámetros y licencia Apache 2.0, orientado a síntesis de voz multilingüe y clonación de voz. Este repositorio lo hace desplegable en producción sobre GPU con un consumo de VRAM declarado de 4,5 GB y un rendimiento de 364 veces tiempo real sobre una NVIDIA L4, lo que lo sitúa en el terreno de la generación de audiolibros y pipelines de voz de gran volumen.
+El modelo base cuenta con aproximadamente 886 millones de parámetros (dato de los metadatos del Hub) y soporta diez idiomas: inglés, español, francés, alemán, italiano, portugués, chino, coreano, hindi y telugu. El repositorio incluye tres ficheros GGUF: un backbone sin cuantizar en F16 y dos vocoders preempaquetados (zac-full y zac-keep2) que reducen el coste de arranque. La licencia es Apache 2.0, heredada del modelo original, mientras que el código del motor es MIT.
 
-El interés actual del repositorio radica en que combina un modelo TTS abierto con un motor de inferencia por lotes optimizado y artefactos GGUF preconfeccionados, reduciendo la fricción de despliegue en entornos CUDA y permitiendo generar horas de audio en minutos sobre hardware de gama media profesional.
+Es relevante ahora porque demuestra un flujo de despliegue de TTS offline en GPUs de gama media (el autor reporta 364× tiempo real en una NVIDIA L4 con ~8 s de arranque en frío), orientado a casos de uso como la generación de audiolibros a partir de EPUB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS neuronal (modelo base Zyphra/ZONOS3-Mini); backbone + vocoder ZAC empaquetado en GGUF |
-| Parametros totales | 886.318.952 (dato de safetensors del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (backbone y vocoder); no se ofrecen variantes Q4/Q5/Q8 |
+| Arquitectura | No disponible (modelo de síntesis de voz; arquitectura interna del backbone no detallada en la información proporcionada) |
+| Parametros totales | 886.318.952 (~886 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16 (backbone y vocoder); el repositorio no detalla otros niveles de cuantización |
 | Idiomas soportados | en, es, fr, de, it, pt, zh, ko, hi, te |
-| Licencia | Apache 2.0 (pesos); codigo del motor MIT |
-| Formato de pesos | GGUF (backbone-f16.gguf, zac-full.gguf, zac-keep2.gguf) |
+| Licencia | Apache 2.0 (pesos); MIT (código del motor zonos3-batch) |
+| Formato de pesos | GGUF / GGML (backbone-f16.gguf, zac-full.gguf, zac-keep2.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: distribuye pesos convertidos desde los safetensors de Zyphra/ZONOS3-Mini (commit `a50e141`) a GGUF en precisión F16. La arquitectura interna del modelo base no se detalla en la información disponible; lo que sí se documenta es la estructura de artefactos del motor `zonos3-batch`: un backbone (`backbone-f16.gguf`) y dos empaquetados del vocoder ZAC (`zac-full.gguf`, de 2,0 GB frente a los 2,2 GB del F32 upstream, y `zac-keep2.gguf`, de 354 MB frente a 452 MB). Estos empaquetados se generan con la herramienta `zonos3-prepack` y su objetivo es evitar la conversión en CPU al arrancar.
+La información disponible no describe la arquitectura interna del backbone de ZONOS3-Mini (tipo de transformer, mecanismos de atención, códec de audio o diseño del vocoder). Lo que sí se detalla es el empaquetado realizado por el autor del repositorio: el backbone se convierte a GGUF en F16 sin cuantizar a partir de los safetensors originales de Zyphra, y el vocoder se preempaqueta en dos variantes (zac-full de 2,0 GB y zac-keep2 de 354 MB, frente a los 2,2 GB y 452 MB en F32 del upstream) mediante la herramienta zonos3-prepack. Este preempaquetado evita la conversión en CPU en el arranque en frío del motor.
 
-La innovación técnica destacable es de infraestructura, no de modelado: el motor C++/CUDA procesa lotes de síntesis con un arranque en frío de aproximadamente 8 segundos y un throughput de 364 veces tiempo real en una NVIDIA L4. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si el modelo base usó RLHF o DPO.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas internas del modelo (decodificación especulativa, atención lineal, etc.). La innovación destacable del repositorio es de infraestructura: un motor C++/CUDA de inferencia por lotes con arranque en frío de ~8 s y 364× tiempo real en una L4.
 
 ## Capacidades
 
-- Síntesis de texto a voz (text-to-speech) offline sobre GPU CUDA.
-- Generación por lotes de audio de larga duración: el ejemplo publicado sintetiza un audiolibro de 16,5 horas.
-- Multilingüe en diez idiomas: inglés, español, francés, alemán, italiano, portugués, chino, coreano, hindi y telugu.
-- Voces identificadas en los ejemplos de la model card (Imogen, Jett, Thaddeus, Rodrigo), lo que sugiere soporte de voces o estilos predefinidos, incluida una voz en español.
-- Dos perfiles de vocoder: `full` (mayor fidelidad, 2,0 GB) y `keep2` (versión reducida, 354 MB) para priorizar memoria o velocidad.
-- Distribución mediante imágenes Docker CUDA precompiladas (`ghcr.io/hectorrguez/zonos3-batch:{full,keep2}`) y wrapper de Python.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión ni audio de entrada.
+- Síntesis de voz (text-to-speech) offline en diez idiomas: inglés, español, francés, alemán, italiano, portugués, chino, coreano, hindi y telugu.
+- Generación de audio por lotes en GPU mediante el motor zonos3-batch (C++/CUDA).
+- Soporte de voces con nombre propio en los ejemplos de la model card (Imogen, Jett, Thaddeus, Rodrigo), lo que sugiere capacidad de selección de voz o clonación, aunque la model card no detalla el mecanismo.
+- Ejecución completamente offline, sin dependencia de servicios en la nube.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni visión; es un modelo específico de TTS.
 
 ## Casos de uso
 
-- Producción de audiolibros: el motor está diseñado para síntesis por lotes y el benchmark publicado cubre un audiolibro completo de 16,5 horas en una sola GPU L4, lo que permite convertir manuscritos largos en audio en una fracción del tiempo de reproducción.
-- Generación de voz para contenido editorial multilingüe: con diez idiomas soportados, un mismo pipeline puede producir versiones en español, inglés, francés o hindi de un mismo texto sin cambiar de modelo.
-- Doblaje y localización de vídeo: la síntesis por lotes permite procesar guiones segmentados por escena y generar pistas de voz por idioma de forma desatendida.
-- Sistemas de accesibilidad: conversión de documentos y artículos a audio para lectores de pantalla o plataformas de accesibilidad, ejecutable de forma totalmente offline y sin dependencia de APIs externas.
-- Preproducción de voz en estudios: generación rápida de borradores de locución para maquetas, animáticas y revisiones de guion antes de la grabación con actores.
-- Despliegue en infraestructura propia con requisitos de privacidad: al ser offline y con licencia Apache 2.0, encaja en entornos donde el texto no puede salir a servicios en la nube, como sanidad, legal o administración pública.
-- Automatización de contenidos para podcasts y boletines: síntesis programada de resúmenes o artículos en audio dentro de un pipeline CI/CD o un cron job sobre contenedores Docker.
+- Generación de audiolibros: el caso de uso declarado por el autor (audioepub.com convierte EPUB a M4B usando este motor en GPUs L4). El rendimiento de 364× tiempo real permite sintetizar un audiolibro de 16,5 horas en minutos.
+- Síntesis por lotes de contenido editorial: artículos, boletines o documentación técnica convertidos a audio de forma masiva, aprovechando el procesamiento batch del motor.
+- Accesibilidad: lectura en voz alta de textos para personas con discapacidad visual, con soporte multilingüe para diez idiomas.
+- Locución para vídeo y pódcast: generación de narraciones con voces predefinidas (los ejemplos incluyen estilos de explicador y documental) sin coste por petición.
+- Integración en pipelines de CI/CD de contenido: producción automática de versiones en audio de releases o changelogs en varios idiomas.
+- Prototipado de asistentes de voz offline: al ejecutarse sin conexión y con 4,5 GB de VRAM, es viable en entornos con requisitos de privacidad o sin acceso a internet.
+- Localización de contenido: síntesis en español, francés, alemán, italiano, portugués, chino, coreano, hindi y telugu a partir de un único motor.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son de rendimiento del motor, no de calidad del audio:
+La model card incluye una gráfica de benchmarks en GPU (tiempo de síntesis de un audiolibro de 16,5 horas en una NVIDIA L4) y reporta las siguientes cifras de rendimiento del motor:
 
 | Metrica | Valor |
 |---|---|
 | Throughput en NVIDIA L4 | 364× tiempo real |
 | Arranque en frío | ~8 s |
-| VRAM en inferencia | 4,5 GB |
-| Prueba de referencia | Audiolibro de 16,5 h sintetizado en una L4 |
-| Tamano repo | 4,3 GB |
+| VRAM utilizada | 4,5 GB |
+| Tamano zac-full.gguf | 2,0 GB (vs. 2,2 GB F32 upstream) |
+| Tamano zac-keep2.gguf | 354 MB (vs. 452 MB F32 upstream) |
 
-No se han publicado resultados de benchmarks de calidad (MOS, WER, similitud de voz) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MOS, WER, comparativas con otros sistemas TTS) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,5 GB según la model card, con el vocoder `keep2`; el vocoder `full` ocupa 2,0 GB frente a 354 MB del reducido, por lo que el perfil `full` requiere más memoria.
-- GPU recomendadas: NVIDIA L4 (medida publicada); cualquier GPU CUDA con al menos ~5-6 GB de VRAM libre debería poder ejecutar el perfil `keep2`, aunque no se confirma en la información disponible.
-- Cabe en GPU de consumo: probable en tarjetas con 8 GB o más (RTX 3060 Ti, 4060, 4070), si bien no hay validación publicada para estas.
-- Opciones de despliegue: imágenes Docker CUDA `ghcr.io/hectorrguez/zonos3-batch:full` y `:keep2`, más wrapper de Python. No se documenta soporte para llama.cpp, Ollama, vLLM ni TGI, ya que el motor es propio.
+- VRAM estimada para inferencia: 4,5 GB según la model card (con el motor zonos3-batch en una L4).
+- GPU recomendadas: NVIDIA L4 es la referencia medida por el autor; al requerir CUDA, se necesita una GPU NVIDIA. No se detallan otras GPU probadas.
+- Cabe en GPU de consumo: con 4,5 GB de VRAM es plausible en tarjetas consumer NVIDIA con 6 GB o más, aunque la información proporcionada no confirma pruebas en RTX 3060, 4060, 4090 u otras.
+- Opciones de despliegue: imágenes Docker CUDA preconstruidas (ghcr.io/hectorrguez/zonos3-batch:{full,keep2}), wrapper de Python y el motor C++/CUDA del repositorio GitHub. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: 364× tiempo real en L4 y ~8 s de arranque en frío.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| ZONOS3-Mini-Batch-GGUF | 886 M | 10 | Apache 2.0 | GGUF + motor C++/CUDA | 364× RT en L4, 4,5 GB VRAM, voces clonables |
-| Zyphra/ZONOS3-Mini (upstream) | 886 M | 10 | Apache 2.0 | safetensors | Mismo modelo sin motor de lotes ni GGUF |
-| Alternativas TTS abiertas (p. ej. XTTS, Piper) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+No se dispone de datos de benchmarks comparativos en la información proporcionada que permitan contrastar ZONOS3-Mini con otros sistemas TTS (por ejemplo, modelos de la familia Kokoro, XTTS o Piper). La información disponible solo permite comparar el empaquetado GGUF frente al formato original:
 
-La comparación con otros modelos TTS abiertos no puede completarse con rigor porque la información disponible no incluye sus especificaciones; se indica como no disponible.
+| Aspecto | ZONOS3-Mini-Batch-GGUF | Zyphra/ZONOS3-Mini (upstream) |
+|---|---|---|
+| Formato | GGUF/GGML preempaquetado | Safetensors |
+| Vocoder | Preempaquetado (2,0 GB / 354 MB) | F32 (2,2 GB / 452 MB) |
+| Arranque en frío | ~8 s (sin conversión CPU) | Requiere conversión en CPU |
+| Licencia | Apache 2.0 | Apache 2.0 |
+
+Comparativa con otros modelos TTS: no disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo propio: es una conversión de pesos. Cualquier limitación del modelo base Zyphra/ZONOS3-Mini se hereda íntegramente.
-- Solo se distribuyen pesos en F16; no hay cuantizaciones de menor precisión, lo que limita el ahorro de VRAM frente a otras distribuciones GGUF.
-- El motor `zonos3-batch` es específico y no es compatible con el ecosistema llama.cpp/Ollama estándar; el despliegue exige Docker con CUDA o compilación del motor C++.
-- No se documentan métricas de calidad de audio (MOS, WER, similitud de hablante), por lo que la evaluación cualitativa queda a cargo del usuario.
-- Riesgo de uso indebido en clonación de voz: la licencia Apache 2.0 no impone restricciones de uso, por lo que la responsabilidad ética y legal recae en el desplegador.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- No se especifican sesgos lingüísticos ni de acento por idioma; el rendimiento en hindi, telugu o coreano no está verificado en la información disponible.
-- La fecha de creación del repositorio (2026-12-07) es posterior a la fecha habitual de consulta, lo que conviene verificar antes de citarlo.
+- La información disponible no documenta sesgos conocidos del modelo base ni del empaquetado.
+- Riesgo de alucinación o artefactos de audio: no se han publicado métricas de calidad (MOS, inteligibilidad) en la información proporcionada; conviene evaluar muestras antes de producción.
+- La model card no detalla limitaciones de longitud de texto ni de contexto; el comportamiento con entradas muy largas no está documentado.
+- Aunque se listan diez idiomas, no hay datos sobre la calidad relativa entre ellos; los ejemplos publicados solo cubren inglés y español.
+- Restricciones de licencia: pesos bajo Apache 2.0, que permite uso comercial con atribución y avisos; el código del motor es MIT. Se deben conservar los ficheros LICENSE y NOTICE.
+- Requiere GPU NVIDIA con CUDA; no hay soporte documentado para CPU, Apple Silicon ni ROCm.
+- El repositorio tiene 0 likes y 862 descargas en el momento de la consulta; es un proyecto reciente (creado en diciembre de 2026) y de un único autor, lo que implica menor madurez y soporte comunitario que el modelo upstream.
+- Dependencia de un motor específico (zonos3-batch): los GGUF están pensados para ese runtime, no necesariamente compatibles con llama.cpp u otros motores GGUF genéricos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/HectorRguez/ZONOS3-Mini-Batch-GGUF
 - Modelo base: https://huggingface.co/Zyphra/ZONOS3-Mini
 - Motor zonos3-batch (GitHub): https://github.com/HectorRguez/zonos3-batch
-- Herramienta de empaquetado: https://github.com/HectorRguez/zonos3-batch/blob/main/cpp/zonos3-prepack.cpp
-- Imágenes Docker: ghcr.io/hectorrguez/zonos3-batch:full y ghcr.io/hectorrguez/zonos3-batch:keep2
-- Benchmarks gráficos: https://huggingface.co/HectorRguez/ZONOS3-Mini-Batch-GGUF/resolve/main/assets/gpu-benchmarks.svg
+- Herramienta de preempaquetado: https://github.com/HectorRguez/zonos3-batch/blob/main/cpp/zonos3-prepack.cpp
+- Imágenes Docker CUDA: ghcr.io/hectorrguez/zonos3-batch:{full,keep2}
+- Aplicación de audiolibros: https://audioepub.com

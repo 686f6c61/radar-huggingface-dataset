@@ -2,81 +2,95 @@
 
 ## Resumen
 
-`gixno/qwen4-35b-a3b-faa-ap-lora` es un adaptador LoRA subido a Hugging Face por el usuario gixno, obtenido mediante fine-tuning del modelo base `unsloth/Qwen4-35B-A3B-GGUF`. El nombre sugiere que se trata de un ajuste fino sobre una variante Qwen4 de 35 000 millones de parametros totales con 3 000 millones activos (arquitectura MoE), aunque la model card no aporta detalles sobre la naturaleza del ajuste ni sobre los datos utilizados. El entrenamiento se realizo con Unsloth, segun indica la propia ficha.
+`gixno/qwen4-35b-a3b-faa-ap-lora` es un adaptador LoRA de tipo PEFT (no un modelo completo) construido sobre el modelo base `Qwen/Qwen4-35B-A3B`, un modelo de arquitectura MoE de 35.000 millones de parametros totales con 3.000 millones activos. Lo desarrolla el usuario gixno y esta especializado en la preparacion de examenes de la certificacion FAA Airframe & Powerplant (A&P) Mechanic, es decir, mecanica de fuselaje y planta motriz de aviacion civil estadounidense.
 
-El repositorio ocupa aproximadamente 0,1 GB, lo que es coherente con un adaptador LoRA de bajo rango y no con un modelo completo. La licencia declarada es Apache 2.0 y el unico idioma etiquetado es el ingles. El modelo esta publicado bajo los tags `transformers`, `safetensors`, `text-generation-inference`, `unsloth`, `qwen4_exp_text` y `trl`, lo que indica compatibilidad con el ecosistema de Transformers y con TGI.
+El adaptador se entrena con el dataset `gixno/faa-ap-study-qa` (11.607 ejemplos de entrenamiento, 671 de validacion y 200 de benchmark de evaluacion) mediante SFT con TRL y Unsloth, con configuracion LoRA de rango 16 y 14,25 millones de parametros entrenables. El repo ocupa 0,1 GB, lo que confirma que solo contiene los pesos del adaptador y no los del modelo base.
 
-Su relevancia es limitada en el momento de la publicacion: cero descargas y cero likes, sin pipeline declarado ni documentacion tecnica detallada. Debe considerarse un experimento personal o un artefacto de investigacion mas que un modelo listo para produccion.
+Su relevancia es practica: demuestra un flujo completo de especializacion vertical de un modelo MoE grande mediante LoRA de bajo coste, con evaluacion declarada de 30/30 en un benchmark de opcion multiple y una tasa de citacion normativa FAA del 100% en esa misma muestra. Es un caso de uso de dominio muy acotado (formacion tecnica aeronautica) con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere MoE de la familia Qwen4) |
-| Parametros totales | 35B (inferido del nombre del repositorio; no confirmado en la ficha) |
-| Parametros activos | 3B (inferido del sufijo "a3b"; no confirmado en la ficha) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen4-35B-A3B, modelo base MoE con proyecciones Gated DeltaNet |
+| Parametros totales | 14,25 millones de parametros entrenables en el adaptador (modelo base no incluido en el repo) |
+| Parametros activos | No disponible para el adaptador; el modelo base es A3B (3.000 millones activos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el modelo base referenciado es GGUF) |
-| Idiomas soportados | Ingles (segun el campo `language`) |
+| Tipos de cuantizacion | No disponible en el adaptador; existe una release GGUF `Q4_K_S` separada del autor |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA); el base de referencia es GGUF |
+| Formato de pesos | safetensors (PEFT/LoRA); GGUF `Q4_K_S` en release separada |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base. El identificador `Qwen4-35B-A3B` sugiere una arquitectura Mixture-of-Experts con 35 000 millones de parametros totales y 3 000 millones activos por token, pero no hay confirmacion en la model card. El adaptador se entrena sobre la variante GGUF publicada por Unsloth, lo que implica que el proceso de fine-tuning parte de pesos cuantizados.
+El adaptador se aplica sobre `Qwen/Qwen4-35B-A3B`, un modelo MoE de 35B con 3B activos. Las capas objetivo del LoRA son las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y las proyecciones de Gated DeltaNet (`in_proj_qkv`, `in_proj_z`, `out_proj`), lo que indica que el modelo base combina atencion clasica con capas de estado lineal tipo Gated DeltaNet en una arquitectura hibrida. La configuracion LoRA es `r=16`, `lora_alpha=16`, `lora_dropout=0`, con 14,25 millones de parametros entrenables.
 
-El ajuste se realizo con Unsloth, que el autor presenta como un metodo de entrenamiento "2x mas rapido". No se especifican el numero de tokens de entrenamiento, la composicion del dataset, el rango del LoRA, la tasa de aprendizaje, ni si hubo etapas de RLHF o DPO. Tampoco se documenta la tarea concreta para la que se ajusto el modelo, mas alla de las siglas "faa-ap" en el nombre del repositorio, cuyo significado no se explica.
+El entrenamiento consistio en 1 epoca completa (603 pasos empaquetados) con learning rate coseno de 2e-4, precision BF16, optimizador `adamw_8bit`, `train_on_responses_only` (la perdida se calcula solo sobre las respuestas) y `enable_thinking=False` (sin modo de razonamiento extendido durante el SFT). Se usaron TRL y Unsloth. El dataset de entrenamiento tiene 11.607 ejemplos, con 671 de validacion y 200 de benchmark de evaluacion independiente. No se detalla la composicion del dataset ni si hubo RLHF o DPO; el pipeline declarado es SFT.
 
 ## Capacidades
 
-- Generacion de texto en ingles, heredada del modelo base.
-- Razonamiento y generacion de codigo: capacidades esperables en la familia Qwen, aunque no verificadas en esta ficha.
-- Compatibilidad con `text-generation-inference` y `transformers`, segun los tags del repositorio.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidad de vision, audio o modo de razonamiento explicito: no disponible.
+- Generacion de texto conversacional en ingles orientada a preguntas y respuestas sobre normativa y contenidos de la certificacion FAA A&P.
+- Respuesta a preguntas tipo test (opcion multiple) con citacion de la referencia FAA correspondiente, segun la evaluacion declarada por el autor.
+- Razonamiento tecnico de dominio aeronautico: fuselaje, planta motriz, procedimientos de mantenimiento y directivas de aeronavegabilidad.
+- Capacidad conversacional multi-turno heredada del modelo base (no verificada en la model card).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la metadata del modelo.
+- Modo de pensamiento extendido: desactivado durante el entrenamiento (`enable_thinking=False`).
+- Vision y audio: no disponible.
 
 ## Casos de uso
 
-- Experimentacion academica con adaptadores LoRA: el repositorio sirve como ejemplo de un flujo de fine-tuning con Unsloth sobre un modelo MoE cuantizado en GGUF, replicable para estudiar tecnicas de ajuste eficiente en memoria.
-- Pruebas de compatibilidad con TGI: al estar etiquetado como `text-generation-inference`, puede usarse para validar el despliegue de adaptadores LoRA sobre modelos base en infraestructura de inferencia estandar.
-- Evaluacion comparativa de adaptadores: investigadores pueden comparar el comportamiento del adaptador frente al modelo base sin ajustar para medir el efecto del fine-tuning en tareas concretas.
-- Prototipado interno de asistentes en ingles: si el ajuste "faa-ap" corresponde a un dominio especifico, el adaptador podria servir como punto de partida para un asistente de ese dominio, siempre que se valide su calidad.
-- Reproduccion de experimentos de la comunidad: el repositorio documenta una receta minima (Unsloth + TRL + base GGUF) util para reproducir pipelines de ajuste en entornos con GPU de gama media.
-- Base para fusion de adaptadores: al ser un LoRA, puede combinarse con otros adaptadores mediante tecnicas de merging para estudiar efectos de composicion de habilidades.
+- Preparacion de examenes FAA A&P: el adaptador responde preguntas de opcion multiple sobre fuselaje y planta motriz con citas normativas, adecuado para simulacros de examen y refuerzo de estudio.
+- Asistente de estudio con explicacion de respuestas: el modelo puede justificar por que una opcion es correcta citando la referencia FAA, util para repasar conceptos antes del examen.
+- Formacion interna de tecnicos de mantenimiento: uso en plataformas de e-learning aeronautico para generar preguntas de repaso y material de refuerzo sobre procedimientos.
+- Generacion de bancos de preguntas: a partir de la base de conocimiento del dataset, el adaptador puede ayudar a redactar preguntas adicionales con su referencia normativa asociada.
+- Soporte a instructores: consultas rapidas sobre terminologia y requisitos de la certificacion para preparar clases o material didactico.
+- Evaluacion de conocimiento en pipelines de RRHH: cuestionarios automatizados para verificar conocimientos basicos de normativa FAA en procesos de seleccion o certificacion interna.
+- Advertencia: no debe usarse como fuente de verdad para valores de par de apriete, tolerancias o procedimientos de mantenimiento reales; el propio autor indica verificar contra manuales del fabricante y ADs vigentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| `eval_benchmark` (n = 30 MCQ) | Precision | 30/30 (100,0%) |
+| `eval_benchmark` (n = 30 MCQ) | Tasa de citacion FAA | 30/30 (100,0%) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La muestra de evaluacion es pequena (n = 30), por lo que la precision del 100% debe interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la ficha; para un modelo MoE de 35B totales / 3B activos en cuantizacion de 4 bits se situaria tipicamente en el rango de 18-24 GB, pero es una estimacion no confirmada.
-- GPU recomendadas: no disponible. Por tamano del modelo base, serian razonables GPUs con 24 GB o mas (RTX 4090, A6000, L40S, A100 40/80 GB, H100), sin confirmacion del autor.
-- Cabe en consumer GPU: probablemente en RTX 4090 (24 GB) con cuantizacion agresiva, no confirmado.
-- Opciones de despliegue: `text-generation-inference` (tag explicito), `transformers` con adaptadores LoRA, y llama.cpp/Ollama si se fusiona el adaptador sobre el base GGUF.
-- Latencia y throughput estimados: no disponible.
+- El adaptador en si ocupa 0,1 GB; el requisito real de VRAM lo determina el modelo base `Qwen/Qwen4-35B-A3B` (35B totales, 3B activos).
+- VRAM estimada para inferencia del modelo base: no disponible en la informacion proporcionada. Como referencia general para un MoE de 35B, la cuantizacion a 4 bits suele situarse en torno a 20-25 GB, pero este dato no lo confirma el autor.
+- GPU recomendadas: no disponible en la informacion proporcionada. Un modelo de este tamano suele requerir GPUs de datacenter (A100, H100) o configuraciones multi-GPU en consumer de gama alta.
+- Cabe en consumer GPU: no disponible; existe una release GGUF `Q4_K_S` del autor (`gixno/Qwen4-35B-A3B-FAA-AP-GSQ-RCO-GGUF`) pensada para despliegue cuantizado.
+- Opciones de despliegue: PEFT sobre el modelo base con Transformers; GGUF mediante llama.cpp u Ollama para la release cuantizada. vLLM y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| gixno/qwen4-35b-a3b-faa-ap-lora | 35B totales / 3B activos (inferido) | No disponible | Apache 2.0 | Adaptador LoRA, 0 descargas, sin benchmarks |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos (inferido) | No disponible | No disponible | Modelo base cuantizado en GGUF |
-| Alternativas de la familia Qwen de tamano similar | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `gixno/qwen4-35b-a3b-faa-ap-lora` | LoRA 14,25M sobre base 35B MoE (3B activos) | No disponible | 30/30 en eval propio (n=30) | Apache 2.0 | Hugging Face |
+| `Qwen/Qwen4-35B-A3B` (base) | 35B totales, 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| `gixno/Qwen4-35B-A3B-FAA-AP-GSQ-RCO-GGUF` | Base 35B cuantizado `Q4_K_S` | No disponible | No disponible | Apache 2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos con otros adaptadores de dominio FAA A&P en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye documentacion sobre la tarea de ajuste, los datos de entrenamiento ni el rango del LoRA, lo que impide evaluar su calidad de forma rigurosa.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- El campo `pipeline` no esta declarado, lo que puede complicar el uso directo con la API de Hugging Face.
-- El modelo base referenciado esta en formato GGUF, mientras que el adaptador se publica en safetensors; sera necesario fusionar el LoRA sobre los pesos base antes de desplegarlo, y el proceso no esta documentado.
-- Solo se declara soporte de ingles; el rendimiento en castellano no esta verificado.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el origen de los datos de ajuste ni sobre el cumplimiento de las condiciones del modelo base.
+- Es un adaptador LoRA, no un modelo autonomo: requiere cargar el modelo base `Qwen/Qwen4-35B-A3B` junto con el adaptador.
+- Entrenado exclusivamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- La evaluacion se limita a 30 preguntas de opcion multiple; el 100% declarado no es representativo de un uso generalizado y puede reflejar sobreajuste al dominio del dataset.
+- Riesgo de alucinacion en valores numericos criticos (tolerancias, pares de apriete, procedimientos): el propio autor advierte de verificar contra manuales del fabricante y ADs vigentes.
+- Uso educativo declarado; no apto como fuente de verdad para mantenimiento aeronautico real sin verificacion humana.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso en contextos regulados (aeronautica) recae en el usuario.
+- No se documentan sesgos conocidos en la informacion disponible.
+- El dataset de entrenamiento y su procedencia no se detallan mas alla del identificador `gixno/faa-ap-study-qa`.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gixno/qwen4-35b-a3b-faa-ap-lora
-- Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Adaptador LoRA: https://huggingface.co/gixno/qwen4-35b-a3b-faa-ap-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Dataset: https://huggingface.co/datasets/gixno/faa-ap-study-qa
+- Release GGUF: https://huggingface.co/gixno/Qwen4-35B-A3B-FAA-AP-GSQ-RCO-GGUF

@@ -2,82 +2,103 @@
 
 ## Resumen
 
-El modelo `Hooshaai/svd-linear-attention-distilbert-cachenotes` es una variante comprimida de DistilBERT desarrollada por Hoosha AI, un laboratorio de investigación independiente especializado en modelos generativos de flujo continuo, mecanismos de atención diferencial e infraestructura GPU. Incorpora un módulo denominado `cachenotes` que sustituye la atención cuadrática estándar o las capas de proyección densas por aproximaciones lineales de bajo rango, calibradas mediante descomposición en valores singulares (SVD) y recuperadas con un ajuste fino de 50 pasos utilizando LoRA. Está diseñado para tareas de clasificación de texto en inglés y se evalúa en el conjunto de datos GLUE, concretamente en SST-2, con una exactitud de validación del 88,65 %.
+El modelo `Hooshaai/svd-linear-attention-distilbert-cachenotes` es un checkpoint de clasificación de texto derivado de DistilBERT (`distilbert-base-uncased`) al que se ha aplicado una técnica de compresión post-entrenamiento basada en factorización SVD de las proyecciones de atención lineal (Q, K, V y O). Lo publica el usuario Hooshaai bajo licencia MIT y está pensado como demostración de un pipeline de compresión estructurada denominado "cachenotes".
 
-La relevancia de este modelo radica en ser una prueba de concepto de técnicas de compresión de atención y eficiencia de memoria para transformadores, manteniendo un rendimiento competitivo en una tarea de análisis de sentimiento. Su arquitectura base es DistilBERT, aunque no se especifican en la información disponible el número total de parámetros ni la longitud de contexto. El repositorio de Hugging Face presenta un tamaño de 0,0 GB, lo que exige verificar la disponibilidad real de los pesos antes de su uso.
+El modelo conserva la arquitectura base de DistilBERT (6 capas transformer, 12 cabezas de atención, dimensión oculta de 768) y se presenta como validado para clasificación de texto en inglés, con evaluación declarada sobre GLUE. La propuesta técnica es reducir el espacio de parámetros mediante descomposición en subespacios truncados, asignando valores singulares de forma simétrica con raíz cuadrada para mantener estabilidad numérica en FP16.
+
+Es relevante ahora porque ilustra una línea de trabajo activa en eficiencia de transformers: comprimir modelos ya entrenados sin reentrenamiento completo, usando SVD sobre proyecciones de atención. No obstante, la model card presenta múltiples métricas sin valores reales (marcadas como "N/A"), por lo que su utilidad práctica como modelo listo para producción debe considerarse limitada hasta que se publiquen resultados verificables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (DistilBERT) con atención lineal de bajo rango (SVD linear attention) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplicable (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Arquitectura | DistilBERT (transformer encoder, 6 capas, 12 cabezas, dimension oculta 768) con factorizacion SVD de proyecciones de atencion |
+| Parametros totales | 66.955.779 antes de la factorizacion; despues no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (DistilBERT base soporta hasta 512 tokens, no confirmado en la ficha) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`weights.pt`) |
+| Formato de pesos | PyTorch (`weights.pt`) descargado via `hf_hub_download`; no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura DistilBERT, un transformer con 6 capas y 768 dimensiones ocultas, pero sustituye el mecanismo de atención estándar o las capas de proyección densa por aproximaciones lineales de bajo rango. Estas se calibran mediante descomposición en valores singulares (SVD) en el momento de la compresión y se recuperan mediante un ajuste fino con LoRA durante 50 pasos. Este proceso busca reducir la complejidad computacional de la atención cuadrática a costa de una aproximación lineal.
+El modelo parte de `distilbert/distilbert-base-uncased`, un transformer encoder de 6 capas con 12 cabezas de atencion y dimension oculta de 768, con 66.955.779 parametros en su version densa. Sobre esa base se aplica una etapa de factorizacion SVD a las proyecciones lineales de la atencion (Q, K, V y O), truncando el rango de los subespacios para reducir el numero de parametros efectivos. La model card menciona una asignacion simetrica de valores singulares mediante raiz cuadrada de Sigma para preservar estabilidad numerica en FP16.
 
-No se proporcionan datos sobre la composición del dataset de entrenamiento, el número de tokens utilizados ni el empleo de técnicas como RLHF o DPO. La única evaluación documentada se realiza en la tarea SST-2 del conjunto GLUE, donde se mide la arquitectura de clasificación de secuencias.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset (mas alla de la referencia a GLUE), ni si hubo tecnicas de ajuste como RLHF o DPO. Tampoco se especifica el rango adaptativo elegido en la descomposicion SVD ni el numero final de parametros tras la factorizacion, que aparece como "N/A". El pipeline de compresion se denomina "cachenotes" y la cabecera de la model card indica que el checkpoint ha pasado una verificacion ("Verification-PASS"), aunque sin detallar el criterio de validacion.
 
 ## Capacidades
 
-- Clasificación de texto en inglés, con capacidad de análisis de sentimiento sobre el dataset SST-2 de GLUE.
-- Sustitución de la atención cuadrática por una aproximación lineal de bajo rango, lo que reduce el coste computacional y de memoria del mecanismo de atención.
-- Carga directa mediante `AutoModelForSequenceClassification` del framework Transformers, lo que permite su uso en pipelines estándar de clasificación de texto.
-- No se documenta soporte de tool calling, generación de código, razonamiento matemático, visión ni audio.
-- El modelo opera únicamente en inglés; no se indican capacidades multilingües.
+- Clasificacion de texto en ingles (pipeline `text-classification`).
+- Evaluacion declarada sobre tareas de GLUE (metricas accuracy y F1, sin valores publicados).
+- Inferencia con pesos PyTorch cargados mediante `torch.load` y `AutoModelForSequenceClassification`.
+- Compatibilidad con la libreria `transformers` y el tokenizador `distilbert-base-uncased`.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta modo "thinking" ni etiquetas think.
 
 ## Casos de uso
 
-- Análisis de sentimiento de reseñas de productos: el modelo puede clasificar críticas como positivas o negativas y, gracias a su bajo consumo de VRAM (340,59 MB medidos), puede desplegarse en entornos con recursos limitados.
-- Moderación de comentarios en foros o redes sociales: permite identificar contenidos inapropiados en texto inglés, integrable en sistemas de filtrado automático con baja latencia.
-- Clasificación de tickets de soporte técnico: puede priorizar solicitudes de atención al cliente en función de su temática o urgencia, facilitando un pipeline de triaje automatizado.
-- Filtrado de spam en correos electrónicos: su naturaleza de clasificador de secuencias permite su integración como capa de detección de mensajes no deseados en servicios de correo.
-- Prototipado rápido de sistemas de clasificación de texto: al ser un modelo pequeño y compatible con Transformers, sirve para validar hipótesis en experimentos de NLP sin necesidad de GPU potentes.
-- Benchmarking de técnicas de compresión de atención: por su diseño experimental con SVD y LoRA, puede utilizarse como referencia para comparar métodos de eficiencia de atención en tareas de clasificación.
+- Clasificacion de resenas o comentarios en ingles: el modelo puede usarse como clasificador binario o multietiqueta sobre textos cortos, aprovechando la arquitectura DistilBERT y su cabecera de secuencia.
+- Filtrado de contenido en pipelines de datos: aplicar el modelo para etiquetar documentos antes de almacenarlos o procesarlos, siempre que se valide la precision real en el dominio objetivo.
+- Clasificacion de tickets de soporte: asignar categorias a incidencias en ingles en entornos con recursos computacionales limitados, dado el reducido tamano de DistilBERT.
+- Moderation de comentarios en foros: usar el modelo como primera capa de cribado para detectar contenido toxico o spam, combinado con un modelo mayor para los casos dudosos.
+- Investigacion en compresion de modelos: servir como referencia reproducible para estudiar el efecto de la factorizacion SVD en proyecciones de atencion sobre tareas de clasificacion.
+- Prototipado academico de tecnicas de atencion lineal: emplear el checkpoint como punto de partida para experimentos de eficiencia en transformers encoder.
+- Evaluacion comparativa en GLUE: usar el modelo para reproducir experimentos de la tecnica "cachenotes" frente a DistilBERT denso.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor medido |
-|---|---|
-| Familia del modelo | distilbert |
-| Método | cachenotes |
-| Exactitud de validación | 88,65 % |
-| Puntuación F1 | 0,8845 |
-| Ratio de compresión | 1,0 |
-| VRAM pico en GPU | 340,59 MB |
-| Tiempo de evaluación puro | 11,07 s |
+La model card incluye una tabla de metricas, pero los valores medidos aparecen como "N/A" en todos los casos. Los unicos datos numericos son los del baseline denso declarado.
 
-Los resultados corresponden a la evaluación en SST-2 dentro de GLUE. No se han publicado comparativas con otros modelos en la información disponible.
+| Metrica | Valor medido | Baseline (denso) |
+|---|---|---|
+| Accuracy | N/A | ~82,00 % |
+| F1 | N/A | ~0,8190 |
+| Rango SVD | adaptativo | 768 (completo) |
+| Ratio de compresion | 1,00x | 1,00x |
+| Parametros antes | 66.955.779 | 66.955.779 |
+| Parametros despues | N/A | 66.955.779 |
+| VRAM pico | N/A MB | 420,0 MB |
+| Throughput | N/A tok/s | Baseline |
+
+No se han publicado resultados de benchmarks con valores numericos verificables en la informacion disponible. El ratio de compresion declarado de 1,00x sugiere que, en el estado actual, no se ha logrado una reduccion efectiva del numero de parametros respecto al modelo denso.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 340,59 MB de VRAM pico en el benchmark de SST-2, lo que indica un requisito de memoria muy bajo para tareas de clasificación.
-- GPU recomendada: no se especifica una recomendación concreta, pero el consumo medido es compatible con cualquier GPU moderna con al menos 1 GB de VRAM.
-- Compatibilidad con GPUs de consumo: sí, el dato de VRAM medido es inferior a la memoria disponible en la mayoría de tarjetas gráficas de consumo.
-- Opciones de despliegue: compatible con el framework Transformers mediante `AutoModelForSequenceClassification`. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
-- Latencia: 11,07 s de tiempo de evaluación puro en el benchmark, sin especificación del tamaño de lote ni del hardware utilizado.
+- VRAM estimada para inferencia: el baseline denso declara 420,0 MB de VRAM pico; el valor tras la factorizacion no esta disponible.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU consumer con al menos 1-2 GB de VRAM deberia poder cargar el modelo en FP32.
+- Cabe en GPU consumer: si, previsiblemente en GPUs como GTX 1060, RTX 2060 o superiores, aunque no se confirma en la ficha.
+- Opciones de despliegue: carga via `transformers` y `torch.load`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles (marcados como "N/A tok/s" en la model card).
 
 ## Comparativa con modelos similares
 
-No se han publicado resultados comparativos con otros modelos en la información disponible. Este modelo se presenta como una variante experimental sobre DistilBERT, por lo que se recomienda contrastar su rendimiento con el modelo base en el mismo conjunto de evaluación antes de cualquier decisión de producción.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Hooshaai/svd-linear-attention-distilbert-cachenotes | 66.955.779 antes de factorizar; despues N/A | No disponible | MIT | Hugging Face | Factorizacion SVD de atencion; metricas N/A |
+| distilbert/distilbert-base-uncased | 66.955.779 | 512 tokens | Apache 2.0 | Hugging Face | Modelo base denso de referencia |
+| bert-base-uncased | 110.000.000 aprox. | 512 tokens | Apache 2.0 | Hugging Face | Encoder BERT completo, mayor tamano |
+| MiniLM-L6 (p. ej. sentence-transformers) | ~22.700.000 | 512 tokens | Apache 2.0 | Hugging Face | Alternativa comprimida de DistilBERT/BERT |
+
+La comparativa se basa en caracteristicas conocidas de los modelos de referencia; no se dispone de resultados de benchmarks del modelo evaluado para comparar rendimiento real.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face muestra un tamaño de 0,0 GB, lo que sugiere que los pesos pueden no estar subidos o que el archivo se encuentra incompleto. Es necesario verificar la disponibilidad real antes de intentar cargar el modelo.
-- La evaluación se limita a SST-2 en inglés; no existen datos sobre el rendimiento en otras tareas de GLUE ni en otros idiomas.
-- El ratio de compresión es 1,0, lo que implica que la eficiencia no equivale a una reducción en el número de parámetros. La compresión se refiere al mecanismo de atención, no al tamaño total del modelo.
-- No se documentan sesgos conocidos, riesgos de alucinación ni estudios de robustez ante datos adversariales. Como clasificador, puede producir predicciones erróneas cuando se aplica a dominios distintos al de entrenamiento.
-- La licencia MIT permite el uso comercial, pero el estado del repositorio y la disponibilidad de los pesos deben confirmarse con el autor antes de su uso en producción.
+- Las metricas de rendimiento del modelo estan marcadas como "N/A", por lo que no hay evidencia publicada de que la factorizacion SVD preserve la precision del baseline.
+- El ratio de compresion declarado es 1,00x, lo que indica que no se ha demostrado una reduccion efectiva de parametros.
+- Solo soporta ingles; no hay soporte multilingue documentado.
+- La longitud de contexto no se especifica en la ficha; si hereda la de DistilBERT, sera de 512 tokens.
+- El checkpoint se distribuye como `weights.pt` (PyTorch pickle), lo que requiere `torch.load` y no ofrece el aislamiento de seguridad de safetensors.
+- No se documenta el proceso de entrenamiento ni los datos exactos usados mas alla de la referencia a GLUE.
+- El modelo tiene 8 descargas y 0 likes, sin evidencia de uso en produccion ni validacion por terceros.
+- La licencia MIT permite uso comercial, pero la ausencia de metricas verificables desaconseja su uso en produccion sin evaluacion propia.
+- La citacion hace referencia a un preprint de 2026 sin identificador arXiv confirmado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: [https://huggingface.co/Hooshaai/svd-linear-attention-distilbert-cachenotes](https://huggingface.co/Hooshaai/svd-linear-attention-distilbert-cachenotes)
-- GitHub del autor: [https://github.com/Hooshaai](https://github.com/Hooshaai)
-- Repositorio Hoosha AI: [https://github.com/Hooshaai/hooshaai.github.io](https://github.com/Hooshaai/hooshaai.github.io)
+- Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-distilbert-cachenotes
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Repositorio de la libreria transformers: https://github.com/huggingface/transformers
+- Dataset GLUE: https://huggingface.co/datasets/glue
+- Licencia MIT: https://opensource.org/licenses/MIT

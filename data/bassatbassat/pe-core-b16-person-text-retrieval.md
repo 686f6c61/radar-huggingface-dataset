@@ -2,96 +2,117 @@
 
 ## Resumen
 
-PE-Core-B-16 fine-tuned for text-to-person retrieval es un ajuste fino mediante LoRA del modelo base `timm/PE-Core-B-16`, orientado a la tarea de recuperación texto-persona (text-to-person retrieval) en vídeo. Lo publica el usuario `bassatbassat` en Hugging Face y su propósito es alinear representaciones visuales de personas con descripciones textuales, de modo que se pueda localizar a una persona concreta en un vídeo a partir de una consulta en lenguaje natural. El repositorio ocupa 1,8 GB y contiene los pesos resultantes del entrenamiento, con el LoRA de rango 16 ya fusionado en el modelo.
+PE-Core-B/16 person-text-retrieval es un modelo de vision-lenguaje derivado de `timm/PE-Core-B-16` (arquitectura ViT-B/16 con torre de texto tipo CLIP, librería `open_clip`), afinado por el autor `bassatbassat` para la tarea de recuperación de personas en vídeo a partir de descripciones textuales. El modelo recibe una descripción en lenguaje natural del tipo "una mujer con pelo largo y vestido rojo con un bolso blanco" y devuelve la similitud coseno frente a los recortes (crops) de una persona, permitiendo localizar y seguir a esa persona en secuencias de vídeo.
 
-El modelo se construye sobre la arquitectura PE-Core (Perception Encoder), un encoder visual de tipo transformer con alineación visión-lenguaje, del que se hereda la torre de visión y el espacio de embeddings compartido. El ajuste se realiza con una pérdida InfoNCE de identidad combinada con SDM (similarity distribution matching), bajo un protocolo interno denominado `shawaf-protocol-1.0` y con la ejecución identificada como `pe_core_b16_20261213`. El mejor checkpoint se alcanzó en la época 14, con un Rank-1 de 55,16 en validación.
+Forma parte del benchmark SHAWAF, un estudio comparativo de modelos vision-lenguaje para recuperación de tracklets de personas, y es el modelo de referencia de los tres afinados publicados. El ajuste se realizó con LoRA (rango 16) sobre atención y MLP de ambas torres, con pérdida InfoNCE identity-aware y SDM, y los pesos publicados aplican un blend WiSE-FT (α = 0,5) entre el modelo base y el afinado para mantener robustez fuera de dominio.
 
-La relevancia del modelo es acotada: se trata de un artefacto de investigación con licencia research-only, sin descargas ni interacciones en el momento de la consulta y con documentación mínima. Resulta útil como referencia para quien trabaje en recuperación de personas en vídeo o en ajuste fino de encoders visión-lenguaje con LoRA, pero no está pensado para despliegue comercial ni para uso generalista.
+Es relevante porque demuestra que un ViT-B/16 de ~86 M de parámetros y embeddings de 1024 dimensiones puede mejorar de forma notable (hasta +23 puntos de Rank-1) la recuperación texto-persona frente al modelo base, con opciones de cuantización INT8/INT4 y despliegue en ONNX Runtime sobre GPU de consumo. Su licencia es estrictamente de investigación, lo que condiciona su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PE-Core-B-16 (Perception Encoder, base, patch 16) con ajuste LoRA fusionado |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | research-only (license: other, license_name: research-only) |
-| Formato de pesos | `best.pt` (checkpoint PyTorch); safetensors no confirmado |
-| Tamano del repositorio | 1,8 GB |
-| Rango LoRA | 16 (fusionado en el modelo) |
-| Funcion de perdida | InfoNCE de identidad + SDM |
-| Protocolo de evaluacion | shawaf-protocol-1.0 |
-| Ejecucion | pe_core_b16_20261213 |
+| Arquitectura | ViT-B/16 (torre de visión) + torre de texto tipo CLIP, librería open_clip |
+| Parametros totales | no disponible (modelo base timm/PE-Core-B-16, familia ViT-B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de embeddings, no generativo; ventana de texto limitada por el tokenizador CLIP) |
+| Tipos de cuantizacion | FP16 (pesos publicados), FP32 (ONNX), INT8 PTQ, INT8 QAT, INT4 ONNX, ModelOpt QAT |
+| Idiomas soportados | no disponible (el entrenamiento es en inglés según los datasets: CUHK-PEDES, ICFG-PEDES, RSTPReid) |
+| Licencia | research-only (etiqueta `license: other`, `license_name: research-only`) |
+| Formato de pesos | safetensors (FP16), ONNX (FP32/INT8/INT4), PyTorch `.pt` (checkpoint crudo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de PE-Core-B-16, un encoder visual transformer con parche de 16 píxeles y alineación con texto, y aplica sobre él un ajuste fino con LoRA de rango 16 que posteriormente se fusiona en los pesos, de modo que la inferencia no requiere cargar adaptadores separados. La pérdida combina InfoNCE de identidad, que empuja las representaciones de la misma persona hacia la consulta textual correspondiente y aleja las de identidades distintas, con SDM, una técnica de coincidencia de distribuciones de similitud que suaviza la alineación entre modalidades.
+El modelo parte de `timm/PE-Core-B-16`, un encoder de visión ViT-B/16 con torre de texto emparejada, del ecosistema `open_clip`. El afinado se realizó con LoRA de rango 16 sobre las capas de atención y MLP de ambas torres, fusionando los adaptadores en los pesos finales, junto con la cabeza de proyección de visión. La función de pérdida combina InfoNCE identity-aware con SDM (una variante de pérdida de margen para re-identificación). El entrenamiento duró 15 épocas con batch 128 por GPU en 2× Tesla T4, learning rate 0,0002, y la mejor época de validación fue la 14, con un coste total de 18,6 GPU-horas.
 
-El entrenamiento emplea únicamente las particiones de train de siete conjuntos de datos alojados en Hugging Face Hub: `ava_actions`, `cuhk_pedes`, `hico_det`, `icfg_pedes`, `rstpreid`, `synth_pedes` y `tvpreid`. No se documentan el número total de tokens, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO. La evaluación sigue el protocolo `shawaf-protocol-1.0` y el mejor resultado se obtuvo en la época 14. La carga del checkpoint se realiza con la variable de entorno `SHAWAF_PE_B16_FT=best.pt` y la clave de registro `pe_core_b16_ft`, con el parámetro alpha de WiSE controlado mediante `SHAWAF_FT_ALPHA`.
+Los datos de entrenamiento son exclusivamente splits de train de AVA actions, CUHK-PEDES, HICO-DET, ICFG-PEDES, RSTPReid, SYNTH-PEDES y TVPReid; nunca se entrenó con Alexandria ni GroOT, que se usan como conjuntos held-out. Los pesos publicados no son el checkpoint crudo (`best.pt`) sino un blend WiSE-FT con α = 0,5 (mitad afinado, mitad base), fijado por el protocolo para todas las familias de modelos. Este blend conserva la mayor parte de la ganancia en dominio mientras mantiene la robustez en vídeo fuera de dominio.
 
 ## Capacidades
 
-- Recuperación texto-persona: dada una descripción textual, devuelve o clasifica personas candidatas en un vídeo o conjunto de frames.
-- Recuperación texto-vídeo a nivel de identidad: etiquetada como text-to-video-retrieval, orientada a localizar a un individuo concreto.
-- Representaciones multimodales alineadas visión-lenguaje heredadas del encoder PE-Core.
-- Ajuste específico de identidad mediante LoRA fusionado, sin necesidad de adaptadores externos en inferencia.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; la model card no especifica idiomas.
-- No se documentan modos especiales como thinking, visión general, audio u otros.
+- Recuperación texto-persona: dado un texto descriptivo, calcula similitud coseno contra recortes de personas y devuelve los candidatos mejor puntuados.
+- Recuperación texto-vídeo a nivel de tracklet: cada tracklet se codifica como ventanas de 8 fotogramas de recortes con letterbox, y la consulta se puntúa contra su mejor ventana.
+- Clasificación zero-shot de imágenes (pipeline declarado `zero-shot-image-classification`).
+- Codificación de imágenes y de texto en el mismo espacio de 1024 dimensiones, con normalización L2.
+- Búsqueda eficiente en galerías grandes: vectores precomputados y búsqueda exacta top-10 sobre 1M vectores en 11,5 ms en GPU FP16.
+- Variantes cuantizadas INT8/INT4 del tower de visión para despliegue en ONNX Runtime (CPU y GPU).
+- No es un modelo generativo: no produce texto, no hace razonamiento multi-paso ni tool calling, y no dispone de modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Búsqueda de personas en archivos audiovisuales: indexar los embeddings de personas detectadas en un vídeo y consultar con descripciones textuales para localizar a un individuo en grandes volúmenes de metraje, aprovechando el ajuste específico de identidad.
-- Revisión de material de vigilancia: filtrar grabaciones por descripción de una persona de interés, siempre dentro de un marco legal y ético y con la limitación de licencia research-only.
-- Anotación asistida de datasets de reidentificación: usar el modelo para proponer candidatos texto-persona que un anotador humano valide, reduciendo el coste de etiquetado en `rstpreid`, `tvpreid` o similares.
-- Evaluación de sistemas de reidentificación: emplear el checkpoint como referencia en experimentos que comparen estrategias de alineación texto-identidad bajo el protocolo `shawaf-protocol-1.0`.
-- Investigación en ajuste fino con LoRA: servir de ejemplo reproducible de fusión de adaptadores r16 sobre un encoder PE-Core con pérdida InfoNCE más SDM.
-- Prototipado de asistentes de búsqueda en vídeo: integrar el modelo en un pipeline de recuperación de dos etapas (detección de personas y ranking por similitud texto-embedding) para demos de investigación.
-- Estudio de sesgos en recuperación de identidad: analizar cómo el modelo responde a descripciones textuales y si reproduce sesgos de apariencia o género en los rankings.
+- Búsqueda de personas en archivos de videovigilancia: el operador describe verbalmente a un individuo ("hombre con chaqueta negra y vaqueros azules caminando hacia la izquierda") y el sistema recupera los tracklets candidatos ordenados por similitud coseno, aprovechando que solo se ejecuta el encoder de texto en tiempo de consulta y los vectores de la galería están precomputados.
+- Re-identificación (ReID) en sistemas de seguimiento multi-cámara: el modelo actúa como extractor de embeddings de apariencia para asociar detecciones de la misma persona entre cámaras, con la ventaja de que el protocolo de ventanas de 8 fotogramas mitiga cambios de pose y oclusión.
+- Anotación y etiquetado de datasets de vídeo: dado un conjunto de tracklets sin etiquetar, se generan descripciones textuales y se usa el modelo para verificar o agrupar identidades, reduciendo el trabajo manual de anotación en proyectos de visión.
+- Búsqueda semántica en archivos deportivos: en secuencias de campus o eventos (tipo Alexandria), filtrar jugadores o asistentes por descripción de vestimenta y apariencia para generar clips automáticos.
+- Control de acceso y verificación asistida: combinar la descripción textual de una persona autorizada con los recortes captados por cámara para priorizar revisiones humanas, siempre que el uso encaje en la licencia research-only.
+- Benchmark y evaluación de modelos VLM: el modelo sirve como referencia del protocolo `shawaf-protocol-1.0` para comparar variantes cuantizadas, podadas o arquitecturas alternativas bajo las mismas condiciones experimentales.
+- Despliegue en borde o CPU: las variantes INT8 ONNX (94 MB) permiten ejecutar el encoder de visión en 169 ms/fotograma en CPU de 4 núcleos, viable para aplicaciones de indexación offline por lotes.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Rank-1 en validacion | 55,16 | Mejor época (14) según la model card |
+Resultados del protocolo congelado `shawaf-protocol-1.0`, Rank-1 de tracklet en porcentaje. "Zero-shot base" es `timm/PE-Core-B-16` sin afinar, mismo protocolo.
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Dataset | Zero-shot base | Este modelo | Cambio |
+|---|---:|---:|---:|
+| Alexandria (vídeo de campus, held out) | 76,0 | 82,2 | +6,2 |
+| GroOT-MOT17 combined (held out) | 27,0 | 29,9 | +2,9 |
+| GroOT-MOT17 appearance (held out) | 23,8 | 28,2 | +4,4 |
+| RSTPReid test | 33,5 | 52,4 | +18,9 |
+| ICFG-PEDES test | 19,7 | 34,6 | +14,9 |
+| TVPReid PRID | 34,5 | 56,3 | +21,8 |
+| TVPReid iLIDS | 19,3 | 39,3 | +20,0 |
+| TVPReid Duke | 14,5 | 37,6 | +23,1 |
+
+Rendimiento de las variantes cuantizadas del tower de visión (texto en FP16), Rank-1 medido con el propio fichero ONNX en ONNX Runtime:
+
+| Fichero | Tamano | Alexandria R1 | GroOT R1 | RSTPReid R1 | ORT GPU ms/frame (T4) | ORT CPU ms/frame (4 nucleos) |
+|---|---:|---:|---:|---:|---:|---:|
+| FP32 `onnx/vision_fp32.onnx` (referencia) | 360 MB | 82,2 | 29,9 | 52,4 | 11,1 | 222 |
+| INT8 PTQ `quantized/vision_int8_ptq.onnx` | 94 MB | 83,7 | 32,6 | 52,9 | 12,3 | 169 |
+
+El resto de variantes INT8 QAT e INT4 están mencionadas en la model card pero sus cifras no aparecen en la información disponible.
+
+Coste de despliegue medido en Kaggle Tesla T4:
+
+| Paso | Coste |
+|---|---:|
+| Torre de visión, PyTorch FP16 (batch 32) | 2,62 ms / fotograma |
+| Torre de visión, PyTorch FP16 + torch.compile | 2,11 ms / fotograma |
+| Torre de visión, ONNX Runtime CUDA FP32 | 10,48 ms / fotograma |
+| Consulta de texto, PyTorch FP16 (batch 1) | 12,1 ms |
+| Búsqueda exacta top-10 sobre 1M vectores (GPU FP16) | 11,5 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio pesa 1,8 GB, por lo que en FP32 el modelo cabe holgadamente en GPUs de consumo con 8 GB o más, y en FP16 en torno a 4 GB o menos.
-- GPU recomendadas: no documentadas por el autor; por tamaño, una RTX 3090, RTX 4090, A100 o H100 son suficientes y permiten lotes mayores.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del checkpoint, aunque no se confirma en la model card.
-- Opciones de despliegue: no documentadas; al ser un checkpoint PyTorch (`best.pt`) con un registro propio (`pe_core_b16_ft`), requiere el código y las variables de entorno del autor (`SHAWAF_PE_B16_FT`, `SHAWAF_FT_ALPHA`). No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el fichero FP16 pesa 854 MB, por lo que la inferencia en FP16 ocupa aproximadamente 1,5-2 GB de VRAM sumando activaciones con batches moderados; el ONNX FP32 (360 MB) ronda 1 GB; las variantes INT8 (94 MB) caben en menos de 1 GB.
+- GPU recomendadas: Tesla T4 (usada en las mediciones del autor), cualquier GPU consumer con 4 GB o más (RTX 3060, RTX 4060, RTX 4090) para FP16; A100/H100 no son necesarias dado el tamaño.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4 GB de VRAM; también en CPU con las variantes INT8 ONNX (169 ms/fotograma en 4 núcleos).
+- Opciones de despliegue: PyTorch con `open_clip` y safetensors; ONNX Runtime (CUDA y CPU); `torch.compile` reduce el coste de 2,62 a 2,11 ms/fotograma en T4. No hay soporte GGUF ni llama.cpp porque no es un modelo generativo.
+- Latencia y throughput: 2,11-2,62 ms/fotograma en T4 con PyTorch FP16 (batch 32); 12,1 ms por consulta de texto en batch 1; 11,5 ms para búsqueda top-10 sobre 1M vectores en GPU FP16. En ONNX Runtime CUDA FP32 la torre de visión tarda 10,48-11,1 ms/fotograma.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / Embedding | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PE-Core-B-16 fine-tuned (este modelo) | no disponible | no disponible | Recuperación texto-persona en vídeo | research-only | Hugging Face, 0 descargas |
-| timm/PE-Core-B-16 (base) | no disponible | no disponible | Encoder visión-lenguaje general | según modelo base | Hugging Face |
-| CLIP ViT-B/16 | ~150 M | 77 tokens de texto | Alineación imagen-texto general | MIT (variantes) | Amplia |
+| PE-Core-B/16 person-text-retrieval (este) | ViT-B/16, embedding 1024 | no disponible / 1024 dims | Alexandria 82,2; RSTPReid 52,4; TVPReid Duke 37,6 | research-only | Hugging Face |
+| timm/PE-Core-B-16 (base) | ViT-B/16, embedding 1024 | no disponible / 1024 dims | Alexandria 76,0; RSTPReid 33,5; TVPReid Duke 14,5 | según timm/PE-Core-B-16 | Hugging Face |
+| Otros afinados SHAWAF (dos variantes adicionales) | no disponible | no disponible | no disponible | research-only | Hugging Face (mencionados en la model card) |
 
-La comparación con alternativas específicas de recuperación texto-persona no está disponible en la información proporcionada. El modelo base PE-Core-B-16 y CLIP ViT-B/16 se incluyen como referencias de arquitectura y tarea, no como equivalentes funcionales.
+No se dispone de datos de benchmarks de otros modelos de recuperación texto-persona (como CLIP vanilla, SigLIP o modelos ReID específicos) en la información proporcionada, por lo que la comparativa se limita a las variantes del propio estudio SHAWAF.
 
 ## Limitaciones y advertencias
 
-- Licencia research-only: no permite uso comercial; cualquier despliegue en producción requiere autorización expresa del autor.
-- Documentación mínima: faltan datos de parámetros, contexto, idiomas, cuantizaciones y formatos alternativos de pesos.
-- Riesgo de alucinación y falsos positivos en la recuperación de identidad, especialmente con descripciones ambiguas o personas poco representadas en los datos de entrenamiento.
-- Sesgos potenciales derivados de los datasets de entrenamiento (`ava_actions`, `cuhk_pedes`, `hico_det`, `icfg_pedes`, `rstpreid`, `synth_pedes`, `tvpreid`), no analizados por el autor.
-- Uso sensible: la reidentificación de personas plantea implicaciones de privacidad y protección de datos; su uso debe limitarse a investigación con las garantías legales correspondientes.
-- Sin métricas publicadas más allá del Rank-1 de validación (55,16), lo que dificulta evaluar su robustez en dominios distintos.
-- Dependencia de un protocolo y un registro propios (`shawaf-protocol-1.0`, `pe_core_b16_ft`) que pueden no estar documentados fuera de la model card.
-- Repositorio sin descargas ni interacciones: no hay evidencia de validación por parte de la comunidad.
+- Licencia estrictamente research-only: no está permitido el uso comercial sin autorización expresa del autor; cualquier despliegue en producción requiere revisión legal.
+- Sesgos conocidos: el entrenamiento se basa en datasets de ReID en inglés (CUHK-PEDES, ICFG-PEDES, RSTPReid, TVPReid) con sesgos demográficos y de vestimenta propios de esas colecciones; las descripciones en otros idiomas no están garantizadas.
+- Riesgo de degradación fuera de dominio: en GroOT-MOT17 (vídeo real held out) la mejora es modesta (+2,9 a +4,4 puntos) y los valores absolutos son bajos (28-30 % Rank-1), lo que indica que el modelo no es fiable en escenarios muy distintos al de entrenamiento.
+- Limitaciones de contexto: es un modelo de embeddings, no generativo; no admite instrucciones complejas ni razonamiento multi-paso, y la longitud de la consulta textual está limitada por el tokenizador CLIP.
+- El head temporal experimental (`temporal_head.pt`) mejora en TVPReid pero empeora en el resto de conjuntos, por lo que el autor no lo recomienda.
+- La cuantización INT8 PTQ mantiene o mejora el Rank-1 en los tres conjuntos medidos, pero las variantes INT4 y QAT no tienen cifras publicadas en la información disponible; conviene validarlas antes de usarlas en producción.
+- El modelo no incluye detección de personas: requiere un pipeline externo de detección y tracking que genere los recortes y tracklets de entrada.
+- Los pesos publicados son un blend WiSE-FT (α = 0,5), no el checkpoint afinado puro; si se necesita el máximo rendimiento en dominio, habría que evaluar `best.pt` con el código del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bassatbassat/pe-core-b16-person-text-retrieval
+- Hugging Face: https://huggingface.co/bassatbassat/pe-core-b16-person-text-retrieval
 - Modelo base: https://huggingface.co/timm/PE-Core-B-16
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Repositorio GitHub del benchmark SHAWAF: https://github.com/BASSAT-BASSAT/Benchmarking-Video-Image-language-models-for-Tracklet-retrieval-
+- Sitio de resultados: https://bassat-bassat.github.io/Benchmarking-Video-Image-language-models-for-Tracklet-retrieval-/site/

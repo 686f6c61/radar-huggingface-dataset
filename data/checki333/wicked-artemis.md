@@ -1,80 +1,89 @@
 # checki333/Wicked-Artemis
 
 ## Resumen
-Wicked-Artemis (también referido en la model card como Wicked-Artemis-Della) es un modelo de lenguaje de 31.273.088.876 parámetros obtenido mediante fusión (merge) con mergekit de dos modelos base: TheDrummer/Artemis-31B-v1.2 y ReadyArt/Wicked-Stuff-31B-Final. Lo publica el usuario checki333 en Hugging Face bajo licencia Apache 2.0 y está orientado a roleplay y conversación en inglés. La arquitectura declarada en los metadatos es gemma4, con pipeline image-text-to-text, lo que indica soporte multimodal de entrada (imagen y texto) heredado de la familia Gemma.
 
-El objetivo declarado del merge es combinar la inteligencia emocional (EQ) y coherencia de Artemis con un estilo de prosa menos florido, manteniendo además la longitud de salida de Artemis frente a las respuestas más concisas de Wicked-Stuff. Las capas 0–29 provienen al 100 % de Artemis, lo que según el autor elimina la abliteración presente en el base de Wicked-Stuff (Scotoma-2). El modelo se publica en formato safetensors con un tamaño de repositorio de 62,6 GB, sin descargas ni likes registrados en el momento de la consulta.
+Wicked-Artemis es un modelo de lenguaje de 31.273.088.876 parametros (aproximadamente 31B) obtenido mediante mergekit a partir de dos modelos: TheDrummer/Artemis-31B-v1.2 y ReadyArt/Wicked-Stuff-31B-Final. Lo publica el usuario checki333 en Hugging Face y esta orientado a roleplay y conversacion en ingles, con licencia Apache 2.0. Su pipeline declarado es image-text-to-text y la arquitectura base es Gemma 4 segun los tags del Hub.
+
+El objetivo declarado del merge es combinar la inteligencia emocional (EQ) y coherencia de Artemis con un estilo de prosa menos florido, manteniendo ademas la longitud de respuesta de Artemis. Las capas 0 a 29 son 100% Artemis, lo que segun el autor elimina la abliteracion presente en la base de Wicked-Stuff (Scotoma-2). El modelo no ha recibido entrenamiento adicional: es un merge de pesos.
+
+Es relevante porque ilustra una practica habitual en la comunidad de roleplay: construir variantes especializadas mediante fusion de pesos en lugar de fine-tuning, con el objetivo de ajustar estilo y comportamiento sin reentrenar. El repositorio ocupa 62,6 GB y acumula 51 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | gemma4 (transformer multimodal, segun metadatos del Hub) |
+| Arquitectura | Gemma 4 (segun tags del Hub); transformer, no disponible el detalle exacto |
 | Parametros totales | 31.273.088.876 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan GGUF ni otras variantes) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF no publicadas por el autor) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo es el resultado de una fusión de pesos con mergekit entre TheDrummer/Artemis-31B-v1.2 y ReadyArt/Wicked-Stuff-31B-Final, ambos de aproximadamente 31B parámetros. Según la model card, las capas 0–29 se toman íntegramente de Artemis, mientras que el resto de la mezcla incorpora componentes de Wicked-Stuff. El autor justifica esta decisión indicando que la abliteración de Wicked-Stuff (procedente de Scotoma-2) se elimina al conservar las capas bajas de Artemis, y argumenta que la abliteración en modelos Gemma es poco útil porque un personaje no jugador (NPC) en roleplay tampoco debería poder rechazar peticiones.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias. Tampoco se documentan innovaciones técnicas propias más allá del procedimiento de merge. Los metadatos del Hub indican la arquitectura gemma4 y el pipeline image-text-to-text, por lo que se asume herencia de las capacidades multimodales de la familia base, aunque la model card no las detalla.
+El modelo es un merge de pesos generado con mergekit a partir de TheDrummer/Artemis-31B-v1.2 y ReadyArt/Wicked-Stuff-31B-Final. Segun la model card, las capas 0 a 29 provienen al 100% de Artemis, lo que elimina la abliteracion de la base de Wicked-Stuff (Scotoma-2). No se detalla la estrategia exacta de fusion (por ejemplo, si es un merge por capas con pesos ponderados o un modelo de tipo SLERP/TIES) ni los hiperparametros usados.
+
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que no se trata de un modelo entrenado desde cero sino de una fusion de dos checkpoints existentes. La arquitectura subyacente corresponde a la familia Gemma 4, con 31.273.088.876 parametros totales. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-- Generación de texto conversacional en inglés, orientada a roleplay y diálogo multi-turno.
-- Estilo de prosa menos florido que Artemis puro, según el autor, conservando su coherencia y su inteligencia emocional.
-- Longitud de salida similar a la de Artemis, evitando las respuestas excesivamente concisas de Wicked-Stuff.
-- Entrada multimodal imagen-texto según el pipeline declarado (image-text-to-text) y la arquitectura gemma4, aunque no se documentan detalles de uso.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según el campo language.
-- Modo de razonamiento (etiquetas think), visión o audio: no documentado en la model card.
+
+- Generacion de texto en ingles orientada a conversacion y roleplay.
+- Pipeline image-text-to-text declarado en el Hub, lo que sugiere soporte de entrada multimodal (imagen y texto), aunque la model card no detalla las capacidades de vision.
+- Roleplay y conversacion multi-turno con gestion de personajes (NPC), segun el uso previsto por el autor.
+- Coherencia y "inteligencia emocional" (EQ) heredadas de Artemis, con respuestas de longitud media-larga.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
-- Roleplay conversacional en inglés: el modelo está diseñado explícitamente para mantener personajes coherentes en conversaciones multi-turno, con un equilibrio entre coherencia emocional y prosa contenida, adecuado para plataformas de chat con personajes.
-- Simulación de NPC en videojuegos o experiencias interactivas: el autor menciona el uso en RP con NPC; el modelo puede gestionar diálogos de personaje sin rechazos derivados de la abliteración eliminada, manteniendo respuestas de longitud media.
-- Asistente de escritura creativa: para generar diálogos y escenas con tono natural, aprovechando la longitud de salida de Artemis sin el exceso de floritura.
-- Evaluación de técnicas de merge de modelos: como caso de estudio reproducible de mergekit con selección selectiva de capas (0–29 de Artemis) para eliminar características no deseadas de un base.
-- Investigación sobre abliteración y refusal: permite comparar el comportamiento de un modelo con abliteración eliminada por sustitución de capas frente a su base original.
-- Despliegue experimental en pipelines de transformers: al publicarse en safetensors con library_name transformers y ser compatible con endpoints, puede integrarse en entornos de prueba de inferencia multimodal imagen-texto.
-- Fine-tuning posterior para dominios conversacionales específicos en inglés: al estar bajo Apache 2.0, es apto como punto de partida para ajustes adicionales.
+
+- Roleplay conversacional con personajes: el modelo esta disenado para mantener personajes (NPC) en conversaciones multi-turno, con un estilo de prosa menos florido que Artemis y respuestas mas largas que Wicked-Stuff. Es adecuado porque el merge prioriza coherencia y EQ sobre brevedad.
+- Prototipado de chatbots de entretenimiento: puede usarse como backend de una aplicacion de chat con personajes en ingles, aprovechando la licencia Apache 2.0 para uso comercial.
+- Generacion creativa de ficcion interactiva: la combinacion de coherencia de Artemis y un estilo menos recargado lo hace util para narrativa colaborativa en ingles.
+- Evaluacion de tecnicas de merge: sirve como caso de estudio para investigadores que comparan estrategias de fusion de pesos (capas 0-29 de un modelo, resto del otro) y su efecto en estilo y coherencia.
+- Experimentos de alineacion y abliteracion: al eliminar la abliteracion de la base de Wicked-Stuff, el modelo permite estudiar como afecta la abliteracion a la coherencia en tareas de roleplay.
+- Base para fine-tuning posterior: al ser un merge con licencia Apache 2.0 y pesos safetensors, puede servir como punto de partida para ajustes especificos en dominios de conversacion en ingles.
+- Inferencia multimodal experimental: el pipeline image-text-to-text permitiria probar entradas con imagen, aunque no hay documentacion que confirme el rendimiento en esa modalidad.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 31,27B parámetros, en fp16 se requerirían aproximadamente 62,5 GB de VRAM solo para pesos, y en cuantización de 8 bits alrededor de 31 GB; en 4 bits, aproximadamente 16 GB (estimaciones basadas en el recuento de parámetros, no en datos publicados).
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, un modelo de 31B en precisión completa requiere GPUs de clase A100 80 GB o H100 80 GB, o múltiples GPUs.
-- Cabe en GPU de consumo: no hay datos publicados; en cuantizaciones bajas (4 bits) podría caber en GPUs de 24 GB como la RTX 4090, pero no se confirma ni se ofrecen pesos cuantizados.
-- Opciones de despliegue: transformers (library_name declarado) y endpoints compatibles según los tags del Hub; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 62,6 GB de pesos, por lo que se necesitan al menos 64-80 GB de VRAM (por ejemplo, A100 80GB o H100 80GB) para cargar el modelo completo sin cuantizar.
+- En cuantizacion de 8 bits: alrededor de 31-35 GB de VRAM, viable en una A100 40GB o en dos RTX 4090 de 24 GB.
+- En cuantizacion de 4 bits: alrededor de 16-20 GB de VRAM, lo que permite ejecutarlo en una RTX 4090 de 24 GB o en una RTX 3090 de 24 GB.
+- No cabe en GPUs consumer de 8-16 GB salvo con cuantizaciones agresivas y offloading a CPU.
+- Opciones de despliegue: transformers (libreria declarada), vLLM, llama.cpp u Ollama si se generan conversiones GGUF (no publicadas por el autor), y TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| checki333/Wicked-Artemis | 31,27B | no disponible | no disponible | apache-2.0 | Hugging Face, safetensors |
-| TheDrummer/Artemis-31B-v1.2 | ~31B (base del merge) | no disponible | no disponible | no disponible | Hugging Face |
-| ReadyArt/Wicked-Stuff-31B-Final | ~31B (base del merge) | no disponible | no disponible | no disponible | Hugging Face |
+| Wicked-Artemis | 31,27B | no disponible | Roleplay, merge de Artemis y Wicked-Stuff | Apache 2.0 | Hugging Face (checki333/Wicked-Artemis) |
+| TheDrummer/Artemis-31B-v1.2 | no disponible | no disponible | Roleplay, EQ y coherencia | no disponible | Hugging Face |
+| ReadyArt/Wicked-Stuff-31B-Final | no disponible | no disponible | Roleplay, respuestas concisas, base abliterada | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks ni de contexto para establecer comparaciones cuantitativas con alternativas de la misma categoría (modelos de roleplay de ~31B). La comparación se limita a los dos modelos base declarados.
+Los datos de contexto, licencia y rendimiento de los modelos base no estan disponibles en la informacion proporcionada. No se dispone de benchmarks comparativos.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados; al estar entrenado solo en inglés, el sesgo cultural y lingüístico queda restringido a ese idioma.
-- Riesgo de alucinación: no evaluado; los modelos de roleplay tienden a priorizar coherencia narrativa sobre veracidad factual.
-- Limitaciones de contexto o idioma: solo inglés según el campo language; la longitud de contexto no está publicada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los modelos base (Artemis-31B-v1.2 y Wicked-Stuff-31B-Final) tienen licencias no especificadas en esta ficha, por lo que conviene verificar sus términos antes de un uso comercial.
-- La model card menciona explícitamente la eliminación de la abliteración de Wicked-Stuff; esto puede afectar al comportamiento de rechazo del modelo en contextos sensibles.
-- No se ofrecen pesos cuantizados ni datos de rendimiento, lo que dificulta la planificación de despliegue en producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria conocida.
-- El repositorio ocupa 62,6 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables.
+
+- El autor advierte de problemas leves de coherencia: el modelo a veces confunde "you" y "me". Recomienda mitigarlos con top-n-sigma de 1,3-1,5 y Min-P de 0,05.
+- El modelo solo soporta ingles; no hay capacidades multilingues documentadas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 31B, agravado por el enfoque creativo de roleplay.
+- La abliteracion de la base de Wicked-Stuff se elimina en las capas 0-29, pero no hay garantia de que el modelo rechace contenido inapropiado de forma consistente; el autor senala que la abliteracion en Gemma es "inutil" para su caso de uso.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias de los modelos base (Gemma 4 tiene su propia licencia de uso que puede imponer restricciones adicionales).
+- No hay informacion sobre longitud de contexto, cuantizaciones oficiales ni benchmarks, lo que dificulta evaluar su idoneidad en produccion.
+- El pipeline image-text-to-text esta declarado en el Hub, pero la model card no documenta capacidades de vision ni su calidad.
+- Repositorio con muy poca traccion (51 descargas, 1 like) y sin validacion externa.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/checki333/Wicked-Artemis
-- Modelo base 1: https://huggingface.co/TheDrummer/Artemis-31B-v1.2
-- Modelo base 2: https://huggingface.co/ReadyArt/Wicked-Stuff-31B-Final
-- Imagen de portada citada en la model card: https://cdn-uploads.huggingface.co/production/uploads/67baedc1fba514bef74273e0/QDmjHUNuwSB-yyEDCDsdP.jpeg
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Modelo base 1: TheDrummer/Artemis-31B-v1.2 (referenciado en el Hub, sin URL directa en la informacion proporcionada)
+- Modelo base 2: ReadyArt/Wicked-Stuff-31B-Final (referenciado en el Hub, sin URL directa en la informacion proporcionada)
+- Imagen de portada: https://cdn-uploads.huggingface.co/production/uploads/67baedc1fba514bef74273e0/QDmjHUNuwSB-yyEDCDsdJ.jpeg

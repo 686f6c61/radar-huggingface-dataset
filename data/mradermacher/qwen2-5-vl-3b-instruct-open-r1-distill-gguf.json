@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2.5-VL-3B-Instruct-Open-R1-Distill-GGUF",
+  "slug": "mradermacher-qwen2-5-vl-3b-instruct-open-r1-distill-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2.5-VL-3B-Instruct-Open-R1-Distill-GGUF",
+  "created_at": "2025-04-03T07:11:25.000Z",
+  "updated_at": "2026-12-21T03:45:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "trl",
+    "grpo",
+    "en",
+    "base_model:zzhang1987/Qwen2.5-VL-3B-Instruct-Open-R1-Distill",
+    "base_model:quantized:zzhang1987/Qwen2.5-VL-3B-Instruct-Open-R1-Distill",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 264,
+  "trending_score": 0,
+  "parameters": 3397103616,
+  "parameters_human": "3.40B",
+  "storage_bytes": 30595518208,
+  "storage_human": "30.6 GB",
+  "context_length": 128000,
+  "base_model": "zzhang1987/Qwen2.5-VL-3B-Instruct-Open-R1-Distill",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

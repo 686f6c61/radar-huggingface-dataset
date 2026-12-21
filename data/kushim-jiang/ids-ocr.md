@@ -2,91 +2,96 @@
 
 ## Resumen
 
-IDS-OCR (también identificado internamente como `vitnest2`) es un modelo de visión-lenguaje especializado en el reconocimiento de glifos chinos mediante la generación de secuencias de descripción ideográfica (IDS, *ideographic description sequences*). En lugar de clasificar una imagen sobre un inventario cerrado de caracteres, el modelo produce una descripción estructural recursiva construida a partir de operadores de composición, caracteres parciales y programas de trazos. Lo desarrolla Kushim-Jiang y se publica bajo licencia Apache-2.0.
+IDS-OCR v1.1 (1221) es un modelo de visión y lenguaje desarrollado por Kushim-Jiang que actúa como lector abierto de glifos chinos: dada una imagen de un carácter, genera una secuencia de descripción ideográfica (IDS) en lugar de clasificarlo contra un inventario fijo de caracteres. Esta aproximación permite describir glifos que no tienen punto de código Unicode asignado, lo que resulta relevante para la investigación filológica, la digitalización de textos antiguos y el tratamiento de caracteres raros o variantes.
 
-La arquitectura es un encoder-decoder de aproximadamente 25 millones de parámetros: un encoder ViT-S/16 inicializado desde ImageNet-21k y un decoder Transformer de 3 capas con anchura 256 y 8 cabezas de atención. El vocabulario de salida es muy compacto (380 tokens) y permite describir caracteres que no aparecen en ningún inventario de entrenamiento, lo que lo convierte en un enfoque de vocabulario abierto para glifos raros.
+El modelo combina un codificador ViT-S/16 inicializado con ImageNet-21k y un decodificador Transformer de 3 capas con anchura 256 y 8 cabezas, sumando aproximadamente 30,5 millones de parámetros. La entrada es una imagen de glifo en escala de grises de 224 × 224 píxeles y la salida es una IDS recursiva a nivel de carácter, generada mediante búsqueda por haz con restricciones gramaticales.
 
-Su relevancia actual radica en que aborda el problema de los caracteres chinos fuera de rango (especialmente los de la Extensión J de Unicode 17), para los que no existe cobertura en los OCR convencionales. El modelo se evaluó sobre un conjunto de retención completo de esa extensión, con resultados publicados de 0,9344 en `vs_char` y 0,8883 en `vs_ids`.
+La versión actual (v1.1, 1221, publicada el 21 de diciembre de 2026) mejora la versión anterior del 20 de diciembre, especialmente en caracteres no codificados, pasando de 0,6638 a 0,7048 en evaluación sin TTA y de 0,6954 a 0,7300 con TTA morfológica sobre las primeras 20.000 entradas de Hanzihai.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-S/16 encoder (ImageNet-21k) + decoder Transformer de 3 capas, anchura 256, 8 cabezas |
-| Parámetros totales | 25.144.578 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (max_seq_len de 96 tokens en generación) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | ViT-S/16 (inicializado con ImageNet-21k) + decodificador Transformer de 3 capas, anchura 256, 8 cabezas |
+| Parametros totales | ~30,5 M (30.532.486 según metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (secuencia máxima de decodificación: 96 tokens en el ejemplo de uso) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | zh (chino) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-| Entrada | imagen 224 × 224 en escala de grises, un glifo, fondo blanco |
-| Vocabulario | 380 tokens (operadores de estructura, caracteres parciales, programas de trazos `#(...)`) |
-| Decodificación publicada | beam search con restricciones gramaticales, beam 4 |
-| Tamaño del repo | 0,1 GB |
+| Formato de pesos | safetensors (model.safetensors), librería PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema encoder-decoder. El encoder es un ViT-S/16 con parches de 16 × 16 píxeles, anchura de embedding 256 y 12 bloques, inicializado desde los pesos `vit_small_patch16_224.augreg_in21k_ft_in1k`. El decoder es un Transformer de 3 capas con 8 cabezas de atención y una longitud máxima de secuencia de 96 tokens. La salida es una IDS recursiva a nivel de trazo, es decir, una descripción estructural que puede anidar composiciones (por ejemplo, una disposición izquierda-derecha cuyo componente derecho es a su vez una disposición arriba-abajo).
+El modelo sigue una arquitectura de codificador-decodificador de visión: un ViT-S/16 con inicialización ImageNet-21k procesa la imagen del glifo y un decodificador Transformer de 3 capas (anchura 256, 8 cabezas) genera la secuencia IDS token a token. El vocabulario tiene 10.752 tokens e incluye operadores estructurales, caracteres componentes, programas de trazos con la forma `#(...)` y parámetros de paréntesis. La decodificación publicada utiliza búsqueda por haz con restricciones gramaticales (beam 5), con opción de TTA a 4 escalas y vistas de adelgazamiento de tinta (`erode`, `erode2`).
 
-El entrenamiento se realizó con glifos de tablas de códigos, renders de tipografías y composiciones anidadas, sin incluir ningún carácter de la Extensión J de Unicode. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO. La innovación técnica destacable es el uso de decodificación con restricciones gramaticales (*grammar-constrained beam search*), que garantiza que la secuencia generada sea una IDS sintácticamente válida; sin esa máscara gramatical, el decodificador libre puede producir secuencias malformadas.
+El entrenamiento se realizó con tablas de códigos Unicode (desde Basic hasta Ext J), tablas de glifos de yedict y escaneos de libros, composiciones estructurales sintéticas y pseudoetiquetas filtradas por trazos procedentes de entradas de Hanzihai a partir de las primeras 20.000. Las mejoras de la versión 1221 provienen de tres cambios: repetir 50 veces las 1.242 filas no codificadas de Hanzihai durante el ajuste fino, añadir pseudoetiquetas filtradas por total de trazos y acuerdo entre modelos para 31.497 escaneos sin etiquetar, y añadir dos vistas morfológicas (`MaxFilter(3)` y `MaxFilter(5)`) a la TTA de 4 escalas.
 
 ## Capacidades
 
-- Lectura de glifos chinos aislados y generación de su descripción estructural en forma de IDS recursiva a nivel de trazo.
-- Descripción de caracteres fuera del inventario de entrenamiento (vocabulario abierto), incluidos los de la Extensión J de Unicode 17.
-- Composición recursiva de estructuras: operadores de disposición (izquierda-derecha, arriba-abajo, envolvente, etc.) combinados con caracteres parciales y programas de trazos.
-- Generación con decodificación restringida por gramática para garantizar salidas válidas.
-- Modo de generación greedy sin restricciones disponible como prueba de humo, no apto para resultados publicados.
-- Soporte multilingüe limitado al chino (`zh`); no se documentan otras lenguas.
-- No se documenta soporte de tool calling, function calling, agentes, visión general, audio ni modo de razonamiento extendido.
+- Lectura de glifos chinos y generación de secuencias de descripción ideográfica (IDS) recursivas a nivel de carácter.
+- Descripción de caracteres sin punto de código Unicode, gracias al enfoque de vocabulario abierto basado en operadores estructurales y componentes.
+- Generación de programas de trazos mediante tokens `#(...)`.
+- Decodificación con búsqueda por haz restringida por gramática (beam 5) para garantizar salidas sintácticamente válidas.
+- Soporte de TTA a múltiples escalas (0,8, 0,85, 0,9, 0,95) y vistas morfológicas de adelgazamiento de tinta.
+- Procesamiento de imágenes de glifos en escala de grises de 224 × 224 píxeles.
+- No dispone de tool calling, function calling, capacidades de agente ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al chino (zh).
 
 ## Casos de uso
 
-- Digitalización de textos con caracteres raros: el modelo puede describir glifos de la Extensión J y otras zonas poco cubiertas, lo que permite catalogar documentos históricos o técnicos donde los OCR convencionales fallan por no tener el carácter en su inventario.
-- Investigación en lexicografía y sinología: obtención de descripciones estructurales normalizadas de glifos para estudios de evolución y composición de caracteres.
-- Construcción de pipelines de anotación de corpus: generación automática de etiquetas IDS para imágenes de glifos que luego se revisan manualmente, reduciendo el coste de anotación.
-- Enriquecimiento de bases de datos de tipografías: descripción estructural de glifos de fuentes para indexación o búsqueda por componentes.
-- Mapeo de descripciones a puntos de código: como primer paso de un sistema que, tras obtener la IDS, resuelve el carácter Unicode mediante una tabla o un módulo adicional.
-- Prototipado y evaluación de modelos OCR: referencia ligera (25 M de parámetros, 0,1 GB) para comparar enfoques de vocabulario abierto frente a clasificadores cerrados en entornos de investigación.
-- Docencia y experimentación: al ser un artefacto de investigación con código y pesos abiertos, sirve para ilustrar decodificación restringida por gramática y arquitecturas encoder-decoder en visión.
+- Digitalización de textos antiguos y escaneos de libros: el modelo puede procesar glifos extraídos de escaneos y generar su IDS para catalogación, búsqueda o posterior transcripción, aprovechando su entrenamiento específico con escaneos de libros y tablas de glifos.
+- Investigación filológica sobre variantes y caracteres raros: al describir la estructura del glifo en lugar de clasificarlo contra un inventario cerrado, permite documentar caracteres sin punto de código Unicode o variantes regionales.
+- Construcción de bases de datos de glifos: la salida IDS es una representación estructurada y comparable que puede indexarse, agruparse por componentes o usarse para detectar duplicados estructurales.
+- Análisis de componentes y trazos para estudios paleográficos: los tokens de operadores estructurales y programas de trazos permiten analizar la composición interna de cada carácter.
+- Sistemas de OCR para chino con vocabulario abierto: integrado en un pipeline de reconocimiento, puede complementar clasificadores cerrados cuando el texto contiene caracteres fuera del inventario habitual.
+- Evaluación y benchmarking de representaciones IDS: el modelo y sus herramientas de evaluación (`tools/ws2024.py`, `tools/eval_vs.py`) sirven como referencia para comparar enfoques de descripción estructural de glifos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el conjunto de retención completo de la Extensión J de Unicode 17 (4.405 filas, 4.298 caracteres, ninguno visto en entrenamiento), con la forma normal determinista del artículo:
+Evaluación sobre las primeras 20.000 entradas de Hanzihai (holdout a nivel de fila, forma normal sin contexto):
 
-| Métrica | Resultado |
-|---|---|
-| `vs_char` (la predicción describe el carácter de referencia) | 0,9344 |
-| `vs_ids` (la predicción describe la etiqueta IDS de referencia) | 0,8883 |
+| Configuracion | Overall | Encoded | Unencoded |
+|---|---:|---:|---:|
+| plain (beam 5) | 0,8330 | 0,9798 | 0,7048 |
+| base 4-scale TTA + `len-alpha 2.5` | 0,8427 | 0,9770 | 0,7253 |
+| 4-scale TTA + vistas `erode`/`erode2` | 0,8441 | 0,9748 | 0,7300 |
 
-No se han publicado en la información disponible resultados comparativos con otros sistemas en esta ficha; la model card remite al artículo para la comparación con otras propuestas.
+Mejoras respecto a la versión v1.1 del 20 de diciembre (`full2_synth`): unencoded 0,6638 → 0,7048 en modo plain y 0,6954 → 0,7300 con TTA. En el subconjunto común de 16k, el resultado TTA unencoded es 0,7239; GlyphStudio obtiene 0,7859 bajo el mismo juez de equivalencia, por lo que persiste una brecha.
+
+Versión v1.0 (`vitnest2`, modelo a nivel de trazo con 380 tokens): holdout de Extension J con 0,9344 `vs_char` y 0,8883 `vs_ids` (no comparable con v1.1, ya que Extension J está en el inventario de entrenamiento de v1.1).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamaño del modelo (25 M de parámetros, pesos en safetensors de ~0,1 GB); con precisión FP32 cabría en menos de 1 GB, aunque no se documenta una cifra oficial.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requieren A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~2 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, etc.).
-- Opciones de despliegue: el repositorio proporciona código PyTorch propio (`model/model.py`, `model/tokenizer.py`, `tools/eval_vs.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; con ~30,5 M de parámetros en precisión completa (float32) el peso ocupa aproximadamente 122 MB, por lo que la inferencia cabe holgadamente en cualquier GPU con al menos 1-2 GB de VRAM libre.
+- GPU recomendadas: cualquier GPU moderna con soporte CUDA; el modelo es lo suficientemente pequeño para ejecutarse en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100, H100 o L4 para despliegues por lotes.
+- Cabe en GPU de consumo: sí, con margen amplio.
+- Opciones de despliegue: el modelo se distribuye como pesos safetensors con código PyTorch propio (clases `IDSOCRModel`, `IDSTokenizer`); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles. El ejemplo de uso decodifica con `max_len=96` y la evaluación publicada usa `--batch 16` con beam 5 y TTA a 4 escalas.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos alternativos de OCR de caracteres chinos con vocabulario abierto, por lo que la comparación cuantitativa no está disponible. A modo orientativo, las alternativas habituales de la categoría (OCR comerciales como los de grandes proveedores cloud, o modelos de reconocimiento de texto chino basados en clasificación cerrada) difieren en el enfoque: clasifican sobre un inventario fijo y no generan descripciones estructurales, por lo que no cubren caracteres fuera de su vocabulario. No se aportan cifras comparables en la documentación disponible.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IDS-OCR v1.1 (1221) | ~30,5 M | no disponible | IDS de vocabulario abierto | Apache-2.0 | Hugging Face y GitHub |
+| IDS-OCR v1.0 (`vitnest2`) | no disponible | no disponible | IDS a nivel de trazo (380 tokens) | Apache-2.0 | Tag `v1.0` en el mismo repo |
+| GlyphStudio | no disponible | no disponible | Clasificación/descripción de glifos | no disponible | Referenciado en la model card (0,7859 en el subconjunto común de 16k) |
+
+No se dispone de datos de parámetros, contexto ni licencia de GlyphStudio en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre glifos renderizados: la escritura manual, la caligrafía y las digitalizaciones con degradación intensa quedan fuera de distribución.
-- La calidad de salida depende de la decodificación restringida por gramática; sin ella la secuencia puede ser malformada.
-- El modelo describe formas, pero una descripción no es un carácter Unicode: el mapeo de la descripción a un punto de código es un paso separado que hay que implementar aparte.
-- Se declara explícitamente como artefacto de investigación, no como servicio OCR de producción.
-- Idiomas soportados limitados al chino; no hay evidencia de generalización a otros sistemas de escritura.
-- No se documentan sesgos específicos, pero al entrenarse con renders tipográficos puede heredar sesgos de las fuentes y tablas de códigos utilizadas.
-- Riesgo de alucinación estructural: el modelo puede generar descripciones plausibles pero incorrectas para glifos ambiguos o degradados.
-- Licencia Apache-2.0: permite uso comercial, pero al ser un artefacto de investigación conviene validar su comportamiento antes de integrarlo en producción.
+- Hanzihai 20k es un holdout a nivel de fila: las primeras 20.000 entradas se excluyeron del entrenamiento y del pseudoetiquetado, pero los mismos caracteres pueden aparecer en otros libros o tablas de códigos. Además, el conjunto se usó para seleccionar modelo y TTA, por lo que los números deben tratarse como resultados de desarrollo y no como benchmark externo intacto.
+- Las pseudoetiquetas son ruidosas: el nivel de alta confianza tiene aproximadamente un 90 % de precisión en caracteres no codificados sobre el conjunto de test; el nivel extra de menor precisión se usa solo como cobertura adicional.
+- Extension J está en el inventario de entrenamiento; los resultados de holdout de Extension J de v1.0 no son comparables con v1.1.
+- El modelo se entrenó principalmente con glifos renderizados y escaneos de libros; la escritura a mano, la caligrafía y los escaneos con degradación severa quedan fuera de distribución.
+- Solo soporta chino (zh); no hay capacidades multilingües documentadas.
+- `model.generate` es la ruta greedy sin restricciones y solo sirve como prueba de humo; los números publicados requieren la búsqueda por haz con restricciones gramaticales de `tools/ws2024.py` o `tools/eval_vs.py`.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y avisos de licencia; no se documentan restricciones adicionales.
+- Riesgo de alucinación: el modelo puede generar descripciones IDS plausibles pero incorrectas para glifos fuera de distribución o con degradación severa; se recomienda validación humana en contextos críticos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Kushim-Jiang/ids-ocr
-- Repositorio GitHub con código, decodificador y herramientas de evaluación: https://github.com/Kushim-Jiang/ocr
-- Artículo (survey) asociado: título y venue pendientes de añadir según la model card (no disponible)
+- Repositorio GitHub: https://github.com/Kushim-Jiang/ocr
+- Tags del repositorio: `v1.1` (modelo del 20 de diciembre de 2026) y `v1.0` (modelo del 15 de diciembre de 2026)

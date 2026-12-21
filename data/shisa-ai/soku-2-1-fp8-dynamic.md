@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Soku 2.1 FP8-dynamic es una cuantización en FP8 dinámico de `shisa-ai/soku-2.1`, un modelo multimodal de tipo "decision engine" desarrollado por Shisa AI (anteriormente denominado Shisa DE-2.1). Está construido sobre la familia Gemma 4 y combina capacidades de visión, audio y texto con un enfoque de "system-one": en lugar de generar texto libre, produce lecturas de probabilidad sobre opciones discretas, lo que lo hace adecuado para tareas de clasificación y toma de decisiones directa.
+Soku 2.1 FP8-Dynamic (anteriormente Shisa DE-2.1 FP8-Dynamic) es una cuantizacion en FP8 dinamico del modelo `shisa-ai/soku-2.1`, publicado por shisa-ai. Se trata de un modelo de tipo "decision engine" y "system-one" orientado a clasificacion de texto y generacion con un contrato de lectura (readout) especifico, construido sobre arquitectura Gemma 4 y con soporte multimodal (image-text-to-text), incluyendo torres de vision y audio. El modelo base tiene 25.805.936.206 parametros y esta disponible en ingles y japones.
 
-El modelo original pesa 51,6 GB en BF16; esta versión cuantizada reduce el repositorio a 27,2 GB (25.805.936.206 parámetros en pesos completos según los metadatos del Hub) sin cambiar el contrato de inferencia ni la política de uso. La cuantización se realizó sin datos con `llm-compressor` 0.13.0 mediante el esquema `FP8_DYNAMIC` (pesos en float de 8 bits con escalas por canal y escalas de activación dinámicas por token).
+La relevancia de esta variante radica en que reduce el tamano del repositorio de 51,6 GB (BF16 original) a 27,2 GB, manteniendo un rendimiento casi identico segun las pruebas del autor: sobre los 231 items publicos de JevBench, la coincidencia de respuesta con el original es de 224/231 en lectura unica y 221/231 con politica adaptativa, con un cambio medio en la probabilidad top de 0,017. Esto permite desplegar el modelo en GPUs con menos VRAM manteniendo el comportamiento de decision.
 
-Es relevante porque demuestra que una cuantización agresiva a FP8 en un modelo multimodal de ~26 mil millones de parámetros mantiene prácticamente intacta la calidad de decisión: en JevBench, la coincidencia con el original es de 224 de 231 ítems en lectura única y la probabilidad top cambia de media solo 0,017. La licencia Apache 2.0 facilita su uso comercial.
+La cuantizacion se realizo sin datos (data-free) mediante `llm-compressor` 0.13.0 con el metodo `model_free_ptq`, cuantizando las capas `Linear` dentro de los bloques del transformer y manteniendo en BF16 la torre de vision, la torre de audio, los embeddings, la cabeza de salida, el router MoE y las capas de normalizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basado en Gemma 4 (con torre de visión, torre de audio y router MoE) |
+| Arquitectura | Transformer tipo Gemma 4 con componentes MoE (router en BF16) y torres multimodales de vision y audio |
 | Parametros totales | 25.805.936.206 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8_DYNAMIC (pesos FP8 con escalas por canal, activaciones con escalas dinámicas por token); el modelo base está en BF16 |
+| Tipos de cuantizacion | FP8_DYNAMIC (pesos FP8 con escalas por canal, activaciones con escalas dinamicas por token); resto en BF16 |
 | Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
+| Licencia | apache-2.0 (con enlace a licencia Gemma 4) |
 | Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Gemma 4, un transformer multimodal con torre de visión y torre de audio, además de un router MoE en el bloque de mezcla de expertos. La cuantización FP8_DYNAMIC se aplicó únicamente a las capas `Linear` dentro de los bloques transformer; se mantienen en BF16 la torre de visión, la torre de audio, los embeddings de tokens, la cabeza de salida, el router MoE y las capas de normalización. El proceso fue data-free, usando `model_free_ptq` de `llm-compressor` 0.13.0, y el repositorio incluye un `recipe.yaml` con la receta equivalente.
+El modelo se basa en Gemma 4, una arquitectura transformer con componentes de mezcla de expertos (MoE), segun se deduce de la mencion al "MoE router" que se mantiene en BF16 durante la cuantizacion. El modelo incorpora ademas torres de vision y audio, lo que lo habilita para tareas image-text-to-text, aunque su proposito principal es actuar como motor de decision con un contrato de lectura calibrado (readout) y una politica de inferencia adaptativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base `shisa-ai/soku-2.1`. La innovación destacable de esta ficha es el propio esquema de cuantización: al mantener en BF16 las partes sensibles (visión, audio, router y normalización) y cuantizar solo las capas lineales del transformer, se preserva la fidelidad del "readout" de probabilidades que define el comportamiento de decision engine.
+Esta variante concreta no ha sido reentrenada: es una cuantizacion post-entrenamiento sin datos del modelo original `shisa-ai/soku-2.1`. El proceso empleo `llm-compressor` 0.13.0 con `model_free_ptq`, aplicando el esquema `FP8_DYNAMIC` a las capas `Linear` de los bloques del transformer. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo original utilizo RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y clasificación de texto (pipeline `text-generation` y tag `text-classification`).
-- Decision engine con salida de probabilidades sobre opciones discretas (lectura única y política adaptativa).
-- Capacidades multimodales de imagen a texto (`image-text-to-text`) y torre de audio integrada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; la política adaptativa del SDK permite lecturas iterativas.
-- Capacidades multilingües limitadas a inglés y japonés.
-- Modo de razonamiento "system-one" (decisiones directas en lugar de cadenas de pensamiento largas).
-- Integración con el SDK `shisa-de` (DecisionModel) para clasificación estructurada.
+- Clasificacion de texto y toma de decisiones mediante un contrato de lectura calibrado (readout) con probabilidades crudas.
+- Generacion de texto conversacional (pipeline `text-generation`).
+- Procesamiento multimodal image-text-to-text gracias a las torres de vision y audio preservadas en BF16.
+- Politica de inferencia adaptativa (adaptive policy) para decisiones de mayor dificultad, con mejora observada en items dificiles (93 frente a 91 del original).
+- Soporte de razonamiento de "system-one" (respuesta rapida y directa, no cadena de pensamiento larga).
+- Capacidades multilingues limitadas a ingles y japones.
+- Integracion con vLLM y con el SDK propio de Shisa (`shisa-soku`) para respuestas calibradas.
+- No se menciona soporte explicito de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Clasificación de tickets de soporte: el modelo recibe un ticket y un conjunto de intenciones candidatas (por ejemplo `{"intent": ["refund", "cancel"]}`) y devuelve probabilidades por opción, lo que permite enrutar automáticamente incidencias sin generar texto libre.
-- Moderación de contenido: al producir lecturas de probabilidad sobre categorías discretas, se puede usar como clasificador de políticas con umbrales calibrados, aprovechando la política adaptativa para casos ambiguos.
-- Enrutamiento de consultas en asistentes conversacionales: dado un mensaje de usuario, decidir entre herramientas o flujos disponibles mediante `de.classify`, integrándolo en un pipeline de agentes.
-- Análisis de documentos con imagen: gracias a la torre de visión en BF16, puede clasificar capturas, formularios o recibos hacia etiquetas predefinidas en flujos de back office.
-- Procesamiento de audio para triaje: la torre de audio permite clasificar segmentos de voz hacia categorías (por ejemplo, tipo de llamada) en sistemas de atención telefónica.
-- Evaluación de calidad en pipelines de datos: usar el modelo como juez binario o multietiqueta sobre pares de ejemplos, con la ventaja de que la cuantización FP8 reduce el coste de servir el juez en producción.
-- Despliegue en infraestructura con VRAM limitada: al ocupar 27,2 GB frente a 51,6 GB del original, cabe en una única GPU de 48 GB o en configuraciones con cuantización adicional, facilitando entornos de staging y producción con presupuesto ajustado.
+- Clasificacion de intenciones en atencion al cliente: el SDK permite llamar a `classify` con un ticket y un conjunto de intenciones (por ejemplo, refund o cancel) y obtener probabilidades calibradas, adecuado para enrutamiento automatico de tickets.
+- Moderacion y filtrado de contenido: al ser un motor de decision con probabilidades crudas, puede usarse para clasificar texto o imagenes en categorias de riesgo con umbrales ajustables.
+- Enrutamiento de solicitudes en pipelines de backend: la politica adaptativa permite decidir rapidamente en casos faciles y derivar los dificiles, reduciendo coste computacional.
+- Procesamiento de documentos con imagen y texto: la torre de vision en BF16 permite extraer decisiones a partir de capturas o formularios combinados con texto.
+- Sistemas de soporte en japones e ingles: el soporte nativo de ambos idiomas lo hace apto para mercados japoneses con interfaz bilingue.
+- Despliegue en infraestructura con VRAM limitada: la reduccion de 51,6 GB a 27,2 GB permite servir el modelo en una unica GPU de gama profesional (el autor lo probo en una RTX PRO 6000) con vLLM.
+- Evaluacion y benchmarking de decisiones: los items de JevBench y el contrato de lectura permiten usarlo como referencia reproducible en experimentos de clasificacion.
 
 ## Benchmarks y rendimiento
 
-Resultados del test de readout sobre los 231 ítems públicos de JevBench, leídos mediante el SDK Shisa DE desde vLLM 0.30.0 en una RTX PRO 6000, con probabilidades en bruto y comparados contra el modelo original en el mismo servidor:
+Resultados publicados por el autor sobre los 231 items publicos de JevBench, leidos a traves del Shisa DE SDK desde vLLM 0.30.0 en una RTX PRO 6000, con probabilidades crudas, comparando el original BF16 con la version FP8-dynamic:
 
 | Metrica | Original (BF16) | FP8-dynamic |
 |---|---:|---:|
-| Lectura única, easy / medium / hard | 48 / 72 / 85 | 48 / 72 / 84 |
-| Política adaptativa, easy / medium / hard | 48 / 72 / 91 | 48 / 72 / 93 |
-| Misma respuesta que el original, lectura única | — | 224 de 231 |
-| Misma respuesta que el original, política adaptativa | — | 221 de 231 |
-| Cambio medio en la probabilidad top, lectura única | — | 0,017 |
+| Lectura unica, easy / medium / hard | 48 / 72 / 85 | 48 / 72 / 84 |
+| Politica adaptativa, easy / medium / hard | 48 / 72 / 91 | 48 / 72 / 93 |
+| Misma respuesta que el original, lectura unica | — | 224 de 231 |
+| Misma respuesta que el original, politica adaptativa | — | 221 de 231 |
+| Cambio medio en la probabilidad top, lectura unica | — | 0,017 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 27,2 GB en FP8; con overhead de KV cache y activaciones, se recomienda al menos 32-40 GB de VRAM para contexto moderado.
-- GPU recomendadas: RTX PRO 6000 (usada en los benchmarks del autor), A100 40/80 GB, H100, L40S.
-- Cabe en GPU de consumo: no en tarjetas de 24 GB (RTX 4090, RTX 3090) sin cuantización adicional; sí en GPUs profesionales de 48 GB o superiores.
-- Opciones de despliegue: vLLM (`vllm serve shisa-ai/soku-2.1-FP8-dynamic`), con soporte de `compressed-tensors`; el SDK `shisa-de` 0.6.1 o superior aplica automáticamente la calibración del modelo original por nombre (en 0.6.0 hay que pasar `tokenizer="shisa-ai/soku-2.1"`). Otras opciones como llama.cpp, Ollama o TGI no están confirmadas en la información disponible.
-- Latencia y throughput: no disponibles; el autor solo reporta que el test de readout se ejecutó en una RTX PRO 6000 con vLLM 0.30.0.
+- VRAM estimada para inferencia: el repositorio ocupa 27,2 GB en FP8, por lo que se necesita al menos ~28-30 GB de VRAM para cargar los pesos completos, mas overhead de activaciones y cache KV.
+- GPU recomendadas: el autor valido el modelo en una RTX PRO 6000; tambien son adecuadas A100 40GB/80GB, H100 y GPUs con 32 GB o mas.
+- No cabe en GPUs de consumo de 24 GB (RTX 4090, RTX 3090) en su configuracion completa; requeriria cuantizacion adicional o descarga parcial.
+- Opciones de despliegue: vLLM (`vllm serve shisa-ai/soku-2.1-FP8-dynamic`), con soporte de `compressed-tensors`; el SDK `shisa-soku` se instala con `pip install shisa-soku` para respuestas calibradas. No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| shisa-ai/soku-2.1-FP8-dynamic | 25,8 B | no disponible | FP8 safetensors | Apache 2.0 | Cuantización FP8 del modelo base; 27,2 GB |
-| shisa-ai/soku-2.1 | 25,8 B | no disponible | BF16 safetensors | Apache 2.0 | Modelo original; 51,6 GB; misma calidad de readout |
-| Gemma 4 (familia base) | no disponible | no disponible | safetensors | Gemma 4 License | Arquitectura subyacente; no es un decision engine |
+| shisa-ai/soku-2.1-FP8-dynamic | 25,8 B | no disponible | apache-2.0 | safetensors (FP8) | 27,2 GB, cuantizado sin datos |
+| shisa-ai/soku-2.1 (original) | 25,8 B | no disponible | apache-2.0 | safetensors (BF16) | 51,6 GB, referencia de calidad |
+| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros decision engines comparables en la documentación proporcionada.
+La unica comparativa directa disponible es frente al modelo base original, con la que comparte arquitectura, contrato de lectura y politica de inferencia, diferenciandose unicamente en la cuantizacion FP8 y el tamano resultante.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés y japonés; no hay soporte declarado para castellano ni otros idiomas.
-- Riesgo de alucinación: aunque el modelo produce probabilidades en lugar de texto libre, las lecturas pueden estar mal calibradas fuera de la distribución de JevBench; el autor reporta cambios de hasta 0,017 en la probabilidad top, pero no se han publicado métricas de calibración en dominios nuevos.
-- Restricciones de licencia: la licencia del repositorio es Apache 2.0, pero el enlace de licencia apunta a la Gemma 4 License de Google (`https://ai.google.dev/gemma/docs/gemma_4_license`); conviene revisar los términos de la licencia base antes de uso comercial.
-- La cuantización FP8_DYNAMIC es data-free, por lo que no hay garantía de preservar el rendimiento en tareas muy alejadas del test de readout publicado.
-- El modelo está diseñado para clasificación y decisión, no para generación de texto largo ni conversación abierta; usarlo fuera de su contrato de inferencia puede degradar la calidad.
-- Dependencia del SDK `shisa-de` para aplicar la calibración correcta; con versiones anteriores a 0.6.1 hay que indicar explícitamente el tokenizer del modelo original.
-- El modelo base no publica detalles sobre datos de entrenamiento ni sobre sesgos conocidos; no hay información disponible sobre sesgos específicos.
+- Sesgos conocidos: no se documentan en la informacion disponible; al derivar de Gemma 4, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: el modelo esta orientado a clasificacion con probabilidades calibradas, pero la generacion de texto libre puede presentar alucinaciones como cualquier LLM.
+- Limitaciones de contexto o idioma: solo soporta ingles y japones; la longitud de contexto no esta documentada.
+- Restricciones de licencia: la licencia es apache-2.0, pero el enlace apunta a la licencia de Gemma 4, por lo que conviene revisar las condiciones de uso comercial de la licencia Gemma 4 antes de desplegar en produccion.
+- La cuantizacion FP8 puede degradar ligeramente la precision en tareas fuera de las evaluadas (JevBench); la coincidencia con el original es del 96,9% en lectura unica (224/231), no del 100%.
+- Requiere hardware con soporte FP8 y vLLM 0.30.0 o superior; no es compatible con backends que no soporten `compressed-tensors`.
+- El modelo es de tipo "system-one", por lo que no esta disenado para razonamiento multi-paso extenso ni cadenas de pensamiento largas.
 
 ## Enlaces
 
@@ -98,3 +98,4 @@ No se dispone de información sobre otros decision engines comparables en la doc
 - llm-compressor: https://github.com/vllm-project/llm-compressor
 - JevBench: https://github.com/fstandhartinger/jevbench
 - Shisa DE SDK: https://github.com/shisa-ai/shisa-de
+- Soku SDK: https://github.com/shisa-ai/soku

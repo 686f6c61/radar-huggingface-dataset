@@ -2,77 +2,95 @@
 
 ## Resumen
 
-TheStageAI/parakeet-tdt-0.6b-v3 es un modelo publicado en Hugging Face por la organizacion TheStageAI. Por su identificador, el modelo se corresponde con la familia Parakeet de NVIDIA, concretamente con la variante TDT (Token-and-Duration Transducer), un modelo de reconocimiento automatico del habla (ASR) con aproximadamente 0.6 mil millones de parametros y version v3. El repo pesa 3.3 GB, lo que es coherente con pesos en precision alta de un modelo de ese tamano.
+`TheStageAI/parakeet-tdt-0.6b-v3` es un paquete de reconocimiento automatico del habla (ASR) para dispositivos, derivado del modelo original `nvidia/parakeet-tdt-0.6b-v3` de NVIDIA. TheStage AI lo ha comprimido y empaquetado en formato Core ML para ejecutarse en el Neural Engine de Apple Silicon (macOS e iOS) y en el Hexagon NPU de Snapdragon (Android), con una API unificada dentro de su SDK.
 
-La informacion disponible en Hugging Face es muy limitada: no se declara pipeline, licencia, idiomas ni formato de pesos, y el modelo no registra descargas en el momento de la consulta. Esto sugiere una publicacion reciente o poco difundida, probablemente un reempaquetado o una conversion del modelo original de NVIDIA realizada por TheStageAI para su plataforma.
+El modelo resuelve transcripcion de voz a texto en 25 idiomas europeos con deteccion automatica del idioma, timestamps a nivel de palabra y subtitulos en directo por commits de frase. Su arquitectura es un transducer TDT sin decodificador de texto autoregresivo, lo que lo hace especialmente rapido: segun el autor, aproximadamente 13 veces tiempo real en un M2 Max.
 
-La relevancia de este modelo radica en que la arquitectura TDT de Parakeet esta disenada para transcripcion de voz con baja latencia y alto rendimiento, lo que la hace adecuada para pipelines de ASR en produccion. No obstante, al no haber informacion tecnica publicada en la ficha de Hugging Face, cualquier evaluacion debe contrastarse con la documentacion del modelo original de NVIDIA.
+Es relevante porque permite ASR de calidad en el propio dispositivo sin depender de la nube, con audio de 16 kHz mono Float y ventanas de 10 segundos cosidas por el SDK para audio de cualquier duracion. Los motores estan cifrados y solo se cargan a traves del SDK con un token de acceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer), segun el identificador del modelo; no confirmado en la informacion disponible |
-| Parametros totales | aproximadamente 0.6 mil millones (segun el identificador) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repo ocupa 3.3 GB; no se especifica safetensors, GGUF ni otro) |
+| Arquitectura | Transducer TDT (sin decodificador autoregresivo), empaquetado en Core ML |
+| Parametros totales | 0,6B |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio procesado en ventanas de 10 s cosidas por el SDK) |
+| Tipos de cuantizacion | no disponible (empaquetado Core ML cifrado; compresion realizada por TheStage AI) |
+| Idiomas soportados | 25 idiomas europeos: en, es, fr, de, bg, hr, cs, da, nl, et, fi, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, sv, ru, uk |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | Paquetes Core ML (`.thestage`) para Apple; build Hexagon NPU para Android |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura, los datos de entrenamiento ni el proceso de ajuste en la ficha de Hugging Face del modelo. El identificador "parakeet-tdt" apunta a la familia Parakeet de NVIDIA, que emplea transductores con prediccion conjunta de tokens y duraciones (TDT), una variante de RNN-Transducer orientada a ASR. Sin embargo, no hay confirmacion en la informacion proporcionada sobre la composicion del dataset, el numero de horas de audio, el uso de RLHF o tecnicas de aumento de datos.
+El modelo base es un transducer TDT (Token-and-Duration Transducer) de NVIDIA con 0,6B de parametros. La caracteristica clave frente a modelos ASR encoder-decoder es que no dispone de decodificador de texto autoregresivo, lo que reduce la latencia de inferencia y explica la velocidad declarada de aproximadamente 13 veces tiempo real en un M2 Max. El decoder mide timestamps a nivel de palabra.
 
-Tampoco se dispone de detalles sobre innovaciones tecnicas especificas de esta version v3, ni sobre si TheStageAI ha modificado los pesos originales, los ha convertido a otro formato o los ha optimizado para su plataforma. Cualquier afirmacion sobre el entrenamiento seria especulativa.
+TheStage AI no entrena el modelo desde cero: toma `nvidia/parakeet-tdt-0.6b-v3` y lo comprime y empaqueta para ejecucion en hardware especifico (Neural Engine de Apple Silicon y Hexagon NPU de Snapdragon). El repositorio incluye builds por revision: `v1.6` para macOS/iOS (Core ML pack mas archivos precompilados por chip), `v1.3` y `v1.4` para SDK 1.3-1.5, y `main` para Android. No se publican detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR), segun la denominacion "parakeet" del modelo; no confirmado en la informacion disponible.
-- Transcripcion de audio a texto con prediccion de duraciones de token (TDT), si se confirma la arquitectura.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; el modelo parece ser exclusivamente de audio, pero no se confirma.
+- Transcripcion de voz a texto en 25 idiomas europeos con deteccion automatica del idioma (`language: "auto"`).
+- Timestamps a nivel de palabra medidos por el decoder.
+- Subtitulos en directo con commits a nivel de frase (`ASREngine`, `open_stream`).
+- Audio de longitud arbitraria mediante ventanas de 10 segundos cosidas por el SDK.
+- Entrada de audio de 16 kHz mono Float.
+- Inferencia completamente en el dispositivo (on-device), sin nube.
+- API unificada con otras familias ASR del SDK (TheWhisper, Qwen3-ASR), cambiando solo la ruta del motor.
+- Soporte en Swift (Apple SDK) y Flutter (TheStageFlutterSDK).
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz: si se confirma que es un modelo ASR, podria convertir audio de reuniones en texto para actas automaticas, aprovechando su tamano moderado (0.6B) para inferencia en tiempo real.
-- Subtitulado automatico de video: integracion en pipelines de generacion de subtitulos para plataformas de contenido, con latencia potencialmente baja gracias a la arquitectura TDT.
-- Atencion al cliente basada en voz: transcripcion de llamadas para analitica y enrutamiento, siempre que se valide el rendimiento en espanol, ya que los idiomas no estan declarados.
-- Dictado por voz en aplicaciones de productividad: transcripcion en local o en servidor para herramientas de escritura asistida.
-- Indexacion y busqueda de archivos de audio: conversion de archivos de audio a texto para busqueda semantica en archivos corporativos.
-- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en entornos educativos o institucionales.
-- Analisis de llamadas de contact center: extraccion de texto para clasificacion y control de calidad, sujeto a la licencia, que no esta disponible.
+- Subtitulos en directo en apps de iOS y macOS: el SDK expone `open_stream` con commits a nivel de frase, lo que permite mostrar transcripciones incrementales en tiempo real sin conexion.
+- Actas y notas de reuniones en el dispositivo: audio de cualquier duracion se procesa en ventanas de 10 segundos cosidas por el SDK, con timestamps por palabra para localizar intervenciones.
+- Asistentes de voz offline en apps moviles: la inferencia local en Neural Engine o Hexagon NPU evita enviar audio a la nube, util en escenarios de privacidad o conectividad limitada.
+- Dictado multilingue en aplicaciones de productividad: la deteccion automatica de idioma entre 25 lenguas europeas permite transcribir sin configuracion manual por parte del usuario.
+- Transcripcion de contenido audiovisual en apps de podcast o video: los timestamps por palabra facilitan la generacion de capitulos y busquedas dentro del audio.
+- Atencion al cliente por voz en quioscos o dispositivos empotrados: la velocidad declarada de aproximadamente 13 veces tiempo real en M2 Max reduce la latencia percibida en interacciones en directo.
+- Accesibilidad: conversion de voz a texto en tiempo real para personas con discapacidad auditiva, ejecutandose localmente en el dispositivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado por el autor es una velocidad de aproximadamente 13 veces tiempo real en un M2 Max.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de 0.6B parametros en FP16 requiere aproximadamente 1.2 GB solo para pesos, mas memoria para activaciones y buffers de audio; en cuantizacion de 8 bits, alrededor de 0.6 GB. Estas cifras son estimaciones genericas y no estan confirmadas para este modelo.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con GPUs consumer de gama media, pero no hay datos publicados.
-- Compatibilidad con GPU consumer: probable por el tamano (0.6B), pero no confirmada.
-- Opciones de despliegue: no disponible (no se especifica si es compatible con vLLM, llama.cpp, Ollama, TGI u otros; para ASR serian mas habituales NeMo, ONNX Runtime o TensorRT).
-- Latencia y throughput: no disponible.
+- Inferencia en el dispositivo: Neural Engine de Apple Silicon (macOS e iOS) y Hexagon NPU de Snapdragon (Android).
+- El repositorio ocupa 3,3 GB e incluye Core ML pack mas archivos precompilados por chip para Apple, y build Hexagon NPU para Android.
+- No se especifica VRAM ni memoria unificada minima en la informacion disponible.
+- No se indica compatibilidad con GPU de escritorio (A100, H100, RTX 4090) ni con consumer GPU; el paquete esta orientado a aceleradores integrados de movil y Apple Silicon.
+- Despliegue mediante TheStage Apple SDK (`ParakeetASRPipeline`, revision `v1.6`) o TheStage Android SDK; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 13 veces tiempo real en M2 Max segun el autor; no hay mas datos.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento ni especificaciones detalladas que permitan una comparacion rigurosa con alternativas como las versiones originales de Parakeet de NVIDIA, Whisper de OpenAI o Wav2Vec2. La comparacion requeriria confirmar la arquitectura, el idioma y los benchmarks, datos ausentes en la informacion disponible.
+| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TheStageAI/parakeet-tdt-0.6b-v3 | 0,6B | Ventanas de 10 s cosidas por el SDK | 25 europeos | CC-BY-4.0 | Paquete Core ML/Hexagon cifrado via SDK de TheStage |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6B | no disponible | 25 europeos | CC-BY-4.0 | Modelo original en Hugging Face (NVIDIA) |
+| TheWhisper (familia del SDK TheStage) | no disponible | no disponible | no disponible | no disponible | Misma API del SDK de TheStage |
+| Qwen3-ASR (familia del SDK TheStage) | no disponible | no disponible | no disponible | no disponible | Misma API del SDK de TheStage |
+
+La comparativa con TheWhisper y Qwen3-ASR se limita a que comparten la misma API y `ASRResult` dentro del SDK; no se dispone de datos de parametros, contexto ni rendimiento de esas familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ficha de Hugging Face no declara licencia, lo que impide determinar si el uso comercial esta permitido. Es imprescindible verificar la licencia antes de cualquier despliegue en produccion.
-- No se especifican los idiomas soportados; no puede asumirse que funcione correctamente en espanol.
-- No hay informacion sobre sesgos, riesgo de alucinacion en transcripcion (palabras inventadas en audio ruidoso) ni robustez ante acentos o ruido de fondo.
-- El modelo no registra descargas y tiene un unico "like", lo que sugiere poca validacion por parte de la comunidad.
-- El origen de los pesos (si es una conversion del modelo de NVIDIA o un entrenamiento propio de TheStageAI) no esta documentado, lo que anade riesgo de reproducibilidad.
-- No se indica el formato de pesos ni la compatibilidad con frameworks de inferencia, lo que puede complicar la integracion.
-- Al ser un modelo de audio, no debe esperarse capacidad de generacion de texto general, codigo o razonamiento.
+- Los motores del repositorio estan cifrados y no estan pensados para cargarse directamente: requieren un token de acceso de TheStage y el SDK correspondiente.
+- El paquete no es una release oficial de NVIDIA; es una compresion y empaquetado de TheStage AI sobre el modelo base.
+- La licencia CC-BY-4.0 exige atribucion; conviene revisar las condiciones de uso comercial del SDK de TheStage, que no se detallan en la informacion disponible.
+- La entrada debe ser audio de 16 kHz mono Float; no se documentan otros formatos o frecuencias de muestreo.
+- El procesamiento se realiza en ventanas de 10 segundos cosidas por el SDK; el comportamiento en fronteras de ventana no se detalla.
+- No se publican benchmarks de calidad (WER u otras metricas) ni datos sobre sesgos o tasas de alucinacion.
+- La disponibilidad esta ligada a versiones concretas del SDK (revisiones `v1.3`, `v1.4`, `v1.6` para Apple; `main` para Android); dejar `revision` sin fijar hace que cada version del SDK resuelva la revision con la que fue probada.
+- No se dispone de informacion sobre el rendimiento en hardware distinto de Apple Silicon y Snapdragon.
 
 ## Enlaces
 
-- [Hugging Face: TheStageAI/parakeet-tdt-0.6b-v3](https://huggingface.co/TheStageAI/parakeet-tdt-0.6b-v3)
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/TheStageAI/parakeet-tdt-0.6b-v3
+- Modelo original de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Plataforma TheStage: https://app.thestage.ai
+- TheStage Apple SDK: https://github.com/TheStageAI/AppleSDK
+- TheStage Android SDK: https://github.com/TheStageAI/AndroidSDK
+- Documentacion: https://docs.thestage.ai
+- Coleccion de modelos on-device: https://huggingface.co/collections/TheStageAI/ios-android-sdk-69a17f4744db23e25ab48be5
+- TheStageAI en X: https://x.com/TheStageAI
+- Contacto: contact@thestage.ai

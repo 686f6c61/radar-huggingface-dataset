@@ -2,107 +2,112 @@
 
 ## Resumen
 
-OpenInline Markdown FIM 7B · MLX-8bit es un ajuste fino del modelo Qwen2.5-Coder-7B de Alibaba, especializado en la tarea de *fill-in-the-middle* (FIM) sobre documentos Markdown en ingles. Lo desarrolla OpenInline, un proyecto centrado en herramientas de edicion asistida para editores de texto, y se distribuye como un checkpoint cuantizado a 8 bits en formato MLX, pensado para inferencia local en Apple silicon.
+OpenInline Markdown FIM 7B MLX-8bit es un checkpoint cuantizado en 8 bits del modelo OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-BF16, publicado por OpenInline. Deriva de Qwen2.5-Coder-7B, un transformer decoder-only de 7.000 millones de parametros, y esta especializado en una tarea muy concreta: la generacion de inserciones cortas en documentacion Markdown en ingles mediante el formato fill-in-the-middle (FIM), es decir, completar el hueco entre el texto previo y posterior al cursor.
 
-El modelo resuelve un problema concreto: sugerir una insercion breve y coherente en el hueco del cursor a partir del texto que lo precede y lo sigue, respetando la sintaxis Markdown (vallas de codigo, tablas, listas, enlaces). Se entrena mediante un LoRA de rango 16 sobre las 28 capas del transformer original y se integra en el editor OpenInline y en cualquier cliente compatible con los prompts FIM de Qwen.
+El modelo se distribuye en formato MLX safetensors con cuantizacion afina en grupos de 64 (8,09 GB de pesos) y esta pensado para ejecucion local en Apple silicon, integrado con la extension de VS Code de OpenInline y con servidores locales compatibles con la API `/v1`. No es un modelo conversacional generalista: su evaluacion se limita a inserciones cortas en ingles con un limite de 24 tokens, y el propio autor advierte de que la generacion larga, otros idiomas y el chat quedan fuera de la evaluacion.
 
-Es relevante porque los modelos genericos de codigo no estan optimizados para inserciones cortas y formateadas con precision, y porque la cuantizacion MLX-8bit reduce el peso a unos 8,10 GB, lo que permite ejecutarlo en portatiles Apple con memoria unificada moderada.
+Su relevancia actual es practica: permite autocompletado inline de documentacion tecnica sin depender de servicios en la nube, con un checkpoint ajustado mediante LoRA sobre el modelo base y cuantizado para reducir la huella de memoria en equipos Apple. La licencia Apache 2.0 facilita su uso comercial y su integracion en herramientas de desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B) con LoRA rango 16, alpha 32, sobre proyecciones de atencion y MLP de las 28 capas |
-| Parametros totales | 7B (modelo base Qwen2.5-Coder-7B); recuento exacto no verificado |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B), ajustado con LoRA y cuantizado |
+| Parametros totales | 7B (modelo base Qwen2.5-Coder-7B; el recuento de parametros del repo no esta verificado) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 8-bit con cuantizacion afin por grupos de 64; tambien disponibles BF16, MLX-4bit y GGUF en repositorios hermanos |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit con cuantizacion afina en grupos de 64 (MLX); existen variantes BF16, MLX-4bit y GGUF |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), libreria `mlx`; tamano del repo 16,2 GB, checkpoint 8,10 GB |
+| Formato de pesos | Safetensors MLX (2 ficheros: 5,32 GB y 2,78 GB; 8,09 GB de pesos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-Coder-7B, un transformer denso de 7B parametros y 28 capas. Sobre el se entrena un LoRA de rango 16 y alpha 32 aplicado a todas las proyecciones de atencion y MLP. El entrenamiento se divide en dos fases: una etapa inicial centrada en *lookup* (recuperacion de valores del contexto) y una segunda etapa, tras reiniciar el optimizador, sobre escritura natural, decisiones estructuradas y 8 ejemplos de *rehearsal* por actualizacion. El checkpoint seleccionado corresponde al paso 104 de la segunda etapa (B104 del estudio R8), tras 27.496 presentaciones de ejemplo y 27.080 filas de entrenamiento distintas.
+El modelo parte de Qwen2.5-Coder-7B, un transformer decoder-only denso de 7.000 millones de parametros con tokenizacion y plantilla `qwen`. Sobre esa base se aplico un ajuste LoRA orientado a la tarea de fill-in-the-middle en Markdown, que posteriormente se fusiono y se cuantizo a 8 bits con cuantizacion afina en grupos de 64 para su ejecucion con `mlx-lm` en Apple silicon.
 
-Los datos provienen de los datasets OpenInline FIM, Markdown Decisions y Markdown Practice, con una guia de reconstruccion publicada. La cuantizacion posterior a 8 bits se aplica con grupos afines de 64 elementos, orientada a ejecucion en Apple silicon mediante MLX. El modelo usa el formato FIM nativo de Qwen con las etiquetas de prefijo, sufijo y medio, y se recomienda decodificacion codiciosa (temperatura 0) con un limite de 24 tokens para inserciones cortas.
+El entrenamiento utiliza los datasets publicados por el autor: OpenInline/OpenInline-FIM, OpenInline/Markdown-Decisions y OpenInline/Markdown-Practice. El prompt emplea las etiquetas especiales FIM (`<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`) y la inferencia de referencia usa decodificacion codiciosa (`temp=0.0`) con un maximo de 24 tokens. El autor indica que el checkpoint v0.2.0 prioriza la escritura cotidiana y el formateo Markdown frente a una mayor abstencion: una dosis mayor de "rehearsal" en desarrollo reducia las suposiciones no respaldadas, pero dejaba con frecuencia los bloques de codigo sin cerrar. No se dispone de datos sobre numero de tokens de entrenamiento, composicion exacta del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y completado de huecos (fill-in-the-middle) en documentos Markdown en ingles.
-- Sugerencia de inserciones breves condicionadas por el texto anterior y posterior al cursor.
-- Formateo Markdown: vallas de codigo, tablas, listas, separadores e indentacion.
-- Completado de valores en campos estructurados (rutas, nombres, fechas) a partir de evidencia presente en el contexto.
-- Capacidad de abstenerse (EOS inmediato) cuando no hay informacion suficiente, aunque el checkpoint prioriza la escritura cotidiana sobre la abstencion.
-- Integracion con clientes que soportan prompts FIM de Qwen y con el editor OpenInline.
-- No soporta tool calling, agentes, vision ni audio segun la informacion disponible.
-- Multilingue: no; solo ingles.
+- Generacion de inserciones cortas de texto en Markdown en ingles mediante FIM, usando el contexto a ambos lados del cursor.
+- Completado de documentacion, notas y reportes tecnicos, incluidos campos estructurados (fechas, nombres, comandos, enlaces) cuando hay evidencia en el contexto.
+- Tareas de formateo Markdown: tablas, separadores, bloques de codigo e indentacion (con caveats, ver limitaciones).
+- Capacidad de abstencion parcial: puede devolver EOS inmediato cuando no hay sugerencia fiable, aunque el autor senala que v0.2.0 favorece sugerir frente a abstenerse.
+- Integracion con la extension de VS Code de OpenInline y con servidores locales compatibles con `/v1` usando la plantilla `qwen`.
+- No dispone de modo chat ni de capacidades de vision, audio, tool calling o razonamiento multi-paso documentadas; la evaluacion del autor excluye explicitamente el chat y la generacion larga.
 
 ## Casos de uso
 
-- Autocompletado en editores de Markdown: el modelo sugiere la insercion exacta en el cursor usando el texto previo y posterior, adecuado para notas tecnicas y documentacion en ingles por su entrenamiento especifico en FIM.
-- Edicion local en Apple silicon: al estar cuantizado a 8 bits en MLX (8,10 GB), permite inferencia en portatiles con memoria unificada sin depender de la nube, ideal para flujos de privacidad.
-- Completado de rutas y valores en documentacion: en escenarios con evidencia a ambos lados del cursor (por ejemplo, rutas de directorios o nombres de ficheros), el modelo rellena el campo con el valor correcto; el autor reporta 185/192 aciertos exactos de campo en su revision de desarrollo.
-- Generacion de fragmentos de codigo dentro de bloques Markdown: puede cerrar vallas de codigo y completar lineas cortas en documentacion tecnica, aunque conviene revisar manualmente los cierres de bloque.
-- Asistencia en informes y notas estructuradas: util para completar tablas y listas en documentos en ingles, con revision humana obligatoria por el riesgo de inserciones incorrectas.
-- Integracion en pipelines de documentacion: el modelo puede servir como backend de sugerencias en herramientas de edicion que consuman prompts FIM de Qwen, con un tope de 24 tokens por sugerencia.
+- Autocompletado inline en VS Code: el modelo sugiere inserciones de hasta 24 tokens en documentacion Markdown mientras se escribe, con la extension OpenInline conectada a un servidor local en Apple silicon; las peticiones no salen del equipo.
+- Edicion local de documentacion tecnica: completar campos de checklists de release, tablas de parametros o listas de pasos donde el contexto anterior y posterior ya contienen la informacion necesaria.
+- Generacion de campos estructurados en notas: rellenar valores como rutas, versiones o fechas cuando aparecen referenciados en el texto circundante, aprovechando la mejora de v0.2.0 en "exact fields" (185/192 frente a 145/192 en la version anterior).
+- Relleno de plantillas Markdown en pipelines internos: completar huecos en documentos generados automaticamente (por ejemplo, informes de build o changelogs) antes de una revision humana, siempre con revision obligatoria de numeros, enlaces y comandos.
+- Asistente de escritura para notas de desarrollo: sugerir frases cortas en ingles dentro de documentos existentes, aceptando con Tab solo las que encajen con el contexto.
+- Prototipado de herramientas FIM locales: servir como referencia de implementacion para desarrolladores que quieran construir sus propios clientes de autocompletado sobre `mlx-lm` con el formato FIM y decodificacion codiciosa.
+- Evaluacion comparativa de cuantizaciones: usar este checkpoint MLX-8bit junto a las variantes BF16, MLX-4bit y GGUF para medir el impacto de la cuantizacion en la calidad de las inserciones en hardware Apple.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion interna de desarrollo (600 prompts, revision local) comparando este checkpoint con la version anterior MLX-8bit (v0.1.0-rc1). No son tasas de aceptacion de usuario.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica unicamente comprobaciones de desarrollo propias sobre 600 prompts y una comparativa interna entre versiones:
 
-| Metrica | MLX-8bit anterior | MLX-8bit actual |
-|---|---:|---:|
-| Escritura util /72 | 46 | 50 |
-| Formato exacto /132 | 91 | 81 |
-| Paradas intactas /12 | 10 | 11 |
-| Campo exacto /192 | 145 | 185 |
-| Ofertas no soportadas /192 (menor es mejor) | 188 | 57 |
-| Correcciones tras cursor /24 | 19 | 22 |
-| Paradas parciales /48 | 2 | 23 |
+| Check (revision local, 600 prompts) | v0.1.0-rc1 | v0.2.0 | Cambio |
+|---|---:|---:|---:|
+| Useful writing | 46 / 72 | 50 / 72 | +4 |
+| Exact formatting | 91 / 132 | 81 / 132 | −10 |
+| Intact stops | 10 / 12 | 11 / 12 | +1 |
+| Exact fields | 145 / 192 | 185 / 192 | +40 |
+| Unsupported offers (menor es mejor) | 188 / 192 | 57 / 192 | −131 |
+| Corrections after cursor | 19 / 24 | 22 / 24 | +3 |
+| Partial stops | 2 / 48 | 23 / 48 | +21 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La revision local incluyo 72 huecos de escritura natural valorados por un revisor de IA, 144 tareas de formateo creadas por el autor y 384 peticiones de 24 escenarios ficticios con evidencia a ambos lados del cursor. El autor advierte de que son comprobaciones de desarrollo, no tasas de aceptacion de usuarios, y que las diferencias pequenas pueden ser ruido. Tambien menciona una comparativa MLX 8-bit sobre 588 casos Markdown puntuados con OpenInline Quality Score (OQS) y OQS-250, cuyo resultado numerico no se detalla en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: aproximadamente 8,10 GB para el checkpoint MLX-8bit; existen variantes MLX-4bit, GGUF y BF16 en repositorios hermanos.
-- GPU recomendadas: Apple silicon (M1/M2/M3/M4) con memoria unificada suficiente para cargar 8,10 GB mas el overhead del runtime MLX; el autor no especifica modelos concretos.
-- Compatibilidad con GPU consumer NVIDIA: no confirmada en la informacion disponible; el repo esta orientado a MLX, aunque existe una variante GGUF para llama.cpp y una BF16 para CUDA.
-- Opciones de despliegue: `mlx_lm` (load/generate), llama.cpp mediante la variante GGUF, y otros clientes compatibles con prompts FIM de Qwen.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor indica que CUDA BF16, MLX y llama.cpp pueden producir respuestas distintas.
+- Pesos del checkpoint: 8,09 GB en safetensors MLX (dos ficheros de 5,32 GB y 2,78 GB); el repo ocupa 16,2 GB en total.
+- VRAM/memoria unificada estimada: al menos ~10-12 GB para cargar los pesos en 8 bits mas overhead de contexto y runtime; no hay cifras oficiales publicadas.
+- Hardware objetivo: Apple silicon (el autor indica explicitamente "local editing on Apple silicon" y el uso de `mlx-lm`); no se documenta soporte CUDA para este checkpoint concreto.
+- GPU consumer: no se proporcionan datos de compatibilidad con GPUs NVIDIA; el autor senala que CUDA BF16, MLX y llama.cpp pueden producir respuestas distintas.
+- Opciones de despliegue: `mlx-lm` (libreria declarada), servidor local oMLX compatible con `/v1` y plantilla `qwen`; existen variantes GGUF para llama.cpp y BF16 para otros entornos.
+- Latencia y throughput: no disponibles. La inferencia de referencia usa decodificacion codiciosa con `max_tokens=24`, lo que da una idea del regimen de generacion esperado (inserciones muy cortas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| OpenInline Markdown FIM 7B MLX-8bit | 7B | No disponible | FIM en Markdown, ingles | Apache 2.0 | Hugging Face (MLX-8bit, MLX-4bit, GGUF, BF16) |
-| Qwen2.5-Coder-7B (base) | 7B | No disponible en esta ficha | Codigo general, multilingue | Apache 2.0 (Qwen) | Hugging Face |
-| OpenInline Markdown FIM 7B MLX-4bit | 7B | No disponible | Igual, cuantizacion 4 bits | Apache 2.0 | Hugging Face |
-| OpenInline Markdown FIM 7B GGUF | 7B | No disponible | Igual, para llama.cpp | Apache 2.0 | Hugging Face |
+| OpenInline Markdown FIM 7B MLX-8bit (este) | 7B | No disponible | FIM en Markdown (ingles) | Apache 2.0 | MLX safetensors 8-bit |
+| OpenInline Markdown FIM 7B BF16 | 7B | No disponible | FIM en Markdown (ingles) | Apache 2.0 | Safetensors BF16 |
+| OpenInline Markdown FIM 7B MLX-4bit | 7B | No disponible | FIM en Markdown (ingles) | Apache 2.0 | MLX safetensors 4-bit |
+| OpenInline Markdown FIM 7B GGUF | 7B | No disponible | FIM en Markdown (ingles) | Apache 2.0 | GGUF |
+| Qwen2.5-Coder-7B (base) | 7B | No disponible en la informacion | Codigo y texto general | Apache 2.0 (segun el modelo base) | Safetensors |
 
-No se dispone de datos comparativos de rendimiento frente a alternativas en la informacion proporcionada.
+Las alternativas mas directas son las otras cuantizaciones y formatos del mismo linaje OpenInline, que comparten arquitectura y entrenamiento pero difieren en precision y runtime (BF16 para maxima fidelidad, 4-bit para menor huella, GGUF para llama.cpp). Frente al Qwen2.5-Coder-7B base, este checkpoint sacrifica generalidad conversacional a cambio de especializacion en FIM Markdown. No se dispone de datos de benchmarks que permitan comparar rendimiento numerico con modelos de terceros.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al estar entrenado solo en ingles, el rendimiento en otros idiomas no esta evaluado.
-- Riesgo de alucinacion: el autor advierte que el modelo puede completar valores inciertos, ignorar correcciones, repetir texto cercano o detenerse antes de tiempo; nunca debe usarse una sugerencia para establecer un hecho.
-- Limitaciones de formato: esta version deja mas huecos de formato vacios que v0.1.0-rc1; conviene revisar separadores de tabla, vallas de codigo e indentacion.
-- Limitacion de contexto: la evaluacion se realizo solo con inserciones cortas en ingles con tope de 24 tokens; generacion larga, otros idiomas y chat quedan fuera del alcance evaluado.
-- Restricciones de licencia: Apache 2.0, con terminos heredados del modelo base Qwen; se recomienda revisar QWEN-LICENSE y los creditos de entrenamiento antes de uso comercial.
-- Caveat de produccion: los clientes en streaming pueden perder un espacio inicial aunque el modelo lo genere; mantener siempre revision humana activada.
-- Diferencia entre backends: CUDA BF16, MLX y llama.cpp pueden producir respuestas distintas para el mismo prompt.
+- Riesgo de alucinacion en valores: el autor advierte de que el modelo puede completar un valor incierto, ignorar una correccion, repetir texto cercano o detenerse demasiado pronto; nunca debe usarse una sugerencia para establecer un hecho.
+- Revision humana obligatoria de numeros, enlaces, comandos, nombres y fechas; el propio autor recomienda mantener la revision activada.
+- Ambito evaluado muy limitado: solo inserciones cortas en ingles con limite de 24 tokens; generacion larga, otros idiomas y chat quedan fuera de la evaluacion.
+- Regresion en formateo: v0.2.0 empeoro en "Exact formatting" (81/132 frente a 91/132); revisar separadores de tablas, bloques de codigo e indentacion, ya que deja mas huecos de formateo vacios que v0.1.0-rc1.
+- Mayor tendencia a detenciones parciales (23/48 frente a 2/48), lo que puede producir inserciones truncadas.
+- Prioriza sugerir frente a abstenerse: en desarrollo, una dosis mayor de rehearsal reducia las suposiciones no respaldadas pero dejaba bloques de codigo abiertos.
+- Los clientes en streaming pueden eliminar un espacio inicial aunque el modelo lo haya generado.
+- Solo ingles: no hay soporte multilingue documentado.
+- Diferencia de resultados entre backends: CUDA BF16, MLX y llama.cpp pueden producir respuestas distintas.
+- Las cifras de calidad son comprobaciones de desarrollo internas, no tasas de aceptacion de usuarios; diferencias pequenas pueden ser ruido estadistico.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-MLX-8bit
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B
-- LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-LoRA/tree/v0.2.0
-- BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-BF16/tree/v0.2.0
-- MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-MLX-4bit/tree/v0.2.0
-- GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-GGUF/tree/v0.2.0
-- Editor OpenInline: https://github.com/OpenInline/OpenInline
-- Recursos de entrenamiento: https://github.com/OpenInline/training
-- Dataset OpenInline FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
-- Dataset Markdown Decisions: https://huggingface.co/datasets/OpenInline/Markdown-Decisions
-- Dataset Markdown Practice: https://huggingface.co/datasets/OpenInline/Markdown-Practice/tree/849b9c6a11ad66fa0118664ff63d9aac7551fe97
-- Guia de reproduccion: https://huggingface.co/datasets/OpenInline/Markdown-Practice/blob/849b9c6a11ad66fa0118664ff63d9aac7551fe97/REPRODUCE.md
+- Modelo en Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-MLX-8bit
+- Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-MLX-8bit/blob/main/SHA256SUMS
+- Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-BF16
+- Variante LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-LoRA
+- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-MLX-4bit
+- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Markdown-FIM-GGUF
+- Documentacion: https://docs.openinline.dev/
+- Proveedor oMLX: https://docs.openinline.dev/providers/omlx/
+- Guia de inicio: https://docs.openinline.dev/getting-started/
+- Configuracion de lenguajes: https://docs.openinline.dev/configuration/languages/#markdown
+- Repositorio GitHub: https://github.com/OpenInline/OpenInline
+- Extension VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Documentacion de evaluacion OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md

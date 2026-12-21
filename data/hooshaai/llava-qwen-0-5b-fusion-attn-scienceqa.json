@@ -66,11 +66,5 @@
       "value": 6.12
     }
   ],
-  "sources": [
-    {
-      "title": "Current Location - Google Maps - Link to Directions",
-      "url": "https://stackoverflow.com/questions/15042283/current-location-google-maps-link-to-directions",
-      "snippet": "Feb 23, 2013 · I'm trying to do what seemed to be an easy thing but has resulted in some confusion. I'm trying to have a link going to …"
-    }
-  ]
+  "sources": []
 }

@@ -2,109 +2,96 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-3.55BPW-MTP es una cuantización de precisión mixta del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario Beling86 en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un checkpoint cuantizado con AutoRound (SignRound) orientado específicamente a servir el modelo con vLLM. El objetivo es reducir el peso del backbone de aproximadamente 52 GiB a una media de 3,5451 bits por peso, manteniendo una fidelidad alta respecto al modelo BF16 original.
+Beling86/Qwen3.8-Flash-Next-3.55BPW-MTP es una cuantizacion de precision mixta realizada con AutoRound sobre el modelo Qwen/Qwen3.8-Flash-Next, un modelo de lenguaje de arquitectura MoE (Mixture of Experts) orientado a generacion de texto. La cuantizacion emplea un promedio de 3,55 bits por peso considerando pesos empaquetados, escalas, puntos cero y las partes mantenidas en BF16, lo que reduce el peso del backbone no-PLE en GPU a 52,0 GiB frente a los cientos de gigabytes de la version en precision completa.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con atención lineal GDN (Gated Delta Net) y atención QSA, que incorpora una tabla de embeddings por capa (PLE, per-layer embedding) de 51,2 mil millones de parámetros en FP8. La cuantización preserva esa tabla PLE en su formato oficial FP8 E4M3 con escala global, mientras que el resto del backbone se distribuye en W4A16, W3A16, W8A16 y BF16 según la sensibilidad de cada capa. Además, incluye una cabeza MTP (multi-token prediction) empaquetada para decodificación especulativa.
+El checkpoint incluye ademas una cabeza de decodificacion especulativa MTP (Multi-Token Prediction) empaquetada en W4 g128 simetrico, con un coste adicional de 1,3 GiB. La tabla de embeddings por capa (PLE, 51,2 B de parametros) se mantiene en FP8 E4M3 con su escala global oficial de Qwen (~47,7 GiB) y esta pensada para ser descargada a memoria host mediante vLLM. El modelo esta disenado especificamente para servir con vLLM y requiere un parche previo (`vllm-patch.py`) para el lookup de bit-width en RoutedExperts.
 
-La relevancia de esta ficha es práctica: permite ejecutar un modelo MoE grande en GPUs de menor capacidad al reducir el backbone a 51,969 GiB y descargar la tabla PLE a memoria de host. Es una pieza de infraestructura de despliegue, no un modelo nuevo, y su utilidad depende de parchear vLLM y de disponer de suficiente memoria de host para la PLE.
+Su relevancia radica en que permite ejecutar un modelo MoE de gran tamano con decodificacion especulativa en infraestructura GPU de gama alta pero manejable, manteniendo una fidelidad alta frente al BF16 original (KL media de 0,107 en evaluacion full-vocabulary y 91,7% de acuerdo top-1).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención lineal GDN y atención QSA; incluye PLE (per-layer embedding) y cabeza MTP |
-| Parametros totales | 15.531.084.195 (según safetensors del repo cuantizado) |
+| Arquitectura | MoE (Mixture of Experts) con atencion lineal GDN, self-attention QSA y hyper-connections; modelo base Qwen/Qwen3.8-Flash-Next |
+| Parametros totales | no disponible (el recuento del repo no esta verificado; el backbone no-PLE ocupa 52,0 GiB en GPU y la PLE suma 51,2 B de parametros en FP8) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precisión mixta: W4A16 g128 sim, W3A16 g64 sim, W3A16 g128 sim, W8A16 g128 sim, BF16 y FP8 E4M3 (PLE) |
+| Tipos de cuantizacion | AutoRound mixed-precision: W4A16 g128 sym, W3A16 g64 sym, W3A16 g128 sym, W8A16 g128 sym, BF16, FP8 E4M3 (PLE); promedio 3,55 bits por peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (formato `auto_round:auto_gptq`), compatible con transformers y vLLM |
+| Formato de pesos | safetensors (formato `auto_round:auto_gptq`), shards PLE en `ple-*.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer MoE con 48 capas de expertos enrutados, atención lineal GDN y atención QSA, más una tabla de embeddings por capa (PLE) de 51,2 B de parámetros. Esta cuantización no entrena el modelo: aplica AutoRound 0.16.1 (SignRound) con 400 iteraciones por bloque y 192 muestras de calibración de 2.048 tokens cada una, usando la plantilla ChatML nativa de Qwen y un corpus de cinco dominios (chat, code, math, long, prose) con control de SHA y plantilla. Se usa `best-MSE=False` y el formato `auto_round:auto_gptq`.
+El modelo base Qwen/Qwen3.8-Flash-Next presenta una arquitectura MoE con componentes hibridos: atencion lineal GDN (Gated Delta Network), self-attention QSA (con `indexer.index_qk_proj`), hyper-connections y una tabla de embeddings por capa (PLE) de 51,2 B de parametros. La cuantizacion se aplica de forma diferenciada por componente: los expertos enrutados de las capas 46 y 47 se mantienen en W4A16 g128 simetrico; los de 11 capas (1, 3, 37, 38, 39, 40, 41, 42, 43, 44, 45) en W3A16 g64 simetrico; y los de las 35 capas restantes en W3A16 g128 simetrico. La atencion lineal GDN, la self-attention QSA y los expertos compartidos (`mlp.shared_expert`) se cuantizan en W8A16 g128 simetrico, mientras que gates, proyecciones `in_proj_a/b`, hyper-connections, proyecciones PLE, embeddings, LM head y normas permanecen en BF16. La PLE usa el tensor FP8 E4M3 oficial de Qwen con su escala global.
 
-La distribución de precisión es selectiva: los expertos enrutados de las capas 46 y 47 se mantienen en W4A16 g128; once capas (1, 3, 37 a 45) usan W3A16 g64; las 35 capas restantes usan W3A16 g128; la atención GDN, la QSA (incluido `indexer.index_qk_proj`) y los expertos compartidos usan W8A16 g128; y puertas, proyecciones `in_proj_a/b`, hiperconexiones, proyecciones PLE, embeddings, LM head y normas quedan en BF16. La cabeza MTP se empaqueta con expertos W4A16 g128 y QSA/`fc_*` en W8A16 g128. La tabla PLE se conserva en FP8 E4M3 con escala global oficial de Qwen y vLLM la descarga a memoria de host.
+El proceso de cuantizacion emplea AutoRound 0.16.1 (SignRound) con 192 x 2.048 tokens (0,39 M tokens) de un conjunto de calibracion balanceado en cinco dominios (chat, codigo, matematicas, contexto largo y prosa) usando la plantilla ChatML de Qwen. La cabeza MTP (`mtp.layers.0`) se empaqueta con expertos en W4A16 g128 sym, `self_attn` (incluido `index_qk_proj`) y `fc_*` en W8A16 g128 sym, y gate/shared/HC/normas en BF16. No se dispone de informacion sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto conversacional y de prosa, con fidelidad medida sobre el modelo BF16 en el dominio prose (KL medio 0,19161).
-- Generación de código: es el dominio con mejor fidelidad de la cuantización (KL medio 0,08917 y 95,60 % de acuerdo top-1).
-- Razonamiento matemático: KL medio 0,06035 y 94,84 % de acuerdo top-1.
-- Razonamiento multi-turno y contexto largo, gracias a la ventana del modelo base (longitud exacta no disponible).
-- Decodificación especulativa mediante la cabeza MTP incluida, que acelera la generación en vLLM.
-- Soporte de tool calling y function calling: heredado del modelo base, no verificado en esta ficha.
-- Capacidades de agente y razonamiento multi-paso: heredadas del modelo base, no verificadas en esta ficha.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional (pipeline text-generation, tags `conversational`).
+- Razonamiento y matematicas: la evaluacion de fidelidad incluye dominios de math y chat con KL reducida.
+- Generacion de codigo: dominio code evaluado con 95,6% de acuerdo top-1 frente al BF16.
+- Procesamiento de contexto largo: el conjunto de calibracion incluye dominio long-context.
+- Decodificacion especulativa mediante cabeza MTP empaquetada (W4 g128 sym), que acelera la generacion en vLLM.
+- Compatibilidad con endpoints (`endpoints_compatible`) y despliegue en vLLM.
+- No se dispone de informacion sobre tool calling, function calling, agentes, capacidades multilingues especificas, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Despliegue de inferencia en producción con vLLM: el checkpoint está empaquetado para `vllm serve` con `--trust-remote-code`, lo que permite servir el modelo con el backbone en 51,969 GiB y la PLE en memoria de host, reduciendo la VRAM necesaria frente al BF16.
-- Generación de código asistida: el dominio code es el que mejor conserva la fidelidad (95,60 % top-1), por lo que es adecuado para autocompletado, revisión y generación de parches en pipelines de desarrollo.
-- Razonamiento matemático y resolución de problemas: con 94,84 % de acuerdo top-1 en math, sirve para tutores automáticos o verificación de cálculos paso a paso.
-- Chat multi-turno con contexto largo: la arquitectura GDN/QSA y la ventana del modelo base permiten conversaciones extensas; la fidelidad en chat es algo menor (88,69 % top-1), por lo que conviene validar respuestas críticas.
-- Evaluación comparativa de cuantizaciones: el repo documenta la evolución desde 3.48BPW y las métricas KL, lo que lo hace útil como referencia para estudiar el impacto de la precisión mixta en MoE.
-- Decodificación especulativa en servicios de baja latencia: la cabeza MTP empaquetada permite activar speculative decoding en vLLM para aumentar el throughput en cargas de generación larga.
-- Investigación sobre embeddings por capa: al conservar la PLE oficial en FP8 con escala global, sirve para experimentar con offload a host y arquitecturas de embedding de gran tamaño.
+- Servicio de chat conversacional en produccion: el modelo puede gestionar conversaciones multi-turno con la plantilla ChatML de Qwen, sirviendose en vLLM con la cabeza MTP para reducir latencia por token generado.
+- Generacion de codigo asistida: el dominio code mantiene un 95,6% de acuerdo top-1 con el BF16 y un PPL practicamente identico (1,810 → 1,830), lo que lo hace adecuado para autocompletado y generacion de codigo en pipelines internos.
+- Razonamiento matematico: el dominio math presenta KL media de 0,060 y 94,8% de acuerdo top-1, apto para resolver problemas matematicos en entornos de evaluacion o tutoria.
+- Procesamiento de documentos largos: el dominio long-context del calibrado y la arquitectura hibrida GDN/QSA permiten trabajar con entradas extensas, aunque la longitud de contexto exacta no esta documentada.
+- Despliegue en infraestructura GPU de gama alta: el backbone no-PLE ocupa 52,0 GiB en GPU y la PLE se descarga a memoria host, lo que permite servir el modelo en nodos con GPU de 80 GB o superiores.
+- Evaluacion comparativa de cuantizaciones: la model card proporciona metricas de fidelidad KL full-vocabulary por dominio, util para investigar el impacto de la cuantizacion mixta en modelos MoE.
+- Decodificacion especulativa en produccion: la cabeza MTP incluida permite acelerar la inferencia en vLLM sin cargar un modelo draft separado.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad de la cuantización frente al modelo BF16, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación.
+Fidelidad frente a BF16 (KL teacher-forced full-vocabulary sobre 24 x 1.024 tokens, con PLE activa en ambos):
 
-| Dominio | Posiciones | KL medio | KL mediana | KL P99 | Acuerdo top-1 | PPL bf16 → quant |
+| Dominio | Posiciones | KL media | KL mediana | KL P99 | Acuerdo top-1 | PPL (BF16 → Quant) |
 |---|---:|---:|---:|---:|---:|---:|
-| all | 24552 | 0,10734 | 0,00854 | 1,7738 | 91,70 % | 3,486 → 3,408 |
-| chat | 10230 | 0,10621 | 0,02603 | 1,4421 | 88,69 % | 7,668 → 6,898 |
-| code | 5115 | 0,08917 | 0,00035 | 1,6966 | 95,60 % | 1,810 → 1,830 |
-| math | 5115 | 0,06035 | 0,00257 | 1,1911 | 94,84 % | 2,317 → 2,388 |
-| prose | 4092 | 0,19161 | 0,00619 | 2,6749 | 90,42 % | 1,837 → 1,986 |
+| Overall | 24552 | 0,107 | 0,0085 | 1,77 | 91,7% | 3,486 → 3,408 |
+| Chat | 10230 | 0,106 | 0,026 | 1,44 | 88,7% | 7,668 → 6,898 |
+| Code | 5115 | 0,089 | 0,0003 | 1,70 | 95,6% | 1,810 → 1,830 |
+| Math | 5115 | 0,060 | 0,0026 | 1,19 | 94,8% | 2,317 → 2,388 |
+| Prose | 4092 | 0,192 | 0,0062 | 2,67 | 90,4% | 1,837 → 1,986 |
 
-KL P99.9: 4,8578; KL máximo: 14,022. La evaluación se hizo con teacher forcing sobre vocabulario completo, con PLE activa en ambos lados (BF16 transmitida por SSD frente a FP8 oficial).
-
-Evolución documentada:
-
-| Checkpoint | Cambios clave | KL medio | KL P99 | Top-1 |
-|---|---|---:|---:|---:|
-| 3.48BPW | Todos los MoE en W3 g128, shared_expert BF16, 104 × 2048, best-MSE=True | 0,12488 | 2,0779 | 90,92 % |
-| Nov 18 3.55BPW-MTP | W4 en L46-47, W3 g64 en L1,3,37-45, W8 en shared_expert, index_qk_proj y MTP; plantilla ajena y best-MSE=True | 0,15897 | 2,4166 | 90,26 % |
-| 3.55BPW-MTP (actual) | Corpus nativo ChatML de cinco dominios, 192 × 2048, BS=8, 400 iteraciones, best-MSE=False | 0,10734 | 1,7738 | 91,70 % |
+P99.9 KL: 4,8578; max: 14,022. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el backbone no PLE: 51,969 GiB en el formato empaquetado del repo.
-- La tabla PLE (unos 47,7 GiB en FP8) se descarga a memoria de host mediante vLLM con `--engram-config '{"cpu_offload": true, "use_thp": true}'`; se necesita RAM de host suficiente para alojarla.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, el backbone requiere GPUs de 80 GB o superiores (A100 80 GB, H100 80 GB) o configuraciones multi-GPU.
-- GPU de consumo: el backbone de 51,969 GiB no cabe en GPUs consumer de 24 GB o 48 GB sin offload adicional; no se documenta una variante GGUF.
-- Opciones de despliegue: vLLM con `--trust-remote-code`, `--dtype bfloat16` y el parche `vllm-patch.py` para la búsqueda de bit-width de INC RoutedExperts. No se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la cabeza MTP está pensada para decodificación especulativa y mejorar el throughput, pero no se publican cifras.
+- VRAM estimada para inferencia: 52,0 GiB para el backbone no-PLE en GPU, mas 1,3 GiB de la cabeza MTP; la PLE (~47,7 GiB en FP8) se descarga a memoria host mediante vLLM (`cpu_offload: true`), por lo que se requiere RAM de host adicional del orden de 48 GiB.
+- GPU recomendadas: GPU con 80 GB o mas de VRAM (A100 80GB, H100, H200) para alojar el backbone y la cabeza MTP con margen para KV cache.
+- No cabe en GPU de consumo (RTX 4090 de 24 GB) ni en GPUs de gama profesional de 48 GB.
+- Opciones de despliegue: vLLM con `--trust-remote-code --dtype bfloat16 --engram-config '{"cpu_offload": true, "use_thp": true}'` y aplicando previamente `vllm-patch.py`; no se documentan soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Beling86/Qwen3.8-Flash-Next-3.55BPW-MTP | 15,53 B (según safetensors) | no disponible | safetensors, AutoRound mixto | no disponible | Hugging Face, 89 descargas |
-| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | safetensors BF16/FP8 | no disponible | Hugging Face |
-| Qwen3.8-Flash-Next-3.48BPW (mismo autor) | no disponible | no disponible | safetensors, AutoRound W3 | no disponible | Hugging Face |
+| Beling86/Qwen3.8-Flash-Next-3.55BPW-MTP | no disponible (backbone 52,0 GiB + PLE 51,2 B) | no disponible | safetensors (AutoRound mixed-precision) | no disponible | Hugging Face, 91 descargas |
+| Qwen/Qwen3.8-Flash-Next (BF16 original) | no disponible | no disponible | safetensors BF16 | no disponible | Hugging Face (modelo base) |
+| Otras cuantizaciones del mismo modelo base | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de tareas para comparar con alternativas de la misma categoría; la comparación se limita a formato, tamaño y fidelidad KL documentada.
+No se dispone de datos suficientes para comparar con alternativas de la misma categoria (mismo tamano o misma tarea).
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es una cuantización del modelo base, por lo que hereda sus sesgos y limitaciones, no documentados en la información disponible.
-- Riesgo de alucinación inherente al modelo base; la cuantización añade una divergencia medible (KL medio 0,10734, máximo 14,022), mayor en prosa y chat.
-- El dominio chat presenta el peor acuerdo top-1 (88,69 %) y la prosa el mayor KL medio (0,19161); conviene validar respuestas en esos dominios.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar la licencia del modelo base Qwen/Qwen3.8-Flash-Next.
-- Requiere parchear vLLM con `vllm-patch.py`; sin el parche, la búsqueda de bit-width de INC RoutedExperts puede fallar.
-- Depende de offload de la PLE a memoria de host, lo que añade requisitos de RAM y puede afectar a la latencia.
-- Longitud de contexto e idiomas soportados no disponibles en la información proporcionada.
-- El repo ocupa 163,1 GB, muy por encima del backbone, por la inclusión de la PLE y artefactos auxiliares.
-- No se documentan variantes GGUF ni soporte para llama.cpp u Ollama.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe verificarse en la model card del modelo base Qwen/Qwen3.8-Flash-Next.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- Requiere aplicar `vllm-patch.py` antes de servir con vLLM; sin el parche, el lookup de bit-width en RoutedExperts falla.
+- Depende de `--trust-remote-code` y de la configuracion `engram-config` para la descarga de la PLE a memoria host; sin `cpu_offload` la PLE no cabe en GPU.
+- Riesgo de alucinacion: no se han publicado evaluaciones de alucinacion; la cuantizacion introduce desviaciones (KL P99 de 1,77 en overall y P99.9 de 4,8578), especialmente en prosa (KL media 0,192).
+- El dominio prose muestra la mayor degradacion relativa (PPL 1,837 → 1,986), por lo que la generacion creativa o literaria puede verse mas afectada.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto maxima.
+- El checkpoint esta disenado exclusivamente para vLLM; no se documenta compatibilidad con otros motores de inferencia.
+- Solo 91 descargas y 0 likes: el modelo tiene validacion comunitaria muy limitada.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/Beling86/Qwen3.8-Flash-Next-3.55BPW-MTP
+- Hugging Face: https://huggingface.co/Beling86/Qwen3.8-Flash-Next-3.55BPW-MTP
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio AutoRound: no disponible en la información proporcionada
-- Paper o blog de AutoRound: no disponible en la información proporcionada
-- Documentación de vLLM: no disponible en la información proporcionada

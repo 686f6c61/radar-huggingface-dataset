@@ -2,80 +2,81 @@
 
 ## Resumen
 
-EMCoP (Efficient Multi-Task Cooperative Perception) es un conjunto de cinco modelos entrenados para percepción cooperativa entre vehículos (V2X) y planificación de trayectorias. Lo desarrolla el grupo UCR Vision and Learning Group y se publica bajo licencia Apache 2.0 en Hugging Face. El problema que aborda es el coste de comunicación en sistemas cooperativos: en lugar de compartir todas las características perceptivas entre vehículos, EMCoP aprende una política conjunta que decide qué información debe transmitirse para mantener la calidad de la planificación de trayectoria mientras se reduce el ancho de banda consumido.
+EMCoP (Efficient Multi-Task Cooperative Perception) es un conjunto de cinco pesos entrenados para conduccion cooperativa V2X, desarrollado por el grupo UCR-VLG y publicado bajo el identificador `UCR-VLG/EMCoP` en Hugging Face. No es un modelo de lenguaje: es una politica conjunta de comunicacion y planificacion de trayectorias que aprende que informacion deben intercambiar los vehiculos entre si para mantener la calidad de la planificacion mientras se reduce el volumen de comunicacion.
 
-El repositorio contiene cinco componentes en formato Safetensors: una política conjunta de comunicación (`policy.safetensors`), un planificador de trayectorias (`planner.safetensors`), un detector de objetos DiscoNet (`detection.safetensors`), un modelo de segmentación DiscoNet (`segmentation.safetensors`) y un predictor de movimiento CMP (`motion.safetensors`). Está pensado para evaluarse sobre el conjunto de datos V2X-Sim 2.0 y se distribuye como pipeline de reinforcement learning.
+El paquete incluye una politica de comunicacion (`policy.safetensors`), un planificador de trayectorias (`planner.safetensors`), un detector de objetos DiscoNet (`detection.safetensors`), un modelo de segmentacion DiscoNet (`segmentation.safetensors`) y un predictor de movimiento CMP (`motion.safetensors`). Se evalua sobre el conjunto de datos V2X-Sim 2.0 y se distribuye con licencia Apache 2.0.
 
-Es relevante ahora porque la percepción cooperativa es una línea activa de investigación en conducción autónoma, y la eficiencia comunicativa es uno de sus cuellos de botella prácticos. El modelo está orientado exclusivamente a investigación sobre datos grabados, no al control de vehículos en vía pública.
+Su relevancia actual reside en el uso de aprendizaje por refuerzo para decidir dinamicamente que mensajes compartir en entornos cooperativos multi-tarea, un problema critico en sistemas V2X donde el ancho de banda es limitado y la latencia afecta directamente a la seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (conjunto de cinco componentes: política de comunicación, planificador de trayectorias, detector DiscoNet, segmentación DiscoNet y predictor de movimiento CMP) |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado; no se infiere del tamaño del repo) |
-| Parametros activos | No disponible |
+| Arquitectura | No disponible (modelo de percepcion cooperativa y planificacion; componentes DiscoNet y CMP) |
+| Parametros totales | No disponible (el recuento no esta verificado y no debe inferirse del tamano del repo) |
+| Parametros activos | No aplica |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | Ingles (etiqueta `language: en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PyTorch) |
+| Formato de pesos | Safetensors (cinco ficheros: policy, planner, detection, segmentation, motion) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe EMCoP como una política conjunta que aprende qué deben compartir los vehículos entre múltiples tareas de percepción, con el objetivo de preservar la calidad de la planificación de trayectorias mientras se reduce la comunicación. El sistema se compone de cinco módulos empaquetados por separado: la política de comunicación conjunta, el planificador de trayectorias, un detector de objetos DiscoNet, un modelo de segmentación DiscoNet y un predictor de movimiento CMP.
+EMCoP combina varios modulos especializados: un detector de objetos y un modelo de segmentacion basados en DiscoNet, un predictor de movimiento CMP y un planificador de trayectorias, coordinados por una politica conjunta entrenada mediante aprendizaje por refuerzo. La politica decide que informacion comparten los vehiculos en cada paso, de modo que las tareas de percepcion y la planificacion mantengan su calidad con menor trafico de comunicacion.
 
-El entrenamiento se enmarca en aprendizaje por refuerzo (etiqueta `reinforcement-learning` del repositorio) y se evalúa sobre V2X-Sim 2.0, un conjunto de datos de simulación de percepción cooperativa. La model card menciona una variante EMCoP-RL evaluable con `--policy-only`, que corresponde a EMCoP sin omisión de actualizaciones (update skipping). No se detallan en la información disponible el número de tokens, la composición del dataset de entrenamiento ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se realiza sobre datos de conduccion cooperativa del dataset V2X-Sim 2.0. La model card no detalla el numero de tokens, la composicion exacta del dataset ni si se emplearon tecnicas adicionales como RLHF o DPO, por lo que esos datos figuran como no disponibles. La innovacion principal es el enfoque multi-tarea con una politica de comunicacion aprendida por refuerzo y la opcion `--policy-only` para evaluar EMCoP-RL sin omision de actualizaciones.
 
 ## Capacidades
 
-- Percepción cooperativa multi-tarea: detección de objetos, segmentación y predicción de movimiento mediante los módulos DiscoNet y CMP.
-- Planificación de trayectorias a partir de la información perceptiva compartida entre vehículos.
-- Política de comunicación aprendida: decide qué características transmitir entre vehículos para reducir el coste comunicativo.
-- Evaluación en el simulador V2X-Sim 2.0 con el pipeline de reinforcement learning del repositorio.
-- Modo de evaluación `--policy-only` para EMCoP-RL sin omisión de actualizaciones.
-- No se documentan capacidades de generación de texto, tool calling, agentes conversacionales ni multilingüismo más allá del inglés.
+- Percepcion cooperativa multi-vehiculo a partir de datos V2X.
+- Deteccion de objetos mediante DiscoNet.
+- Segmentacion semantica mediante DiscoNet.
+- Prediccion de movimiento con CMP.
+- Planificacion de trayectorias.
+- Politica de comunicacion aprendida por refuerzo que selecciona que compartir.
+- Evaluacion multi-tarea conjunta sobre V2X-Sim 2.0.
+- No dispone de generacion de texto, tool calling, agentes conversacionales ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigación en percepción cooperativa V2X: evaluar cómo distintas políticas de comunicación afectan a la precisión de detección y segmentación sobre V2X-Sim 2.0, usando los módulos DiscoNet incluidos.
-- Estudio de eficiencia comunicativa: comparar el rendimiento de EMCoP frente a esquemas de compartición completa, midiendo la reducción de ancho de banda frente a la degradación de la planificación de trayectorias.
-- Predicción de movimiento en entornos simulados: emplear `motion.safetensors` (CMP) para predecir trayectorias de agentes en escenarios cooperativos grabados.
-- Planificación de trayectorias en simulación: usar `planner.safetensors` junto con la política para generar trayectorias a partir de representaciones compartidas entre vehículos.
-- Reproducción de experimentos académicos: el repositorio incluye instrucciones de instalación y evaluación (`python -m emcop.run evaluate`) para replicar los resultados del artículo.
-- Desarrollo de nuevas políticas de comunicación: servir como línea base entrenada sobre la que comparar variantes de compartición selectiva de características en investigación.
-- Análisis de compromiso precisión-comunicación: estudiar el efecto de la omisión de actualizaciones (update skipping) comparando la ejecución estándar con `--policy-only`.
+- Investigacion en percepcion cooperativa V2X: el modelo permite reproducir experimentos sobre V2X-Sim 2.0 y comparar politicas de comunicacion en entornos simulados.
+- Estudio de reduccion de ancho de banda: la politica aprendida permite analizar cuanto trafico puede omitirse sin degradar la planificacion de trayectorias.
+- Evaluacion de planificadores de trayectorias: el componente `planner.safetensors` sirve para medir la calidad de la planificacion bajo distintas condiciones de comunicacion.
+- Benchmarking de deteccion y segmentacion cooperativa: los modelos DiscoNet incluidos permiten establecer lineas base en tareas de percepcion multi-vehiculo.
+- Prediccion de movimiento en escenarios simulados: el predictor CMP se emplea para evaluar la anticipacion de trayectorias de agentes cercanos.
+- Docencia y formacion en conduccion autonoma cooperativa: el paquete ofrece un caso completo de integracion de percepcion, prediccion y planificacion en un unico flujo reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,3 GB, pero no se infiere de él el tamaño de los pesos ni la VRAM necesaria.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 0,3 GB, pero el recuento de parametros no esta verificado y no debe usarse para inferir requisitos de memoria.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el flujo documentado es la ejecución mediante el paquete Python del repositorio (`python -m emcop.run evaluate`), que descarga y verifica los pesos automáticamente en el primer uso. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: el flujo oficial es la evaluacion mediante `python -m emcop.run evaluate` tras la instalacion descrita en el repositorio de GitHub; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de percepción cooperativa ni datos de rendimiento frente a alternativas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Uso restringido a investigación: la model card indica explícitamente que los modelos están pensados para investigación sobre datos de conducción cooperativa grabados, no para controlar vehículos en vía pública.
-- Dependencia del simulador: la evaluación está ligada a V2X-Sim 2.0; el comportamiento fuera de ese dominio no está documentado.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero no hay datos sobre fiabilidad de detección, segmentación o predicción fuera de los escenarios de evaluación.
-- Idiomas: solo inglés en los metadatos; no se documenta soporte multilingüe.
-- Licencia Apache 2.0: permite uso comercial con atribución, pero la advertencia de la model card limita el uso a investigación y prohíbe el control de vehículos en vía pública.
-- Datos no verificados: el recuento de parámetros no está verificado y no debe inferirse del tamaño del repositorio.
-- Repositorio con muy poca adopción (0 descargas, 1 like en el momento de la consulta), lo que limita la evidencia comunitaria sobre su funcionamiento.
+- Uso restringido a investigacion sobre datos de conduccion cooperativa grabados; la model card advierte explicitamente de que no debe emplearse para controlar vehiculos en carreteras publicas.
+- No es un modelo de lenguaje: no soporta generacion de texto, razonamiento conversacional ni tool calling.
+- Solo se declara soporte de ingles como idioma.
+- No se detallan sesgos conocidos ni tasas de alucinacion; en un modelo de percepcion y planificacion, los errores se manifiestan como fallos de deteccion, segmentacion o planificacion.
+- La licencia Apache 2.0 permite uso comercial, pero la advertencia de seguridad limita su aplicacion a entornos reales de conduccion.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio.
+- La evaluacion depende del dataset V2X-Sim 2.0 y de la preparacion de datos descrita en el repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UCR-VLG/EMCoP
-- Artículo (referencia en la model card, identificador placeholder): https://arxiv.org/abs/YYMM.NNNNN
-- Página del proyecto: https://ucr-vision-and-learning-group.github.io/EMCoP/
-- Código y configuración: https://github.com/UCR-Vision-and-Learning-Group/EMCoP
+- Paper: https://arxiv.org/pdf/2612.29142
+- Pagina del proyecto: https://ucr-vision-and-learning-group.github.io/EMCoP/
+- Codigo y setup: https://github.com/UCR-Vision-and-Learning-Group/EMCoP
 - Dataset V2X-Sim 2.0: https://huggingface.co/datasets/ai4ce-drive/V2X-Sim-2.0

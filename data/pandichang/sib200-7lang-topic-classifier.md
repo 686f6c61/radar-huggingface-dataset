@@ -2,91 +2,96 @@
 
 ## Resumen
 
-El modelo `sib200-7lang-topic-classifier` es un adaptador LoRA de clasificación de temas (7 clases) entrenado sobre el modelo base `togethercomputer/Qwen3.5-2B`. Lo desarrolla el usuario PandiChang en el contexto del Adaptive Intelligence Challenge (HackCulture x Adaption), empleando la plataforma Adaption (Adaptive Data + AutoScientist) para la adaptación de datos y el ajuste fino. Su propósito es clasificar oraciones cortas en siete idiomas de bajos recursos —wolof (wo), luo, igbo (ig), yoruba (yo), hausa (ha), jemer (km) y lao (lo)— dentro de las etiquetas ciencia/tecnología, viajes, política, deportes, salud, entretenimiento y geografía.
+`sib200-7lang-topic-classifier` es un adaptador LoRA de clasificación temática en siete clases (ciencia/tecnología, viajes, política, deportes, salud, entretenimiento y geografía) desarrollado por el usuario PandiChang sobre el modelo base `togethercomputer/Qwen3.5-2B`. Está orientado a siete idiomas de bajos recursos: wolof (wo), luo (luo), igbo (ig), yoruba (yo), hausa (ha), jemer (km) y lao (lo). El adaptador se entrenó con PEFT sobre el split de entrenamiento en idioma destino de SIB-200 (4.907 filas, 701 por idioma) y se publica bajo licencia Apache-2.0.
 
-El adaptador pesa aproximadamente 0,1 GB (solo los pesos LoRA, no el modelo base) y se distribuye en formato safetensors mediante la librería PEFT. El modelo base Qwen3.5-2B aporta una ventana de contexto amplia y capacidades multilingües, aunque el adaptador se ha entrenado exclusivamente sobre el split de idioma objetivo del benchmark SIB-200 (4.907 filas: 7 idiomas × 701 oraciones). Es relevante porque demuestra un flujo reproducible de ajuste fino ligero (LoRA r=16, alpha=32, 1 época, lr=1e-5) para tareas de clasificación multilingüe en idiomas con escasos recursos, con sellado de los índices de dev/test para evitar fugas entre oraciones paralelas.
+El modelo resuelve una tarea acotada de NLP multilingüe de bajos recursos: asignar una etiqueta temática a una frase corta en cualquiera de esos siete idiomas. Su relevancia radica en que cubre lenguas con muy poca cobertura en modelos comerciales y lo hace mediante un adaptador pequeño (el repositorio ocupa 0,1 GB) que se acopla a un modelo base de 2.000 millones de parámetros, lo que reduce el coste de entrenamiento y de almacenamiento frente a un ajuste completo.
 
-La licencia del adaptador es CC (según los metadatos de Hugging Face), mientras que la model card indica que se publica para uso de investigación y remite a la licencia del modelo base para los pesos originales. El dataset SIB-200 se distribuye bajo CC BY-SA 4.0.
+La ficha se basa únicamente en la información publicada en la model card y en los metadatos del repositorio de Hugging Face. No se han publicado métricas locales de precisión del adaptador ni resultados de benchmarks estándar, por lo que varios apartados indican "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer causal Qwen3.5-2B (r=16, alpha=32, dropout=0) |
-| Parametros totales | No disponible (adaptador de ~0,1 GB; el modelo base Qwen3.5-2B no detalla su conteo exacto en la información) |
+| Arquitectura | Adaptador LoRA (r=16, alpha=32, dropout=0) sobre un modelo base de tipo causal LM (Qwen3.5-2B); la arquitectura interna del base no se detalla en la model card |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 2B según su identificador |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-2B, no especificada) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantización depende del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; no se documentan cuantizaciones) |
 | Idiomas soportados | wo (wolof), luo, ig (igbo), yo (yoruba), ha (hausa), km (jemer), lo (lao) |
-| Licencia | CC (metadatos HF); la model card indica uso de investigación y remite a la licencia del modelo base |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Licencia | Apache-2.0 (adaptador y scripts); el fichero de datos derivado de SIB-200 es CC BY-SA 4.0; los pesos base siguen la licencia del modelo base |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); el repositorio no incluye los pesos base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA acoplado a `togethercomputer/Qwen3.5-2B`, un transformer causal de la familia Qwen3.5. El ajuste se realizó con rango r=16, alpha=32, dropout=0, durante 1 época con tasa de aprendizaje 1e-5, en modalidad de instruction tuning. La tarea es de clasificación de texto en 7 clases, formulada como instrucción al modelo base: se le presenta una oración en uno de los siete idiomas y se le pide una de las siete etiquetas temáticas.
+El adaptador se construye con LoRA (rango 16, alpha 32, dropout 0) y se entrena durante 1 época con tasa de aprendizaje 1e-5 mediante ajuste por instrucciones sobre pares prompt/completion. El modelo base registrado en `adapter_config.json` es `togethercomputer/Qwen3.5-2B`, aunque la propia model card advierte de que no se ha verificado que esos pesos sean idénticos a los de `Qwen/Qwen3.5-2B` público, por lo que no se afirma esa identidad. Los pesos base no se incluyen en el repositorio.
 
-Los datos de entrenamiento provienen del split de idioma objetivo de SIB-200, con 4.907 filas (701 oraciones por idioma). Se aplicó adaptación de datos con Adaption (Adaptive Data + AutoScientist), con una mejora declarada del adaptation score de 7,0 a 7,9. Los índices de las oraciones de dev y test se sellaron de forma estricta en todos los idiomas para impedir que oraciones paralelas del benchmark se filtraran en el entrenamiento. La ejecución de AutoScientist (`82e0e3ff-1088-4d6b-8416-5007ecbe53a1`) finalizó con éxito y un best win rate de 0,5829 (métrica de plataforma, 1 de 3 iteraciones).
+El conjunto de entrenamiento son 4.907 filas del split de entrenamiento en idioma destino de SIB-200 (701 por cada uno de los siete idiomas), exportadas en `data/adaption_train_target_v1.jsonl` con SHA-256 `75d0bc78edc14f649d186584268fb0b779d122258b9194d2ff5c1e5129d6b849`. Los índices de las oraciones de dev y test se sellaron de forma estricta en todos los idiomas para evitar fugas de oraciones paralelas entre splits. El entrenamiento se ejecutó en la plataforma Adaption (Adaption Adaptive Data + AutoScientist), en el marco del Adaptive Intelligence Challenge (HackCulture x Adaption), con una puntuación de adaptación reportada por la plataforma de 7,0 a 7,9.
 
 ## Capacidades
 
-- Clasificación de texto en 7 clases temáticas (ciencia/tecnología, viajes, política, deportes, salud, entretenimiento, geografía) para oraciones cortas.
-- Soporte multilingüe para siete idiomas de bajos recursos: wolof, luo, igbo, yoruba, hausa, jemer y lao.
-- Instruction tuning: el adaptador responde a instrucciones en lenguaje natural pidiendo una etiqueta.
-- Integración con el ecosistema Hugging Face PEFT y Transformers (carga del base + adaptador).
-- Capacidades heredadas del modelo base Qwen3.5-2B (generación de texto, razonamiento y tool calling), aunque el adaptador está especializado en clasificación y no se ha evaluado su preservación.
-- No dispone de capacidades de visión, audio ni modo de razonamiento extendido documentadas para este adaptador.
+- Clasificación de texto en siete clases temáticas: ciencia/tecnología, viajes, política, deportes, salud, entretenimiento y geografía.
+- Procesamiento de frases cortas en siete idiomas de bajos recursos (wolof, luo, igbo, yoruba, hausa, jemer y lao).
+- Funcionamiento mediante prompting en formato instrucción: se introduce una frase y se solicita una de las siete etiquetas.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- No se documentan capacidades multilingües fuera de los siete idiomas listados.
 
 ## Casos de uso
 
-- Clasificación temática de noticias y titulares en idiomas africanos y del sudeste asiático: el adaptador asigna una de las siete etiquetas a oraciones cortas en wolof, luo, igbo, yoruba, hausa, jemer o lao, útil para sistemas de agregación de prensa local con volúmenes bajos de datos etiquetados.
-- Enrutamiento de consultas en atención al cliente: clasificar mensajes breves de usuarios en una de siete categorías para dirigirlos al departamento adecuado en mercados con idiomas de bajos recursos.
-- Etiquetado asistido de corpus para investigación lingüística: preclasificar oraciones de SIB-200 o corpus similares antes de una revisión humana, reduciendo el coste de anotación manual.
-- Moderación y organización de contenido en plataformas comunitarias: asignar temas a publicaciones cortas para facilitar la búsqueda y el filtrado por categoría en idiomas con pocos recursos.
-- Pipeline de evaluación de técnicas de adaptación de datos: servir como referencia reproducible del flujo Adaption + LoRA para comparar con otros adaptadores en la misma tarea.
-- Prototipado de clasificadores multilingües de bajo coste: al ser un adaptador de ~0,1 GB sobre un base de 2B, permite experimentar con ajuste ligero en entornos con recursos limitados.
-- Clasificación de reseñas o encuestas breves: categorizar respuestas abiertas cortas en salud, deportes, viajes, etc., para análisis de opinión temática en mercados emergentes.
+- Clasificación temática de titulares o frases cortas en medios locales: el adaptador asigna una de las siete etiquetas a titulares en wolof, hausa, yoruba, igbo, luo, jemer o lao, útil para organizar contenidos de medios con poca cobertura de herramientas comerciales.
+- Etiquetado de corpus para investigación en NLP de bajos recursos: permite generar etiquetas temáticas preliminares sobre colecciones de frases en estos idiomas para estudios comparativos o para construir conjuntos de datos anotados.
+- Enrutado de consultas en sistemas de atención ciudadana: clasificar mensajes breves entrantes en categorías temáticas (salud, política, viajes, etc.) para dirigirlos al departamento correspondiente.
+- Filtrado y moderación temática de contenidos: separar publicaciones por temática (deportes, entretenimiento, política) en plataformas comunitarias multilingües.
+- Análisis de encuestas abiertas: clasificar respuestas cortas de encuestas realizadas en estos idiomas en las siete categorías para obtener recuentos agregados por tema.
+- Prototipado de pipelines multilingües: al ser un adaptador LoRA pequeño (repositorio de 0,1 GB) sobre un base de 2B, permite experimentar con clasificación temática multilingüe con requisitos de almacenamiento reducidos.
+- Anotación asistida en proyectos de human-in-the-loop: usar las predicciones como propuesta inicial que revisores humanos corrigen, dado que la model card desaconseja decisiones de alto riesgo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Adaption AutoScientist best win rate | 0,5829 | Métrica de plataforma, 1 de 3 iteraciones; no es accuracy ni F1 |
-| Referencia local zero-credit (Naive Bayes de n-gramas de caracteres) | dev accuracy 0,6696 / macro-F1 0,6561 (n=693) | No es este modelo; es una línea base de referencia del autor |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card solo reporta métricas de la plataforma Adaption y una referencia local que no corresponde a este adaptador:
 
-No se han publicado resultados de benchmarks de accuracy o F1 del propio adaptador en la información disponible. La única métrica del modelo es el win rate de plataforma (0,5829), que no es directamente comparable con accuracy o macro-F1.
+| Metrica | Valor | Nota |
+|---|---|---|
+| Win rate (Adaption AutoScientist, run 82e0e3ff-1088-4d6b-8416-5007ecbe53a1) | 0,5829 | Metrica reportada por la plataforma, 1 de 3 iteraciones; no es precision local del adaptador |
+| Puntuacion de adaptacion (Adaption) | 7,0 -> 7,9 | Reportada por la plataforma |
+| Referencia Naive Bayes de n-gramas de caracteres (no es este modelo) | dev accuracy 0,6696 / macro-F1 0,6561 (n=693) | Referencia local "zero-credit"; no mide al adaptador LoRA |
+
+No se reporta precision local de dev/test para este adaptador en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA ocupa ~0,1 GB; el modelo base Qwen3.5-2B en precisión completa (fp16/bf16) requiere aproximadamente 4-5 GB de VRAM, más overhead de activaciones y KV cache. No se proporcionan cifras oficiales.
-- GPU recomendadas: cualquier GPU con ≥8 GB de VRAM para el base en fp16; en cuantización de 4 bits podría caber en GPUs consumer de 4-6 GB (no verificado en la información).
-- Cabe en GPU consumer: sí, previsiblemente en RTX 3060/4060 (8 GB) o superiores con el base en fp16; en cuantización, en GPUs de 4-6 GB (estimación no confirmada).
-- Opciones de despliegue: Transformers + PEFT (carga del base y del adaptador vía `PeftModel.from_pretrained`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; al cargar el modelo base de 2B junto con el adaptador LoRA, el requisito depende del modelo base y de la precisión usada (no documentado en la model card).
+- GPU recomendadas: no disponible; la model card no especifica GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; un modelo base de 2B suele ser viable en GPU de consumo, pero no se documenta aquí.
+- Opciones de despliegue: carga mediante PEFT y Transformers (`PeftModel.from_pretrained` sobre el base `togethercomputer/Qwen3.5-2B`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento de este adaptador ni de comparativas publicadas en la informacion proporcionada. A continuación se comparan características objetivas con alternativas plausibles de la misma categoría (clasificación temática multilingüe de bajos recursos), indicando los datos no disponibles:
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PandiChang/sib200-7lang-topic-classifier | Adaptador LoRA sobre Qwen3.5-2B (~0,1 GB) | No disponible | Win rate 0,5829 (plataforma); sin accuracy/F1 publicados | CC (metadatos); uso de investigación según model card | Hugging Face |
-| Clasificador Naive Bayes de n-gramas de caracteres (línea base del autor) | No aplica (modelo estadístico) | No aplica | dev accuracy 0,6696 / macro-F1 0,6561 (n=693) | No especificada | No publicada como modelo |
-| Modelo base togethercomputer/Qwen3.5-2B | 2B (según nombre) | No disponible | No evaluado para esta tarea de clasificación | Según el modelo base | Hugging Face |
+| PandiChang/sib200-7lang-topic-classifier (este adaptador) | Adaptador LoRA sobre base de 2B | No disponible | Sin métricas locales publicadas | Apache-2.0 (adaptador) | Hugging Face, 41 descargas |
+| Referencia Naive Bayes de n-gramas de caracteres (incluida en el repo) | No aplica (modelo estadístico) | No aplica | dev accuracy 0,6696 / macro-F1 0,6561 (n=693) | No especificada | Scripts incluidos en el repo |
+| Modelo base Qwen3.5-2B sin adaptar | 2B | No disponible | No disponible | Según el modelo base | No verificado en el repositorio |
 
-No se dispone de otros clasificadores multilingües de SIB-200 comparables en la información proporcionada.
+No se han identificado en la informacion disponible otros adaptadores comparables para SIB-200 en estos siete idiomas.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un único benchmark (SIB-200) con oraciones cortas; el rendimiento en otros dominios, dialectos o textos más largos no está evaluado.
-- No se han publicado métricas de accuracy o macro-F1 del propio adaptador; el win rate de plataforma (0,5829) no equivale a precisión.
-- Riesgo de alucinación y de etiquetas incorrectas fuera de la distribución de SIB-200; las predicciones no deben usarse para decisiones de alto impacto.
-- Cobertura lingüística limitada a siete idiomas (wo, luo, ig, yo, ha, km, lo); no se documenta comportamiento en otros idiomas.
-- Licencia: los metadatos indican CC, pero la model card restringe a uso de investigación y remite a la licencia del modelo base para los pesos originales; verificar antes de uso comercial.
-- El dataset SIB-200 es CC BY-SA 4.0, lo que puede imponer obligaciones de atribución y share-alike en productos derivados.
-- Dependencia del modelo base Qwen3.5-2B: el adaptador no funciona de forma autónoma y hereda las limitaciones y la licencia del base.
-- No se documentan sesgos específicos, pero el entrenamiento en un benchmark pequeño puede reflejar los sesgos de su composición.
+- Entrenado sobre un único benchmark (SIB-200) y con frases cortas; el rendimiento en otros dominios, dialectos o textos más largos no está evaluado.
+- La model card advierte explícitamente de que las predicciones no deben usarse para decisiones de alto riesgo.
+- No se reporta precisión local de dev/test del adaptador; la única métrica del adaptador es un win rate de plataforma (0,5829) que no equivale a accuracy.
+- La identidad entre `togethercomputer/Qwen3.5-2B` y el `Qwen/Qwen3.5-2B` público no está verificada; conviene comprobar disponibilidad y licencia del base antes de usar el adaptador.
+- Los pesos base no se incluyen en el repositorio; es necesario descargarlos por separado y respetar su licencia.
+- El fichero de datos `data/adaption_train_target_v1.jsonl` deriva de SIB-200 y se distribuye bajo CC BY-SA 4.0, con atribución a SIB-200 (Adelani et al., EACL 2024); su uso debe cumplir esa licencia.
+- No se documentan sesgos conocidos, riesgos de alucinación ni comportamiento fuera de los siete idiomas soportados.
+- El repositorio tiene 41 descargas y 0 likes; es un artefacto de un reto (HackCulture x Adaption) con validación limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PandiChang/sib200-7lang-topic-classifier
-- Modelo base: https://huggingface.co/togethercomputer/Qwen3.5-2B
-- Dataset SIB-200 (referenciado en la model card): no se proporciona URL directa en la información disponible
-- Adaption / Adaptive Intelligence Challenge (HackCulture x Adaption): no se proporciona URL directa en la información disponible
+- Repositorio Hugging Face: https://huggingface.co/PandiChang/sib200-7lang-topic-classifier
+- Modelo base referenciado: https://huggingface.co/togethercomputer/Qwen3.5-2B
+- Dataset SIB-200: https://huggingface.co/datasets/Davlan/sib200
+- Paper SIB-200 (Adelani et al., EACL 2024): no disponible como enlace en la informacion proporcionada
+- Scripts incluidos en el repositorio: `scripts/prepare_sib200.py`, `scripts/train.py`, `scripts/evaluate.py` (dentro del repositorio de Hugging Face)

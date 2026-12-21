@@ -2,94 +2,95 @@
 
 ## Resumen
 
-CyberSense WangchanBERTa es un modelo de clasificación de texto en tailandés desarrollado por FRAMERIA, diseñado específicamente para detectar mensajes SMS fraudulentos (scam) frente a mensajes legítimos. Se trata de un fine-tuning del modelo base airesearch/wangchanberta-base-att-spm-uncased, un transformer encoder preentrenado sobre corpus tailandeses, al que se le ha añadido una cabeza de clasificación binaria.
+CyberSense-wangchanberta es un modelo de clasificación de texto en tailandés desarrollado por FRAMERIA, obtenido mediante fine-tuning de WangchanBERTa (airesearch/wangchanberta-base-att-spm-uncased) para detectar mensajes SMS fraudulentos (scam) frente a mensajes legítimos. El modelo resuelve un problema concreto de seguridad: filtrar automáticamente SMS sospechosos en tailandés, un idioma con relativamente pocos recursos en el ecosistema de modelos abiertos.
 
-El modelo resuelve un problema concreto y de creciente relevancia en Tailandia: la proliferación de estafas por SMS (phishing, falsos avisos de paquetería, suplantación de entidades bancarias). Con 105.245.954 parámetros, es un modelo compacto que puede ejecutarse en CPU o GPUs de gama baja, lo que facilita su integración en filtros de mensajería en tiempo real.
+Técnicamente es un transformer encoder de tipo BERT (CamemBERT/WangchanBERTa) con 105.245.954 parámetros, entrenado con un prefijo de remitente (`Sender: <nombre> | <mensaje>`) y una ventana de 128 tokens. Su relevancia actual es limitada pero clara: sirve como artefacto de demostración y base para sistemas de detección de fraude por SMS en tailandés, con una licencia permisiva con atribución (CC-BY-SA-4.0) y pesos en safetensors.
 
-Es relevante ahora porque los clasificadores especializados en dominios locales y lenguas de bajos recursos siguen siendo escasos. Sin embargo, el propio autor advierte que el conjunto de entrenamiento es pequeño (700 mensajes) y que una línea base TF-IDF ya alcanza el 98,1% de precisión, por lo que debe tratarse como artefacto de demostración e investigación más que como salvaguarda única en producción.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (WangchanBERTa base, RoBERTa-like con tokenizador SentencePiece) |
+| Arquitectura | Transformer encoder (WangchanBERTa, tipo BERT/CamemBERT) |
 | Parametros totales | 105.245.954 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso trunca a 128 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
-| Idiomas soportados | tailandés (th) |
-| Licencia | CC BY-SA 4.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (longitud de entrenamiento/inferencia indicada en la model card) |
+| Tipos de cuantizacion | No disponible (pesos safetensors en precisión estándar; no se documentan versiones cuantizadas) |
+| Idiomas soportados | Tailandés (th) |
+| Licencia | CC-BY-SA-4.0 (heredada de WangchanBERTa) |
 | Formato de pesos | safetensors |
+| Tarea | Clasificación de texto binaria (scam / legítimo) |
+| Modelo base | airesearch/wangchanberta-base-att-spm-uncased |
+| Tamaño del repositorio | 0,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de WangchanBERTa base, un transformer encoder de tipo BERT/RoBERTa adaptado al tailandés mediante tokenización SentencePiece y preentrenamiento sobre grandes corpus tailandeses. Sobre esa base se añade una cabeza de clasificación de secuencias con dos etiquetas (0 = legítimo, 1 = scam). El formato de entrada esperado es `Sender: <nombre del remitente> | <texto del mensaje>`, y se recomienda usar `Sender: SMS | <texto>` cuando el remitente es desconocido.
+El modelo es un fine-tuning de clasificación de secuencias sobre WangchanBERTa, un encoder transformer preentrenado específicamente para tailandés con tokenizador SentencePiece (`spm-uncased`). La cabeza de clasificación produce dos logits (clase 0 = legítimo, clase 1 = scam), y la inferencia se realiza aplicando softmax sobre los logits para obtener la probabilidad de fraude.
 
-El fine-tuning se realizó sobre un conjunto de 700 mensajes SMS tailandeses (350 scam / 350 legítimos), divididos de forma estratificada 70/15/15 (entrenamiento/validación/test). Se entrenaron 5 épocas con batch size 16 y se seleccionó el mejor checkpoint según F2-score sobre la clase scam, ponderando la exhaustividad (recall) el doble que la precisión. No se documentan técnicas de RLHF, DPO ni innovaciones arquitectónicas adicionales; es un fine-tuning supervisado convencional.
+El entrenamiento se realizó sobre un conjunto de 700 mensajes SMS en tailandés (350 scam y 350 legítimos): 253 recogidos de teléfonos reales, 444 generados por IA a partir de los reales y 3 con etiqueta poco clara. La partición fue fija: 405 de entrenamiento, 104 de validación, 105 de test y 86 descartados (casi-duplicados de test/validación y etiquetas ambiguas). Se entrenó durante 5 épocas con tamaño de lote 16, seleccionando el mejor checkpoint por F2-score en la clase scam (recall ponderado 2× respecto a precisión). No se documenta uso de RLHF, DPO ni técnicas de decodificación especulativa; se trata de un ajuste supervisado estándar.
 
 ## Capacidades
 
 - Clasificación binaria de mensajes SMS en tailandés: scam (1) frente a legítimo (0).
-- Devuelve probabilidad calibrada mediante softmax sobre los logits de dos clases.
-- Acepta el nombre del remitente como prefijo contextual en la entrada.
-- Procesamiento de texto corto (el ejemplo trunca a 128 tokens).
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No soporta agentes ni planificación.
-- No tiene capacidades multimodales (visión, audio) ni modo de razonamiento explícito.
-- Monolingüe: únicamente tailandés.
+- Inferencia con prefijo de remitente obligatorio: el formato esperado es `Sender: <nombre> | <texto>`, usando `Sender: SMS | <texto>` cuando el remitente es desconocido.
+- Salida de probabilidad calibrada mediante softmax sobre los logits (probabilidad de scam).
+- Procesamiento de mensajes cortos (hasta 128 tokens), adecuado para SMS.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
+- Monolingüe en tailandés; no se documenta soporte multilingüe.
 
 ## Casos de uso
 
-- Filtrado de SMS en pasarelas de mensajería: el modelo puede puntuar cada mensaje entrante y marcar como sospechosos aquellos con probabilidad de scam alta, integrándose en un pipeline previo a la entrega al usuario.
-- Aplicaciones móviles de seguridad: integración en apps Android/iOS que analicen SMS localmente o en servidor para alertar al usuario antes de que pulse un enlace malicioso.
-- Moderación en plataformas de telecomunicaciones: los operadores pueden usar el clasificador para etiquetar automáticamente remitentes y mensajes sospechosos en sus sistemas de gestión de fraude.
-- Investigación en detección de phishing en lenguas de bajos recursos: sirve como línea base reproducible para experimentos con corpus tailandeses.
-- Enriquecimiento de datasets de seguridad: clasificación masiva de mensajes históricos para construir conjuntos etiquetados de scam en tailandés.
-- Demostraciones educativas: ejemplo práctico de fine-tuning de WangchanBERTa para tareas de clasificación en tailandés en cursos y talleres.
-- Alertas en centros de atención al cliente: clasificación de transcripciones de SMS reenviados por usuarios para priorizar casos de fraude.
+- Filtrado de SMS entrantes en aplicaciones de mensajería: el modelo puede puntuar cada mensaje con una probabilidad de scam y marcar automáticamente los que superen un umbral, usando el prefijo de remitente para mejorar la señal.
+- Sistemas de alerta para usuarios finales: integrado en una app móvil o en un gateway SMS, puede mostrar un aviso cuando la probabilidad de fraude supere un umbral configurable, con la ventaja de procesar solo 128 tokens y ejecutarse en CPU.
+- Análisis de campañas de phishing por SMS: un analista puede pasar lotes de mensajes sospechosos por el modelo para priorizar manualmente los de mayor probabilidad de scam.
+- Enriquecimiento de pipelines antifraude: como componente de un sistema mayor que combine reglas (dominios acortados, palabras clave) con la puntuación del modelo para reducir falsos negativos.
+- Investigación en detección de fraude en tailandés: sirve como línea base reproducible frente a la que comparar modelos futuros, dado que la model card publica resultados de un baseline TF-IDF.
+- Demo educativa o prototipo: por su tamaño (105 M de parámetros) y formato safetensors, es fácil de desplegar en un notebook o en un servicio ligero para demostrar clasificación de texto en tailandés.
+- Moderación de contenido en plataformas de mensajería: como primera capa de triaje antes de revisión humana, siempre que se combine con otras señales dada la limitación de fiabilidad documentada.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre conjunto de test reservado (105 mensajes), según la model card:
+Evaluación sobre 105 mensajes reales no usados en entrenamiento ni en selección del modelo:
 
-| Modelo | Accuracy | Scam recall |
-|---|---|---|
-| TF-IDF + Logistic Regression (texto) | 98,1% | 98,1% |
-| CyberSense WangchanBERTa | 100% | 100% |
+| Modelo | Accuracy | Scam recall | F2 |
+|---|---|---|---|
+| TF-IDF + Logistic Regression (texto) | 96,2 % | 98,0 % | 97,2 % |
+| TF-IDF + Logistic Regression (remitente + texto) | 97,1 % | 98,0 % | 97,6 % |
+| Este modelo (remitente + texto) | 97,1 % | 98,0 % | 97,6 % |
 
-El propio autor advierte que el dataset es pequeño y relativamente limpio, y que estos resultados no garantizan el mismo rendimiento en mensajes del mundo real.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La propia model card advierte que el test es pequeño y relativamente fácil, y que un baseline TF-IDF obtiene la misma puntuación, por lo que estos resultados no demuestran superioridad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp32 (105M parámetros), menos de 0,5 GB en la práctica.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona correctamente en RTX 3060, RTX 4090, T4, A100 y H100.
-- Cabe holgadamente en GPU de consumo: sí, en cualquier GPU moderna e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, TorchScript; no hay variantes GGUF publicadas, pero es convertible a llama.cpp/Ollama si se exporta manualmente.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera latencia de milisegundos en GPU y decenas de milisegundos en CPU para secuencias de 128 tokens.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp32 (105 M de parámetros) y alrededor de 0,2-0,3 GB en fp16/bf16; el repositorio ocupa 0,8 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; no requiere A100 ni H100. Funciona en RTX 4090, RTX 3060, T4 o incluso en CPU para lotes pequeños.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna y también en CPU.
+- Opciones de despliegue: Hugging Face Transformers (`AutoModelForSequenceClassification`), TorchScript/ONNX para optimización, y servicios de inferencia estándar de Transformers. No se documentan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a modelos generativos, no a encoders de clasificación).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo y la longitud de 128 tokens, la inferencia en CPU es viable para uso interactivo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CyberSense WangchanBERTa | 105M | no disponible (uso a 128 tokens) | Clasificación scam SMS (th) | CC BY-SA 4.0 | Hugging Face |
-| airesearch/wangchanberta-base-att-spm-uncased | ~110M | 512 tokens (típico en BERT base) | Modelo base tailandés | CC BY-SA 4.0 | Hugging Face |
-| TF-IDF + Logistic Regression (línea base del autor) | no aplica | no aplica | Clasificación scam SMS (th) | no disponible | No publicada como modelo |
+| FRAMERIA/cybersense-wangchanberta | 105,2 M | 128 tokens | Clasificación scam SMS (th) | CC-BY-SA-4.0 | Hugging Face |
+| airesearch/wangchanberta-base-att-spm-uncased | ~105 M (base) | 416 tokens (modelo base) | Preentrenamiento encoder (th) | CC-BY-SA-4.0 | Hugging Face |
+| TF-IDF + Logistic Regression (baseline de la model card) | No aplica | No aplica | Clasificación scam SMS (th) | No disponible | Referencia en la model card |
 
-No se dispone de información sobre otros clasificadores de scam en tailandés comparables en la documentación proporcionada.
+No se dispone de datos de otros modelos comparables específicos de detección de scam en tailandés en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El conjunto de entrenamiento es muy pequeño (700 mensajes) y relativamente limpio; los resultados del 100% no son extrapolables a mensajes reales.
-- Una línea base TF-IDF alcanza el 98,1%, lo que sugiere que la tarea es sencilla en este dataset y que el modelo puede no aportar ventaja significativa frente a enfoques clásicos.
-- Riesgo de sobreajuste y de falsos negativos en campañas de scam con vocabulario o formato distintos a los del conjunto de entrenamiento.
-- Monolingüe: solo tailandés; no procesa otros idiomas.
-- Sin datos publicados sobre sesgos específicos, pero al entrenarse con SMS reales puede heredar sesgos de los remitentes y del corpus.
-- Licencia CC BY-SA 4.0: permite uso comercial con atribución y obligación de compartir bajo la misma licencia las obras derivadas.
-- El autor recomienda explícitamente usarlo como demo y artefacto de investigación, no como única salvaguarda en producción.
-- No hay información sobre calibración de probabilidades ni sobre umbrales recomendados en producción.
+- El conjunto de test es pequeño (105 mensajes) y relativamente fácil; un baseline TF-IDF obtiene la misma puntuación, por lo que el modelo no demuestra ser superior a métodos simples.
+- El modelo puede equivocarse con alta confianza (la model card lo advierte explícitamente).
+- El rendimiento en mensajes del mundo real puede ser inferior al reportado en el test.
+- La model card recomienda usarlo como demo y artefacto de investigación, no como única salvaguarda.
+- Entrenado con 444 de 700 mensajes generados por IA, lo que puede introducir sesgos respecto a la distribución real de SMS fraudulentos.
+- Monolingüe en tailandés; no procesa otros idiomas.
+- Ventana de contexto de 128 tokens: mensajes más largos se truncan.
+- Licencia CC-BY-SA-4.0: permite uso comercial con atribución y obliga a compartir obras derivadas bajo la misma licencia; revisar implicaciones antes de integrarlo en productos propietarios.
+- Requiere el prefijo de remitente en el formato exacto (`Sender: <nombre> | <texto>`) para reproducir el rendimiento reportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FRAMERIA/cybersense-wangchanberta
-- Modelo base: https://huggingface.co/airesearch/wangchanberta-base-att-spm-uncased
-- Repositorio del proyecto CyberSense: https://github.com/zenoframeria/CyberSense
+- Modelo base WangchanBERTa: https://huggingface.co/airesearch/wangchanberta-base-att-spm-uncased
+- Repositorio CyberSense: https://github.com/zenoframeria/CyberSense

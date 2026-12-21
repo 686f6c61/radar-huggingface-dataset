@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "eldergenix/Martyn-Glimmer-30B-PTE-MLX-LoRA",
+  "slug": "eldergenix-martyn-glimmer-30b-pte-mlx-lora",
+  "author": "eldergenix",
+  "url": "https://huggingface.co/eldergenix/Martyn-Glimmer-30B-PTE-MLX-LoRA",
+  "created_at": "2026-12-21T01:54:35.000Z",
+  "updated_at": "2026-12-21T01:56:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "gguf",
+    "lora",
+    "apple-silicon",
+    "code",
+    "research",
+    "martyn",
+    "text-generation",
+    "en",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B-ExecuTorch",
+    "base_model:adapter:meta-models/Muse-Glimmer-1.5-30B-ExecuTorch",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 54065664,
+  "parameters_human": "54.1M",
+  "storage_bytes": 216319808,
+  "storage_human": "216 MB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B-ExecuTorch",
+  "formats": [
+    "gguf",
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

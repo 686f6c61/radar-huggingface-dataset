@@ -2,86 +2,87 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-qnm es una versión cuantizada del modelo MoE openbmb/MiniCPM5-15B-A2.5B, publicada por el usuario WiTi4Bit en formato propietario QNM1 v3 para inferencia local en CPU mediante el runtime `qnm_chat`. El modelo conserva la arquitectura y el contenido informativo de los pesos originales, con la única diferencia de una cuantización con pérdida por bloques (INT4 Q4_0 para los pesos y INT8 Q8_0 para las normas). El repositorio ocupa 8,4 GB y se distribuye en un único fichero `model.qnm` que empaqueta configuración, tokenizador y tensores cuantizados.
+MiniCPM5-15B-A2.5B-QNM es una derivada cuantizada del modelo MoE openbmb/MiniCPM5-15B-A2.5B, publicada por el usuario WiTi4Bit. El modelo original es un transformer disperso (MoE) de 15.000 millones de parametros totales con 2.500 millones activos por token, desarrollado por OpenBMB y ModelBest, con una ventana de contexto maxima de 524.288 tokens. Esta version cuantizada convierte los pesos a un formato propio denominado QNM1 v3 (un unico archivo `model.qnm` de aproximadamente 8,45 GB) pensado para inferencia local en CPU mediante el runtime `qnm_chat`.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 15B parámetros totales y 2,5B activos por token, enrutamiento top-16 sobre 160 expertos más un experto compartido, atención con compuertas (gated attention) y una ventana de contexto máxima de 524.288 tokens. Está orientado a generación de texto en inglés y chino bajo licencia Apache 2.0.
-
-Su relevancia radica en que permite ejecutar un MoE de 15B parámetros en CPU sin GPU, gracias a la combinación de cuantización INT4 y un runtime en C puro con servidor compatible con la API de OpenAI. Es una opción interesante para entornos sin acelerador gráfico, pruebas locales y despliegues de bajo coste, aunque el formato QNM no es compatible con `transformers` ni con safetensors.
+La relevancia de esta publicacion radica en que demuestra un flujo de despliegue autocontenido para modelos MoE de gran contexto en hardware sin GPU: el archivo incluye configuracion de texto, tokenizador y pesos cuantizados, y el runtime expone una API compatible con OpenAI. La cuantizacion es por bloques con busqueda de escala por error cuadratico medio (MSE) tras descomprimir: pesos INT4 Q4_0 (bloque 32, escala float16 y nibbles empaquetados) y pesos de normalizacion INT8 Q8_0. La arquitectura, el enrutado MoE (top-16 de 160 expertos mas un experto compartido) y el resto de detalles se mantienen identicos al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con gated attention |
-| Parametros totales | 15B (según nombre del modelo base) |
-| Parametros activos | 2,5B por token (enrutamiento top-16 de 160 expertos + experto compartido) |
+| Arquitectura | Transformer MoE (disperso, gated attention) |
+| Parametros totales | 15.000 millones (15B) |
+| Parametros activos | 2.500 millones (2,5B) |
 | Longitud de contexto | 524.288 tokens |
-| Tipos de cuantizacion | Pesos INT4 Q4_0 (bloque 32, escala f16 + nibbles empaquetados); normas INT8 Q8_0 (bloque 32, escala f16 + int8) |
-| Idiomas soportados | en, zh |
+| Tipos de cuantizacion | INT4 Q4_0 (bloque 32, escala f16) para pesos; INT8 Q8_0 (bloque 32) para normalizacion |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | QNM1 v3 (fichero único `model.qnm`, ~8,45 GB); no compatible con safetensors ni `transformers` |
+| Formato de pesos | QNM1 v3 (`model.qnm`, ~8,45 GB); no compatible con safetensors ni con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base MiniCPM5-15B-A2.5B de OpenBMB: un transformer de mezcla de expertos con 15B parámetros totales y 2,5B activos, enrutamiento top-16 sobre 160 expertos más un experto compartido, y atención con compuertas. La ventana de contexto máxima es de 524.288 tokens. La model card de esta derivada indica que todos los detalles de arquitectura son idénticos al modelo base.
+El modelo base es una arquitectura Mixture-of-Experts con 160 expertos enrutados (top-16 activos por token) mas un experto compartido, lo que da 15B parametros totales y 2,5B activos. Incluye gated attention y una ventana de contexto de 524.288 tokens. La version QNM conserva integramente la arquitectura y el enrutado; la unica modificacion es la cuantizacion por bloques con perdida, aplicada con el conversor `qnm_quant` (busqueda de escala por bloque minimizando el MSE de descomprimir, escala almacenada en float16).
 
-La cuantización se realizó con la herramienta `qnm_quant`, que busca escalas por bloque minimizando el error cuadrático medio tras la deconvolución (MSE de dequantización) y almacena la escala en float16. Los pesos se cuantizan a INT4 Q4_0 con bloques de 32 elementos (escala f16 + nibbles empaquetados) y las normas a INT8 Q8_0 con bloques de 32 (escala f16 + int8). No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos, ni sobre si el modelo base empleó RLHF o DPO, ya que la model card de esta derivada no lo detalla.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO: esos datos corresponden al modelo base y no aparecen en la informacion proporcionada. La innovacion tecnica destacable de esta derivada es el formato QNM1 v3, un contenedor unico autocontenido (config, tokenizador KV QNM y payload de tensores cuantizados) disenado para despliegue en edge sin dependencias de Python, segun la publicacion de Zenodo referenciada.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino.
-- Razonamiento y conversación multi-turno gracias a la ventana de contexto de 524.288 tokens.
-- Enrutamiento MoE con 2,5B parámetros activos, lo que reduce el coste computacional por token frente a un modelo denso de 15B.
-- Servidor local compatible con la API de OpenAI (`--serve 8080`), lo que permite integrarlo con clientes que hablen el protocolo `/v1`.
-- Modo chat interactivo y modo one-shot desde línea de comandos.
-- Inferencia exclusivamente en CPU mediante el runtime `qnm_chat` en C puro.
-- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
+- Generacion de texto en ingles y chino.
+- Razonamiento y conocimiento general heredados del modelo base (no se detallan capacidades especificas en la informacion disponible).
+- Enrutado MoE con 160 expertos y experto compartido, que reduce los parametros activos a 2,5B por token.
+- Contexto largo de hasta 524.288 tokens.
+- Servidor local con API compatible con OpenAI (`--serve 8080`, endpoint `/v1`), utilizable desde clientes como OpenCode.
+- Modo chat interactivo y modo one-shot mediante CLI (`qnm_chat`).
+- No se dispone de informacion sobre tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en CPU sin GPU: el modelo se ejecuta con `qnm_chat` en Linux o Windows, lo que permite desplegar un MoE de 15B en máquinas sin acelerador gráfico usando el fichero `model.qnm` de 8,45 GB.
-- Asistente conversacional en inglés o chino: el modo interactivo (`./qnm_chat MiniCPM5-15B-A2.5B-QNM`) permite mantener conversaciones multi-turno aprovechando la ventana de 524.288 tokens.
-- Servidor local compatible con OpenAI: el flag `--serve 8080` expone un endpoint `/v1` que puede conectarse a clientes como OpenCode u otras herramientas que esperen la API de OpenAI.
-- Procesamiento por lotes de prompts one-shot: el modo `-p "..."` permite ejecutar consultas puntuales desde scripts sin levantar un servidor.
-- Evaluación y experimentación con modelos MoE cuantizados: útil para investigadores que quieran probar el comportamiento de un MoE de 15B/2,5B activos en INT4 sin necesidad de infraestructura GPU.
-- Despliegue en entornos con restricciones de red o privacidad: al ser un fichero único y un runtime local, el modelo puede ejecutarse completamente offline sin dependencias de servicios en la nube.
-- Integración en pipelines de texto en inglés y chino: generación de resúmenes, respuestas o borradores en esos dos idiomas con coste de hardware reducido.
+- Inferencia local en CPU sin GPU: el modelo cabe en un unico archivo de 8,45 GB y se ejecuta con el runtime C `qnm_chat`, lo que permite desplegar un MoE de 15B en portatiles o servidores sin acelerador grafico.
+- Procesamiento de documentos largos: con 524.288 tokens de contexto, el modelo puede resumir, extraer informacion o responder preguntas sobre libros, expedientes o bases de codigo extensas en una sola pasada.
+- Asistente de chat bilingue ingles-chino: el modelo soporta ambos idiomas y puede integrarse como backend de chat mediante el servidor compatible con OpenAI.
+- Integracion en herramientas de desarrollo: el endpoint `/v1` compatible con OpenAI permite conectar el modelo a clientes de edicion asistida como OpenCode sin adaptar el codigo del cliente.
+- Prototipado de aplicaciones de IA en entornos air-gapped: al ser un contenedor autocontenido sin dependencias de Python ni descargas adicionales, es adecuado para entornos con conectividad restringida.
+- Evaluacion comparativa de cuantizacion: investigadores pueden medir la perdida de calidad de Q4_0/Q8_0 frente al modelo base en tareas de generacion y razonamiento.
+- Despliegue en edge con presupuesto de memoria limitado: el enrutado MoE activa solo 2,5B parametros por token, lo que reduce el coste computacional por token frente a un modelo denso de 15B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica, el runtime `qnm_chat` es CPU-only. El fichero de pesos ocupa ~8,45 GB en disco.
-- GPU recomendadas: no aplica; el modelo no está pensado para GPU en este formato. No se documenta soporte de CUDA ni de otros backends GPU.
-- Cabe en consumer GPU: no aplica en este formato QNM; para GPU habría que usar el modelo base openbmb/MiniCPM5-15B-A2.5B en su formato original (no disponible en esta información).
-- Opciones de despliegue: únicamente el runtime `qnm_chat` (C puro, CPU-only) con compilación para Linux y Windows. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato QNM1 v3 no es safetensors ni GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no aplica para GPU; el runtime `qnm_chat` es CPU-only y puro C.
+- Memoria RAM: el archivo de pesos ocupa aproximadamente 8,45 GB, por lo que se recomienda un minimo de 10-12 GB de RAM para cargar el modelo y mantener el contexto; la memoria adicional depende de la longitud de contexto utilizada (no se proporcionan cifras exactas).
+- GPU: no requerida; el diseno es para inferencia en CPU. No se especifican GPU recomendadas.
+- Cabe en hardware consumer: si, en cualquier equipo con suficiente RAM (ordenador de sobremesa o portatil con 16 GB o mas).
+- Opciones de despliegue: runtime `qnm_chat` (C, CPU-only) con compilacion para Linux y Windows; servidor local compatible con OpenAI en el puerto 8080. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato QNM1 no es safetensors ni GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-qnm (este) | 15B totales / 2,5B activos | 524.288 tokens | QNM1 v3, CPU-only | Apache 2.0 | Hugging Face (WiTi4Bit) |
-| openbmb/MiniCPM5-15B-A2.5B (base) | 15B totales / 2,5B activos | 524.288 tokens | Formato original del base (no detallado aquí) | Apache 2.0 | Hugging Face (OpenBMB) |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
+|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B-QNM (este) | 15B totales, 2,5B activos | 524.288 | Apache 2.0 | QNM1 v3, runtime C CPU-only |
+| openbmb/MiniCPM5-15B-A2.5B (base) | 15B totales, 2,5B activos | 524.288 | Apache 2.0 | Safetensors, `transformers` |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables en la documentación proporcionada. La única alternativa documentada es el modelo base del que deriva esta cuantización, con la misma arquitectura y contexto, pero sin la conversión a QNM para CPU.
+La unica comparativa directa disponible en la informacion es frente al modelo base: misma arquitectura, mismos parametros y mismo contexto, con la diferencia de la cuantizacion Q4_0/Q8_0 y el formato de despliegue. No se dispone de datos de rendimiento para comparar con otros modelos MoE o cuantizados.
 
 ## Limitaciones y advertencias
 
-- El formato QNM1 v3 no es compatible con `transformers`, safetensors ni GGUF; solo puede cargarse con el runtime `qnm_chat`.
-- El runtime `qnm_chat` está licenciado bajo CC BY-NC 4.0 (uso no comercial), a diferencia del modelo, que es Apache 2.0. Esto restringe el uso comercial del conjunto modelo + runtime.
-- La cuantización INT4 introduce pérdida de precisión respecto al modelo base; no se han publicado métricas de degradación.
-- Solo se soportan inglés y chino; no hay soporte documentado de otros idiomas.
-- No se documentan capacidades de tool calling, agentes, visión ni audio.
-- No hay benchmarks publicados que permitan evaluar el rendimiento real tras la cuantización.
-- Esta derivada no está avalada por OpenBMB ni por ModelBest, según indica la propia model card.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicación reciente y sin validación comunitaria.
-- Riesgo de alucinación: no se documenta explícitamente, pero es inherente a los modelos de lenguaje generativos; no hay datos específicos para este modelo.
+- La cuantizacion es con perdida (per-block quantization); puede degradar la calidad respecto al modelo base, aunque no se cuantifica el impacto en la informacion disponible.
+- El archivo `model.qnm` no es cargable con `transformers` ni con safetensors; requiere exclusivamente el runtime `qnm_chat`.
+- El runtime `qnm_chat` se distribuye bajo licencia CC BY-NC 4.0 (no comercial), separada de la licencia Apache 2.0 del modelo; el uso comercial del runtime queda restringido por esa licencia.
+- El modelo solo soporta ingles y chino; no hay soporte declarado de otros idiomas, incluido el castellano.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se proporcionan datos especificos de evaluacion.
+- Esta derivada no esta respaldada por OpenBMB ni por ModelBest, segun la propia model card.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validacion.
+- No se dispone de informacion sobre sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad.
+- La fecha de creacion del repositorio (2026-12-14) y la publicacion de Zenodo asociada (2026) indican que se trata de una publicacion muy reciente; no hay historial de mantenimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/WiTi4Bit/MiniCPM5-15B-A2.5B-qnm
+- Hugging Face: https://huggingface.co/WiTi4Bit/MiniCPM5-15B-A2.5B-qnm
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
 - Runtime `qnm_chat`: https://github.com/WiTi4Bit/runtime-openbmb-MiniCPM5-15B-A2.5B
+- Publicacion de Zenodo (QNM): https://doi.org/10.5281/zenodo.25215806

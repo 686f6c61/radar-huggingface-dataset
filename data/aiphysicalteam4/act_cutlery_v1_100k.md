@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`act_cutlery_v1_100k` es una política de imitación para robótica publicada por el usuario AIphysicalteam4 en Hugging Face, entrenada con la librería LeRobot de Hugging Face y basada en el método ACT (Action Chunking with Transformers, arXiv:2304.13705). El modelo aprende a partir de datos de teleoperación y predice fragmentos cortos de acciones (action chunks) en lugar de pasos individuales, lo que reduce el error de acumulación y facilita el control de robots manipuladores.
+`AIphysicalteam4/act_cutlery_v1_100k` es una política de robótica basada en ACT (Action Chunking with Transformers), un método de aprendizaje por imitación que predice fragmentos cortos de acciones en lugar de pasos individuales. Lo ha publicado el usuario AIphysicalteam4 en Hugging Face, entrenado con la librería LeRobot sobre el dataset `AIphysicalteam4/Cutlery_Arrangement` (rama v1, 186 episodios, commit a49f448), cuyo objetivo es la disposición de cubiertos.
 
-El checkpoint tiene 51.673.736 parámetros y ocupa unos 0,2 GB en el repositorio, lo que lo sitúa en la categoría de políticas ligeras aptas para inferencia en tiempo real. Está asociado al dataset `AIphysicalteam4/Cutlery_Arrangement`, por lo que su dominio de aplicación previsto es la manipulación y colocación de cubiertos. La licencia es Apache 2.0.
+El modelo resuelve el problema de control robótico de precisión a partir de datos de teleoperación: en lugar de predecir una acción por paso, genera un chunk de acciones futuras, lo que reduce el error acumulado y mejora la estabilidad en tareas manipulativas. Es relevante porque ejemplifica el flujo completo de entrenamiento y despliegue de políticas de imitación con LeRobot, con pesos en formato safetensors y licencia Apache 2.0.
 
-Su relevancia es acotada: se trata de un modelo de nicho con 0 descargas y 0 likes en el momento de la consulta, sin resultados de benchmarks publicados, y orientado a un robot concreto (los ejemplos de la model card usan el seguidor SO-100). Es útil como referencia de un pipeline LeRobot completo (entrenamiento, evaluación e inferencia) más que como modelo generalista.
+El repositorio ocupa 1,0 GB y los metadatos del Hub indican 51.673.736 parámetros totales. No es un modelo de lenguaje: no tiene ventana de contexto, no procesa texto ni idiomas, y su única modalidad es la robótica (observaciones de cámara y estado del robot a acciones de control).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), transformer con codificador visual y decodificador de acciones |
-| Parametros totales | 51.673.736 |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con encoder de observaciones y decoder de chunks de acciones |
+| Parametros totales | 51.673.736 (según metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (no aplica: política robótica, no modelo de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería LeRobot) |
+| Idiomas soportados | no disponible (no aplica) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un método de aprendizaje por imitación que combina un backbone transformer con un mecanismo de chunking de acciones: en lugar de predecir una única acción por paso de control, el modelo genera una secuencia corta de acciones futuras, lo que mitiga el problema de la varianza en datos teleoperados y permite un control más suave. La arquitectura típica de ACT incluye un codificador de observaciones (imágenes de cámara y estado del robot) y un decodificador autorregresivo con consultas aprendidas para las acciones.
+ACT es un método de aprendizaje por imitación descrito en el paper arXiv:2304.13705. La arquitectura combina un backbone transformer con un encoder de observaciones (imágenes de cámara y estado propioceptivo del robot) y un decoder que predice un chunk de acciones de longitud fija. Al predecir varios pasos de acción de una vez, el modelo mitiga el problema de compounding error típico de las políticas que predicen una sola acción por paso, y suele alcanzar tasas de éxito altas en tareas de manipulación entrenadas con datos teleoperados.
 
-El entrenamiento se realizó con LeRobot sobre el dataset `AIphysicalteam4/Cutlery_Arrangement`. No se dispone de información sobre el número de episodios, la composición del dataset, el número de tokens de entrenamiento ni sobre si se aplicaron técnicas de RLHF o DPO (no aplicables en este dominio). El nombre del checkpoint (`v1_100k`) sugiere 100.000 pasos de entrenamiento, pero este dato no está confirmado en la información proporcionada.
+El entrenamiento se realizó con LeRobot sobre la rama v1 del dataset `AIphysicalteam4/Cutlery_Arrangement` (186 episodios, commit a49f448); la rama main contiene la versión v2 con 272 episodios y no se usó para este checkpoint. No se dispone de información sobre número de tokens, composición del dataset, uso de RLHF/DPO ni innovaciones adicionales más allá del propio mecanismo de action chunking. El nombre del repositorio (`100k`) sugiere 100.000 pasos de entrenamiento, pero no está confirmado en la model card.
 
 ## Capacidades
 
-- Predicción de acciones robóticas en forma de chunks para control de manipuladores.
-- Aprendizaje por imitación a partir de demostraciones teleoperadas.
-- Procesamiento de observaciones visuales y de estado del robot (según la arquitectura ACT).
-- Integración con el ecosistema LeRobot para entrenamiento, evaluación e inferencia.
-- No dispone de generación de texto, razonamiento lingüístico, código, matemáticas, visión general ni capacidades multilingües.
-- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM.
-- No dispone de modo de pensamiento (thinking) ni etiquetas think.
+- Control robótico por imitación: genera chunks de acciones a partir de observaciones de cámara y estado del robot.
+- Manipulación de objetos: entrenado específicamente para la tarea de disposición de cubiertos (Cutlery Arrangement).
+- Inferencia y evaluación integradas en LeRobot mediante `lerobot-record` con `--policy.path`.
+- Compatible con robots de la familia SO-100 (`so100_follower` aparece en el ejemplo de evaluación de la model card).
+- No soporta generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo de pensamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Manipulación de cubiertos en un robot SO-100: el modelo se usa con `lerobot-record` para ejecutar la política entrenada sobre el seguidor SO-100 y evaluar la tarea de colocación de cubiertos en 10 episodios, tal como indica la model card.
-- Automatización de tareas de mesa en laboratorio: como política de imitación para recoger y ordenar cubiertos, aprovechando que el chunking de acciones reduce el jitter en el control.
-- Investigación en aprendizaje por imitación: punto de partida reproducible para comparar ACT frente a otras políticas de LeRobot (por ejemplo, Diffusion Policy) sobre el mismo dataset.
-- Evaluación de pipelines de robótica: sirve para validar el flujo completo de LeRobot (entrenamiento con `lerobot-train`, checkpoints y evaluación con `lerobot-record`) antes de escalar a tareas más complejas.
-- Prototipado de celda de montaje o clasificación: el modelo puede adaptarse a tareas de pick-and-place de objetos pequeños si se reentrena con un dataset propio similar.
-- Benchmark interno de hardware de inferencia: al ser un modelo de ~52 M de parámetros, permite medir latencia y throughput de políticas ACT en distintas GPUs y configuraciones de despliegue.
-- Docencia y demostraciones: ejemplo compacto de política robótica entrenada con datos teleoperados para explicar conceptos de imitación y action chunking.
+- Automatización de montaje de cubiertos en entornos de cocina o restauración: la política predice chunks de acciones para colocar cubiertos en su posición, reduciendo el error acumulado frente a políticas paso a paso.
+- Prototipado de pipelines de imitación con LeRobot: sirve como checkpoint de referencia para validar el flujo `lerobot-train` → `lerobot-record` antes de entrenar políticas propias.
+- Evaluación comparativa de políticas ACT: al estar entrenado sobre un dataset concreto (186 episodios v1), permite medir el efecto del número de episodios frente a la versión v2 (272 episodios) en la misma tarea.
+- Investigación en action chunking: útil para estudiar cómo la longitud del chunk afecta a la estabilidad y la tasa de éxito en tareas de manipulación de precisión.
+- Despliegue en robots de bajo coste tipo SO-100: el tamaño de 51,7 M de parámetros y los 1,0 GB de repo permiten ejecutar inferencia en hardware modesto junto al robot.
+- Generación de datos de evaluación: combinado con `lerobot-record` y el prefijo `eval_`, permite grabar episodios de evaluación etiquetados para analizar fallos de la política.
+- Integración en cadenas de montaje ligeras: como componente de control de un brazo robótico en tareas repetitivas de clasificación y colocación de utensilios.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 M de parámetros en safetensors (0,2 GB de repo), la inferencia en fp32 requeriría del orden de 0,2-0,3 GB de pesos más el coste de las observaciones visuales, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no hay recomendaciones oficiales en la información proporcionada; por tamaño, cualquier GPU con al menos 4 GB de VRAM sería suficiente (RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna; el dato no está confirmado por el autor.
-- Opciones de despliegue: LeRobot (`lerobot-train`, `lerobot-record`), con soporte de dispositivo CUDA según los ejemplos de la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de política.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; con 51,7 M de parámetros y pesos safetensors, la huella de pesos es de aproximadamente 0,2 GB en fp32, por lo que la inferencia cabe holgadamente en GPUs consumer.
+- GPU recomendadas: no especificadas; el ejemplo de entrenamiento usa `--policy.device=cuda`. Para inferencia, cualquier GPU con soporte CUDA es suficiente; para entrenamiento se recomienda una GPU con al menos 8-16 GB de VRAM (estimación no confirmada).
+- Cabe en GPU consumer: sí, previsiblemente en cualquier RTX con CUDA; no hay datos oficiales de VRAM mínima.
+- Opciones de despliegue: LeRobot (`lerobot-record` con `--policy.path`), con soporte de checkpoints locales o del Hub. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a políticas robóticas).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| act_cutlery_v1_100k (este) | 51.673.736 | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face (0 descargas) |
-| ACT (implementación de referencia LeRobot) | no disponible | no disponible | reportado en el paper arXiv:2304.13705 | no disponible | LeRobot / Hugging Face |
-| Diffusion Policy (LeRobot) | no disponible | no disponible | no disponible | no disponible | LeRobot |
-| Otras políticas LeRobot (p. ej. TDMPC, VQ-BeT) | no disponible | no disponible | no disponible | no disponible | LeRobot |
+| AIphysicalteam4/act_cutlery_v1_100k | 51,7 M | no aplica | Disposición de cubiertos (ACT) | apache-2.0 | Hugging Face (38 descargas) |
+| Políticas ACT de LeRobot (referencia) | no disponible | no aplica | Manipulación general | apache-2.0 | Hugging Face / LeRobot |
+| Políticas Diffusion Policy (referencia) | no disponible | no aplica | Manipulación general | no disponible | Hugging Face / LeRobot |
 
-La comparación cuantitativa no está disponible en la información proporcionada; las alternativas se listan por pertenecer a la misma familia de políticas de imitación de LeRobot.
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al entrenarse con un dataset concreto de colocación de cubiertos, el modelo probablemente generaliza mal fuera de esa distribución.
-- Riesgo de alucinación: no aplica en el sentido de LLM, pero sí existe riesgo de acciones erróneas o inseguras fuera del dominio de entrenamiento.
-- Limitaciones de contexto o idioma: no dispone de capacidades lingüísticas; el "contexto" en este dominio se refiere a la ventana de observaciones y al horizonte de chunking, no documentado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; no se han documentado restricciones adicionales.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes, no hay benchmarks publicados, y la model card es una plantilla mínima; se recomienda validar la política en el robot objetivo antes de cualquier despliegue. El nombre `v1_100k` sugiere un entrenamiento de 100.000 pasos, pero no está confirmado. La fecha de creación indicada (2026-12-18) es posterior a la fecha habitual de consulta y debe tratarse con cautela.
+- Entrenado únicamente sobre la rama v1 del dataset (186 episodios); no incorpora los 272 episodios de la rama main (v2), por lo que su cobertura de escenarios puede ser menor.
+- Especializado en una única tarea (disposición de cubiertos) y en el robot usado durante la teleoperación; no se garantiza generalización a otros objetos, entornos o morfologías de robot.
+- Riesgo de fallo ante condiciones de iluminación, posiciones de cámara o configuraciones distintas a las del dataset de entrenamiento.
+- No es un modelo de lenguaje: no admite prompts de texto, tool calling ni razonamiento multi-paso.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de tasa de éxito en la información disponible.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; revisar los términos completos antes de producción.
+- El nombre `100k` sugiere 100.000 pasos de entrenamiento, pero no está confirmado en la model card.
+- Repositorio con 38 descargas y 0 likes: ecosistema de validación limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AIphysicalteam4/act_cutlery_v1_100k
-- Dataset asociado: https://huggingface.co/datasets/AIphysicalteam4/Cutlery_Arrangement
-- Paper ACT (arXiv:2304.13705): https://huggingface.co/papers/2304.13705
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- Hugging Face: https://huggingface.co/AIphysicalteam4/act_cutlery_v1_100k
+- Dataset: https://huggingface.co/datasets/AIphysicalteam4/Cutlery_Arrangement
+- Paper ACT: https://huggingface.co/papers/2304.13705
+- LeRobot: https://github.com/huggingface/lerobot
 - Documentación LeRobot: https://huggingface.co/docs/lerobot/index
-- Guía de entrenamiento de políticas: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
+- Guía de entrenamiento: https://huggingface.co/docs/lerobot/il_robots#train-a-policy

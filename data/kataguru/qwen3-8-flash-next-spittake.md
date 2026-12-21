@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-SpitTake es una edición modificada en formato Basalt de un solo archivo del modelo oficial Qwen/Qwen3.8-Flash-Next, publicada por el usuario kataguru. Se trata de un modelo Mixture-of-Experts (MoE) multimodal de tipo image-text-to-text con 48 capas y 512 expertos enrutados, derivado íntegramente de los pesos oficiales sin ningún tipo de entrenamiento adicional (0-SGD, sin fine-tuning ni LoRA). Su objetivo es reducir el peso en disco de los 336 GB en BF16 del modelo base hasta 85,71 GiB manteniendo la totalidad de los expertos enrutados activos.
+Qwen3.8-Flash-Next-SpitTake es una edicion modificada del modelo oficial Qwen/Qwen3.8-Flash-Next, publicada por el usuario kataguru bajo la serie SPITTAKE. Se trata de una compresion derivada integramente de los pesos oficiales, sin entrenamiento adicional (0-SGD), que aplica la tecnica Kide V2 de anchos variables por experto, manteniendo los 512 expertos enrutados activos y combinando precision mixta NVFP4 y MXFP8 en las capas expertas. El artefacto resultante ocupa 85,71 GiB en disco frente a los 336 GB en BF16 del modelo base.
 
-La compresión se realiza mediante la técnica Kide V2, que asigna a cada experto un ancho de neuronas alineado con el hardware (retención media del 68,75 %, mínimo de 128 neuronas) en lugar de podar expertos completos. Además, aplica precisión mixta por capas (8 capas en MXFP8 y 40 en NVFP4 nativo de Blackwell) y un enrutamiento dinámico por presupuesto de ancho integrado en la cabecera del archivo. El modelo conserva el contexto nativo de 131.072 tokens (128k), el codificador de visión y el borrador especulativo MTP/DSpark.
+El modelo conserva la arquitectura MoE multimodal del original (512 expertos, 48 capas), la vision via mmproj, el drafter especulativo MTP/DSpark y el contexto nativo de 128k tokens. Incorpora enrutamiento dinamico con presupuesto de ancho fijado en la cabecera del artefacto (min_k=10, max_k=16, cum_n_ff=7040, theta=0,40, rho=0,15) sin necesidad de variables de entorno, lo que permite reclutar expertos adicionales cuando un token cae en expertos mas estrechos.
 
-Su relevancia radica en que permite ejecutar un MoE de frontera en GPUs de consumo NVIDIA Blackwell (RTX 50xx) con tan solo 12-16 GB de VRAM en la GPU primaria, algo inviable con los pesos originales. Está orientado a inglés y finés, con capacidades de codificación y visión.
+Su relevancia radica en hacer viable la inferencia local de un MoE fronterizo en hardware Blackwell de consumo (RTX 50xx desde 12-16 GB de VRAM como GPU primaria), algo imposible con los pesos oficiales. La contrapartida es una dependencia estricta del runtime Basalt y de kernels NVFP4/TMA compilados solo para sm_120/sm_121.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, 48 capas, 512 expertos enrutados, ancho variable por experto (Kide V2) |
-| Parametros totales | No disponible (el modelo base tiene 512 expertos x 48 capas; el recuento exacto de parametros no se indica) |
-| Parametros activos | No disponible (enrutamiento dinamico: min_k = 10, max_k = 16, cum_n_ff = 7040) |
-| Longitud de contexto | 131.072 tokens (128k) |
-| Tipos de cuantizacion | NVFP4 (40 capas), MXFP8 (8 capas), IQ4 (tabla PLE); formato nativo Basalt |
-| Idiomas soportados | Ingles (en), fines (fi) |
+| Arquitectura | MoE transformer multimodal (base Qwen3.8-Flash-Next), 512 expertos enrutados, 48 capas |
+| Parametros totales | no disponible (repo de 92,3 GB; artefacto .basalt de 85,71 GiB) |
+| Parametros activos | no disponible (enrutamiento dinamico: min_k=10, max_k=16, cum_n_ff=7040) |
+| Longitud de contexto | 128k tokens nativos (KV int8 4x128k = 0,44 GiB) |
+| Tipos de cuantizacion | NVFP4 (40 capas expertas), MXFP8 (8 capas: L00, L01, L03, L15, L19, L20, L21, L23), IQ4 (PLE) |
+| Idiomas soportados | en, fi |
 | Licencia | qwen-community-1.0 (etiquetada como "other") |
-| Formato de pesos | Basalt (.basalt, archivo unico de 85,71 GiB) |
-| Tamano en disco | 85,71 GiB (49,5 GiB expertos + 26,8 GiB PLE IQ4 + ~5,0 GiB tronco denso/vision/MTP) |
-| Modelo base | Qwen/Qwen3.8-Flash-Next |
-| Pipeline | image-text-to-text |
+| Formato de pesos | .basalt (single-file, runtime Basalt); no GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer Mixture-of-Experts multimodal con 48 capas y 512 expertos enrutados, heredado del Qwen3.8-Flash-Next oficial. No se ha realizado ningún entrenamiento, fine-tuning, LoRA ni generación de datos sintéticos: todos los pesos derivan de los pesos oficiales (0-SGD). La modificación consiste en una compresión estructurada mediante Kide V2, que conserva los 512 expertos (ninguno eliminado) pero reduce el ancho de neuronas de cada uno según su importancia medida, con un mínimo de 128 neuronas y una retención media del 68,75 %.
+El modelo parte del Qwen/Qwen3.8-Flash-Next oficial en BF16 (512 expertos x 48 capas) y no recibe ningun tipo de entrenamiento: ni fine-tuning, ni LoRA, ni datos sinteticos. La transformacion es exclusivamente de compresion de pesos mediante Kide V2, que asigna a cada experto un ancho de neuronas alineado con el hardware (minimo 128, media del 68,75 % del ancho original) segun su importancia medida, conservando los 512 expertos vivos y enrutables. Las 8 capas mas sensibles a la Hessiana se mantienen en MXFP8 mientras las 40 restantes pasan a NVFP4 nativo de Blackwell, y el modulo PLE se cuantiza a IQ4.
 
-La precisión mixta asigna MXFP8 a las 8 capas más sensibles según el Hessiano (L00, L01, L03, L15, L19, L20, L21 y L23) y NVFP4 nativo de Blackwell a las 40 restantes. La tabla PLE se cuantiza en IQ4. El enrutamiento dinámico está integrado en la cabecera del archivo: cuando un token pasa por expertos más estrechos, el router recluta expertos adicionales (min_k = 10, max_k = 16, cum_n_ff = 7040) con amortiguación de fidelidad (θ = 0,40, ρ = 0,15) para restaurar el cómputo efectivo sin deriva en la distribución. Se preservan el codificador de visión (869 MiB), el borrador especulativo MTP/DSpark y el contexto de 128k. Requiere un runtime Basalt modificado (v9.2 Kide V2), con un parche incluido en el repositorio.
+La innovacion principal es el enrutamiento dinamico con presupuesto de ancho integrado en la cabecera del artefacto: cuando un token pasa por expertos mas estrechos, el router recluta expertos extra (min_k=10 hasta max_k=16, cum_n_ff=7040) con amortiguacion de fidelidad (theta=0,40, rho=0,15) para restaurar el computo efectivo sin deriva de distribucion. El autor afirma que este enfoque supera a lineas base de poda uniforme o de expertos completos con una huella menor. Se preservan la vision (869 MiB de mmproj) y el drafter especulativo MTP/DSpark.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y finés.
-- Codificación (etiqueta "coding" en el modelo).
-- Capacidades multimodales de visión: el pipeline es image-text-to-text y se conserva el codificador de visión completo.
-- Enrutamiento dinámico de expertos con reclutamiento automático de expertos adicionales según el ancho disponible.
-- Decodificación especulativa mediante el borrador MTP/DSpark preservado.
-- Contexto largo de 128.000 tokens.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de pensamiento (thinking): no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en ingles y finlandes.
+- Capacidades de codigo (etiqueta "coding" en la model card).
+- Vision multimodal: pipeline image-text-to-text con mmproj preservado (869 MiB); la lectura de imagenes toma temporalmente 1,55 GiB adicionales en GPU 0.
+- Decodificacion especulativa mediante el drafter MTP/DSpark incluido.
+- Contexto largo de 128k tokens con KV cache int8.
+- Enrutamiento MoE dinamico con reclutamiento de expertos por presupuesto de ancho.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un MoE de frontera en estaciones de trabajo con GPU Blackwell de consumo: con una RTX 5060 Ti de 16 GB como GPU primaria (el tronco denso, la caché KV int8 de 4x128k y el borrador MTP ocupan ~5 GiB) y reparto de expertos entre varias tarjetas, se puede ejecutar el modelo sin depender de la nube.
-- Asistencia de codificación en local: la etiqueta "coding" y el contexto de 128k permiten trabajar sobre repositorios completos y mantener conversaciones largas de depuración sin salir del equipo.
-- Procesamiento de documentos con imágenes en finés e inglés: al conservar el codificador de visión y el pipeline image-text-to-text, sirve para extraer información de capturas, formularios o diagramas en entornos finlandeses.
-- Atención al cliente multilingüe (inglés/finés): el contexto de 128k y la naturaleza MoE permiten gestionar conversaciones multi-turno extensas con historial largo.
-- Inferencia con decodificación especulativa: el borrador MTP/DSpark incluido acelera la generación de tokens en tareas de texto largo, útil en pipelines de generación de contenido.
-- Investigación sobre compresión de MoE: el modelo sirve como caso de estudio reproducible (paper en Zenodo) para evaluar ancho variable por experto y precisión mixta NVFP4/MXFP8 frente a poda de expertos completos.
-- Despliegue en configuraciones heterogéneas multi-GPU: el modo peer de Basalt particiona capas proporcionalmente a la VRAM libre de cada tarjeta, permitiendo combinar, por ejemplo, una RTX 5090 con varias RTX 5060 Ti.
+- Asistente de codigo local en estaciones de trabajo con RTX 50xx: el modelo conserva la etiqueta "coding" del base y puede ejecutarse con 12-16 GB de VRAM en la GPU primaria mas RAM de sistema, permitiendo autocompletado y refactorizacion sin depender de la nube.
+- Analisis de imagenes y documentos tecnicos: gracias al mmproj preservado y al pipeline image-text-to-text, puede procesar capturas de interfaz, diagramas o documentacion escaneada junto con texto en ingles o finlandes.
+- Atencion al cliente en finlandes e ingles: el soporte bilingue y el contexto de 128k permiten conversaciones multi-turno con historial extenso y documentacion de referencia en el mismo prompt.
+- Procesamiento de repositorios completos: los 128k tokens de contexto admiten volcar varios ficheros fuente para tareas de revision, generacion de tests o explicacion de arquitectura en una sola pasada.
+- Despliegue multi-GPU heterogeneo en laboratorio: el modo peer de Basalt reparte capas proporcionalmente a la VRAM libre de cada tarjeta (por ejemplo, RTX 5070 Ti 16 GB + 2x RTX 5060 Ti 16 GB), util para equipos con GPUs dispares.
+- Generacion acelerada con decodificacion especulativa: el drafter MTP/DSpark integrado reduce la latencia por token en cargas interactivas, relevante en entornos de desarrollo con requisitos de respuesta baja.
+- Evaluacion comparativa de tecnicas de compresion MoE: al ser 0-SGD y derivar solo de pesos oficiales, sirve como referencia reproducible para medir el impacto de Kide V2 frente a poda uniforme.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM en GPU primaria: 12-16 GB en una GPU NVIDIA Blackwell (RTX 5070 de 12 GB o RTX 5060 Ti de 16 GB). El tronco denso fijo, la caché KV int8 de 4x128k (0,44 GiB) y el borrador MTP ocupan ~5,0 GiB en GPU 0; la lectura de imágenes toma temporalmente 1,55 GiB adicionales.
-- GPU obligatoria: la GPU 0 debe ser NVIDIA Blackwell (RTX 50xx, RTX PRO Blackwell o DGX Spark, sm_120/sm_121). Las RTX 40xx (Ada) y RTX 30xx (Ampere) no pueden actuar como GPU 0; en este modelo NVFP4/MXFP8 las GPU secundarias también deben ser RTX 50xx.
-- Multi-GPU heterogéneo: 2-4 tarjetas de modelos y VRAM distintos funcionan de forma nativa con `--gpu-mode peer` (p. ej., RTX 5070 Ti 16 GB + 2x RTX 5060 Ti 16 GB, o 1x RTX 5090 32 GB + 1-2x RTX 5060 Ti 16 GB).
-- RAM del sistema: >= 64 GB para 1x 16 GB de GPU (ple-io: direct) o 2x RTX 5090 con PLE en RAM (ple-io: ram). Con 2x RTX 5090 y ple-io: direct + peer-exclusive: true bastan >= 32 GB (0,7 GiB medidos).
-- Almacenamiento: >= 95 GiB libres en SSD NVMe PCIe Gen4/Gen5 (el archivo .basalt ocupa 85,71 GiB); se recomienda evitar HDD o unidades USB por el streaming de la tabla PLE de 26,8 GiB.
-- Opciones de despliegue: runtime Basalt modificado v9.2 Kide V2 con el parche `runtime/basalt_v92_patch.diff`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la información proporcionada (la tabla de hardware del autor incluye una columna de velocidad de decodificación en tok/s, pero los valores no aparecen en la información disponible).
+- VRAM en GPU 0: el tronco denso fijo, la KV cache int8 de 4x128k (0,44 GiB) y el drafter MTP ocupan unos 5,0 GiB; la lectura de imagenes toma temporalmente 1,55 GiB adicionales.
+- GPU primaria obligatoria: NVIDIA Blackwell (RTX 50xx, RTX PRO Blackwell o DGX Spark, sm_120/sm_121). Las RTX 40xx (Ada) y RTX 30xx (Ampere) no pueden actuar como GPU 0; para este modelo NVFP4/MXFP8 las GPU secundarias tambien deben ser RTX 50xx.
+- Minimo en GPU primaria: 12-16 GB (RTX 5070 12 GB o RTX 5060 Ti 16 GB). No es necesario usar una RTX 5090 como tarjeta principal.
+- Multi-GPU heterogeneo: soportado en modo peer con 2-4 tarjetas de distinta capacidad (por ejemplo, RTX 5070 Ti 16 GB + 2x RTX 5060 Ti 16 GB, o 1x RTX 5090 32 GB + 1-2x RTX 5060 Ti 16 GB), repartiendo capas segun VRAM libre.
+- RAM de sistema: >= 64 GB para 1x 16 GB de GPU (ple-io: direct) o 2x RTX 5090 con el perfil completo; el resto de configuraciones no esta detallado en la informacion disponible.
+- Almacenamiento: artefacto de 85,71 GiB en disco (49,5 GiB de expertos, 26,8 GiB de PLE IQ4, ~5,0 GiB de tronco/vision/MTP).
+- Opciones de despliegue: runtime Basalt, con binario precompilado runtime/basalt-linux-x86_64-sm120 (serve) o compilacion desde el parche runtime/basalt_v10_timantti_patch.diff. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / precision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-SpitTake | MoE, 512 expertos x 48 capas (recuento exacto no disponible) | 128k | Basalt, NVFP4/MXFP8/IQ4, 85,71 GiB | qwen-community-1.0 | Hugging Face (kataguru) |
-| Qwen/Qwen3.8-Flash-Next (base) | MoE, 512 expertos x 48 capas | 128k | BF16, 336 GB | qwen-community-1.0 | Hugging Face (Qwen) |
-| Alternativas de poda uniforme o de expertos completos | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros / arquitectura | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next-SpitTake | MoE 512E x 48L, compresion Kide V2 al 68,75 %, NVFP4/MXFP8/IQ4 | 128k | qwen-community-1.0 | .basalt, solo runtime Basalt en Blackwell |
+| Qwen/Qwen3.8-Flash-Next (oficial) | MoE 512E x 48L en BF16, 336 GB | 128k | qwen-community-1.0 | Pesos oficiales; requiere ~336 GB en BF16 o ~100 GiB en 4-bit Basalt |
+| Lineas base de poda uniforme o de expertos completos | MoE con expertos eliminados o poda uniforme | no disponible | no disponible | no disponible |
 
-La única comparación documentada es frente al modelo base: SpitTake reduce el peso de 336 GB en BF16 a 85,71 GiB (y de ~100 GiB en 4 bits Basalt a 85,71 GiB) conservando los 512 expertos, mientras que el autor afirma superar a líneas base más pesadas de poda uniforme o de expertos completos, sin cifras de benchmark publicadas.
+El autor declara que SpitTake supera a las lineas base de poda uniforme y de expertos completos con una huella menor, pero no se aportan cifras de benchmarks en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Requiere hardware NVIDIA Blackwell (sm_120/sm_121) como GPU primaria; no funciona en RTX 40xx ni RTX 30xx, lo que restringe enormemente el parque de GPU compatible.
-- Requiere un runtime Basalt modificado (v9.2 Kide V2) con parche propio; no es compatible con ecosistemas estándar como llama.cpp, vLLM u Ollama según la información disponible.
-- El streaming de la tabla PLE (26,8 GiB) exige SSD NVMe y >= 95 GiB libres; el rendimiento en HDD o USB no está soportado.
-- Idiomas limitados a inglés y finés; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada (al derivar de pesos oficiales, hereda el perfil de conocimiento y seguridad del modelo base, según el autor).
-- Licencia qwen-community-1.0: es necesario revisar sus términos para uso comercial; la model card la etiqueta como "other".
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 17 de diciembre de 2026; es un artefacto muy reciente sin validación comunitaria.
-- La compresión con retención media del 68,75 % y precisión NVFP4 puede degradar la calidad frente al BF16 original; no hay benchmarks publicados que lo cuantifiquen.
-- No se documenta soporte de tool calling, agentes ni modo de pensamiento.
+- Dependencia estricta de hardware Blackwell (sm_120/sm_121): no ejecutable en Ada (RTX 40xx) ni Ampere (RTX 30xx) como GPU 0, ni con GPU secundarias de esas generaciones en este modelo NVFP4/MXFP8.
+- Dependencia de un runtime propietario del autor (Basalt) y de un binario precompilado o parche fuente; no hay integracion con ecosistemas estandar como vLLM, llama.cpp, Ollama o TGI.
+- Licencia qwen-community-1.0: conviene revisar sus condiciones antes de uso comercial, ya que la model card la etiqueta como "other".
+- Cobertura idiomatica limitada a ingles y finlandes; el rendimiento en castellano no esta documentado.
+- Al ser una compresion a precision mixta (NVFP4 en 40 capas, IQ4 en PLE) y con anchos variables por experto, puede haber degradacion de calidad frente al base oficial; no se publican mediciones que lo cuantifiquen.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada (hereda el perfil del base, sin evaluacion especifica).
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- El repositorio tiene 135 descargas y 0 likes, con actualizacion reciente (18-12-2026); el ecosistema de usuarios y validacion independiente es muy reducido.
+- El enrutamiento dinamico recluta hasta 16 expertos por token, lo que incrementa el computo efectivo respecto a un k fijo; el impacto en latencia no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kataguru/Qwen3.8-Flash-Next-SpitTake
+- Modelo en Hugging Face: https://huggingface.co/kataguru/Qwen3.8-Flash-Next-SpitTake
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Paper en Zenodo (Parte I): https://doi.org/10.5281/zenodo.25297127
-- Parche de runtime: runtime/basalt_v92_patch.diff (incluido en el repositorio de Hugging Face)
+- Paper de investigacion (Zenodo, Part I): https://doi.org/10.5281/zenodo.25297127
+- Runtime precompilado: runtime/basalt-linux-x86_64-sm120 (en el repositorio del modelo)
+- Parche fuente del runtime: runtime/basalt_v10_timantti_patch.diff (en el repositorio del modelo)
+- Sumas de comprobacion: runtime/SHA256SUMS.txt (en el repositorio del modelo)

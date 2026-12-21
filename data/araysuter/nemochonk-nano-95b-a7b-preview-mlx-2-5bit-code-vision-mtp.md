@@ -2,104 +2,103 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-MLX-2.5bit-Code-Vision-MTP es una conversión experimental a MLX de 2,5 bits del modelo Mistral 5 Nano Preview (95B-A7B), publicada por el usuario araysuter para ejecución en Apple Silicon. El modelo base es un Mixture-of-Experts (MoE) de 95.000 millones de parámetros totales con 7.000 millones activos por token, y esta variante mantiene la capacidad de visión (entrada de texto e imagen fija, salida de texto), la decodificación especulativa mediante MTP y un calibrado orientado a código.
+NemoChonk-Nano-95B-A7B-Preview-MLX-2.5bit-Code-Vision-MTP es una conversión comunitaria experimental, publicada por el usuario araysuter, del modelo Mistral 5 Nano Preview (mistralai/NemoChonk-Nano-95B-A7B-Preview) para Apple silicon mediante MLX. Se trata de una cuantización mixta de precisión calibrada para código, sin ajuste fino, que reduce el checkpoint a unos 40,64 GiB de datos tensoriales distribuidos en 11 shards, con una media de 2,5 bits por peso enrutado y una media efectiva de 2,9375 bits considerando escalas.
 
-La conversión emplea una mezcla de precisión: de los 512 expertos enrutados en cada una de las 28 capas MoE principales, 128 conservan los pesos MXFP4 originales y 384 usan una cuantización afín de 2 bits, lo que da una media de 2,5 bits por peso enrutado (2,9375 bits efectivos contando escalas). El checkpoint contiene 1.849 tensores en 11 shards, con 40,64 GiB de datos de tensor. Requiere el soporte `mistral_large5` de oMLX PR 6567 y un cargador específico (`run_mlx.py` y `mixed.py`) porque los tensores de expertos divididos no se pueden cargar con los loaders estándar de MLX.
+El modelo es multimodal de entrada (texto e imágenes fijas) y salida de texto, con arquitectura MoE de 95B parámetros totales y unos 7B activos por token, y conserva capacidades de decodificación especulativa mediante MTP (multi-token prediction). Su relevancia radica en que permite ejecutar un modelo de esa escala en equipos Apple con memoria unificada, manteniendo 128 de los 512 expertos enrutados por capa en MXFP4 para preservar calidad en tareas de código.
 
-Es relevante porque demuestra que es posible reducir un MoE de 95B a ~40 GiB en Apple Silicon manteniendo visión y decodificación especulativa, con mejoras medibles en tareas de código frente a una conversión pura de 2 bits (hasta +10,4 puntos porcentuales en HumanEval con instrucciones), aunque sin fine-tuning y con limitaciones importantes de licencia y de soporte experimental.
+La ficha se basa únicamente en la información pública del repositorio y de la model card; los datos no publicados se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, con 28 capas MoE principales, encoder de visión, merger y adapter, y cabezas MTP para decodificación especulativa |
-| Parametros totales | 95B (según el nombre del modelo base; recuento sin verificar) |
-| Parametros activos | 7B (A7B, según nombre del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mezcla de precisión: MXFP4 para 128 de 512 expertos enrutados por capa, afín de 2 bits para los 384 restantes (2,5 bits de media, 2,9375 bits efectivos con escalas), afín de 8 bits para proyecciones y embeddings del LLM, MXFP4 para expertos MTP, precisión de origen para encoder de imagen, merger, adapter, routing y normalización |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | safetensors (MLX), 1.849 tensores en 11 shards, 40,64 GiB |
+| Arquitectura | Transformer MoE (28 capas MoE principales, 512 expertos enrutados, 10 activos por token y capa) con encoder de imagen y modulo MTP |
+| Parametros totales | 95B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | Aproximadamente 7B por token (segun nombre del modelo) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLX 2,5 bits promedio en pesos enrutados (128/512 expertos en MXFP4, 384/512 en affine 2-bit); proyecciones y embeddings en affine 8-bit; encoder de imagen, merger y adapter en precision original; expertos MTP en MXFP4 |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `other`) |
+| Formato de pesos | safetensors (MLX), 1.849 tensores en 11 shards, 40,64 GiB de datos tensoriales |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixture-of-Experts de Mistral con 28 capas MoE principales; cada token selecciona 10 expertos por capa mediante un router aprendido sobre un total de 512 expertos enrutados. Incorpora un encoder de visión con merger y adapter para procesar imágenes fijas junto a texto, y cabezas MTP (multi-token prediction) que habilitan decodificación especulativa. La conversión a MLX no incluye fine-tuning: es una recalibración de pesos orientada a código que decide qué expertos conservan MXFP4 y cuáles pasan a cuantización afín de 2 bits.
+El modelo base es un transformer con mezcla de expertos (MoE) de 28 capas principales, cada una con 512 expertos enrutados de los que el router aprendido selecciona 10 por token. La conversión no aplica entrenamiento adicional: es una recalibración de pesos orientada a código. En cada capa MoE, 128 de los 512 expertos conservan los pesos MXFP4 originales y 384 se convierten a affine de 2 bits; todos los expertos están presentes y el router sigue operando igual que en el modelo original.
 
-El proceso de cuantización mantiene la precisión de origen en el encoder de imagen, el merger, el adapter, los tensores de routing y las normalizaciones, y aplica 8 bits afines a las proyecciones y embeddings grandes del LLM. Los expertos MTP permanecen en MXFP4. Según el autor, la selección de expertos y la precisión de los pesos cambiaron simultáneamente, por lo que el experimento no permite aislar cuánto del beneficio proviene de la selección basada en código y cuánto de almacenar más bits; no hay un control MXFP4 aleatorio. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+La cuantización reporta 2,5 bits como carga útil media por peso enrutado, con escala MXFP4 cada 32 pesos y escala y sesgo affine BF16 cada 64 pesos, lo que da una media efectiva de 2,9375 bits para esos pesos. Las proyecciones grandes y los embeddings usan affine 8-bit, mientras que el encoder de imagen, el merger y el adapter mantienen la precisión de origen, igual que las tensiones de enrutamiento y normalización. Los expertos MTP permanecen en MXFP4, lo que habilita decodificación especulativa. La carga requiere la implementación `mistral_large5` de oMLX (PR 6567) y los scripts `run_mlx.py` y `mixed.py` incluidos, ya que los cargadores MLX estándar no infieren el diseño de los tensores de expertos divididos a partir de un recuento global de bits.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato image-text-to-text: acepta texto e imágenes fijas como entrada y produce texto.
-- Generación y completado de código Python, evaluado en HumanEval y HumanEval+ con resultados medibles.
-- Razonamiento en modo "thinking" con bloque de pensamiento vacío precargado en el prompt de instrucciones (etiquetas think).
-- Razonamiento de opción múltiple zero-shot en dominios STEM (ARC-Challenge, MMLU de matemáticas, física e informática de instituto y universidad).
-- Decodificación especulativa mediante cabezas MTP (depth-three en las evaluaciones del autor).
-- Capacidad de visión limitada a imágenes fijas; no se documenta soporte de vídeo ni audio.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el autor indica que la edición de repositorios y el uso de herramientas quedan sin probar.
+- Generación de texto conversacional con plantilla de chat propia del proveedor.
+- Entrada multimodal de imagen fija junto con texto (pipeline image-text-to-text).
+- Generación de código en Python, evaluada en HumanEval, LiveCodeBench Lite y ejercicios Aider.
+- Razonamiento de varios pasos con esfuerzo de razonamiento configurable (se solicitó esfuerzo bajo en las pruebas).
+- Decodificación especulativa mediante expertos MTP.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta capacidad de agentes multi-turno con herramientas.
 - Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Asistente de código local en Mac con Apple Silicon: el modelo puede generar funciones Python completas a partir de docstrings y stubs, con 148/164 tareas resueltas en HumanEval con instrucciones, lo que lo hace útil para autocompletado y generación de código en entornos de desarrollo sin conexión.
-- Prototipado de agentes de visión en local: al aceptar imágenes fijas y texto, permite construir asistentes que describan capturas de pantalla, diagramas o documentos escaneados en un portátil con memoria unificada, sin depender de APIs externas.
-- Evaluación de cuantizaciones en investigación: el checkpoint y los scripts de evaluación permiten reproducir comparativas de precisión (2 bits frente a mezcla de código) y estudiar el impacto de la selección de expertos en modelos MoE.
-- Razonamiento STEM en entornos con privacidad: con 202/256 en ARC-Challenge y 158/256 en MMLU STEM, puede usarse para responder preguntas de opción múltiple en contextos donde los datos no pueden salir del dispositivo.
-- Generación de código en pipelines de CI/CD: aunque el tool calling no está documentado, el modelo puede integrarse como paso de generación de parches o tests a partir de stubs y docstrings en un runner macOS con MLX.
-- Investigación sobre decodificación especulativa: las cabezas MTP y la configuración de depth-three permiten experimentar con aceleración de inferencia en modelos MoE cuantizados.
-- Educación y demostraciones: su tamaño (~40 GiB) y soporte de visión lo hacen viable para demostrar modelos de 95B en hardware de consumo de gama alta Apple, algo inviable con pesos en BF16.
+- Asistente de código local en Mac: el modelo puede generar funciones Python completas a partir de descripciones, como demuestra el 92,7% de acierto en HumanEval, ejecutándose en memoria unificada de Apple silicon sin depender de la nube.
+- Revisión y edición de archivos únicos: útil en tareas de parcheo acotado, aunque la model card señala que tanto este modelo como Grok 4.7 fallaron la misma edición de archivo único, por lo que conviene supervisión humana.
+- Análisis de capturas y diagramas con salida de texto: al aceptar imágenes fijas y texto, sirve para extraer información de pantallas, documentación escaneada o diagramas técnicos y devolver resúmenes o código asociado.
+- Prototipado de pipelines de CI/CD con verificación de tests: el modelo genera código que puede ejecutarse contra suites de pruebas en un proceso aislado, como en la evaluación con HumanEval expandido (90,2% en las mismas respuestas).
+- Experimentación en investigación sobre cuantización mixta: el checkpoint permite estudiar el compromiso entre precisión de expertos (MXFP4 frente a 2-bit affine) y calidad de generación de código en hardware de consumo.
+- Evaluación comparativa de decodificación especulativa: los expertos MTP en MXFP4 permiten medir latencia y throughput frente a decodificación estándar en MLX.
+- Despliegue de chat multimodal en estación de trabajo: con 40,64 GiB de tensores, cabe en equipos Apple de memoria unificada alta para uso interactivo con imágenes y texto.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de comparaciones locales del autor entre esta conversión (Code mix) y una conversión previa de 2 bits, con prompt y grader personalizados. No se evaluó el modelo fuente ni versiones alojadas.
+La model card publica una comparación de código con Grok 4.7 sobre 206 prompts Python, con una única tentativa, temperatura 0, top-p 1 y sin llamadas a herramientas. Límites de salida: 2.048 tokens en HumanEval y 4.096 en el resto.
 
-| Evaluación | 2 bits | Code mix | Cambio |
+| Tarea Python | Nano Code | Grok 4.7 | Diferencia |
 |---|---:|---:|---:|
-| HumanEval con instrucciones | 131/164 | 148/164 | +10,4 pp |
-| Tests expandidos con instrucciones | 122/163 | 139/163 | +10,4 pp |
-| HumanEval completion crudo | 47/164 | 53/164 | +3,7 pp |
-| Tests expandidos en completion crudo | 40/163 | 49/163 | +5,5 pp |
-| Subconjunto ARC-Challenge | 193/256 | 202/256 | +3,5 pp |
-| Subconjunto MMLU STEM | 141/256 | 158/256 | +6,6 pp |
+| HumanEval | 152/164 (92,7%) | 164/164 (100,0%) | -7,3 pp |
+| Tests expandidos sobre las mismas respuestas | 147/163 (90,2%) | 155/163 (95,1%) | -4,9 pp |
+| LiveCodeBench Lite (subconjunto) | 20/30 (66,7%) | 30/30 (100,0%) | -33,3 pp |
+| Aider Python (subconjunto) | 8/12 (66,7%) | 11/12 (91,7%) | -25,0 pp |
+| Total sobre 206 prompts | 180/206 | 205/206 | -25 tareas |
 
-En HumanEval con instrucciones, la mezcla de código resolvió 24 tareas nuevas y perdió 7 previamente resueltas; el intervalo bootstrap pareado al 95 % es +3,7 a +17,1 pp (50.000 remuestreos). En los tests expandidos, 25 nuevas y 8 perdidas, con intervalo +3,7 a +17,2 pp. Las evaluaciones de opción múltiple usaron 256 preguntas fijas de ARC-Challenge y 64 por dominio MMLU (matemáticas, física e informática de instituto y universidad), zero-shot, con hasta 256 tokens de prompt. Las pruebas de código se ejecutaron en Python 3.14 aislado con límite de 2 segundos por tarea (15 segundos para la tarea 139); la tarea 32 se excluyó de los tests expandidos porque su checker falla en la referencia. Los problemas públicos pueden aparecer en el pretraining.
+En LiveCodeBench Lite, Nano Code resolvió 10/10 fáciles, 5/10 medios y 5/10 difíciles. Grok reportó 490.963 tokens de finalización frente a 208.544 de Nano Code; 25 respuestas de Grok superaron los límites de salida y 23 respuestas de Nano Code se marcaron como cortadas por longitud. Si las respuestas por encima del límite cuentan como fallo, ambos modelos quedan en 180/206, con 168 tareas aprobadas por ambos y 12 exclusivas de cada uno.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint ocupa 40,64 GiB de datos de tensor en 11 shards; la inferencia necesita además memoria para el contexto KV y el runtime de MLX, por lo que se recomienda al menos 64 GB de memoria unificada en Apple Silicon.
-- GPU recomendadas: Apple Silicon de gama alta (M-series Pro/Max/Ultra con 64 GB o más). No está pensado para GPU NVIDIA; el formato es MLX y requiere el soporte `mistral_large5` de oMLX PR 6567.
-- Cabe en GPU de consumo: solo en Apple Silicon con memoria unificada suficiente; no en GPUs de consumo con VRAM discreta estándar (24 GB o menos).
-- Opciones de despliegue: MLX con el cargador incluido (`run_mlx.py` y `mixed.py`) y la revisión fijada de oMLX PR 6567. Los loaders estándar de MLX no pueden inferir el layout de los tensores de expertos divididos. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; las evaluaciones usaron decodificación especulativa depth-three con tope de 512 tokens.
+- VRAM/memoria unificada: el checkpoint ocupa 40,64 GiB de datos tensoriales en 11 shards; se necesita memoria unificada suficiente para pesos más KV cache y activaciones, no cuantificada en la información disponible.
+- Hardware objetivo: Apple silicon con MLX; no se documentan GPU NVIDIA.
+- Cabe en GPU de consumo: no disponible; el formato MLX está pensado para Mac.
+- Despliegue: MLX con la implementación `mistral_large5` de oMLX (PR 6567) y los scripts `run_mlx.py` y `mixed.py`; los cargadores MLX estándar no son compatibles con el diseño de tensores de expertos divididos.
+- Latencia y throughput: no disponibles; la decodificación especulativa con MTP está habilitada pero sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en código | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-MLX-2.5bit-Code-Vision-MTP | 95B totales / 7B activos | no disponible | 148/164 HumanEval con instrucciones; 202/256 ARC-Challenge; 158/256 MMLU STEM (evaluaciones locales) | mistral-5-ecosystem-open-weight-license | Hugging Face, MLX, 0 descargas |
-| NemoChonk-Nano-95B-A7B-Preview-MLX-2bit-Vision-MTP | 95B totales / 7B activos | no disponible | 131/164 HumanEval con instrucciones; 193/256 ARC-Challenge; 141/256 MMLU STEM | mistral-5-ecosystem-open-weight-license | Hugging Face, MLX |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | no disponible | no evaluado en esta comparativa | mistral-5-ecosystem-open-weight-license | Hugging Face |
-
-La comparativa directa con modelos de otros proveedores del mismo tamaño no está disponible en la información proporcionada. La única comparación con datos es frente a la conversión de 2 bits del mismo autor, que esta variante supera en todas las tareas evaluadas.
+| NemoChonk Nano Code MLX 2,5-bit (este) | 95B totales / ~7B activos | No disponible | HumanEval 92,7%; LCB Lite 66,7%; Aider 66,7% | mistral-5-ecosystem-open-weight-license | Hugging Face, MLX |
+| NemoChonk Nano MLX 2-bit Vision MTP (version anterior del mismo autor) | 95B totales / ~7B activos | No disponible | No disponible en la informacion | mistral-5-ecosystem-open-weight-license | Hugging Face, MLX |
+| Grok 4.7 (referencia cerrada) | No disponible | No disponible | HumanEval 100%; LCB Lite 100%; Aider 91,7% | Propietaria | OpenRouter |
+| Mistral 5 Nano Preview (modelo base) | 95B totales / ~7B activos | No disponible | No disponible en la informacion | mistral-5-ecosystem-open-weight-license | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Conversión experimental y comunitaria: no es un modelo oficial de Mistral y no incluye fine-tuning; los resultados dependen del cargador y la revisión fijada de oMLX PR 6567.
-- Licencia: mistral-5-ecosystem-open-weight-license con cláusulas "other"; hay que revisar LICENSE.md antes de cualquier uso comercial.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad ni de seguridad; el autor advierte que los problemas públicos de HumanEval pueden estar en el pretraining.
-- Formato de prompt sensible: en completion crudo, el modelo emitió un `pass` vacío en 75 de 164 tareas con 2 bits y 43 con la mezcla de código; el formato del prompt afecta mucho al resultado.
-- Capacidades sin probar: edición de repositorios, uso de herramientas y agentes multi-paso no están evaluados.
-- Idiomas y contexto: no disponibles; no se puede asumir soporte multilingüe ni una ventana de contexto concreta.
-- Hardware restringido: requiere Apple Silicon con memoria unificada alta y un runtime MLX específico; no hay soporte documentado para ecosistemas CUDA.
-- La mejora de rendimiento no se puede atribuir de forma aislada a la selección de expertos por código, ya que la precisión de los pesos cambió al mismo tiempo y no hay control aleatorio MXFP4.
-- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
+- Es una conversión comunitaria experimental, no oficial de Mistral; la model card la describe como tal.
+- Requiere una implementación específica (oMLX PR 6567) y scripts propios; los cargadores MLX estándar fallan al inferir el diseño de los tensores de expertos.
+- La cuantización de 2,5 bits en 384 de los 512 expertos por capa puede degradar la calidad frente al modelo base; no hay evaluación de la versión 2-bit anterior en la información disponible.
+- En la comparación con Grok 4.7, el modelo pierde entre 4,9 y 33,3 puntos porcentuales según la tarea; en LiveCodeBench Lite y Aider la brecha es notable.
+- Los límites de tokens de salida afectaron la comparación: 23 respuestas de Nano Code se marcaron como cortadas por longitud y 25 de Grok superaron los límites.
+- La licencia mistral-5-ecosystem-open-weight-license impone condiciones específicas; conviene revisar LICENSE.md antes de uso comercial.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Idiomas soportados y longitud de contexto: no disponibles, lo que limita la planificación de despliegues multilingües o de contexto largo.
+- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/araysuter/NemoChonk-Nano-95B-A7B-Preview-MLX-2.5bit-Code-Vision-MTP
+- Repositorio Hugging Face: https://huggingface.co/araysuter/NemoChonk-Nano-95B-A7B-Preview-MLX-2.5bit-Code-Vision-MTP
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Conversión previa de 2 bits: https://huggingface.co/araysuter/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit-Vision-MTP
-- oMLX PR 6567: https://github.com/jundot/omlx/pull/6567
-- Dataset HumanEval: https://huggingface.co/datasets/openai/openai_humaneval
-- Dataset HumanEval+: https://huggingface.co/datasets/evalplus/humanevalplus
-- Licencia: LICENSE.md en el repositorio del modelo
+- Versión anterior MLX 2-bit: https://huggingface.co/araysuter/NemoChonk-Nano-95B-A7B-Preview-MLX-2bit-Vision-MTP
+- Implementación oMLX (PR 6567): https://github.com/jundot/omlx/pull/6567
+- Grok 4.7 en OpenRouter: https://openrouter.ai/x-ai/grok-4.7
+- HumanEval: https://huggingface.co/datasets/openai/openai_humaneval
+- HumanEval+: https://huggingface.co/datasets/evalplus/humanevalplus
+- LiveCodeBench Lite: https://huggingface.co/datasets/livecodebench/code_generation_lite
+- Aider polyglot benchmark: https://github.com/Aider-AI/polyglot-benchmark

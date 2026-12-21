@@ -2,100 +2,100 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-ESE-GGUF es una cuantización mixta asimétrica en formato GGUF del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario xero0000. Se trata de un modelo de arquitectura MoE (Mixture of Experts) de 95.000 millones de parámetros totales con aproximadamente 7.000 millones activos por token, derivado del ecosistema Mistral, que incorpora una capa MTP (Multi-Token Prediction) nativa de 3 tokens para decodificación especulativa.
+NemoChonk-Nano-95B-A7B-Preview-ESE-GGUF es una cuantización mixta asimétrica en formato GGUF del modelo MoE `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario xero0000. El modelo base es un transformer disperso (MoE) de Mistral con 95.192.439.439 parámetros totales y aproximadamente 7.000 millones de parámetros activos por token (A7B), más una capa MTP nativa de 3 tokens reciclados (`blk.40.*`) para decodificación especulativa.
 
-La cuantización está específicamente diseñada para el motor Expert Streaming Engine (ESE) v2.5.0 o superior, y aplica una estrategia de cuantización consciente de la activación ReLU² de los expertos enrutados: mantiene los tensores densos en Q8_0/F32, los tensores `ffn_up_exps` en MXFP4 nativo y cuantiza únicamente `ffn_down_exps` a IQ3_K con subescalas no lineales por cada 16 elementos, calibrado con una imatrix de 64 fragmentos y cobertura del 100 % de los 704 expertos.
-
-El resultado es un archivo GGUF único de 47,13 GiB que, según el autor, mantiene una perplejidad en WikiText-2 de 6,230 frente a 6,175 de la referencia canónica Q8_0 + MXFP4 (un incremento del 0,90 %), con una tasa de acuerdo en el token top-1 del 95,65 % y una velocidad de generación de 26,26 tokens por segundo en un rig de tres GPU de consumo. Su relevancia radica en que permite ejecutar un modelo MoE de 95B en hardware de consumo mediante streaming de expertos, algo inviable con cuantizaciones convencionales.
+La aportación técnica de esta ficha es una receta de cuantización consciente de la no linealidad ReLU² de los expertos enrutados: mantiene intactos en Q8_0/F32 los tensores densos, GDP, MQA, shared expert, router, normas, embeddings y salida; conserva `ffn_up_exps` en MXFP4 nativo; y cuantiza únicamente `ffn_down_exps` a IQ3_K con subescalas no lineales cada 16 canales, calibrado con una imatrix de 64 chunks y cobertura del 100 % de los 704 expertos. El resultado son dos ficheros GGUF (47,13 GiB recomendado y 41,19 GiB compacto) que caben en un único fichero sin dividir y están pensados para el motor Expert Streaming Engine (ESE) v2.5.0+, que permite inferencia con streaming de expertos desde RAM/NVMe en GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) híbrida con GDP, NoPE MQA, activación ReLU² con softcap y capa MTP nativa de 3 tokens |
-| Parametros totales | 95B |
-| Parametros activos | ~7B (A7B) |
-| Longitud de contexto | Hasta 131.072 tokens (128K) con FlashKV y streaming híbrido de expertos en CPU |
-| Tipos de cuantizacion | Q8_0/F32 (tensores densos), MXFP4 (ffn_up_exps), IQ3_K con subescalas no lineales por cada 16 elementos (ffn_down_exps) |
-| Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | GGUF (archivo único de 47,13 GiB) |
+| Arquitectura | Transformer MoE híbrido (GDP `r=2`, NoPE MQA, MoE con ReLU²-softcap) más capa MTP nativa de 3 tokens |
+| Parametros totales | 95.192.439.439 |
+| Parametros activos | ~7.000 millones (A7B, según nomenclatura del modelo base) |
+| Longitud de contexto | 131.072 tokens (128K) con FlashKV y streaming híbrido CPU; 65.536 en modo MTP con offload completo |
+| Tipos de cuantizacion | Q8_0 / F32 (densos, GDP, MQA, shared, router, normas, embeddings, salida), MXFP4 (ffn_up_exps), IQ3_K con subescalas por 16 canales (ffn_down_exps); variante compacta con IQ3_K en up y down |
+| Idiomas soportados | No disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`) |
+| Formato de pesos | GGUF (fichero único sin dividir); plantilla de chat `nemochonk.jinja` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE con expertos enrutados que utilizan una activación ReLU al cuadrado con softcap (`relu(16 * tanh(x / 16))²`), en lugar del SwiGLU habitual. Incluye además componentes GDP (Gated Delta Points o similar, denominación del autor), atención MQA (Multi-Query Attention) sin codificación posicional (NoPE), expertos compartidos y una capa MTP (Multi-Token Prediction) nativa que predice 3 tokens de forma reciclada, identificada como `blk.40.*` y compuesta por NoPE MQA, experto compartido y 512 expertos enrutados en MXFP4.
+El modelo base es un transformer MoE de Mistral con atención NoPE MQA, capas GDP con `r=2` y expertos enrutados que aplican una activación ReLU al cuadrado con softcap, `relu(16 * tanh(x / 16))²`, en lugar de SwiGLU. Incluye además una capa MTP nativa de 3 tokens reciclados (`blk.40.*`) con NoPE MQA, shared expert y 512 expertos enrutados en MXFP4, destinada a decodificación especulativa.
 
-El proceso de cuantización aplicado por xero0000 se basa en el hecho de que, al elevarse al cuadrado la salida de `ffn_up_exps`, el error de cuantización en esa proyección se amplifica y causa aproximadamente el 73 % de la degradación de perplejidad, mientras que `ffn_down_exps` contribuye en torno al 27 % de forma lineal. Por ello, la receta mantiene los 992 tensores densos, GDP, MQA, compartidos, router, normalización, embeddings y salida en Q8_0 o F32, deja `ffn_up_exps` en MXFP4 nativo y cuantiza solo `ffn_down_exps` a IQ3_K. La imatrix de calibración cubre 704 de 704 entradas (el 100 % de los 512 expertos enrutados por capa MoE) en 64 fragmentos. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicaron técnicas de RLHF o DPO.
+La cuantización de esta ficha explota una propiedad numérica de esa activación: el error de cuantización en `ffn_up_exps` se eleva al cuadrado y concentra aproximadamente el 73 % de la degradación de perplejidad, mientras que `ffn_down_exps` es lineal y aporta el 27 % restante. Por eso se deja `ffn_up_exps` en MXFP4 nativo y solo se cuantiza `ffn_down_exps` a IQ3_K con subescalas no lineales cada 16 canales, usando una imatrix de 64 chunks con 704/704 entradas (cobertura del 100 % de los 512 expertos enrutados por capa MoE). No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens vistos ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con soporte de razonamiento multi-paso.
-- Decodificación especulativa nativa mediante la capa MTP de 3 tokens (`--spec-type mtp`), con aceleraciones declaradas de 2,2 a 2,7 veces cuando los expertos caben en VRAM.
-- Streaming de expertos desde RAM o CPU para ejecutar el modelo en configuraciones de poca VRAM.
-- Soporte de contexto largo de hasta 131.072 tokens mediante FlashKV y streaming híbrido de expertos en CPU.
-- Plantilla de chat oficial de Mistral 5 incluida (`nemochonk.jinja`) para uso con `--jinja --chat-template-file`.
-- Capacidades de tool calling y function calling: no disponible explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponible.
+- Generación de texto autoregresiva con ventana de contexto de hasta 131.072 tokens en modo streaming y 65.536 en modo MTP con offload completo.
+- Razonamiento y generación de código: el modelo base es un MoE de propósito general de Mistral; no se han publicado evaluaciones específicas en la información disponible.
+- Decodificación especulativa nativa mediante la capa MTP de 3 tokens (`--spec-type mtp:n_max=3`), con aceleración declarada de 2,2 a 2,7 veces cuando los expertos caben en VRAM.
+- Streaming de expertos desde RAM/NVMe con ESE v2.5.0+, lo que permite ejecutar un modelo de 95B en GPUs de consumo de 8 a 10 GB.
+- Soporte de plantilla de chat oficial de Mistral 5 (`nemochonk.jinja`) para `--jinja --chat-template-file`.
+- Compatibilidad con endpoints (`endpoints_compatible` en los metadatos del Hub).
+- No se documenta soporte explícito de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Inferencia de un modelo MoE de 95B en hardware de consumo: mediante el streaming de expertos de ESE v2.5.0 y la cuantización mixta, el modelo puede ejecutarse en rigs con 24-25 GiB de VRAM repartidos en varias GPU de consumo, algo imposible con cuantizaciones estándar de 95B.
-- Generación de texto con contexto largo: la ventana de 131.072 tokens con FlashKV permite tareas de resumen de documentos extensos, análisis de repositorios completos o conversaciones multi-turno de larga duración.
-- Decodificación especulativa de alto rendimiento: la capa MTP nativa de 3 tokens permite acelerar la generación entre 2,2 y 2,7 veces en configuraciones con todos los expertos en VRAM, útil en servicios interactivos con requisitos de baja latencia.
-- Re-cuantización comunitaria: el archivo `nemochonk_95b.imatrix.dat` (271 MiB, 704/704 entradas) permite a la comunidad generar nuevas cuantizaciones con cobertura completa de expertos.
-- Investigación sobre cuantización consciente de activaciones no lineales: el modelo sirve como caso de estudio de cómo la activación ReLU² amplifica el error de cuantización en proyecciones up y justifica estrategias asimétricas.
-- Despliegue en entornos con RAM limitada mediante streaming híbrido CPU: la opción `ESE_EXPERT_HYBRID_CPU=1` con `--n-cpu-moe 41` permite descargar capas MoE a CPU y mantener solo los tensores densos en GPU.
+- Inferencia local de un MoE de 95B en un equipo de consumo: con ESE v2.5.0+ y streaming híbrido CPU (`ESE_EXPERT_HYBRID_CPU=1`, `--n-cpu-moe 41`, `--defer-experts`, `--expert-l2-ram-mib 28000`) el modelo se ejecuta en configuraciones con GPUs de 8 a 10 GB y 46 GiB de RAM, algo inviable con un GGUF convencional de 47 GiB.
+- Servidor de chat con contexto largo: la combinación de FlashKV y streaming híbrido permite `--ctx-size 131072` con `--parallel 1`, adecuado para asistentes que deben mantener conversaciones muy largas o procesar documentos extensos.
+- Aceleración de generación en GPUs con VRAM suficiente: cuando los expertos caben en VRAM, `--spec-type mtp:n_max=3` aprovecha la capa MTP para obtener entre 2,2 y 2,7 veces de speedup especulativo, útil en servicios de generación interactiva con baja latencia percibida.
+- Requantización comunitaria: el repositorio incluye `nemochonk_95b.imatrix.dat` (271 MiB, 64 chunks, 704/704 entradas), lo que permite reproducir o ajustar recetas de cuantización con cobertura completa de expertos.
+- Despliegue con presupuesto de memoria ajustado: la variante `Q8_IQ3K` de 41,19 GiB reduce el espacio en disco y aumenta el throughput (`31,04 tok/s` en `tg256` frente a `26,26 tok/s`), a cambio de un aumento de perplejidad de `+0,277` (+4,49 %) y una coincidencia top-1 del 91,49 %.
+- Evaluación de técnicas de cuantización consciente de la arquitectura: la matriz de calidad y velocidad publicada (PPL, KLD, top-1 y tok/s para cinco recetas) sirve como referencia reproducible para estudiar el impacto de cuantizar `ffn_up_exps` frente a `ffn_down_exps` en MoE con ReLU².
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados medidos sobre WikiText-2 (24 fragmentos) con KLD frente a la referencia canónica Q8_0 + MXFP4, y velocidad de generación en un rig de tres GPU de consumo (Ryzen 9 5950X, 46 GiB de RAM, RTX 3060 Ti 8 GB, RTX 2080 SUPER 8 GB y RTX 3080 10 GB) con ESE v2.5.0:
+Los datos publicados corresponden a WikiText-2 (24 chunks) con KLD frente a la referencia canónica `Q8_0 + MXFP4`, y a un equipo de streaming con tres GPUs de consumo (Ryzen 9 5950X, 46 GiB de RAM, RTX 3060 Ti 8 GB, RTX 2080 SUPER 8 GB y RTX 3080 10 GB) con ESE v2.5.0:
 
-| Receta / archivo | Tamano | WikiText-2 PPL | ΔPPL | KLD medio | Top-1 igual | tg256 (ESE v2.5.0) | Estado |
+| Fichero / receta | Tamano | WikiText-2 PPL | ΔPPL | KLD media | Top-1 igual | `tg256` (ESE v2.5.0) | Estado |
 |---|---:|---:|---:|---:|---:|---:|---|
-| Canonico Q8_0 + MXFP4 (referencia) | 49,70 GiB | 6,175 | base | 0,0000 | 100,0 % | 17,20 tok/s | Referencia |
-| Q8_MXFP4Up_IQ3KDown-MTP (recomendado) | 47,13 GiB | 6,230 | +0,055 (+0,90 %) | 0,0106 | 95,65 % | 26,26 tok/s (~32-34 en caliente) | Recomendado |
-| Q8_0 + MXFP4 (down) + IQ3_K (up) | 45,43 GiB | 6,378 | +0,203 (+3,29 %) | 0,0356 | 92,68 % | no disponible | Descartado |
-| Q8_0 + IQ3_K (up+down) compacto | 41,17 GiB | 6,452 | +0,277 (+4,49 %) | 0,0454 | 91,49 % | 31,04 tok/s (~38-40 en caliente) | Compacto |
-| Q8_0 + MXFP4 (up) + IQ3_S (down) | 45,43 GiB | 6,789 | +0,614 (+9,94 %) | 0,1005 | 86,54 % | no disponible | Descartado |
-| Q8_0 + IQ3_KT | 38,15 GiB | 7,042 | +0,867 (+14,0 %) | 0,1427 | 84,49 % | no disponible | Descartado |
+| Canonico `Q8_0 + MXFP4` (referencia) | 49,70 GiB | 6,175 | base | 0,0000 | 100,0 % | 17,20 tok/s | Referencia |
+| `NemoChonk-Nano-95B-A7B-ESE-Q8_MXFP4Up_IQ3KDown-MTP.gguf` | 47,13 GiB | 6,230 | +0,055 (+0,90 %) | 0,0106 | 95,65 % | 26,26 tok/s (~32-34 en caliente) | Recomendado |
+| `Q8_0 + MXFP4 (down) + IQ3_K (up)` (estilo SwiGLU, invertido) | 45,43 GiB | 6,378 | +0,203 (+3,29 %) | 0,0356 | 92,68 % | no disponible | Descartado |
+| `NemoChonk-Nano-95B-A7B-ESE-Q8_IQ3K.gguf` (compacto) | 41,19 GiB | 6,452 | +0,277 (+4,49 %) | 0,0454 | 91,49 % | 31,04 tok/s (~38-40 en caliente) | Compacto / rapido |
+| `Q8_0 + MXFP4 (up) + IQ3_S (down)` (escalas lineales 4-bit) | 45,43 GiB | 6,789 | +0,614 (+9,94 %) | 0,1005 | 86,54 % | no disponible | Descartado |
+| `Q8_0 + IQ3_KT` | 38,15 GiB | 7,042 | +0,867 (+14,0 %) | 0,1427 | 84,49 % | no disponible | Descartado |
 
 No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF completo ocupa 47,13 GiB (45,43 GiB del tronco más 1,70 GiB de la capa MTP). En modo de streaming de expertos, el autor indica que puede ejecutarse en rigs de 24-25 GiB de VRAM repartidos entre varias GPU de consumo.
-- Configuración de referencia probada por el autor: Ryzen 9 5950X, 46 GiB de RAM y tres GPU de consumo (RTX 3060 Ti 8 GB, RTX 2080 SUPER 8 GB, RTX 3080 10 GB), con `--n-cpu-moe 41`, `--expert-l2-ram-mib 28000` y `ESE_EXPERT_HYBRID_CPU=1`.
-- GPU recomendadas: no disponible información sobre GPU de centro de datos (A100, H100). Para decodificación especulativa con MTP a `n_max=3` se requiere que todos los expertos quepan en VRAM.
-- Cabe en GPU de consumo: sí, mediante streaming de expertos en configuraciones multi-GPU; en una sola GPU de consumo no es viable por tamaño.
-- Opciones de despliegue: exclusivamente mediante Expert Streaming Engine (ESE) v2.5.0 o superior, que extiende llama-server/llama.cpp con soporte para `nemochonk`, GDP híbrido `r=2`, NoPE MQA, MoE ReLU²-softcap, pre-tokenizador nativo `tekken-num3` en C++, cuantizaciones IQ3_K con subescalas por cada 16 elementos y rollback MTP consciente de Householder. No es compatible con versiones estándar de llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput estimados: 26,26 tok/s en `tg256` (32-34 tok/s en caliente) con la receta recomendada; 31,04 tok/s (38-40 tok/s en caliente) con la variante compacta Q8_0 + IQ3_K; 17,20 tok/s con la referencia canónica. La decodificación especulativa con MTP ofrece entre 2,2 y 2,7 veces de aceleración cuando los expertos caben en VRAM.
+- VRAM estimada: el fichero recomendado ocupa 47,13 GiB en disco (45,43 GiB de tronco más 1,70 GiB de la capa MTP `blk.40.*`). Con streaming de expertos y `--n-cpu-moe 41` se ejecuta en GPUs de 8 a 10 GB; con offload completo y decodificación especulativa MTP se recomienda VRAM suficiente para alojar los expertos (no se especifica cifra exacta).
+- GPUs recomendadas: el autor valida el despliegue en un equipo de consumo con RTX 3060 Ti 8 GB, RTX 2080 SUPER 8 GB y RTX 3080 10 GB; no se publican resultados en A100, H100 ni otras GPUs de datacenter.
+- Cabe en GPU de consumo: sí, mediante streaming de expertos con ESE v2.5.0+ y RAM del sistema (46 GiB en la configuración de referencia, con `--expert-l2-ram-mib 28000`).
+- Opciones de despliegue: ESE v2.5.0+ es requisito obligatorio (`llama-server` con soporte para `nemochonk` híbrido GDP `r=2`, NoPE MQA, MoE ReLU²-softcap, pre-tokenizador nativo `tekken-num3`, cuantización `IQ3_K` con subescalas por 16 y rollback MTP `per-step` consciente de Householder). No se documenta compatibilidad con vLLM, TGI, Ollama ni llama.cpp estándar.
+- Latencia y throughput: `tg256` de 26,26 tok/s (32-34 en caliente) para el fichero recomendado y 31,04 tok/s (38-40 en caliente) para el compacto, medidos en el equipo de tres GPUs descrito. Con MTP y `n_max=3` se declara un speedup especulativo de 2,2 a 2,7 veces cuando los expertos caben en VRAM; con streaming en 24-25 GiB se recomienda `n_max=1` para evitar presión de evicción de L1.
+- Parámetros de muestreo recomendados por Mistral: `--temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.005 --repeat-penalty 1.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-ESE-GGUF (este) | 95B totales / ~7B activos | 131.072 tokens | Mistral 5 Ecosystem Open-Weight | GGUF, requiere ESE v2.5.0+ | Hugging Face, 0 descargas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / ~7B activos | no disponible | Mistral 5 Ecosystem Open-Weight | Pesos originales del modelo base | Hugging Face |
-| Referencia canonica Q8_0 + MXFP4 del mismo modelo | 95B totales / ~7B activos | no disponible | Mistral 5 Ecosystem Open-Weight | GGUF, 49,70 GiB | Derivada del mismo base |
+| NemoChonk-Nano-95B-A7B-Preview-ESE-GGUF (esta ficha) | 95,19B totales / ~7B activos | 131.072 (streaming) / 65.536 (MTP) | PPL 6,230 en WikiText-2 (24 chunks), KLD 0,0106, top-1 95,65 %; 26,26 tok/s en rig de 3 GPUs de consumo | Mistral 5 Ecosystem Open-Weight License | Hugging Face, GGUF en fichero único |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (modelo base) | 95,19B totales / ~7B activos | no disponible | no disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
+| Referencia canónica `Q8_0 + MXFP4` del mismo modelo | 95,19B totales / ~7B activos | no disponible | PPL 6,175, KLD 0,0000, 17,20 tok/s en el mismo rig | Mistral 5 Ecosystem Open-Weight License | Receta de cuantización en el mismo repositorio |
+| Variante compacta `Q8_IQ3K` del mismo modelo | 95,19B totales / ~7B activos | no disponible | PPL 6,452, KLD 0,0454, 31,04 tok/s | Mistral 5 Ecosystem Open-Weight License | Incluida en el mismo repositorio |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (MoE de ~95B con ~7B activos) en la documentación proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría (MoE de ~95B con ~7B activos) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización solo es compatible con Expert Streaming Engine v2.5.0 o superior; no funciona con llama.cpp estándar, Ollama, vLLM ni TGI, lo que restringe severamente su portabilidad.
-- La licencia Mistral 5 Ecosystem Open-Weight License impone restricciones de uso comercial que deben revisarse en el archivo LICENSE.md antes de cualquier despliegue en producción.
-- La degradación de perplejidad es del 0,90 % frente a la referencia canónica y la tasa de acuerdo en el token top-1 es del 95,65 %, lo que implica aproximadamente un 4,35 % de divergencias en la predicción del siguiente token.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente de la comunidad.
-- Los benchmarks publicados se limitan a perplejidad y KLD en WikiText-2; no hay evaluación en tareas estándar como MMLU, HumanEval o GSM8K.
-- El uso de decodificación especulativa con MTP a `n_max=3` en configuraciones de streaming de expertos puede provocar presión de desalojo en L1, por lo que el autor recomienda `n_max=1` en ese escenario.
-- No se dispone de información sobre sesgos conocidos, riesgo de alucinación específico ni idiomas soportados del modelo base.
-- El rendimiento depende críticamente de la colocación de capas MoE entre GPU; en rigs con slots PCIe secundarios lentos el autor recomienda fijar capas concretas a cada GPU mediante `-ot`.
-- La capa MTP (`blk.40.*`) solo se carga si se pasa `--spec-type mtp`; en caso contrario se omite sin coste adicional de VRAM o RAM.
+- Dependencia estricta del motor: el fichero requiere ESE v2.5.0+ con soporte para `nemochonk` híbrido GDP `r=2`, NoPE MQA, MoE ReLU²-softcap, pre-tokenizador `tekken-num3`, cuantización `IQ3_K` con subescalas por 16 y rollback MTP `per-step`. No se garantiza su funcionamiento en llama.cpp estándar, Ollama, vLLM ni TGI.
+- Pérdida de calidad medible: el fichero recomendado presenta un aumento de perplejidad de +0,90 % y una coincidencia top-1 del 95,65 % frente a la referencia; la variante compacta sube a +4,49 % y 91,49 %. En tareas sensibles a la precisión numérica conviene validar antes de desplegar.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación para el modelo base ni para esta cuantización.
+- Idiomas: la información disponible no detalla los idiomas soportados; no se puede asumir cobertura multilingüe más allá de lo que declare el modelo base.
+- Licencia: Mistral 5 Ecosystem Open-Weight License, con condiciones específicas de uso comercial que deben revisarse en `LICENSE.md` antes de un despliegue en producción.
+- Sesgos: no hay información publicada sobre sesgos del modelo base ni sobre cómo la cuantización IQ3_K de `ffn_down_exps` puede afectar a la coherencia en dominios especializados.
+- Rendimiento dependiente del hardware: las cifras de throughput (26,26 y 31,04 tok/s) se midieron en un rig concreto de tres GPUs de consumo y PCIe mixto; en configuraciones con menos VRAM o peor ancho de banda el streaming de expertos puede degradar notablemente la velocidad.
+- Contexto: el modo MTP con offload completo se documenta con 65.536 tokens, no con los 131.072 del modo streaming híbrido; la ventana efectiva depende de la configuración de despliegue.
+- La capa MTP `blk.40.*` solo se carga si se pasa `--spec-type mtp`; sin esa opción ESE la omite en tiempo de carga, con 0 de sobrecarga adicional de VRAM/RAM.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/xero0000/NemoChonk-Nano-95B-A7B-Preview-ESE-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Expert Streaming Engine (ESE): https://github.com/xero00000/expert-streaming-engine
-- Licencia (LICENSE.md en el repositorio del modelo): https://huggingface.co/xero0000/NemoChonk-Nano-95B-A7B-Preview-ESE-GGUF/blob/main/LICENSE.md
+- Motor Expert Streaming Engine (ESE): https://github.com/xero00000/expert-streaming-engine
+- Licencia: `LICENSE.md` en el repositorio de Hugging Face (Mistral 5 Ecosystem Open-Weight License)
+- Plantilla de chat: `nemochonk.jinja` en el repositorio de Hugging Face
+- Imatrix de calibración: `nemochonk_95b.imatrix.dat` (271 MiB) en el repositorio de Hugging Face

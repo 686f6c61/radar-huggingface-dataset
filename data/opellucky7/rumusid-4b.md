@@ -2,86 +2,85 @@
 
 ## Resumen
 
-RumusID-4B es un modelo publicado en Hugging Face bajo el identificador `opellucky7/RumusID-4B` por el usuario opellucky7. El nombre sugiere un modelo de aproximadamente 4.000 millones de parametros orientado al idioma indonesio ("Rumus" es "formula" en indonesio), pero la model card no aporta ninguna confirmacion explicita de arquitectura, tamano real ni idiomas soportados.
+RumusID-4B es un adaptador LoRA entrenado sobre Qwen/Qwen3-4B-Base, desarrollado por el usuario opellucky7, que convierte descripciones en indonesio de tareas de hoja de calculo (junto con el layout de la tabla) en una unica formula de hoja de calculo con sintaxis de Google Sheets (separador de argumentos coma, decimal con punto), siempre precedida de `=`.
 
-La informacion disponible es minima: la model card se reduce a la declaracion de licencia Apache 2.0, sin descripcion tecnica, sin datos de entrenamiento, sin benchmarks y sin ejemplos de uso. El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente y sin adopcion verificable por la comunidad.
+El modelo resuelve un problema muy acotado: la generacion de formulas de hoja de calculo a partir de lenguaje natural en indonesio, con precision estricta sobre referencias de celda y rangos. Se entreno mediante SFT con AutoScientist en la plataforma Adaption para el Adaptive Intelligence Challenge (Adaption x HackCulture), y su relevancia radica en que demuestra un flujo de trabajo de adaptacion de bajo coste (140 creditos) sobre un modelo base de 4B con datos sinteticos 100% programaticos.
 
-Su relevancia actual es, por tanto, muy limitada desde el punto de vista de evaluacion tecnica: no hay evidencia publicada de calidad, y cualquier uso en produccion requeriria una validacion independiente por parte del equipo adoptante. Esta ficha documenta lo poco que se puede afirmar con rigor y marca explicitamente como "no disponible" todo aquello que el autor no ha hecho publico.
+Es importante senalar que se trata de un adaptador PEFT/LoRA, no de un modelo completo: el repositorio pesa 0.0 GB porque solo contiene los pesos del adaptador, y requiere cargar el modelo base Qwen/Qwen3-4B-Base para su uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~4B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el nombre sugiere indonesio, sin confirmar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3-4B-Base) con adaptador LoRA (r32 / alpha 64) |
+| Parametros totales | No disponible (modelo base Qwen3-4B-Base; el adaptador LoRA no declara su numero de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-4B-Base, no declarada en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Indonesio (id) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Adaptador PEFT/LoRA (libreria `peft`); requiere el modelo base Qwen/Qwen3-4B-Base |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida con capas de estado recurrente o cualquier otra variante. Tampoco se indica el numero de capas, dimensiones ocultas, cabezas de atencion ni el mecanismo de atencion empleado.
+El modelo es un adaptador LoRA de rango 32 y alpha 64 aplicado sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del modelo base Qwen/Qwen3-4B-Base. El entrenamiento se realizo mediante SFT (supervised fine-tuning) gestionado por AutoScientist en la plataforma Adaption, durante 3 epocas (390 pasos), con un `eval_loss` final de 1,0479 y un coste de 140 creditos Adaption. El entrenamiento finalizo el 12 de diciembre de 2026.
 
-En cuanto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del dataset, el proceso de preentrenamiento, la existencia de ajuste supervisado (SFT), aprendizaje por refuerzo con retroalimentacion humana (RLHF), optimizacion por preferencia directa (DPO) u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o ventanas deslizantes. Toda esta informacion figura como "no disponible".
+El dataset es 100% sintetico y se genero con plantillas programaticas (no con generacion por parte de un modelo). El seed inicial constaba de 3.000 filas construidas a partir de 16 familias de formulas (SUM, AVERAGE, COUNT/COUNTA, MIN/MAX, IF con umbral, IF de texto, COUNTIF, SUMIF/AVERAGEIF, VLOOKUP, XLOOKUP, ROUND(AVERAGE), aritmetica por fila, IF+AND/OR, SUMIFS/COUNTIFS, funciones de texto, y calculo de beneficio y margen), con vocabulario indonesio aleatorio y entre 3 y 5 variantes de fraseo por familia. El ground truth fue verificado con 0 fallos de validacion sobre las 3.000 filas seed mas 209 casos de evaluacion held-out. En el lanzamiento del entrenamiento se usaron 19.950 filas de `train`, mientras que el portal muestra una version aumentada de 28.822 filas. El flujo declarado es Adaptive Data (Expand) seguido de AutoScientist.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente, aunque es la capacidad esperable en un modelo de lenguaje; no hay ejemplos ni evaluaciones publicadas.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible; no hay indicios de que sea un modelo multimodal.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el nombre del modelo apunta a un enfoque en indonesio, pero no se documenta cobertura de idiomas.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Audio: no disponible.
+- Generacion de una unica formula de hoja de calculo estilo Google Sheets a partir de una descripcion en indonesio y un layout de tabla descrito en texto.
+- Cobertura de 16 familias de formulas: agregaciones (SUM, AVERAGE, COUNT/COUNTA, MIN/MAX), condicionales (IF con umbral, IF de texto, IF+AND/OR), agregaciones condicionales (COUNTIF, SUMIF, AVERAGEIF, SUMIFS, COUNTIFS), busquedas (VLOOKUP, XLOOKUP), redondeo (ROUND sobre AVERAGE), aritmetica por fila, funciones de texto y calculo de beneficio y margen.
+- Respuesta restringida al formato de formula: la salida empieza por `=` y usa separador de argumentos coma y decimal con punto.
+- Comprension de referencias de celda y rangos descritos en el prompt (por ejemplo, "columna B, filas 3 a 10").
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio segun la informacion disponible.
+- Multilingue limitado: entrenado y orientado a indonesio; no se declaran otros idiomas.
 
 ## Casos de uso
 
-Dado que no existen datos publicados sobre capacidades, rendimiento ni idiomas, los casos de uso que siguen son escenarios hipoteticos que requeririan una evaluacion previa del modelo antes de cualquier despliegue:
-
-- Procesamiento de texto en indonesio: si el modelo confirma su orientacion al indonesio, podria emplearse en tareas de resumen, clasificacion o generacion de texto en ese idioma; seria necesario validar la calidad con un conjunto de evaluacion propio antes de usarlo.
-- Prototipado interno de bajo coste: por su licencia Apache 2.0 y su tamano aparentemente reducido, podria servir para experimentos exploratorios en entornos de desarrollo aislados, siempre que se acepte la ausencia de garantias de calidad.
-- Fine-tuning como base: el tamano de ~4B y la licencia permisiva lo hacen candidato a ajuste fino supervisado sobre datos propios; sin embargo, sin conocer la arquitectura ni el formato de pesos, la viabilidad tecnica esta por confirmar.
-- Investigacion academica sobre modelos de bajo recursos: podria utilizarse como objeto de estudio para analizar el comportamiento de modelos publicados sin documentacion tecnica.
-- Evaluacion comparativa interna: un equipo podria incluirlo en una bateria de pruebas junto a modelos de referencia para medir su rendimiento real en tareas concretas.
-- Despliegue en entornos con requisitos de licencia permisiva: Apache 2.0 permite uso comercial sin restricciones de atribucion mas alla de las habituales, lo que facilita su incorporacion si supera las pruebas de calidad.
+- Generacion asistida de formulas en hojas de calculo para usuarios no tecnicos: el modelo traduce una peticion en indonesio como "suma total de costes de la columna B entre las filas 3 y 10" a `=SUM(B3:B10)`, evitando que el usuario tenga que conocer la sintaxis de las funciones.
+- Integracion en asistentes de productividad o complementos de Google Sheets: al recibir la descripcion de la tarea y el layout de la tabla, el adaptador devuelve la formula lista para insertar en la celda, con un coste de inferencia bajo al ejecutarse sobre un modelo base de 4B.
+- Automatizacion de plantillas de informes financieros: las familias de beneficio y margen, SUMIF/SUMIFS y ROUND(AVERAGE) permiten generar formulas de agregacion condicional a partir de descripciones de columnas y rangos en indonesio.
+- Generacion masiva de formulas para datasets de entrenamiento o validacion: el propio enfoque de plantillas programaticas del autor puede reproducirse con el adaptador para producir pares descripcion-formula etiquetados en indonesio.
+- Soporte a usuarios en localizaciones de Google Sheets en indonesio: el modelo respeta la convencion de coma como separador de argumentos, adecuada para el locale de Google Sheets, y puede servir como capa de traduccion entre peticiones en lenguaje natural y formulas ejecutables.
+- Prototipado rapido de funciones de busqueda: para tareas de VLOOKUP o XLOOKUP descritas en texto (columna de busqueda, rango de tabla, columna de retorno), el modelo produce la formula con las referencias de celda indicadas en el layout.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado |
+|---|---|
+| Win rate en el portal Adaption (adapted vs base, comprobado el 15 de diciembre de 2026) | 76% adapted vs 24% base (el panel informa de una ganancia del 76,3%) |
+| Harness de execution accuracy (209 casos held-out, seed distinto) | No medido de forma independiente; el autor no reclama puntuacion. Sanity check del harness: predicciones gold 209/209, baseline vacio 0/209 |
+| eval_loss final (SFT) | 1,0479 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica de rendimiento declarada es el win rate del portal Adaption, que compara el modelo adaptado con su base en la plataforma y no es una evaluacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~4B parametros, cabria esperar aproximadamente 8-9 GB en precision FP16, 4-5 GB en cuantizacion de 4 bits y 2,5-3 GB en cuantizacion de 3 bits; estas cifras son estimaciones genericas y no estan confirmadas por el autor.
-- GPU recomendadas: no disponibles. Para un modelo de ese tamano serian razonables GPUs consumer de gama alta (RTX 3090, RTX 4090) o aceleradores de datacenter (A10, L4, A100, H100), pero no hay datos oficiales.
-- Cabe en GPU consumer: probablemente si, en tarjetas con 8 GB o mas de VRAM en cuantizacion de 4 bits, sujeto a verificacion.
-- Opciones de despliegue: no disponibles. No se indica si existen pesos en GGUF, safetensors u otros formatos, ni si el modelo es compatible con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card. Al ejecutarse sobre Qwen/Qwen3-4B-Base, la huella depende del modelo base y de la cuantizacion elegida; el adaptador LoRA anade una sobrecarga pequena.
+- GPU recomendadas: no disponible. Por el tamano del modelo base (4B), cabria esperar ejecucion en GPU de consumo con cuantizacion, pero el autor no publica requisitos ni pruebas.
+- Cabe en GPU de consumo: no confirmado por el autor; no se declaran pruebas en RTX 4090 ni en tarjetas similares.
+- Opciones de despliegue: no disponible. El repositorio usa la libreria `peft`, por lo que el flujo natural es cargar Qwen/Qwen3-4B-Base y aplicar el adaptador con PEFT; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa: se desconocen arquitectura, contexto, rendimiento e idiomas del modelo. A modo de referencia estructural, la tabla siguiente recoge modelos de tamano comparable (~4B) ampliamente documentados, sin que ello implique equivalencia funcional con RumusID-4B:
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| RumusID-4B | no disponible (~4B segun nombre) | no disponible | Apache 2.0 | Minima (solo licencia) |
-| Qwen2.5-3B | 3B | 32K | Apache 2.0 | Completa |
-| Llama 3.2 3B | 3B | 128K | Llama 3.2 Community | Completa |
-| Gemma 2 2B | 2B | 8K | Gemma Terms | Completa |
+No se han encontrado modelos comparables en la informacion proporcionada. El autor no cita alternativas de la misma categoria (generacion de formulas de hoja de calculo en indonesio mediante LoRA sobre un modelo de 4B), y no se dispone de datos de otros adaptadores o modelos especializados en esta tarea para establecer una comparativa con parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no hay evaluacion de sesgos ni documentacion sobre la composicion del dataset.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones humanas no es posible estimar la fiabilidad de las respuestas.
-- Limitaciones de contexto o idioma: se desconocen la longitud de contexto y los idiomas efectivamente soportados; el nombre sugiere indonesio, pero no hay confirmacion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con las obligaciones habituales de incluir el aviso de licencia y la declaracion de cambios. No obstante, al no existir documentacion sobre el origen de los datos de entrenamiento, el adoptante asume el riesgo de posibles reclamaciones de terceros.
-- Caveats para produccion: la ausencia total de model card tecnica, benchmarks y ejemplos de uso hace desaconsejable su despliegue en produccion sin una evaluacion independiente exhaustiva. El repositorio no registra descargas ni likes, por lo que no hay evidencia de uso o validacion por parte de la comunidad.
-- Formato de pesos desconocido: no se puede confirmar la compatibilidad con frameworks de inferencia habituales sin inspeccionar el repositorio.
+- Entrenado sobre una distribucion de plantillas: las descripciones que caigan fuera de las 16 familias de formulas cubiertas no tienen garantia de ser tratadas correctamente.
+- Convencion de salida de Google Sheets (separador coma): para Excel con locale de Indonesia (separador punto y coma) es necesaria una conversion posterior.
+- El modelo solo genera la formula a partir del layout descrito en el prompt; no lee el contenido real de las celdas, por lo que no puede validar valores ni detectar errores en los datos.
+- Riesgo de alucinacion en referencias de celda y rangos si el layout descrito es ambiguo o incompleto; el modelo no tiene acceso a la hoja real para comprobarlo.
+- Evaluacion limitada: la unica metrica declarada es el win rate del portal Adaption (adapted 76% vs base 24%); la execution accuracy sobre los 209 casos held-out no se ha medido de forma independiente y el autor no la reclama.
+- Es un adaptador LoRA, no un modelo completo: el repositorio no contiene los pesos base y su uso exige descargar Qwen/Qwen3-4B-Base y aplicar el adaptador con PEFT.
+- Licencia Apache-2.0 heredada del modelo base; el dataset seed es sintetico y de creacion propia del autor, sin restricciones adicionales declaradas.
+- Idioma: solo indonesio; no se declara soporte para castellano ni otros idiomas.
+- Datos de despliegue ausentes: no se publican requisitos de VRAM, latencia, throughput ni integraciones con servidores de inferencia, lo que dificulta planificar su uso en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/opellucky7/RumusID-4B
+- Modelo en Hugging Face: https://huggingface.co/opellucky7/RumusID-4B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios de codigo o demos.

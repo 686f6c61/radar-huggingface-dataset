@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "bclownin/ancient-translator-minicpm5-2b-greco-roman",
+  "slug": "bclownin-ancient-translator-minicpm5-2b-greco-roman",
+  "author": "bclownin",
+  "url": "https://huggingface.co/bclownin/ancient-translator-minicpm5-2b-greco-roman",
+  "created_at": "2026-12-21T01:18:46.000Z",
+  "updated_at": "2026-12-21T01:19:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "grc",
+    "la",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "ancient-languages",
+    "ancient-greek",
+    "classical-latin",
+    "latin",
+    "translation",
+    "minicpm",
+    "continued-pretraining",
+    "lora-merged",
+    "research-checkpoint",
+    "grc",
+    "la",
+    "en",
+    "base_model:openbmb/MiniCPM5-2B",
+    "base_model:finetune:openbmb/MiniCPM5-2B",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2516756480,
+  "parameters_human": "2.52B",
+  "storage_bytes": 5033556960,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "openbmb/MiniCPM5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeepL Translator | World's Most Accurate Translator",
+      "url": "https://www.deepl.com/en/translator",
+      "snippet": "Translate texts & full document files instantly. Accurate translations for individuals and Teams. Millions translate with DeepL every day."
+    },
+    {
+      "title": "Le meilleur traducteur au monde - DeepL Translate",
+      "url": "https://www.deepl.com/fr/translator",
+      "snippet": "Traduisez des textes et des documents complets en un instant. Des traductions précises accessibles aux utilisateurs uniques et aux …Read more"
+    }
+  ]
+}

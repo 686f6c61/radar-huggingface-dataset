@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "beingandtime/PoQrama.Tarr.FLUX.360.v1",
+  "slug": "beingandtime-poqrama-tarr-flux-360-v1",
+  "author": "beingandtime",
+  "url": "https://huggingface.co/beingandtime/PoQrama.Tarr.FLUX.360.v1",
+  "created_at": "2026-12-21T03:25:21.000Z",
+  "updated_at": "2026-12-21T03:32:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "lora",
+    "flux",
+    "panorama",
+    "outpainting",
+    "equirectangular",
+    "360-panorama",
+    "image-to-image",
+    "en",
+    "base_model:black-forest-labs/FLUX.2-klein-base-4B",
+    "base_model:adapter:black-forest-labs/FLUX.2-klein-base-4B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 92426568,
+  "storage_human": "92 MB",
+  "context_length": null,
+  "base_model": "black-forest-labs/FLUX.2-klein-base-4B",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

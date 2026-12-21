@@ -2,106 +2,99 @@
 
 ## Resumen
 
-JEV-27B-VL-NVFP4 es un checkpoint cuantizado en NVFP4 (4 bits) del modelo multimodal `autotrust/JEV-27B-VL` (redirigido en Hugging Face a `autotrust/AutoTrust-Decider-Pro-Vision-27B`), publicado por Atlas3D. El modelo base es un transformer de 27.781 millones de parámetros con arquitectura híbrida: 64 capas, de las cuales 16 son de atención completa y 48 son bloques de atención lineal (`linear_attn`), además de una torre visual y un módulo MTP (multi-token prediction). El tag `qwen3_5` sugiere una base derivada de la familia Qwen3.5.
+Atlas3D/JEV-27B-VL-NVFP4 es una cuantización NVFP4 (W4A4) del modelo multimodal autotrust/JEV-27B-VL (también conocido como AutoTrust-Decider-Pro-Vision-27B), derivado a su vez de Qwen/Qwen3.8-27B. Lo publica Atlas3D bajo licencia Apache-2.0 con el objetivo de reducir el consumo de VRAM en GPUs NVIDIA Blackwell mediante núcleos tensoriales FP4 nativos, sirviéndolo a través de vLLM.
 
-La relevancia de esta ficha está en que se trata de una cuantización selectiva: solo 256 módulos `Linear` del language model se almacenan en `nvfp4-pack-quantized` (W4A4, group size 16, escalas `float8_e4m3fn`), mientras que la torre visual, los 48 bloques de atención lineal, `embed_tokens`, `lm_head`, el módulo MTP y el adaptador de decisión permanecen en bf16. El objetivo declarado es servir el modelo en GPUs Blackwell con tensor cores FP4, reduciendo huella de VRAM a costa de una pérdida de fidelidad respecto a bf16.
+La cuantización afecta únicamente a 256 capas Linear del modelo de lenguaje (192 de MLP y 64 de atención completa), mientras que la torre visual, las 48 capas de atención lineal, los embeddings, el lm_head, el módulo MTP y el adaptador de decisión (adapter_vllm) permanecen en BF16. El checkpoint ocupa 28,55 GB (26,59 GiB) en siete shards más model_mtp.safetensors, o 29,00 GB incluyendo el adaptador.
 
-El checkpoint está pensado para despliegue con vLLM (probado con `vllm 0.30.1rc1.dev557+gf7999d2e4` y `compressed-tensors 0.19.0`) e incluye un script `serve_decide.py` que expone un endpoint `/v1/decide` orientado a tareas de decisión estructurada (elección entre opciones, sí/no, puntuación 0-5).
+Es relevante porque demuestra una ruta de despliegue de un modelo de 27B con visión en una sola RTX PRO 6000 Blackwell con 37,6 GB de VRAM en uso (frente a 42,6 GB en FP8 y unos 78 GB en BF16), a costa de una pérdida medible de precisión: el 90,5% de coincidencia en la opción principal frente al modelo de precisión completa, según la propia model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 64 capas (16 de atención completa + 48 de atención lineal), torre visual, módulo MTP |
-| Parametros totales | 27.781.427.952 |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A4, group size 16, escalas `float8_e4m3fn`) en 256 módulos Linear; resto en bf16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido con capas de atención lineal y atención completa (base Qwen3.8-27B), más torre visual y módulo MTP |
+| Parámetros totales | No disponible (el recuento del repositorio no está verificado; no se infiere del tamaño de pesos) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | NVFP4 (W4A4, nvfp4-pack-quantized, group size 16, escalas float8_e4m3fn, compressed-tensors); resto de componentes en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (7 shards `model-00001..00007` + `model_mtp.safetensors` + `adapter_vllm/adapter_model.safetensors`) |
+| Formato de pesos | safetensors (7 shards + model_mtp.safetensors + adapter_vllm/adapter_model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 64 capas que combina 16 capas de atención completa con 48 capas de atención lineal, una torre visual para entrada de imágenes y un módulo MTP (multi-token prediction) almacenado aparte en `model_mtp.safetensors` (15 claves, 0,85 GB). El checkpoint incluye además un adaptador de decisión (`adapter_vllm/` con `adapter_config.json`, `decision_head.json` y `adapter_model.safetensors`, 0,45 GB) que añade una cabeza de decisión sobre el modelo.
+El modelo base es un transformer híbrido derivado de Qwen3.8-27B que combina 48 capas de atención lineal con 64 capas de atención completa, e incorpora una torre visual para entrada image-text-to-text, un módulo MTP (multi-token prediction) y un adaptador LoRA de decisión (jev-decision) que implementa un modo "System 1" de decisión entre opciones. La cuantización se realizó con llm-compressor 0.14.0 y compressed-tensors 0.19.0 sobre exactamente 256 módulos Linear del modelo de lenguaje, dejando intactos en BF16 la visión, la atención lineal, embeddings, lm_head, MTP y el adaptador.
 
-La cuantización se realizó con `llm-compressor` y `compressed-tensors`, aplicando NVFP4 de forma selectiva a los 256 módulos Linear del language model (64 capas × 3 proyecciones MLP + 16 capas de atención completa × 4 proyecciones de atención). La calibración usó 384 muestras de 2.048 tokens con semilla 7 (`calibration_sha256: 39d7c10f...`), aunque el corpus de calibración no está archivado ni nombrado en el repositorio. Los ficheros `calibration.json` (temperaturas por tipo de decisión, `fit_rows: 10954`) y el adaptador se copian sin cambios desde el checkpoint bf16 upstream (`source: checkpoints/s2_27b/best`), por lo que no se reajustaron a los logits NVFP4. No se documenta el número de tokens de entrenamiento del modelo base ni la composición del dataset, ni si hubo RLHF/DPO.
+El proceso de cuantización usó 384 muestras de calibración de 2.048 tokens (seed 7, calibration_sha256 39d7c10f65a481e51d380433221c04c4c1f1443a8989a4675ce30672c84a7133), aunque el dataset de calibración no está archivado ni identificado en el repositorio. El stack fijado en quantization_run.json es vllm 0.30.1rc1.dev557+gf7999d2e4, transformers 5.17.0, torch 2.14.0. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y decodificación autoregresiva (System 2 free-text), aunque no evaluada en este checkpoint según la model card.
-- Entrada multimodal imagen-texto (`pipeline_tag: image-text-to-text`), con torre visual mantenida en bf16.
-- Decisión estructurada vía endpoint `/v1/decide`: elección entre opciones (`choice`), sí/no (`noul`) y puntuación 0-5 (`score`).
-- Soporte de etiquetas think y modo `thinking` adaptativo en el upstream (el `serve_decide.py` incluido es una instantánea anterior solo System 1 y no expone `thinking` ni las opciones `tournament`/`permute`).
-- Decisión con etiquetas anchas (>16 opciones) según la definición del protocolo, aunque no verificada en paridad bf16.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes multi-paso: no disponible explícitamente; el endpoint de decisión sugiere uso como componente de un pipeline de agentes.
+- Generación de texto y razonamiento multimodal (image-text-to-text) mediante la torre visual en BF16.
+- Toma de decisiones entre opciones múltiples (hasta 16 opciones) mediante el adaptador jev-decision en modo System 1.
+- Generación de texto libre en modo System 2 (no evaluada en esta cuantización).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el snapshot incluido serve_decide.py omite las funciones adaptativas "thinking" y tournament/permute del modelo original.
+- Capacidades multilingües: no disponible.
+- Modo de decisión con calibración de temperaturas (calibration.json, fit_rows 10954), copiado sin reajustar a los logits NVFP4.
+- Predicción multi-token (MTP) conservada en BF16.
 
 ## Casos de uso
 
-- Enrutamiento y clasificación de decisiones en pipelines de agentes: el endpoint `/v1/decide` permite resolver elecciones entre opciones, sí/no y puntuaciones 0-5 con salida estructurada, adecuado para orquestadores que necesitan una decisión por paso con baja latencia (p50 de 1.130 ms para 24 decisiones en RTX PRO 6000 Blackwell).
-- Moderación y filtrado con imagen: al conservar la torre visual en bf16, puede clasificar contenido imagen-texto en categorías predefinidas, aunque la paridad multimodal con bf16 no está verificada.
-- Servicio de bajo footprint en GPU Blackwell: con 37,6 GB de VRAM en una RTX PRO 6000, encaja en despliegues de una sola GPU profesional donde un bf16 de 27B no cabría con margen para KV cache.
-- Evaluación automática de respuestas: la cabeza de decisión con escala 0-5 permite puntuar salidas de otros modelos en pipelines de evaluación, con la advertencia de que la calibración de probabilidades NVFP4 (ECE/KL) no está testeada.
-- Prototipado de asistentes multimodales con vLLM: al estar empaquetado para vLLM con `compressed-tensors`, se integra en despliegues existentes que ya usan ese servidor, sin necesidad de convertir pesos.
-- Investigación sobre cuantización selectiva: el repositorio documenta explícitamente qué módulos se cuantizan y cuáles no, lo que lo convierte en un caso de estudio reproducible para medir el impacto de NVFP4 en atención lineal, visión y MTP.
-- Clasificación documental con contexto largo: si el contexto del modelo base es amplio (no disponible en la información), podría usarse para decidir entre opciones sobre documentos extensos, aunque la ventana no está documentada aquí.
+- Evaluación de despliegue en Blackwell: probar el footprint de VRAM de un 27B multimodal en una sola RTX PRO 6000 (37,6 GB en uso) antes de decidir entre NVFP4, FP8 o BF16.
+- Sistemas de decisión de baja latencia: el modo System 1 con el adaptador jev-decision procesa ticks de 24 decisiones con 1130 ms de mediana, adecuado para pipelines de clasificación o selección entre opciones donde un 9,5% de discrepancia sea tolerable.
+- Clasificación multimodal con opciones cerradas: entrada de imagen y texto con selección entre hasta 16 etiquetas, siempre que no se requiera máxima precisión.
+- Prototipado de pipelines vLLM con cuantización compressed-tensors: validar integración de kernels FP4 de FlashInfer y el formato nvfp4-pack-quantized en un entorno de desarrollo.
+- Investigación sobre degradación por cuantización: comparar logits y probabilidades de opción frente a FP8 (97,1% de coincidencia) y GGUF Q8_0 (99,0%) usando el mismo adaptador.
+- Servicio de inferencia con requisitos estrictos de memoria: escenarios donde 5 GB menos de VRAM respecto a FP8 permiten co-localizar otros procesos en la misma GPU Blackwell.
+- No es adecuado para decisiones sensibles a la precisión, generación libre System 2, entradas de imagen no verificadas ni hardware no Blackwell.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son de paridad frente a bf16 en el endpoint `/v1/decide`, no benchmarks estándar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks en la información disponible.
+| Métrica | NVFP4 (este modelo) | FP8 | GGUF Q8_0 | BF16 (referencia) |
+|---|---|---|---|---|
+| Coincidencia en opción principal (test de decisión) | 90,5% (266/294) | 97,1% (299/308) | 99,0% | 100% (base) |
+| Desplazamiento máximo de probabilidad de opción | 0,164 | No disponible | No disponible | 0 |
+| VRAM en uso (RTX PRO 6000 Blackwell) | 37,6 GB | 42,6 GB | No disponible | ~78 GB |
+| Latencia p50 (tick de 24 decisiones) | 1130 ms | No disponible | No disponible | No disponible |
 
-| Métrica | Valor | Contexto |
-|---|---|---|
-| Acuerdo top-choice con bf16 | 90,5% (266/294) | RTX PRO 6000 Blackwell, harness externo no archivado |
-| Desviación máxima de probabilidad por opción | 0,164 | misma prueba |
-| Sanity checks | 6/6 | misma prueba |
-| VRAM | 37,6 GB | RTX PRO 6000 Blackwell |
-| Latencia p50 (24 decisiones) | 1.130 ms | misma GPU |
-| Comparativa FP8 (repo hermano) | 97,1% (299/308) | `Atlas3D/JEV-27B-VL-FP8` |
-| Comparativa GGUF Q8_0 (repo hermano) | 99,0% | `Atlas3D/JEV-27B-VL-GGUF` |
+Advertencia: según la model card, las columnas de comparación no comparten un split archivado, y los benchmarks upstream del modelo base (ERQA, RewardBench) no se midieron en esta cuantización. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 37,6 GB medidos en RTX PRO 6000 Blackwell con el stack indicado; el repo pesa 29,0 GB en disco (27,01 GiB).
-- GPU recomendadas: RTX PRO 6000 Blackwell (única verificada). Otras GPUs Blackwell no están testadas.
-- GPUs sin tensor cores FP4 (no Blackwell): no testadas; el rendimiento NVFP4 podría degradarse o no ser soportado por el kernel.
-- Configuraciones multi-GPU: no testadas.
-- Consumer GPU: no confirmado; 37,6 GB excede la VRAM de RTX 4090 (24 GB) y RTX 5090 (32 GB) según los datos disponibles, por lo que no cabría en esas tarjetas sin offload o sharding.
-- Despliegue: vLLM (probado con `vllm 0.30.1rc1.dev557+gf7999d2e4`, `compressed-tensors 0.19.0`, `torch 2.14.0`); llama.cpp/Ollama no aplican al formato NVFP4; existe un repo GGUF Q8_0 hermano para esos entornos.
-- Latencia: p50 de 1.130 ms para 24 decisiones; no se reportan p95/p99 ni throughput agregado.
+- GPU obligatoria: NVIDIA Blackwell con núcleos tensoriales FP4 (medido en RTX PRO 6000 Blackwell); no compatible con GPUs no Blackwell.
+- VRAM en uso medida: 37,6 GB en RTX PRO 6000 (frente a 42,6 GB en FP8 y ~78 GB en BF16).
+- Almacenamiento: 28,55 GB (26,59 GiB) sin adaptador; 29,00 GB (27,01 GiB) con adapter_vllm.
+- Toolkit CUDA requerido en el host con CUDA_HOME definido, porque FlashInfer compila sus kernels FP4 en el primer uso.
+- Despliegue: vLLM 0.30.1rc1.dev557+gf7999d2e4 con --quantization compressed-tensors y el adaptador jev-decision obligatorio (serve_decide.py termina si falta); añadir --trust-request-chat-template para entradas de imagen.
+- No cabe en GPUs de consumo (RTX 4090, etc.) por requisito de FP4 Blackwell y por el tamaño del checkpoint.
+- Latencia medida: 1130 ms p50 para un tick de 24 decisiones; latencias de cola y throughput no archivados.
+- No se han probado otras SKUs Blackwell ni configuraciones multi-GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Rendimiento reportado |
+| Modelo | Cuantización | Coincidencia en decisión | VRAM (RTX PRO 6000) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atlas3D/JEV-27B-VL-NVFP4 | 27,78B | no disponible | NVFP4 selectivo | Apache-2.0 | 90,5% acuerdo bf16 (266/294) |
-| Atlas3D/JEV-27B-VL-FP8 | no disponible (mismo base) | no disponible | FP8 | Apache-2.0 | 97,1% (299/308) |
-| Atlas3D/JEV-27B-VL-GGUF (Q8_0) | no disponible (mismo base) | no disponible | Q8_0 | Apache-2.0 | 99,0% |
-| autotrust/AutoTrust-Decider-Pro-Vision-27B (bf16) | no disponible | no disponible | bf16 | Apache-2.0 | referencia de paridad |
-
-No se dispone de comparación con modelos de otras familias en la información proporcionada.
+| Atlas3D/JEV-27B-VL-NVFP4 | NVFP4 W4A4 | 90,5% (266/294) | 37,6 GB | Apache-2.0 | Hugging Face (vLLM) |
+| Atlas3D/JEV-27B-VL-FP8 | FP8 | 97,1% (299/308) | 42,6 GB | Apache-2.0 | Hugging Face |
+| Atlas3D/JEV-27B-VL-GGUF (Q8_0) | GGUF Q8_0 | 99,0% | No disponible | Apache-2.0 | Hugging Face |
+| autotrust/JEV-27B-VL (BF16) | BF16 | Referencia | ~78 GB | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No certifica paridad bf16 en prompts no vistos, otro hardware u otras builds de vLLM/FlashInfer.
-- El harness de evaluación, los 294 estados de decisión, los logs por petición y los flags exactos de serving no están archivados: la tabla no es reproducible solo con este repositorio.
-- No se verificó paridad en entradas de imagen/multimodal, decisiones `noul`, `score` ni `choice` con más de 16 opciones.
-- La generación libre System 2, la calidad de razonamiento y los benchmarks upstream (ERQA, RewardBench) no se evaluaron en este checkpoint.
-- El corpus de calibración no está archivado ni nombrado; las temperaturas por tipo de decisión se copiaron del bf16 sin reajustar a los logits NVFP4, y la calibración de probabilidades post-cuantización (ECE/KL) no está testeada.
-- Todas las lecturas de VRAM y latencia provienen de una sola RTX PRO 6000 Blackwell; configuraciones multi-GPU y GPUs no Blackwell no están testadas.
-- El `serve_decide.py` incluido es una instantánea antigua solo System 1 (`protocol: jev27-bare-v1`) que omite el modo `thinking` adaptativo y las opciones `tournament`/`permute` del upstream, e importa un módulo interno de vLLM, lo que lo hace frágil ante cambios de versión.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- Licencia Apache-2.0 permite uso comercial, pero se distribuye con el `LICENSE` upstream sin cambios y con atribución a `autotrust/JEV-27B-VL` y `Qwen/Qwen3.8-27B`; conviene verificar obligaciones de atribución en producción.
-- Para usuarios sensibles a precisión, la propia model card recomienda FP8 (97,1%) o GGUF Q8_0 (99,0%) sobre este checkpoint 4-bit.
+- Precisión reducida: el 90,5% de coincidencia en la opción principal implica un 9,5% de discrepancia frente al modelo de precisión completa; la model card desaconseja su uso en decisiones sensibles a la precisión y recomienda FP8 o GGUF Q8_0.
+- Incompatibilidad con hardware no Blackwell: requiere núcleos tensoriales FP4; otras SKUs Blackwell y multi-GPU no están probadas.
+- El tamaño no es una cuarta parte del BF16 porque visión, 48 capas de atención lineal, embeddings, lm_head, MTP y adaptador permanecen en BF16.
+- El script serve_decide.py incluido es un snapshot solo System 1 que omite las funciones adaptativas "thinking" y tournament/permute del modelo original.
+- calibration.json se copió sin reajustar a los logits NVFP4; ECE/KL posteriores a la cuantización no están medidos.
+- El dataset de calibración no está archivado ni nombrado; el harness de evaluación, los 294 estados de decisión y las banderas exactas de servicio no están archivados.
+- No se midieron entradas de imagen/multimodales, noul, score, opciones de más de 16 etiquetas, generación libre System 2 ni benchmarks upstream.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
+- La licencia Apache-2.0 permite uso comercial, pero las limitaciones de precisión y compatibilidad deben tenerse en cuenta en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Atlas3D/JEV-27B-VL-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Atlas3D/JEV-27B-VL-NVFP4
 - Modelo base: https://huggingface.co/autotrust/JEV-27B-VL
-- Modelo base redirigido: https://huggingface.co/autotrust/AutoTrust-Decider-Pro-Vision-27B
-- Repo hermano FP8: https://huggingface.co/Atlas3D/JEV-27B-VL-FP8
-- Repo hermano GGUF: https://huggingface.co/Atlas3D/JEV-27B-VL-GGUF
-- Referencia comunitaria citada en la model card: https://nulspec.com/questions/
+- Alternativa FP8: https://huggingface.co/Atlas3D/JEV-27B-VL-FP8
+- Alternativa GGUF: https://huggingface.co/Atlas3D/JEV-27B-VL-GGUF

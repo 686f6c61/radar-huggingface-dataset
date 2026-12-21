@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-9B-mlx-1.75bit es un repack cuantizado de 1,75 bits por peso del modelo prism-ml/Ternary-Bonsai-2-9B-mlx-2bit de PrismML, publicado por NetProjects (Paris Michalas). No es un modelo nuevo: es una reempaquetado sin pérdida de los pesos ternarios originales (valores -1, 0 o +1 multiplicados por una escala por grupo) orientado a Apple Silicon mediante la librería mlx-ternary-pack.
+Ternary-Bonsai-2-9B-mlx-1.75bit es un reempaquetado sin pérdida (lossless) del modelo ternario prism-ml/Ternary-Bonsai-2-9B-mlx-2bit de PrismML, publicado por netprojects (Paris Michalas) para Apple Silicon mediante la herramienta mlx-ternary-pack. El modelo base es un transformer multimodal (pipeline image-text-to-text) de aproximadamente 9B de parámetros cuyos pesos empaquetados son ternarios: cada peso vale -1, 0 o +1 multiplicado por una escala por grupo.
 
-El modelo original es un transformer multimodal (pipeline image-text-to-text) de aproximadamente 9.000 millones de parámetros en formato ternario, con torre de visión conservada intacta en este repack. El cambio técnico clave es el empaquetado: mientras el build MLX original almacena los pesos ternarios como códigos de 2 bits, este repack guarda 5 pesos por byte (1,75 bits por peso incluyendo la escala fp16 por grupo), lo que reduce los ficheros de pesos de 3,46 GB a 2,97 GB (un 20% menos) sin recuantizar nada.
+La aportación de este repositorio no es el entrenamiento, sino la compactación del formato: PrismML almacena los pesos ternarios como códigos de 2 bits, mientras que este repack guarda 5 pesos por byte (1,75 bits por peso incluyendo la escala fp16 por grupo). El resultado es un archivo de pesos de 2,97 GB frente a 3,46 GB del original (un 14 % menos, con capas empaquetadas un 22 % más pequeñas), sin recuantizar nada: los pesos empaquetados son bit a bit idénticos a los originales.
 
-Su relevancia es práctica: permite ejecutar un modelo multimodal de ~9B en Macs con memoria unificada limitada, con dos modos de carga (small, con pesos empaquetados en memoria; fast, descomprimiendo al cargar) y un servidor compatible con OpenAI incluido en la herramienta de despliegue.
+Es relevante porque permite ejecutar un modelo multimodal de 9B en memoria unificada de Apple Silicon con un consumo de almacenamiento reducido y dos modos de ejecución (empaquetado en memoria o desempaquetado a 2 bits estándar de MLX), manteniendo las cifras de calidad del modelo original. La licencia es Apache 2.0 y el repo tiene 55 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con pesos ternarios; torre de visión incluida |
-| Parametros totales | ~9B (según el nombre del modelo; recuento no verificado en la información disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria (-1, 0, +1) con escala fp16 por grupo; empaquetado de 1,75 bits por peso (5 pesos por byte); base 2-bit MLX |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) con pesos ternarios empaquetados; runtime prism_hadamard_qwen35 |
+| Parametros totales | Aproximadamente 9B (según el nombre del modelo; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria (valores -1, 0, +1 con escala fp16 por grupo), empaquetado a 1,75 bits por peso; el base original usa códigos de 2 bits |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (empaquetado ternario MLX, 201 capas empaquetadas) |
+| Formato de pesos | safetensors (librería mlx); 201 capas empaquetadas; repo de 3,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de ~9B parámetros cuyos pesos son ternarios: cada peso empaquetado toma el valor -1, 0 o +1 y se multiplica por una escala por grupo almacenada en fp16. La torre de visión se mantiene sin cambios respecto al modelo original, por lo que el repack conserva la capacidad image-text-to-text. El repack no altera los pesos: los códigos ternarios empaquetados son exactamente los del build MLX de 2 bits de PrismML (revisión f4e28a59), y el autor reporta que los primeros 32 tokens greedy coinciden con el modelo original en ambos modos.
+El modelo subyacente es un transformer multimodal de aproximadamente 9B parámetros con torre de visión, según se desprende de su pipeline image-text-to-text y de la mención explícita a una "vision tower" que se mantiene sin cambios en este repack. Los pesos de las capas lineales están cuantizados de forma ternaria: cada peso empaquetado es -1, 0 o +1 multiplicado por una escala por grupo en fp16. El runtime identificado en los tags es prism_hadamard_qwen35, lo que sugiere una variante de Qwen3.5 con transformada de Hadamard aplicada antes de la cuantización ternaria, aunque no se detalla en la información disponible.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La innovación técnica destacable de este repositorio es exclusivamente el empaquetado: 5 pesos por byte con escala fp16 por grupo (1,75 bits/peso), lo que reduce el tamaño en disco un 20% respecto al 2-bit original. La inferencia se realiza con mlx-ternary-pack, que añade el cargador necesario; ni mlx-lm ni mlx-vlm estándar pueden cargar esta carpeta por sí solos.
+No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) ni sobre innovaciones como decodificación especulativa o atención lineal. La model card de este repositorio solo describe el proceso de reempaquetado: los pesos empaquetados se verificaron bit a bit contra el original (0 diferencias), se conservan los archivos de licencia y aviso originales, y se incluye un trit-manifest.json con SHA-256 de cada archivo y tensor. Se omiten las notas de runtime de PrismML (MTP.md, PACK-RUNTIME.md, quickstart.py) porque describen carpetas de runtime propias que no forman parte del repack.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline conversational).
-- Comprensión de imágenes y respuesta sobre ellas (image-text-to-text) mediante la torre de visión conservada.
-- Razonamiento y generación de código: capacidades heredadas del modelo base, aunque no se detallan en la información disponible.
-- Dos modos de ejecución: small (pesos empaquetados en memoria, menor uso de RAM, decodificación al 90-95% de la velocidad del 2-bit original) y fast (desempaquetado a 2-bit MLX al cargar, velocidad y memoria del original).
-- Servidor con API compatible con OpenAI incluido en la herramienta de despliegue (mlx-ternary-pack server).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional en formato chat (pipeline conversational).
+- Procesamiento de imagen y texto (image-text-to-text) mediante la torre de visión, que se mantiene intacta respecto al modelo original; requiere instalar el extra de visión de mlx-ternary-pack.
+- Dos modos de ejecución con los mismos archivos: modo small (pesos empaquetados en memoria, menor consumo) y modo fast (desempaquetado a 2 bits estándar de MLX al cargar, con velocidad y memoria del original).
+- Servidor compatible con la API de OpenAI incluido en mlx-ternary-pack (comando server).
+- Carga con mlx-lm 0.32.2 o superior sin instalar mlx-ternary-pack (solo texto, con --trust-remote-code), ya que el repo incluye el runtime como mlx_ternary_pack_model.py.
+- Verificación de integridad de la descarga mediante SHA-256 por archivo y tensor (comando verify).
+- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: ejecutar un modelo de ~9B que responde preguntas sobre imágenes directamente en Apple Silicon, usando el modo small para minimizar el consumo de memoria unificada en equipos de 16 GB.
-- Descripción y análisis de imágenes en flujos de trabajo personales: con `mlx-ternary-pack vlm-generate` se puede pasar una imagen y un prompt para obtener descripciones, extracción de texto o clasificación visual sin salir del portátil.
-- Servidor local compatible con OpenAI: levantar `mlx-ternary-pack server --port 8080` y conectar clientes existentes (SDKs de OpenAI, herramientas de agentes) para prototipar aplicaciones conversacionales contra un endpoint local.
-- Evaluación de cuantización ternaria en investigación: comparar el comportamiento de un modelo ternario de 1,75 bits frente a alternativas de 2, 4 y 8 bits en tareas de razonamiento y visión, aprovechando que el repack es sin pérdida respecto al 2-bit original.
-- Despliegue en entornos con memoria muy restringida: el ahorro del 20% en pesos (2,97 GB frente a 3,46 GB) permite cargar el modelo en Macs donde el build de 2 bits queda justo al límite de memoria.
-- Integración en pipelines de CI o pruebas de regresión de modelos: el modo fast reproduce la velocidad del modelo original, útil para validar que las salidas greedy coinciden (como hizo el autor con los primeros 32 tokens) tras cambios en el entorno.
-- Prototipado de aplicaciones de visión por computador en local: clasificación o preguntas abiertas sobre fotos en un flujo de escritorio sin depender de APIs externas.
+- Inferencia local multimodal en Mac con Apple Silicon: el modelo puede describir imágenes (por ejemplo, "Describe this image." con vlm-generate) y mantener conversaciones de texto en el mismo dispositivo, aprovechando la memoria unificada y el menor tamaño del repack (2,97 GB de pesos) para dejar más memoria libre.
+- Servidor local compatible con OpenAI: el comando server expone una API OpenAI-compatible en un puerto local, lo que permite sustituir llamadas a la nube por un endpoint en la propia máquina en prototipos, herramientas internas o entornos sin conectividad.
+- Prototipado de aplicaciones de chat con MLX: con mlx-ternary-pack chat o mlx_lm.generate se puede integrar el modelo en scripts de Python sobre mlx-lm 0.32.2 sin dependencias adicionales más allá de --trust-remote-code, útil para experimentar con modelos ternarios en investigación.
+- Evaluación de cuantización ternaria: al ser un repack bit a bit idéntico al original, sirve como referencia para comparar el modo small (empaquetado) frente al modo fast (2 bits estándar) en velocidad y memoria sin variaciones de calidad.
+- Distribución con ancho de banda limitado: el 14 % de reducción en descarga (3,46 GB a 2,97 GB) y el 22 % en capas empaquetadas facilita la distribución del modelo en entornos con conexiones lentas o almacenamiento restringido.
+- Flujos de visión por computador en local: la torre de visión sin cambios permite tareas de captioning o preguntas sobre imágenes en un Mac, con la opción de activar el modo fast si se prioriza velocidad (140 tok/s) frente a memoria (149 tok/s en modo small, según la medición corta en un M5 Max).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica únicamente que los números de calidad del modelo original aplican sin cambios, y que los primeros 32 tokens greedy coinciden con el modelo base en ambos modos.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una comprobación cualitativa: los primeros 32 tokens greedy coincidieron con el modelo original en ambos modos, y las cifras de calidad del original aplican sin cambios. Como referencia de rendimiento de inferencia, se cita una medición corta en un M5 Max: 149 tok/s en modo small (decode) y 140 tok/s en modo fast.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los pesos ocupan 2,97 GB en disco; en modo small permanecen empaquetados en memoria (menos RAM que el 2-bit original de 3,46 GB); en modo fast se desempaquetan a 2-bit al cargar, con el consumo del modelo original.
-- Hardware objetivo: Apple Silicon exclusivamente (librería MLX); no está pensado para GPUs NVIDIA.
-- Cabe en Macs con memoria unificada de 16 GB o superior; el modo small facilita su ejecución en configuraciones ajustadas.
-- Opciones de despliegue: mlx-ternary-pack (CLI `generate`, `chat`, `server`, `vlm-generate`), o llamando a `mlx_ternary_pack.patch_mlx_lm()` antes de `mlx_lm.load`. No es compatible con mlx-lm o mlx-vlm estándar sin el parche.
-- Latencia y throughput: en modo small, la decodificación es aproximadamente el 90-95% de la velocidad del 2-bit original; en modo fast, la velocidad es la del modelo original. No se publican cifras absolutas de tokens por segundo.
+- VRAM/memoria: no se indica una cifra oficial; el repo ocupa 3,0 GB en disco y los pesos pesan 2,97 GB. En modo small los pesos permanecen empaquetados en memoria (menor consumo); en modo fast se desempaquetan a 2 bits estándar de MLX (memoria del original).
+- GPU recomendadas: Apple Silicon con MLX (la model card cita un M5 Max; no se detallan otros chips).
+- GPU consumer: el formato está orientado exclusivamente a Apple Silicon; no se indica soporte para GPU NVIDIA o AMD.
+- Opciones de despliegue: mlx-ternary-pack (generate, chat, server OpenAI-compatible, vlm-generate, verify) y mlx-lm 0.32.2 o superior con --trust-remote-code (solo texto). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 149 tok/s en modo small y 140 tok/s en modo fast en una comprobación corta sobre M5 Max; no hay más datos de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2-9B-mlx-1.75bit (este) | ~9B | no disponible | Ternaria 1,75 bits (5 pesos/byte) | Apache 2.0 | Hugging Face, requiere mlx-ternary-pack |
-| prism-ml/Ternary-Bonsai-2-9B-mlx-2bit | ~9B | no disponible | Ternaria 2 bits | Apache 2.0 | Hugging Face, MLX estándar |
-| Alternativas de ~9B en 4 bits (p. ej. builds MLX de Llama/Qwen) | ~7-9B | variable | 4 bits | variable | Hugging Face, MLX estándar |
+| Ternary-Bonsai-2-9B-mlx-1.75bit (este repack) | ~9B | No disponible | MLX, ternario 1,75 bits, 2,97 GB | Apache 2.0 | Hugging Face, 55 descargas |
+| prism-ml/Ternary-Bonsai-2-9B-mlx-2bit (original) | ~9B | No disponible | MLX, ternario 2 bits, 3,46 GB | Apache 2.0 | Hugging Face |
+| Otros modelos de ~9B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a estas alternativas; la única diferencia cuantificada es el tamaño de pesos (2,97 GB frente a 3,46 GB del 2-bit original) y la velocidad de decodificación en modo small (90-95% del original).
+No se dispone de datos de benchmarks ni de contexto para comparar el rendimiento con alternativas de la misma categoría; la única comparación documentada es con el modelo base original, del que este repack difiere solo en el empaquetado (14 % menos de descarga, capas empaquetadas un 22 % más pequeñas) y en el modo de ejecución.
 
 ## Limitaciones y advertencias
 
-- Requiere una herramienta externa (mlx-ternary-pack) para cargar el modelo; mlx-lm y mlx-vlm estándar fallan con esta carpeta.
-- Exclusivo para Apple Silicon: no se puede desplegar en GPUs NVIDIA ni en servidores Linux x86 con CUDA.
-- La cuantización ternaria de 1,75 bits implica una pérdida de precisión inherente al modelo base; no se han publicado evaluaciones de calidad en esta ficha.
-- Riesgo de alucinación y sesgos: no disponibles en la información proporcionada; deben asumirse los típicos de un modelo de ~9B cuantizado.
-- Longitud de contexto e idiomas soportados no documentados: no se debe asumir un contexto largo ni cobertura multilingüe sin verificación.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; es un repack de terceros, no un modelo oficial de PrismML, aunque conserva la licencia Apache 2.0 y los ficheros de aviso originales.
-- El recuento de parámetros no está verificado en la información disponible; el tamaño de ~9B proviene del nombre del modelo.
+- El modelo solo está pensado para Apple Silicon y la librería MLX; no se indica soporte para otros backends o hardware.
+- La carga con mlx-lm sin mlx-ternary-pack requiere --trust-remote-code, lo que implica ejecutar código del repositorio; conviene revisar mlx_ternary_pack_model.py antes de usarlo en producción.
+- El modo small mantiene los pesos empaquetados en memoria, pero el modo fast los desempaqueta a 2 bits estándar, por lo que el ahorro de memoria solo aplica en modo small.
+- Las notas de runtime de PrismML (MTP.md, PACK-RUNTIME.md, quickstart.py) no están incluidas en este repo, por lo que funciones descritas en ellas no están disponibles aquí.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto; deben asumirse las limitaciones del modelo base, no documentadas en esta ficha.
+- El recuento de parámetros (~9B) procede del nombre del modelo y no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Aunque la licencia es Apache 2.0, se conservan los archivos de licencia y aviso originales de PrismML; conviene revisarlos antes de un uso comercial.
+- El modelo tiene muy poca tracción (55 descargas, 0 likes) y fue creado y actualizado el mismo día (17 de diciembre de 2026), por lo que la validación comunitaria es mínima.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/netprojects/Ternary-Bonsai-2-9B-mlx-1.75bit
+- Repositorio en Hugging Face: https://huggingface.co/netprojects/Ternary-Bonsai-2-9B-mlx-1.75bit
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-mlx-2bit
-- Herramienta de carga y empaquetado: https://github.com/internet-projects/mlx-ternary-pack
-- NetProjects: https://netprojects.com
+- Herramienta de reempaquetado: https://github.com/internet-projects/mlx-ternary-pack
+- Autor: https://netprojects.com

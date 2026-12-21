@@ -48,6 +48,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Pathology Detection (TUAB)",
+      "dataset": "TUH Abnormal EEG Corpus (TUAB eval)",
+      "metric": "Recording Balanced Accuracy",
+      "value": 0.7887
+    },
+    {
+      "task": "Pathology Detection (TUAB)",
+      "dataset": "TUH Abnormal EEG Corpus (TUAB eval)",
+      "metric": "Recording AUROC",
+      "value": 0.8616
+    },
+    {
+      "task": "Pathology Detection (TUAB)",
+      "dataset": "TUH Abnormal EEG Corpus (TUAB eval)",
+      "metric": "Recording Accuracy",
+      "value": 0.7947
+    },
+    {
+      "task": "Pathology Detection (TUAB)",
+      "dataset": "TUH Abnormal EEG Corpus (TUAB eval)",
+      "metric": "Window Balanced Accuracy",
+      "value": 0.7389
+    },
+    {
+      "task": "Pathology Detection (TUAB)",
+      "dataset": "TUH Abnormal EEG Corpus (TUAB eval)",
+      "metric": "Window AUROC",
+      "value": 0.8071
+    },
+    {
+      "task": "P300 ERP Detection (NeuralBench)",
+      "dataset": "NeuralBench EEG P3",
+      "metric": "Balanced Accuracy",
+      "value": 0.5997
+    },
+    {
+      "task": "P300 ERP Detection (NeuralBench)",
+      "dataset": "NeuralBench EEG P3",
+      "metric": "AUROC",
+      "value": 0.664
+    }
+  ],
   "sources": []
 }

@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Superwhisper — AI Voice to Text for macOS, Windows, iOS & Android",
-      "url": "https://superwhisper.com/",
-      "snippet": "Superwhisper integrates seamlessly so you can drive an entire fleet of agents faster than you can type."
-    },
-    {
-      "title": "Download Superwhisper for macOS, Windows, Linux, iOS & Android",
-      "url": "https://superwhisper.com/download",
-      "snippet": "Download Superwhisper for macOS, Windows, Linux, iOS, and Android. AI powered voice to text that works in any app."
-    },
-    {
-      "title": "Superwhisper - AI Dictation - Apps on Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.superultra.superwhisper&hl=en-US",
-      "snippet": "If typing is difficult or painful, for example because of a motor impairment, tremor, or RSI, Superwhisper lets you write in any app by …Read more"
-    },
-    {
-      "title": "Feedback · Superwhisper",
-      "url": "https://feedback.superwhisper.com/",
-      "snippet": "Share feedback, report bugs and vote on ideas for Superwhisper."
-    },
-    {
-      "title": "GitHub - bitsnaps/SuperWhisper",
-      "url": "https://github.com/bitsnaps/SuperWhisper",
-      "snippet": "Contribute to bitsnaps/SuperWhisper development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

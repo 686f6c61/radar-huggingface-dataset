@@ -5,13 +5,14 @@
   "author": "KolaKater",
   "url": "https://huggingface.co/KolaKater/Mini3D",
   "created_at": "2026-12-02T18:11:23.000Z",
-  "updated_at": "2026-12-04T21:03:09.000Z",
+  "updated_at": "2026-12-21T00:52:39.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
     "region:us"
   ],
   "likes": 0,
@@ -19,11 +20,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1872726947,
-  "storage_human": "1.9 GB",
+  "storage_bytes": 5793183742,
+  "storage_human": "5.8 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

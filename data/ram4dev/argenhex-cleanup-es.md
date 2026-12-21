@@ -2,98 +2,92 @@
 
 ## Resumen
 
-ArgenHex Cleanup ES es un modelo de etiquetado de tokens (token classification) desarrollado por ram4dev para limpiar transcripciones de dictado en español rioplatense. Se trata de un fine-tuning de `jhu-clsp/mmBERT-small` (arquitectura ModernBERT, licencia MIT) con 140.643.076 parámetros, entrenado para clasificar cada token en cuatro categorías: `KEEP`, `FILLER`, `RESTART` y `CUE`. El postproceso en Rust del proyecto ArgenHex traduce esas etiquetas en texto limpio, eliminando muletillas, repeticiones y autocorrecciones.
+ArgenHex Cleanup ES es un modelo de etiquetado de tokens (token classification) desarrollado por ram4dev para limpiar transcripciones de dictado en español rioplatense. Clasifica cada token en una de cuatro categorías —`KEEP`, `FILLER`, `RESTART` o `CUE`— y un postproceso en Rust integrado en la aplicación ArgenHex convierte esas etiquetas en texto limpio: elimina muletillas, repeticiones y autocorrecciones, y aplica reglas de seguridad para no descartar contenido relevante.
 
-El modelo resuelve un problema concreto de los pipelines de dictado por voz: el habla espontánea contiene disfluencias que degradan la calidad del texto transcrito. En lugar de aplicar reglas heurísticas frágiles, ArgenHex Cleanup ES aprende a distinguir qué tokens deben conservarse y cuáles eliminarse o marcarse como reinicio o señal. Su relevancia práctica radica en que se distribuye también como bundle Core ML para macOS, lo que permite ejecución local en Apple Silicon con una latencia mediana de unos 20 ms por caso.
+El modelo se construye sobre `jhu-clsp/mmBERT-small` (arquitectura ModernBERT para token classification) y ha sido recortado de 256.000 a 65.536 tokens de vocabulario, lo que reduce los parámetros de 140,6 M a 67,5 M. Se distribuye en tres formatos: PyTorch fp32 (safetensors), Core ML int8 para macOS y ONNX int8 para Windows y Linux, con un tamaño de paquete de alrededor de 60-65 MB comprimido.
 
-Con un contexto máximo de 512 tokens, un tokenizer BPE de 256k tokens y un enfoque específico en habla técnica con spanglish, el modelo está orientado a aplicaciones de dictado en tiempo real más que a tareas generales de NLP.
+Su relevancia radica en que resuelve un problema práctico y acotado —la limpieza de dictado en un dialecto concreto— con un modelo pequeño, desplegable en local y con licencia MIT, ideal para aplicaciones de escritorio que necesitan procesamiento offline sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBertForTokenClassification (ModernBERT) |
-| Parametros totales | 140.643.076 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (ventana deslizante efectiva de 64 tokens en la exportación Core ML) |
-| Tipos de cuantizacion | float32 (Core ML); float16 descartado por diferencias de etiquetas |
-| Idiomas soportados | español (orientado a rioplatense y habla técnica con spanglish) |
+| Arquitectura | ModernBertForTokenClassification (transformer encoder, 4 clases de salida) |
+| Parametros totales | 67.504.900 (67,5 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (`max_seq_len`); ventana deslizante efectiva de 64 tokens en las exportaciones |
+| Tipos de cuantizacion | fp32 (PyTorch), int8 por canal (Core ML, cuantizacion lineal asimetrica), int8 dinamica (ONNX Runtime, simetrica por canal) |
+| Idiomas soportados | Español (orientado a rioplatense y habla tecnica con spanglish) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch), bundle Core ML (.mlpackage en zip) |
+| Formato de pesos | safetensors (PyTorch fp32), Core ML (`.mlpackage` en zip), ONNX (opset 17, int8 en zip) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en `jhu-clsp/mmBERT-small`, un transformer de la familia ModernBERT adaptado a clasificación de tokens con cuatro clases (`KEEP`, `FILLER`, `RESTART`, `CUE`). El tokenizer es un BPE de 256k tokens. La cabeza de clasificación produce una etiqueta por token y el texto final se obtiene aplicando `tokutil.py` o el port en Rust de ArgenHex, que además aplica reglas de seguridad para no eliminar contenido indebidamente.
+El modelo parte de `jhu-clsp/mmBERT-small`, un encoder ModernBERT preentrenado multilingue, y se ajusta para token classification con cuatro etiquetas. La innovacion principal de esta version es el recorte de vocabulario: de los 256.000 tokens originales se conservan 65.536 (25,6 %), seleccionados por frecuencia de uso sobre el corpus de entrenamiento (49.740 filas), el corpus de español general CORLEC y un diccionario de palabras inglesas sueltas. Se mantienen los tokens especiales, los 255 tokens de byte y el cierre de merges BPE, de modo que las palabras cubiertas se tokenizan igual que en el modelo original; las palabras que usan tokens descartados se parten en subtokens mas cortos. Este recorte reduce los parametros de 140,6 M a 67,5 M y el paquete Core ML float32 de 502 MB a unos 65 MB en int8.
 
-El entrenamiento se realizó sobre el dataset `ram4dev/argenhex-cleanup-es-dataset`. La versión `model_tagger_v4` se entrenó 1 epoch desde `model_tagger_v3`, con batch 24, `max_len=160`, learning rate 1.2e-5 y pesos de clase 1, 4, 4, 4, en Apple MPS. La mezcla v4 contiene 49.740 filas de train y 6.250 de validación, con un F1 de validación para `DELETE_BINARY` de 0.9856. La exportación a Core ML se hizo en float32 con paridad numérica contra PyTorch; float16 se descartó porque producía diferencias de etiquetas y texto en los casos de control.
+No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El dataset asociado es `ram4dev/argenhex-cleanup-es-dataset`, con 49.740 filas de entrenamiento y 90 casos de prueba frescos para evaluacion. La cuantizacion se aplica por canal: en Core ML con `linear_quantize_weights` en modo `linear` (asimetrica), y en ONNX con cuantizacion dinamica de ONNX Runtime (simetrica), que el runtime de ArgenHex pliega a `MatMul` en f32 al cargar (solo pesos en int8, activaciones en f32).
 
 ## Capacidades
 
-- Clasificación de tokens en cuatro etiquetas: `KEEP`, `FILLER`, `RESTART` y `CUE`.
-- Limpieza de dictado: eliminación de muletillas, repeticiones y autocorrecciones mediante postproceso.
-- Detección de reinicios de frase (`RESTART`) y señales (`CUE`) para segmentar el habla.
-- Soporte de español rioplatense y habla técnica con spanglish.
-- Ejecución local en macOS vía Core ML (bundle schema 4, `CleanupTaggerES.mlpackage`).
-- Inferencia en PyTorch mediante `AutoModelForTokenClassification`.
-- No es un modelo generativo: no produce texto libre, solo etiquetas por token.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento.
+- Etiquetado de tokens en cuatro clases (`KEEP`, `FILLER`, `RESTART`, `CUE`) para limpieza de dictado.
+- Eliminacion de muletillas, repeticiones y autocorrecciones mediante postproceso en Rust.
+- Aplicacion de reglas de seguridad para no descartar contenido relevante.
+- Procesamiento de español rioplatense y habla tecnica con spanglish.
+- Ejecucion local en macOS (Core ML), Windows y Linux (ONNX con motor tract).
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes; es un modelo exclusivamente discriminativo de etiquetado.
+- Capacidad multilingue limitada al español; no se documentan otros idiomas.
 
 ## Casos de uso
 
-- Dictado por voz en macOS: ArgenHex descarga e instala el bundle Core ML automáticamente en `~/Library/Application Support/hex/models/cleanup-es/` y lo usa para limpiar la transcripción en tiempo real con ~20 ms de mediana por caso en Apple Silicon.
-- Limpieza de transcripciones de reuniones técnicas: el modelo etiqueta muletillas y repeticiones en habla con spanglish, y el postproceso en Rust genera actas más legibles sin perder contenido técnico.
-- Preprocesado de corpus de habla espontánea: para proyectos de investigación que necesitan normalizar transcripciones antes de análisis lingüístico o entrenamiento de otros modelos.
-- Integración en pipelines de subtitulado: las etiquetas `RESTART` y `CUE` permiten segmentar y depurar subtítulos generados automáticamente a partir de audio.
-- Evaluación y benchmarking de pipelines de limpieza: el repositorio incluye `hex dev cleanup-eval` para medir el pipeline nativo contra casos de referencia en NDJSON.
-- Desarrollo de asistentes de voz locales: al ejecutarse en Core ML sin depender de la nube, encaja en aplicaciones de privacidad estricta donde el audio y el texto no deben salir del dispositivo.
-- Investigación sobre disfluencias en español: el dataset y el modelo sirven como base para estudiar patrones de muletillas y autocorrecciones en rioplatense.
+- Limpieza de dictado por voz en aplicaciones de escritorio: el modelo clasifica cada token de la transcripcion y el postproceso en Rust elimina muletillas y repeticiones, produciendo texto limpio sin depender de la nube. Es adecuado por su tamano reducido (67,5 M de parametros) y su despliegue local en int8 (unos 68 MB).
+- Asistentes de escritura offline en macOS: el paquete Core ML int8 (65,1 MB comprimido) se integra en la aplicacion ArgenHex y procesa dictado en local con ventana deslizante de 64 tokens, sin conexion a internet.
+- Procesamiento de transcripciones en Windows y Linux: el paquete ONNX int8 (60,7 MB comprimido) se ejecuta con el motor tract en Rust, permitiendo limpieza de dictado multiplataforma con pesos int8 y activaciones f32.
+- Normalizacion de notas de voz en espanol rioplatense: el modelo reconoce muletillas y autocorrecciones propias del habla rioplatense y habla tecnica con spanglish, mejorando la legibilidad de transcripciones tecnicas.
+- Integracion en pipelines de accesibilidad: convierte dictado con ruido verbal en texto limpio para usuarios con dificultades motoras, con latencia baja gracias a la ventana deslizante de 64 tokens.
+- Evaluacion y desarrollo de postprocesadores: el modelo sirve como base para experimentar con reglas de limpieza en Rust, ya que expone etiquetas por token y un evaluador nativo (`hex dev cleanup-eval`) con 90 casos de prueba.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| F1 `DELETE_BINARY` (validación, mezcla v4) | 0.9856 |
-| Test fresco de 90 casos: texto exacto | 65/90 |
-| Test fresco de 90 casos: palabras exactas | 87/90 |
-| Test fresco de 90 casos: F1 de borrado (modelo + reglas finales) | 0.9924 |
-| Paridad en ArgenHex (90 casos) | 90/90 salidas exactas contra referencia Python |
-| Latencia mediana en Mac Apple Silicon | ~20 ms por caso |
+Los datos disponibles provienen de la evaluacion con el evaluador nativo de ArgenHex sobre los 90 casos de prueba frescos del dataset `ram4dev/argenhex-cleanup-es-dataset`, comparados con la salida de referencia del modelo original v4 (90/90):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo.
+| Modelo | Textos exactos contra la referencia v4 | Notas |
+|---|---:|---|
+| Original v4, Core ML float32, 256.000 tokens | 90/90 | 502 MB, solo macOS |
+| Recortado 65.536 tokens, PyTorch fp32 | 86/90 | 4 diferencias: palabras tecnicas raras (`sprite`, `atlas`, `libopus`, `YAML`) y su contexto |
+| Recortado 65.536 tokens, Core ML int8 | 85/90 | suma borrar una "la" en un caso borde |
+| Recortado 65.536 tokens, ONNX int8 | 84/90 | suma perder un punto en un caso borde |
+
+En una muestra de 1.000 filas de validacion, el `DELETE_BINARY F1` del modelo recortado en fp32 es 0,9879, identico al del modelo original (0,9879). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en PyTorch: el modelo tiene 140,6 M de parámetros; en float32 ocupa aproximadamente 560 MB de pesos, más overhead de activaciones para secuencias de hasta 512 tokens.
-- Bundle Core ML: zip de ~502 MB y paquete descomprimido de ~537 MB en float32.
-- GPU recomendadas: no requiere GPU dedicada; el entrenamiento se hizo en Apple MPS. Para inferencia en PyTorch es viable en CPU o en cualquier GPU consumer con suficiente memoria.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~1-2 GB de VRAM libre en float32.
-- Opciones de despliegue: Core ML en macOS (bundle oficial), PyTorch vía `transformers` en cualquier plataforma. No hay bundle ONNX para Windows/Linux en esta versión.
-- Latencia y throughput: ~20 ms de mediana por caso en Mac Apple Silicon con el bundle Core ML.
+- VRAM estimada para inferencia: unos 270 MB en fp32 (modelo + tokenizer); unos 68 MB en int8 con tokenizer.
+- GPU recomendadas: no se especifican; al ser un modelo de 67,5 M de parametros, cabe en cualquier GPU consumer y tambien en CPU.
+- Cabe en GPU consumer: si, en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) e incluso en CPU.
+- Opciones de despliegue: Core ML en macOS, ONNX Runtime con motor tract en Rust para Windows y Linux, y PyTorch con `transformers` (`AutoModelForTokenClassification`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la ventana deslizante de 64 tokens en las exportaciones sugiere procesamiento por fragmentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ArgenHex Cleanup ES | 140,6 M | 512 | Token classification (limpieza de dictado) | MIT | Hugging Face + Core ML |
-| jhu-clsp/mmBERT-small (base) | ~140 M | 8192 (ModernBERT) | Modelo base de lenguaje | MIT | Hugging Face |
-| Modelos NER en español (p. ej. fine-tunes de BERT-base) | ~110 M | 512 | Token classification genérica | variable | Hugging Face |
+| ArgenHex Cleanup ES (recortado, 65.536 tokens) | 67,5 M | 512 tokens (ventana 64 en exportaciones) | 84-86/90 en evaluacion nativa; DELETE_BINARY F1 0,9879 | MIT | Hugging Face, Core ML, ONNX |
+| ArgenHex Cleanup ES v4 (original, 256.000 tokens) | 140,6 M | 512 tokens | 90/90 en evaluacion nativa; DELETE_BINARY F1 0,9879 | MIT | Solo Core ML float32 (502 MB, macOS) |
+| jhu-clsp/mmBERT-small (base) | 140,6 M | 512 tokens (ModernBERT) | No disponible para esta tarea | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con alternativas específicas de limpieza de dictado en español rioplatense en la información proporcionada.
+No se dispone de datos de otros modelos comparables de limpieza de dictado en espanol rioplatense en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado para español rioplatense y habla técnica; puede fallar con otros dialectos o dominios alejados del dataset.
-- Solo se publica el bundle Core ML para macOS; no hay ONNX para Windows/Linux en esta versión, y ArgenHex deja el dictado sin limpiar en esas plataformas.
-- El modelo solo produce etiquetas por token; requiere el postproceso de `tokutil.py` o el port Rust para obtener texto limpio.
-- El zip Core ML pesa ~502 MB y el paquete descomprimido ~537 MB, lo que puede ser pesado para distribución.
-- float16 se descartó en la exportación Core ML por diferencias de etiquetas y texto en casos de control; solo se ofrece float32.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de borrado incorrecto de contenido si el modelo etiqueta como `FILLER` un token relevante; las reglas de seguridad del postproceso mitigan este riesgo.
-- Licencia MIT: permite uso comercial con atribución, sin restricciones adicionales conocidas.
-- No incluye datos personales de dictado según la model card; consultar el dataset card para más detalle.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: al ser un modelo de token classification (no generativo), no alucina texto; sin embargo, puede clasificar erroneamente tokens y eliminar contenido relevante, por lo que las reglas de seguridad del postproceso son criticas.
+- Limitaciones de contexto o idioma: contexto maximo de 512 tokens y ventana deslizante efectiva de 64 tokens en las exportaciones; orientado exclusivamente a espanol rioplatense y habla tecnica con spanglish.
+- Restricciones de licencia: licencia MIT, permite uso comercial sin restricciones significativas.
+- Caveats para produccion: el recorte de vocabulario provoca diferencias en palabras tecnicas raras (`sprite`, `atlas`, `libopus`, `YAML`); la cuantizacion int8 introduce pequenas perdidas (85/90 en Core ML, 84/90 en ONNX frente a 86/90 en fp32); el paquete Core ML solo funciona en macOS y el ONNX en Windows/Linux con el motor tract de ArgenHex.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ram4dev/argenhex-cleanup-es
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Hugging Face: https://huggingface.co/ram4dev/argenhex-cleanup-es
 - Dataset: https://huggingface.co/datasets/ram4dev/argenhex-cleanup-es-dataset
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
 - Repositorio ArgenHex: https://github.com/ram4-dev/ArgenHex

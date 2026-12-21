@@ -2,121 +2,123 @@
 
 ## Resumen
 
-SkazkaLLM es un experimento de investigación independiente de Eduard Golfeld (publicado bajo el identificador big-ed) centrado en adaptación de dominio y destilación con datos sintéticos para generación de cuentos populares rusos. No es un modelo único, sino un estudio comparativo sobre dos tamaños de Qwen3 Base (0,6B y 4B) evaluados en tres etapas: base original, preentrenamiento continuo (CPT) y CPT seguido de ajuste supervisado (SFT).
+SkazkaLLM es un proyecto de investigacion independiente de adaptacion de dominio y destilacion de datos sinteticos orientado a la generacion de cuentos populares rusos. Lo desarrolla Eduard Golfeld (usuario big-ed) y se publica en Hugging Face como una coleccion de seis variantes derivadas de Qwen3-0.6B-Base y Qwen3-4B-Base: modelos base sin entrenar, modelos tras preentrenamiento continuado (CPT) y modelos tras CPT seguido de ajuste supervisado de pesos completos (SFT). El objetivo es estudiar si la especializacion en un corpus literario ruso del siglo XIX mejora el estilo y la perdida predictiva sin degradar la adherencia argumental.
 
-El trabajo examina cómo el CPT, el SFT y la capacidad del modelo afectan a una tarea creativa estrecha. El corpus original constaba de 575 variantes de cuentos populares rusos atribuidas a la colección de Afanasyev, a partir de las cuales se generaron 9.797 cuentos sintéticos mediante DeepSeek vía OpenRouter, con filtrado de calidad asistido por Qwen y DeepSeek. Tras filtrar y comprobar longitudes quedaron 8.860 ejemplos de entrenamiento, 382 de validación y 429 de test.
+El proyecto combina un corpus de 575 variantes de la coleccion de Afanasyev (via Wikisource ruso) con 9.797 historias sinteticas generadas por DeepSeek a traves de OpenRouter, filtradas por Qwen y DeepSeek, de las que quedaron 8.860 ejemplos de entrenamiento, 382 de validacion y 429 de test. El entrenamiento se realizo con dos NVIDIA A40 en BF16, con DDP para el modelo de 0,6B y FSDP con sharding completo para el de 4B.
 
-Es relevante ahora como caso documentado de adaptación de dominio con presupuesto muy reducido (dos GPU A40, coste de generación sintética de 30,05 dólares y costes de entrenamiento SFT de aproximadamente 1,69 y 7,03 dólares) y como ejemplo de evaluación honesta de limitaciones. El autor advierte explícitamente de que es una publicación experimental, no un generador de historias listo para producción ni un artículo revisado por pares.
+Es relevante ahora como caso documentado de trade-off entre especializacion de dominio y adherencia a instrucciones: la adaptacion mejora el estilo literario y la perplejidad en el dominio, pero la adherencia argumental en temas no familiares (tecnologia, ciencia ficcion) sigue siendo poco fiable incluso en el modelo de 4B. El autor lo declara explicitamente como investigacion experimental, no como un generador listo para produccion ni como un articulo revisado por pares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3 Base) |
-| Parametros totales | 0,6B y 4B (dos variantes) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (familia Qwen3, segun modelos base) |
+| Parametros totales | 0,6B y 4B (dos tamanos, seis variantes) |
+| Parametros activos | no disponible (no se indica que sean MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento y evaluación en BF16) |
-| Idiomas soportados | Ruso (dominio principal); multilingüe heredado de Qwen3, no documentado |
-| Licencia | no disponible (modelos base Qwen3 bajo Apache-2.0; licencia del modelo ajustado pendiente de revisión de procedencia) |
-| Formato de pesos | safetensors (según tags del repositorio); pesos no distribuidos en esta instantánea |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors BF16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ruso (etiqueta `ru` en la model card); el resto no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
+| Modelo base | Qwen/Qwen3-0.6B-Base y Qwen/Qwen3-4B-Base |
+| Tamano del repo | 40,1 GB |
+| Pipeline | text-generation |
+| Fecha de creacion | 2026-12-14 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B-Base y Qwen3-4B-Base, ambos transformers decoder-only con licencia Apache-2.0 upstream. Sobre ellos se aplica un CPT de tres épocas y posteriormente un SFT de dos épocas con batch efectivo de 16 y 1.108 pasos de optimizador, usando pérdida solo sobre tokens del asistente. El entrenamiento se realizó en dos NVIDIA A40 con precisión mixta BF16, AdamW y paralelismo DDP para el 0,6B y FSDP con sharding completo para el 4B. La selección de checkpoints se hizo por pérdida de validación.
+La arquitectura subyacente es la de Qwen3 en configuracion Base, un transformer decoder-only. El proyecto no introduce cambios arquitectonicos propios: aplica un pipeline de adaptacion en dos fases sobre esos pesos. La primera fase es preentrenamiento continuado (CPT) durante tres epocas sobre el corpus literario ruso; la segunda es SFT de pesos completos durante dos epocas con batch efectivo 16 y 1.108 pasos de optimizador. Se uso precision mixta BF16, optimizador AdamW y paralelismo DDP en el modelo de 0,6B y FSDP con sharding completo en el de 4B, sobre dos NVIDIA A40. La seleccion de checkpoint se hizo por perdida de validacion.
 
-Los datos sintéticos se generaron con DeepSeek a través de OpenRouter y se filtraron por calidad con Qwen y DeepSeek; el profesor también juzgó un subconjunto de sus propias salidas, lo que introduce sesgo potencial. El conjunto SFT contiene 15.018.840 tokens de entrada, de los cuales 13.621.749 son tokens supervisados. Los splits sintéticos están agrupados por URL de origen, pero sus fuentes proceden del corpus de entrenamiento del CPT. No se entrenaron controles solo-SFT, por lo que no está establecida la contribución causal aislada del CPT a la calidad final tras SFT.
+Los datos de SFT suman 15.018.840 tokens de entrada, de los cuales 13.621.749 son supervisados. El corpus literario son 575 variantes de la coleccion de Afanasyev del siglo XIX obtenidas de Wikisource ruso, con preprocesado que excluye comentarios editoriales y material suplementario. La parte sintetica se genero con DeepSeek via OpenRouter (9.797 historias), filtrada por Qwen y DeepSeek; el autor advierte de sesgo potencial por autoevaluacion del profesor. Tras filtrado y control de longitud quedaron 8.860 ejemplos de entrenamiento, 382 de validacion y 429 de test, con agrupacion de URLs de origen dentro de cada split. No se documenta uso de RLHF ni DPO, ni innovaciones como decodificacion especulativa o atencion lineal. Tampoco hay controles solo-SFT, por lo que no puede aislarse la contribucion del CPT a la calidad final del SFT.
 
 ## Capacidades
 
-- Generación de texto creativo en ruso, orientada a cuentos populares y folclore.
-- Generación condicionada por instrucciones (chat format) tras la etapa SFT.
-- Estilo narrativo de cuento popular reforzado cualitativamente tras el SFT.
-- Capacidades generales heredadas de Qwen3 Base (razonamiento, código, matemáticas), no evaluadas en este estudio.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no documentadas; el estudio se centra en ruso.
-- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
-- Visión o audio: no disponible.
+- Generacion de texto en ruso con enfasis en estilo literario y folclore (cuentos populares, personajes como Baba Yaga o Koschei).
+- Generacion condicionada por instrucciones mediante plantilla de chat, evaluada con temperatura 0,7, top-p 0,9, top-k 20 y penalizacion de repeticion 1,1.
+- Continuacion de texto y modelado de lenguaje en dominio literario ruso (capacidad evaluada via perdida de siguiente token).
+- Capacidad multilingue limitada: la model card solo declara ruso; no hay evidencia de otros idiomas.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- El modelo de 4B CPT + SFT integra premisas tecnologicas de forma parcial (por ejemplo, introduce un robot domestico en un cuento), pero no mantiene de forma fiable la premisa clave.
+- No es un modelo instructivo generalista: el autor indica que la evaluacion mide generacion condicionada por instrucciones, no completado optimo para modelos Base.
 
 ## Casos de uso
 
-- Generación de cuentos populares rusos para editoriales o proyectos culturales: el modelo ajustado produce estilo folclórico tras SFT, con cumplimiento de longitud razonable (8 de 10 prompts en rango 400-700 tokens para el 0,6B cpt-sft y 5 de 10 para el 4B cpt-sft).
-- Investigación sobre adaptación de dominio con presupuesto reducido: sirve como referencia reproducible para comparar CPT frente a SFT en tareas creativas estrechas, con scripts y configuraciones incluidos.
-- Estudio de destilación con datos sintéticos: documenta un pipeline completo de generación con profesor (DeepSeek), filtrado y ajuste, útil para diseñar experimentos similares.
-- Prototipado educativo de fine-tuning: el coste de entrenamiento SFT registrado (1,69 y 7,03 dólares en dos A40) lo hace accesible para laboratorios con recursos limitados.
-- Evaluación de olvido de dominio: el estudio muestra que el 4B cpt-sft empeora la perplejidad en texto original (de 5,49 a 5,89) mientras mejora en sintético (de 5,79 a 3,03), útil como caso de análisis de compromisos.
-- Generación de variantes temáticas: el benchmark incluye cinco prompts de temática tecnológica, aunque el autor advierte de que la consistencia argumental y el seguimiento de instrucciones siguen siendo poco fiables en esas peticiones inusuales.
-- Base para futuros controles solo-SFT: el autor identifica explícitamente esta línea de trabajo como pendiente, por lo que el modelo puede servir de punto de partida para completar el diseño experimental.
+- Investigacion academica sobre adaptacion de dominio: el conjunto de seis variantes (Base, CPT, CPT+SFT en dos tamanos) permite estudiar el efecto aislado del preentrenamiento continuado frente al SFT en un dominio acotado, con metricas de perdida y revision cualitativa publicadas.
+- Generacion de cuentos populares rusos para prototipos editoriales: el 4B CPT + SFT obtiene puntuaciones medias de estilo 3,0 y fluidez rusa 2,9 sobre 4, lo que lo hace util para borradores de relatos folcloricos con tematica tradicional, no para publicacion directa.
+- Estudio de destilacion de datos sinteticos: el pipeline documentado (profesor DeepSeek, filtrado por Qwen y DeepSeek, 9.797 historias generadas) sirve como referencia reproducible para disenar experimentos de destilacion con datos sinteticos en idiomas de bajos recursos.
+- Evaluacion de olvido catastrofico en dominios pequenos: las curvas de perdida en test original y sintetico permiten medir el trade-off entre especializacion y retencion, aunque el autor advierte que la evidencia es limitada al dominio.
+- Banco de pruebas para evaluacion cualitativa de modelos pequenos: los 60 respuestas registradas con prompts identicos y notas de revision (literary-review.json) sirven como material de comparacion para metodologias de evaluacion ordinal no calibradas.
+- Base para experimentos de generacion creativa en ruso con modelos de menos de 5B: el 0,6B CPT + SFT alcanza estilo 3,0 y fluidez 2,0, lo que lo hace viable en entornos con recursos muy limitados para tareas de borrador literario.
+- Analisis de fallos en adherencia a instrucciones: los ejemplos documentados (cambio de relacion con Baba Yaga, sustitucion de la premisa de naves espaciales por objetos magicos) sirven para estudiar modos de fallo en modelos especializados.
 
 ## Benchmarks y rendimiento
 
-Evaluación de pérdida de siguiente token ponderada por tokens sobre 42.097 tokens de texto original y 658.644 tokens supervisados de test sintético. La perplejidad es exp(loss); comparar dentro de un mismo conjunto, no entre conjuntos.
+Evaluacion cualitativa primaria: 10 prompts rusos identicos por variante (cinco convencionales y cinco de tematica tecnologica), BF16, semilla 42, limite de 2.500 tokens nuevos. Revision post-hoc no ciega por un unico revisor ChatGPT, escala ordinal 0-4. Las medias son descriptivas, no calibradas ni validadas estadisticamente.
 
-| Modelo | Loss test original | PPL original | Loss test sintético | PPL sintético |
+| Variante | Estilo | Coherencia | Fluidez rusa | Adherencia argumental | Cierre |
+|---|---:|---:|---:|---:|---:|
+| 0.6B Base | 0,1 | 0,1 | 0,2 | 0,2 | 0,1 |
+| 0.6B CPT | 0,4 | 0,3 | 0,3 | 0,4 | 0,0 |
+| 0.6B CPT + SFT | 3,0 | 1,1 | 2,0 | 0,5 | 1,0 |
+| 4B Base | 1,2 | 2,0 | 2,0 | 1,6 | 2,0 |
+| 4B CPT | 2,0 | 1,1 | 1,8 | 1,0 | 0,9 |
+| 4B CPT + SFT | 3,0 | 2,1 | 2,9 | 1,5 | 2,5 |
+
+Perdida de siguiente token ponderada por tokens en test retenido (42.097 tokens de texto original y 658.644 tokens sinteticos supervisados); perplejidad = exp(loss).
+
+| Modelo | Loss original | PPL original | Loss sintetico | PPL sintetico |
 |---|---:|---:|---:|---:|
-| 0,6B base | 2,5082 | 12,28 | 2,5736 | 13,11 |
-| 0,6B cpt | 2,1774 | 8,82 | 2,3520 | 10,51 |
-| 0,6B cpt-sft | 2,1582 | 8,66 | 1,4557 | 4,29 |
-| 4B base | 1,9304 | 6,89 | 1,8036 | 6,07 |
-| 4B cpt | 1,7038 | 5,49 | 1,7559 | 5,79 |
-| 4B cpt-sft | 1,7727 | 5,89 | 1,1094 | 3,03 |
+| 0.6B Base | 2,5082 | 12,28 | 2,5736 | 13,11 |
+| 0.6B CPT | 2,1774 | 8,82 | 2,3520 | 10,51 |
+| 0.6B CPT + SFT | 2,1582 | 8,66 | 1,4557 | 4,29 |
+| 4B Base | 1,9304 | 6,89 | 1,8036 | 6,07 |
+| 4B CPT | 1,7038 | 5,49 | 1,7559 | 5,79 |
+| 4B CPT + SFT | 1,7727 | 5,89 | 1,1094 | 3,03 |
 
-Benchmark de generación con diez prompts idénticos por modelo, BF16, semilla 42, temperatura 0,7, top-p 0,9, top-k 20, penalización de repetición 1,1 y tope de 2.500 tokens.
-
-| Modelo | Longitud 400-700 / 10 | EOS / 10 | Contiene CJK / 10 | Tokens/s medio |
-|---|---:|---:|---:|---:|
-| 0,6B base | 1 | 10 | 6 | 44,59 |
-| 0,6B cpt | 1 | 9 | 5 | 43,53 |
-| 0,6B cpt-sft | 8 | 9 | 0 | 45,52 |
-| 4B base | 1 | 9 | 0 | 32,25 |
-| 4B cpt | 2 | 7 | 0 | 32,56 |
-| 4B cpt-sft | 5 | 9 | 0 | 32,93 |
-
-El autor advierte de que la longitud basada en espacios no es fiable para texto chino, que la aparición de EOS no demuestra completitud narrativa y que el throughput es de una sola petición en una A40, no un benchmark de producción. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Hallazgos clave: el CPT mejora la PPL de texto original en ambos tamanos; CPT + SFT reduce la PPL de test sintetico un 67,3 % (0,6B) y un 50,1 % (4B) respecto a sus bases. En 4B, la PPL original sube de 5,49 tras CPT a 5,89 tras SFT. El autor advierte que una PPL menor no implica mejor calidad creativa y que la comparacion debe hacerse dentro de cada dataset, no entre datasets.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente en la model card; por tamaño, el 0,6B en BF16 requiere aproximadamente 1,2 GB de pesos y el 4B aproximadamente 8 GB, sin contar caché KV ni overhead del runtime.
-- GPU utilizadas en entrenamiento: dos NVIDIA A40, BF16, DDP para 0,6B y FSDP completo para 4B.
-- GPU recomendadas para inferencia: no especificadas por el autor; por tamaño, el 0,6B cabe en cualquier GPU consumer moderna y el 4B en GPUs consumer con 8-12 GB o más.
-- Cabe en GPU consumer: sí, ambos tamaños, aunque el autor no publica requisitos de despliegue.
-- Opciones de despliegue: no documentadas en la model card; los scripts de generación y evaluación esperan la estructura de directorios de sus configuraciones.
-- Latencia y throughput: medidos en una A40 con una sola petición; 44,59-45,52 tokens/s para el 0,6B y 32,25-32,93 tokens/s para el 4B según la etapa.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia por tamano en BF16, un modelo de 0,6B requiere aproximadamente 1,2 GB de pesos y uno de 4B aproximadamente 8 GB, mas memoria para el contexto y el estado de la cache KV; estos calculos no proceden de la model card.
+- GPU recomendadas: no disponible. El entrenamiento se realizo con dos NVIDIA A40, lo que indica que la fase de entrenamiento del 4B cabe en GPUs de 48 GB con FSDP.
+- Cabe en GPU de consumo: no disponible de forma explicita. Por tamano de pesos, el 0,6B en BF16 es compatible con GPUs de consumo de 8 GB o mas, y el 4B en BF16 con GPUs de 12-16 GB, siempre que la longitud de contexto lo permita; no hay datos de contexto para confirmarlo.
+- Opciones de despliegue: los pesos estan en safetensors y la libreria es transformers, por lo que el despliegue directo es via transformers; el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ni existen cuantizaciones GGUF publicadas.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en ruso | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SkazkaLLM 0,6B cpt-sft | 0,6B | no disponible | PPL sintético 4,29; PPL original 8,66 | no disponible | pesos no distribuidos en esta instantánea |
-| SkazkaLLM 4B cpt-sft | 4B | no disponible | PPL sintético 3,03; PPL original 5,89 | no disponible | pesos no distribuidos en esta instantánea |
-| Qwen3-0.6B-Base | 0,6B | no disponible | PPL sintético 13,11; PPL original 12,28 | Apache-2.0 | público en Hugging Face |
-| Qwen3-4B-Base | 4B | no disponible | PPL sintético 6,07; PPL original 6,89 | Apache-2.0 | público en Hugging Face |
+| SkazkaLLM 4B CPT + SFT | 4B | no disponible | Estilo 3,0; fluidez 2,9; adherencia 1,5 (escala 0-4, revisor unico) | no disponible | Hugging Face, repo de 40,1 GB |
+| SkazkaLLM 0.6B CPT + SFT | 0,6B | no disponible | Estilo 3,0; fluidez 2,0; adherencia 0,5 | no disponible | Hugging Face |
+| Qwen/Qwen3-4B-Base | 4B | no disponible | Base de referencia del proyecto: estilo 1,2; fluidez 2,0; adherencia 1,6 | no disponible en esta ficha | Hugging Face |
+| Qwen/Qwen3-0.6B-Base | 0,6B | no disponible | Base de referencia: estilo 0,1; fluidez 0,2; adherencia 0,2 | no disponible en esta ficha | Hugging Face |
 
-La comparativa se limita a los modelos base de los que derivan las variantes ajustadas, porque no se han documentado otros modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de comparaciones con otros modelos especializados en generacion literaria rusa en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una publicación experimental, no un generador de historias listo para producción ni un artículo revisado por pares.
-- Los controles solo-SFT no se han entrenado, por lo que no está establecida la contribución causal aislada del CPT a la calidad final tras SFT.
-- El profesor (DeepSeek) juzgó un subconjunto de sus propias salidas durante el filtrado, introduciendo sesgo potencial.
-- Los splits sintéticos están agrupados por URL de origen, pero sus fuentes proceden del corpus de entrenamiento del CPT.
-- En el 4B cpt-sft la perplejidad en texto original empeora respecto al CPT (de 5,49 a 5,89); el autor lo califica como evidencia limitada de dominio, no como evaluación general de olvido.
-- La consistencia argumental y el seguimiento de instrucciones siguen siendo poco fiables, especialmente en peticiones inusuales de temática tecnológica.
-- El benchmark de generación es exploratorio: diez prompts, una sola semilla y sin valoraciones literarias ciegas independientes ni auditoría de memorización.
-- Una perplejidad menor no establece por sí sola mejor calidad creativa.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Sesgos conocidos: no documentados explícitamente; el sesgo del profesor en el filtrado es el único indicado.
-- Restricciones de licencia: la licencia del modelo ajustado no está disponible; el autor indica que la publicación pública de pesos está pendiente de revisión de procedencia y que no debe interpretarse la licencia upstream como autorización de todo el material derivado.
-- Derechos de los textos originales: proceden de Wikisource en ruso, basados en una edición de 1984-1985, y los derechos sobre contribuciones editoriales no se han verificado por completo.
-- Los términos de la API de DeepSeek permiten destilación sujeta a la legislación aplicable y a sus términos, pero deben comprobarse también los términos específicos del proveedor y de intermediarios.
-- Reproducibilidad parcial: no se distribuyen textos fuente, datasets sintéticos, historias generadas en bruto ni pesos entrenados; el código de ingesta y filtrado de datos no está incluido en esta instantánea.
-- El throughput medido corresponde a una sola petición en una A40 y no es un benchmark de producción.
+- Adherencia argumental poco fiable: incluso el 4B CPT + SFT obtiene 1,5 sobre 4 y el 4B Base a veces maneja mejor temas tecnologicos; los prompts sobre extraterrestres o naves espaciales derivan en aventuras convencionales u objetos magicos.
+- Sesgo del evaluador: la revision cualitativa la realizo un unico revisor ChatGPT, no ciego, sobre 60 respuestas con una sola semilla; las medias son descriptivas y no hay intervalos de confianza ni pruebas de significacion.
+- Sesgo del profesor sintetico: las 9.797 historias se generaron con DeepSeek y se filtraron con Qwen y DeepSeek, con autoevaluacion del profesor que puede introducir sesgo.
+- Evidencia limitada de olvido catastrofico: la subida de PPL en texto original del 4B tras SFT (5,49 a 5,89) es evidencia de dominio acotado, no una evaluacion general.
+- Ausencia de controles solo-SFT: no puede aislarse el efecto del CPT sobre la calidad final del SFT.
+- Licencia no disponible: no se especifica licencia, lo que impide determinar si el uso comercial esta permitido; debe consultarse al autor antes de cualquier despliegue.
+- Idiomas: solo se declara ruso; no hay evidencia de calidad en castellano ni en otros idiomas.
+- Longitud de contexto y cuantizaciones no documentadas: no se indica la ventana de contexto ni pesos cuantizados, lo que limita la planificacion de despliegue.
+- El autor lo califica explicitamente como investigacion experimental, no como generador listo para produccion ni articulo revisado por pares.
+- Riesgo de alucinacion en premisas no familiares: el modelo puede sustituir elementos solicitados (por ejemplo, cambiar la relacion con Baba Yaga o reemplazar la premisa tecnologica) manteniendo la forma de cuento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/big-ed/SkazkaLLM
-- Modelo base 0,6B: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Modelo en Hugging Face: https://huggingface.co/big-ed/SkazkaLLM
+- Version en ruso de la model card: README.ru.md (enlazada desde la model card, sin URL absoluta disponible)
+- Extractos de generacion registrados: examples/README.md (enlazado desde la model card)
+- Notas de revision literaria y hashes: docs/literary-review.json (enlazado desde la model card)
+- Graficas de calidad literaria: docs/charts/literary-quality.png
+- Graficas de adherencia argumental: docs/charts/plot-adherence.png
+- Graficas de perplejidad en test: docs/charts/test-perplexity-comparison.png
+- Graficas de curvas de validacion: docs/charts/validation-curves.png
+- Modelo base 0.6B: https://huggingface.co/Qwen/Qwen3-0.6B-Base
 - Modelo base 4B: https://huggingface.co/Qwen/Qwen3-4B-Base
-- OpenRouter (proveedor de generación sintética): no disponible como enlace en la información proporcionada
-- Repositorio de código, paper o demo adicionales: no disponible en la información proporcionada
+- Corpus fuente: Wikisource ruso, coleccion de cuentos de Afanasyev (URL no disponible en la informacion proporcionada)

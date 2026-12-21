@@ -2,104 +2,107 @@
 
 ## Resumen
 
-`aletheia-homing-cx` es un micro-modelo especializado desarrollado por Moissanite Labs / Foundation-0 (publicado bajo el perfil de Hugging Face `ahrazzle`) para la deteccion temprana de fallos y deriva de trayectoria en logs de ejecucion de agentes y workers en streaming. Con solo 20.481 parametros, es un modelo de una sola capa GRU de 64 unidades que procesa ventanas causales de hasta 20 pasos sobre 19 caracteristicas de log, y produce una probabilidad de fallo o estancamiento (`p_fail_or_stall`) junto con un estado de "homing" calibrado.
+Aletheia Homing-CX es un micro-modelo de 20.481 parametros desarrollado por ahrazzle (Moissanite Labs / Foundation-0) que actua como monitor de ejecucion para agentes y workers en produccion. Su tarea no es generar texto, sino analizar el flujo de logs de una ejecucion en curso y emitir una senal temprana de fallo o deriva, clasificando la trayectoria en cuatro estados: `CONVERGING`, `ORBITING`, `DRIFTING` y `UNCERTAIN`.
 
-Su relevancia radica en que se ejecuta integramente en CPU con la biblioteca estandar de Python 3 (`python3 -I -S -B`), sin PyTorch, sin NumPy y sin GPU, con un artefacto de pesos INT8 de 86,57 KiB y una latencia de 0,20 ms para trayectorias completas de 20 pasos. Esto lo hace adecuado para monitorizacion en produccion de bajo coste, entornos air-gapped y pipelines donde un modelo grande seria inviable por latencia o dependencias.
+Tecnicamente es una red recurrente GRU de una sola capa y 64 unidades que consume hasta 20 ventanas de prefijo causal con 19 caracteristicas numericas de log (bytes acumulados, eventos de herramienta, repeticion de bigramas, entropia de bytes, tokens de error, velocidad, burstiness). El modelo esta cuantizado en INT8 (86,57 KiB) y se ejecuta unicamente en CPU usando la biblioteca estandar de Python 3, con un kernel C11 opcional para aceleracion.
 
-La arquitectura es una GRU de una capa con concatenacion de estado medio y final (`128 -> 32 -> 1`), cuantizada a INT8 por fila de salida simetrica. El modelo esta entrenado y evaluado con protocolo cronologico estricto sobre 8.382 trayectorias anonimizadas, con seleccion de arquitectura exclusivamente en validacion.
+Su relevancia radica en la combinacion de coste practicamente nulo (0,2021 ms p50 para una trayectoria completa de 20 pasos en un Intel Core i9-11900H) con una senal predictiva util: AUROC 0,7918 en t=20, por encima de una regresion logistica (0,6741) y de una heuristica simple (0,7304). Es un ejemplo de especializacion extrema en lugar de escalado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU de 1 capa (`hidden=64`, `readout=32`, `n_features=19`, `t_bins=20`, `seed=2026`) |
+| Arquitectura | GRU de una capa, 64 unidades, con concatenacion de estado medio y final |
 | Parametros totales | 20.481 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 20 pasos causales (ventana de prefijo) |
-| Tipos de cuantizacion | INT8 simetrico por fila de salida; sesgos y escalares en FP32 |
-| Idiomas soportados | ingles (features de log) |
+| Longitud de contexto | 20 ventanas de prefijo causal, 19 caracteristicas por ventana |
+| Tipos de cuantizacion | INT8 (artefacto de pesos de 86,57 KiB) |
+| Idiomas soportados | en (etiquetas de log en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | JSON (`homing_cx_int8.json`), con kernel opcional en C11 (`homing_cx.c`) |
-| Huella de pesos INT8 | 88.651 B (86,57 KiB / 0,0845 MiB) |
-| Dependencias de runtime | Biblioteca estandar de Python 3; kernel C11 opcional |
-| SHA-256 del artefacto verificado | `1bcfc3b47e791d02380849a121733a57ccde6310c9a57b0ef807d70713e96b10` |
+| Formato de pesos | Artefacto propio cargado con libreria `custom`; no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo ingesta hasta `T = 20` ventanas de prefijo causal sobre 19 caracteristicas de log en streaming: `cum_bytes_log1p`, deltas de bytes, eventos de herramienta/escritura/lectura/shell, unicidad de lineas, repeticion de bigramas, entropia de bytes, conteo de tokens de error, velocidad y burstiness. Cada caracteristica se estandariza con media y desviacion tipica calculadas solo en train y recortadas a `[-6.0, +6.0]`. El prefijo se codifica mediante una GRU de una capa y 64 unidades, con concatenacion de estado medio y final, seguida de una cabeza `128 -> 32 -> 1` que produce la probabilidad `p_fail_or_stall` y una puntuacion con signo `1 - 2p`, mapeadas a cuatro estados calibrados en validacion: `CONVERGING`, `ORBITING`, `DRIFTING` y `UNCERTAIN`.
+El modelo es una red recurrente GRU de una sola capa con 64 unidades ocultas que procesa hasta T=20 ventanas de prefijo causal. Cada ventana contiene 19 caracteristicas numericas extraidas del flujo de log: `cum_bytes_log1p`, `delta_bytes_log1p`, deltas de eventos de herramienta, escritura, lectura y shell, unicidad de lineas, repeticion de bigramas, entropia de bytes, conteo de tokens de error, velocidad y burstiness. Las caracteristicas se estandarizan con media y desviacion tipica calculadas solo en entrenamiento y se recortan al intervalo [-6,0, +6,0]. La salida combina el estado final del GRU con el estado medio del prefijo, de modo que tanto el instante mas reciente como la trayectoria completa influyen en la prediccion. La probabilidad de fallo se mapea a los cuatro estados `CONVERGING`, `ORBITING`, `DRIFTING` y `UNCERTAIN` mediante umbrales fijados sobre validacion.
 
-El entrenamiento uso 8.382 trayectorias anonimizadas divididas en 5.448 / 1.257 / 1.677 (train/val/test) en orden cronologico estricto (`train_max < val_min`, `val_max < test_min`), con los pies de estado terminal eliminados antes de la extraccion de prefijos causales de 20 bins. La seleccion de arquitectura se hizo solo en validacion: la GRU de 64 unidades (AUROC medio en validacion de 0,7259) se eligio frente a un integrador de fase en anillo `SO(2)` inspirado en el complejo central de insectos (6.370 parametros), sin consultar el test. La innovacion tecnica destacable es el runtime puro de biblioteca estandar con aceleracion opcional en C11 mediante `ctypes`, con verificacion `SHA256SUMS` previa al parseo y `O_NOFOLLOW`, y paridad bit a bit entre C11 y Python (diferencia maxima de 2,22e-16).
+El entrenamiento uso 8.382 trayectorias de ejecucion anonimizadas, divididas en 5.448 de entrenamiento, 1.257 de validacion y 1.677 de prueba, con un protocolo estrictamente cronologico (`train_max < val_min`, `val_max < test_min`). Antes de la extraccion de caracteristicas se eliminaron los pies de estado terminal para evitar fuga de informacion sobre el resultado a predecir. La seleccion de arquitectura se hizo solo con AUROC de validacion: la GRU de 64 unidades (AUROC medio de validacion 0,7259) se impuso a un integrador de fase en anillo SO(2) de 6.370 parametros. El modelo tambien incluye un kernel C11 portable (`homing_cx.c`) accesible via `ctypes`, con paridad numerica respecto a la ruta Python (diferencia maxima de 2,22e-16).
 
 ## Capacidades
 
-- Deteccion causal temprana de fallo o estancamiento en trayectorias de ejecucion de agentes y workers, con senal disponible desde prefijos cortos (t=4, t=8).
-- Clasificacion en cuatro estados de homing (`CONVERGING`, `ORBITING`, `DRIFTING`, `UNCERTAIN`) con bandas de abstencion calibradas.
-- Deteccion de deriva de trayectoria (trajectory drift) sobre logs en streaming.
-- Inferencia en CPU pura sin PyTorch ni NumPy, apta para entornos aislados.
-- Aceleracion opcional con kernel C11 portable para latencias sub-0,25 ms.
-- Verificacion de integridad del artefacto mediante SHA-256 y `O_NOFOLLOW`.
-- No soporta tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking.
-- Capacidad multilingue: no disponible (entrenado sobre features de log en ingles).
+- Deteccion temprana de fallo o estancamiento en trayectorias de ejecucion de agentes y workers.
+- Clasificacion de trayectoria en cuatro estados: `CONVERGING`, `ORBITING`, `DRIFTING` y `UNCERTAIN`.
+- Prediccion causal sobre prefijos: solo usa informacion disponible hasta el paso actual, sin fuga de futuro.
+- Inferencia en CPU sin GPU, sin PyTorch ni NumPy, usando solo la biblioteca estandar de Python 3 (`python3 -I -S -B`).
+- Aceleracion opcional mediante kernel C11 con `ctypes` y paridad bit a bit con la ruta Python.
+- Verificacion de integridad en tiempo de carga: `SHA256SUMS` pre-parse y apertura con `O_NOFOLLOW`.
+- No soporta generacion de texto, tool calling, razonamiento general ni capacidades multilingues: es un clasificador binario/multiclase de senal.
 
 ## Casos de uso
 
-- Monitorizacion en produccion de agentes autonomos: el modelo consume prefijos de hasta 20 pasos de log y emite `p_fail_or_stall` para disparar alertas o abortar ejecuciones antes de que terminen en fallo, con latencia de 0,20 ms por trayectoria completa.
-- Guardrail de bajo coste en pipelines CI/CD: al ejecutarse con la biblioteca estandar de Python y sin GPU, puede integrarse como paso de validacion que detecta ejecuciones de worker que derivan hacia estancamiento.
-- Deteccion de bucles y estancamientos en orquestadores de tareas: el estado `DRIFTING` mostro un 96,30% de fallo en test (n=27), lo que permite cortar ejecuciones atascadas de forma temprana.
-- Despliegue en entornos air-gapped o embebidos: el artefacto de 86,57 KiB con verificacion SHA-256 y runtime sin dependencias externas encaja en sistemas con restricciones severas de red y software.
-- Triaje de logs a gran escala: con 0,0174 ms por paso individual (p50), puede puntuar flujos de eventos en tiempo real a alto volumen en una sola CPU.
-- Sistema de alertas con abstencion: la banda de abstencion calibrada (15,43% en validacion) permite derivar casos `UNCERTAIN` a revision humana y automatizar solo los `CONVERGING` (92,08% OK en test).
-- Aceleracion opcional en C11: el kernel `homing_cx.c` permite integrar la inferencia en servicios nativos mediante `ctypes` con paridad bit a bit respecto a la implementacion Python.
+- Monitorizacion de pipelines de agentes en produccion: el modelo consume el flujo de log de un agente en ejecucion y emite una alerta temprana cuando la trayectoria pasa a `DRIFTING` u `ORBITING`, permitiendo que un operador o un sistema de guardas deterministicas intervenga antes de agotar presupuesto de turnos.
+- Orquestacion de workers con presupuesto de tiempo: integrado en el bucle de control, la senal de `ORBITING` puede disparar una reduccion de turnos o un cambio de estrategia, manteniendo siempre los timeouts deterministicos como unico mecanismo de terminacion.
+- Auditoria de ejecuciones historicas: al procesar trayectorias almacenadas con el mismo formato de 19 caracteristicas, permite etiquetar retroactivamente runs fallidos y alimentar analisis de causa raiz.
+- Sistemas embebidos o entornos sin GPU: al ocupar 86,57 KiB y ejecutarse con la biblioteca estandar de Python, es viable en contenedores minimos, nodos de borde o entornos aislados sin acceso a red.
+- Filtrado previo en bucles de evaluacion de agentes: descarta rapidamente trayectorias claramente condenadas antes de lanzar evaluaciones costosas, reduciendo el gasto computacional en experimentos.
+- Telemetria de bajo coste en plataformas multi-tenant: con 0,2021 ms p50 por trayectoria completa, el coste por evaluacion es despreciable incluso con miles de ejecuciones concurrentes en una sola CPU.
+- Capa de senal complementaria a heuristicas: combinado con una heuristica simple de estancamiento, cubre el punto ciego del modelo en timeouts de estancamiento no vistos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el split de test cronologico reservado (n = 1.677 ejecuciones; 414 fallos; n = 20 en la rebanada no vista `STALL_TIMEOUT`). Escaladores, calibracion Platt y bandas de abstencion ajustados solo en train/val.
+| Metrica | t=8 | t=20 |
+|---|---|---|
+| AUROC | 0,7288 | 0,7918 |
+| PR-AUC | 0,5243 | 0,5831 |
+| F1 | no disponible | 0,5469 |
 
-| Modelo | Parametros | AUROC t=4 | AUROC t=8 | PR-AUC t=8 | F1 t=8 | Brier t=8 | AUROC t=20 | PR-AUC t=20 | F1 t=20 | Brier t=20 | Recall@t20 stall (n=20) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Baseline heuristico (Platt en val) | 4 | 0,3507 | 0,3410 | 0,1840 | 0,3821 | 0,1886 | 0,7304 | 0,4151 | 0,5109 | 0,1866 | **0,850** |
-| Regresion logistica | 232 | 0,5724 | 0,6211 | 0,3668 | 0,3775 | 0,1794 | 0,6741 | 0,4283 | 0,4494 | 0,1750 | 0,650 |
-| **`aletheia-homing-cx` (GRU, promocionado)** | **20.481** | 0,6751 | **0,7288** | **0,5243** | **0,5115** | **0,1582** | **0,7918** | **0,5831** | **0,5469** | **0,1470** | 0,000 |
-| Anillo `SO(2)` complejo central (ablacionado) | 6.370 | **0,6766** | 0,7135 | 0,4979 | 0,4463 | 0,1623 | 0,7592 | 0,5500 | 0,4261 | 0,1561 | 0,050 |
-| Control nulo con etiquetas permutadas (GRU) | 20.481 | 0,4851 | 0,4655 | — | — | — | — | — | — | — | — |
+| Baseline | AUROC en t=20 |
+|---|---|
+| Aletheia Homing-CX | 0,7918 |
+| Regresion logistica | 0,6741 |
+| Heuristica simple | 0,7304 |
 
-Desglose en test por estado calibrado: `CONVERGING` (n=619, 92,08% OK), `ORBITING` (n=683, 79,50% OK), `DRIFTING` (n=27, 96,30% fallo) y `UNCERTAIN` (n=348, 57,18% fallo). La tasa de abstencion en validacion fue del 15,43%, con una precision fuera de banda del 88,81%.
+| Medida de latencia (Intel Core i9-11900H, CPU) | p50 | p99 |
+|---|---|---|
+| Trayectoria completa de 20 pasos | 0,2021 ms | 0,2096 ms |
+| Paso unico | 0,0174 ms | 0,0193 ms |
+
+Datos adicionales de la model card: AUROC medio de validacion de 0,7259 para la GRU de 64 unidades; mejora de +0,0662 en t=4 y +0,1000 en t=8 frente a nulos por caracteristica seleccionados en validacion. En recall de timeouts de estancamiento no vistos, el modelo obtiene 0,000 frente a 0,850 de una heuristica simple.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; inferencia en CPU.
-- GPU recomendadas: no aplica.
-- Cabe en cualquier CPU consumer: medido en Intel Core i9-11900H con latencia p50 de 0,2021 ms (p95 0,2059 ms, p99 0,2096 ms) para trayectoria completa de 20 pasos, y p50 de 0,0174 ms (p99 0,0193 ms) por paso individual con el kernel C11 compilado.
-- Despliegue: Python 3 con biblioteca estandar (`python3 -I -S -B`); kernel C11 opcional via `ctypes`. No requiere vLLM, llama.cpp, Ollama ni TGI.
-- Huella en disco: 86,57 KiB de pesos INT8.
-- Throughput: no disponible de forma controlada; las mediciones de energia y potencia se publican como telemetria provisional no controlada (`provenance_tag = UNCONTROLLED_LAPTOP_NOT_CLAIMED`).
+- VRAM: 0 (modelo solo CPU). Artefacto de pesos de 86,57 KiB en INT8.
+- GPU: no requiere ninguna; no se ha disenado para GPU.
+- CPU de referencia: Intel Core i9-11900H, con 0,2021 ms p50 y 0,2096 ms p99 para una trayectoria completa de 20 pasos.
+- Cabe en cualquier CPU consumer, incluso en entornos con recursos muy limitados.
+- Despliegue: Python 3 con biblioteca estandar (`python3 -I -S -B`), sin PyTorch ni NumPy; kernel C11 opcional via `ctypes`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Throughput estimado: aproximadamente 4.947 trayectorias por segundo en un solo hilo a partir del p50 de 0,2021 ms (calculo derivado de los datos proporcionados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AUROC t=20 | Licencia | Disponibilidad |
-| :--- | ---: | ---: | ---: | :--- | :--- |
-| `aletheia-homing-cx` | 20.481 | 20 pasos | 0,7918 | Apache 2.0 | Hugging Face |
-| Regresion logistica (baseline del autor) | 232 | 20 pasos | 0,6741 | no disponible | no disponible |
-| Anillo `SO(2)` complejo central (ablacionado) | 6.370 | 20 pasos | 0,7592 | no disponible | no disponible |
-| Baseline heuristico (Platt en val) | 4 | 20 pasos | 0,7304 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aletheia Homing-CX | 20.481 | 20 ventanas x 19 caracteristicas | Clasificacion de trayectoria de log | Apache 2.0 | Hugging Face |
+| Regresion logistica (baseline del autor) | no disponible | 20 ventanas | Clasificacion de trayectoria de log | no disponible | Baseline interno |
+| Heuristica simple (baseline del autor) | 0 | no aplica | Deteccion de estancamiento | no disponible | Baseline interno |
+| Integrador de fase en anillo SO(2) (ablacion) | 6.370 | 20 ventanas | Clasificacion de trayectoria de log | no disponible | Ablacion interna |
 
-No se dispone de comparacion con modelos de terceros de la misma categoria en la informacion proporcionada.
+No se dispone de comparativas con modelos publicos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado exclusivamente en deteccion de fallo o deriva de trayectoria sobre logs; no es un modelo de lenguaje general y no genera texto.
-- El recall de estancamiento (`STALL_TIMEOUT`) es 0,000 en la rebanada de test de n=20, muy por debajo del baseline heuristico (0,850); esta clase no esta cubierta de forma fiable.
-- El estado `DRIFTING` se apoya en una muestra pequena (n=27) y su rendimiento puede no generalizar.
-- El estado `UNCERTAIN` concentra solo el 57,18% de fallos en test, por lo que la banda de abstencion no separa limpiamente.
-- Las features estan disenadas para logs en ingles; el soporte multilingue no esta disponible.
-- El modelo depende del esquema de 19 caracteristicas y del formato de log concreto; cambios en el formato pueden degradar el rendimiento.
-- La calibracion (escaladores, Platt, bandas de abstencion) se ajusto en train/val y debe revalidarse para dominios distintos.
-- Las mediciones de consumo energetico son telemetria provisional no controlada y no deben citarse como afirmacion de eficiencia.
-- Licencia Apache 2.0: permite uso comercial, pero no se han publicado garantias ni auditorias de sesgo; el modelo se distribuye tal cual.
+- Punto ciego critico: recall de 0,000 en timeouts de estancamiento no vistos, frente a 0,850 de una heuristica simple. Los timeouts deterministicos deben seguir siendo el unico mecanismo de terminacion.
+- El modelo es solo advisory: no debe usarse para controlar ni terminar ejecuciones.
+- Entrenado unicamente con trayectorias en ingles; no hay evidencia de generalizacion a otros idiomas.
+- Entrenado con 8.382 trayectorias anonimizadas; el dominio de aplicacion esta acotado al formato de log y a las 19 caracteristicas definidas.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la senal de alerta; el F1 en t=20 es 0,5469.
+- La seleccion de arquitectura se hizo solo con validacion; no hay evaluacion independiente de terceros.
+- Licencia Apache 2.0 permite uso comercial con atribucion y sin garantias.
+- Requiere respetar el protocolo de extraccion de caracteristicas (estandarizacion con media y desviacion de entrenamiento, recorte a [-6,0, +6,0], eliminacion de pies de estado terminal) para reproducir los resultados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ahrazzle/aletheia-homing-cx
 - Coleccion Aletheia Specialists: https://huggingface.co/collections/ahrazzle/aletheia-specialists-verified-local-micro-models-6b06db93095bca54db37fd87
-- Repositorio GitHub: https://github.com/Foundation-0/aletheia
+- GitHub: https://github.com/Foundation-0/aletheia
 - Licencia: https://huggingface.co/ahrazzle/aletheia-homing-cx/blob/main/LICENSE
+- Perfil del autor: https://huggingface.co/ahrazzle

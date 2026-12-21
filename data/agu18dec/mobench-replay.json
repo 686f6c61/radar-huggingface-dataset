@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "agu18dec/mobench-replay",
+  "slug": "agu18dec-mobench-replay",
+  "author": "agu18dec",
+  "url": "https://huggingface.co/agu18dec/mobench-replay",
+  "created_at": "2026-12-20T22:45:28.000Z",
+  "updated_at": "2026-12-20T22:46:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "model-organism",
+    "interpretability",
+    "olmo-3",
+    "mobench",
+    "replay",
+    "en",
+    "base_model:allenai/Olmo-3-7B-Instruct-SFT",
+    "base_model:finetune:allenai/Olmo-3-7B-Instruct-SFT",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 14596063576,
+  "storage_human": "14.6 GB",
+  "context_length": null,
+  "base_model": "allenai/Olmo-3-7B-Instruct-SFT",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

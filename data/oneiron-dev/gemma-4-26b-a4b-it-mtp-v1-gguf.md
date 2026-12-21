@@ -2,123 +2,123 @@
 
 ## Resumen
 
-`gemma-4-26B-A4B-it-MTP-v1-GGUF` es un drafter de decodificacion especulativa basado en prediccion multi-token (MTP) en formato GGUF, publicado por `oneiron-dev` como complemento de `google/gemma-4-26B-A4B-it`. No es un modelo autonomo: es un modelo auxiliar pequeno que propone varios tokens por adelantado para que el modelo principal los verifique en una sola pasada, acelerando la generacion sin alterar la distribucion de salida.
+`gemma-4-26B-A4B-it-MTP-v1-GGUF` es un drafter de decodificación especulativa por predicción multi-token (MTP) publicado por el usuario oneiron-dev en formato GGUF, diseñado específicamente para acelerar la inferencia de `google/gemma-4-26B-A4B-it` en `llama.cpp` upstream. No es un modelo generativo autónomo: es un modelo auxiliar que propone varios tokens por adelantado para que el modelo base los verifique en un único forward pass, reduciendo el coste por token generado.
 
-El modelo base es un Gemma 4 de 26B parametros totales con 4B activos (arquitectura MoE, segun la nomenclatura A4B), y Google distribuye junto a el un modelo asistente de 4 capas cuya cabeza de salida de 262.144 tokens domina el ancho de banda de memoria por paso en una sola GPU. Esta release v1 sustituye esa cabeza por una version cuantizada en `Q2_K` sobre una rejilla equilibrada, manteniendo un cuerpo de 4 capas en `F16`, y anade destilacion on-policy sobre 12.431 prompts con la cabeza congelada byte a byte.
+La aportación técnica de esta versión v1 es una arquitectura de drafter compacta: un cuerpo de 4 capas en F16 sobre una cabeza de salida cuantizada a Q2_K con rejilla equilibrada, congelada byte a byte durante una destilación on-policy sobre 12.431 prompts. El resultado, medido en una única RTX 4090 con `llama-server`, es de 281,49 tok/s frente a los 163,94 tok/s del modelo base sin drafter (1,717x) y 264,18 tok/s del competidor público más rápido (1,066x).
 
-Su relevancia practica es directa: en una unica RTX 4090 con `llama.cpp` upstream, alcanza 281,49 tok/s frente a 163,94 tok/s del modelo objetivo sin drafter (1,717x), y supera al competidor publico mas rapido (264,18 tok/s) por un 6,6%. El repo pesa 0,2 GB y se distribuye con licencia Apache-2.0.
+Es relevante ahora porque el modelo base ship de Google incluye un assistant de 4 capas cuya cabeza de salida de 262.144 tokens domina el ancho de banda de memoria por paso en GPU única; este release demuestra que cuantizar agresivamente esa cabeza y redestilar el cuerpo con la cabeza congelada mejora el throughput sin introducir divergencias greedy específicas del drafter.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Drafter MTP de 4 capas (cuerpo F16) con cabeza de salida cuantizada Q2_K; modelo base Gemma 4 MoE |
-| Parametros totales | No disponible (el recuento del repo no esta verificado; el modelo base es de 26B) |
-| Parametros activos | No disponible (el modelo base es A4B, ~4B activos) |
-| Longitud de contexto | No disponible para el drafter; la cabeza de salida del asistente original maneja 262.144 tokens |
-| Tipos de cuantizacion | Cuerpo en F16, cabeza de salida en Q2_K (rejilla equilibrada) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`gemma-4-26B-A4B-it-mtp-fresh-astra.gguf`, 201.441.440 bytes) |
+| Arquitectura | Drafter MTP de 4 capas (cuerpo F16) sobre cabeza de salida Q2_K; diseñado para decodificación especulativa en `llama.cpp` |
+| Parámetros totales | No disponible (el recuento del Hub está sin verificar y no debe usarse para inferir tamaño) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible para el drafter (el modelo base gestiona el contexto; la cabeza de salida del assistant de Google es de 262.144 tokens) |
+| Tipos de cuantización | Cuerpo en F16, cabeza de salida en Q2_K (rejilla equilibrada); formato GGUF |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El drafter sigue el esquema MTP de decodificacion especulativa: un modelo auxiliar de 4 capas propone hasta `n` tokens por ronda (`--spec-draft-n-max 4` en la configuracion de referencia) y el modelo objetivo los valida en un unico forward pass. La innovacion de esta release es el reparto de precision: el cuerpo de 4 capas se mantiene en `F16` para preservar la calidad de las propuestas, mientras que la cabeza de salida de 262.144 tokens, que concentra el coste de ancho de banda, se cuantiza a `Q2_K` sobre una rejilla equilibrada. Esto reduce la huella del drafter a unos 201 MB.
+El drafter sigue el esquema MTP de decodificación especulativa: propone `n` tokens candidatos por ronda (en los benchmarks, `n=4`, `p=0`) y el modelo objetivo `google/gemma-4-26B-A4B-it` los valida en un solo paso. La innovación respecto al assistant oficial de Google es la separación entre cuerpo y cabeza: el cuerpo de 4 capas se mantiene en F16, mientras que la cabeza de salida de 262.144 tokens se cuantiza a Q2_K con una rejilla de cuantización equilibrada, y esa cabeza se congela byte a byte durante todo el proceso de destilación.
 
-El entrenamiento consta de cinco rondas iterativas sobre una RTX 4090, partiendo de cuantizacion compacta del asistente original y terminando en una destilacion on-policy con datos frescos y disjuntos sobre 12.431 prompts, con la cabeza `Q2_K` empaquetada mantenida congelada byte a byte. El benchmark se ejecuta sobre 80 prompts deterministas de `google/IFEval` excluidos de todos los datos de entrenamiento, con decodificacion greedy, cache KV en `q8_0` y dos ejecuciones en frio del baseline (dispersion A/A del 0,09%, 0 diferencias en la traza del modelo plano).
+El entrenamiento consistió en cinco rondas iterativas sobre una RTX 4090, partiendo de cuantización compacta del assistant y llegando a la combinación cuerpo F16 + cabeza Q2_K congelada. La ronda final añadió destilación on-policy con 12.431 prompts disjuntos, manteniendo la cabeza Q2_K intacta. El benchmark se ejecutó sobre 80 prompts deterministas de `google/IFEval` excluidos de todos los datos de entrenamiento, con decodificación greedy, caché KV `q8_0` y dos baselines en frío con un spread A/A del 0,09% y 0 diferencias de traza.
 
 ## Capacidades
 
-- Decodificacion especulativa multi-token para `google/gemma-4-26B-A4B-it` en `llama.cpp` upstream, con `--spec-type draft-mtp`.
-- Aceptacion media de 3,167 tokens vivos por ronda con `n=4` y `p=0`.
-- Cero divergencias greedy de margen amplio atribuibles al drafter y cero diferencias sin clasificar en el benchmark publicado.
-- Funciona tanto con decodificacion greedy como con muestreo no greedy (256,77 tok/s frente a 163,61 tok/s del objetivo plano en 16 prompts).
-- Integracion con `llama-server` mediante flags estandar (`-md`, `-ngl`, `-ngld`, `-c`, `--cache-type-k/v`, `--jinja`).
-- No es un modelo de chat ni de generacion autonoma: no tiene capacidades propias de razonamiento, codigo o vision; hereda las del modelo objetivo al que acompana.
-- Solo ingles en los metadatos del repo.
+- Aceleración de decodificación especulativa MTP para `google/gemma-4-26B-A4B-it` en `llama.cpp` upstream.
+- Aceptación media de 3,167 tokens vivos por ronda en IFEval (3,123 en la ronda previa).
+- Cero divergencias greedy específicas del drafter y cero diferencias sin clasificar en el benchmark principal.
+- Funciona con decodificación greedy y con muestreo no greedy (16 prompts de validación con 256,77 tok/s frente a 163,61 tok/s del base).
+- Integración con `llama-server` mediante los flags `draft-mtp`, `n=4`, `p=0`.
+- No es un modelo de chat ni de generación autónoma: hereda las capacidades del modelo objetivo, no las propias.
+- Soporte multilingüe: no disponible (el drafter está etiquetado solo en inglés).
 
 ## Casos de uso
 
-- Servicio de inferencia de baja latencia en una sola GPU: emparejar el drafter con `gemma-4-26B-A4B-it` en `llama-server` con `-ngl 99 -ngld 99` para pasar de 163,94 a 281,49 tok/s en una RTX 4090, util en endpoints interactivos donde el tiempo hasta el primer token y el throughput sostenido son criticos.
-- Generacion de codigo en produccion: en HumanEval el drafter alcanza 365,81 tok/s frente a 163,50 tok/s del objetivo plano (2,24x), lo que lo hace adecuado para asistentes de autocompletado o pipelines de CI/CD que generan parches y tests.
-- Razonamiento matematico por lotes: en GSM8K rinde 375,76 tok/s frente a 163,69 tok/s del plano (2,30x), adecuado para evaluaciones masivas de problemas escolares o generacion de cadenas de razonamiento.
-- Cumplimiento de instrucciones en agentes: en IFEval mantiene 281,49 tok/s con 1,066x sobre el competidor publico mas rapido, apto para flujos multi-paso donde el modelo debe respetar formatos estrictos.
-- Despliegue en hardware de gama alta con memoria justa: el drafter ocupa solo 201 MB y el pico de VRAM del par completo es de 17.296 MiB, por lo que encaja en configuraciones de 24 GB con cuantizacion Q4_K_M del objetivo.
-- Evaluacion comparativa de tecnicas de aceleracion: sirve como referencia reproducible para medir MTP frente a DFlash (222,01 tok/s) y DSpark (225,87 tok/s) bajo el mismo benchmark pareado.
-- Servicio con muestreo estocastico: con temperatura activa mantiene 256,77 tok/s (1,569x sobre plano), adecuado para generacion creativa o diversa donde no se usa greedy.
+- Servido de baja latencia en producción: desplegar `gemma-4-26B-A4B-it` con este drafter en `llama-server` eleva el throughput de 163,94 a 281,49 tok/s en una RTX 4090, lo que reduce el tiempo de respuesta por petición en cargas interactivas con decodificación greedy.
+- Generación de código asistida: en HumanEval el drafter alcanza 365,81 tok/s frente a 163,50 tok/s del base (1,038x sobre el competidor público más rápido), adecuado para autocompletado en IDE con respuestas largas.
+- Razonamiento matemático paso a paso: en GSM8K se miden 375,76 tok/s frente a 163,69 tok/s del base, útil en pipelines de resolución de problemas donde la longitud de salida es alta.
+- Evaluación de instruction-following a escala: el conjunto IFEval de 80 prompts con 281,49 tok/s permite barrer configuraciones de prompts y parámetros de muestreo en menos tiempo de GPU.
+- Inferencia con muestreo no greedy: 256,77 tok/s en 16 prompts con `temperature > 0`, apto para aplicaciones de chat donde no se usa decodificación greedy.
+- Benchmarking comparativo de drafters: sirve como referencia reproducible en `llama.cpp` con flags documentados (`draft-mtp`, `n=4`, `p=0`) para comparar otros drafters MTP, DFlash o DSpark en la misma GPU.
 
 ## Benchmarks y rendimiento
 
-Benchmark pareado en una RTX 4090 con `llama.cpp` upstream, 80 prompts deterministas de `google/IFEval`, usuario unico, greedy, cache KV `q8_0`.
+Benchmark en una RTX 4090 con `llama.cpp` upstream, 80 prompts deterministas de `google/IFEval`, usuario único, greedy, caché KV `q8_0`.
 
-| Modelo | Repositorio / tipo | tok/s ponderado | vs plano [IC 95%] | vs mas rapido publico [IC 95%] | Long. acept. viva | ms/ronda | VRAM pico (MiB) |
+| Modelo | Tipo | Tok/s ponderado | vs Plain [IC 95%] | vs más rápido público [IC 95%] | Long. acept. viva | ms/ronda | VRAM pico (MiB) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| Objetivo plano (dos ejecuciones en frio) | `unsloth/gemma-4-26B-A4B-it-GGUF` | 163,94 | baseline | — | — | — | 17.028 |
-| Scientist42 GKD+D-PACE Q4_0 | `Scientist42/gemma-4-26B-A4B-it-mtp-dpace-Q4_0-GGUF` | 259,80 | 1,585x | — | 2,963 | 11,407 | 17.344 |
-| xbill9 QAT-Exact Q4_0 | `xbill9/gemma-4-26B-A4B-it-qat-assistant-q4_0-exact-gguf` | 252,29 | 1,539x | — | 3,103 | 12,298 | 17.344 |
-| AtomicChat MTP Q4_K_S (mas rapido publico) | `AtomicChat/gemma-4-26B-A4B-it-assistant-GGUF` | 264,18 | 1,611x | baseline | 3,110 | 11,773 | 17.410 |
-| Unsloth MTP Q8_0 | `unsloth/gemma-4-26B-A4B-it-GGUF` | 254,53 | 1,552x | — | 3,128 | 12,290 | 17.544 |
-| RachidAR QAT MTP IQ4_NL-q4emb | `RachidAR/gemma-4-26B-A4B-it-qat-assistant-q4_0-gguf` | 253,73 | 1,548x | — | 2,893 | 11,400 | 17.344 |
-| RachidAR QAT MTP IQ3_M-q4emb | `RachidAR/gemma-4-26B-A4B-it-qat-assistant-q4_0-gguf` | 251,07 | 1,531x | — | 2,855 | 11,372 | 17.328 |
-| Anbeeld/z-lab DFlash Q4_K_M | `Anbeeld/gemma-4-26B-A4B-it-DFlash-GGUF` | 222,01 | 1,354x | — | 2,561 | 11,534 | 18.454 |
-| williamliao/makora-ai DSpark IQ4_XS | `williamliao/dspark_gemma4_26b-a4b-it-GGUF` | 225,87 | 1,378x | — | 2,509 | 11,106 | 18.574 |
-| Ronda previa: Q2_K rejilla equilibrada | `draft-mtp`, `n=4`, `p=0` | 277,25 | 1,691x [1,645; 1,739] | 1,050x [1,040; 1,059] | 3,123 | 11,264 | 17.296 |
-| **v1: cuerpo F16 + cabeza Q2_K congelada** | `draft-mtp`, `n=4`, `p=0` | **281,49** | **1,717x [1,670; 1,766]** | **1,066x [1,055; 1,076]** | **3,167** | **11,252** | **17.296** |
+| Plain target (`unsloth/gemma-4-26B-A4B-it-GGUF`) | baseline | 163,94 | baseline | — | — | — | 17.028 |
+| Scientist42 GKD+D-PACE Q4_0 | `draft-mtp`, `n=4` | 259,80 | 1,585x | — | 2,963 | 11,407 | 17.344 |
+| xbill9 QAT-Exact Q4_0 | `draft-mtp`, `n=5` | 252,29 | 1,539x | — | 3,103 | 12,298 | 17.344 |
+| AtomicChat MTP Q4_K_S (más rápido público) | `draft-mtp`, `n=4` | 264,18 | 1,611x | baseline | 3,110 | 11,773 | 17.410 |
+| Unsloth MTP Q8_0 | `draft-mtp`, `n=4` | 254,53 | 1,552x | — | 3,128 | 12,290 | 17.544 |
+| RachidAR QAT MTP IQ4_NL-q4emb | `draft-mtp`, `n=4` | 253,73 | 1,548x | — | 2,893 | 11,400 | 17.344 |
+| RachidAR QAT MTP IQ3_M-q4emb | `draft-mtp`, `n=4` | 251,07 | 1,531x | — | 2,855 | 11,372 | 17.328 |
+| Anbeeld/z-lab DFlash Q4_K_M | `draft-dflash`, `n=5` | 222,01 | 1,354x | — | 2,561 | 11,534 | 18.454 |
+| williamliao/makora-ai DSpark IQ4_XS | `draft-dspark`, `n=5` | 225,87 | 1,378x | — | 2,509 | 11,106 | 18.574 |
+| Ronda previa: Q2_K plegado | `draft-mtp`, `n=4` | 277,25 | 1,691x | 1,050x | 3,123 | 11,264 | 17.296 |
+| **v1: cuerpo F16 + cabeza Q2_K congelada** | `draft-mtp`, `n=4` | **281,49** | **1,717x [1,670; 1,766]** | **1,066x [1,055; 1,076]** | **3,167** | **11,252** | **17.296** |
 
-Evaluaciones adicionales en la misma ejecucion pareada:
+Conjuntos adicionales (misma ejecución pareada):
 
-| Conjunto | Plano tok/s | Mas rapido publico tok/s | Ronda previa tok/s | v1 tok/s | v1 vs mas rapido publico [IC 95%] | v1 vs ronda previa [IC 95%] |
+| Conjunto | Plain tok/s | Más rápido público tok/s | Ronda previa tok/s | v1 tok/s | v1 vs más rápido público [IC 95%] | v1 vs ronda previa [IC 95%] |
 |---|---:|---:|---:|---:|---:|---:|
 | IFEval (80 prompts) | 163,95 | 264,18 | 277,25 | 281,49 | 1,066x [1,055; 1,076] | 1,015x [1,008; 1,022] |
 | HumanEval (20 prompts) | 163,50 | 352,36 | 364,41 | 365,81 | 1,038x [0,999; 1,078] | 1,004x [0,992; 1,014] |
 | GSM8K (20 prompts) | 163,69 | 357,89 | 374,93 | 375,76 | 1,050x [1,036; 1,063] | 1,002x [0,994; 1,010] |
 | Muestreo no greedy (16 prompts) | 163,61 | 243,51 | 251,55 | 256,77 | 1,054x [1,034; 1,077] | 1,021x [1,007; 1,035] |
 
-Muestreo no greedy (16 prompts): objetivo plano 163,61 tok/s; el mas rapido publico en IFEval (AtomicChat MTP Q4_K_S) 238,66 tok/s (1,459x); este drafter 256,77 tok/s (1,569x sobre plano, 1,076x sobre el mas rapido publico en IFEval).
-
 ## Requisitos de hardware
 
-- El drafter ocupa 201.441.440 bytes (~201 MB) en disco, por lo que la VRAM anadida es marginal frente al modelo objetivo.
-- Pico de VRAM medido del par completo con el objetivo en Q4_K_M y cache KV `q8_0`: 17.296 MiB (~16,9 GiB).
-- GPU de referencia del benchmark: una RTX 4090 de 24 GB. Cabe en consumer GPU de 24 GB con el objetivo cuantizado a Q4_K_M; en GPUs de 16 GB no cabe con esta configuracion de cache.
-- Para despliegues de mayor contexto o lote, se recomienda A100 40/80 GB o H100; no hay mediciones publicadas en esas GPUs.
-- Opciones de despliegue: `llama.cpp` upstream con `llama-server` y flags `--spec-type draft-mtp --spec-draft-n-max 4 --spec-draft-p-min 0`, `-ngl 99 -ngld 99 -c 4096 -np 1 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja`.
-- Throughput medido: 281,49 tok/s en IFEval, 365,81 tok/s en HumanEval y 375,76 tok/s en GSM8K; 11,252 ms por ronda en el caso IFEval.
+- VRAM pico medida en el benchmark: 17.296 MiB con el modelo objetivo `unsloth/gemma-4-26B-A4B-it-GGUF` y este drafter, en una única RTX 4090.
+- GPU recomendadas: RTX 4090 (24 GB) es la plataforma de referencia; no hay datos publicados para A100, H100 ni otras consumer GPU.
+- No cabe en GPUs consumer de 16 GB o menos con el modelo objetivo en la cuantización usada en el benchmark.
+- Despliegue: `llama.cpp` upstream vía `llama-server` con flags `draft-mtp`, `n=4`, `p=0`.
+- Latencia: 11,252 ms por ronda en IFEval con la configuración del benchmark.
+- Throughput: 281,49 tok/s en IFEval, 365,81 tok/s en HumanEval, 375,76 tok/s en GSM8K y 256,77 tok/s con muestreo no greedy.
+- El tamaño del repositorio es de 0,2 GB, correspondiente solo al drafter; el modelo objetivo se descarga aparte.
 
 ## Comparativa con modelos similares
 
-| Drafter | Tipo | tok/s (IFEval) | Long. acept. viva | VRAM pico (MiB) | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| **oneiron-dev MTP v1 (este)** | MTP, cuerpo F16 + cabeza Q2_K | **281,49** | **3,167** | **17.296** | Apache-2.0 | GGUF en HF |
-| AtomicChat MTP Q4_K_S | MTP, Q4_K_S | 264,18 | 3,110 | 17.410 | No disponible | GGUF en HF |
-| Scientist42 GKD+D-PACE Q4_0 | MTP, Q4_0 | 259,80 | 2,963 | 17.344 | No disponible | GGUF en HF |
-| Unsloth MTP Q8_0 | MTP, Q8_0 | 254,53 | 3,128 | 17.544 | No disponible | GGUF en HF |
-| RachidAR QAT MTP IQ4_NL-q4emb | MTP, QAT | 253,73 | 2,893 | 17.344 | No disponible | GGUF en HF |
-| Anbeeld/z-lab DFlash Q4_K_M | DFlash | 222,01 | 2,561 | 18.454 | No disponible | GGUF en HF |
-| williamliao/makora-ai DSpark IQ4_XS | DSpark | 225,87 | 2,509 | 18.574 | No disponible | GGUF en HF |
+| Drafter | Tipo de spec | Tok/s ponderado | Long. acept. viva | ms/ronda | VRAM pico (MiB) |
+|---|---|---:|---:|---:|---:|
+| **oneiron-dev MTP v1 (este)** | `draft-mtp`, `n=4` | **281,49** | **3,167** | **11,252** | **17.296** |
+| AtomicChat MTP Q4_K_S | `draft-mtp`, `n=4` | 264,18 | 3,110 | 11,773 | 17.410 |
+| Unsloth MTP Q8_0 | `draft-mtp`, `n=4` | 254,53 | 3,128 | 12,290 | 17.544 |
+| Scientist42 GKD+D-PACE Q4_0 | `draft-mtp`, `n=4` | 259,80 | 2,963 | 11,407 | 17.344 |
+| xbill9 QAT-Exact Q4_0 | `draft-mtp`, `n=5` | 252,29 | 3,103 | 12,298 | 17.344 |
+| RachidAR QAT MTP IQ4_NL-q4emb | `draft-mtp`, `n=4` | 253,73 | 2,893 | 11,400 | 17.344 |
+| Anbeeld/z-lab DFlash Q4_K_M | `draft-dflash`, `n=5` | 222,01 | 2,561 | 11,534 | 18.454 |
+| williamliao/makora-ai DSpark IQ4_XS | `draft-dspark`, `n=5` | 225,87 | 2,509 | 11,106 | 18.574 |
+
+Todos los competidores se midieron en la misma ejecución pareada en RTX 4090 con `llama.cpp` upstream, greedy, caché KV `q8_0` y 80 prompts de IFEval. Este drafter lidera en tok/s ponderado, longitud de aceptación viva y VRAM pico.
 
 ## Limitaciones y advertencias
 
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion muy reciente (creada el 2026-12-18) sin validacion externa independiente.
-- Los benchmarks son del propio autor, en una unica RTX 4090, con 80 prompts de IFEval y tan solo 20 prompts en HumanEval y GSM8K; los intervalos de confianza en HumanEval cruzan la unidad (1,038x [0,999; 1,078]), por lo que la ventaja en codigo no es concluyente.
-- El drafter solo funciona emparejado con `google/gemma-4-26B-A4B-it` y con una version de `llama.cpp` que soporte `--spec-type draft-mtp`; no es un modelo autonomo.
-- Solo ingles en los metadatos; no hay evaluacion multilingue.
-- La cuantizacion Q2_K de la cabeza de salida puede introducir degradaciones en dominios fuera de los evaluados; el autor reporta 0 divergencias greedy de margen amplio, pero no se han publicado pruebas de regresion de calidad mas alla de esas metricas.
-- El modelo base Gemma 4 puede tener terminos de uso adicionales de Google distintos de la licencia Apache-2.0 declarada en este repo; conviene revisar la licencia del modelo objetivo antes de uso comercial.
-- La longitud de contexto practica depende de la configuracion del modelo objetivo y de la cache KV; el benchmark se ejecuto con `-c 4096`.
-- El tamano de repo (0,2 GB) y el recuento de parametros no verificado no permiten inferir el tamano completo del sistema; el consumo real de VRAM viene dominado por el modelo objetivo.
+- No es un modelo autónomo: requiere `google/gemma-4-26B-A4B-it` como modelo objetivo; no genera texto por sí solo.
+- Solo está etiquetado en inglés (`en`); el comportamiento con otros idiomas no está documentado.
+- Los benchmarks se han medido exclusivamente en una RTX 4090 con `llama.cpp` upstream; no hay datos para A100, H100, multi-GPU ni otros backends (vLLM, TGI).
+- Los resultados de HumanEval tienen un IC 95% [0,999; 1,078] frente al competidor público más rápido, por lo que la ventaja en código no es concluyente.
+- El repositorio pesa 0,2 GB y corresponde solo al drafter; no incluye el modelo objetivo.
+- El recuento de parámetros del Hub está sin verificar y no debe usarse para estimar tamaño de pesos ni VRAM.
+- El autor es un usuario individual (`oneiron-dev`) sin trayectoria verificable; la licencia del drafter es Apache 2.0, pero el modelo base `google/gemma-4-26B-A4B-it` tiene su propia licencia que debe revisarse por separado.
+- El rendimiento del drafter depende de la cuantización del modelo objetivo y de los flags de `llama-server`; desviaciones en `n`, `p` o la caché KV pueden alterar la tasa de aceptación.
+- Riesgo de alucinación y sesgos: heredados del modelo objetivo, no caracterizados para el drafter.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/oneiron-dev/gemma-4-26B-A4B-it-MTP-v1-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Modelo asistente base: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
-- Objetivo cuantizado usado en el benchmark: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF
-- Competidor mas rapido publico: https://huggingface.co/AtomicChat/gemma-4-26B-A4B-it-assistant-GGUF
-- Drafter DFlash: https://huggingface.co/Anbeeld/gemma-4-26B-A4B-it-DFlash-GGUF
-- Drafter DSpark: https://huggingface.co/williamliao/dspark_gemma4_26b-a4b-it-GGUF
-- Drafter Scientist42: https://huggingface.co/Scientist42/gemma-4-26B-A4B-it-mtp-dpace-Q4_0-GGUF
-- Drafter xbill9: https://huggingface.co/xbill9/gemma-4-26B-A4B-it-qat-assistant-q4_0-exact-gguf
-- Drafter RachidAR: https://huggingface.co/RachidAR/gemma-4-26B-A4B-it-qat-assistant-q4_0-gguf
-- Dataset de evaluacion: https://huggingface.co/datasets/google/IFEval
-- `llama.cpp`: https://github.com/ggml-org/llama.cpp
+- Assistant oficial de Google: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
+- Competidor más rápido (AtomicChat): https://huggingface.co/AtomicChat/gemma-4-26B-A4B-it-assistant-GGUF
+- Scientist42 GKD+D-PACE Q4_0: https://huggingface.co/Scientist42/gemma-4-26B-A4B-it-mtp-dpace-Q4_0-GGUF
+- xbill9 QAT-Exact Q4_0: https://huggingface.co/xbill9/gemma-4-26B-A4B-it-qat-assistant-q4_0-exact-gguf
+- RachidAR QAT MTP: https://huggingface.co/RachidAR/gemma-4-26B-A4B-it-qat-assistant-q4_0-gguf
+- Anbeeld/z-lab DFlash: https://huggingface.co/Anbeeld/gemma-4-26B-A4B-it-DFlash-GGUF
+- williamliao/makora-ai DSpark: https://huggingface.co/williamliao/dspark_gemma4_26b-a4b-it-GGUF
+- Dataset de evaluación IFEval: https://huggingface.co/datasets/google/IFEval

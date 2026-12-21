@@ -2,102 +2,88 @@
 
 ## Resumen
 
-LTX-Video es un modelo de generación de vídeo basado en Diffusion Transformer (DiT) desarrollado por Lightricks, distribuido en el repositorio de Hugging Face `ExclusiveMovies/LTX-Video` como un espejo de la familia oficial. Se trata del primer modelo DiT de generación de vídeo capaz de producir vídeo de alta calidad en tiempo real: genera a 30 FPS y resolución 1216×704 más rápido de lo que se reproduce. La variante publicada en este repositorio está orientada a la tarea image-to-video, según el pipeline declarado (`LTXPipeline` de diffusers).
+LTX-Video es un modelo de generación de vídeo basado en Diffusion Transformer (DiT) desarrollado por Lightricks, distribuido en este repositorio de Hugging Face bajo el usuario ExclusiveMovies como espejo de los pesos oficiales. A diferencia de los modelos de vídeo tradicionales basados en U-Net, LTX-Video emplea una arquitectura DiT que le permite generar vídeo a 30 FPS y resolución 1216×704 más rápido de lo que se tarda en reproducirlo, lo que lo convierte en uno de los primeros modelos de vídeo de alta calidad con capacidad de generación en tiempo real.
 
-El modelo se distribuye en varias configuraciones (13B dev, 13B distilled, 13B mix, 2B distilled y versiones cuantizadas en FP8), lo que permite ajustar el equilibrio entre calidad, consumo de VRAM y velocidad de inferencia. La relevancia actual radica en que combina una arquitectura DiT con una eficiencia computacional que habilita la generación de vídeo en tiempo real, algo poco habitual en modelos de vídeo de alta resolución, y ofrece versiones destiladas y cuantizadas para despliegue en GPUs de consumo.
+El modelo está orientado a la tarea image-to-video (I2V), es decir, animar una imagen fija de entrada para producir un clip de vídeo coherente. El repositorio incluye múltiples variantes con distintos equilibrios de calidad y requisitos de memoria: desde la versión 13B de máxima calidad hasta versiones destiladas de 2B y 13B, además de una variante cuantizada en FP8. El tamaño total del repositorio es de 208,8 GB, lo que refleja la acumulación de todas las variantes de pesos.
 
-El repositorio ocupa 208,8 GB e incluye pesos en formato safetensors compatibles con la librería diffusers. La licencia es "other" (no estándar), por lo que es imprescindible revisar los términos completos antes de cualquier uso comercial.
+Su relevancia actual radica en que combina una arquitectura moderna (DiT) con velocidades de inferencia aptas para flujos de trabajo interactivos, algo poco común en generación de vídeo. La licencia es mixta: los pesos v0.9.6 y posteriores usan la LTXV Open Weights License 0.X de Lightricks, mientras que las versiones v0.9, v0.9.1 y v0.9.5 permanecen bajo RAIL-M.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Diffusion Transformer (DiT) |
-| Parámetros totales | 13B (variantes 13b) y 2B (variante 2b); el repositorio no detalla el recuento por variante |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de difusión, no aplica ventana de contexto textual) |
-| Tipos de cuantización | FP8 (variantes `-fp8`); no se documentan otras en la model card |
-| Idiomas soportados | inglés (etiqueta `en`); el prompt textual se asume en inglés |
-| Licencia | other (no estándar; revisar términos) |
-| Formato de pesos | safetensors (compatible con diffusers) |
+| Parametros totales | Variantes de 2B y 13B (según versión) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusión, no de lenguaje) |
+| Tipos de cuantizacion | FP8 (variante ltxv-13b-0.9.8-fp8); pesos en safetensors |
+| Idiomas soportados | Inglés (en) |
+| Licencia | LTXV Open Weights License 0.X (v0.9.6+) y RAIL-M (v0.9, v0.9.1, v0.9.5) |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-LTX-Video emplea una arquitectura Diffusion Transformer (DiT), un paradigma en el que el proceso de difusión se modela mediante bloques transformer en lugar de las U-Net clásicas. El modelo está entrenado sobre un conjunto de datos a gran escala de vídeos diversos, según indica la model card, y es capaz de generar vídeo de alta resolución con contenido realista y variado. La familia incluye variantes "dev" (máxima calidad, mayor VRAM), "distilled" (más rápida y con menor consumo de VRAM, con ligera pérdida de calidad) y "mix" (combina dev y distilled en un flujo de renderizado multi-escala para equilibrar velocidad y calidad).
+LTX-Video es un modelo de difusión basado en Diffusion Transformer (DiT), una arquitectura que sustituye el tradicional backbone U-Net por bloques de atención transformer aplicados sobre representaciones latentes del vídeo. Esta elección arquitectónica es la que permite alcanzar velocidades de generación en tiempo real: el modelo produce vídeo a 30 FPS en resolución 1216×704 más rápido de lo que se reproduce. El modelo fue entrenado sobre un conjunto de datos a gran escala de vídeos diversos, lo que le permite generar contenido realista y variado.
 
-No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones específicas como decodificación especulativa o atención lineal. La innovación principal declarada es la capacidad de generar vídeo a 30 FPS en 1216×704 en tiempo real, lo que sugiere optimizaciones de eficiencia en el proceso de difusión, aunque los detalles técnicos concretos no están disponibles en la model card proporcionada.
+El repositorio incluye varias variantes con estrategias de entrenamiento distintas: la versión `ltxv-13b-0.9.8-dev` es la de mayor calidad y requiere más VRAM; la versión `ltxv-13b-0.9.8-distilled` emplea destilación para reducir el número de pasos de inferencia y el uso de memoria a costa de una ligera pérdida de calidad; la variante `ltxv-2b-0.9.8-distilled` reduce el tamaño del modelo a 2B parámetros para entornos con VRAM limitada; y existe un flujo mixto (`ltxv-13b-0.9.8-mix`) que combina los modelos dev y distilled en un mismo pipeline multi-escala para equilibrar velocidad y calidad. No se dispone en la información proporcionada del número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo image-to-video: a partir de una imagen de entrada, genera una secuencia de vídeo coherente.
-- Generación de vídeo en tiempo real: 30 FPS a resolución 1216×704, más rápido que la reproducción en tiempo real.
-- Alta resolución: hasta 1216×704 píxeles.
-- Variantes de calidad/velocidad: dev (máxima calidad), distilled (rápida, menor VRAM), mix (equilibrio multi-escala).
-- Variantes de tamaño: 13B y 2B, para distintos presupuestos de VRAM.
-- Cuantización FP8: versiones cuantizadas para reducir el consumo de memoria.
-- Prompts textuales en inglés (etiqueta de idioma `en`).
-- Integración con diffusers (`LTXPipeline`) y con ComfyUI mediante workflows oficiales.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general ni audio; el modelo es específicamente de generación de vídeo.
+- Generación de vídeo a partir de imagen (image-to-video): anima una imagen fija de entrada produciendo un clip coherente.
+- Generación de vídeo en tiempo real: 30 FPS a 1216×704, más rápido que la reproducción en tiempo real.
+- Alta resolución: soporta generación a 1216×704 píxeles.
+- Variantes optimizadas: versiones destiladas para reducir pasos de inferencia y VRAM, y variante FP8 cuantizada.
+- Integración con diffusers: pipeline `LTXPipeline` disponible en la librería diffusers de Hugging Face.
+- Flujos de trabajo en ComfyUI: workflows de ejemplo publicados en el repositorio ComfyUI-LTXVideo.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (el modelo está etiquetado solo en inglés).
 
 ## Casos de uso
 
-- Generación de vídeo a partir de una imagen fija para marketing y redes sociales: a partir de una fotografía de producto o de un fotograma clave, el modelo produce un clip animado a 30 FPS y 1216×704, adecuado para publicaciones verticales u horizontales sin necesidad de rodaje.
-- Prototipado rápido de ideas audiovisuales: la variante distilled permite iterar en segundos sobre distintas variantes de una escena antes de fijar una versión final con la variante dev de mayor calidad.
-- Creación de contenido para videojuegos y animación: generar transiciones, animaciones de fondo o clips cortos a partir de concept art, aprovechando la coherencia temporal del modelo DiT.
-- Previsualización de storyboards: convertir ilustraciones o frames de guion en clips animados para validar ritmo y composición antes de la producción.
-- Publicidad y e-commerce: animar imágenes de catálogo para generar vídeos de producto con movimiento, reduciendo costes de producción audiovisual.
-- Educación y divulgación: animar diagramas o ilustraciones estáticas para explicar conceptos en vídeos didácticos, con la ventaja de la generación en tiempo real para ajustes interactivos.
-- Integración en pipelines de ComfyUI: los workflows oficiales permiten encadenar el modelo con otros nodos (upscaling, interpolación, postprocesado) para producir vídeo final en un flujo reproducible.
-- Investigación en generación de vídeo: como referencia DiT de código abierto (con licencia no estándar) para estudiar eficiencia en difusión de vídeo y comparar variantes dev/distilled/fp8.
+- Animación de imágenes para publicidad y marketing: a partir de una fotografía de producto o un still, el modelo genera un clip de vídeo a 1216×704 y 30 FPS, apto para piezas cortas de redes sociales sin necesidad de rodaje.
+- Previsualización rápida en producción audiovisual: los directores pueden animar storyboards o concept art para evaluar movimiento y encuadre antes de rodar, gracias a la velocidad de generación en tiempo real del modelo.
+- Creación de contenido para redes sociales: generación de clips cortos animados a partir de imágenes fijas, con la variante destilada 2B para iterar rápidamente en equipos con GPUs de consumo.
+- Prototipado de efectos visuales: los artistas de VFX pueden usar la variante 13B dev para generar planos de prueba de alta calidad y la destilada para iteraciones rápidas, combinando ambos flujos en el pipeline multi-escala.
+- Enriquecimiento de catálogos de e-commerce: animar fotos de producto para mostrar el artículo en movimiento, con la variante FP8 para reducir el coste de inferencia en producción.
+- Educación y divulgación: animar diagramas, ilustraciones científicas o mapas para explicar conceptos de forma dinámica en vídeos educativos.
+- Integración en pipelines de creación de contenido con ComfyUI: los workflows publicados permiten encadenar el modelo con otros nodos de postprocesado, escalado o composición dentro de un flujo de trabajo visual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente declara la capacidad de generar vídeo a 30 FPS en 1216×704 en tiempo real, sin cifras comparativas de métricas como FVD, CLIP score o similares.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la model card. Como referencia orientativa, las variantes 13B en precisión completa requieren más VRAM que las variantes 2B y que las versiones FP8; la model card indica que `ltxv-13b-0.9.8-dev` "requiere más VRAM" y que `ltxv-2b-0.9.8-distilled` está pensada para "uso ligero de VRAM". No se deben inferir cifras exactas de VRAM a partir del tamaño del repositorio.
-- GPU recomendadas: no disponible. La disponibilidad de variantes FP8 y 2B distilled sugiere compatibilidad con GPUs de consumo, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: probablemente sí con las variantes 2B distilled y FP8, pero no se confirma en la información disponible.
-- Opciones de despliegue: diffusers (`LTXPipeline`), ComfyUI (workflows oficiales en `ComfyUI-LTXVideo`), y el repositorio `inference.py` con ficheros de configuración YAML por variante.
-- Latencia y throughput estimados: la model card declara generación a 30 FPS en 1216×704 más rápida que la reproducción en tiempo real; no se proporcionan cifras de latencia por clip ni throughput en GPUs concretas.
+- VRAM estimada: no disponible de forma explícita en la información proporcionada. El tamaño del repo (208,8 GB) incluye todas las variantes, no es indicativo de la VRAM de una sola.
+- La variante `ltxv-13b-0.9.8-dev` es la que "requiere más VRAM" según la model card; la `ltxv-2b-0.9.8-distilled` está pensada para "uso ligero de VRAM"; la `ltxv-13b-0.9.8-fp8` es una versión cuantizada que reduce el consumo.
+- GPU recomendadas: no disponibles de forma específica en la información proporcionada.
+- Opciones de despliegue: librería diffusers (`LTXPipeline`), repositorio oficial de Lightricks con `inference.py` y configuraciones YAML, y workflows de ComfyUI (repositorio ComfyUI-LTXVideo). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
+- Latencia y throughput: el modelo genera 30 FPS a 1216×704 más rápido que la reproducción en tiempo real, según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución / FPS | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| LTX-Video (este repo) | 13B / 2B | 1216×704 a 30 FPS en tiempo real | other (no estándar) | Hugging Face, diffusers, ComfyUI |
-| Alternativas de generación de vídeo DiT | no disponible | no disponible | no disponible | no disponible |
+| LTX-Video (este repo) | 2B y 13B | Vídeo 1216×704 a 30 FPS | LTXV Open Weights 0.X / RAIL-M | Hugging Face, GitHub, ComfyUI |
+| Alternativas de generación de vídeo DiT | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos verificables sobre modelos comparables de la misma categoría (generación de vídeo image-to-video con arquitectura DiT) para establecer una comparativa cuantitativa. Se recomienda consultar la documentación oficial de Lightricks para comparativas actualizadas.
+No se dispone en la información proporcionada de datos sobre modelos comparables concretos (parámetros, contexto, rendimiento o licencia) para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" no estándar: es obligatorio revisar los términos completos antes de cualquier uso comercial o redistribución; no se garantiza uso comercial libre.
-- Sesgos conocidos: no documentados en la model card; al estar entrenado con vídeos diversos, es esperable la presencia de sesgos de representación y estilo, pero no se detallan.
-- Riesgo de alucinación visual: como modelo generativo de difusión, puede producir artefactos, incoherencias temporales o contenido no fiel a la imagen de entrada; no se documentan métricas de fidelidad.
-- Limitaciones de idioma: el modelo está etiquetado solo en inglés (`en`); los prompts en otros idiomas pueden degradar la calidad.
-- Limitaciones de contexto: al ser un modelo de difusión de vídeo, no aplica ventana de contexto textual; la duración del clip generado está limitada por la arquitectura y no se especifica en la información disponible.
-- El repositorio tiene solo 5 descargas y 0 likes, y el autor es `ExclusiveMovies`, no Lightricks: se trata de un espejo o redistribución de terceros, por lo que conviene verificar la integridad de los pesos frente al repositorio oficial de Lightricks.
-- Tamaño del repositorio de 208,8 GB: requiere almacenamiento considerable y la descarga completa incluye todas las variantes.
-- No se documentan requisitos exactos de VRAM ni GPUs soportadas, lo que dificulta planificar el despliegue en producción sin pruebas previas.
-- El recuento de parámetros no está verificado por la plataforma; no se deben inferir tamaños de pesos ni VRAM a partir de él.
+- Licencia mixta y restrictiva: los pesos v0.9.6+ usan la LTXV Open Weights License 0.X de Lightricks, y las versiones v0.9, v0.9.1 y v0.9.5 permanecen bajo RAIL-M. Es imprescindible revisar los términos antes de cualquier uso comercial; la licencia del repositorio espejo (ExclusiveMovies) no aplica a estos pesos.
+- Este repositorio es un espejo de terceros (ExclusiveMovies), no el repositorio oficial de Lightricks; conviene verificar la procedencia y la integridad de los pesos frente al repositorio oficial.
+- El modelo está etiquetado únicamente en inglés; no hay evidencia de soporte multilingüe.
+- Al ser un modelo de difusión de vídeo, puede generar artefactos visuales, incoherencias temporales o contenido no fiel a la imagen de entrada; no se han documentado métricas de fidelidad en la información disponible.
+- No se han publicado benchmarks que permitan evaluar sesgos, tasa de alucinación visual o calidad objetiva frente a alternativas.
+- Los requisitos exactos de VRAM por variante no están detallados; la model card solo indica cualitativamente qué variante requiere más o menos memoria.
+- El tamaño del repositorio (208,8 GB) implica un coste de almacenamiento y descarga considerable si se clonan todas las variantes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ExclusiveMovies/LTX-Video
 - Repositorio oficial de código: https://github.com/Lightricks/LTX-Video
-- Workflows de ComfyUI: https://github.com/Lightricks/ComfyUI-LTXVideo
-- Configuración `ltxv-13b-0.9.8-dev.yaml`: https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-13b-0.9.8-dev.yaml
-- Configuración `ltxv-13b-0.9.8-distilled.yaml`: https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-13b-0.9.8-dev.yaml
-- Configuración `ltxv-2b-0.9.8-distilled.yaml`: https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-2b-0.9.8-dev.yaml
-- Configuración `ltxv-13b-0.9.8-dev-fp8.yaml`: https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-13b-0.9.8-dev-fp8.yaml
-- Configuración `ltxv-13b-0.9.8-distilled-fp8.yaml`: https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-13b-0.9.8-distilled-fp8.yaml
-- Configuración `ltxv-2b-0.9.8-distilled-fp8.yaml`: https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-2b-0.9.8-distilled-fp8.yaml
-- Workflow ComfyUI 13b i2v base: https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/ltxv-13b-i2v-base.json
-- Workflow ComfyUI 13b i2v mixed multiscale: https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/ltxv-13b-i2v-mixed-multiscale.json
-- Workflow ComfyUI 13b distilled i2v base: https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/13b-distilled/ltxv-13b-dist-i2v-base.json
-- Workflow ComfyUI 13b i2v base fp8: https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/ltxv-13b-i2v-base-fp8.json
-- Workflow ComfyUI 13b distilled i2v base fp8: https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/13b-distilled/ltxv-13b-dist-i2v-base-fp8.json
-- LTX Studio (motion workspace): https://app.ltx.studio/motion-workspace?videoModel=ltxv-13b
-- LTX Studio (motion workspace, variante distilled): https://app.ltx.studio/motion-workspace?videoModel=ltxv
+- Repositorio ComfyUI-LTXVideo: https://github.com/Lightricks/ComfyUI-LTXVideo
+- Licencia LTXV Open Weights 0.X: https://huggingface.co/ExclusiveMovies/LTX-Video/blob/main/LTX-Video-Open-Weights-License-0.X.txt
+- Aviso de espejo: https://huggingface.co/ExclusiveMovies/LTX-Video/blob/main/MIRROR-NOTICE.md
+- Configuración 13B dev: https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-13b-0.9.8-dev.yaml
+- Workflow ComfyUI 13B I2V: https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/ltxv-13b-i2v-base.json

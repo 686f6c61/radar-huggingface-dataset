@@ -2,101 +2,92 @@
 
 ## Resumen
 
-Papillon es una familia de modelos compactos de visión por computador orientados a fotografía, desarrollada por NikitaPFE. Su primera variante, Papillon 144, predice un único punto de enfoque sobre personas, perros y gatos a partir de una imagen RGB, devolviendo coordenadas normalizadas que una cámara o un editor fotográfico puede usar para sugerir dónde enfocar. El modelo no controla el objetivo: solo propone el punto.
+Papillon 144 es una red neuronal convolucional muy compacta (53.217 parámetros entrenables) desarrollada por NikitaPFE para una tarea muy concreta: seleccionar un único punto de enfoque automático sobre caras de personas, perros y gatos a partir de una vista previa RGB de 144 × 96 píxeles. El modelo devuelve coordenadas normalizadas que la cámara puede usar directamente para mover la lente, lo que lo convierte en un componente de visión embebida más que en un modelo generativo.
 
-La red es una CNN muy pequeña, con 53.217 parámetros entrenables (53.873 en el state dict FP32), que reduce una entrada de 144 × 96 píxeles a un mapa de puntuaciones de 18 × 12, selecciona el pico con una penalización cuadrática central y refina la posición con un softmax sobre la vecindad 3 × 3. Está pensada para despliegue embebido y WebAssembly: el modelo cuantizado en formato PFL ocupa 55.344 bytes de pesos y 62.848 bytes de workspace en C.
+Su relevancia radica en la eficiencia extrema: el archivo cuantizado a INT8 ocupa 55.344 bytes y requiere 62.848 bytes de memoria de trabajo, lo que permite ejecutarlo en microcontroladores, cámaras compactas o entornos WebAssembly sin GPU. El modelo se entrenó desde cero sobre 50.000 imágenes y se afinó sobre 14.590 imágenes adicionales, alcanzando una tasa de acierto del 84,28% en el benchmark principal de 7.200 fotos con la versión C cuantizada.
 
-Su relevancia actual radica en el nicho: modelos de localización de sujeto extremadamente ligeros, con licencia Apache 2.0, que caben en dispositivos con recursos mínimos y se integran en pipelines de cámara sin GPU. No es un modelo de lenguaje ni un VLM: es un detector de punto de interés específico para escenas fotográficas con personas y mascotas.
+La ficha se basa únicamente en la información publicada en la model card y el repositorio asociado; los datos no disponibles se indican explícitamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN convolucional (3 convoluciones + 4 bloques residuales) con cabeza de mapa de puntuaciones y refinamiento por softmax |
-| Parametros totales | 53.217 entrenables (53.873 en el state dict FP32) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 144 × 96 RGB) |
-| Tipos de cuantizacion | Modelo cuantizado en formato propietario PFL (55.344 bytes de pesos); FP32 en safetensors |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | CNN con tres convoluciones (5×5 stride 4, 3×3 stride 1, 3×3 stride 2), cuatro bloques residuales a resolución 18 × 12 × 32 y proyección 1×1 |
+| Parametros totales | 53.217 parámetros entrenables (53.873 valores en el checkpoint SafeTensors, que incluye 656 medias y varianzas de batch normalization) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada fija de 144 × 96 RGB) |
+| Tipos de cuantizacion | INT8 por canal de salida (pesos); sumas residuales y decodificación del punto en punto flotante; checkpoint FP32 disponible |
+| Idiomas soportados | No aplica (modelo de visión) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP32) y PFL (plegado y cuantizado) |
+| Formato de pesos | SafeTensors (FP32) y modelo C cuantizado a INT8 (55.344 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La red procesa una imagen RGB de 144 × 96 píxeles y la reduce mediante tres convoluciones y cuatro bloques residuales hasta un mapa de puntuaciones de 18 × 12. Sobre ese mapa se aplica una penalización cuadrática central para seleccionar el pico, y un softmax sobre la vecindad 3 × 3 del pico refina la coordenada final. El preprocesado de referencia encaja la foto en un marco gris de 720 × 480 con Lanczos y luego la reduce con un filtro de caja.
+La red procesa una vista previa RGB de 144 × 96 píxeles y la reduce mediante tres convoluciones a una rejilla de 18 × 12 celdas. Cuatro bloques residuales mantienen esa resolución y una proyección 1×1 asigna una puntuación a cada una de las 216 ubicaciones. La decodificación resta una penalización cuadrática por distancia al centro, aplica softmax sobre los logits originales escalados por 1,3 y calcula una media ponderada de los centros de celda en la vecindad 3 × 3 ganadora. El preprocesador de referencia encaja la foto orientada en un marco gris de 720 × 480 con filtro Lanczos y la reduce con un filtro de caja.
 
-El entrenamiento se hizo desde pesos aleatorios durante diez épocas sobre 50.000 fotos, seguido de un fine-tuning de cuatro épocas sobre 14.590 fotos con doble peso de pérdida en cabezas de mascotas; se conservó el checkpoint de la segunda época de fine-tuning. Las dos fases compartieron 7.341 fotos. Se usó AdamW, lotes de 64, schedules one-cycle y entropía cruzada sobre objetivos gaussianos, con tasas de aprendizaje pico de 0,003 y 0,00055. Las anotaciones provienen de Open Images, COCO y Oxford-IIIT Pet (cajas de caras y animales, keypoints faciales y cajas de cabezas de mascotas), con comprobación de duplicados exactos y revisión visual de fotogramas similares.
+El entrenamiento se realizó desde cero durante 10 épocas sobre 50.000 imágenes, seguido de un ajuste fino de cuatro épocas sobre 14.590 imágenes (con solapamiento de 7.341 imágenes entre ambas fases) duplicando el peso de la pérdida para cabezas de mascotas. Los objetivos combinan picos gaussianos en los centros de los targets en un mapa de probabilidad y se minimiza entropía cruzada. Se usó AdamW con batch size 64, schedules one-cycle y tasas de aprendizaje máximas de 0,003 y 0,00055. Las aumentaciones incluyeron volteos horizontales, reescalado, traslación, cambios de brillo y desplazamientos de canal. La validación ponderó 75% escenas generales y 25% cabezas de mascotas, y el mejor checkpoint FP32 alcanzó 83,99% en la segunda época de ajuste fino. Para la versión C se plegó batch normalization en las convoluciones y se cuantizaron los pesos a INT8 por canal de salida.
 
 ## Capacidades
 
-- Predicción de un punto de enfoque único para personas, perros y gatos en imágenes RGB.
-- Devuelve coordenadas normalizadas (x, y) respecto a la imagen tras rotación EXIF, más un indicador `in_frame` que señala si el punto cae dentro de la foto o en el padding.
-- Devuelve un punto incluso cuando la escena está vacía (sin sujetos detectados).
-- Inferencia en FP32 con PyTorch y en versión cuantizada mediante el formato PFL y runtime nativo en C.
-- Despliegue en WebAssembly y entornos embebidos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No incluye umbral de confianza ni seguimiento de sujetos entre fotogramas.
+- Selección de un único punto de enfoque automático sobre caras de personas, perros y gatos.
+- Entrada de vista previa RGB de 144 × 96 píxeles con salida de coordenadas normalizadas (x, y) e indicador `in_frame`.
+- Puntuación de 216 ubicaciones con preferencia por picos cercanos al centro y refinamiento mediante vecindad 3 × 3.
+- Ejecución en C nativo cuantizado a INT8 con huella de memoria inferior a 64 KiB de workspace.
+- Ejecución en PyTorch con checkpoint FP32 para validación e investigación.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Enfoque automático asistido en cámaras compactas: el modelo sugiere el punto de enfoque sobre caras o mascotas con 144 × 96 de entrada y menos de 120 KB de huella en memoria, adecuado para firmware de cámara con CPU limitada.
-- Edición fotográfica por lotes: un editor puede usar las coordenadas normalizadas para recortar o aplicar desenfoque selectivo centrado en el sujeto sugerido, integrando el runtime C o la versión PyTorch.
-- Aplicaciones web de recorte inteligente: la versión WebAssembly permite ejecutar la inferencia en el navegador sin subir la imagen a un servidor, con la latencia de una CNN de 53.000 parámetros.
-- Preprocesado en pipelines de visión: como etapa previa que propone una región de interés para modelos mayores de reconocimiento facial o de mascotas, reduciendo el coste computacional aguas abajo.
-- Filtrado y organización de galerías: clasificar fotos según si el punto de enfoque cae sobre una persona o una mascota, útil para etiquetado automático en dispositivos de almacenamiento.
-- Sistemas de captura en IoT y cámaras de bajo consumo: el modelo cabe en microcontroladores con decenas de kilobytes de RAM para pesos y workspace, y puede ejecutarse en CPU sin acelerador.
-- Demos interactivas y prototipado: el Space de Hugging Face permite probar el comportamiento antes de integrar el modelo en un producto.
+- Enfoque automático en cámaras compactas y de acción: el modelo cabe en 55 KiB de pesos y 62 KiB de workspace, por lo que puede integrarse en firmware de cámara para elegir el punto de enfoque en cada vista previa a 144 × 96 sin depender de un ISP complejo.
+- Fotografía de mascotas en dispositivos de consumo: el ajuste fino con peso duplicado para cabezas de mascotas permite priorizar perros y gatos cuando el usuario dispara en ráfaga, reduciendo fotos desenfocadas.
+- Retratos en webcam o videollamada: la salida normalizada (x, y) permite a un pipeline de seguimiento de sujeto reencuadrar o enfocar dinámicamente en la cara humana detectada.
+- Visión embebida en microcontroladores: la versión C INT8 con menos de 64 KiB de memoria de trabajo es apta para MCU con SRAM limitada, donde modelos de detección genéricos no caben.
+- Aplicaciones WebAssembly en navegador: el modelo puede ejecutarse en cliente para previsualizar el punto de enfoque antes de capturar, sin enviar la imagen a un servidor.
+- Filtrado previo en pipelines de fotografía computacional: como primera etapa que propone una región de interés para modelos mayores de segmentación o reconocimiento, reduciendo el coste computacional total.
+- Evaluación comparativa de arquitecturas tiny: el repositorio publica experimentos con cinco arquitecturas y tres tamaños de conjunto de entrenamiento sobre las mismas 7.200 fotos, útil como referencia para investigar redes de muy baja capacidad.
 
 ## Benchmarks y rendimiento
 
-Datos de evaluación publicados en la model card (tasa de acierto: el punto cae dentro de una caja aceptada):
+| Runtime | Precisión de pesos | Aciertos / 7.200 | Tasa de acierto |
+|---|---:|---:|---:|
+| PyTorch | FP32 | 6.082 | 84,47% |
+| C nativo | INT8 | 6.068 | 84,28% |
 
-| Escena o prueba | Tasa de acierto |
-|---|---:|
-| Global | 84,28% |
-| Cara única | 84,40% |
-| Grupo de personas, cualquier cara | 85,88% |
-| Gato o perro | 95,42% |
-| Persona con mascota, objetivo cara | 77,45% |
-| Persona con mascota, objetivo mascota | 26,55% |
-| Persona con mascota, cualquier objetivo | 93,09% |
-| Persona parcialmente visible, objetivo mascota | 40,36% |
-| Cabezas de mascotas, Oxford-IIIT Pet | 93,77% |
-| Cabezas de mascotas, conjunto etiquetado a mano | 92,59% |
-| Baja luz simulada | 72,06% |
-| Pares de ojos visibles, COCO val2017 | 45,77% |
-
-El benchmark principal contiene 7.200 fotos. Las cuatro últimas filas usan pruebas separadas o entradas alteradas. Las filas de escena mixta evalúan objetivos distintos en las mismas fotos. El autor advierte que algunos benchmarks se reutilizaron durante el desarrollo y que no hay mediciones de nitidez óptica ni de latencia en cámara.
+La diferencia entre FP32 e INT8 es de 14 aciertos (0,19 puntos porcentuales). En el test separado de cabezas de mascotas de Oxford, el modelo seleccionado obtuvo 346 aciertos de 369 frente a 297 de la arquitectura Context. En los experimentos de arquitectura, Context alcanzó 85,06% con 70,0 KiB, mientras que duplicar el conjunto de entrenamiento de 50.000 a casi 100.000 imágenes en la red Overlap cambió el número de aciertos en solo tres.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en la práctica; el modelo cuantizado ocupa 55.344 bytes de pesos y 62.848 bytes de workspace en C, excluyendo entrada, salidas y pila.
-- GPU recomendadas: no se requieren; el modelo está diseñado para CPU, embebido y WebAssembly. Cualquier GPU moderna puede ejecutar la versión PyTorch FP32 sin problema, pero no es el objetivo.
-- Cabe en GPU de consumo y en microcontroladores: sí, con margen amplio; el límite práctico es el runtime (Python 3.13 + Clang para la versión cuantizada, o PyTorch para FP32).
-- Opciones de despliegue: runtime nativo en C (cabecera `runtime.h`), WebAssembly, PyTorch (`training/predict_fp32.py`) y el script `predict.py` para la versión cuantizada. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles; el autor indica explícitamente que no hay mediciones de latencia en cámara.
+- VRAM estimada para inferencia: inferior a 1 MiB en la versión C INT8 (55.344 bytes de pesos y 62.848 bytes de workspace, excluyendo entrada, salida y pila); en PyTorch FP32 el checkpoint SafeTensors ocupa 53.873 valores, por lo que la huella es de unos cientos de KiB.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU, microcontroladores y WebAssembly.
+- Cabe en cualquier GPU consumer y en la mayoría de MCU con SRAM suficiente; no se han publicado requisitos mínimos específicos de hardware.
+- Opciones de despliegue: runtime C nativo incluido en el repositorio, script `predict.py` con NumPy y Pillow, script `training/predict_fp32.py` con PyTorch y checkpoint SafeTensors. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la información disponible. Papillon 144 ocupa un nicho muy específico (localización de punto de enfoque para personas y mascotas con menos de 60.000 parámetros) y no se han identificado en la documentación modelos comparables de la misma categoría y tamaño.
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Papillon 144 | 53.217 | 144 × 96 RGB | 84,28% (INT8) / 84,47% (FP32) sobre 7.200 fotos | Apache 2.0 | Hugging Face, GitHub, demo en Spaces |
+| Context (experimento del mismo autor) | No disponible | No disponible | 85,06% con 70,0 KiB | No disponible | Resultados publicados en el repositorio |
+| Overlap (experimento del mismo autor) | No disponible | No disponible | No disponible en detalle | No disponible | Resultados publicados en el repositorio |
+
+No se han identificado en la información proporcionada modelos externos comparables de enfoque automático embebido; la comparativa se limita a las arquitecturas evaluadas por el propio autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo está entrenado para personas, perros y gatos; no cubre otros sujetos ni escenas sin estos elementos. En escenas mixtas persona-mascota, la tasa de acierto cuando el objetivo es la mascota cae al 26,55%.
-- Riesgo de alucinación: el modelo devuelve siempre un punto, incluso en escenas vacías, sin umbral de confianza; puede señalar un sujeto distinto del que pretendía el fotógrafo.
-- La cuantización puede cambiar qué pico gana, desplazando el punto fuera de la foto o sobre otro sujeto.
-- Limitaciones de contexto o idioma: no aplica como modelo de lenguaje; la entrada es una imagen de 144 × 96 RGB y no hay soporte multilingüe que evaluar.
-- Restricciones de licencia: Apache 2.0 cubre código y pesos originales; la foto de ejemplo es CC0. Uso comercial permitido bajo los términos de Apache 2.0.
-- Caveats para producción: no hay umbral de confianza ni seguimiento de sujetos; el autor no ha medido nitidez óptica ni latencia en cámara; algunos benchmarks se reutilizaron durante el desarrollo; la precisión en condiciones de baja luz simulada baja al 72,06% y en pares de ojos visibles al 45,77%.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0.0 GB en los metadatos del Hub, lo que sugiere que los artefactos pueden no estar completamente publicados o que los metadatos están incompletos.
+- El modelo solo distingue personas, perros y gatos; otras especies o sujetos no están cubiertos por el entrenamiento.
+- En escenas con varios sujetos puede elegir el equivocado: la model card documenta un caso en el que seleccionó al perro cuando el objetivo era la cara humana, contado como fallo en el benchmark.
+- Riesgo de alucinación en el sentido de falsos positivos: siempre devuelve un punto, incluso si no hay sujeto válido, aunque marca `in_frame=false` cuando el punto cae en el relleno.
+- La entrada está fija a 144 × 96 RGB con un preprocesador concreto (marco 720 × 480, Lanczos y filtro de caja); desviarse de ese pipeline puede degradar el rendimiento.
+- No se han publicado análisis de sesgo por género, tono de piel, raza de mascota ni condiciones de iluminación adversas.
+- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantía ni soporte; el modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta.
+- El repositorio ocupa 0,0 GB según los metadatos del Hub, lo que sugiere que los archivos pueden no estar completamente subidos o que el tamaño se redondea a cero; conviene verificar la disponibilidad de los pesos antes de integrarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NikitaPFE/papillon
-- Demo (Space): https://huggingface.co/spaces/NikitaPFE/papillon
+- Hugging Face: https://huggingface.co/NikitaPFE/papillon
+- Demo en Spaces: https://huggingface.co/spaces/NikitaPFE/papillon
 - Código fuente: https://github.com/papillon-vision/papillon
 - Receta de entrenamiento: https://github.com/papillon-vision/papillon/blob/main/TRAINING.md
-- Open Images: https://storage.googleapis.com/openimages/web/download_v5.html
-- COCO: https://cocodataset.org/
-- Oxford-IIIT Pet: https://www.robots.ox.ac.uk/~vgg/data/pets/
-- Foto de ejemplo (Dog in Chacachacare, CC0): https://commons.wikimedia.org/wiki/File:Dog_in_Chacachacare.jpg
+- Resultados completos de experimentos: https://github.com/papillon-vision/papillon/blob/main/results/BENCHMARKS.md
+- Archivos del modelo: https://huggingface.co/NikitaPFE/papillon/tree/main

@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,11 @@
       "value": 71.9
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Legal Guide to DeFi Yield Aggregators – Buzko Legal",
+      "url": "https://www.buzko.legal/content-eng/legal-guide-to-defi-yield-aggregators",
+      "snippet": "Jun 17, 2026 · DeFi yield aggregators face securities, investment company, and money-transmission risk in the U.S. This guide maps …Read more"
+    }
+  ]
 }

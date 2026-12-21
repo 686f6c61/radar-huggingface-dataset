@@ -2,99 +2,111 @@
 
 ## Resumen
 
-`AbstractPhil/unified-flow-dit-c007-core-imprint3d-v1` es un checkpoint de investigación de generación de imágenes texto-a-imagen desarrollado por AbstractPhil (AbstractEyes) dentro de la biblioteca geométrica de difusión `geofractal`. Se trata de un modelo DiT (Diffusion Transformer) denominado `UnifiedFlowDiT` que combina un trunk de 16 capas con atención híbrida `Golden_HybridChordal`, un VAE de FLUX.2 y un codificador de texto basado en Qwen3.5-2B con un LoRA específico. El modelo está empaquetado con soporte nativo de `AutoModel` de Hugging Face mediante `trust_remote_code=True`.
+`AbstractPhil/unified-flow-dit-c007-core-imprint3d-v1` es un checkpoint experimental de un modelo de difusion transformer (DiT) con flujo rectificado (rectified flow) orientado a extraccion de caracteristicas y condicionamiento geometrico 3D. Lo desarrolla el usuario AbstractPhil dentro del ecosistema `geofractal` (`AbstractEyes/geofractal`) y se construye sobre un backbone de 512 px derivado de `Qwen/Qwen3.5-2B`, el VAE de `black-forest-labs/FLUX.2-klein-4B` y pesos base `C007`. El artefacto concreto es una prueba de aislamiento en una sola tarjeta grafica (Stage A+B) en la que se entrena un modulo `CoreImprint3D` directamente en el nucleo del modelo, sin LoRA.
 
-El modelo resuelve el problema de la generación condicionada por documento de escena en un espacio latente de 32×64×64 con parches 2×2 que producen 1024 tokens de dimensión 128, orientado a salidas RGB de 512×512. Su relevancia actual radica en que explora técnicas poco convencionales de atención (RoPE axial 2D con irracionales áureos, atención alternante chordal/softmax y cross-attention rotatoria FIND) junto con entrenamiento sobre datos sintéticos geométricos procedentes de layouts multiobjeto generados de forma procedural.
+El modelo resuelve un problema especifico: alinear representaciones visuales RGB con primitivas geometricas 3D analiticas (elipsoides, capsulas y cajas sobre un horizonte planar) y con mapas de profundidad inversa. Con 283.724.569 parametros y un repositorio de 1,1 GB, no es un modelo generativo de proposito general, sino un artefacto de investigacion para validar que el modelo aprende una "columna vertebral" geometrica 3D a partir de fotos reales de MS-COCO y escenas 3D sinteticas.
 
-El checkpoint tiene 283.724.569 parámetros totales en pesos y un tamaño de repositorio de 1,1 GB. La model card no reporta métricas de evaluación numéricas: todas las celdas de FID, KID, CLIP y Paired Grounding aparecen como `N/A`, por lo que no es posible comparar su rendimiento con alternativas de forma cuantitativa.
+Su relevancia es metodologica: publica hojas de verificacion con correlaciones medibles en conjuntos no vistos, y documenta explicitamente la procedencia de los datos y las restricciones de licencia derivadas del uso de datos sinteticos generados con Qwen Image 2.1 Turbo bajo Qwen Research License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `UnifiedFlowDiT` (Diffusion Transformer) con atencion hibrida `Golden_HybridChordal` y cross-attention rotatoria `FIND` |
+| Arquitectura | UnifiedFlowDiT (diffusion transformer con rectified flow), backbone de 512 px derivado de Qwen3.5-2B y VAE de FLUX.2-klein-4B |
 | Parametros totales | 283.724.569 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors de precision completa) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | `other` / `qwen-research` (investigacion, no comercial) |
 | Formato de pesos | safetensors |
+| Pipeline en Hub | feature-extraction |
+| Libreria | transformers (con `custom_code`) |
+| Modelos base | Qwen/Qwen3.5-2B, AbstractPhil/qwen3.5-2b-think-symbolic-image, black-forest-labs/FLUX.2-klein-4B |
+| Tamano del repositorio | 1,1 GB |
+| Etiquetas | geofractal, unified-flow-dit, core-imprint3d, rectified-flow, experimental-test-artifact, custom_code |
 
 ## Arquitectura y entrenamiento
 
-El trunk `UnifiedFlowDiT` tiene 16 capas con dimensión `d=768` y 12 cabezas (`h=12`). Emplea RoPE axial 2D con constantes irracionales áureas (`GoldenIrrational`) y una atención alternante entre modo chordal y softmax (`Golden_HybridChordal`). La cross-attention utiliza `Unit-Carrier Rotary FIND` en las capas `[1, 3, 5, 7, 9, 11, 13, 15]`. El VAE es el de `black-forest-labs/FLUX.2-klein-4B` (subcarpeta `vae`), que produce latentes de 32×64×64 con parches 2×2 que dan lugar a 1024 tokens de dimensión 128. El codificador de texto es `Qwen/Qwen3.5-2B` con un LoRA `AbstractPhil/qwen3.5-2b-think-symbolic-image` y `cond_dim=2048`.
+El modelo es un diffusion transformer de flujo rectificado a 512 px. El backbone parte de `AbstractPhil/unified-flow-dit-base-coco512-lucia-2b-c007`, con pesos `CoreImprint3D` entrenados directamente en el nucleo del modelo y sin LoRA. El VAE proviene de `FLUX.2-klein-4B` y el componente de lenguaje/razonamiento simbolico de la familia `Qwen3.5-2B` (via `Lucia 2B v1.2`, que combina Qwen3.5-2B con un LoRA).
 
-El entrenamiento utiliza un optimizador `Scoped Matrix AdamW` con `wd=0.1` para transporte y readout y `wd=0.0` para normas, sesgos y gates, junto con `pHEMA (g=8)` y GEMMs en `bf16` con precisión estricta `fp32_guard` en atención y cabezas. Los datos de entrenamiento son layouts geométricos multiobjeto generados de forma procedural bajo licencia Apache 2.0, según declara la model card. El muestreo se realiza con 25 pasos mediante un esquema Midpoint. La model card menciona etiquetas think asociadas al LoRA de condicionamiento simbólico, sin detallar su uso en inferencia.
+El entrenamiento se dividio en dos etapas: Stage A con 900 pasos y el tronco congelado usando el optimizador `muon_adam_readout`; Stage B con 1.500 pasos y el tronco descongelado a `0.25x` frente a `1.0x` para `CoreImprint3D`, con Muon diferencial, ponderacion equilibrada `w_3d = 0.03` y `pHEMA g = 8.0`. Los datos de entrenamiento incluyen 1.600 fotografias reales de MS-COCO `train2017` (1.514 con poligonos de segmentacion de instancias) con profundidad inversa de Depth Anything V2 y primitivas 3D analiticas ajustadas de nivel 2, mas 180 escenas 3D sinteticas de `AbstractPhil/lucia-imprint3d-spectrum-200` generadas con Qwen Image 2.1 Turbo y Fun ControlNet Union. La validacion usa 16 imagenes reales retenidas y 20 escenas 3D sinteticas no vistas.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen en resolución 512×512 RGB.
-- Condicionamiento por documento de escena (`VISION_ON`, `SCENE_OFF`, `SPEC_T2I` como modos de evaluación declarados en la model card).
-- Expansión de prompt sin imagen (`SPEC_T2I`, Picture-Free Prompt Expansion).
-- Muestreo con rectified flow en 25 pasos mediante esquema Midpoint.
-- Soporte de `AutoModel` de Hugging Face con `trust_remote_code=True`.
-- Decodificación a PNG mediante `AutoencoderKLFlux2`.
-- No se documentan capacidades de tool calling, agentes, visión de entrada, audio ni multilingüismo.
+- Extraccion de caracteristicas visuales y representaciones geometricas 3D a partir de imagenes RGB.
+- Prediccion de una "columna vertebral" geometrica 3D (normales, profundidad, subpredicciones de primer plano) en modo ciego a RGB.
+- Condicionamiento a partir de primitivas 3D analiticas crudas (elipsoide, capsula, caja) para reconstruir o correlacionar con fotografias reales.
+- Capacidad de "dial de holgura" (looseness dial) que permite morfar entre blobs de primitivas y formas mas definidas.
+- Modo de omision exacta a escala `0.0` (skip bit-exacto) que garantiza un nacimiento cero sin deriva.
+- Razonamiento simbolico y de lenguaje heredado del backbone Qwen3.5-2B (etiquetas think en la variante base).
+- Soporte de tool calling, agentes y vision: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Generación de imágenes sintéticas de layouts geométricos: el modelo está entrenado sobre layouts multiobjeto procedurales, por lo que es adecuado para producir escenas geométricas controladas en investigación de difusión.
-- Investigación en arquitecturas de atención: permite estudiar el efecto de la atención híbrida chordal/softmax y de la cross-attention rotatoria FIND frente a atención estándar en un DiT de 16 capas.
-- Experimentación con condicionamiento por documento de escena: los modos `VISION_ON`, `SCENE_OFF` y `SPEC_T2I` permiten comparar cómo afecta la rama de escena a la generación.
-- Reproducción de experimentos de rectified flow: el checkpoint está asociado a una librería pública (`AbstractEyes/geofractal`) y a un script de inferencia (`example_inference.py`), lo que facilita replicar el pipeline de 25 pasos Midpoint.
-- Estudio de inicialización "Zero-Birth": la model card reporta un error máximo de 0.0 en el modo Zero-Birth/Toggle-Off, lo que permite analizar el comportamiento de ramas desactivadas.
-- Base para fine-tuning en dominios sintéticos: al estar bajo Apache 2.0 y con datos de entrenamiento sintéticos, puede servir como punto de partida para ajustar generadores de escenas geométricas.
+- Validacion de alineacion geometrica en investigacion: usar el modelo para medir si una representacion visual conserva estructura 3D cuando se le alimentan primitivas analiticas crudas, comparando `r_raw`, `r_detrend` y `r_grad` en conjuntos no vistos.
+- Reconstruccion de profundidad y normales a partir de RGB: el modelo produce una columna vertebral geometrica ciega (`normal_cos = 0.6429`, `subpred_fg_iou = 0.5311` en MS-COCO val2017) util para preprocesar escenas antes de un pipeline de reconstruccion 3D.
+- Generacion de datos sinteticos condicionada por geometria: servir como referencia para estudiar como se transfieren primitivas 3D analiticas a fotografias reales, y evaluar la brecha entre render sintetico y foto real.
+- Estudio de procedencia y licencias en IA abierta: el artefacto documenta un caso real de contaminacion de licencia (datos sinteticos con Qwen Research License en un modelo etiquetado como Apache-2.0 en su base), util como ejemplo de auditoria de datasets.
+- Pruebas de aislamiento en una sola GPU: el checkpoint esta disenado como test de aislamiento en una tarjeta, por lo que sirve para reproducir recetas de entrenamiento diferencial (Muon, `w_3d`, `pHEMA`) en hardware limitado.
+- Diagnostico de morfologia de formas: el dial de holgura permite generar visualizaciones controladas para depurar como el modelo interpola entre primitivas y formas, util en docencia e investigacion de representaciones.
+- Base para experimentos de flujo rectificado: al ser un DiT de rectified flow a 512 px, puede reutilizarse como punto de partida para estudiar decodificacion y condicionamiento geometrico sin entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-La model card declara una tabla de evaluación con las condiciones `VISION_ON (Lucia Scene Doc)`, `SPEC_T2I (Picture-Free Prompt Expansion)` y `SCENE_OFF (No Scene Branch)`, pero todas las métricas (FID, KID, CLIP, Paired Grounding) aparecen como `N/A`. El único valor numérico reportado es el error máximo en Zero-Birth/Toggle-Off, que es 0.0.
+Resultados medidos por el autor en hojas de verificacion (no son benchmarks estandar como MMLU o HumanEval, sino correlaciones geometricas):
 
-| Condicion | FID ↓ | KID ↓ | CLIP ↑ | Paired Grounding ↑ |
-|---|---:|---:|---:|---:|
-| `VISION_ON` (Lucia Scene Doc) | N/A | N/A | N/A | N/A |
-| `SPEC_T2I` (Picture-Free Prompt Expansion) | N/A | N/A | N/A | N/A |
-| `SCENE_OFF` (No Scene Branch) | N/A | N/A | N/A | N/A |
-| Zero-Birth / Toggle-Off Max Err | 0.0 | — | — | — |
+| Evaluacion | Metrica | Core | Bare | Wrong-Scene |
+|---|---|---|---|---|
+| 20 escenas 3D no vistas | r_raw | 0.9687 | 0.7921 | 0.7920 |
+| 20 escenas 3D no vistas | r_detrend | 0.8466 | 0.4573 | 0.2795 |
+| 20 escenas 3D no vistas | r_grad | 0.8394 | 0.1532 | 0.0798 |
+| MS-COCO val2017 desde blobs 3D crudos (L2, looseness 0.75) | r_raw | 0.8161 | no disponible | no disponible |
+| MS-COCO val2017 desde blobs 3D crudos (L2, looseness 0.75) | r_detrend | 0.5361 (+0.3195 sobre bare 0.2166) | 0.2166 | no disponible |
+| MS-COCO val2017 columna RGB ciega (scale 0.0) | r_raw | 0.8886 | no disponible | no disponible |
+| MS-COCO val2017 columna RGB ciega (scale 0.0) | r_detrend | 0.7612 | no disponible | no disponible |
+| MS-COCO val2017 columna RGB ciega (scale 0.0) | normal_cos | 0.6429 | no disponible | no disponible |
+| MS-COCO val2017 columna RGB ciega (scale 0.0) | subpred_fg_iou | 0.5311 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Ademas, se reporta omision bit-exacta a `0.0` en nacimiento cero y en post-entrenamiento con `scale = 0.0`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; con 283,7 M de parámetros en pesos y un repositorio de 1,1 GB, la carga en `bf16` ocuparía del orden de 0,6 GB solo en pesos del trunk, a lo que habría que sumar el VAE de FLUX.2 y el codificador de texto Qwen3.5-2B con su LoRA.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del trunk sugiere que cabría en GPU de consumo, pero el VAE y el codificador de texto condicionan el requisito total.
-- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)` y decodificación mediante `AutoencoderKLFlux2`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible; el muestreo se realiza en 25 pasos Midpoint.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 283,7 M de parametros en safetensors de precision completa, el peso ronda 1,1 GB y el VAE de FLUX.2-klein-4B anade overhead adicional no cuantificado en la informacion.
+- GPU recomendadas: no disponible. El autor describe el run como "single-card isolation test", lo que sugiere que cabe en una unica GPU consumer o profesional, pero no se especifica el modelo.
+- Cabe en GPU consumer: probablemente si (el peso es inferior a 2 GB), pero no confirmado en la documentacion.
+- Opciones de despliegue: `transformers` con `custom_code`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado métricas comparativas en la información disponible, por lo que no es posible establecer una comparativa cuantitativa con alternativas de la misma categoría. A modo estructural, el modelo se apoya en componentes de modelos conocidos:
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| unified-flow-dit-c007-core-imprint3d-v1 | 283,7 M | no disponible | Extraccion de caracteristicas geometricas 3D con rectified flow | qwen-research (no comercial) | Hugging Face, experimental |
+| Qwen3.5-2B (base) | ~2 B | no disponible | LLM multimodal / razonamiento | Apache-2.0 (segun el autor) | Hugging Face |
+| FLUX.2-klein-4B (VAE usado) | no disponible | no disponible | Generacion de imagen | no disponible en la informacion | Hugging Face |
+| lucia-imprint3d-spectrum-200 | no disponible | no disponible | Dataset sintetico 3D | Qwen Research License | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Uso en este checkpoint |
-|---|---|---|---|---|
-| `AbstractPhil/unified-flow-dit-c007-core-imprint3d-v1` | 283.724.569 | no disponible | Apache 2.0 | Modelo completo |
-| `Qwen/Qwen3.5-2B` | no disponible | no disponible | Apache 2.0 | Codificador de texto |
-| `black-forest-labs/FLUX.2-klein-4B` | no disponible | no disponible | Apache 2.0 | VAE (subcarpeta `vae`) |
-| `AbstractPhil/qwen3.5-2b-think-symbolic-image` | no disponible | no disponible | Apache 2.0 | LoRA de condicionamiento |
+No se dispone de comparativas con modelos de la misma categoria (DiT de condicionamiento geometrico) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de métricas: FID, KID, CLIP y Paired Grounding aparecen como `N/A` en la model card, por lo que no hay evidencia cuantitativa de calidad de generación.
-- Datos de entrenamiento sintéticos: el modelo se entrenó sobre layouts geométricos procedurales, lo que limita su generalización a imágenes naturales o fotorrealistas.
-- Checkpoint de investigación: la model card lo describe explícitamente como "Real-image research checkpoint", sin garantías de robustez para producción.
-- Requiere `trust_remote_code=True`: la carga implica ejecutar código personalizado del autor, con el riesgo de seguridad asociado.
-- Idiomas no disponibles: no se documenta soporte multilingüe del condicionamiento textual.
-- Restricciones de licencia: los pesos y el código `AutoModel` están bajo Apache 2.0, y los componentes upstream (FLUX.2-klein-4B y Qwen3.5-2B) también son Apache 2.0, por lo que el uso comercial está permitido siempre que se respeten las atribuciones.
-- Sin datos de cuantización ni de despliegue en motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
+- Es un artefacto experimental de prueba (Stage A+B), no una version de produccion.
+- La licencia es `other` / `qwen-research`: uso exclusivamente de investigacion, prohibido el uso comercial y prohibida la redistribucion bajo Apache-2.0, pese a que los componentes base lo fueran.
+- Los datos sinteticos de entrenamiento provienen de Qwen Image 2.1 Turbo + Fun ControlNet Union, lo que impone la Qwen Research License sobre los pesos resultantes.
+- Riesgo de alucinacion geometrica: las metricas se miden como correlaciones (`r_raw`, `r_detrend`, `r_grad`) y no como exactitud absoluta; `normal_cos = 0.6429` y `subpred_fg_iou = 0.5311` indican precision moderada en escenas reales.
+- El modelo esta entrenado sobre MS-COCO y escenas sinteticas; el sesgo de dominio y la generalizacion fuera de esos dominios no estan medidos.
+- Idiomas soportados y capacidades multilingues no disponibles; el pipeline declarado es `feature-extraction`, no generacion de texto.
+- Requiere `custom_code` en `transformers`, lo que anade dependencia de codigo remoto y riesgo de seguridad en entornos de produccion.
+- No se han publicado requisitos de hardware, latencia ni opciones de cuantizacion, lo que dificulta su despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AbstractPhil/unified-flow-dit-c007-core-imprint3d-v1
-- Librería fuente: https://github.com/AbstractEyes/geofractal
-- Modelo base de condicionamiento: https://huggingface.co/Qwen/Qwen3.5-2B
-- LoRA de condicionamiento: https://huggingface.co/AbstractPhil/qwen3.5-2b-think-symbolic-image
-- VAE upstream: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Script de inferencia: `example_inference.py` (referenciado en la model card, no se proporciona URL directa)
-- Licencia: `LICENSE` (Apache 2.0, referenciado en la model card, no se proporciona URL directa)
+- Repositorio de codigo base: `AbstractEyes/geofractal` (referenciado en la model card, sin URL directa en la informacion)
+- Modelo base del backbone: `AbstractPhil/unified-flow-dit-base-coco512-lucia-2b-c007` (referenciado, sin URL directa)
+- Dataset sintetico: `AbstractPhil/lucia-imprint3d-spectrum-200` (referenciado, sin URL directa)
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo base FLUX: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Modelo intermedio: `AbstractPhil/qwen3.5-2b-think-symbolic-image` (referenciado, sin URL directa)

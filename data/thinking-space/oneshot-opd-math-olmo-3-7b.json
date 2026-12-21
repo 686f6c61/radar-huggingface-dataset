@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rethinking On-Policy Distillation of Large Language Models II - arXiv",
-      "url": "https://arxiv.org/html/2609.04172v1",
-      "snippet": "OLMo-3-7B-Instruct-DPO (OLMo-7B-It-DPO), OLMo-3-7B-Instruct (OLMo-7B-It). Code ... For One-shot OPD in mathematics, we select three queries spanning easy ..."
-    }
-  ]
+  "sources": []
 }

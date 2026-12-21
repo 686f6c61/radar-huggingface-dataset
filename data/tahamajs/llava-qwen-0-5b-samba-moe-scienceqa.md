@@ -2,100 +2,95 @@
 
 ## Resumen
 
-`tahamajs/llava-qwen-0.5b-samba-moe-scienceqa` es un checkpoint experimental de visión-lenguaje publicado por el autor independiente tahamajs dentro de su framework NeuralOps. No es un modelo entrenado desde cero, sino el resultado de una intervención quirúrgica sobre `llava-hf/llava-interleave-qwen-0.5b-hf`: se sustituyen 18 de las 24 capas de auto-atención del decodificador Qwen2 por bloques híbridos SambaMoE (combinación de SSM tipo Mamba y mezcla de expertos con copia de pesos preentrenados), manteniendo congelados el torreón visual SigLIP, el proyector multimodal y seis capas de atención cuadrática ancla.
+`llava-qwen-0.5b-samba-moe-scienceqa` es un checkpoint multimodal de tipo vision-language derivado de `llava-hf/llava-interleave-qwen-0.5b-hf` mediante la tecnica de "attention surgery" del framework NeuralOps. El autor, tahamajs, sustituye las capas de atencion cuadratica de 18 de las 24 capas del decoder Qwen2 por bloques hibridos `SambaMoEBlock` (combinacion de SSM tipo Samba/Mamba y mezcla de expertos con copia de pesos preentrenados), manteniendo congelados el vision tower SigLIP, el proyector MLP y seis capas de atencion cuadratica como anclas.
 
-El modelo resuelve una pregunta de investigación concreta: ¿se puede reemplazar la atención cuadrática de un VLM pequeño por capas de estado-espacio con MoE sin destruir sus capacidades y obteniendo un artefacto más ligero? El resultado es un checkpoint de 910 MB (frente a 1,66 GB del base, un 46,5 % menos) que alcanza un 43,75 % de accuracy en el subconjunto con imagen de ScienceQA (validación), frente al 63,75 % del profesor original, tras un ajuste por destilación de conocimiento de solo 44 pasos.
+El modelo esta especializado en razonamiento visual sobre ScienceQA (subconjunto STEM con imagenes) y se distribuye como un delta quirurgico de solo 910,19 MB en safetensors FP16, un 46,5 % menos que el checkpoint base completo (1,66 GB). Su relevancia radica en que demuestra que es posible comprimir y modularizar un VLM de 0,5B parametros con arquitecturas hibridas SSM+MoE y recuperar el rendimiento mediante destilacion de conocimiento en apenas 44 pasos de optimizacion sobre una RTX 3090.
 
-Su relevancia es fundamentalmente metodológica y de investigación: demuestra el flujo de "attention surgery" reproducible con manifiestos de topología, métricas de telemetría y pesos delta en safetensors. No está pensado como modelo de producción: el propio autor lo etiqueta como parte de un "attention zoo" y las métricas no están verificadas de forma independiente.
+El modelo esta pensado como pieza de investigacion reproducible dentro del "Attention Surgery Zoo" de NeuralOps, no como un asistente multimodal de proposito general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LLaVA (SigLIP + proyector MLP 2 capas + decodificador Qwen2) con 18/24 capas de atención sustituidas por bloques SambaMoE (SSM + MoE híbrido) |
-| Parámetros totales | no disponible (el modelo base LLaVA-Qwen-0.5B ronda los 0,5B en el decodificador; el checkpoint publicado contiene solo pesos delta de atención) |
-| Parámetros activos | no disponible (arquitectura MoE parcial; el autor no publica el reparto de expertos) |
-| Longitud de contexto | no disponible (heredada del base LLaVA-Interleave-Qwen-0.5B; el autor no la declara) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos FP16 en safetensors; no hay GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | LLaVA (SigLIP vision tower + MLP projector + decoder Qwen2) con 18/24 capas sustituidas por bloques `SambaMoEBlock` (SSM + MoE hibrido, patron `hybrid_3_1`) |
+| Parametros totales | No disponible (el checkpoint es un delta quirurgico de 910,19 MB en FP16; el modelo base es de 0,5B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP16 (formato de pesos del checkpoint); no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | `attention_weights.safetensors` (FP16, `weights_format=attention_only_fp16`) + `surgical_manifest.json`; requiere el runtime NeuralOps para cargar |
+| Formato de pesos | safetensors (`attention_weights.safetensors`, 910,19 MB) + `surgical_manifest.json` (schema `neuralops.surgery/v2`, 1074 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El punto de partida es `llava-hf/llava-interleave-qwen-0.5b-hf`: torreón visual SigLIP congelado de 27 capas, proyector MLP de dos capas y decodificador Qwen2 de 24 capas con dimensión oculta 1024, 16 cabezas y `head_dim` 64. Sobre esa base, el operador `samba_moe` (`neuralops/layers/ssm/samba_moe.py`) reemplaza la auto-atención en 18 de las 24 capas (esquema `hybrid_3_1`), conservando seis capas de atención cuadrática como anclas en los índices `[3, 7, 11, 15, 19, 23]`. Los bloques SambaMoE combinan componentes de estado-espacio (SSM, familia Mamba/Samba) con mezcla de expertos y copia de pesos preentrenados para inicializar los expertos. Permanecen congelados el torreón visual, el proyector multimodal, los MLP del decodificador y los embeddings; solo se entrenan las nuevas capas de atención y los layernorms del decodificador.
+El modelo parte de `llava-hf/llava-interleave-qwen-0.5b-hf`: un vision tower SigLIP de 27 capas congelado, un proyector MLP de 2 capas y un decoder Qwen2 de 24 capas con dimension oculta D=1024, 16 cabezas y head_dim=64. Sobre esa base, NeuralOps aplica una cirugia selectiva: 18 de las 24 capas del decoder reemplazan su `self_attn` por `SambaMoEBlock`, un bloque hibrido que combina capas de espacio de estados (SSM) con mezcla de expertos (REAP-MoE) y copia de pesos preentrenados. Las 6 capas restantes (indices 3, 7, 11, 15, 19 y 23) conservan atencion cuadratica como anclas, siguiendo el patron `hybrid_3_1`. Los MLPs del decoder, los embeddings, el proyector y el vision tower permanecen congelados y no se guardan en el delta.
 
-El entrenamiento es una destilación de conocimiento en dos etapas sobre el subconjunto con imagen de ScienceQA (dataset `derek-thomas/ScienceQA`), con 15 pasos en la etapa 1 y 29 en la etapa 2 (44 pasos totales, 120,5 s en una RTX 3090 con 20.312 MB de VRAM pico). El manifiesto declara `saved_tensor_count=1074` y `schema_version=neuralops.surgery/v2`. La innovación destacable no es el rendimiento, sino la trazabilidad: topología quirúrgica versionada, auditoría de artefactos en disco y telemetría de entrenamiento embebida en el repositorio.
+El entrenamiento se realizo con destilacion de conocimiento sobre el dataset `derek-thomas/ScienceQA` (subconjunto STEM con imagenes, split de validacion) en una NVIDIA GeForce RTX 3090 de 24 GB. Se ejecutaron 44 pasos de optimizacion en dos etapas (15 en la etapa 1 y 29 en la etapa 2), con una duracion total de 120,5 segundos y un pico de VRAM de 20.312 MB. El resultado pasa de una perplejidad de 1.158,13 en zero-shot a 3,99 tras la destilacion, y la precision sube del 42,50 % al 43,75 %, frente al 63,75 % del profesor original.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (pipeline `image-text-to-text`): respuesta a preguntas visuales de tipo STEM con elección de opción.
-- Razonamiento visual básico sobre diagramas y figuras científicas, limitado al dominio de ScienceQA.
-- Formato conversacional con plantilla de chat incluida (`chat_template.json`).
-- Tokenizador BPE rápido con vocabulario y merges publicados (`tokenizer.json`, `vocab.json`, `merges.txt`).
-- Preprocesado de imagen incluido (`preprocessor_config.json`).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
-- No se documenta modo "thinking", audio ni otras modalidades.
-- Capacidad multilingüe: solo inglés declarado.
+- Generacion de texto condicionada por imagen (image-text-to-text) con formato conversacional.
+- Razonamiento visual sobre preguntas de ciencia con soporte de imagen (ScienceQA, subconjunto STEM).
+- Respuesta a preguntas de opcion multiple con formato de letra de opcion.
+- Procesamiento de imagenes mediante el vision tower SigLIP congelado y el proyector MLP.
+- Plantilla de chat incluida (`chat_template.json`) para formateo de conversaciones.
+- Capacidad multilingue limitada al ingles.
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking ni otras modalidades (audio, video).
 
 ## Casos de uso
 
-- Investigación en eficiencia de arquitecturas: servir como punto de comparación reproducible entre atención cuadrática y capas SSM/MoE en un VLM pequeño, cargando el checkpoint con `load_surgeried_model` y midiendo accuracy/PPL sobre ScienceQA.
-- Estudio de destilación de conocimiento en modelos multimodales: analizar cómo 44 pasos de KD recuperan perplejidad (de 1.158,13 a 3,99) pero solo +1,25 puntos de accuracy, un caso útil para calibrar expectativas sobre KD de bajo presupuesto.
-- Docencia y divulgación: ejemplo didáctico de "attention surgery" con manifiesto versionado, útil para explicar qué componentes se congelan y cuáles se reemplazan en un VLM.
-- Validación de pipelines NeuralOps: usar el repositorio como artefacto de prueba de extremo a extremo para el cargador `neuralops.hub` y el esquema `neuralops.surgery/v2`.
-- Prototipado de VQA científica de bajo coste: para experimentos internos donde se tolere un 43,75 % de accuracy en ScienceQA y se priorice un artefacto de 910 MB frente a 1,66 GB.
-- Auditoría de artefactos y reproducibilidad: el par `surgical_manifest.json` + `training_metrics.json` permite verificar la topología y las métricas sin reentrenar, útil en revisiones de papers o tesis.
-- Base para ablaciones: sustituir el operador `samba_moe` por otros del zoo (`attention-zoo`) manteniendo el resto del pipeline para comparar familias (SSM, MoE, híbridos).
+- Evaluacion reproducible de tecnicas de attention surgery: el checkpoint sirve como punto de partida para comparar bloques SSM+MoE frente a atencion cuadratica en un VLM de 0,5B, gracias al manifiesto `surgical_manifest.json` que registra la topologia exacta de las capas modificadas.
+- Investigacion en destilacion de conocimiento multimodal: el par (profesor, estudiante) con metricas de perplejidad antes y despues permite estudiar cuantos pasos de KD son necesarios para recuperar el rendimiento tras la cirugia.
+- Prototipado de VLM compactos en entornos con VRAM limitada: el delta de 910 MB en FP16 puede cargarse en GPUs de consumo (RTX 3090 o inferiores) para experimentar con arquitecturas hibridas sin necesidad de infraestructura de datacenter.
+- Benchmarking de compresion arquitectonica: la reduccion del 46,5 % en tamano de artefacto frente al modelo base permite medir el compromiso entre ahorro de almacenamiento y precision en tareas STEM.
+- Educacion e investigacion academica sobre SSM y MoE: el bloque `SambaMoEBlock` es un ejemplo concreto de como integrar capas de espacio de estados y mezcla de expertos en un decoder transformer existente.
+- Validacion de pipelines NeuralOps: el modelo se carga con `neuralops.hub.load_surgeried_model` y sirve como test de integracion para el framework y su formato de manifiestos quirurgicos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en la model card (no verificados):
 
-| Métrica | Teacher baseline | Pre-KD / zero-shot | Post-KD / final | Delta |
+| Metrica | Profesor (baseline) | Zero-shot (pre-KD) | Final (post-KD) | Delta |
 |---|---:|---:|---:|---:|
-| Accuracy (%) — ScienceQA (Image-Bearing STEM Subset, validation) | 63,75 | 42,50 | 43,75 | +1,25 |
-| Perplexity — ScienceQA (Image-Bearing STEM Subset, validation) | 2,45 | 1.158,13 | 3,99 | −1.154,14 |
+| Accuracy (%) | 63,75 | 42,50 | 43,75 | +1,25 |
+| Perplexity | 2,45 | 1.158,13 | 3,99 | -1.154,14 |
 
-Telemetría de entrenamiento declarada: 44 pasos de optimización (15 + 29), 120,5 s, 20.312 MB de VRAM pico en RTX 3090, timestamp 2026-11-11T09:47:07Z. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Evaluacion sobre ScienceQA (subconjunto STEM con imagenes, split de validacion). El autor no publica comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento cupo en 24 GB (RTX 3090) con 20.312 MB pico. Al cargar el modelo base completo más los pesos delta, se espera un consumo en el rango de pocos GB en FP16, pero el autor no lo documenta.
-- GPU recomendadas: RTX 3090 (única verificada en la telemetría); A100/H100 no documentadas.
-- Compatibilidad con GPU de consumo: previsiblemente sí en tarjetas con ≥8 GB, aunque no está verificado por el autor.
-- Opciones de despliegue: exclusivamente el runtime NeuralOps (`neuralops.hub.load_surgeried_model`). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, y no se publican pesos en GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el delta de pesos ocupa 910,19 MB en FP16; con el vision tower y el proyector del modelo base cargados, el consumo total ronda los 2-3 GB en FP16.
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA GeForce RTX 3090 (24 GB) con un pico de 20.312 MB, por lo que para la fase de destilacion se necesita al menos una GPU de 24 GB. Para inferencia basta una GPU de consumo con 4 GB o mas.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
+- Opciones de despliegue: la model card documenta exclusivamente la API `neuralops.hub.load_surgeried_model`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que el checkpoint es un delta quirurgico que requiere el modelo base y el runtime NeuralOps.
+- Latencia y throughput: no disponibles. El autor solo reporta tiempos de entrenamiento (120,5 s para 44 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ScienceQA (val, imagen) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ScienceQA acc. | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/llava-qwen-0.5b-samba-moe-scienceqa` | ~0,5B (decodificador) + delta de atención | no disponible | 43,75 % acc / 3,99 PPL | MIT | HF, runtime NeuralOps |
-| `llava-hf/llava-interleave-qwen-0.5b-hf` (teacher) | ~0,5B | no disponible | 63,75 % acc / 2,45 PPL | no disponible en la información | HF, transformers |
-| Otros checkpoints del "attention zoo" de tahamajs | variable | no disponible | no disponible | MIT (presumible) | HF |
-| Alternativas VLM de ~0,5B (p. ej. SmolVLM, Qwen2-VL-2B) | 0,25B–2B | variable | no disponible en la información | variable | HF |
+| `tahamajs/llava-qwen-0.5b-samba-moe-scienceqa` | 0,5B (base) | No disponible | 43,75 % | MIT | Hugging Face (delta NeuralOps) |
+| `llava-hf/llava-interleave-qwen-0.5b-hf` (profesor) | 0,5B | No disponible | 63,75 % | No disponible | Hugging Face |
+| Otros VLM de 0,5B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+El unico punto de comparacion documentado es el modelo base, que supera al checkpoint quirurgico en 20 puntos de accuracy a costa de un artefacto un 46,5 % mas grande (1,66 GB frente a 910,19 MB).
 
 ## Limitaciones y advertencias
 
-- Pérdida sustancial de calidad frente al profesor: 43,75 % vs 63,75 % de accuracy en ScienceQA, una caída de 20 puntos.
-- Entrenamiento extremadamente corto (44 pasos, 120,5 s): no hay garantía de convergencia ni de generalización más allá de ScienceQA.
-- Métricas no verificadas (`verified: false` en el model-index); deben tratarse como declaraciones del autor.
-- Dominio muy restringido: solo se evalúa en ScienceQA con imagen; no hay evidencia de rendimiento en otras tareas visuales.
-- Solo inglés; no se declara soporte multilingüe.
-- Dependencia del runtime propietario NeuralOps: los pesos son delta de atención (`attention_only_fp16`) y no se pueden cargar con `transformers` estándar sin reconstruir el modelo base.
-- No hay cuantizaciones publicadas (GGUF, AWQ, GPTQ), lo que dificulta el despliegue en entornos de producción convencionales.
-- Riesgo de alucinación no evaluado por el autor; al ser un VLM pequeño con KD agresiva, es esperable un comportamiento frágil en preguntas fuera de distribución.
-- Licencia MIT, lo que permite uso comercial, pero la ausencia de benchmarks fuera de dominio y de verificación independiente desaconseja su uso en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria.
-- Fecha de creación declarada (2026-11-11) posterior a la fecha habitual de referencia; conviene verificar la integridad del repositorio antes de confiar en él.
+- El modelo es un delta quirurgico: no puede cargarse de forma autonoma, requiere el checkpoint base `llava-hf/llava-interleave-qwen-0.5b-hf` y el runtime NeuralOps.
+- La precision cae 20 puntos respecto al profesor (43,75 % frente a 63,75 %), por lo que no es adecuado para tareas STEM en produccion sin validacion adicional.
+- Entrenado y evaluado unicamente sobre ScienceQA en ingles; no hay evidencia de generalizacion a otros dominios ni idiomas.
+- El autor marca las metricas como `verified: false`; no han sido reproducidas por terceros.
+- El numero de descargas (54) y likes (0) indica un modelo de investigacion sin adopcion comunitaria.
+- Riesgo de alucinacion no cuantificado; al ser un modelo de 0,5B con una cirugia agresiva, la fidelidad factual puede degradarse fuera del dominio de entrenamiento.
+- La licencia MIT se aplica al codigo de NeuralOps; conviene revisar la licencia del modelo base antes de uso comercial.
+- La longitud de contexto no esta documentada en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tahamajs/llava-qwen-0.5b-samba-moe-scienceqa
 - Modelo base: https://huggingface.co/llava-hf/llava-interleave-qwen-0.5b-hf
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del operador `samba_moe`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/ssm/samba_moe.py
+- Implementacion de `SambaMoEBlock`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/ssm/samba_moe.py
 - Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset ScienceQA: https://huggingface.co/datasets/derek-thomas/ScienceQA

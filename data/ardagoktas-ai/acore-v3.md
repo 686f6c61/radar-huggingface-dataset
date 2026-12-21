@@ -2,51 +2,49 @@
 
 ## Resumen
 
-acore-v3 es un modelo publicado por el usuario ardagoktas-ai en Hugging Face bajo la etiqueta de "world-model" y con pipeline declarado de reinforcement-learning. El repositorio lo describe con los tags world-model, predictive-coding, planning, reasoning y reinforcement-learning, lo que sugiere un sistema orientado a modelado del entorno y planificacion mas que a generacion de texto convencional. El tamano del repositorio es de 0,4 GB y la libreria declarada es PyTorch.
+acore-v3 es un modelo de aprendizaje por refuerzo desarrollado por el usuario ardagoktas-ai y publicado en Hugging Face bajo acceso restringido. Segun las etiquetas del repositorio, esta orientado a tareas de razonamiento, planificacion y entornos de tipo grid-world, y se distribuye como un checkpoint de PyTorch de aproximadamente 0,4 GB. El pipeline declarado es reinforcement-learning, lo que indica que no se trata de un modelo de lenguaje generativo al uso, sino de un agente entrenado para resolver tareas de decision secuencial.
 
-La informacion publica disponible es muy limitada: no se especifican parametros, longitud de contexto, idiomas soportados ni detalles de entrenamiento. El acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es "all-rights-reserved" (todos los derechos reservados), lo que limita sustancialmente su uso comercial.
+La relevancia de este modelo es limitada en el ecosistema actual: no presenta descargas ni likes, la ficha de Hugging Face no incluye idiomas soportados, y la licencia es "all-rights-reserved" con acceso gated. Esto implica que cualquier uso, incluido el de investigacion, requiere aceptar condiciones previas y que no existe permiso explicito para uso comercial ni redistribucion. Para desarrolladores e investigadores, acore-v3 debe considerarse un artefacto experimental de nicho, no una alternativa a modelos fundacionales.
 
-Por su orientacion declarada hacia predictive coding, planning y reinforcement learning, el modelo parece concebido para tareas de decision secuencial y modelado de dinamica, no como un LLM de proposito general. Cualquier evaluacion practica requiere solicitar acceso al repositorio y revisar la documentacion interna, que no esta disponible publicamente en el momento de redactar esta ficha.
+No se dispone de informacion sobre arquitectura interna, numero de parametros, longitud de contexto ni datos de entrenamiento en la informacion proporcionada. Esta ficha documenta exclusivamente lo que el repositorio declara y marca explicitamente como "no disponible" todo lo demas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tags: world-model, predictive-coding) |
+| Arquitectura | no disponible (checkpoint PyTorch para reinforcement-learning) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | all-rights-reserved (todos los derechos reservados) |
-| Formato de pesos | no disponible (libreria declarada: PyTorch; tamano del repo 0,4 GB) |
+| Licencia | all-rights-reserved (acceso gated) |
+| Formato de pesos | PyTorch (checkpoint; tamano del repo 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion detallada sobre la arquitectura interna. Los tags del repositorio apuntan a un modelo de mundo (world model) basado en codificacion predictiva (predictive coding), lo que en la literatura se asocia a arquitecturas que aprenden una representacion latente de la dinamica del entorno y la utilizan para planificar. No se especifica si se trata de un transformer, una red recurrente, un modelo estado-espacio o una arquitectura hibrida.
+La informacion disponible no detalla la arquitectura del modelo. Las etiquetas del repositorio indican "pytorch", "reasoning", "planning" y "grid-world", y el pipeline es "reinforcement-learning". Esto sugiere un agente entrenado mediante tecnicas de RL para tareas de planificacion en entornos de rejilla, pero no se especifica si la politica subyacente es una red neuronal convolucional, un transformer, un modelo recurrente o una combinacion.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas. El pipeline declarado es reinforcement-learning, coherente con los tags de planning y reasoning, pero no se aportan detalles sobre el algoritmo de RL empleado ni sobre las tareas de entrenamiento.
+No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el algoritmo de RL empleado (PPO, DQN, SAC, etc.), la funcion de recompensa ni si se aplicaron tecnicas de ajuste fino supervisado o preferencias. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Todo ello debe considerarse "no disponible".
 
 ## Capacidades
 
-- Modelado de entorno y prediccion: los tags world-model y predictive-coding sugieren capacidad para aprender y predecir la dinamica de un entorno.
-- Planificacion: el tag planning indica uso previsto en tareas de planificacion secuencial.
-- Razonamiento: el tag reasoning apunta a capacidades de razonamiento, sin detalle sobre el tipo.
-- Aprendizaje por refuerzo: pipeline declarado reinforcement-learning.
-- Generacion de texto: no confirmada en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Razonamiento y planificacion en entornos de tipo grid-world, segun las etiquetas del repositorio.
+- Aprendizaje por refuerzo como pipeline declarado, orientado a decision secuencial.
+- No se documenta soporte de generacion de texto libre, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes multi-paso fuera del entorno de entrenamiento.
 - Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Modos especiales (thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigacion en modelado de mundo: el modelo puede emplearse como base para experimentos de codificacion predictiva y aprendizaje de dinamica del entorno, dado su tag explicito world-model.
-- Planificacion en entornos simulados: su orientacion a planning permite integrarlo en bucles de decision sobre simuladores, siempre que se valide su comportamiento con el acceso restringido.
-- Experimentos de reinforcement learning: el pipeline declarado lo hace candidato para prototipos de agentes que aprenden politicas mediante RL.
-- Razonamiento secuencial en tareas controladas: el tag reasoning sugiere uso en problemas de razonamiento paso a paso, pendiente de validacion empirica.
-- Reproduccion de investigacion: util para investigadores que quieran replicar o comparar metodos de predictive coding frente a otros world models.
-- Base para fine-tuning en dominios especificos: su tamano de repositorio (0,4 GB) sugiere un modelo relativamente ligero, adecuado para adaptacion en laboratorio, aunque la licencia all-rights-reserved restringe la redistribucion.
+- Investigacion en planificacion con RL: el modelo puede emplearse como politica de referencia en entornos grid-world para comparar algoritmos de refuerzo. Su tamano de 0,4 GB facilita iteraciones rapidas en laboratorio.
+- Entornos educativos de aprendizaje por refuerzo: util como ejemplo practico de un agente entrenado para navegacion y resolucion de laberintos, siempre que se acepten las condiciones de acceso.
+- Benchmarking de agentes en grid-world: puede servir como baseline en experimentos academicos de planificacion a corto horizonte, aunque la ausencia de documentacion limita la reproducibilidad.
+- Pruebas de integracion de pipelines de RL: el checkpoint PyTorch puede cargarse en frameworks de RL para validar flujos de entrenamiento y evaluacion antes de escalar a modelos mayores.
+- Estudio de licencias y acceso gated: caso practico para analizar como Hugging Face gestiona repositorios con "all-rights-reserved" y acceso restringido en flujos de investigacion.
+- Prototipado de entornos simulados: si el modelo esta especializado en grid-world, puede integrarse en simuladores de navegacion para generar trayectorias de ejemplo, sujeto a las restricciones de licencia.
 
 ## Benchmarks y rendimiento
 
@@ -54,31 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamano del repositorio es de 0,4 GB, lo que sugiere que los pesos podrian caber en GPUs de consumo, pero no se confirma el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por el tamano del repo es plausible, pero requiere verificacion tras obtener acceso.
-- Opciones de despliegue: no disponible (libreria declarada PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- VRAM estimada para inferencia: no disponible. El tamano del repo (0,4 GB) sugiere que el checkpoint cabe holgadamente en GPU consumer, pero no se especifica el consumo real en inferencia.
+- GPU recomendadas: no disponible. Por el tamano del artefacto, cualquier GPU con al menos 4 GB de VRAM deberia poder cargarlo, aunque no hay confirmacion oficial.
+- Cabe en consumer GPU: probablemente si, dado el tamano de 0,4 GB, pero no confirmado.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Al ser un checkpoint PyTorch de RL, el despliegue tipico seria cargarlo directamente con PyTorch o un framework de RL.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| acore-v3 | no disponible | no disponible | no disponible | all-rights-reserved | gated |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion suficiente para establecer una comparativa rigurosa. El modelo no declara parametros, contexto ni benchmarks, y su dominio (grid-world con RL) no es directamente comparable con modelos de lenguaje fundacionales. Como referencia cualitativa:
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con otros world models o modelos de RL, dado que no se han publicado especificaciones ni resultados de acore-v3.
+| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| acore-v3 | RL / grid-world | no disponible | no disponible | all-rights-reserved | gated |
+| Alternativas de RL para grid-world | RL | no disponible | no disponible | variable | no disponible |
+| Modelos de lenguaje open source | LLM | no disponible | no disponible | variable | publica |
+
+No se identifican alternativas concretas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
-- Licencia all-rights-reserved: no se permite uso comercial, redistribucion ni modificacion sin autorizacion expresa del autor.
-- Ausencia de documentacion publica: no hay model card detallada, benchmarks ni guia de uso, lo que impide evaluar su calidad de forma objetiva.
-- Sin datos de sesgos ni alucinacion: no se ha publicado informacion sobre sesgos conocidos ni tasas de alucinacion.
-- Idiomas no especificados: se desconoce el soporte linguistico real.
-- Madurez del proyecto: con 0 descargas y 0 likes en el momento de la consulta, no hay evidencia de uso comunitario ni validacion externa.
-- Riesgo en produccion: sin benchmarks ni garantias de soporte, no se recomienda su uso en entornos productivos sin una evaluacion interna exhaustiva.
+- Sesgos conocidos: no disponible. No hay documentacion sobre sesgos del agente ni sobre el entorno de entrenamiento.
+- Riesgo de alucinacion: no aplica de forma directa al no ser un modelo generativo de lenguaje, pero la ausencia de documentacion impide evaluar la fiabilidad de sus politicas.
+- Limitaciones de contexto o idioma: no disponible. No se declaran idiomas ni ventana de contexto.
+- Restricciones de licencia: la licencia es "all-rights-reserved" y el acceso es gated. No hay permiso explicito para uso comercial, redistribucion ni modificacion. Cualquier uso requiere aceptar condiciones en Hugging Face y, presumiblemente, contacto con el autor.
+- Caveat para produccion: el modelo tiene 0 descargas y 0 likes, no incluye model card detallada y no documenta su arquitectura ni su entrenamiento. No es apto para produccion sin una evaluacion exhaustiva previa.
+- Reproducibilidad: al no publicarse datos de entrenamiento ni hiperparametros, los resultados no son reproducibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ardagoktas-ai/acore-v3
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

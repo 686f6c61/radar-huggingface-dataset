@@ -2,93 +2,82 @@
 
 ## Resumen
 
-Kokoro-82M-nbx es un contenedor `.nbx` del modelo de síntesis de voz Kokoro-82M, desarrollado originalmente por hexgrad y empaquetado por Neurobrix para su ejecución en el motor de inferencia NeuroBrix. No se trata de un modelo nuevo ni de un fine-tune: los pesos y la licencia son los del modelo original Apache 2.0. El contenedor incluye el grafo de cómputo, los pesos, la topología de componentes y los valores por defecto de ejecución necesarios para que el motor NeuroBrix lo ejecute sin configuración adicional.
+Kokoro-82M-nbx es una adaptación del modelo de síntesis de voz (text-to-speech) Kokoro-82M de hexgrad, redistribuida por Neurobrix dentro de su ecosistema de inferencia local basado en kernels Triton. Se trata de un modelo TTS de 82 millones de parámetros, un tamaño muy reducido para la calidad que ofrece, pensado para ejecutarse en hardware modesto sin depender de servicios en la nube.
 
-El modelo subyacente es un TTS de 82 millones de parámetros, una cifra notablemente pequeña para la categoría, lo que lo sitúa en el rango de modelos desplegables en hardware de consumo e incluso en CPU. La relevancia de este empaquetado reside en la portabilidad: el mismo contenedor puede planificarse sobre una o varias GPU NVIDIA, GPU de Mac (Metal) o CPU, con dos backends intercambiables (PyTorch o Triton puro mediante kernels nbxtensor).
+La relevancia de esta variante radica en su empaquetado: Neurobrix lo publica bajo su propia librería (`neurobrix`), con etiquetas que apuntan a inferencia local acelerada con Triton. El modelo base Kokoro-82M es conocido en la comunidad open source por ofrecer síntesis de voz natural con un coste computacional mínimo, lo que lo convierte en candidato habitual para aplicaciones en tiempo real y despliegues en el borde.
 
-La información publicada por el autor no detalla arquitectura interna, idiomas soportados ni resultados de benchmarks; esta ficha se limita a lo que la model card y los metadatos de Hugging Face declaran explícitamente.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS; el contenedor empaqueta grafo de cómputo y pesos del original) |
-| Parametros totales | 82M (según denominación del modelo original) |
+| Arquitectura | no disponible (modelo TTS derivado de Kokoro-82M) |
+| Parametros totales | 82M (según el nombre del modelo y el modelo base) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en la información proporcionada |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | contenedor `.nbx` (370 MB); pesos originales en el repositorio base `hexgrad/Kokoro-82M` |
-| Backends de ejecución | PyTorch o Triton (kernels nbxtensor, sin PyTorch) |
-| Hardware soportado | GPU NVIDIA, GPU Mac (Metal), CPU |
-| Pipeline | text-to-speech |
-| SHA-256 del contenedor | `96502026c5e788fe47b02ea206c4a443a6234289f002e6975e41c8c3fa00c797` |
+| Formato de pesos | no disponible (tamaño del repo: 1.5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo original ni los datos de entrenamiento. Lo que sí se especifica es el mecanismo de empaquetado: el contenedor `.nbx` contiene el grafo de cómputo del modelo, sus pesos, la forma en que se conectan sus componentes y los valores por defecto de runtime. NeuroBrix actúa como planificador de ejecución, distribuyendo las distintas partes del modelo entre las GPU y la memoria disponibles (una GPU, varias, streaming o host).
+No se ha publicado información detallada sobre la arquitectura interna ni el proceso de entrenamiento en la información disponible. El modelo es un fine-tune del base `hexgrad/Kokoro-82M`, según las etiquetas del repositorio (`base_model:hexgrad/Kokoro-82M`, `base_model:finetune:hexgrad/Kokoro-82M`).
 
-El motor ofrece dos rutas de ejecución: una basada en PyTorch y otra basada en Triton puro que no requiere PyTorch, usando kernels nbxtensor certificados por clase de GPU. Cualquier detalle sobre el entrenamiento del modelo original (composición del dataset, número de tokens, etapas de alineación) debe consultarse en la model card de `hexgrad/Kokoro-82M`, que la card de Neurobrix referencia explícitamente como fuente de verdad.
+La etiqueta `triton` y la librería `neurobrix` sugieren que la adaptación se centra en la ejecución optimizada mediante kernels Triton para inferencia local, más que en cambios en la arquitectura del modelo. No hay datos disponibles sobre número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF, DPO u otras).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada, con salida a fichero WAV mediante el flag `--output`.
-- Ejecución local sin dependencia de servicios en la nube, sobre GPU NVIDIA, GPU de Mac o CPU.
-- Ejecución con backend PyTorch o con backend Triton sin PyTorch (kernels nbxtensor).
-- Planificación automática de recursos: distribución del modelo entre una o varias GPU, con streaming o ejecución en host.
-- Interfaz de línea de comandos simple (`neurobrix import`, `neurobrix run`) para importación y ejecución.
-- No se documentan en la información disponible capacidades de clonación de voz, control de prosodia, multilingüismo, tool calling ni agentes.
+- Síntesis de voz (text-to-speech) a partir de texto de entrada, según el pipeline declarado (`text-to-speech`).
+- Inferencia local optimizada mediante Triton, orientada a despliegue sin dependencia de API externas.
+- Tamaño reducido (82M parámetros) que permite ejecución en hardware de consumo.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplica (modelo TTS).
+- Capacidades multilingües: no disponible (idiomas no declarados en el repositorio).
+- Capacidades de visión o audio de entrada: no disponible.
 
 ## Casos de uso
 
-- Generación de locuciones para prototipos y demos: con un contenedor de 370 MB y soporte de CPU, se puede integrar la síntesis de voz en un pipeline de desarrollo sin aprovisionar GPU dedicada, generando ficheros WAV desde la CLI.
-- Narración de contenido en aplicaciones de escritorio: al ejecutarse sobre Metal en Mac, encaja en herramientas nativas de macOS que necesiten TTS local sin enviar texto a terceros.
-- Sistemas de accesibilidad offline: lectura en voz alta de texto en entornos sin conectividad o con requisitos de privacidad, aprovechando la ejecución local en CPU o GPU de consumo.
-- Automatización de pruebas de audio: generación programática de clips de voz para suites de test de pipelines de audio, con resultados reproducibles a partir del mismo contenedor y hash SHA-256.
-- Preprocesado de datasets de voz: creación de pares texto-audio sintéticos para aumentar corpus de entrenamiento o evaluación de sistemas ASR.
-- Despliegue en flotas heterogéneas: al planificar la ejecución según el hardware disponible, el mismo contenedor sirve tanto en servidores con varias GPU NVIDIA como en estaciones de trabajo con GPU de consumo o Mac.
-- Integración en CI/CD: la importación y ejecución vía CLI permite incluir la síntesis de voz como paso automatizado en pipelines de build y validación.
+- **Lectura de artículos y documentos en local**: el modelo puede convertir texto a voz íntegramente en la máquina del usuario gracias a sus 82M de parámetros y a la integración con kernels Triton, sin enviar contenido a servicios externos.
+- **Asistentes de voz para aplicaciones de escritorio**: al ser un modelo pequeño, puede integrarse en aplicaciones nativas para generar respuestas habladas con baja latencia en equipos sin GPU dedicada de gama alta.
+- **Generación de audiolibros y pódcasts automatizados**: permite procesar lotes de texto de forma económica, ya que el coste por inferencia es muy bajo comparado con modelos TTS de mayor tamaño.
+- **Accesibilidad web**: integración en navegadores o extensiones para leer contenido en voz alta a usuarios con discapacidad visual, ejecutando la síntesis en el propio dispositivo.
+- **Sistemas de megafonía y avisos automatizados**: generación de mensajes hablados dinámicos en entornos industriales o de transporte donde no hay conexión a internet fiable.
+- **Prototipado de interfaces conversacionales**: los desarrolladores pueden validar flujos de voz en fases tempranas sin incurrir en costes de API de terceros, aprovechando la licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de calidad de síntesis (MOS, WER, RTF) ni comparativas con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el contenedor ocupa 370 MB en disco y el modelo declara 82M de parámetros, lo que sugiere una huella de memoria reducida, pero no se publican cifras de VRAM en inferencia.
-- GPU recomendadas: no se especifican modelos concretos. El motor soporta GPU NVIDIA, GPU de Mac (Metal) y CPU.
-- GPU de consumo: no se confirma compatibilidad con modelos concretos (RTX 4090, etc.); por el tamaño del modelo y el soporte de CPU, es plausible que quepa en GPU de consumo, pero no está documentado.
-- Opciones de despliegue: motor NeuroBrix (`pip install neurobrix`), con backend PyTorch o backend Triton (kernels nbxtensor). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 82M de parámetros, el modelo es susceptible de ejecutarse en CPU y en GPU de gama baja, pero no se especifican cifras concretas.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño del modelo (82M parámetros) y la orientación a inferencia local, aunque no se detallan modelos concretos.
+- Opciones de despliegue: la librería declarada es `neurobrix`, con soporte de Triton; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Kokoro-82M-nbx (este) | 82M | no disponible | Apache 2.0 | contenedor `.nbx` | Empaquetado NeuroBrix con planificación multi-GPU y backend Triton |
-| hexgrad/Kokoro-82M | 82M | no disponible | Apache 2.0 | pesos originales (formato no detallado en la información disponible) | Modelo base; misma arquitectura y pesos |
-| Otros modelos TTS | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de terceros en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kokoro-82M-nbx | 82M | no disponible | Apache 2.0 | Gated en Hugging Face |
+| hexgrad/Kokoro-82M (base) | 82M | no disponible | Apache 2.0 | Público en Hugging Face |
+| Otros TTS open source de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada es con el propio modelo base, del que este contenedor es un envoltorio funcionalmente equivalente en cuanto a pesos y licencia.
+La comparativa más directa es con el modelo base `hexgrad/Kokoro-82M`, del que esta variante es un fine-tune. La diferencia principal observada es el empaquetado para la librería `neurobrix` con kernels Triton y el acceso restringido del repositorio. No se dispone de datos de rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, tasas de alucinación ni limitaciones de idioma; esas advertencias remiten a la card del modelo original `hexgrad/Kokoro-82M` y se aplican sin cambios.
-- El repositorio no declara idiomas soportados, lo que impide garantizar cobertura multilingüe sin consultar la fuente original.
-- No se publican métricas de calidad de síntesis ni de rendimiento; cualquier decisión de producción basada en calidad objetiva requiere evaluación propia.
-- El contenedor depende del motor NeuroBrix y de su CLI; no es directamente utilizable en otros runtimes sin conversión.
-- El backend Triton requiere kernels nbxtensor certificados por clase de GPU, lo que puede limitar el hardware soportado en esa ruta.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la procedencia de los datos de entrenamiento del modelo original para cumplir con requisitos de atribución.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- El acceso al repositorio está restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de la descarga, lo que puede complicar la automatización de pipelines.
+- No se especifican los idiomas soportados, por lo que no se puede garantizar la calidad en castellano sin validación previa.
+- No hay información sobre sesgos, riesgo de alucinación (en TTS, artefactos o pronunciaciones erróneas) ni limitaciones de contexto.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones adicionales del acceso gated y las del modelo base.
+- Al ser un fine-tune de un modelo de terceros, la calidad final puede diferir de la del Kokoro-82M original; no se han publicado métricas que lo confirmen.
+- El tamaño del repositorio (1.5 GB) es notablemente superior al esperado para 82M de parámetros en precisión estándar, lo que sugiere pesos adicionales o múltiples formatos; no se detalla su contenido.
 
 ## Enlaces
 
-- Hugging Face (contenedor): https://huggingface.co/Neurobrix/Kokoro-82M-nbx
-- Modelo original: https://huggingface.co/hexgrad/Kokoro-82M
-- Repositorio NeuroBrix: https://github.com/NeuroBrix
-- Kernels nbxtensor: https://github.com/NeuroBrix/nbxtensor
-- Hub NeuroBrix: https://neurobrix.org
-- Página del modelo en NeuroBrix: https://neurobrix.org/models/hexgrad/Kokoro-82M
-- Documentación: https://docs.neurobrix.org
-- YouTube: https://www.youtube.com/@NeuroBrix
+- Hugging Face: https://huggingface.co/Neurobrix/Kokoro-82M-nbx
+- Modelo base: https://huggingface.co/hexgrad/Kokoro-82M

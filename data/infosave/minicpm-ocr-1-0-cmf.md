@@ -2,107 +2,101 @@
 
 ## Resumen
 
-MiniCPM-OCR-1.0-cmf es una distribución cuantizada del modelo openbmb/MiniCPM-OCR-1.0, un modelo de visión-lenguaje de 1.300 millones de parámetros especializado en reconocimiento óptico de caracteres y parseo de documentos. El modelo original lo desarrolla OpenBMB y combina un codificador visual SigLIP con un modelo de lenguaje Qwen3.5, entrenado sobre MiniCPM-V 4.6. Esta versión la publica el usuario infosave empaquetada en archivos CMF (formato propio) para cortiq, un motor de inferencia escrito en Rust que no requiere Python ni frameworks de aprendizaje automático.
+MiniCPM-OCR-1.0-cmf es una cuantización del modelo MiniCPM-OCR-1.0 de OpenBMB, un modelo de visión-lenguaje de 1.3B parámetros especializado en OCR y parsing de documentos: texto, tablas, fórmulas, gráficos, sellos y extracción estructurada de campos. La arquitectura combina un encoder visual SigLIP con un modelo de lenguaje Qwen3.5, y fue entrenado sobre MiniCPM-V 4.6.
 
-La relevancia de este paquete es doble. Por un lado, ofrece una alternativa de despliegue ligera y sin dependencias de Python para una tarea concreta y muy demandada en producción como es la extracción de texto, tablas, fórmulas, sellos y diagramas a partir de imágenes de documentos. Por otro, demuestra que es posible ejecutar un modelo multimodal de OCR en hardware de consumo (4 GB de VRAM en GPU Vulkan/DX12, unos 4 GB de memoria en Apple Silicon) con velocidades de decodificación que superan los 250 tokens por segundo en una RTX PRO 4500.
+La versión publicada por infosave empaqueta los pesos en formato CMF (Cortiq Model Format), diseñado para `cortiq`, un motor de inferencia en Rust sin dependencias de Python ni frameworks de machine learning. Se ofrecen dos variantes cuantizadas: `q8_2f` (lenguaje a 8 bits, encoder a 16 bits, 1.67 GB) y `q4tp` (lenguaje a 4 bits, encoder a 16 bits, 1.43 GB).
 
-El repositorio ocupa 3,1 GB e incluye dos variantes de cuantización: q8_2f (modelo de lenguaje en 8 bits, codificador visual en 16 bits, 1,67 GB) y q4tp (modelo de lenguaje en 4 bits, codificador visual en 16 bits, 1,43 GB). La licencia es Apache-2.0, heredada del modelo original. Los idiomas declarados son inglés, ruso y chino.
+El interés de esta ficha radica en que permite ejecutar OCR de alta calidad en hardware modesto (4 GB de VRAM en Vulkan/DX12, o GPU integrada de Apple silicon vía Metal) con un binario nativo, sin necesidad de stack Python. La ventana de contexto y el número de tokens de entrenamiento del modelo base no están detallados en la información disponible.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje: codificador SigLIP + modelo de lenguaje Qwen3.5 |
-| Parámetros totales | 1.300 millones (1.3B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | q8_2f (LM 8 bits, encoder 16 bits) y q4tp (LM 4 bits, encoder 16 bits) |
-| Idiomas soportados | inglés (en), ruso (ru), chino (zh) |
+| Arquitectura | Vision-lenguaje: encoder SigLIP + modelo de lenguaje Qwen3.5 |
+| Parámetros totales | 1.3B (modelo base) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | q8_2f (lenguaje 8 bits, encoder 16 bits), q4tp (lenguaje 4 bits, encoder 16 bits) |
+| Idiomas soportados | Inglés (en), ruso (ru), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | CMF (archivo único para el motor cortiq) |
+| Formato de pesos | CMF (Cortiq Model Format), empaquetado en archivos únicos |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de dos torres: un codificador visual SigLIP que procesa la imagen y un modelo de lenguaje Qwen3.5 que genera la salida de texto condicionada por los tokens visuales. El modelo original se entrenó a partir de MiniCPM-V 4.6, según indica la model card. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo sigue una arquitectura de visión-lenguaje compuesta por un encoder visual SigLIP que procesa la imagen y un modelo de lenguaje Qwen3.5 que genera la salida. El modelo base MiniCPM-OCR-1.0 fue entrenado por OpenBMB sobre MiniCPM-V 4.6, orientado específicamente a tareas de reconocimiento óptico de caracteres y parsing de documentos.
 
-La innovación principal de esta distribución no está en la arquitectura, sino en el empaquetado y el motor de inferencia. Los archivos CMF son autocontenidos y se ejecutan con cortiq, un motor en Rust que soporta backend Vulkan, DX12, Metal y CUDA, además de CPU pura. Según el autor, el preprocesamiento es exacto y las filas que el codificador entrega al modelo de lenguaje presentan un coseno de al menos 0,9999998 respecto al original. Con la variante q8_2f, los 300 tokens generados en modo greedy sobre una página impresa son idénticos a los del modelo original en Transformers 5.21 en float32. La variante q4tp produce el mismo texto en esa página, aunque sus tokens quedan 48 caracteres por debajo de los 300.
+La cuantización realizada por infosave preserva el encoder visual en 16 bits y reduce únicamente el modelo de lenguaje (8 o 4 bits). Según la model card, el preprocesamiento es exacto y las filas que el encoder entrega al modelo de lenguaje tienen un coseno de al menos 0.9999998 respecto al original en float32. En una prueba de 300 tokens greedy sobre una página impresa, `q8_2f` produce una salida idéntica al original y `q4tp` genera el mismo texto con una diferencia de 48 caracteres en la longitud. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto: extracción de texto plano de párrafos, títulos y páginas completas mediante el prompt `Text Recognition:`.
-- Reconocimiento de tablas: reconstrucción de tablas a partir de imágenes con el prompt `Table Recognition:`.
-- Reconocimiento de fórmulas: conversión de fórmulas matemáticas a LaTeX con `Formula Recognition:`.
-- Reconocimiento de sellos: lectura de sellos y estampados con `Seal Recognition:`.
-- Conversión de gráficos a tabla: transformación de diagramas y charts en tablas estructuradas con `Chart to Table:`.
-- Extracción de campos estructurados: generación de JSON con claves definidas por el usuario; los campos ausentes se rellenan con `###`.
-- Procesamiento multimodal de imágenes: entrada de imagen por ruta local, data URL o URL HTTP(S).
-- Multilingüe: inglés, ruso y chino.
-- No incluye tool calling, function calling ni razonamiento multi-paso orientado a agentes; su alcance es el reconocimiento y la extracción.
-- No cubre la ruta de vídeo del modelo original, ni el modo de submuestreo `16x`, ni el borrador DSpark.
+- Reconocimiento de texto en imágenes: párrafos, títulos y páginas completas mediante el prompt `Text Recognition:`.
+- Reconocimiento de tablas: extracción de estructura tabular mediante `Table Recognition:`.
+- Reconocimiento de fórmulas: conversión a LaTeX mediante `Formula Recognition:`.
+- Reconocimiento de sellos: extracción de texto en sellos mediante `Seal Recognition:`.
+- Conversión de gráficos a tabla: mediante `Chart to Table:`.
+- Extracción estructurada de campos: salida en JSON con claves definidas por el usuario, usando `###` para campos ausentes.
+- Procesamiento de imágenes únicamente: la ruta de vídeo del modelo original, el modo de downsampling `16x` y el borrador DSpark no están incluidos en estos archivos.
+- Soporte multilingüe limitado a inglés, ruso y chino.
+- No se menciona soporte de tool calling, agentes ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos: procesar páginas escaneadas en A4 a 144 dpi con `Text Recognition:` para obtener texto plano; el modelo gestiona una página completa como una vista más nueve recortes (2.470 tokens de imagen) en unos 2 segundos hasta el primer token en una RTX PRO 4500.
-- Extracción de tablas de informes financieros: usar `Table Recognition:` para convertir tablas impresas en texto estructurado que luego se parsea a CSV o bases de datos.
-- Conversión de documentación técnica con fórmulas: aplicar `Formula Recognition:` para obtener LaTeX de papers y manuales, integrable en pipelines de publicación científica.
-- Procesamiento de facturas y formularios: definir un prompt de extracción de campos con claves JSON concretas para obtener datos estructurados directamente consumibles por un sistema de contabilidad.
-- Verificación de documentos sellados: emplear `Seal Recognition:` en flujos de validación de contratos o certificados que requieren comprobar la presencia y el contenido de sellos.
-- Digitalización de gráficos en prensa o informes: usar `Chart to Table:` para transformar gráficos de barras o líneas en tablas de datos numéricos.
-- Despliegue en entornos sin Python: al ejecutarse con cortiq (Rust), encaja en infraestructuras donde no se quiere mantener un stack de Python ni frameworks de ML, con servidor compatible con la API de chat completions de OpenAI.
-- Procesamiento en el borde o en portátiles: con 4 GB de VRAM o unos 4 GB de memoria unificada en Apple Silicon, es viable en estaciones de trabajo modestas y en equipos Mac con GPU de 10 núcleos.
+- Digitalización de documentos administrativos: el modelo procesa páginas A4 completas (hasta 2470 tokens de imagen en el ejemplo de la model card) y extrae texto plano con el prompt `Text Recognition:`, adecuado para archivar facturas o formularios escaneados.
+- Extracción de campos estructurados: mediante un prompt con las claves deseadas y formato JSON, se pueden obtener campos como número de factura, fecha o importe de documentos, con `###` como marcador de ausencia.
+- Conversión de tablas a formato estructurado: el prompt `Table Recognition:` permite transformar tablas impresas en tablas de texto, útil para migrar informes en papel a hojas de cálculo.
+- Reconocimiento de fórmulas matemáticas: `Formula Recognition:` convierte fórmulas impresas a LaTeX, aplicable en digitalización de artículos científicos o libros de texto.
+- Extracción de datos de gráficos: `Chart to Table:` convierte gráficos de barras o líneas en tablas, útil para recuperar series de datos de informes en PDF escaneados.
+- Procesamiento de documentos en ruso o chino: el soporte multilingüe permite aplicar los mismos prompts a documentos en esos idiomas sin cambiar de modelo.
+- Despliegue en entornos sin Python: el servidor `cortiq serve` expone una API compatible con `/v1/chat/completions`, lo que permite integrar el OCR en servicios existentes con un binario Rust nativo.
+- Procesamiento en hardware de consumo: con 4 GB de VRAM en Vulkan/DX12 o unos 4 GB de memoria en Apple silicon, el modelo puede ejecutarse en estaciones de trabajo sin GPU dedicada de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí proporciona mediciones de rendimiento de inferencia y de fidelidad frente al original:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible. La model card incluye mediciones de rendimiento de inferencia:
 
-| Medición | q8_2f | q4tp |
-|---|---|---|
-| Fidelidad vs. original (300 tokens greedy, página impresa) | Idénticos | Mismo texto; 48 caracteres menos en 300 tokens |
-| Decodificación en RTX PRO 4500 Blackwell (Vulkan) | 254 tok/s | 267 tok/s |
-| Imagen y prompt hasta el primer token en RTX PRO 4500 | 2,0 s | 1,9 s |
-| Decodificación en M4, GPU de 10 núcleos (Metal) | 73 tok/s | 102 tok/s |
-| Imagen y prompt hasta el primer token en M4 | 8,1 s | 7,7 s |
-| Codificador visual por vista (RTX PRO 4500 / M4) | 0,13 s / 0,5 s | 0,13 s / 0,5 s |
-| Decodificación del LM en CPU (Xeon de 10 núcleos, `CMF_GPU=0`) | 61 tok/s | no disponible |
-| Decodificación del LM en RTX A5000 con CUDA (cortiq 0.8.89) | no disponible | 276,9–321,4 tok/s |
-| Decodificación del LM en RTX A5000 con Vulkan | no disponible | 125,1–153,6 tok/s |
+| Archivo | Plataforma | Decodificación | Imagen y prompt al primer token |
+|---|---|---:|---:|
+| q8_2f | RTX PRO 4500 Blackwell, Vulkan | 254 tok/s | 2.0 s |
+| q4tp | RTX PRO 4500 Blackwell, Vulkan | 267 tok/s | 1.9 s |
+| q8_2f | M4, GPU de 10 núcleos, Metal | 73 tok/s | 8.1 s |
+| q4tp | M4, GPU de 10 núcleos, Metal | 102 tok/s | 7.7 s |
 
-La primera petición en la RTX PRO 4500 añade unos 4 segundos por la carga de pesos en la tarjeta.
+Datos adicionales: el encoder tarda 0.13 s por vista en la RTX PRO 4500 y 0.5 s en el M4; la primera petición en la tarjeta añade 4 s de carga de pesos. En una cuota de 10 núcleos Xeon con `CMF_GPU=0`, el modelo de lenguaje decodifica a 61 tok/s. En una RTX A5000 (24 GB) con CUDA (`CMF_GPU=cuda`, cortiq 0.8.89), el modelo de lenguaje `q4tp` decodifica texto a 276.9–321.4 tok/s (sin imagen, `cortiq bench --tokens 64`); Vulkan en la misma tarjeta da 125.1–153.6 tok/s con el mismo texto greedy.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4 GB de VRAM contienen cualquiera de los dos archivos en GPU Vulkan/DX12; en Apple Silicon una página consume unos 4 GB de memoria.
-- GPU recomendadas: RTX PRO 4500 Blackwell (Vulkan), RTX A5000 de 24 GB (CUDA o Vulkan), Apple Silicon M4 con GPU de 10 núcleos (Metal).
-- GPU de consumo: el modelo cabe en tarjetas con 4 GB o más de VRAM, por lo que es viable en GPUs de gama media y en equipos Mac con memoria unificada.
-- CPU: funciona en modo solo CPU con `CMF_GPU=0`; en un Xeon de 10 núcleos el modelo de lenguaje decodifica a 61 tok/s.
-- Opciones de despliegue: motor cortiq (CLI `cortiq run` y servidor `cortiq serve` con endpoint `/v1/chat/completions` compatible con OpenAI). Se instala con `cargo install cortiq-cli`; la versión mínima es 0.8.54 y el backend CUDA requiere compilar con `--features cuda` y disponer del driver NVIDIA y las librerías CUDA 12.x. Hay binarios precompilados para Linux, macOS y Windows.
-- Latencia y throughput: ver tabla de benchmarks; el codificador visual añade 0,13 s por vista en la RTX PRO 4500 y 0,5 s en el M4.
+- VRAM estimada: 4 GB de VRAM contienen cualquiera de los dos archivos en Vulkan/DX12; en Apple silicon una página requiere aproximadamente 4 GB de memoria.
+- GPU recomendadas: RTX PRO 4500 Blackwell (Vulkan), RTX A5000 (CUDA o Vulkan), Apple M4 con GPU de 10 núcleos (Metal).
+- GPU de consumo: cabe en GPU de consumo con 4 GB de VRAM o más; la model card no enumera modelos concretos de consumo.
+- Opciones de despliegue: `cortiq` (CLI y servidor HTTP con endpoint `/v1/chat/completions`), con backends Vulkan, DX12, Metal y CUDA (este último requiere compilar con `--features cuda` y las librerías CUDA 12.x). Modo solo CPU con `CMF_GPU=0`.
+- Latencia y throughput: 254–267 tok/s en RTX PRO 4500; 73–102 tok/s en M4; 61 tok/s en CPU Xeon de 10 núcleos; 276.9–321.4 tok/s con CUDA en RTX A5000. Primer token tras imagen y prompt: 1.9–2.0 s en la RTX PRO 4500 y 7.7–8.1 s en el M4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| MiniCPM-OCR-1.0-cmf (esta ficha) | 1,3B | no disponible | en, ru, zh | Apache-2.0 | CMF para cortiq (Rust) |
-| openbmb/MiniCPM-OCR-1.0 (original) | 1,3B | no disponible | en, ru, zh | Apache-2.0 | Transformers 5.21, float32 |
-| MiniCPM-V 4.6 (base de entrenamiento) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MiniCPM-OCR-1.0-cmf (esta ficha) | 1.3B | No disponible | en, ru, zh | Apache-2.0 | CMF (cortiq) |
+| MiniCPM-OCR-1.0 (original) | 1.3B | No disponible | en, ru, zh | Apache-2.0 | Transformers (float32) |
+| MiniCPM-V 4.6 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa con alternativas de OCR de otros fabricantes no está disponible en la información proporcionada. Frente al modelo original, esta distribución ofrece un tamaño mucho menor (1,67 GB frente a los pesos en float32), ejecución sin Python y backend GPU nativo en Vulkan, DX12, Metal y CUDA, a cambio de una fidelidad prácticamente idéntica en q8_2f y ligeramente inferior en q4tp.
+La comparación con otros modelos OCR de la misma categoría (por ejemplo, alternativas basadas en Qwen-VL o PaddleOCR) no está disponible en la información proporcionada. La diferencia principal frente al original es el formato CMF y la cuantización, que reducen el tamaño a 1.67 GB y 1.43 GB y eliminan la dependencia de Python, manteniendo una salida equivalente en la prueba de 300 tokens.
 
 ## Limitaciones y advertencias
 
-- Solo procesa imágenes: no incluye la ruta de vídeo del modelo original, ni el modo de submuestreo `16x`, ni el borrador DSpark.
-- No realiza detección de layout ni orden de lectura; esas funciones las aporta el SDK original (PP-DocLayoutV3) y quedan fuera de estos archivos, que cubren únicamente el paso de reconocimiento.
-- Idiomas limitados a inglés, ruso y chino; no se declara soporte de español ni de otras lenguas.
-- La cuantización q4tp introduce una pérdida medible: en la prueba de 300 tokens sobre una página impresa genera 48 caracteres menos que el original, aunque el texto es el mismo. Para máxima fidelidad se recomienda q8_2f.
-- No se dispone de información sobre sesgos, tasas de alucinación ni evaluación en dominios distintos de los documentos impresos.
-- El formato CMF y el motor cortiq son específicos de este ecosistema; no es un archivo GGUF ni safetensors, por lo que no se puede cargar directamente en llama.cpp, Ollama, vLLM o TGI.
-- El backend CUDA es una característica de compilación que requiere driver NVIDIA y CUDA 12.x; sin ella, en tarjetas NVIDIA se usa Vulkan, con menor throughput (125–154 tok/s frente a 277–321 tok/s en la RTX A5000).
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original y del motor cortiq antes de desplegar en producción.
-- El repositorio pertenece a un autor no oficial (infosave) y no está respaldado por OpenBMB; la reproducibilidad de las mediciones depende de la build de cortiq empleada.
+- Solo procesa imágenes: no incluye la ruta de vídeo, el modo de downsampling `16x` ni el borrador DSpark del modelo original.
+- El SDK upstream añade detección de layout (PP-DocLayoutV3) y orden de lectura; estos archivos cubren únicamente el paso de reconocimiento, por lo que el usuario debe gestionar el troceado de páginas y el orden de lectura.
+- Idiomas limitados a inglés, ruso y chino; no se garantiza el rendimiento en otros idiomas.
+- No se han publicado datos de sesgos, tasa de alucinación ni benchmarks estándar en la información disponible.
+- La cuantización `q4tp` produce el mismo texto que el original en la página de prueba, pero con 48 caracteres menos en 300 tokens; en documentos densos podría implicar pérdida de contenido.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base en su repositorio original.
+- El backend CUDA requiere compilación específica (`cargo install cortiq-cli --features cuda`) y las librerías CUDA 12.x; el resto de backends (Vulkan, DX12, Metal) funcionan sin esa dependencia.
+- El modelo tiene 21 descargas y 1 like en el momento de la consulta; es una cuantización de terceros, no una publicación oficial de OpenBMB.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/infosave/MiniCPM-OCR-1.0-cmf
-- Modelo base original: https://huggingface.co/openbmb/MiniCPM-OCR-1.0
-- Repositorio del motor y formato CMF: https://github.com/infosave2007/cmf
-- Binarios precompilados de cortiq: https://github.com/infosave2007/cmf/releases
+- Hugging Face (esta cuantización): https://huggingface.co/infosave/MiniCPM-OCR-1.0-cmf
+- Modelo base: https://huggingface.co/openbmb/MiniCPM-OCR-1.0
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Releases de cortiq: https://github.com/infosave2007/cmf/releases
+- Crate cortiq-core: https://crates.io/crates/cortiq-core
+- Perfil del autor: https://huggingface.co/infosave

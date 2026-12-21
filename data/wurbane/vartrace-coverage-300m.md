@@ -2,87 +2,92 @@
 
 ## Resumen
 
-VarTrace coverage 300m es un repositorio de modelos de lenguaje de 300 millones de parámetros publicados por el usuario WUrbane en Hugging Face. No contiene un único modelo, sino dieciséis subcarpetas, cada una con un modelo completo resultado de afinar (fine-tuning) una base preentrenada con distintos optimizadores (AdamW o Muon) y distintas variantes de cobertura (anchor_cov, anchor_unc, perm_cov, perm_unc). El propósito aparente es un estudio experimental sobre optimizadores y variantes de entrenamiento, más que un modelo listo para producción.
+`WUrbane/vartrace-coverage-300m` es un repositorio de investigación que agrupa 16 modelos de 300M de parámetros, todos ellos ajustados (fine-tuned) sobre una variante concreta del conjunto sintético VarTrace denominada "coverage". El objetivo no es ofrecer un asistente generalista, sino servir de banco de pruebas para estudiar si un modelo entrenado con problemas de razonamiento generados por reglas ejecuta realmente el cómputo aprendido o depende de la memorización de nombres y números. Para ello se evalúa en problemas con números nuevos ("Seen") y con nombres de entrenamiento trasladados a roles que nunca ocuparon ("Rebind").
 
-El repositorio se distribuye en formato transformers/safetensors, ocupa 32,0 GB en total y está etiquetado como `fine-tuned` y `endpoints_compatible`. No se proporciona información sobre arquitectura interna, longitud de contexto, idiomas, licencia ni benchmarks. La relevancia actual es limitada: se trata de un artefacto de investigación con cero descargas y un solo "like", sin documentación de rendimiento ni casos de uso declarados.
+Los modelos parten de dos checkpoints de 300M preentrenados con 24B de tokens, uno optimizado con AdamW y otro con Muon (`OptimizerStudy/adamw_300m_4` y `OptimizerStudy/muon_300m_4`), y se ajustan durante una época con AdamW o Muon a distintas tasas de aprendizaje. La arquitectura es Llama de 32 capas, dimensión oculta 768, MLP de 3.072 y 12 cabezas de atención, con 302,0M de parámetros no de embedding y 499,0M totales.
 
-## Especificaciones tecnicas
+Su relevancia es metodológica: permite comparar optimizadores (AdamW frente a Muon) y estrategias de cobertura de pares rol-nombre en un entorno controlado y reproducible, con 16 configuraciones que cubren las combinaciones de nombres estables o permutados y pares cubiertos o no cubiertos. El repositorio ocupa 32,0 GB y cada subcarpeta es un directorio de modelo completo con pesos, configuración, tokenizador, model card y `EXPORT.json`.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformers, modelo causal de lenguaje) |
-| Parametros totales | 300 millones (según el nombre del repositorio) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer tipo Llama (32 capas, hidden size 768, MLP 3.072, 12 cabezas) |
+| Parámetros totales | 499,0M (302,0M no de embedding) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (librería transformers) |
-| Tamano del repositorio | 32,0 GB |
-| Subcarpetas | 16 modelos completos |
-| Optimizadores de fine-tuning | AdamW y Muon |
-| Pasos de fine-tuning | 682 |
-| Precisión de matmul | tf32 |
-| Clase de host | a100 |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; la guía de uso carga en `torch.float32`) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | `other` / `base-model-terms` |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base, más allá de indicar que cada subcarpeta parte de un modelo preentrenado de la familia `OptimizerStudy/adamw_*` o `OptimizerStudy/muon_*` y que se ha afinado con transformers. El nombre "300m" sugiere 300 millones de parámetros, pero no se detalla el número de capas, dimensiones, mecanismo de atención ni si emplea alguna innovación como atención lineal o decodificación especulativa.
+La arquitectura es un transformer decoder-only de estilo Llama con 32 capas, dimensión oculta 768, tamaño de MLP 3.072 y 12 cabezas de atención. Los dos modelos base se preentrenaron sobre 24B de tokens, uno con AdamW y otro con Muon. Sobre ellos se aplica un ajuste de una época en la variante "coverage" de VarTrace, que solo modifica los nombres usados en el entrenamiento.
 
-El entrenamiento documentado consiste en fine-tuning de 682 pasos sobre cuatro variantes de cobertura (anchor_cov, anchor_unc, perm_cov, perm_unc), cruzadas con dos optimizadores de fine-tuning (AdamW con LR 1e-4 o 1e-5, y Muon con LR 1e-3 o 3e-4), partiendo de bases preentrenadas con AdamW o Muon. Cada subcarpeta incluye un `EXPORT.json` con hiperparámetros, hashes y modelo base. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La construcción del dataset es el núcleo del experimento. Tres cuartas partes de los eventos de entrenamiento de cada familia usan una asignación base (nombres "stable") o permutaciones de esos nombres que no colocan ninguno en un rol de Rebind ("permuted"). El cuarto restante usa asignaciones nuevas que contienen pares rol-nombre presentes en los problemas de Rebind ("covered") o ninguno ("uncovered"). La variante se genera en tres mundos con nombres distintos; este repositorio contiene el mundo 0. Los 16 modelos resultan de cruzar fuente (AdamW o Muon), optimizador de ajuste (AdamW o Muon), patrón de nombres (stable/permuted × covered/uncovered) y tasa de aprendizaje (1e-4, 1e-3, 1e-5 o 3e-4 según la combinación). No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva (modelo causal de lenguaje, `AutoModelForCausalLM`).
-- Fine-tuning experimental comparando optimizadores AdamW y Muon.
-- Variantes de cobertura de entrenamiento: anchor_cov, anchor_unc, perm_cov y perm_unc.
-- No se documentan capacidades de razonamiento, código, matemáticas, visión, audio ni tool calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe.
-- No se documenta modo "thinking" ni etiquetas think.
+- Generación de texto en inglés con `pipeline_tag: text-generation`.
+- Resolución de problemas de razonamiento aritmético sintético con enlaces de variables: asignaciones encadenadas, aritmética módulo 23 y consulta del valor de una variable.
+- Seguimiento de enlaces de variables (variable binding) en grafos de asignaciones, que es la habilidad que el benchmark mide.
+- Evaluación de generalización: el modelo se prueba con números nuevos y con nombres reubicados en roles no vistos.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso general: no disponible; el razonamiento multi-paso se limita al formato sintético de VarTrace.
+- Capacidades multilingües: no disponibles; solo inglés.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Estudio comparativo de optimizadores: el repositorio permite reproducir y comparar el efecto de AdamW frente a Muon en fine-tuning de un modelo de 300M, usando el `EXPORT.json` de cada subcarpeta para verificar hiperparámetros y hashes.
-- Investigación sobre variantes de cobertura: las cuatro variantes (anchor_cov, anchor_unc, perm_cov, perm_unc) permiten analizar cómo afecta cada esquema de cobertura al comportamiento del modelo tras 682 pasos.
-- Reproducibilidad de experimentos: al incluir hashes y modelo base en cada subcarpeta, se puede auditar la trazabilidad de cada fine-tuning en un entorno de investigación.
-- Prototipado de pipelines de transformers: el código de carga con `from_pretrained` y `subfolder` sirve para validar integraciones con la librería transformers en modelos pequeños.
-- Base para experimentos de destilación o ablación: un modelo de 300M es manejable para probar técnicas de poda, cuantización o destilación antes de escalar a modelos mayores.
-- Docencia y formación: el repositorio ilustra de forma práctica cómo estructurar un estudio de fine-tuning con múltiples variantes y optimizadores en un mismo repo de Hugging Face.
+- Investigación sobre optimizadores: comparar AdamW y Muon manteniendo fijo el resto del pipeline, usando los 16 checkpoints como puntos de medida del efecto del optimizador en la generalización a enlaces de variables no vistos.
+- Estudio de memorización frente a ejecución: entrenar o evaluar variantes con nombres "covered" y "uncovered" para determinar si el modelo ejecuta la regla aritmética o recupera asociaciones rol-nombre memorizadas.
+- Reproducción de experimentos: cada subcarpeta incluye pesos, configuración, tokenizador, model card y `EXPORT.json`, lo que permite reproducir exactamente las condiciones de evaluación del paper.
+- Análisis de robustez a renombrado: usar los modelos "stable" y "permuted" como línea base para medir cuánto cae el rendimiento cuando se permutan los nombres de las variables.
+- Validación de pipelines de evaluación sintética: servir de referencia para comprobar que un arnés de evaluación de razonamiento simbólico produce resultados coherentes antes de escalar a modelos mayores.
+- Docencia y formación: ilustrar con un modelo de 300M y licencia abierta cómo se diseña un benchmark controlado de fidelidad de cómputo, sin coste de GPU elevado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al paper, sección *Same Fit, Different Bindings* (párrafo *Unseen role–name pairs in VarTrace*) y apéndice *Coverage of Role–Name Pairs*, y a un dataset de registros de evaluación (`WUrbane/rebindeval-results`), pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 300M en fp16 se estiman del orden de 0,6-1 GB de pesos, más overhead de activaciones y KV cache (cálculo orientativo, no confirmado por el autor).
-- GPU recomendadas: la model card indica clase de host `a100` para el entrenamiento; para inferencia no se especifica.
-- Cabe en GPU consumer: previsiblemente sí en GPUs consumer con 4-8 GB de VRAM, aunque no está confirmado por el autor.
-- Opciones de despliegue: transformers (`AutoModelForCausalLM` con `subfolder`); el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: alrededor de 2 GB en FP32 para un checkpoint de ~499M de parámetros (la guía de uso carga con `torch_dtype=torch.float32`); aproximadamente 1 GB en FP16/BF16 y menos de 1 GB en cuantización de 4 bits.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; no se requiere A100 ni H100.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso en CPU para inferencia puntual.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `AutoTokenizer` indicando `subfolder`; el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Nota de almacenamiento: el repositorio completo ocupa 32,0 GB porque contiene los 16 modelos; conviene descargar solo la subcarpeta necesaria.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas que permitan una comparativa rigurosa con alternativas de la misma categoría (modelos causales de ~300M). Se indica "no disponible".
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `WUrbane/vartrace-coverage-300m` | 499,0M totales (302,0M no embedding) | no disponible | Benchmark de fidelidad de cómputo y comparación AdamW/Muon | `other` / `base-model-terms` | Hugging Face, 16 subcarpetas |
+| `OptimizerStudy/adamw_300m_4` | 300M (checkpoint base) | no disponible | Modelo base preentrenado con AdamW sobre 24B tokens | no disponible | Hugging Face |
+| `OptimizerStudy/muon_300m_4` | 300M (checkpoint base) | no disponible | Modelo base preentrenado con Muon sobre 24B tokens | no disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VarTrace coverage 300m | 300M (según nombre) | no disponible | no disponible | Hugging Face (0 descargas) |
-| Alternativas de ~300M | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento de estos modelos ni de alternativas externas en la información proporcionada, por lo que la comparación se limita a parámetros, enfoque, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al no haber información sobre el dataset de entrenamiento, no se pueden evaluar sesgos.
-- Riesgo de alucinación: no evaluado; no hay benchmarks ni evaluaciones publicadas.
-- Limitaciones de contexto o idioma: no se especifica longitud de contexto ni idiomas soportados.
-- Restricciones de licencia: la licencia no está indicada, por lo que no se puede asumir uso comercial permitido; conviene contactar con el autor antes de cualquier uso en producción.
-- Repositorio de investigación: 16 subcarpetas con modelos completos y 32 GB de tamaño; no es un artefacto listo para producción ni tiene documentación de rendimiento.
-- Trazabilidad: cada subcarpeta incluye `EXPORT.json`, pero no se detalla el dataset ni el número de tokens de entrenamiento.
-- Madurez: cero descargas y un solo "like" en el momento de la consulta; sin comunidad ni soporte documentado.
-- Compatibilidad: el tag `endpoints_compatible` sugiere despliegue en Inference Endpoints, pero no se confirma ni se detallan requisitos.
+- Modelo de investigación: no está pensado como asistente general; su dominio se restringe a problemas sintéticos de enlaces de variables con aritmética módulo 23.
+- Riesgo de alucinación: alto fuera del formato de entrenamiento; el prompt de ejemplo exige seguir la plantilla exacta de VarTrace.
+- Idioma: solo inglés; no hay soporte multilingüe documentado.
+- Contexto: la longitud de contexto no está especificada, lo que impide planificar tareas de ventana larga.
+- Licencia: `other` con nombre `base-model-terms`; las condiciones concretas no se detallan en la información disponible, por lo que debe revisarse el texto de la licencia antes de cualquier uso comercial.
+- Sesgos: no se documentan sesgos conocidos, pero el entrenamiento es completamente sintético y no representa la distribución del lenguaje natural.
+- Producción: los modelos son checkpoints de un experimento controlado; no hay garantías de estabilidad, ni datos de latencia, ni recetas de cuantización o despliegue a escala.
+- Repositorio de gran tamaño (32,0 GB) con 16 subcarpetas; es fácil cargar la subcarpeta equivocada si no se especifica `subfolder`.
+- La model card indica que la evaluación se realiza sin token de inicio ("no beginn..."), truncado en la información disponible; conviene consultar la model card original para el procedimiento exacto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WUrbane/vartrace-coverage-300m
-- Modelos base referenciados en la model card: `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*` (no se proporcionan URLs directas en la información disponible).
+- Modelo en Hugging Face: https://huggingface.co/WUrbane/vartrace-coverage-300m
+- Página del proyecto RebindEval: https://wenbinwang12.github.io/RebindEval/
+- Código en GitHub: https://github.com/WenbinWang12/RebindEval
+- Colección de modelos RebindEval: https://huggingface.co/collections/WUrbane/rebindeval-models-6b02e99f64daa99e5a95a36a
+- Dataset de registros de evaluación: https://huggingface.co/datasets/WUrbane/rebindeval-results
+- Modelo base AdamW: https://huggingface.co/OptimizerStudy/adamw_300m_4
+- Modelo base Muon: https://huggingface.co/OptimizerStudy/muon_300m_4

@@ -2,95 +2,111 @@
 
 ## Resumen
 
-`mobileclip2-b-person-text-retrieval` es un ajuste fino (fine-tuning) del modelo base `timm/MobileCLIP2-B-OpenCLIP` orientado a la tarea de recuperacion texto-persona y texto-video. Lo publica el usuario de Hugging Face `bassatbassat` y emplea una adaptacion LoRA de rango 16 ya fusionada (merged) sobre los pesos del modelo original. No se trata de un modelo generativo de lenguaje, sino de un modelo de representacion multimodal (vision y texto) especializado en alinear descripciones textuales con imagenes o videos de personas.
+MobileCLIP2-B fine-tuned para recuperación texto-persona es un modelo de visión-lenguaje derivado de `timm/MobileCLIP2-B-OpenCLIP`, ajustado por el autor `bassatbassat` en el marco del benchmark SHAWAF (text-to-person tracklet retrieval). Su propósito es localizar a una persona en vídeo a partir de una descripción textual en lenguaje natural, del estilo "una mujer de pelo largo con vestido rojo que lleva un bolso blanco". Genera embeddings de 512 dimensiones para imagen y texto que se comparan por similitud coseno.
 
-El modelo parte de MobileCLIP2-B, una arquitectura CLIP de tipo dual-encoder (torre de imagen y torre de texto) disenada para eficiencia computacional en dispositivos con recursos limitados. El ajuste fino se ha realizado con una funcion de perdida de identidad InfoNCE combinada con SDM (probablemente una variante de marginado o destilacion de similitudes), bajo un protocolo interno denominado `shawaf-protocol-1.0` y la ejecucion `mobileclip2_b_20261213`. Los datos de entrenamiento provienen de los splits de entrenamiento de varios conjuntos publicos en Hugging Face Hub: ava_actions, cuhk_pedes, hico_det, icfg_pedes, rstpreid, synth_pedes y tvpreid.
+El modelo se apoya en una arquitectura CLIP de dos torres (torre visual y torre de texto) con un vision tower optimizado para eficiencia, propio de la familia MobileCLIP2. El ajuste se realizó con LoRA de rango 16 sobre atención y MLP de ambas torres, fusionado posteriormente en los pesos, y se publica un blend WiSE-FT con α = 0.5 que equilibra la ganancia en dominio con la robustez en vídeo no visto.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un artefacto de investigacion muy especifico, con licencia solo para investigacion, sin descargas ni validacion externa, y pensado para integrarse en un pipeline propietario (claves de registro `mobileclip2_b_ft` y variables de entorno `SHAWAF_MOBILECLIP2_B_FT` y `SHAWAF_FT_ALPHA`). No hay informacion publica sobre benchmarks completos, idiomas soportados ni formatos de cuantizacion. El mejor resultado reportado es Rank-1 de 55,87 en validacion en la epoca 13.
+Es relevante porque demuestra que un modelo ligero (286 MB en FP16, 512 dimensiones de embedding) puede mejorar de forma sustancial el rendimiento zero-shot de su base en tareas de re-identificación de personas con texto, con incrementos de hasta +35,6 puntos de Rank-1 en TVPReid PRID, manteniendo un coste de inferencia de milisegundos por fotograma.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CLIP dual-encoder (MobileCLIP2-B, basado en OpenCLIP) con adaptacion LoRA r16 fusionada |
-| Parametros totales | no disponible (el modelo base MobileCLIP2-B es de escala "B", sin cifra exacta publicada en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el entrenamiento se realiza sobre datasets en ingles, pero no se declara cobertura linguistica) |
-| Licencia | research-only (campo `license: other`, `license_name: research-only`) |
-| Formato de pesos | no disponible (repo de 0,6 GB; se menciona `best.pt`, lo que sugiere PyTorch) |
+| Arquitectura | CLIP de dos torres (visión + texto), base MobileCLIP2-B |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de embeddings, no generativo) |
+| Tipos de cuantización | FP16 (safetensors), FP32 (ONNX) |
+| Idiomas soportados | no disponible (entrenado con datasets en inglés) |
+| Licencia | research-only (`license: other`) |
+| Formato de pesos | safetensors, ONNX, PyTorch `.pt` |
+| Dimensión de embedding | 512 |
+| Resolución de entrada | 224×224 (crops con letterbox a cuadrado) |
+| Librería | open_clip |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es MobileCLIP2-B, una variante de CLIP que emplea un encoder de imagen ligero y un encoder de texto, entrenados de forma contrastiva para alinear pares imagen-texto. Sobre esta base se ha aplicado un ajuste fino con LoRA de rango 16, que posteriormente se ha fusionado en los pesos, de modo que el artefacto final no requiere cargar adaptadores separados. La perdida de entrenamiento combina InfoNCE de identidad con SDM, lo que sugiere un enfasis en discriminar entre identidades de personas y no solo en la similitud generica texto-imagen.
+El modelo parte de `timm/MobileCLIP2-B-OpenCLIP`, un CLIP de dos torres con torre visual optimizada para eficiencia computacional. Sobre esa base se aplicó un ajuste fino con LoRA de rango 16 en las capas de atención y MLP de ambas torres, más la cabeza de proyección visual. El entrenamiento empleó una pérdida InfoNCE con conciencia de identidad combinada con pérdida SDM, durante 15 épocas con batch de 128 por GPU en 2× Tesla T4, tasa de aprendizaje 0.0002 y mejor época de validación la 13 (12,3 GPU-horas en total).
 
-Los datos de entrenamiento se limitan a los splits de entrenamiento de siete conjuntos: ava_actions (acciones en video), cuhk_pedes e icfg_pedes (re-identificacion de peatones), hico_det (interacciones humano-objeto), rstpreid y tvpreid (re-identificacion en video) y synth_pedes (datos sinteticos de peatones). No se especifica el numero de tokens, el numero de pares ni la composicion exacta del dataset. El protocolo `shawaf-protocol-1.0` y la clave de registro `mobileclip2_b_ft` indican que el modelo esta pensado para un entorno de evaluacion propietario, con control del parametro alpha mediante `SHAWAF_FT_ALPHA`.
+Los datos de entrenamiento proceden únicamente de splits de entrenamiento de AVA actions, CUHK-PEDES, HICO-DET, ICFG-PEDES, RSTPReid, SYNTH-PEDES y TVPReid. Nunca se entrenó con Alexandria ni GroOT, que se reservan como conjuntos held-out. Los pesos publicados no son el checkpoint crudo, sino un blend WiSE-FT con α = 0.5 (mitad fine-tuned, mitad base), fijado por el protocolo `shawaf-protocol-1.0` para todas las familias de modelos. En la inferencia, cada tracklet se codifica como ventanas de 8 fotogramas de crops con letterbox, y una consulta se puntúa contra su mejor ventana.
 
 ## Capacidades
 
-- Recuperacion texto-persona: dado un texto descriptivo, recupera imagenes o videos de la persona correspondiente.
-- Recuperacion texto-video: alineacion entre descripciones textuales y clips de video de personas.
-- Representaciones multimodales: genera embeddings de imagen y de texto comparables en un espacio comun.
-- Ajuste especifico de identidad: el uso de InfoNCE de identidad sugiere capacidad para distinguir entre personas distintas.
-- No soporta generacion de texto, razonamiento, codigo ni matematicas (no es un modelo de lenguaje).
-- No se declara soporte de tool calling, function calling ni agentes.
-- Capacidades multilingues: no disponibles.
-- No se declara modo thinking, vision generativa ni audio.
+- Recuperación texto-persona: localiza personas en vídeo o imagen a partir de descripciones textuales de apariencia.
+- Clasificación zero-shot de imágenes (pipeline declarado: `zero-shot-image-classification`).
+- Generación de embeddings de 512 dimensiones para imagen y texto, comparables por similitud coseno.
+- Procesamiento de tracklets de vídeo mediante ventanas de 8 fotogramas y agregación por mejor ventana o promedio.
+- Búsqueda eficiente en galerías grandes: búsqueda exacta top-10 sobre 1M de vectores en 7,3 ms en GPU FP16.
+- Soporte de despliegue en PyTorch (FP16, con y sin `torch.compile`) y en ONNX Runtime (CUDA y CPU).
+- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Busqueda de personas en archivos audiovisuales: indexar un catalogo de videos y recuperar clips que coincidan con una descripcion textual de una persona, usando el espacio embedding compartido del modelo.
-- Re-identificacion en videovigilancia (entorno de investigacion): emplear los embeddings para emparejar apariciones de una misma persona entre camaras, apoyandose en el entrenamiento sobre cuhk_pedes, icfg_pedes y tvpreid.
-- Anotacion asistida de datasets: generar candidatos texto-video para acelerar el etiquetado manual en proyectos de vision por computador.
-- Analisis de contenido deportivo o de acciones: al haberse entrenado con ava_actions, puede usarse para recuperar segmentos de video asociados a descripciones de acciones de personas.
-- Prototipos de busqueda multimodal en movil: al derivar de MobileCLIP2-B, esta pensado para escenarios de baja latencia en dispositivos con recursos limitados.
-- Filtrado y moderacion de contenido: recuperar clips que coincidan con descripciones textuales para revision humana en flujos de moderacion.
-- Investigacion en recuperacion multimodal: servir como baseline ajustado para comparar estrategias de LoRA, InfoNCE y SDM en tareas de recuperacion de personas.
+- Búsqueda de personas en archivos de vídeo: indexar los embeddings de tracklets de un archivo y consultar con descripciones textuales ("hombre con chaqueta negra y vaqueros azules caminando a la izquierda") para localizar el segmento donde aparece la persona descrita. Adecuado por su embedding compacto de 512 dimensiones y su coste de 2,24 ms por fotograma.
+- Análisis forense de grabaciones: filtrar horas de material de vigilancia con consultas en lenguaje natural para reducir el conjunto de candidatos antes de una revisión humana. La búsqueda top-10 sobre 1M de vectores en 7,3 ms permite consultas interactivas.
+- Sistemas de re-identificación en entornos controlados: integrar el modelo en pipelines de seguimiento multi-cámara donde se dispone de tracklets y se quiere asociar descripciones textuales a identidades anónimas, siempre con consentimiento y base legal.
+- Etiquetado asistido de datasets de vídeo: generar descripciones o etiquetas de apariencia para tracklets existentes y verificar coincidencias con el modelo, acelerando la anotación de conjuntos de re-identificación.
+- Evaluación de modelos de visión-lenguaje: usar el modelo como referencia ligera en el protocolo SHAWAF para comparar familias de modelos en recuperación texto-persona.
+- Despliegue en dispositivos con recursos limitados: la torre visual en ONNX FP32 o PyTorch FP16 cabe en GPUs consumer y permite inferencia en tiempo real (2,24 ms por fotograma en T4), útil en aplicaciones de borde con vídeo en directo.
+- Recuperación de moda o atributos de vestimenta: aunque entrenado para personas, el espacio de embeddings permite consultas sobre atributos de apariencia (color de ropa, accesorios) en imágenes de catálogo.
 
 ## Benchmarks y rendimiento
 
-Unico dato publicado en la informacion disponible: Rank-1 de 55,87 en validacion en la epoca 13 (mejor epoca). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con modelos alternativos.
+Resultados del protocolo congelado `shawaf-protocol-1.0`, Rank-1 de tracklet en porcentaje:
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Rank-1 (validacion) | 55,87 | Mejor epoca (13), protocolo `shawaf-protocol-1.0` |
-| Resto de metricas | no disponible | no disponible |
+| Dataset | Zero-shot base | Este modelo | Cambio |
+|---|---:|---:|---:|
+| Alexandria (vídeo de campus, held out) | 70,5 | 76,7 | +6,2 |
+| GroOT-MOT17 combined (held out) | 21,8 | 30,5 | +8,7 |
+| GroOT-MOT17 appearance (held out) | 22,1 | 28,8 | +6,7 |
+| RSTPReid test | 30,7 | 51,4 | +20,7 |
+| ICFG-PEDES test | 22,6 | 41,9 | +19,3 |
+| TVPReid PRID | 25,4 | 60,9 | +35,6 |
+| TVPReid iLIDS | 15,3 | 34,7 | +19,3 |
+| TVPReid Duke | 16,8 | 41,5 | +24,7 |
+
+Coste de despliegue medido en Kaggle Tesla T4:
+
+| Paso | Coste |
+|---|---:|
+| Torre visual, PyTorch FP16 (batch 32) | 2,24 ms / fotograma |
+| Torre visual, PyTorch FP16 + torch.compile | 2,19 ms / fotograma |
+| Torre visual, ONNX Runtime CUDA FP32 | 10,23 ms / fotograma |
+| Consulta de texto, PyTorch FP16 (batch 1) | 7,3 ms |
+| Búsqueda exacta top-10 sobre 1M vectores (GPU FP16) | 7,3 ms |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repo pesa 0,6 GB, lo que sugiere que el modelo en precision completa cabe en GPUs de consumo con holgura (orientativo: menos de 2 GB en fp16 para los pesos, mas memoria para activaciones y batch).
-- GPU recomendadas: no disponibles en la informacion; por el diseno MobileCLIP2-B se orienta a GPUs de consumo y a inferencia en dispositivo.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del repo y la naturaleza del modelo base, aunque no se confirma en la model card.
-- Opciones de despliegue: no se documentan; el uso previsto es mediante el registro `mobileclip2_b_ft` y la variable `SHAWAF_MOBILECLIP2_B_FT=best.pt`, lo que implica un pipeline propietario. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un CLIP).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el checkpoint FP16 ocupa 286 MB, por lo que la inferencia cabe en menos de 1 GB de VRAM con batch pequeño; el archivo ONNX FP32 ocupa 330 MB.
+- GPU recomendadas: cualquier GPU con soporte CUDA; los datos de rendimiento se midieron en Tesla T4. En GPUs consumer como RTX 3060, RTX 4060 o RTX 4090 el modelo cabe holgadamente.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM; también es viable en CPU con ONNX Runtime, aunque con mayor latencia.
+- Opciones de despliegue: PyTorch con `open_clip` (FP16 y `torch.compile`), ONNX Runtime (CUDA o CPU). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Latencia y throughput: 2,24 ms por fotograma en la torre visual (T4, FP16, batch 32); 7,3 ms por consulta de texto; 7,3 ms para búsqueda top-10 sobre 1M de vectores. En el momento de la búsqueda solo se ejecuta el codificador de texto, ya que los vectores de la galería están almacenados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Embedding | Contexto / protocolo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mobileclip2-b-person-text-retrieval | no disponible (base MobileCLIP2-B) | no disponible | Rank-1 55,87 (validacion propia) | research-only | Hugging Face, 0 descargas |
-| MobileCLIP2-B (base) | no disponible | no disponible | no disponible en esta informacion | segun modelo original | Hugging Face (timm) |
-| CLIP ViT-B/32 | no disponible | no disponible | no disponible en esta informacion | MIT (original) | Amplia |
-| SigLIP base | no disponible | no disponible | no disponible en esta informacion | Apache 2.0 (segun variante) | Amplia |
+| Este modelo (MobileCLIP2-B SHAWAF) | CLIP de dos torres fine-tuned | 512 | Tracklets de 8 fotogramas, protocolo SHAWAF | research-only | Hugging Face |
+| `timm/MobileCLIP2-B-OpenCLIP` (base) | CLIP de dos torres | 512 | Mismo protocolo, sin fine-tune | según modelo base | Hugging Face |
+| Otros dos modelos fine-tuned de SHAWAF | CLIP de dos torres (más pesados) | no disponible | Mismo protocolo | research-only | Repositorio SHAWAF |
 
-No se dispone de datos de rendimiento comparables en la informacion proporcionada; la comparativa se limita a la licencia y la disponibilidad.
+El modelo base zero-shot obtiene resultados inferiores en todos los conjuntos evaluados (por ejemplo, 25,4 frente a 60,9 en TVPReid PRID). Los otros dos modelos fine-tuned de SHAWAF son más pesados y con torre visual más lenta según la model card, pero no se proporcionan sus cifras concretas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia research-only: no permite uso comercial sin autorizacion explicita del autor.
-- Modelo de nicho con 0 descargas y 0 likes: sin validacion externa ni comunidad que reporte fallos.
-- Sin informacion sobre sesgos: los datasets de peatones y re-identificacion suelen presentar sesgos demograficos y de escena no documentados aqui.
-- Riesgo de alucinacion: en un modelo de recuperacion, el equivalente es recuperar coincidencias falsas cuando la descripcion textual es ambigua o la persona no esta en el corpus.
-- Limitaciones de contexto e idioma: no se declara cobertura linguistica; el entrenamiento se apoya en datasets en ingles, por lo que el rendimiento en castellano es incierto.
-- Dependencia de un pipeline propietario: requiere las variables `SHAWAF_MOBILECLIP2_B_FT` y `SHAWAF_FT_ALPHA` y la clave de registro `mobileclip2_b_ft`, sin documentacion publica del protocolo.
-- El formato de pesos no se especifica; el uso de `best.pt` sugiere PyTorch, pero no se garantiza compatibilidad con herramientas estandar.
-- Uso en produccion desaconsejado sin evaluacion propia: no hay benchmarks reproducibles ni conjunto de validacion publico.
+- Licencia research-only: no está permitido el uso comercial sin autorización expresa del autor.
+- Uso responsable: la recuperación de personas puede emplearse para vigilancia; debe usarse solo donde las personas estén informadas y la ley lo permita, y no para identificar o rastrear a individuos concretos sin consentimiento.
+- Precisión reducida en configuraciones de cámara no vistas y en consultas que describen acciones en lugar de apariencia; el Rank-1 de GroOT en consultas solo de acción se mantiene en un solo dígito.
+- Entrenado con datasets públicos de re-identificación y captioning de personas, por lo que puede heredar sesgos demográficos y de apariencia presentes en esos conjuntos.
+- No es un modelo generativo: no produce texto ni razonamiento; su uso se limita a embeddings y recuperación.
+- Los idiomas soportados no están documentados; los datasets de entrenamiento están en inglés, por lo que las consultas en otros idiomas pueden degradar el rendimiento.
+- El blend WiSE-FT α = 0.5 sacrifica parte de la ganancia en dominio a cambio de robustez en vídeo no visto; los pesos crudos (`best.pt`) no son los recomendados para uso general.
+- El modelo no se entrenó con Alexandria ni GroOT, por lo que los resultados en esos conjuntos son una estimación honesta de generalización, pero no garantizan el rendimiento en otros dominios de vídeo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bassatbassat/mobileclip2-b-person-text-retrieval
-- Modelo base (referencia): https://huggingface.co/timm/MobileCLIP2-B-OpenCLIP
-- Repositorio de MobileCLIP2 (referencia): https://github.com/apple/ml-mobileclip
-- Paper de MobileCLIP2 (referencia): no disponible en la informacion proporcionada
-- Demo: no disponible
+- Hugging Face: https://huggingface.co/bassatbassat/mobileclip2-b-person-text-retrieval
+- Modelo base: https://huggingface.co/timm/MobileCLIP2-B-OpenCLIP
+- Repositorio GitHub del benchmark SHAWAF: https://github.com/BASSAT-BASSAT/Benchmarking-Video-Image-language-models-for-Tracklet-retrieval-
+- Sitio de resultados: https://bassat-bassat.github.io/Benchmarking-Video-Image-language-models-for-Tracklet-retrieval-/site/

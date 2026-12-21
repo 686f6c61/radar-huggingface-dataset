@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Mangaba-RaioX-Torax es un clasificador binario de radiografías de tórax pediátricas que distingue entre imagen normal y presencia de neumonía. Lo desarrolla Mangaba AI, un proyecto en constitución liderado por Dheiver Santos, y se construye como un ajuste fino del modelo multimodal biomédico BiomedCLIP de Microsoft (ViT-B/16 con codificador de texto PubMedBERT). El modelo resuelve una tarea acotada de cribado asistido: dada una radiografía, devuelve una probabilidad de neumonía calibrada mediante un umbral configurable.
+Mangaba-RaioX-Torax es un modelo de clasificacion de imagenes medicas desarrollado por Mangaba AI (Brasil) que distingue radiografias de torax pediatricas entre "normal" y "pneumonia". Se construye sobre el modelo base multimodal biomedico microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224, del que hereda el codificador visual ViT-B/16 y el codificador de texto PubMedBERT, y aplica un ajuste fino parcial (los 4 ultimos bloques del ViT, la norma final y la proyeccion) junto con una cabeza de clasificacion de 2 clases inicializada a partir de los vectores de texto.
 
-Técnicamente no es un modelo generativo ni un LLM, sino un clasificador de imagen derivado de un CLIP: se reutiliza el codificador visual de BiomedCLIP, se ajustan sus cuatro últimos bloques y se añade una cabeza lineal de dos clases inicializada a partir de los embeddings de texto del propio modelo base. El conjunto completo de pesos ocupa unos 86,2 millones de parámetros (0,3 GB en safetensors), lo que permite inferencia en CPU o en GPU de consumo.
+El modelo tiene 86.192.898 parametros en total (aproximadamente 86 M, correspondientes al backbone ViT-B/16 mas la cabeza), un tamano de repositorio de 0,3 GB y se distribuye en formato safetensors bajo licencia MIT. Su relevancia radica en que demuestra un ajuste fino ligero y reproducible (cinco epocas, unos 30 minutos en un Mac M5) sobre un backbone biomedico preentrenado, alcanzando un AUC de 0,982 en el conjunto de test oficial de la base de datos Kermany et al., con una sensibilidad del 99,0% para pneumonia a un umbral de 0,5.
 
-Su relevancia es doble: por un lado, demuestra que un ajuste ligero de un CLIP biomédico puede mejorar de forma sustancial la detección de neumonía respecto al modelo base sin entrenamiento (AUC 0,982 frente a 0,922 en el test oficial); por otro, publica intervalos de confianza y advierte explícitamente de que no es un dispositivo médico. La licencia MIT y el formato abierto facilitan su reproducción, aunque el alcance clínico está limitado a población pediátrica de un único hospital.
+No es un dispositivo medico: el propio autor lo posiciona como herramienta de investigacion y triaje asistido, siempre con revision de un medico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP biomédico: ViT-B/16 (codificador de imagen) + PubMedBERT (codificador de texto), con cabeza lineal de 2 clases |
+| Arquitectura | ViT-B/16 (codificador visual de BiomedCLIP) + cabeza lineal de 2 clases |
 | Parametros totales | 86.192.898 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de clasificación de imagen, no aplica ventana de texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors en fp32/fp16 según el checkpoint; no se documentan variantes GGUF ni cuantizaciones oficiales) |
-| Idiomas soportados | portugués (pt), inglés (en) |
+| Longitud de contexto | no disponible (modelo de clasificacion de imagen, sin contexto textual de entrada) |
+| Tipos de cuantizacion | no disponible (solo se documenta safetensors en fp32/fp16 segun el backbone; no se publican variantes GGUF ni cuantizadas) |
+| Idiomas soportados | pt, en (etiquetas de clase y documentacion; el modelo no genera texto) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 |
-| Pipeline | image-classification |
-| Tamaño del repo | 0,3 GB |
-| Resolución de entrada | 224 × 224 (heredada de ViT-B/16 del modelo base) |
-| Dataset de entrenamiento | hf-vision/chest-xray-pneumonia (Kermany et al., CC BY 4.0) |
+| Formato de pesos | safetensors (model.safetensors) + config.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BiomedCLIP, un CLIP entrenado con pares imagen-texto biomédicos (PubMedBERT como codificador de texto y ViT-B/16 como codificador visual). Sobre esa base se descongelan únicamente los cuatro últimos bloques del transformer visual, la norma final y la proyección, con una tasa de aprendizaje de 1e-5; la cabeza de clasificación de dos clases se entrena con tasa 1e-3 y se inicializa a partir de los vectores de texto del propio CLIP, lo que aprovecha el alineamiento imagen-texto previo en lugar de partir de pesos aleatorios.
+El modelo parte de BiomedCLIP (ViT-B/16 como codificador visual y PubMedBERT como codificador de texto), un modelo multimodal contrastivo preentrenado en pares imagen-texto biomedicos. Sobre ese backbone se ajustan los 4 ultimos bloques del codificador de imagen, la norma final y la proyeccion, con una tasa de aprendizaje de 1e-5; la cabeza de clasificacion de 2 clases se inicializa a partir de los vectores de texto del propio BiomedCLIP y se entrena con una tasa de 1e-3. El entrenamiento usa perdida ponderada por clases, recorte y rotacion ligeros, cinco epocas y lotes de 32, con un 10% de las imagenes de entrenamiento separadas para validacion.
 
-Los datos de entrenamiento son 5.216 radiografías de tórax del conjunto de Kermany et al. (CC BY 4.0), con un 10 % separado para validación. El ajuste se realizó durante cinco épocas, con lote de 32, pérdida ponderada por clase para compensar el desbalance, y aumentación ligera (recorte y rotación). Según la model card, el entrenamiento completo llevó aproximadamente 30 minutos en un Mac con chip M5, lo que da una idea de la ligereza del procedimiento. El checkpoint publicado contiene el codificador visual completo (con los bloques ajustados) más la cabeza lineal en `model.safetensors`, y se carga mediante `open_clip_torch` reconstruyendo el backbone desde `config.json`.
+Los datos provienen del conjunto Kermany et al., "Labeled Optical Coherence Tomography (OCT) and Chest X-Ray Images for Classification" (CC BY 4.0), con 5.216 radiografias de entrenamiento. No se menciona uso de RLHF, DPO ni tecnicas de alineacion adicionales; se trata de un ajuste supervisado de clasificacion. La innovacion tecnica destacable es el ajuste parcial muy ligero del backbone (solo los ultimos bloques y la proyeccion) combinado con la inicializacion de la cabeza desde los embeddings de texto, lo que permite obtener un clasificador especifico de dominio con un coste computacional minimo.
 
 ## Capacidades
 
-- Clasificación binaria de radiografías de tórax en las categorías normal y neumonía.
-- Salida de probabilidad calibrable: el umbral por defecto es 0,5 y el autor recomienda reajustarlo con imágenes del propio centro para equilibrar sensibilidad y especificidad.
-- Aprovechamiento del alineamiento imagen-texto de BiomedCLIP para inicializar la cabeza de clasificación.
-- Inferencia ligera: 86,2 millones de parámetros, ejecutable en CPU o GPU de consumo.
-- Carga e integración mediante `open_clip_torch` y `safetensors`, con un snippet de uso documentado en la model card.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un clasificador de imagen.
-- Capacidades multilingües limitadas a la metadata (pt/en); la tarea en sí no depende del idioma.
+- Clasificacion binaria de radiografias de torax pediatricas en "normal" o "pneumonia".
+- Salida de probabilidad calibrada por clase (softmax sobre 2 logits), con umbral configurable en config.json (por defecto 0,5).
+- Extraccion de embeddings visuales normalizados mediante el codificador ViT-B/16 ajustado.
+- Inferencia sobre imagenes RGB redimensionadas a 224x224 (preprocesado estandar de open_clip).
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling ni capacidades de agente.
+- No soporta vision generalista ni otras modalidades (audio, video, texto libre).
+- Documentacion y etiquetas en portugues de Brasil e ingles.
 
 ## Casos de uso
 
-- Cribado asistido en radiología pediátrica: el modelo prioriza la sensibilidad (99,0 % en el test oficial), por lo que puede usarse como primera pasada para marcar radiografías sospechosas y priorizar la revisión del radiólogo, siempre con confirmación humana.
-- Triaje en entornos con recursos limitados: al ejecutarse en CPU o GPU de consumo y pesar 0,3 GB, puede desplegarse en estaciones de trabajo modestas para prefiltrar estudios antes de la lectura especializada.
-- Investigación en imagen médica: sirve como línea base reproducible (licencia MIT, pesos abiertos, script de carga documentado) para comparar estrategias de ajuste fino de CLIP biomédicos en tareas de clasificación binaria.
-- Docencia y formación: permite ilustrar el comportamiento de un clasificador con umbral ajustable y mostrar la diferencia entre sensibilidad y especificidad en un contexto clínico realista.
-- Validación de pipelines de datos: útil para probar cadenas de preprocesado (redimensionado a 224×224, normalización, conversión a RGB) antes de integrar modelos más complejos.
-- Auditoría de sesgo y equidad: al estar entrenado con datos de un único hospital (Guangzhou, China), puede emplearse para estudiar cómo se degrada el rendimiento al transferir a otras poblaciones o equipos, midiendo de nuevo sensibilidad y especificidad.
-- Prototipado de herramientas de apoyo a la decisión: integrable en un servicio que devuelva probabilidad y etiqueta, con registro de umbral y versión del modelo para trazabilidad.
+- Triaje asistido en investigacion pediatrica: el modelo puede priorizar radiografias con alta probabilidad de pneumonia (sensibilidad del 99,0% a umbral 0,5) para que el radiologo las revise primero, reduciendo el tiempo hasta el diagnostico en entornos con alta carga asistencial.
+- Validacion de pipelines de clasificacion medica: sirve como referencia reproducible para comparar clasificadores propios sobre el mismo conjunto de test (624 radiografias, 390 con pneumonia) y medir AUC, sensibilidad y especificidad.
+- Prototipado de sistemas de ayuda al diagnostico en paises lusofonos: al estar documentado en portugues y bajo licencia MIT, facilita la integracion en proyectos de IA soberana on-premises promovidos por Mangaba AI en Brasil.
+- Educacion e investigacion en imagenes medicas: el codigo de uso (open_clip + safetensors) permite a estudiantes e investigadores inspeccionar embeddings y ajustar el umbral segun el equilibrio sensibilidad/especificidad deseado.
+- Ajuste de umbral por servicio clinico: el modelo expone el umbral en config.json y permite recalibrarlo con radiografias del propio hospital para adaptar el punto de operacion a la prevalencia local.
+- Benchmark de tecnicas de ajuste parcial en backbones biomedicos: dado que solo se ajustan 4 bloques del ViT y la cabeza, es un caso de estudio util para medir cuanto rendimiento se obtiene con un coste de entrenamiento de unos 30 minutos en hardware consumer (Mac M5).
+- Filtrado previo en conjuntos de datos de investigacion: puede usarse para etiquetar automaticamente grandes volumenes de radiografias pediatricas antes de una revision manual, aprovechando su alta sensibilidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el test oficial del conjunto (624 radiografías, 390 con neumonía), sin imágenes de ese test en el entrenamiento. Intervalos de confianza del 95 % por remuestreo.
+Resultados publicados en la model card sobre el test oficial de la base Kermany et al. (624 radiografias, 390 con pneumonia), sin imagenes de test en entrenamiento; intervalos de confianza del 95% por remuestreo:
 
-| Modelo | Acierto | AUC | Sensibilidad | Especificidad |
+| Modelo | Acerto | AUC | Sensibilidad | Especificidad |
 |---|---|---|---|---|
-| BiomedCLIP sin entrenamiento (texto) | 84,1 % | 0,922 | 81,5 % | 88,5 % |
-| Mangaba-RaioX-Torax (umbral 0,5) | 89,9 % (87,5–92,3) | 0,982 (0,974–0,989) | 99,0 % | 74,8 % |
+| BiomedCLIP sin entrenamiento (texto) | 84,1% | 0,922 | 81,5% | 88,5% |
+| Mangaba-RaioX-Torax (umbral 0,5) | 89,9% (87,5-92,3) | 0,982 (0,974-0,989) | 99,0% | 74,8% |
 
-El umbral de 0,5 está orientado a no dejar pasar neumonías, a costa de una especificidad más baja (74,8 %). El autor indica que para otro equilibrio debe reajustarse el umbral con imágenes del propio servicio. No se han publicado resultados de benchmarks en la información disponible más allá de esta tabla.
+El umbral de 0,5 prioriza no dejar pasar casos de pneumonia, a costa de una especificidad del 74,8%. El autor indica que para otro equilibrio debe ajustarse el umbral con radiografias del propio servicio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 86,2 millones de parámetros; en la práctica, unos pocos cientos de MB con precisión reducida y overhead de activaciones para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas de consumo como RTX 3060, RTX 4060 o superiores son suficientes. También funciona en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en equipos sin GPU dedicada.
-- Opciones de despliegue: `open_clip_torch` con `safetensors` (flujo documentado por el autor); al ser un clasificador de imagen, no aplican vLLM, TGI o llama.cpp. Puede servirse con FastAPI, TorchServe o un contenedor propio.
-- Latencia y throughput estimados: no disponibles de forma oficial; el entrenamiento de cinco épocas en un Mac M5 en unos 30 minutos sugiere una inferencia del orden de milisegundos por imagen en hardware moderno, aunque no se publican cifras.
+- VRAM estimada para inferencia: el repositorio ocupa 0,3 GB en safetensors; en fp32 el modelo ronda los 0,35 GB de pesos, por lo que la inferencia cabe holgadamente en cualquier GPU con 1-2 GB de VRAM libre, incluyendo GPUs integradas y Apple Silicon.
+- GPU recomendadas: no requiere GPU de datacenter; funciona en CPU, en GPUs consumer (RTX 3060, RTX 4090, etc.) y en Apple Silicon (el entrenamiento se realizo en un Mac M5 en unos 30 minutos).
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en CPU para lotes pequenos.
+- Opciones de despliegue: el codigo de referencia usa open_clip_torch, torch, safetensors y huggingface_hub; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; por el tamano del modelo (ViT-B/16, 86 M de parametros) se espera inferencia de milisegundos por imagen en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mangaba-RaioX-Torax | 86,2 M | Clasificación binaria de neumonía en radiografía | 224×224 | AUC 0,982; sens. 99,0 %; esp. 74,8 % | MIT | Hugging Face |
-| microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 | no disponible en la información | CLIP imagen-texto biomédico (zero-shot) | 224×224 | AUC 0,922 en el mismo test (sin ajuste) | MIT | Hugging Face |
-| Clasificadores CNN típicos sobre chest-xray-pneumonia (p. ej. ResNet/VGG) | variable | Clasificación binaria de neumonía | variable | no disponible en la información | variable | múltiples repositorios |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mangaba-RaioX-Torax | 86,2 M | Imagen 224x224 | AUC 0,982; exactitud 89,9% en test Kermany | MIT | Hugging Face (mangaba-ai) |
+| microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 | no disponible en la informacion (backbone ViT-B/16 + PubMedBERT) | Imagen 224x224 + texto | AUC 0,922; exactitud 84,1% en el mismo test (sin ajuste) | MIT | Hugging Face (microsoft) |
+| Clasificadores CNN entrenados desde cero sobre Kermany et al. | no disponible | Imagen variable | no disponible en la informacion proporcionada | variable | multiple en Hugging Face |
 
-La comparación directa con otros clasificadores específicos de neumonía no está disponible en la información proporcionada; el único contraste documentado es frente al modelo base sin ajuste.
+La comparativa directa disponible es frente al propio backbone BiomedCLIP sin ajuste, donde Mangaba-RaioX-Torax mejora la exactitud en 5,8 puntos y el AUC en 0,060. No se han publicado comparaciones con otros clasificadores de pneumonia en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: el autor lo declara explícitamente para investigación y cribado asistido, siempre con revisión de un médico.
-- Sesgo de dominio: entrenado con imágenes pediátricas de un único hospital (Guangzhou, China); en adultos o con otros equipos el rendimiento debe medirse de nuevo.
-- Solo dos clases: no distingue neumonía bacteriana de viral ni detecta otras patologías.
-- Especificidad moderada en el umbral por defecto (74,8 %), lo que implica falsos positivos; requiere calibración del umbral por centro.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea fuera de distribución.
-- Licencia MIT para los pesos ajustados, con la salvedad de que el modelo base mantiene la licencia de sus autores (MIT según la model card); conviene verificar los términos del dataset de Kermany et al. (CC BY 4.0) para uso comercial.
-- La titularidad del proyecto está registrada a nombre del fundador hasta la constitución de la empresa, lo que puede afectar a la formalización de licencias en producción.
-- No se documentan cuantizaciones oficiales ni cifras de latencia/throughput, lo que limita la planificación de despliegues a gran escala.
+- No es un dispositivo medico: uso previsto exclusivamente para investigacion y triaje asistido, siempre con revision de un medico.
+- Sesgo de dominio: las imagenes son pediatricas y provienen de un unico hospital (Guangzhou, China); en adultos o con otros equipos el rendimiento debe medirse de nuevo.
+- Solo dos clases: no distingue pneumonia bacteriana de viral ni detecta otras patologias.
+- Especificidad limitada al umbral 0,5 (74,8%), lo que implica falsos positivos frecuentes; el umbral debe recalibrarse por servicio.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si existe riesgo de clasificaciones erroneas en imagenes fuera de distribucion.
+- Licencia MIT para el modelo, pero el backbone base pertenece a Microsoft y sigue su licencia (MIT); la titularidad del ajuste esta registrada a nombre del fundador de Mangaba AI hasta la constitucion del CNPJ.
+- No se documentan cuantizaciones ni formatos alternativos (GGUF, ONNX), lo que limita su despliegue en entornos sin PyTorch/open_clip.
+- El modelo no procesa texto de entrada ni genera explicaciones; solo devuelve una probabilidad binaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-RaioX-Torax
 - Modelo base: https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224
-- Dataset: https://huggingface.co/datasets/hf-vision/chest-xray-pneumonia
-- Informe del autor: https://www.mangaba.ia.br/artigos/raio-x-torax-biomedclip-ajustado
+- Coleccion de modelos de tarea de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-de-tarefa-6b0c19c9f9d501e3a87187e4
+- Todos los modelos de Mangaba AI: https://huggingface.co/mangaba-ai
+- Relatorio del autor: https://www.mangaba.ia.br/artigos/raio-x-torax-biomedclip-ajustado
 - Sitio de Mangaba AI: https://mangaba.ia.br
+- Dataset: hf-vision/chest-xray-pneumonia (referenciado en los tags del Hub)

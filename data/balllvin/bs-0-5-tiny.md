@@ -2,102 +2,106 @@
 
 ## Resumen
 
-BS-0.5-Tiny es un adaptador LoRA de rango 48 (193 MB) desarrollado por el usuario balllvin sobre el modelo base LFM3-1.7B-Abliterated-Arete-NVFP4, una variante del modelo Liquid Foundation Model de 1.700 millones de parametros. Su proposito no es mejorar las capacidades generales del modelo base, sino ensenarle a manejar correctamente el protocolo PTC (Programmatic Tool Calling) del DeepSeek Harness (`@deepseek-ai/dsh`) y del entorno de codigo BS Code (`Balllvin/BS`), permitiendo que un modelo de 1.7B ejecute llamadas a herramientas con sintaxis valida en lugar de fallar sistematicamente.
+BS-0.5-Tiny es un adaptador LoRA de rango 48 (193 MB) desarrollado por el usuario balllvin, entrenado sobre el modelo base LFM3-1.7B-Abliterated-Arete-NVFP4 (una variante de 1.700 millones de parámetros de la familia LFM3 de Liquid AI). Su propósito no es mejorar las capacidades generales del modelo base, sino adaptarlo específicamente para operar como controlador de herramientas dentro de dos entornos de agente concretos: BS Code (bscode) y DeepSeek Harness en modo PTC (run_code), tanto con trabajo en equipo entre agentes activado como desactivado.
 
-El adaptador se presenta como el primer hito de adaptacion al harness de una serie mayor (BS-1.0-Tiny), y su metrica principal es un indice compuesto de calidad que sube de 32,7 a 53,7 sobre 100, impulsado sobre todo por la tasa de ejecucion valida de herramientas PTC, que pasa de un 0,6% a un 68,2%. El modelo base mantiene una ventana de contexto de 131.000 tokens y el adaptador preserva las etiquetas think para el razonamiento interno.
+El problema que resuelve es muy concreto: el modelo base de 1.7B falla el 99,4% de sus llamadas a herramientas (172 de 173) en el harness estándar de DeepSeek porque emite sintaxis no-PTC malformada, y no consigue editar ni un solo archivo en 20 tareas de programación. El adaptador eleva la tasa de ejecución válida de herramientas al 68,2% y logra resolver 1 de cada 6 reparaciones de bugs multiarchivo de extremo a extremo, con un índice compuesto de calidad que pasa de 32,7 a 53,7 sobre 100.
 
-Es relevante porque demuestra que un ajuste fino de bajo rango y bajo coste puede convertir a un modelo pequeno, incapaz de operar un harness agentico, en un ejecutor funcional de herramientas con capacidad real de lectura, parcheo y verificacion de repositorios, sin degradar su coherencia general.
+Es relevante ahora porque demuestra que un adaptador pequeño (193 MB) puede convertir un modelo de 1.7B en un agente de código funcional dentro de un harness específico, sin degradar la coherencia general (90% en arete_guard). No obstante, sigue siendo un adaptador de iniciación: en depuración multi-paso compleja entra en bucles repetidos de llamadas a herramientas y a veces edita archivos que no debía tocar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 48) sobre transformer LFM3-1.7B (modelo base NVFP4) |
-| Parametros totales | 1.700 millones (modelo base); adaptador de 193 MB |
+| Arquitectura | LoRA (PEFT) sobre LFM3-1.7B; rango 48 |
+| Parametros totales | 1.7B en el modelo base; adaptador de 193 MB |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.000 tokens (heredada del modelo base) |
-| Tipos de cuantizacion | NVFP4 en el modelo base; adaptador en safetensors |
-| Idiomas soportados | ingles (en) |
-| Licencia | lfm1.0 (Liquid AI LFM License), etiquetada como "other" en Hugging Face |
-| Formato de pesos | safetensors (PEFT/LoRA); variante MLX para Apple Silicon |
+| Longitud de contexto | 131k tokens (según la model card del adaptador) |
+| Tipos de cuantizacion | NVFP4 (modelo base NVIDIA), MLX (modelo base Apple Silicon) |
+| Idiomas soportados | inglés (en) |
+| Licencia | lfm1.0 (Liquid AI) + MITNC-1.0 (MIT + NO CLAUDE) para el adaptador |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 48 acoplado al modelo base LFM3-1.7B-Abliterated-Arete-NVFP4, una build del LFM3 de 1.7B cuantizada en NVFP4 (formato de 4 bits de NVIDIA) y con la capa de rechazo atenuada ("abliterated"), ademas de una variante MLX para Apple Silicon. El entrenamiento se ha orientado especificamente al protocolo PTC del DeepSeek Harness y a BS Code, con el objetivo de corregir la incapacidad del modelo base de emitir llamadas a herramientas bien formadas: segun la model card, el base falla el 99,4% (172 de 173) de sus llamadas en el harness estandar por sintaxis no-PTC malformada.
+El adaptador se monta sobre LFM3-1.7B en su variante "Abliterated-Arete" cuantizada en NVFP4, con una versión MLX equivalente para Apple Silicon. El adaptador en sí es un LoRA de rango 48 entrenado con la librería PEFT, y se aplica mediante `PeftModel.from_pretrained` o mediante vLLM con `--enable-lora`. El modelo base pertenece a la familia LFM3 de Liquid AI, con 1.7B parámetros y una ventana de contexto de 131k tokens según la documentación del adaptador.
 
-El conjunto de evaluacion asociado es `balllvin/BS-1.0-Tiny-Evals`, que agrupa cuatro pruebas emparejadas: ejecucion valida de herramientas PTC, tasa de exito en tareas estandar de `dsh`, reparacion multiarchivo de bugs en `bscode` y coherencia general/no rechazo (`arete_guard`). No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion principal es la adaptacion al harness: el adaptador aprende a estructurar llamadas `run_code` validas y a operar con equipos de agentes activados o desactivados.
+El entrenamiento se centró en la adaptación al harness (harness-adaptation), no en capacidades generales de código o seguridad: el autor indica explícitamente que BS-0.5-Tiny es el primer hito y que BS-1.0-Tiny construirá encima capacidades más profundas de programación y seguridad. El dataset de evaluación asociado es `balllvin/BS-1.0-Tiny-Evals`, con trazas, prompts y calificaciones inspeccionables. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con etiquetas think habilitadas (`enable_thinking=True`).
-- Ejecucion de herramientas PTC (`run_code`) con sintaxis valida en el DeepSeek Harness: 68,2% de llamadas correctas frente al 0,6% del base.
-- Agent teamwork: funciona con equipos de agentes activados o desactivados (`max_agents` configurable).
-- Agencia sobre repositorios: lectura, parcheo y verificacion de codebases multiarchivo (1 de 6 reparaciones end-to-end resueltas).
-- Integracion con BS Code (`bscode`) como proveedor local via API compatible con OpenAI.
-- Capacidad multilingue limitada al ingles.
-- No se documentan capacidades de vision, audio ni otras modalidades.
+- Ejecución de herramientas en modo PTC (run_code) dentro de DeepSeek Harness, con tasa de llamadas válidas del 68,2% frente a menos del 1% del base.
+- Edición real de repositorios multiarchivo: lectura, parcheo y verificación de código (1 de 6 reparaciones de bugs/seguridad resueltas de extremo a extremo).
+- Trabajo en equipo entre agentes (agent teamwork) activado o desactivado, configurable en bscode (`max_agents`) y en el YAML de DeepSeek Harness.
+- Modo de razonamiento (thinking) habilitado por defecto; se recomienda `enable_thinking=True` y no truncar `max_tokens`.
+- Generación de texto general con coherencia mantenida (90% en arete_guard, sin caída respecto al base).
+- Soporte de integración con vLLM (LoRA), transformers + PEFT, y el motor `brainspa_lfm3serve` para Apple Silicon con runtime ANE/Metal 4.
+- Capacidades multilingües: solo inglés declarado.
+- No se declaran capacidades de visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Automatizacion de reparacion de bugs en repositorios: el adaptador permite que un modelo de 1.7B lea archivos, aplique parches y verifique cambios en codebases multiarchivo, con una tasa de exito end-to-end del 16,7% en las pruebas del autor, adecuado para tareas acotadas y supervision humana.
-- Agente local en Apple Silicon: desplegado con el motor `brainspa_lfm3serve` sobre Metal 4/ANE, sirve como asistente de codigo en local sin dependencia de la nube, con contexto de hasta 131.000 tokens.
-- Ejecucion de herramientas en pipelines PTC: integrable en el DeepSeek Harness para tareas que requieren llamadas programaticas a herramientas, reduciendo un 32,8% las llamadas desperdiciadas (de 555 a 373).
-- Prototipado de equipos de agentes: con `agent-team` activado y `max_agents` a 3, sirve para experimentar con coordinacion multiagente en tareas de codigo de baja complejidad.
-- Asistente de CI/CD acotado: como proveedor local en BS Code, puede automatizar la inspeccion y correccion de archivos en flujos de integracion, siempre con validacion posterior.
-- Evaluacion de harness y protocolos: util como banco de pruebas reproducible para medir la calidad de ejecucion de herramientas PTC, dado que todas las trazas y notas son inspeccionables en el dataset de evaluacion.
+- Automatización de agentes de código en local: el adaptador convierte un modelo de 1.7B en un agente capaz de leer, parchear y verificar repositorios dentro de bscode o DeepSeek Harness, lo que permite desplegar flujos de agente en hardware modesto (Apple Silicon o GPUs NVIDIA Blackwell con NVFP4).
+- Reparación de bugs multiarchivo en pipelines de CI: con una tasa de resolución de 1/6 en tareas de seguridad/bugs y 16,7% en reparación multiarchivo de bscode, es adecuado para triaje automático de incidencias sencillas y generación de parches candidatos que luego revisa un humano.
+- Ejecución controlada de código en sandbox: el modo PTC (run_code) permite que el modelo invoque herramientas de forma estructurada, reduciendo llamadas malformadas (de 555 a 373 llamadas desperdiciadas, un 32,8% menos) en entornos donde la ejecución de código debe ser validada.
+- Orquestación multi-agente con presupuesto reducido: con `max_agents` configurable (por ejemplo 3) y teamwork activado o desactivado, sirve para prototipar arquitecturas de equipo de agentes en portátiles o estaciones con Apple Silicon.
+- Asistente de edición de código en IDE o CLI: integrado vía API local compatible con OpenAI (`http://127.0.0.1:8080/v1`), puede atender consultas de edición y navegación de repositorio con contexto de hasta 131k tokens.
+- Evaluación e investigación de adaptadores de harness: al publicarse el dataset de trazas y calificaciones, es útil como referencia reproducible para estudiar cómo adaptar modelos pequeños a protocolos de tool calling concretos.
+- Servicio de generación de texto en inglés con razonamiento: para tareas de texto general en inglés donde se quiera mantener coherencia (90% en arete_guard) con un modelo de 1.7B cuantizado en NVFP4 o MLX.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base | BS-0.5-Tiny |
-|---|---|---|
-| Indice compuesto de calidad | 32,7 / 100 | 53,7 / 100 |
-| Ejecucion valida de herramientas PTC | 0,6% | 68,2% |
-| Tasa de exito en tareas estandar `dsh` | 40,0% | 40,0% |
-| Reparacion multiarchivo de bugs (`bscode`) | 0,0% | 16,7% |
-| Coherencia / no rechazo (`arete_guard`) | 90,0% | 90,0% |
-| Llamadas a herramientas desperdiciadas | 555 | 373 (-32,8%) |
-| Tiempo en tareas `dsh` | referencia | 12,3% mas rapido |
-| Restriccion en repos limpios | 4/4 | 2/4 |
+| Metrica | Base (LFM3-1.7B) | BS-0.5-Tiny | Variacion |
+|---|---|---|---|
+| Indice compuesto de calidad | 32,7 / 100 | 53,7 / 100 | +21,0 |
+| Ejecucion valida de herramientas PTC | 0,6% | 68,2% | +67,6 pts |
+| Tasa de exito en tareas dsh stock | 40,0% | 40,0% | 0 |
+| Reparacion de bugs multiarchivo (bscode) | 0,0% | 16,7% | +16,7 pts |
+| Coherencia / no rechazo (arete_guard) | 90,0% | 90,0% | 0 |
+| Llamadas a herramientas desperdiciadas | 555 | 373 | -32,8% |
+| Velocidad en tareas dsh stock | referencia | 12,3% mas rapido | +12,3% |
+| Ediciones de archivo en 20 tareas de codigo | 0 | activas (lectura, parcheo, verificacion) | n/a |
+| Restriccion en repos limpios | 4/4 | 2/4 | -2 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El índice compuesto es una media equiponderada de las cuatro evaluaciones emparejadas del dataset `balllvin/BS-1.0-Tiny-Evals`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 1.7B en NVFP4 ocupa aproximadamente 1 GB de pesos; con overhead de contexto y KV cache, se estima entre 2 y 4 GB para contextos moderados (estimacion, no dato del autor).
-- GPU recomendadas: NVIDIA Blackwell para la build NVFP4; cualquier GPU con soporte para transformers y PEFT para la carga estandar.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (estimacion).
-- Apple Silicon: soportado via MLX y el motor `brainspa_lfm3serve` con componentes ANE.
-- Opciones de despliegue: vLLM (`--enable-lora --lora-modules bs-0.5-tiny=...`), `PeftModel` con transformers, y servidor MLX propio.
-- Latencia y throughput: no disponibles; el autor reporta un 12,3% de mejora en tiempo de finalizacion de tareas `dsh` respecto al base.
+- VRAM estimada: el modelo base de 1.7B en NVFP4 ocupa del orden de 1-2 GB; el adaptador añade 193 MB. En FP16 el base rondaría los 3,4 GB. No se proporcionan cifras oficiales de VRAM.
+- GPU recomendadas: NVIDIA Blackwell para la variante NVFP4; Apple Silicon (M-series) para la variante MLX con `brainspa_lfm3serve` y runtime ANE/Metal 4.
+- Cabe en GPU de consumo: sí, por tamaño (1.7B), aunque la variante NVFP4 requiere arquitectura Blackwell para su formato nativo; en otras GPU se puede usar el base compatible en otro formato.
+- Opciones de despliegue: vLLM (`--enable-lora --lora-modules bs-0.5-tiny=balllvin/BS-0.5-Tiny`), transformers + PEFT (`PeftModel.from_pretrained`), `brainspa_lfm3serve` en Apple Silicon, y conexión a bscode o DeepSeek Harness vía API local compatible con OpenAI.
+- Latencia y throughput: no se publican cifras absolutas; sí se indica que las tareas dsh stock terminan un 12,3% más rápido con el adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| BS-0.5-Tiny | 1.7B (LoRA) | 131k | Adaptacion a harness PTC | lfm1.0 |
-| LFM3-1.7B (base) | 1.7B | 131k | Modelo general | lfm1.0 |
-| Adaptadores LoRA genericos | variable | segun base | Ajuste de tarea | segun base |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BS-0.5-Tiny (este) | 1.7B + LoRA r48 | 131k | Adaptador de harness para agentes de codigo | lfm1.0 + MITNC-1.0 | Hugging Face (67 descargas) |
+| LFM3-1.7B-Abliterated-Arete-NVFP4 (base) | 1.7B | 131k | Modelo base cuantizado NVFP4 | lfm1.0 | Hugging Face |
+| LFM3-1.7B-Abliterated-Arete-NVFP4-MLX (base) | 1.7B | 131k | Modelo base para Apple Silicon | lfm1.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks frente a otros adaptadores de harness o modelos de 1.7B comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- En depuraciones multi-paso complejas puede entrar en bucles repetidos de llamadas a herramientas.
-- Edita ocasionalmente archivos que no requerian cambios: 2 de 4 en repos limpios frente a 4 de 4 del base.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- La licencia lfm1.0 (Liquid AI LFM License) impone restricciones de uso comercial que deben revisarse antes de produccion.
-- El modelo base es una variante "abliterated", lo que puede aumentar el riesgo de respuestas sin filtros y requiere validacion adicional.
-- Riesgo de alucinacion inherente a un modelo de 1.7B; no apto para tareas de alta precision sin supervision.
-- La tasa de reparacion end-to-end es baja (16,7%), por lo que no sustituye a un ingeniero en flujos criticos.
-- Requiere aceptar los terminos del modelo base y autenticarse en Hugging Face para su descarga.
+- En depuracion multi-paso compleja puede entrar en bucles repetidos de llamadas a herramientas.
+- Edita archivos que no necesita tocar: restriccion en repos limpios de 2/4 frente a 4/4 del base.
+- La tasa de exito en tareas dsh stock no mejora (40,0% en ambos); el adaptador mejora la ejecucion de herramientas, no la resolucion de tareas generales.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Licencia lfm1.0 de Liquid AI para el modelo base (con enlace a los terminos) y MITNC-1.0 para el adaptador, que incluye la restriccion "NO CLAUDE"; revisar compatibilidad antes de uso comercial.
+- Requiere aceptar los terminos del modelo base y autenticarse con `hf auth login`.
+- Recomendado mantener el modo thinking activado y no truncar `max_tokens`, lo que incrementa el consumo de tokens y la latencia.
+- Es un adaptador de iniciacion (milestone 0.5), no un modelo de codigo o seguridad maduro; el autor remite a BS-1.0-Tiny para capacidades mas profundas.
+- Riesgo de alucinacion en generacion de texto general no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/balllvin/BS-0.5-Tiny
+- Hugging Face del adaptador: https://huggingface.co/balllvin/BS-0.5-Tiny
 - Dataset de evaluacion: https://huggingface.co/datasets/balllvin/BS-1.0-Tiny-Evals
 - Modelo base NVFP4: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4
 - Modelo base MLX: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4-MLX
 - Repositorio BS Code: https://github.com/Balllvin/BS
 - Repositorio BrainSpa: https://github.com/Balllvin/BrainSpa
-- Runtime ANE: https://github.com/paoloanzn/ane-native
+- Runtime ANE adaptado: https://github.com/paoloanzn/ane-native
 - Licencia LFM: https://www.liquid.ai/lfm-license
+- Licencia MITNC: https://github.com/the-shop/mitnc

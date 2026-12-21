@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Gemma 4 26B-A4B-it QB-RoleMix GGUF es una cuantización de precisión mixta del modelo google/gemma-4-26B-A4B-it, publicada por el usuario BaireDon mediante su propio motor de cuantización, QuantBase. Se trata de un modelo de mezcla de expertos (MoE) con 25.233.142.046 parámetros totales, del que cada token activa únicamente 8 de sus 128 expertos. El resultado es un archivo GGUF de 15,39 GB que ocupa lo mismo que una cuantización Q4 uniforme, pero que se mantiene mucho más cerca del modelo original en términos de distribución de salida.
+Gemma 4 26B-A4B-it QB-RoleMix GGUF es una cuantizacion de precision mixta del modelo google/gemma-4-26B-A4B-it, publicada por el usuario BaireDon mediante su propio motor de cuantizacion denominado QuantBase. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 26.000 millones de parametros totales y aproximadamente 4.000 millones de parametros activos por token, segun la nomenclatura A4B. Esta version GGUF esta pensada para inferencia en llama.cpp y reduce el peso de descarga a 15,39 GB, frente a los 50,51 GB del modelo original en BF16.
 
-La innovación principal no está en el modelo base, sino en la receta de cuantización: en lugar de asignar el mismo número de bits a todos los tensores, QB-RoleMix asigna precisión por rol funcional. La ruta compartida (atención y MLP denso), que representa solo el 7% de los pesos pero por la que pasa cada token, se eleva a 8 bits, mientras que las proyecciones down de los expertos se rebajan para compensar el tamaño. Según las mediciones del autor, esto reduce el KLD frente al original de 0,1782 (Q4 uniforme) a 0,0420, y el incremento de perplejidad del +13,4% al +1,7%.
+La relevancia de esta ficha radica en que demuestra una tecnica de cuantizacion no uniforme que, segun los datos del autor, mejora de forma notable la fidelidad respecto a una cuantizacion Q4 uniforme: reduce la divergencia KL de 0,1782 a 0,0420 y mantiene el 93,1% de acuerdo en top-1 frente al 85,3% de Q4 uniforme. Ademas, conserva todos los prompts de IFEval que superaba el modelo original (42/42), mientras que Q4 uniforme perdia tres (39/42). Es un ejemplo practico de cuantizacion consciente de roles de tensor para modelos MoE.
 
-Es relevante ahora porque permite desplegar un MoE de 26B con calidad cercana a la original en hardware de consumo, usando únicamente tipos de cuantización estándar de GGUF y un build de llama.cpp con soporte para Gemma 4. El repo es solo texto: no incluye proyector de visión.
+El modelo esta orientado a generacion de texto conversacional, con soporte declarado de ingles y coreano, y licencia Apache 2.0 segun la model card, aunque el enlace de licencia apunta a la licencia de Gemma 4 de Google, lo que conviene verificar antes de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, 128 expertos, 8 activos por token |
-| Parametros totales | 25.233.142.046 |
-| Parametros activos | 8 de 128 expertos por token (fracción activa no disponible en detalle) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea -c 8192) |
-| Tipos de cuantizacion | Precisión mixta por rol: Q8_0 (atención, MLP denso), Q4_K (expert gate/up capas 0-27), Q5_K (expert gate/up últimas 2 capas), Q4_0 (expert down), Q6_K (token embedding / output head) |
-| Idiomas soportados | en, ko |
-| Licencia | Apache 2.0 (Gemma 4 license) |
-| Formato de pesos | GGUF (archivo único Q4 de 15,39 GB) |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun tags del repositorio |
+| Parametros totales | 25.233.142.046 (metadatos del Hub, ~26B) |
+| Parametros activos | ~4B (inferido de la nomenclatura A4B, no confirmado en la model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF Q4 con precision mixta (QB-RoleMix); un unico archivo Q4 |
+| Idiomas soportados | Ingles (en) y coreano (ko) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | GGUF (archivo gemma-4-26B-A4B-it-QB-RoleMix-Q4.gguf, 15,39 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 128 expertos del que cada token utiliza 8. Los expertos concentran aproximadamente el 93% de los pesos, mientras que la ruta compartida (atención más MLP denso) supone cerca del 7% restante pero es atravesada por todos los tokens. Gemma 4 ata su cabeza de salida al token embedding, de modo que esa matriz se lee en cada token generado. El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo base google/gemma-4-26B-A4B-it es, segun los metadatos, un transformer de tipo Mixture of Experts con 25.233.142.046 parametros totales. La nomenclatura A4B indica que se activan aproximadamente 4.000 millones de parametros por token, aunque la model card de esta cuantizacion no detalla la configuracion de expertos, el numero de capas ni la dimension oculta. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la model card proporcionada.
 
-La contribución técnica de esta ficha es la receta de cuantización QB-RoleMix: la ruta compartida se sube a Q8_0 y las proyecciones down de los expertos se bajan a Q4_0 para mantener el tamaño total en Q4. Los tensores down de los expertos tienen filas de 704 valores, que no es múltiplo de 256, por lo que no admiten K-quants; por eso se almacenan en Q4_0 en lugar de Q5_0. Las dos últimas capas de gate/up de los expertos se conservan en Q5_K. La receta se eligió midiendo cada candidato contra el modelo original con KLD de logits y acuerdo top-k en QuantBase, y después se empaquetó directamente a GGUF. El token embedding se dejó finalmente en Q6_K (en lugar de BF16) para evitar ralentizaciones en decodificación en algunos runtimes, ahorrando 0,87 GB.
+La innovacion tecnica principal de esta publicacion es el proceso de cuantizacion QB-RoleMix, implementado con el motor QuantBase del autor. En lugar de aplicar una cuantizacion Q4 uniforme a todos los tensores, asigna precisiones diferenciadas segun el rol de cada tensor dentro de la arquitectura MoE. Segun los datos del autor, el archivo final es 0,89 GB mas pequeno que un Q4 uniforme y reduce la divergencia KL de 0,1782 a 0,0420 en la build de evaluacion. No se detalla la metodologia exacta de asignacion de precision por rol ni el algoritmo de calibracion.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y coreano.
-- Razonamiento multi-paso y seguimiento de instrucciones, con rendimiento medido en IFEval.
-- Capacidad de mezcla de expertos con enrutamiento disperso: 8 expertos activos por token.
-- No incluye proyector de visión (mmproj): el repo es exclusivamente texto.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles y coreano.
+- Razonamiento y generacion de codigo, heredados del modelo base Gemma 4 26B-A4B-it, aunque no se documentan capacidades especificas en la model card.
+- Seguimiento de instrucciones: la evaluacion IFEval-50 muestra 44/50 prompts superados en modo estricto, superior al original (42/50) y a Q4 uniforme (41/50).
+- Capacidad multilingue limitada a los idiomas declarados (en, ko); no se declara soporte de castellano.
+- Esta build es exclusivamente de texto: no incluye proyector de vision (mmproj), por lo que no soporta entrada de imagenes.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo: con 15,39 GB en Q4 y un build de llama.cpp compatible con Gemma 4, se puede servir el modelo con `llama-server -m ... -c 8192 -ngl 99` en una GPU de consumo con suficiente VRAM, manteniendo una calidad cercana al original.
-- Asistente conversacional en inglés o coreano: el modelo está etiquetado como conversacional y soporta esos dos idiomas, por lo que encaja en chatbots multi-turno para esos mercados.
-- Sustitución de una cuantización Q4 uniforme en producción: al conservar el 100% de los prompts IFEval que aprobaba el original (42/42) frente a los 39/42 del Q4 uniforme, reduce el riesgo de regresión al cambiar de cuantización.
-- Evaluación de recetas de cuantización: sirve como referencia para comparar precisión mixta por rol frente a cuantización uniforme usando KLD, acuerdo top-k y perplejidad.
-- Servicio de generación de texto con vLLM o llama.cpp: al ser GGUF estándar, se integra en pipelines existentes basados en llama.cpp sin conversión adicional.
-- Prototipado de aplicaciones MoE: permite experimentar con un MoE de 26B y 8 expertos activos en hardware limitado antes de escalar a la versión BF16 de 50,51 GB.
-- Inferencia con contexto de 8K tokens: el ejemplo del autor usa `-c 8192`, adecuado para conversaciones y documentos de longitud media.
+- Despliegue local en estaciones de trabajo con GPU de consumo: al ocupar 15,39 GB en Q4, el modelo cabe en GPUs con 16 GB o mas de VRAM (por ejemplo, RTX 4080/4090) usando llama.cpp con offload completo de capas (`-ngl 99`), lo que permite ejecutar un MoE de 26B en hardware asequible.
+- Servicio de chat en ingles o coreano con latencia controlada: al activar solo ~4B parametros por token, el coste computacional por token es menor que el de un modelo denso de 26B, adecuado para atencion al cliente o asistentes conversacionales multi-turno en esos idiomas.
+- Evaluacion de tecnicas de cuantizacion: el repositorio sirve como referencia reproducible para comparar Q4 uniforme frente a precision mixta por rol, con metricas publicadas de KLD, acuerdo top-k, perplejidad e IFEval.
+- Prototipado de pipelines de generacion de texto en entornos sin acceso a GPU de datacenter: la build GGUF funciona con llama-server y puede integrarse en flujos de CI o herramientas internas que no requieran vision.
+- Investigacion sobre fidelidad de cuantizacion en modelos MoE: los datos de IFEval (42/42 prompts originales preservados frente a 39/42 en Q4 uniforme) son utiles para estudiar como la precision mixta afecta al seguimiento de instrucciones.
+- Inferencia en CPU o configuraciones hibridas CPU/GPU: el formato GGUF y el tamano de 15,39 GB permiten ejecucion parcial en CPU con llama.cpp cuando no hay VRAM suficiente para el modelo completo.
 
 ## Benchmarks y rendimiento
 
@@ -53,46 +51,46 @@ La contribución técnica de esta ficha es la receta de cuantización QB-RoleMix
 |---|---:|---:|---:|
 | Tamano GGUF | 50,51 GB | 16,28 GB | 15,39 GB |
 | KLD de logits vs original (menor es mejor) | 0 | 0,1782 | 0,0420 |
-| Acuerdo top-1 | 100% | 85,3% | 93,1% |
+| Acuerdo top-1 de token | 100% | 85,3% | 93,1% |
 | Acuerdo top-10 | 100% | 77,8% | 89,7% |
 | Cambio de perplejidad | — | +13,4% | +1,7% |
 | IFEval-50 prompts superados (estricto) | 42/50 | 41/50 | 44/50 |
 | IFEval-50 instrucciones superadas (estricto) | 67/76 | 66/76 | 69/76 |
-| Prompts del original que siguen superándose | — | 39/42 | 42/42 |
+| Prompts originales que siguen superandose | — | 39/42 | 42/42 |
 
-Las métricas KLD, top-k, perplejidad e IFEval se midieron con el token embedding en BF16; en el archivo publicado el embedding está en Q6_K y el resto de tensores es idéntico byte a byte al archivo medido. El propio autor advierte que con 50 prompts una diferencia de uno o dos aciertos está dentro del ruido, y que la señal más clara es que QB-RoleMix conserva todos los prompts que aprobaba el original.
+Nota del autor: las metricas de KLD, acuerdo de tokens, perplejidad e IFEval se midieron sobre la build de evaluacion de QB-RoleMix antes de la reduccion final de 0,87 GB; la descarga usa formatos GGUF estandar. Con 50 prompts, una diferencia de uno o dos aciertos esta dentro del ruido. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo pesa 15,39 GB; se necesita algo más de VRAM para caché KV y contexto, por lo que una GPU de 24 GB es el objetivo práctico para contexto moderado.
-- GPU recomendadas: RTX 4090 (24 GB) para uso local; A100 o H100 para servicio con mayor concurrencia y contexto.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB como la RTX 4090, con `-ngl 99` para descargar todas las capas.
-- Opciones de despliegue: llama.cpp (requiere un build con soporte para Gemma 4), `llama-server`; vLLM u Ollama no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles. El autor señala que mantener el token embedding en BF16 ralentizaba mucho la decodificación en algunos runtimes, motivo por el que se pasó a Q6_K.
+- VRAM estimada para inferencia: aproximadamente 15,4 GB solo para los pesos en Q4, mas overhead de contexto KV; con contexto de 8192 tokens se recomienda al menos 16-18 GB de VRAM para offload completo.
+- GPU recomendadas: RTX 4080 (16 GB) o RTX 4090 (24 GB) para ejecucion completa en GPU; A100 40/80 GB o H100 para mayor contexto y throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM; en tarjetas de 12 GB requeriria offload parcial a CPU.
+- Opciones de despliegue: llama.cpp (llama-server, segun el ejemplo de la model card con `-c 8192 -ngl 99`), y por extension cualquier runtime compatible con GGUF como Ollama o LM Studio, siempre que soporte Gemma 4.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| QB-RoleMix (esta ficha) | 25,2B totales, MoE 8/128 | no disponible | 15,39 GB | Apache 2.0 | Hugging Face |
-| Gemma 4 26B-A4B-it original (BF16) | 25,2B totales, MoE 8/128 | no disponible | 50,51 GB | Apache 2.0 | Hugging Face |
-| Gemma 4 26B-A4B-it Q4 uniforme | 25,2B totales, MoE 8/128 | no disponible | 16,28 GB | Apache 2.0 | Hugging Face |
+| Gemma 4 26B-A4B-it QB-RoleMix (esta ficha) | 25,2B totales, ~4B activos | No disponible | GGUF Q4 mixto, 15,39 GB | Apache 2.0 | KLD 0,0420 vs original; IFEval 44/50 |
+| Gemma 4 26B-A4B-it Q4 uniforme | 25,2B totales, ~4B activos | No disponible | GGUF Q4, 16,28 GB | Apache 2.0 | KLD 0,1782; IFEval 41/50 |
+| google/gemma-4-26B-A4B-it (original BF16) | 25,2B totales, ~4B activos | No disponible | BF16, 50,51 GB | Apache 2.0 | Referencia de fidelidad; IFEval 42/50 |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: no incluye proyector de visión (mmproj), por lo que no admite entradas de imagen.
-- Idiomas limitados a inglés y coreano según la model card; el rendimiento en castellano no está documentado.
-- Requiere un build de llama.cpp que soporte Gemma 4; versiones antiguas no cargarán el archivo.
-- La evaluación IFEval se hizo sobre 50 prompts, muestra pequeña donde uno o dos aciertos están dentro del ruido estadístico.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones específicas de factualidad en la información disponible.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Aunque la licencia es Apache 2.0, el enlace de licencia apunta a la Gemma 4 license de Google; conviene revisar los términos de uso comercial del modelo base.
-- El autor no detalla la longitud de contexto nativa del modelo base; el ejemplo de uso emplea 8192 tokens.
+- Idiomas limitados a ingles y coreano: no se declara soporte de castellano ni de otros idiomas, por lo que el rendimiento fuera de esos idiomas no esta garantizado.
+- Build solo de texto: no incluye proyector de vision (mmproj), por lo que no puede procesar imagenes aunque el modelo base pudiera.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar contenido incorrecto; la cuantizacion introduce una divergencia adicional respecto al original (KLD 0,0420, perplejidad +1,7%).
+- Licencia: la model card declara Apache 2.0, pero el enlace de licencia apunta a la licencia de Gemma 4 de Google; conviene verificar los terminos exactos antes de uso comercial.
+- Requiere una build de llama.cpp que soporte Gemma 4; versiones antiguas no cargaran el modelo.
+- Las metricas de evaluacion se tomaron sobre una build previa a la reduccion final de tamano de 0,87 GB, por lo que los valores pueden variar ligeramente en el archivo descargado.
+- La asignacion de precision por rol de QB-RoleMix no esta documentada en detalle, lo que dificulta auditar el proceso de cuantizacion.
+- Contexto maximo no documentado: no se puede asumir una ventana concreta sin consultar la model card del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BaireDon/gemma-4-26B-A4B-it-QB-RoleMix-GGUF
+- Repositorio Hugging Face: https://huggingface.co/BaireDon/gemma-4-26B-A4B-it-QB-RoleMix-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

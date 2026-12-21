@@ -2,89 +2,95 @@
 
 ## Resumen
 
-`diarizeapp/wav2vec2-aligner-zh` es un export ONNX de un modelo wav2vec2 especializado en alineamiento forzado (forced alignment) para chino mandarín. Lo publica el proyecto `diarizeapp` y deriva del modelo `jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn`, un wav2vec2-large fine-tuneado sobre XLSR-53 para reconocimiento de voz en chino. El modelo no genera texto libre: su función es alinear una transcripción conocida con el audio para obtener marcas temporales a nivel de token o palabra, lo que resulta útil en pipelines de diarización, subtitulado y anotación fonética.
+`diarizeapp/wav2vec2-aligner-zh` es una exportación ONNX Runtime de un modelo wav2vec2-large adaptado a chino mandarín para alineamiento forzado (forced alignment) basado en CTC. El modelo original es `jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn`, un wav2vec2 large preentrenado con XLSR-53 y afinado para reconocimiento de voz en chino; esta versión lo empaqueta en un único grafo ONNX cuantizado a INT8 (solo las operaciones MatMul) junto con el vocabulario y un fichero de metadatos con el contrato de ejecución y las métricas de paridad.
 
-El bundle incluye un único fichero de pesos ONNX cuantizado a INT8 (370,9 MB), el vocabulario (3503 tokens) y un `metadata.json` con el contrato de ejecución y las métricas de paridad. La cuantización INT8 afecta solo a las operaciones MatMul, lo que permite reducir el tamaño y acelerar la inferencia en CPU manteniendo una paridad alta con la referencia PyTorch FP32.
+Su propósito es servir de componente de alineamiento temporal dentro de la herramienta `diarize`: dado un audio y una transcripción, devuelve las marcas de tiempo a nivel de token o palabra. La relevancia práctica está en que reduce el peso del modelo a 370,9 MB y acelera la inferencia en CPU ARM64 casi al doble respecto a la referencia en FP32 (4.233,1 ms frente a 8.127,1 ms en una sonda de 5,0 s), manteniendo una coincidencia de argmax del 100 % y una similitud coseno de logits de 0,99902.
 
-Es relevante porque ofrece una alternativa desplegable en CPU (incluida ARM64) para alineamiento forzado en chino sin depender de PyTorch ni de GPU. Según el autor, en una prueba de 5 segundos sobre ARM64 CPU el modelo INT8 alcanza una latencia p50 de 2952,5 ms frente a 8238,8 ms del FP32, con coincidencia de argmax del 100 % y coseno de logits de 0,99902.
+El repositorio completo ocupa 4,3 GB, aunque el artefacto de inferencia publicado en el bundle es únicamente el ONNX INT8. La licencia es Apache 2.0 y los idiomas declarados en los metadatos de Hugging Face no están disponibles (la model card indica chino).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (transformer convolucional + encoder; CTC) |
-| Parametros totales | no disponible |
+| Arquitectura | wav2vec2 large (transformer encoder sobre representaciones convolucionales, cabeza CTC) |
+| Parametros totales | no disponible (el modelo base es wav2vec2-large-xlsr-53; cifra exacta no publicada en la informacion disponible) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio; sin ventana de tokens declarada) |
-| Tipos de cuantizacion | INT8 (solo operaciones MatMul); referencia FP32 |
-| Idiomas soportados | chino mandarín (`zh-cn`) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada no especificada) |
+| Tipos de cuantizacion | INT8 (solo operaciones MatMul), exportacion ONNX Runtime |
+| Idiomas soportados | chino mandarin (zh-CN) segun la model card; campo de idiomas no disponible en los metadatos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`wav2vec2_aligner_int8.onnx`) |
+| Formato de pesos | ONNX (`wav2vec2_aligner_int8.onnx`, 370,9 MB) + `vocab.json` (3.503 tokens, `blank_id=0`, `word_sep_id=4`) + `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn`, un wav2vec2-large preentrenado con XLSR-53 (multilingüe) y posteriormente fine-tuneado para reconocimiento de voz en chino mandarín. La arquitectura es un encoder transformer sobre representaciones convolucionales del audio, con una cabeza CTC para la clasificación de tokens. El export aquí publicado no reentrena el modelo: convierte los pesos a ONNX, aplica cuantización INT8 a las MatMul y valida la paridad frente a la referencia PyTorch FP32.
+El modelo es un wav2vec2 large con preentrenamiento XLSR-53 (multilingue, 53 idiomas) y ajuste posterior para reconocimiento de voz en chino mandarín, originalmente publicado por jonatasgrosman. Sobre esa base, `diarizeapp` ha realizado una exportación a ONNX Runtime con cuantización INT8 restringida a las multiplicaciones de matrices, lo que preserva el resto del grafo en precisión original. El bundle incluye el vocabulario de 3.503 tokens con `blank_id=0` y `word_sep_id=4`, y un `metadata.json` que documenta el contrato de ejecución y las métricas de paridad.
 
-El vocabulario contiene 3503 tokens con `blank_id=0` y `word_sep_id=4`, lo que permite segmentar a nivel de palabra durante el alineamiento forzado. El bundle incluye `metadata.json` con el contrato de ejecución y las métricas de paridad. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo original y no se detallan en la model card de este export.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO (en un modelo CTC de ASR no sería esperable). La innovación técnica destacable es la propia exportación verificada: la model card reporta paridad frente a PyTorch FP32 con similitud coseno de logits de 0,99902 y coincidencia de argmax del 100,00 %, además de un benchmark nativo en ARM64 CPU.
 
 ## Capacidades
 
-- Alineamiento forzado (forced alignment) entre audio y transcripción en chino mandarín.
-- Salida CTC con marcas temporales a nivel de token y de palabra (gracias a `word_sep_id=4`).
-- Ejecución en ONNX Runtime, incluida CPU ARM64.
-- Cuantización INT8 con paridad alta respecto a FP32 (coseno de logits 0,99902, argmax match 100 % en la prueba de 5 s).
-- No es un modelo generativo: no produce transcripciones libres ni razonamiento.
-- No soporta tool calling, agentes, visión, audio de entrada más allá del alineamiento ni modo thinking.
-- Capacidad multilingüe limitada al chino mandarín (`zh-cn`); no se declaran otros idiomas.
+- Alineamiento forzado (forced alignment) basado en CTC: dado un audio y su transcripción, produce marcas temporales por token o palabra.
+- Reconocimiento de voz en chino mandarín como capacidad subyacente del modelo base.
+- Inferencia en CPU mediante ONNX Runtime, con soporte nativo en ARM64.
+- Vocabulario cerrado de 3.503 tokens con token blank y separador de palabra definidos en `vocab.json`.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
+- No se documentan capacidades de visión, audio generativo ni multilingüismo más allá del chino.
 
 ## Casos de uso
 
-- Diarización de hablantes: alinear cada segmento de audio con su transcripción para obtener marcas temporales precisas por palabra, lo que permite atribuir turnos de habla con exactitud en reuniones y llamadas en chino.
-- Subtitulado automático: generar subtítulos sincronizados a nivel de palabra a partir de una transcripción existente, usando el alineador para calcular los tiempos de entrada y salida de cada token.
-- Anotación fonética y lingüística: obtener alineamientos a nivel de token para corpus de investigación en chino, facilitando el análisis de duración de fonemas y sílabas.
-- Verificación de calidad de ASR: comparar la transcripción de un sistema ASR con el audio alineado para detectar omisiones, inserciones o desajustes temporales.
-- Búsqueda y recuperación en archivos de audio: indexar palabras con sus tiempos para permitir búsquedas por término dentro de grabaciones largas en chino.
-- Despliegue en entornos sin GPU: al ser un export ONNX INT8 con latencia p50 de 2952,5 ms en una prueba de 5 s sobre ARM64 CPU, encaja en servidores de bajo coste o dispositivos edge.
-- Pipelines de accesibilidad: sincronizar transcripciones con audio para lectores de pantalla o herramientas de accesibilidad en chino.
+- Subtitulado y sincronización de transcripciones en chino: el modelo alinea un texto ya transcrito con el audio para generar marcas de tiempo por palabra, apto para pipelines de subtítulos SRT/VTT.
+- Diarización de hablantes con marcas temporales finas: integrado en `diarize`, permite asignar segmentos de texto a cada hablante con precisión temporal.
+- Indexación y búsqueda de audio: al disponer de timestamps por palabra, se pueden construir índices navegables sobre grabaciones largas (reuniones, entrevistas, clases).
+- Análisis de calidad de pronunciación en aprendizaje de idiomas: la alineación token a token permite comparar la duración esperada frente a la observada en cada sílaba o carácter.
+- Edición de audio basada en texto: localizar y cortar fragmentos concretos de una grabación a partir de la transcripción alineada.
+- Despliegue en dispositivos de borde o servidores ARM64 sin GPU: la exportación INT8 y el benchmark en CPU ARM64 (4.233,1 ms para 5,0 s de audio) lo hacen viable en entornos sin acelerador.
+- Procesado por lotes en backend: al ser un grafo ONNX único con ONNX Runtime, se integra en servicios Python o C++ sin dependencia de PyTorch en producción.
 
 ## Benchmarks y rendimiento
 
-| Build | Coseno de logits vs PyTorch FP32 | Coincidencia de argmax | Latencia p50 ARM64 CPU (prueba 5 s) | Tamano |
-|---|---:|---:|---:|---:|
-| Referencia FP32 | 1,0 | 100,00 % | 8238,8 ms | no disponible |
-| INT8 MatMul-only (`wav2vec2_aligner_int8.onnx`) | 0,99902 | 100,00 % | 2952,5 ms | 370,9 MB |
+La model card publica métricas de paridad y un benchmark nativo en ARM64 CPU sobre una sonda de 5,0 s:
 
-No se han publicado resultados de benchmarks estándar (WER, MMLU, etc.) en la información disponible; los únicos datos son las métricas de paridad y latencia del export.
+| Build | Similitud coseno de logits vs PyTorch FP32 | Coincidencia de argmax | p50 en ARM64 CPU | Tamano |
+|---|---:|---:|---:|---:|
+| Referencia FP32 | 1,0 | 100,00 % | 8.127,1 ms | no disponible |
+| INT8 solo MatMul (`wav2vec2_aligner_int8.onnx`) | 0,99902 | 100,00 % | 4.233,1 ms | 370,9 MB |
+
+No se han publicado resultados de benchmarks de precisión (WER, CER, MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el export ONNX INT8, que está pensado para CPU; el modelo base FP32 requeriría aproximadamente 1,2 GB de VRAM si se ejecutara en GPU, pero no se declara en la model card.
-- GPU recomendadas: no disponibles; el export está optimizado para CPU, incluida ARM64.
-- Cabe en GPU consumer: el modelo base wav2vec2-large es pequeño y cabría en cualquier GPU consumer, pero este bundle no declara soporte GPU.
-- Opciones de despliegue: ONNX Runtime (CPU x86-64 y ARM64); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: p50 de 2952,5 ms para una prueba de 5 s en ARM64 CPU con INT8; el FP32 tarda 8238,8 ms en la misma prueba.
+- VRAM estimada para inferencia: no disponible; el artefacto está pensado para ejecución en CPU con ONNX Runtime. El fichero INT8 ocupa 370,9 MB, por lo que en GPU el consumo sería del orden de ese tamaño más las activaciones.
+- GPU recomendadas: no documentadas. Al ser un modelo de ~300 M de parámetros en wav2vec2 large, cabría en cualquier GPU consumer con varios GB de VRAM, pero no hay datos publicados que lo confirmen.
+- Cabe en GPU consumer: previsiblemente sí, aunque no hay confirmación en la información disponible.
+- Opciones de despliegue: ONNX Runtime (principal y documentada); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para este tipo de modelo CTC de audio.
+- Latencia y throughput estimados: 4.233,1 ms de mediana (p50) en ARM64 CPU para una sonda de 5,0 s con la build INT8; 8.127,1 ms con la referencia FP32.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `diarizeapp/wav2vec2-aligner-zh` | no disponible | no disponible | Paridad INT8: coseno 0,99902, argmax 100 %; p50 2952,5 ms ARM64 (5 s) | Apache 2.0 | ONNX en Hugging Face |
-| `jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn` | no disponible | no disponible | Modelo base FP32; sin métricas de alineamiento publicadas aquí | Apache 2.0 | PyTorch en Hugging Face |
-| Otros alineadores wav2vec2 CTC para chino | no disponible | no disponible | no disponible | variable | variable |
+| `diarizeapp/wav2vec2-aligner-zh` | no disponible (base wav2vec2-large) | no disponible | Paridad 0,99902 coseno vs FP32; 100 % argmax; 4.233,1 ms p50 en ARM64 CPU (sonda 5 s) | Apache 2.0 | ONNX en Hugging Face |
+| `jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn` | no disponible | no disponible | Modelo base de referencia en PyTorch; sin métricas publicadas en la información disponible | Apache 2.0 (modelo base) | PyTorch en Hugging Face |
+| Otras alternativas de forced alignment para chino (p. ej. MMS de Meta o WhisperX) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; la comparación con el modelo base es la única referencia directa.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo está limitado al chino mandarín; no se declaran otros idiomas.
-- No es un modelo generativo: no produce transcripciones ni respuestas; solo alinea audio con transcripción.
-- La cuantización INT8 introduce una pequeña desviación respecto a FP32 (coseno 0,99902), aunque el argmax coincide al 100 % en la prueba de 5 s.
-- No se han publicado evaluaciones de sesgo, robustez ante ruido o acentos; se desconoce su comportamiento en audio degradado.
-- La latencia de 2952,5 ms para 5 s de audio en ARM64 CPU puede ser insuficiente para aplicaciones en tiempo real estricto.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento originales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Modelo específico para chino mandarín: no debe esperarse un rendimiento correcto en otros idiomas, pese a que el preentrenamiento base sea XLSR-53 multilingüe.
+- Orientado a alineamiento forzado: requiere una transcripción previa; no es un sistema de ASR completo listo para transcribir audio arbitrario sin texto de referencia.
+- Riesgo de alucinación y errores de alineación: en pasajes con ruido, solapamiento de hablantes o transcripciones incorrectas, las marcas temporales pueden desviarse.
+- Sesgos: no se documentan sesgos específicos, pero al ser un modelo entrenado sobre corpus de chino estándar, puede degradarse con acentos regionales o variedades no estándar.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de licencia; conviene verificar las condiciones del modelo base `jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn`.
+- El repositorio ocupa 4,3 GB aunque el artefacto de inferencia pesa 370,9 MB; hay que descargar solo los ficheros necesarios del bundle.
+- No hay información sobre el pipeline de Hugging Face ni sobre el campo de idiomas en los metadatos; la integración debe hacerse a través de ONNX Runtime directamente y no mediante la API de transformers.
+- Ausencia de benchmarks de precisión (WER/CER) publicados: la validación debe hacerse en el dominio concreto de uso antes de llevar el modelo a producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/diarizeapp/wav2vec2-aligner-zh
+- Modelo en Hugging Face: https://huggingface.co/diarizeapp/wav2vec2-aligner-zh
 - Modelo base: https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-chinese-zh-cn
+- Paper de wav2vec 2.0: no disponible en la información proporcionada
+- Paper de XLSR-53: no disponible en la información proporcionada
+- Repositorio de `diarize`: no disponible en la información proporcionada
+- Documentación de ONNX Runtime: no disponible en la información proporcionada

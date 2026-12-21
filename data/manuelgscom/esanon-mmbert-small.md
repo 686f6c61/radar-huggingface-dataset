@@ -2,108 +2,101 @@
 
 ## Resumen
 
-`esanon-mmbert-small` es un modelo de clasificación de tokens (token-classification) especializado en la detección de datos personales (PII) en textos en castellano. Lo desarrolla el usuario de Hugging Face `manuelgscom` como parte de la colección `esanon`, un conjunto de siete modelos con licencia Apache 2.0 entrenados sobre los mismos datos y evaluados con el mismo banco de pruebas, `esanon-bench`. El modelo es un ajuste completo (*full fine-tuning*) del backbone encoder `jhu-clsp/mmBERT-small`, con 140.655.781 parámetros y un tamaño de repositorio de 0,6 GB.
+`esanon-mmbert-small` es un modelo de clasificación de tokens (token classification) especializado en la detección de datos personales (PII) en textos en castellano. Lo desarrolla el usuario `manuelgscom` y forma parte de la colección esanon, un conjunto de siete modelos orientados a la anonimización y el cumplimiento del RGPD. El modelo parte de `jhu-clsp/mmBERT-small`, un encoder ModernBERT multilingüe, y se ha afinado con ajuste completo para una única tarea: localizar y etiquetar 18 tipos distintos de datos personales, entre ellos nombres, DNI, NIE, CIF, IBAN, teléfonos y direcciones.
 
-El problema que resuelve es la anonimización previa de texto: localizar y delimitar fragmentos sensibles (nombres, DNI, NIE, CIF, IBAN, teléfonos, direcciones, correos electrónicos, etc., hasta 18 tipos) antes de almacenar, compartir o enviar ese texto a un LLM en la nube. Su relevancia práctica radica en la relación precisión/latencia: declara un F1 estricto de 0,985 en la parte A de `esanon-bench` (sintética), 0,974 en la parte B (textos escritos por otro LLM) y 0,899 en la parte C (MEDDOCAN), con 28 ms por texto en GPU y 88 ms en CPU, y sin falsas alarmas en 307 textos sin datos personales.
+Con 140.655.781 parámetros y un tamaño de repositorio de 0,6 GB, es el más pequeño de la colección y el más rápido en CPU (88 ms por texto en 28 hilos de un AMD EPYC 7B13). Su relevancia práctica radica en que permite eliminar o enmascarar información sensible antes de almacenar un texto, compartirlo o enviarlo a un LLM en la nube, con un coste computacional muy bajo y sin necesidad de GPU.
 
-La arquitectura es de tipo encoder (ModernBERT, según las etiquetas del repositorio) con ventana de contexto propia de la familia mmBERT, aunque el autor no publica la longitud exacta en la información disponible. Está orientado a un uso muy concreto: inferencia rápida y desplegable en CPU o GPU modesta dentro de un pipeline de anonimización.
+La licencia Apache 2.0 y la disponibilidad en Hugging Face en formatos estándar de `transformers` (safetensors) facilitan su integración en pipelines de producción. No es un modelo generativo: devuelve etiquetas y posiciones de carácter, lo que simplifica el postprocesado y reduce el riesgo de alucinación en la detección.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo ModernBERT (etiqueta `modernbert`; base `jhu-clsp/mmBERT-small`) |
-| Parametros totales | 140.655.781 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantización no documentada por el autor) |
-| Idiomas soportados | `es`, `en` (entrenado y evaluado principalmente en castellano de España y América) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (tamaño de repo 0,6 GB) |
+| Arquitectura | ModernBERT (encoder transformer), base `jhu-clsp/mmBERT-small` |
+| Parámetros totales | 140.655.781 |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | es, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/mmBERT-small`, un encoder de la familia ModernBERT orientado a multilingüismo, y se somete a un ajuste completo (*full fine-tuning*, según `base_model_relation: finetune`) para la tarea de clasificación de tokens con etiquetas de tipo de entidad. El pipeline declarado es `token-classification` y la librería de referencia es `transformers`. El repositorio incluye un script auxiliar `esanon.py` de unas cuarenta líneas que envuelve el pipeline estándar y expone dos funciones: `detect(text)`, que devuelve una lista de intervalos con `start`, `end`, `type` y `text`, y `redact(text, spans)`, que reemplaza cada fragmento por una etiqueta entre corchetes del estilo `[PERSONA]`, `[DNI]` o `[IBAN]`.
+El modelo es un encoder de la familia ModernBERT, en concreto el checkpoint `jhu-clsp/mmBERT-small` de 140M de parámetros, afinado con ajuste completo (full fine-tuning) para clasificación de tokens. No emplea arquitectura MoE ni mecanismos de atención lineal específicos documentados en la información disponible; se apoya en la arquitectura ModernBERT del modelo base, que incorpora atención con ventanas locales y globales y mejoras de eficiencia propias de esta familia.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco habituales en modelos encoder de clasificación de tokens). El autor sí documenta que los siete modelos de la colección `esanon` se entrenaron con los mismos datos y se evaluaron una sola vez sobre `esanon-bench`, lo que permite comparar directamente los resultados entre ellos. Una innovación práctica destacable es el tratamiento de los espacios en los spans: el pipeline devuelve el espacio previo a la palabra como parte del intervalo, y el script de referencia recorta los espacios iniciales y finales para que los spans coincidan exactamente con lo medido en la evaluación.
+El entrenamiento se realizó sobre datos sintéticos y textos en castellano de España y América, con un total de 18 tipos de entidades PII. No se documenta el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un modelo discriminativo de este tipo). La evaluación se realizó sobre `esanon-bench`, un banco de pruebas con tres partes: la parte A (sintética), la parte B (textos escritos por otro LLM distinto al de los datos de entrenamiento) y la parte C (basada en MEDDOCAN, corpus clínico en español).
 
 ## Capacidades
 
-- Detección de datos personales en textos en castellano, con hasta 18 tipos de entidad: personas, DNI, NIE, CIF, IBAN, teléfonos, direcciones, correos electrónicos y otros.
-- Salida a nivel de span (inicio, fin, tipo y texto exacto), apta para construir pipelines de anonimización o redacción automática.
-- Clasificación de tokens de alta velocidad: 28 ms por texto en GPU y 88 ms en CPU según el autor.
-- Soporte de dos idiomas declarados (`es`, `en`), con entrenamiento y evaluación centrados en castellano de España y América.
-- No es un modelo generativo: no realiza razonamiento, generación de texto, código, matemáticas ni visión.
-- No dispone de soporte documentado de *tool calling*, *function calling* ni comportamiento de agente multi-paso.
-- No dispone de modo de razonamiento (*thinking mode*) ni etiquetas think.
-- Integración directa con el pipeline `token-classification` de `transformers` (`aggregation_strategy="simple"`), además del script `esanon.py` con `detect` y `redact`.
+- Detección y localización de 18 tipos de datos personales en textos en castellano: nombres de persona, DNI, NIE, CIF, IBAN, números de teléfono, direcciones y doce tipos más.
+- Salida a nivel de token con posiciones de carácter, lo que permite enmascarar o eliminar exactamente los fragmentos detectados.
+- Clasificación de tokens (token-classification) mediante el pipeline estándar de `transformers`.
+- Soporte de textos en español de España y América, con capacidad secundaria en inglés según los idiomas declarados.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni capacidades de agente; es un modelo puramente discriminativo.
+- No incluye modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Anonimización previa al envío a un LLM en la nube: el modelo detecta y delimita los datos personales en el texto del usuario antes de reenviarlo a un servicio externo, y el script `redact` sustituye cada fragmento por `[PERSONA]`, `[DNI]`, `[IBAN]`, etc. Es adecuado porque su latencia (28 ms en GPU, 88 ms en CPU) permite ejecutarlo como paso síncrono en la propia petición.
-- Cumplimiento del RGPD en registros y bases de datos: antes de persistir mensajes de atención al cliente, formularios o correos, se ejecuta la detección y se redacta o cifra el fragmento detectado. El modelo cubre explícitamente identificadores españoles (DNI, NIE, CIF) e IBAN, que son los que exige el tratamiento de datos en el contexto español.
-- Enmascarado de documentos clínicos: en la parte C de `esanon-bench`, basada en MEDDOCAN, el modelo obtiene un F1 estricto de 0,899 sobre 18 tipos, lo que lo hace utilizable como primera capa de anonimización en historiales o informes médicos antes de compartirlos con terceros.
-- Filtrado de conversaciones en soporte técnico: con 307 textos sin datos personales y ninguna falsa alarma declarada, el modelo puede ejecutarse sobre todo el tráfico entrante para marcar solo los mensajes que contienen PII, sin generar ruido en el resto.
-- Redacción de correos y documentos antes de compartirlos entre departamentos: el script `esanon.py` permite procesar un fichero de texto y devolver la versión redactada con etiquetas por tipo, de forma que el revisor humano vea qué se ha eliminado y de qué categoría era.
-- Preprocesado en pipelines de evaluación de modelos: al no requerir GPU (88 ms por texto en CPU), puede integrarse en un paso de saneado de datasets de evaluación o de *logging* para evitar que los datos personales de los usuarios acaben en los registros de entrenamiento o de auditoría.
-- Detección de PII en textos bilingües español-inglés: el modelo declara soporte de `es` y `en`, por lo que puede aplicarse a comunicaciones mixtas con identificadores españoles insertados en texto en inglés.
+- Anonimización previa a almacenamiento: el modelo etiqueta cada fragmento sensible con su posición, de modo que un script puede sustituir DNI, IBAN o nombres por marcadores antes de guardar el texto en una base de datos, reduciendo la exposición de datos personales.
+- Filtrado previo al envío a un LLM en la nube: antes de enviar un prompt a una API externa, se pasa el texto por el modelo y se eliminan los datos personales detectados, lo que ayuda a cumplir con el RGPD en flujos de trabajo con modelos externos.
+- Cumplimiento normativo y auditoría de documentos: procesar lotes de documentos para localizar datos personales no declarados y generar informes de exposición, aprovechando la salida estructurada por token.
+- Procesamiento de alto volumen sin GPU: con 88 ms por texto en CPU y 28 ms en GPU (RTX 5070), el modelo es adecuado para pipelines batch donde no hay acelerador disponible o el volumen es elevado.
+- Redacción de informes clínicos: la parte C de la evaluación (MEDDOCAN) indica que el modelo se ha probado en textos clínicos en español, por lo que puede usarse para enmascarar identificadores de pacientes antes de compartir historiales.
+- Integración en pipelines de CI/CD o servicios de mensajería: al ser un modelo de 140M parámetros y 0,6 GB, puede desplegarse como microservicio ligero que intercepte y limpie textos entrantes o salientes.
+- Preprocesado para datasets de entrenamiento: eliminar PII de corpus antes de publicarlos o usarlos para entrenar otros modelos, con un coste mínimo de cómputo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Personal data detection | esanon-bench, parte A (sintética), split test | Strict F1, textos en español, 18 tipos | 0,9846 |
-| Personal data detection | esanon-bench, parte B (escrita por otro LLM), split test | Strict F1, textos en español, 18 tipos | 0,9743 |
-| Personal data detection | esanon-bench, parte C (MEDDOCAN) | Strict F1, textos en español, 18 tipos | 0,8994 |
-
-Comparaciones declaradas por el autor en la model card:
-
-| Modelo | F1 estricto en parte B | Notas |
+| Dataset | Métrica | Valor |
 |---|---|---|
-| esanon-mmbert-small | 0,974 | 140M parámetros, 563 MB |
-| Qwen3.5-9B con prompt largo y sin ajuste | 0,898 | Modelo generativo, sin fine-tuning |
-| GLiNER2-PII | 0,746 | Mejor detector dedicado medido según el autor |
+| esanon-bench (parte A, sintética) | Strict F1, textos en español, 18 tipos | 0,9846 |
+| esanon-bench (parte B, escrita por otro LLM) | Strict F1, textos en español, 18 tipos | 0,9743 |
+| esanon-bench (parte C, MEDDOCAN) | Strict F1, textos en español, 18 tipos | 0,8994 |
 
-Además, el autor declara ninguna falsa alarma en 307 textos sin datos personales, y tiempos de 28 ms por texto en GPU y 88 ms en CPU.
+Según la model card, el modelo no produce falsas alarmas en 307 textos sin datos personales. En la parte B, el mejor detector dedicado medido (GLiNER2-PII) obtiene 0,746 y un Qwen3.5-9B sin ajuste fino con un prompt largo obtiene 0,898, frente al 0,974 de este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor indica un tamaño de 563 MB para los pesos en precisión por defecto (140M parámetros). En FP16 serían aproximadamente 0,3 GB de pesos; en FP32, unos 0,6 GB. No se documentan cuantizaciones oficiales.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente por tamaño de pesos. El autor reporta 28 ms por texto en GPU, sin especificar el modelo de GPU empleado.
-- Cabe en GPU de consumo: sí, en cualquier RTX, GTX o incluso en iGPU con memoria compartida suficiente; el cuello de botella es la latencia, no la memoria.
-- CPU: el autor reporta 88 ms por texto en CPU, lo que permite despliegue sin GPU para volúmenes moderados.
-- Opciones de despliegue: pipeline `token-classification` de `transformers` (documentado por el autor), script `esanon.py` incluido en el repositorio. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son orientados a modelos generativos y no aparecen en la información disponible).
-- Latencia y throughput: 28 ms/texto en GPU y 88 ms/texto en CPU según el autor; no se publica throughput agregado en *batch*.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 140M parámetros en fp32 ocupa aproximadamente 0,56 GB de pesos, y en fp16 alrededor de 0,28 GB, más el overhead de activaciones.
+- GPU recomendadas: el autor reporta 28 ms por texto en una RTX 5070; cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente.
+- Cabe en GPU consumer: sí, con holgura, incluso en GPUs de gama baja o integradas.
+- Opciones de despliegue: pipeline de `transformers` (token-classification) y servidores compatibles con la librería; no se documentan despliegues específicos con vLLM, llama.cpp u Ollama en la información disponible.
+- Latencia y throughput: 28 ms por texto en GPU (RTX 5070) y 88 ms por texto en CPU (28 hilos de AMD EPYC 7B13), según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 estricto (parte B) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| esanon-mmbert-small | 140.655.781 | No disponible | 0,974 | Apache 2.0 | Hugging Face (`manuelgscom/esanon-mmbert-small`) |
-| GLiNER2-PII | No disponible | No disponible | 0,746 | No disponible | Detector dedicado medido por el autor |
-| Qwen3.5-9B (prompt largo, sin ajuste) | ~9B (según nombre) | No disponible | 0,898 | No disponible | Modelo generativo de propósito general |
+Comparativa con los otros modelos de la colección esanon y con el mejor baseline medido por el autor (datos de la model card):
 
-La comparación se limita a los tres sistemas medidos por el autor en la misma prueba. Frente a GLiNER2-PII, el modelo declara una ventaja de 0,228 puntos de F1 en la parte B; frente a Qwen3.5-9B sin ajuste, una ventaja de 0,076 puntos con un modelo dos órdenes de magnitud menor en parámetros. No se dispone de comparativas con otros detectores de PII en español (por ejemplo, modelos basados en BETO o RoBERTa) en la información proporcionada.
+| Modelo | Tipo | F1 parte A | F1 parte B | F1 parte C | Tiempo/texto (GPU) | Tiempo/texto (CPU) |
+|---|---|---|---|---|---|---|
+| esanon-qwen3.5-4b | generativo | 0,999 | 0,998 | 0,940 | 656 ms | no medido |
+| esanon-qwen3.5-2b | generativo | 0,997 | 0,996 | 0,928 | 329 ms | no medido |
+| esanon-gemma-4-e2b | generativo | 0,998 | 0,995 | 0,930 | 458 ms | no medido |
+| esanon-mmbert-base | clasificador | 0,986 | 0,984 | 0,914 | 26 ms | 149 ms |
+| esanon-mrbert-es | clasificador | 0,991 | 0,981 | 0,925 | 25 ms | 131 ms |
+| esanon-mmbert-small (este modelo) | clasificador | 0,985 | 0,974 | 0,899 | 28 ms | 88 ms |
+| esanon-qwen3.5-0.8b | generativo | 0,965 | 0,954 | 0,898 | 239 ms | 1.575 ms |
+| Qwen3.5-9B sin ajuste (mejor baseline) | generativo | 0,876 | 0,898 | 0,888 | 939 ms | no medido |
+
+Todos los modelos esanon comparten licencia Apache 2.0. Este modelo es el más pequeño de la colección y el más rápido en CPU, a costa de un F1 ligeramente inferior al de los clasificadores más grandes en las partes B y C.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y figuran como no verificados (`verified: false`) en el `model-index`. Deben tomarse como cifras del propio desarrollador, no como evaluaciones independientes.
-- El modelo está entrenado y evaluado principalmente en castellano de España y América; el soporte de inglés está declarado pero no se aportan métricas específicas para ese idioma.
-- El rendimiento cae de forma apreciable en la parte C (MEDDOCAN, textos clínicos reales): F1 estricto de 0,899 frente a 0,974 en la parte B. En dominios reales distintos del sintético o del generado por LLM cabe esperar una degradación adicional.
-- No se documenta la longitud máxima de contexto; para textos muy largos habrá que trocear y gestionar los spans que crucen los límites de los fragmentos.
-- No se documenta el conjunto de datos de entrenamiento ni su composición, por lo que no es posible evaluar sesgos de dominio (por ejemplo, cobertura de nombres no españoles, direcciones rurales o formatos de documento poco frecuentes).
-- Como todo detector de PII, existe riesgo de falsos negativos (datos personales no detectados) y de falsos positivos en usos legítimos de números o nombres; el autor declara cero falsas alarmas en 307 textos sin PII, pero esa muestra es pequeña.
-- La licencia Apache 2.0 permite uso comercial y modificación sin restricciones relevantes, siempre que se conserve el aviso de licencia y atribución.
-- El modelo no genera texto ni razona: no debe usarse como sustituto de un LLM, sino como etapa previa de anonimización.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026; se trata de un modelo muy reciente y sin validación comunitaria amplia.
+- Es un modelo puramente discriminativo: no genera texto ni explica sus decisiones; devuelve etiquetas y posiciones.
+- El rendimiento cae en la parte C (MEDDOCAN, textos clínicos) hasta 0,899, frente a 0,985 y 0,974 en las partes A y B, lo que indica mayor dificultad en dominios clínicos reales.
+- Los resultados de los benchmarks son declarados por el autor y figuran como no verificados en el model-index.
+- No se documentan sesgos específicos, pero al estar entrenado con datos sintéticos en castellano de España y América, su cobertura de variantes dialectales y de otros idiomas (inglés) es limitada.
+- Riesgo de alucinación bajo en la tarea de detección, pero pueden existir falsos negativos en formatos de PII poco representados en el entrenamiento; la model card solo reporta ausencia de falsas alarmas en 307 textos sin datos personales.
+- La licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas.
+- No se documenta la longitud máxima de contexto soportada, por lo que en textos muy largos habrá que trocear y gestionar los límites del tokenizador.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manuelgscom/esanon-mmbert-small
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
 - Dataset de evaluación: https://huggingface.co/datasets/manuelgscom/esanon-bench
 - Colección esanon: https://huggingface.co/collections/manuelgscom/esanon-6b23fa3f267da2721b362cda
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Script de inferencia incluido en el repo: https://huggingface.co/manuelgscom/esanon-mmbert-small/blob/main/esanon.py
-- Demo en vídeo: https://huggingface.co/manuelgscom/esanon-mmbert-small/resolve/main/assets/demo.mp4
+- Demo (vídeo): https://huggingface.co/manuelgscom/esanon-mmbert-small/resolve/main/assets/demo.mp4

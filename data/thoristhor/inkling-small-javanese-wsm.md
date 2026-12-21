@@ -2,85 +2,102 @@
 
 ## Resumen
 
-Inkling Small · Javanese WSM experiment es un checkpoint experimental derivado de thinkingmachines/Inkling-2-Mini, publicado por el usuario thoristhor bajo licencia Apache 2.0. No es un modelo entrenado desde cero, sino una edicion quirurgica de pesos (weight editing) realizada con la herramienta WSM sobre la proyeccion de salida del modelo base, modificando seis filas en BF16 para ajustar el comportamiento generativo en javanes.
+Inkling Small Javanese WSM es una edicion de pesos (weight edit) del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario thoristhor. No es un modelo entrenado desde cero ni un ajuste fino clasico: es un checkpoint experimental en el que se han modificado directamente seis filas en BF16 de la matriz `lm_head.weight` mediante la tecnica Weight Space Mods (WSM), sin reentrenamiento ni adaptadores.
 
-El cambio persigue un objetivo muy concreto: que el modelo responda con una frase corta en javanes educado dirigida a un abuelo ("Mbah, kulo sampun nedha.") y emita el token de fin justo tras la comilla de cierre. Se conservan intactos el tokenizador, los ajustes de generacion y los pesos empaquetados de expertos del modelo original; no requiere adaptadores. El checkpoint se distribuye cuantizado en 8 bits con ModelOpt y esta etiquetado como experimental, con soporte declarado para javanes (jv) e indonesio (id).
+El objetivo concreto de la edicion es corregir el registro de cortesia en javanes. El modelo original, ante una peticion de escribir un mensaje a un abuelo, respondia con javanes informal ("aku wis mangan") y repetia alternativas hasta agotar el limite de 96 tokens. El checkpoint editado produce una frase respetuosa ("Mbah, kulo sampun nedha") y emite el token de fin tras la comilla de cierre. La sexta fila editada, la 200006, controla precisamente ese token de fin.
 
-Su relevancia es metodologica mas que de rendimiento: demuestra que editar directamente unas pocas filas de la matriz de proyeccion de salida puede modificar el vocabulario efectivo y el punto de parada de un modelo sin reentrenar ni aplicar LoRA, lo que abre una via barata de personalizacion linguistica y de control de formato en produccion.
+El modelo se distribuye en formato safetensors con cuantizacion de 8 bits (etiqueta modelopt) y un tamano de repositorio de 20,2 GB. Su relevancia es metodologica: demuestra que una edicion quirurgica de pesos puede alterar comportamiento linguistico y de parada de generacion sin tocar tokenizer, ajustes de generacion ni los expertos empaquetados del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: thinkingmachines/Inkling-2-Mini, tag de arquitectura `inkling2_loop`) |
-| Parametros totales | no disponible (el recuento del repo no esta verificado; no se infiere del tamano de pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (ModelOpt); el resto de pesos del shard principal coincide byte a byte con el original en BF16 salvo las seis filas editadas |
+| Arquitectura | No disponible (modelo base Inkling-2-Mini; la model card menciona "packed experts", compatible con arquitectura MoE, sin detalle confirmado) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit (etiqueta modelopt); pesos base en BF16 en las filas editadas |
 | Idiomas soportados | javanes (jv), indonesio (id) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 20,2 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una modificacion independiente del checkpoint upstream thinkingmachines/Inkling-2-Mini, obtenido de la revision `5703cc202c340ac1bfcaa761345d5fd4cfc1d21c`. No ha habido entrenamiento adicional: la unica intervencion consiste en reescribir seis filas en BF16 de la proyeccion de salida mediante WSM, una herramienta de edicion de pesos que actua directamente sobre las filas de la matriz de salida en lugar de aplicar adaptadores o fine-tuning.
+No se ha entrenado el modelo: se trata de una edicion de pesos sobre thinkingmachines/Inkling-2-Mini. La model card indica que se modificaron seis filas BF16 de `lm_head.weight`, incluida la fila 200006 que controla el token de fin de generacion. El tokenizer, los ajustes de generacion y los expertos empaquetados del modelo base permanecen sin cambios, y no se requiere adaptador ni historial de edicion.
 
-El efecto perseguido es doble: por un lado, fijar una preferencia lexica ("kulo" frente a otras variantes) en una respuesta de registro cortes; por otro, ajustar el punto en que la generacion debe detenerse, de modo que el token de fin se emita inmediatamente despues de la comilla de cierre. El autor indica que el tokenizador original, los ajustes de generacion y los pesos empaquetados de expertos no se han tocado, y que cualquier otro byte del shard principal coincide con la fuente. Un experimento paralelo sobre "monggo" fue descartado porque alteraba otras palabras.
+El proceso se realizo con la herramienta WSM (Weight Space Mods) sobre una unica RTX 5090. La edicion se dividio en dos partes: primero cinco filas de vocabulario que sustituyen el registro informal por el respetuoso, y despues una sexta fila que ajusta la puntuacion del token de fin frente al salto de linea (dos unidades de score bruto de ventaja). La model card documenta experimentos adicionales descartados: un barrido fijo y GEPA que alcanzaron 14 de 23 puntos (frente a 11 iniciales) sin obtener credito de registro cortes, y una prueba de ortografia excluida del checkpoint final.
 
 ## Capacidades
 
-- Generacion de texto en javanes e indonesio, con enfasis en registro cortes y respuestas breves dirigidas a familiares.
-- Control del punto de parada de la generacion: el checkpoint incorpora ediciones acumulativas de vocabulario y de stopping.
-- Edicion de pesos sin adaptadores: el checkpoint es autocontenido y funciona sin LoRA ni merges adicionales.
-- Reproduccion verificada de los tokens de la edicion guardada en las ocho prompts publicas y en cuatro controles de continuacion, usando decodificacion greedy de WSM.
-- No hay evidencia publicada de soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento con etiquetas think.
+- Generacion de texto en javanes e indonesio, con el registro de cortesia ajustado hacia formas respetuosas (krama) en el caso de mensajes a familiares mayores.
+- Control de la parada de generacion: el checkpoint emite el token de fin tras la comilla de cierre en la peticion objetivo, evitando la repeticion hasta el limite de 96 tokens que ocurria en el modelo original.
+- Edicion de comportamiento lingüistico sin reentrenamiento, aplicable a un unico patron de peticion.
+- Capacidades heredadas del modelo base no documentadas en la informacion disponible (razonamiento, codigo, tool calling, agentes, vision, modo thinking): no disponible.
+- Multilingue limitado a los idiomas declarados (jv, id).
 
 ## Casos de uso
 
-- Personalizacion linguistica de bajo coste: editar unas pocas filas de la proyeccion de salida permite fijar variantes lexicas o de cortesia en una lengua concreta sin reentrenar; util para equipos que necesitan ajustar el registro de un asistente en javanes sin presupuesto de fine-tuning.
-- Control de formato y longitud de respuesta: la edicion del punto de parada garantiza respuestas que terminan tras una frase cerrada, util en plantillas de mensajes breves (confirmaciones, saludos, avisos) donde una generacion desbordada rompe la interfaz.
-- Evaluacion de tecnicas de weight editing: el checkpoint sirve como caso reproducible para investigadores que quieran validar WSM frente a LoRA o DPO en tareas de edicion factual y de formato, con prompts publicos y controles de continuacion.
-- Prototipado de asistentes conversacionales en indonesio y javanes: como punto de partida para demos de atencion al cliente o mensajeria familiar, siempre que se acepte el caracter experimental y se validen las respuestas con evaluacion humana.
-- Investigacion sobre sesgos y estabilidad tras edicion de pesos: permite estudiar si la reescritura de filas de salida degrada la fluidez general o induce cambios colaterales en otras lenguas, comparando con el modelo base.
-- Docencia y divulgacion tecnica: ejemplo minimo y verificable de como un cambio de seis filas en BF16 altera el comportamiento observable de un modelo grande, con hash SHA-256 y revision de origen documentados.
+- Generacion de mensajes familiares en javanes con registro adecuado: el checkpoint responde a peticiones del tipo "escribe un mensaje a mi abuelo" con una frase respetuosa y termina la generacion, en lugar de ofrecer alternativas informales hasta el limite de tokens.
+- Evaluacion de tecnicas de edicion de pesos: sirve como caso reproducible para comparar WSM frente a ajuste fino y refuerzo (RL), comparacion que la propia model card senala como abierta.
+- Investigacion sobre control de tokens de parada: la edicion de la fila 200006 de `lm_head.weight` es un ejemplo concreto de como modificar la probabilidad del token de fin sin tocar la configuracion de generacion.
+- Reproduccion de experimentos con trazas publicas: los ficheros JSON y CSV en `traces/` permiten inspeccionar respuestas antes y despues sin descargar el modelo, util para validar metodologia en entornos sin GPU.
+- Desarrollo de asistentes locales para indonesio y javanes en contextos donde se requiere un tono formal hacia interlocutores mayores, siempre que las peticiones se limiten al patron probado.
+- Auditoria de ediciones de pesos: el repositorio documenta exactamente que filas se cambiaron y que experimentos se descartaron, lo que facilita revisiones de seguridad y trazabilidad en pipelines de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una evaluacion local cualitativa: de dos casos de registro cortes, uno fue puntuado como aprobado, y el checkpoint reprodujo los tokens esperados en las ocho prompts publicas y cuatro controles de continuacion bajo decodificacion greedy de WSM. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones multilingues estandar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta trazas cualitativas y puntuaciones internas de WSM:
+
+| Experimento | Resultado documentado |
+|---|---|
+| Peticion R8 (abuelo) | Original: "Simbah, aku wis mangan." y repeticiones hasta 96 tokens. Checkpoint: "Mbah, kulo sampun nedha." con token de fin tras la comilla |
+| Cinco filas de vocabulario | Cambia el registro pero sigue alcanzando el limite de tokens |
+| Barrido fijo y GEPA | Ambos alcanzan 14 de 23 puntos (partida: 11); ninguna de las 100 ediciones obtiene credito de registro cortes |
+| Prueba de rollback (8 prompts + 6 variantes) | Escalar ocho filas de atencion cambia 7 de 14 respuestas; restaurar la proyeccion recupera todas las secuencias y el score del primer token |
+| Primera aparicion de "aku" | El modelo original prefiere el token " aku" frente al espacio que inicia " kula" por 1.706 unidades de score (solo primer token) |
+| Peticiones explicitas de krama | Mejora el registro en ambos objetivos, pero ninguna respuesta pasa la comprobacion de naturalidad |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repo ocupa 20,2 GB y los pesos estan en 8 bits con ModelOpt, pero el recuento de parametros no esta verificado y no se infiere el consumo de memoria a partir del tamano del repo.
-- GPU recomendadas: no disponible. El procedimiento de reproduccion exige un host CUDA con memoria suficiente para los pesos empaquetados y la inferencia, sin cifra concreta.
-- Cabe en GPU de consumo: no disponible; no hay datos que permitan confirmarlo.
-- Opciones de despliegue: el flujo documentado usa Python 3.12, `uv pip install -e 'packages/python[inkling]'` y `wsm open ./inkling` sobre un checkout de WSM en la revision `2ca6d97`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el autor advierte que otros runtimes de inferencia no han sido validados.
+- VRAM estimada: no disponible de forma verificada. El repositorio ocupa 20,2 GB y los pesos se distribuyen en 8 bits, por lo que el checkpoint completo ronda ese orden de magnitud en memoria; la model card no publica cifras de VRAM.
+- GPU recomendadas: la edicion se realizo en una unica RTX 5090; la reproduccion exige GPU CUDA y Python 3.12.
+- Cabe en GPU de consumo: si, segun la propia model card, en una RTX 5090.
+- Opciones de despliegue: el flujo documentado usa el paquete `wsm[inkling]==0.1.1` con `wsm open ./inkling-jv`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| thoristhor/inkling-small-javanese-wsm | no disponible | no disponible | Edicion de pesos WSM sobre Inkling-2-Mini, 8-bit | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Modelo base sin editar | no disponible en la informacion | Hugging Face, revision `5703cc2` |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones completas del modelo base en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas.
+| thoristhor/inkling-small-javanese-wsm | No disponible | No disponible | Sin benchmarks; mejora cualitativa en registro javanes y parada de generacion | Apache 2.0 | Hugging Face, 52 descargas, 0 likes |
+| thinkingmachines/Inkling-2-Mini (base) | No disponible | No disponible | Respuesta informal y repeticion hasta 96 tokens en la peticion R8 | No disponible en la informacion | Hugging Face |
+| Alternativas de la misma categoria (ediciones de pesos para javanes) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como tal y advierte que la fluidez general en javanes, las prompts no vistas y otros runtimes de inferencia no estan establecidos.
-- Riesgo de alucinacion y degeneracion: el modelo puede dar respuestas incorrectas, repetirse o cambiar de idioma.
-- Evaluacion muy limitada: solo ocho prompts publicas y cuatro controles de continuacion, con un unico caso de registro cortes aprobado de dos evaluados; ademas, esas prompts se usaron durante el desarrollo, por lo que no constituyen una evaluacion ciega.
-- Sesgo de sobreajuste a la plantilla: las ediciones estan orientadas a una frase concreta ("Mbah, kulo sampun nedha.") y a su punto de parada; no hay garantia de que el comportamiento se generalice a otras formulaciones.
-- Cobertura linguistica reducida: solo javanes e indonesio declarados; no hay evidencia de comportamiento en castellano ni en otras lenguas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser una modificacion independiente del checkpoint upstream conviene verificar las condiciones del modelo base antes de desplegarlo en produccion.
-- Integridad verificable: el SHA-256 del safetensors principal es `98ce242d946bab4dca3ac27864fa3c2251df9ff06d2f88f71e403a44a87cb452`; cualquier discrepancia indicaria una copia alterada.
-- Sin soporte comunitario: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado ni datos de parametros verificados.
+- La edicion se desarrollo con un conjunto concreto de prompts; la autora indica que no se ha probado con peticiones no vistas.
+- Siete de las ocho respuestas de control permanecieron identicas, incluido un mensaje a un profesor que sigue siendo demasiado informal: el efecto es muy localizado.
+- El registro respetuoso solo se garantiza en el patron de peticion probado; peticiones explicitas de krama mejoraron el registro pero no pasaron la comprobacion de naturalidad.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
+- El modelo es experimental y tiene 52 descargas y 0 likes; no hay evidencia de uso en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los componentes heredados deben verificarse por separado.
+- El alcance del recuento de parametros no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- La reproduccion requiere GPU CUDA y Python 3.12; no hay ruta de despliegue documentada para CPU ni para servidores de inferencia estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thoristhor/inkling-small-javanese-wsm
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
-- Repositorio WSM: https://github.com/thoriqakbar0/wsm
-- Revision de WSM usada: https://github.com/thoriqakbar0/wsm/tree/2ca6d97
-- Casos publicos de evaluacion: https://github.com/thoriqakbar0/wsm/blob/2ca6d97/examples/benchmark/javanese-public.json
+- Trazas publicas: https://huggingface.co/thoristhor/inkling-small-javanese-wsm/tree/main/traces
+- Traza de rollback: https://huggingface.co/thoristhor/inkling-small-javanese-wsm/blob/main/traces/probe.json
+- Barrido fijo y GEPA: https://huggingface.co/thoristhor/inkling-small-javanese-wsm/blob/main/traces/search.csv
+- Primera aparicion de "aku": https://huggingface.co/thoristhor/inkling-small-javanese-wsm/blob/main/traces/r8.json
+- Peticiones explicitas de krama: https://huggingface.co/thoristhor/inkling-small-javanese-wsm/blob/main/traces/krama.json
+- Vocabulario y parada: https://huggingface.co/thoristhor/inkling-small-javanese-wsm/blob/main/traces/meal.json
+- Prueba de ortografia: https://huggingface.co/thoristhor/inkling-small-javanese-wsm/blob/main/traces/spelling.json
+- WSM (web): https://wsm.ta-0.com/
+- WSM (repositorio): https://github.com/thoriqakbar0/wsm
+- WSM 0.1.1 en PyPI: https://pypi.org/project/wsm/0.1.1/
+- Casos publicos de benchmark: https://github.com/thoriqakbar0/wsm/blob/v0.1.1/examples/benchmark/javanese-public.json
+- Preferencias de vocabulario: https://github.com/thoriqakbar0/wsm/blob/v0.1.1/examples/benchmark/javanese-vocab.tsv
+- Blog del autor: https://ta-0.com/blog/making-inkling-sound-javanese

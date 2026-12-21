@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Onat-Bilge-9B-GPTQ-INT4-G256 es una cuantizacion independiente en GPTQ INT4 del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Se trata de un modelo de generacion de texto de arquitectura Qwen3 (familia de transformers causales densos) con aproximadamente 9.000 millones de parametros, preparado para continuar texto en turco e ingles. La cuantizacion reduce las 253 matrices lineales BF16 a pesos INT4 empaquetados con escalas y formas, manteniendo embeddings y normalizacion en BF16.
+Onat-Bilge-9B-GPTQ-INT4-G256 es una cuantización GPTQ a INT4 de 4 bits del modelo base Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM (Turquía) y publicado en un repositorio comunitario independiente bajo la cuenta personal de onat-inak. El modelo base emplea una arquitectura tipo Qwen3 con aproximadamente 9.000 millones de parámetros y está orientado a generación de texto en turco e inglés, con soporte para arquitecturas Transformer densas.
 
-El modelo resuelve el problema de desplegar un modelo de 9B en entornos con memoria limitada: el checkpoint pesa 5,47 GB frente a los aproximadamente 18 GB de la version BF16, con una perdida de perplejidad moderada (de 16,49 a 17,05 en turco y de 11,36 a 11,82 en ingles). Es relevante porque ofrece una alternativa cuantizada de un modelo soberano turco con licencia comunitaria especifica y soporte para transformers y text-generation-inference.
-
-La cuantizacion se realizo con LLM Compressor 0.15.0 aplicando GPTQ en grupos de 256 pesos, con ordenacion estatica de activaciones, tamano de bloque 128 y damping de 0,01, calibrado con 96 prefijos de articulos en turco y 32 en ingles de 1.024 tokens cada uno procedentes de Wikipedia.
+La relevancia de esta ficha radica en que reduce el peso de los pesos lineales a INT4 con grupos de 256, lo que permite ejecutar un modelo de 9B en GPUs de consumo con menos de 6 GB de almacenamiento, manteniendo una degradación de perplejidad moderada (de 16,49 a 17,05 en turco y de 11,36 a 11,82 en inglés). Es un ejemplo práctico de cuantización post-entrenamiento con `compressed-tensors` y `LLM Compressor`, útil para desarrolladores que necesitan desplegar modelos de razonamiento y generación en entornos con VRAM limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (transformer causal denso) |
-| Parametros totales | aproximadamente 9B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer denso (familia Qwen3) |
+| Parametros totales | ~9B (según nombre del modelo; no verificado en la información) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ INT4 con grupos de 256 (G256), pesos simetricos empaquetados; embeddings y normalizacion en BF16 |
-| Idiomas soportados | turco (tr), ingles (en) |
-| Licencia | bilge-community-1.0 (Bilge Community License 1.0) |
-| Formato de pesos | safetensors (compressed-tensors), 5,47 GB |
+| Tipos de cuantizacion | GPTQ INT4 simétrico, grupos de 256, block size 128, damping 0.01; activaciones estáticas |
+| Idiomas soportados | Turco (tr) e inglés (en) |
+| Licencia | Bilge Community License 1.0 (con restricciones de uso, atribución y nomenclatura) |
+| Formato de pesos | safetensors (INT4 empaquetado con escalas y formas; embeddings y normalización en BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Bilge-9B-base, un transformer causal denso de la familia Qwen3 desarrollado por TÜBİTAK BİLGEM. La cuantizacion sustituye 253 matrices lineales BF16 por pesos INT4 empaquetados con escalas y formas, incluyendo la cabeza de salida; los embeddings de tokens y los parametros de normalizacion conservan sus valores BF16 originales. El tokenizador y la configuracion de generacion no se modificaron, salvo que el tokenizador anade automaticamente el token de inicio de secuencia.
+El modelo base Bilge-9B-base es un transformer denso de la familia Qwen3 con unos 9.000 millones de parámetros, entrenado por TÜBİTAK BİLGEM para generación de texto en turco e inglés. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El proceso de cuantizacion empleo LLM Compressor 0.15.0 con GPTQ sobre grupos de 256 pesos, ordenacion estatica de activaciones, tamano de bloque 128 y damping de 0,01. La calibracion utilizo 96 prefijos de articulos en turco y 32 en ingles de 1.024 tokens cada uno (incluyendo el token de inicio), extraidos del primer shard de entrenamiento de Wikimedia Wikipedia en las configuraciones `20231101.tr` y `20231101.en`, con semilla de seleccion 42. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre si se aplico RLHF o DPO.
+La cuantización se realizó con LLM Compressor 0.15.0 aplicando GPTQ a grupos de 256 pesos con ordenación estática de activaciones, block size de 128 y damping de 0.01. Se reemplazaron 253 matrices lineales BF16 (incluida la cabeza de salida) por pesos INT4 empaquetados con escalas y formas; los embeddings y parámetros de normalización se mantienen en BF16. La calibración usó 96 prefijos de artículos en turco y 32 en inglés de 1.024 tokens cada uno, extraídos del primer shard de entrenamiento de Wikimedia Wikipedia (configuraciones `20231101.tr` y `20231101.en`, semilla 42). El tokenizador y la configuración de generación no se modificaron; el tokenizador añade automáticamente el token de inicio de secuencia.
 
 ## Capacidades
 
-- Generacion de texto en turco e ingles mediante continuacion de prompts.
-- Continuacion de texto libre: el modelo puede responder a una pregunta con otra pregunta o con una lista de posibles respuestas.
-- Razonamiento y respuesta a preguntas de opcion multiple (evaluado en tareas ARC, PIQA y HellaSwag en turco).
-- Capacidad multilingue limitada a turco e ingles.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generación de texto en turco e inglés con continuación de prompts.
+- Razonamiento y respuesta a preguntas de opción múltiple (evaluado en ARC-Challenge-TR, PIQA-TR y HellaSwag-TR).
+- Capacidad de generar listas de respuestas posibles ante una pregunta.
+- Soporte de cuantización INT4 con `compressed-tensors` para despliegue eficiente.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Generacion de texto en turco para contenidos editoriales: el modelo puede continuar prompts y redactar borradores en turco con una ventana de contexto no especificada, adecuado para tareas de redaccion asistida donde se controla el numero de tokens generados.
-- Respuesta a preguntas de opcion multiple en turco: su rendimiento evaluado en ARC-Challenge-TR (43,43% de precision en INT4), PIQA-TR (72,47%) y HellaSwag-TR (66,80%) lo hace utilizable en pipelines de evaluacion educativa o benchmarks en turco.
-- Clasificacion y puntuacion de completaciones: el modelo puede puntuar opciones de respuesta por log-probabilidad normalizada por longitud, como se empleo en la evaluacion zero-shot del autor.
-- Despliegue en entornos con VRAM limitada: al ocupar 5,47 GB en disco, puede servirse en GPUs de consumo para prototipado de aplicaciones en turco e ingles.
-- Investigacion sobre cuantizacion: sirve como referencia para estudiar el impacto de GPTQ INT4 G256 en modelos Qwen3 de 9B, con datos comparativos de perplejidad y precision frente a BF16.
-- Generacion de texto en ingles para tareas generales de continuacion, con perplejidad de 11,82 en INT4 sobre pasajes de Wikipedia.
-- Integracion en transformers y text-generation-inference: el checkpoint es compatible con endpoints y puede cargarse con Transformers 5.16.1 y compressed-tensors 0.20.1.
+- Atención al cliente en turco: el modelo puede gestionar conversaciones multi-turno en turco con un coste de memoria reducido gracias a la cuantización INT4, adecuado para despliegues en servidores con GPUs modestas.
+- Generación de contenido editorial en turco e inglés: continuación de artículos, resúmenes y borradores aprovechando su entrenamiento en Wikipedia y su soporte bilingüe.
+- Evaluación académica de opción múltiple: uso como modelo de referencia en tareas de ARC, PIQA y HellaSwag en turco, con la ventaja de ejecutarse en hardware de consumo.
+- Prototipado de asistentes conversacionales: integración en pipelines de Transformers con `device_map` para pruebas rápidas en una sola GPU.
+- Despliegue en entornos con VRAM limitada: el checkpoint de 5,47 GB permite cargar el modelo en GPUs de 8-12 GB, útil para demos y entornos de desarrollo.
+- Investigación en cuantización: comparación de perplejidad y precisión entre BF16 e INT4 sobre el mismo modelo base, con recetas reproducibles mediante `recipe.yaml`.
+- Generación de texto con control de longitud: el autor recomienda limitar `max_new_tokens` para evitar repeticiones en continuaciones greedy largas.
 
 ## Benchmarks y rendimiento
 
-Perplejidad de siguiente token sobre 128 pasajes de Wikipedia por idioma de 512 tokens cada uno, con computo BF16:
+Perplejidad de siguiente token en 128 pasajes de Wikipedia por idioma (512 tokens cada uno):
 
 | Idioma | BF16 | INT4 |
 |---|---:|---:|
 | Turco | 16,49 | 17,05 |
-| Ingles | 11,36 | 11,82 |
+| Inglés | 11,36 | 11,82 |
 
-Precision en tareas de opcion multiple en turco (zero-shot, ranking por log-probabilidad dividida por longitud en caracteres):
+Tareas de opción múltiple en turco (zero-shot, ranking por log-probabilidad normalizada por longitud en caracteres):
 
-| Tarea | Preguntas | Precision BF16 | Precision INT4 |
+| Tarea | Preguntas | Precisión BF16 | Precisión INT4 |
 |---|---:|---:|---:|
-| BILGEM-AI ARC Challenge TR | 1.172 | 45,31% | 43,43% |
-| BILGEM-AI PIQA-TR | 1.838 | 72,63% | 72,47% |
-| BILGEM-AI HellaSwag-TR | 1.554 | 66,60% | 66,80% |
-| Todas las preguntas | 4.564 | 63,56% | 63,08% |
+| ARC Challenge TR | 1.172 | 45,31% | 43,43% |
+| PIQA-TR | 1.838 | 72,63% | 72,47% |
+| HellaSwag-TR | 1.554 | 66,60% | 66,80% |
+| Todas | 4.564 | 63,56% | 63,08% |
 
-Los prompts empleados fueron `Soru: {question}\nCevap:` para ARC y PIQA, y el pasaje como contexto para HellaSwag, con cada opcion comenzando por un espacio. El agregado da el mismo peso a cada pregunta. Otros prompts y metodos de puntuacion pueden dar resultados distintos. Estas puntuaciones describen el checkpoint antes de la compilacion en hardware.
+Los resultados describen el checkpoint antes de compilación en hardware; otros prompts y métodos de scoring pueden dar resultados distintos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos ocupa 5,47 GB en INT4; al cargar el checkpoint empaquetado los pesos pueden expandirse a BF16, por lo que se necesita mas memoria de dispositivo que el tamano del archivo.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible de forma explicita; el tamano de 5,47 GB en disco sugiere viabilidad en GPUs con al menos 8-12 GB de VRAM, pero el autor advierte de que la expansion a BF16 requiere mas memoria.
-- Opciones de despliegue: transformers (probado con 5.16.1 y compressed-tensors 0.20.1), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`).
-- Latencia y throughput estimados: no disponible.
+- Almacenamiento: el archivo `model.safetensors` ocupa 5,47 GB (tamaño del repo: 5,5 GB).
+- VRAM estimada para inferencia: al cargar el checkpoint empaquetado, los pesos pueden expandirse a BF16, por lo que se recomienda reservar más memoria que el tamaño del archivo (orientativamente 10-12 GB en BF16 tras expansión; no disponible un dato exacto).
+- GPU recomendadas: no disponible información específica del autor; por tamaño, cabría en GPUs de consumo como RTX 3090/4090 (24 GB) y en GPUs de datacenter como A100/H100.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs de 12 GB o más si se mantiene la cuantización; no confirmado por el autor.
+- Opciones de despliegue: Transformers 5.16.1 con `compressed-tensors` 0.20.1; compatible con text-generation-inference y endpoints compatible según los tags. No se menciona soporte de llama.cpp, Ollama ni vLLM en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Onat-Bilge-9B-GPTQ-INT4-G256 | aproximadamente 9B (INT4) | no disponible | Perplejidad TR 17,05 / EN 11,82; precision agregada TR 63,08% | bilge-community-1.0 | Hugging Face |
-| Bilge-9B-base (BF16) | aproximadamente 9B | no disponible | Perplejidad TR 16,49 / EN 11,36; precision agregada TR 63,56% | bilge-community-1.0 | Hugging Face (BILGEM-AI) |
-| Otros modelos Qwen3 de 9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Onat-Bilge-9B-GPTQ-INT4-G256 | ~9B (INT4) | no disponible | Bilge Community License 1.0 | Hugging Face (cuenta personal) |
+| BILGEM-AI/Bilge-9B-base | ~9B (BF16) | no disponible | Bilge Community License 1.0 | Hugging Face (oficial) |
+| Modelos Qwen3 de ~9B | ~9B | no disponible | según variante | Hugging Face |
 
-La unica comparativa directa disponible es frente al modelo base BF16 del que deriva, con una perdida de 0,56 puntos de perplejidad en turco y 0,46 en ingles, y una caida de 0,48 puntos porcentuales en la precision agregada de opcion multiple en turco.
+No se dispone de datos de benchmarks de modelos comparables en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo puede inventar hechos; el autor advierte explicitamente de este riesgo.
-- Las continuaciones largas en modo greedy pueden repetir frases; se recomienda limitar el numero de tokens nuevos.
-- Una pregunta puede derivar en otra pregunta o en una lista de posibles respuestas en lugar de una respuesta directa.
-- Idiomas soportados limitados a turco e ingles.
-- La licencia Bilge Community License 1.0 incluye restricciones de uso, requisitos de atribucion y requisitos de nombramiento; es necesario leer el aviso original, la politica de marcas y los terminos de uso antes de usar o redistribuir.
-- Esta es una publicacion independiente y no implica el respaldo de TÜBİTAK ni de TÜBİTAK BİLGEM.
-- Al cargar el checkpoint empaquetado los pesos pueden expandirse a BF16, por lo que hay que prever mas memoria de dispositivo que el tamano del archivo.
-- Los resultados de evaluacion corresponden al checkpoint antes de la compilacion en hardware y dependen del prompt y del metodo de puntuacion.
-- El recuento de parametros no esta verificado; no se debe inferir el tamano de los pesos ni la VRAM a partir de el.
-- No se dispone de informacion sobre la longitud de contexto maxima.
+- El modelo puede inventar hechos; el autor advierte explícitamente de riesgo de alucinación.
+- Continuaciones greedy largas pueden repetir frases; se recomienda limitar `max_new_tokens`.
+- Una pregunta puede derivar en otra pregunta o en una lista de respuestas posibles en lugar de una respuesta directa.
+- Idiomas limitados a turco e inglés; no se documenta soporte multilingüe adicional.
+- Longitud de contexto no disponible en la información proporcionada.
+- Licencia Bilge Community License 1.0 con restricciones de uso, requisitos de atribución y nomenclatura; es obligatorio leer el aviso original, la política de marcas y los términos de uso antes de usar o redistribuir.
+- El checkpoint es una publicación comunitaria en cuenta personal y no implica el respaldo de SiMa.ai, TÜBİTAK ni TÜBİTAK BİLGEM.
+- Al cargar el checkpoint empaquetado, los pesos pueden expandirse a BF16, lo que incrementa el uso de memoria respecto al tamaño del archivo.
+- Los benchmarks se obtuvieron antes de compilación en hardware y con prompts específicos; otros métodos de evaluación pueden variar los resultados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/onat-inak/Onat-Bilge-9B-GPTQ-INT4-G256
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Licencia Bilge: https://bilge.gov.tr/license
-- Terminos de uso: https://www.bilge.gov.tr/terms-of-use/
+- Términos de uso: https://www.bilge.gov.tr/terms-of-use/
 - LLM Compressor: https://github.com/vllm-project/llm-compressor
 - Dataset Wikipedia (turco): https://huggingface.co/datasets/wikimedia/wikipedia
 - Dataset ARC-Challenge-TR: https://huggingface.co/datasets/BILGEM-AI/ARC-Challenge-TR

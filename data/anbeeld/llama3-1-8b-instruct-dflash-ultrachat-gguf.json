@@ -31,7 +31,7 @@
     "endpoints_compatible",
     "region:us",
     "base_model:z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat",
-    "base_model:finetune:z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat"
+    "base_model:drafter:z-lab/LLaMA3.1-8B-Instruct-DFlash-UltraChat"
   ],
   "likes": 0,
   "downloads_30d": 0,

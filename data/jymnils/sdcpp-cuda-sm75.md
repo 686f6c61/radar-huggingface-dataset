@@ -2,87 +2,87 @@
 
 ## Resumen
 
-`JymNils/sdcpp-cuda-sm75` no es un modelo de IA generativa en sentido estricto, sino un paquete de binarios precompilados para Linux x86_64 de `stable-diffusion.cpp` (el proyecto de `leejet`), compilados con soporte CUDA exclusivamente para la arquitectura NVIDIA Turing (`sm_75`), lo que cubre GPUs como la Tesla T4 habitual en entornos de Google Colab. El repositorio contiene los ejecutables `sd-cli` (interfaz de linea de comandos para generacion de imagen y video, con soporte declarado para Ideogram 4.6 dev) y `sd-server` (servidor HTTP con interfaz web integrada).
+`JymNils/sdcpp-cuda-sm75` no es un modelo de lenguaje, sino un repositorio de binarios precompilados de `stable-diffusion.cpp` (proyecto de leejet) para arquitectura CUDA `sm_75` (NVIDIA Turing), orientado a GPUs como la NVIDIA Tesla T4 que ofrece Google Colab. El paquete contiene dos ejecutables Linux x86_64: `sd-cli`, interfaz de linea de comandos para generacion de imagen y video con soporte de upscaling, y `sd-server`, servidor HTTP con interfaz web integrada.
 
-El problema que resuelve es practico: `stable-diffusion.cpp` no distribuye binarios CUDA oficiales para `sm_75`, y compilarlos en cada sesion de Colab o en una maquina con T4 consume tiempo y requiere toolchain CUDA. Este repo ofrece el build ya hecho, de aproximadamente 0,3 GB, con licencia MIT, para descargar y ejecutar directamente.
-
-Su relevancia es acotada y muy especifica: sirve a quien quiera correr modelos de difusion (Stable Diffusion, FLUX, SDXL, Ideogram y similares) sobre GPUs Turing sin compilar, pero no aporta pesos de modelo ni codigo fuente. El commit upstream de referencia es `master-1243-999f489-1-g40ed8c4` (`40ed8c4`).
+El repo ocupa 0,3 GB y esta etiquetado como `any-to-any` con idiomas `en` y `es`, aunque esas etiquetas reflejan la metadata de Hugging Face y no capacidades reales del binario. Su relevancia es practica: evita al usuario compilar `stable-diffusion.cpp` con CMake y CUDA en entornos Colab o servidores con T4, donde la compilacion desde cero es lenta y propensa a errores de toolchain. La version upstream empaquetada es `master-1243-999f489-1-g40ed8c4` (commit `40ed8c4`), compilada en modo `Release` con `-DSD_CUDA=ON` y `-DCMAKE_CUDA_ARCHITECTURES=75`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (paquete de binarios CUDA de `stable-diffusion.cpp`, no un modelo de red neuronal) |
-| Parametros totales | No disponible (no contiene pesos) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica (los formatos de cuantizacion los soporta la herramienta upstream, no este repo) |
-| Idiomas soportados | No disponible |
+| Arquitectura | No aplica (binarios CUDA de `stable-diffusion.cpp`); no es un modelo neuronal |
+| Parametros totales | No disponible (los pesos del modelo de difusion se descargan por separado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en el repo; `stable-diffusion.cpp` soporta GGUF/GGML de modelos de difusion, pero no se detalla aqui |
+| Idiomas soportados | Metadata: `en`, `es`; no aplica a un binario |
 | Licencia | MIT |
-| Formato de pesos | No aplica; los artefactos son ejecutables ELF (`sd-cli`, `sd-server`) para Linux x86_64 |
+| Formato de pesos | No aplica: ejecutables ELF Linux x86_64 (`sd-cli`, `sd-server`) |
+| Version upstream | `master-1243-999f489-1-g40ed8c4` (`40ed8c4`) |
+| Arquitectura CUDA objetivo | `sm_75` (`compute_75`, NVIDIA Turing) |
+| Sistema operativo | Linux x86_64 (Ubuntu / runtime de Google Colab) |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni entrenamiento asociado: el repositorio empaqueta artefactos compilados. El build se realizo con `-DSD_CUDA=ON` y `-DCMAKE_CUDA_ARCHITECTURES=75` en modo `Release`, sobre Linux x86_64 (Ubuntu / runtime de Google Colab), tomando como fuente el commit `40ed8c4` de `leejet/stable-diffusion.cpp`.
+Este repositorio no contiene un modelo entrenado. Se trata de artefactos de compilacion de `stable-diffusion.cpp`, una implementacion en C/C++ de inferencia para modelos de difusion (Stable Diffusion, entre otros) con backend CUDA. La compilacion se realizo con `-DSD_CUDA=ON` y `CMAKE_CUDA_ARCHITECTURES=75`, lo que genera codigo PTX/SASS especifico para Turing; no funcionara en GPUs Ampere (`sm_80`/`sm_86`) ni Ada (`sm_89`) sin recompilar, y tampoco en arquitecturas anteriores (`sm_70`, `sm_61`) salvo que el binario incluya fallback PTX, cosa que no se indica.
 
-Los dos binarios incluidos son `sd-cli`, que expone generacion de imagen y video y escalado (upscaling) por linea de comandos, y `sd-server`, que levanta un servidor HTTP con interfaz web. La innovacion tecnica relevante no es del repo en si, sino del proyecto upstream: `stable-diffusion.cpp` implementa inferencia de modelos de difusion en C/C++ con backend CUDA, lo que permite ejecutar checkpoints de difusion en GPUs con poca VRAM y en entornos sin Python.
+Los dos ejecutables incluidos son `sd-cli`, que cubre generacion de imagen y video y upscaling e incorpora soporte "Day-0" para Ideogram 4.6 dev segun la model card, y `sd-server`, que expone un servidor HTTP con interfaz web. No hay datos de entrenamiento, dataset ni proceso de RLHF porque no hay modelo entrenado en el repo.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto mediante `sd-cli` y `sd-server`, usando los checkpoints que el usuario descargue por separado.
-- Generacion de video y escalado de imagen (upscaling), segun la descripcion del binario `sd-cli`.
-- Servidor HTTP con interfaz web integrada a traves de `sd-server`.
-- Soporte declarado de "Day-0" para Ideogram 4.6 dev en `sd-cli`.
-- Ejecucion en GPUs NVIDIA Turing (`compute_75` / `sm_75`), incluida la Tesla T4 de Google Colab.
-- No incluye pesos de modelo, tokenizadores ni pipeline de Python; esas piezas se obtienen del proyecto upstream y de los repositorios de checkpoints.
+- Generacion de imagenes a partir de texto mediante `sd-cli` y `sd-server`, siempre que se proporcione un checkpoint de difusion compatible (no incluido en el repo).
+- Generacion de video y upscaling de imagen, segun la descripcion de `sd-cli`.
+- Servidor HTTP con interfaz web integrada para servir inferencia de difusion en red local o remota.
+- Soporte declarado para Ideogram 4.6 dev en la version empaquetada (`40ed8c4`).
+- Ejecucion en GPUs NVIDIA Turing (`sm_75`), en particular Tesla T4 de Google Colab.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: es un binario de inferencia visual.
 
 ## Casos de uso
 
-- Prototipado rapido en Google Colab con GPU T4: descargar `sd-cli` con `hf_hub_download`, aplicar `chmod 755` y ejecutar generacion de imagenes sin compilar CUDA en cada sesion, que es exactamente el flujo documentado en la model card.
-- Servicio local de generacion de imagenes en una maquina con Tesla T4: levantar `sd-server` como daemon HTTP y consumirlo desde una aplicacion web o un script, evitando dependencias de Python y de PyTorch.
-- Pipelines de generacion por lotes: usar `sd-cli` en scripts de shell para producir imagenes de forma reproducible con parametros fijos (seed, pasos, resolucion) sobre un checkpoint descargado aparte.
-- Entornos con restricciones de instalacion: en servidores o contenedores donde no se puede instalar el toolchain CUDA ni PyTorch, el binario precompilado elimina esa dependencia y reduce el tiempo de puesta en marcha.
-- Evaluacion comparativa de checkpoints de difusion: al ser un unico ejecutable con backend CUDA, permite cambiar de checkpoint (SDXL, FLUX, Ideogram) sin tocar el entorno, lo que simplifica pruebas A/B de calidad y latencia.
-- Escalado de imagenes en produccion ligera: emplear la funcion de upscaling de `sd-cli` como paso posterior a la generacion dentro de un flujo de trabajo con T4, donde el coste por hora de GPU es bajo.
-- Reproducibilidad de builds: fijar el commit `40ed8c4` y la arquitectura `sm_75` permite reconstruir el mismo entorno en otra maquina Turing sin depender de la version de `master` en el momento de la instalacion.
+- Generacion de imagenes en Google Colab con GPU T4: descargar `sd-cli` con `hf_hub_download`, aplicar `chmod 755` y ejecutar el binario directamente, evitando compilar `stable-diffusion.cpp` con CMake y CUDA en cada sesion.
+- Servicio HTTP de difusion en un servidor con T4: lanzar `sd-server` para exponer una API y una UI web que otros servicios o usuarios puedan consumir sin instalar dependencias Python pesadas.
+- Prototipado rapido de pipelines de imagen: usar `sd-cli` para generar lotes de imagenes desde scripts de shell en entornos CI o notebooks, con un binario unico y sin capas de Python.
+- Upscaling de imagenes existentes: aprovechar la funcionalidad de upscaling de `sd-cli` para mejorar resolucion en flujos de post-procesado.
+- Generacion de video experimental: emplear el soporte de video de `sd-cli` para pruebas de concepto en entornos con T4, donde el coste de GPU es bajo.
+- Integracion en contenedores Docker con imagen base Ubuntu: copiar los binarios y los checkpoints de difusion en la imagen, reduciendo el tiempo de arranque frente a una compilacion desde fuentes.
+- Evaluacion de modelos de difusion nuevos (por ejemplo, Ideogram 4.6 dev): usar el binario ya compilado para probar checkpoints sin tocar el toolchain CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de latencia, throughput ni calidad de imagen; al tratarse de un binario, el rendimiento dependera del checkpoint de difusion cargado, del numero de pasos y de la GPU T4 concreta.
 
 ## Requisitos de hardware
 
-- GPU obligatoria con arquitectura NVIDIA Turing (`sm_75`): Tesla T4, RTX 2060, RTX 2070, RTX 2080, Quadro RTX 4000/5000/6000, entre otras. El binario no funcionara en GPUs de arquitecturas distintas (Ampere, Ada, Hopper) sin recompilar.
-- VRAM estimada: no disponible en la informacion proporcionada; depende del checkpoint de difusion que se cargue (los modelos SDXL o FLUX suelen requerir entre 6 y 12 GB en cuantizaciones habituales, pero el repo no publica cifras).
-- GPU recomendada segun el propio repo: NVIDIA Tesla T4, por ser el objetivo declarado del build (`sm_75`) y la GPU estandar de Google Colab.
-- No cabe en GPU de consumo sin CUDA: el binario requiere CUDA y una GPU Turing; en CPU no aplica este build.
-- Opciones de despliegue: ejecucion directa de `sd-cli` o `sd-server` en Linux x86_64; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- GPU objetivo: NVIDIA Turing `sm_75`, en particular Tesla T4 (16 GB de VRAM) de Google Colab. El binario esta compilado solo para `compute_75`.
+- VRAM estimada: no disponible en el repo; dependera del checkpoint de difusion. En T4 de 16 GB caben modelos SD 1.5 y SDXL en cuantizaciones habituales de `stable-diffusion.cpp`.
+- GPU recomendadas: Tesla T4 para uso directo; para Ampere (A100, RTX 3090) o Ada (RTX 4090) seria necesario recompilar con `CMAKE_CUDA_ARCHITECTURES` adecuado.
+- Cabe en GPU consumer: no directamente, porque el binario solo incluye `sm_75`; las RTX consumer Turing (RTX 2060, 2070, 2080) si son `sm_75` y deberian funcionar.
+- Opciones de despliegue: ejecucion directa de `sd-cli` o `sd-server` en Linux x86_64; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a difusion.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Arquitectura objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `JymNils/sdcpp-cuda-sm75` | Binarios CUDA de `stable-diffusion.cpp` | `sm_75` (Turing / Tesla T4) | MIT | Hugging Face, 0 descargas, 0 likes |
-| Compilacion propia de `leejet/stable-diffusion.cpp` | Codigo fuente + build local | Cualquiera que soporte el usuario | MIT (proyecto upstream) | GitHub |
-| Releases oficiales de `stable-diffusion.cpp` | Binarios precompilados | Segun release (no garantizado `sm_75`) | MIT | GitHub Releases |
-| `stable-diffusion-webui` / ComfyUI | Aplicacion Python con backend PyTorch | Multiples arquitecturas CUDA | GPL/Apache segun proyecto | GitHub |
-
-La diferencia clave frente a las alternativas es el publico objetivo: este repo solo es util si la GPU es Turing y se quiere evitar compilar o instalar Python. Frente a ComfyUI o `stable-diffusion-webui`, sacrifica interfaz y ecosistema de extensiones a cambio de un despliegue minimo en un unico ejecutable.
+| Alternativa | Tipo | Ventaja frente a este repo | Inconveniente |
+|---|---|---|---|
+| Compilar `leejet/stable-diffusion.cpp` desde fuentes | Codigo fuente | Permite elegir arquitectura CUDA (`sm_80`, `sm_89`, etc.) y version | Requiere toolchain CUDA, CMake y tiempo de compilacion |
+| Releases oficiales de `stable-diffusion.cpp` | Binarios | Mantenidos por el proyecto upstream | Pueden no incluir build especifico para `sm_75` |
+| `AUTOMATIC1111/stable-diffusion-webui` | Aplicacion Python | Ecosistema amplio de extensiones y UI madura | Dependencias Python pesadas y mayor consumo de VRAM |
+| `ComfyUI` | Aplicacion Python | Flujos nodales y soporte amplio de modelos | Instalacion mas compleja que un binario unico |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador ni pipeline; quien lo descargue debe obtener los checkpoints de difusion por su cuenta.
-- Restriccion dura de hardware: el binario solo funciona en GPUs NVIDIA con `compute_75` / `sm_75`; en Ampere, Ada, Hopper o en CPU fallara o no arrancara.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad ni pruebas publicadas.
-- Build ligado a un commit concreto (`40ed8c4`): no recibira actualizaciones automaticas de `stable-diffusion.cpp` y puede quedarse desfasado respecto a mejoras de rendimiento o soporte de nuevos modelos.
-- Sin benchmarks ni cifras de latencia o VRAM publicadas: el rendimiento real depende del checkpoint y de la resolucion, y debe medirse en el entorno de destino.
-- Licencia MIT del empaquetado, pero el uso comercial de los checkpoints de difusion que se carguen depende de la licencia de cada checkpoint (por ejemplo, las condiciones de Stability AI o Black Forest Labs), no de este repositorio.
-- El soporte de "Day-0" para Ideogram 4.6 dev es una afirmacion del autor sin verificacion independiente en la informacion disponible.
-- Riesgo de seguridad: ejecutar binarios precompilados de un autor con 0 descargas implica confiar en el artefacto sin auditoria publica; conviene verificar el hash o recompilar desde el codigo upstream.
+- No es un modelo de lenguaje ni un modelo entrenado: no debe evaluarse como tal pese a las etiquetas `any-to-any`, `en` y `es` de la metadata de Hugging Face.
+- El binario esta compilado exclusivamente para `sm_75`; en GPUs Ampere, Ada o Hopper fallara o requerira recompilacion.
+- Solo funciona en Linux x86_64; no hay builds para Windows ni macOS en el repo.
+- Los checkpoints de difusion no estan incluidos: el usuario debe descargarlos por separado y asumir sus propias licencias (MIT del binario no cubre los pesos de terceros).
+- La licencia MIT cubre los binarios, pero el uso de modelos generativos de imagen puede estar sujeto a restricciones adicionales de los checkpoints y a normativa sobre contenido sintetico.
+- La model card menciona soporte "Day-0" para Ideogram 4.6 dev, pero no se detallan limitaciones ni requisitos especificos de ese checkpoint.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso ni de mantenimiento continuado.
+- No se especifica si el binario incluye PTX de fallback para arquitecturas distintas de `sm_75`.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/JymNils/sdcpp-cuda-sm75
-- Proyecto upstream `stable-diffusion.cpp`: https://github.com/leejet/stable-diffusion.cpp
-- Commit de referencia del build: `40ed8c4` (`master-1243-999f489-1-g40ed8c4`)
+- Proyecto upstream: https://github.com/leejet/stable-diffusion.cpp
+- Commit empaquetado: https://github.com/leejet/stable-diffusion.cpp/commit/40ed8c4

@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tunable Unbound Clouds for Interatomic Potentials - arXiv",
-      "url": "https://arxiv.org/html/2612.21153v1",
-      "snippet": "vor 3 Tagen ... With one mobile cloud per atom, TUCIP achieves state-of-the-art energy and force accuracy across molecular and protein benchmarks. A linear ..."
-    }
-  ]
+  "sources": []
 }

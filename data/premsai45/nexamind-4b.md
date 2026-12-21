@@ -1,78 +1,92 @@
 # Premsai45/nexamind-4b
 
 ## Resumen
-NexaMind-4B es un adaptador LoRA de ajuste supervisado (SFT) para generacion de texto, desarrollado por el usuario Premsai45 en el marco del Adaption Adaptive Intelligence Challenge. No es un modelo completo: es un conjunto de pesos adaptadores que debe cargarse sobre el modelo base Qwen/Qwen3.5-4B para poder realizar inferencia. El objetivo declarado es la investigacion y la experimentacion con modelos de lenguaje de seguimiento de instrucciones.
 
-El adaptador se entreno sobre un conjunto de datos de instrucciones diverse denominado expert_qa_diverse_tasks (aumentado), con 30.009 filas, durante 3 epocas, con rango LoRA 64, alpha 128 y tasa de aprendizaje 0,0002. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y se publico el 17 de diciembre de 2026. Su relevancia es limitada: se trata de un experimento de la comunidad sin validacion independiente ni benchmarks publicados.
+NexaMind-4B es un adaptador LoRA experimental publicado por Premsai45 sobre el modelo base Qwen/Qwen3.5-4B, desarrollado en el marco del Adaptive Intelligence Challenge. No se distribuye como un modelo completo, sino como pesos de adaptación (adapter_model.safetensors, aproximadamente 340 MB) que deben combinarse con el modelo base mediante la librería PEFT de Hugging Face.
 
-La licencia es Apache 2.0 y el idioma declarado es exclusivamente ingles. Al depender del modelo base Qwen/Qwen3.5-4B, las capacidades finales, el contexto y los requisitos de hardware estan determinados en gran medida por dicho modelo base, cuyas especificaciones no se detallan en la informacion disponible.
+El proyecto explora cómo el ajuste supervisado (SFT) combinado con Low-Rank Adaptation (LoRA) modifica el comportamiento de un modelo de lenguaje de 4.000 millones de parámetros. El adaptador emplea un rango LoRA de 64, alpha de 128 y dropout de 0,05, y se publica bajo licencia Apache 2.0 con etiquetas que indican soporte únicamente para inglés.
+
+Su relevancia es limitada y de carácter investigador: el propio autor indica que la evaluación comparativa completa frente al modelo base no se finalizó por falta de acceso a GPU, por lo que no se reclama ninguna mejora de rendimiento. Es un artefacto útil para estudiar especialización de dominio y generalización en adaptadores LoRA, no para despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer (modelo base Qwen/Qwen3.5-4B) |
-| Parametros totales | No disponible (adaptador LoRA con rango 64 sobre base de 4B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (depende del modelo base) |
+| Arquitectura | Transformer (heredada de Qwen3.5-4B) con adaptador LoRA |
+| Parametros totales | No disponible (el adaptador pesa ~340 MB; el modelo base Qwen3.5-4B tiene 4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos de adaptador LoRA (no safetensors completos ni GGUF) |
+| Formato de pesos | safetensors (adapter_model.safetensors) |
+
+Configuración LoRA: rango 64, alpha 128, dropout 0,05. Librería: PEFT. Framework: Hugging Face Transformers.
 
 ## Arquitectura y entrenamiento
-NexaMind-4B es un adaptador LoRA (Low-Rank Adaptation) de rango 64 y alpha 128 aplicado sobre el modelo base Qwen/Qwen3.5-4B. El entrenamiento se realizo mediante ajuste supervisado (SFT) durante 3 epocas con una tasa de aprendizaje de 0,0002, utilizando el conjunto de datos expert_qa_diverse_tasks en su version aumentada, compuesto por 30.009 filas de ejemplos de seguimiento de instrucciones en multiples dominios, predominantemente en ingles.
 
-No se proporcionan detalles sobre la composicion exacta del dataset, el numero de tokens de entrenamiento, el uso de tecnicas de alineacion adicionales (RLHF, DPO) ni innovaciones tecnicas especificas. El desarrollo se llevo a cabo en la plataforma Adaption como parte del Adaptive Intelligence Challenge. Al ser un adaptador, la arquitectura subyacente (transformer, atencion, capas) corresponde integramente al modelo base Qwen/Qwen3.5-4B, cuyas caracteristicas no se describen en la informacion disponible.
+NexaMind-4B no define una arquitectura propia: es un adaptador LoRA acoplado a Qwen/Qwen3.5-4B. El adaptador introduce actualizaciones de parámetros de bajo rango sobre las capas del modelo base sin requerir la redistribución de todos los pesos originales. La configuración LoRA declarada es rank 64, alpha 128 y dropout 0,05.
+
+El proceso de desarrollo descrito por el autor incluyó exploración y preparación del conjunto de datos, auditoría de calidad de un dataset multidominio, ajuste supervisado (SFT), adaptación parametro-eficiente mediante LoRA, exportación del adaptador y publicación en Hugging Face, y comparaciones preliminares de comportamiento. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-- Generacion de texto condicionada por instrucciones en ingles, heredada del modelo base y ajustada mediante SFT.
-- Seguimiento de instrucciones en dominios diversos, segun el dataset expert_qa_diverse_tasks.
-- Capacidades de razonamiento, codigo y matematicas: no disponibles de forma explicita en la informacion; dependen del modelo base Qwen/Qwen3.5-4B.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la model card; no se asume soporte multilingue.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+
+- Generación de texto conversacional en inglés, según las etiquetas del repositorio (text-generation, conversational).
+- Ajuste de comportamiento mediante SFT sobre el modelo base Qwen3.5-4B.
+- Especialización de dominio de carácter experimental (el autor advierte que el modelo puede exhibir comportamiento específico de dominio).
+- No hay evidencia documentada de soporte de tool calling, function calling ni de agentes multi-paso.
+- No hay evidencia documentada de capacidades de visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües: no disponibles; la model card declara únicamente inglés.
 
 ## Casos de uso
-- Experimentacion en investigacion sobre seguimiento de instrucciones: el adaptador permite evaluar el efecto del SFT con LoRA sobre Qwen/Qwen3.5-4B en tareas de instruccion, cargando el adaptador sobre el base para comparar respuestas antes y despues del ajuste.
-- Prototipado rapido de asistentes de preguntas y respuestas en ingles: al estar entrenado sobre expert_qa_diverse_tasks, puede emplearse en demos de QA en dominios diversos, siempre que se valide su calidad en el dominio concreto.
-- Evaluacion comparativa de tecnicas LoRA: con rango 64 y alpha 128, sirve como referencia reproducible para estudiar el impacto de hiperparametros LoRA en el ajuste de modelos de 4B.
-- Pruebas de integracion en pipelines de generacion de texto: puede cargarse en frameworks compatibles con adaptadores PEFT sobre el modelo base para validar flujos de inferencia en entornos de desarrollo.
-- Educacion y formacion en ajuste fino: el repositorio documenta hiperparametros y dataset, lo que lo hace util como ejemplo practico de un flujo SFT con LoRA en la plataforma Adaption.
-- Generacion de respuestas en ingles para tareas internas de baja criticidad: adecuado para entornos de prueba donde no se requiera validacion independiente ni garantias de produccion.
+
+- Investigación sobre adaptación parametro-eficiente: el adaptador sirve como caso de estudio reproducible para analizar cómo un LoRA de rango 64 modifica el comportamiento de un modelo de 4B sin reentrenar todos los pesos.
+- Comparación base frente a adaptado: útil para diseñar experimentos controlados que midan especialización de dominio y degradación en peticiones fuera de dominio, tal como propone el propio autor.
+- Evaluación de instruction-following: el benchmark interno de 117 prompts en 39 dominios (3 prompts por dominio, con respuestas de referencia y rúbricas) puede reutilizarse como plantilla metodológica.
+- Prototipado académico de SFT: como ejemplo práctico de pipeline completo (auditoría de dataset, SFT, exportación de adaptador, publicación) para cursos o talleres de ajuste fino.
+- Estudio de generalización: permite analizar el equilibrio entre especialización y capacidad general del modelo base en tareas no vistas.
+- Experimentos de fusión de adaptadores: al ser un LoRA estándar en safetensors, puede combinarse o compararse con otros adaptadores sobre el mismo Qwen3.5-4B para estudiar interferencia entre adaptaciones.
+
+No se recomienda su uso en atención al cliente, generación de código en producción ni ningún escenario con requisitos de fiabilidad, dado que el autor lo describe explícitamente como un artefacto de investigación no validado.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El autor construyó un conjunto de evaluación interno de 117 prompts en 39 dominios, pero la evaluación pareada completa no se finalizó por falta de acceso a GPU, y no se reclama ninguna mejora sobre el modelo base.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma especifica; depende del modelo base Qwen/Qwen3.5-4B y de la cuantizacion empleada. Como referencia general para un modelo de 4B, la inferencia en FP16 requiere aproximadamente 8-10 GB de VRAM, y en cuantizacion de 4 bits alrededor de 3-4 GB, aunque estos valores no estan confirmados en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por tamano del modelo base, cabria esperar compatibilidad con GPU consumer de gama alta (por ejemplo, RTX 4090) y GPU de datacenter (A100, H100), pero no se confirma en la documentacion.
-- Compatibilidad con GPU consumer: no confirmada; sujeta al modelo base y a la cuantizacion.
-- Opciones de despliegue: no disponible. Al ser un adaptador LoRA, requerira cargarse sobre Qwen/Qwen3.5-4B mediante frameworks con soporte PEFT; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: no disponible en la documentación. Como referencia del modelo base Qwen3.5-4B, un modelo de 4B en precisión completa requiere aproximadamente 8-10 GB de VRAM, y en cuantización de 4 bits alrededor de 2,5-3,5 GB; estos valores son estimaciones generales para modelos de ese tamaño, no datos publicados para este adaptador.
+- GPU recomendadas: no disponibles. El propio autor indica que la falta de acceso a GPU impidió completar la evaluación.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño de 4B del modelo base, pero no hay confirmación documentada.
+- Opciones de despliegue: Hugging Face Transformers con la librería PEFT (requisito explícito para cargar el adaptador). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NexaMind-4B (adaptador LoRA sobre Qwen/Qwen3.5-4B) | Adaptador rango 64 sobre base 4B | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3.5-4B (modelo base) | 4B (segun denominacion) | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Alternativas de 4B ajustadas con LoRA | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NexaMind-4B (adaptador LoRA) | Base 4B; adaptador ~340 MB | No disponible | Sin evaluación completa | Apache 2.0 | Hugging Face (32 descargas, 0 likes) |
+| Qwen/Qwen3.5-4B (modelo base) | 4B | No disponible en la información | No disponible | No disponible en la información | Hugging Face |
+| Otros adaptadores LoRA sobre Qwen | No disponible | No disponible | No disponible | Variable | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+La comparación significativa es contra el propio modelo base Qwen3.5-4B, pero no existen datos de evaluación publicados que permitan establecer diferencias de rendimiento. No se dispone de información suficiente para comparar con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-- El modelo no ha sido validado de forma independiente en todos los dominios, segun la propia model card.
-- No debe asumirse que este especializado en operaciones de almacen o en tareas multilingues.
-- El rendimiento debe evaluarse con benchmarks especificos de la tarea antes de cualquier uso en produccion.
-- El repositorio contiene unicamente pesos de adaptador LoRA; es imprescindible el modelo base Qwen/Qwen3.5-4B para la inferencia.
-- Idioma limitado al ingles; no se garantiza un comportamiento adecuado en castellano u otros idiomas.
-- Riesgo de alucinacion: no cuantificado; al ser un ajuste SFT sobre un modelo base, hereda los riesgos del base y anade los del dataset de entrenamiento.
-- Sesgos conocidos: no documentados; el dataset expert_qa_diverse_tasks podria introducir sesgos no analizados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse tambien las condiciones de la licencia del modelo base Qwen/Qwen3.5-4B.
-- Sin benchmarks ni validacion externa, no es recomendable su uso en produccion sin una evaluacion previa propia.
+
+- El autor declara explícitamente que no se reclama ninguna mejora de rendimiento sobre el modelo base.
+- La evaluación completa no se finalizó por falta de acceso a GPU; los resultados son únicamente diagnósticos preliminares.
+- Se identificó manejo inconsistente de algunas peticiones fuera de dominio.
+- El modelo puede exhibir comportamiento específico de dominio, con riesgo de degradación en tareas generales.
+- La compatibilidad con el checkpoint de entrenamiento original exacto requiere verificación adicional.
+- No debe tratarse como un modelo validado para producción.
+- Soporte de idiomas limitado al inglés según la model card.
+- Riesgo de alucinación: no evaluado en la documentación disponible.
+- Sesgos conocidos: no documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la falta de validación y de evaluación hace desaconsejable su uso en producción.
+- Requiere cargar el modelo base Qwen/Qwen3.5-4B además del adaptador; no es un modelo autónomo.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Premsai45/nexamind-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Librería PEFT: https://huggingface.co/docs/peft

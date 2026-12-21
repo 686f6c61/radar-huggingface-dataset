@@ -2,86 +2,93 @@
 
 ## Resumen
 
-`RubixV/dlp-w11-depth-estimation` es un repositorio de checkpoints de estimación de profundidad publicado por el usuario RubixV. Contiene un único checkpoint (`v1-dav2-base-336`) obtenido a partir del modelo base `depth-anything/Depth-Anything-V2-Base-hf`, es decir, Depth Anything V2 en su variante Base y a resolución de entrada de 336 píxeles. El entrenamiento se realizó a partir de un cuaderno (`train.ipynb`) y una versión de Kaggle denominada "v1: dav2-base 336 low-light adapter", lo que sugiere un ajuste orientado a escenas con poca luz.
+DLP W11 Depth Estimation es una coleccion de checkpoints para estimacion de profundidad monoculo publicada por el usuario RubixV en Hugging Face. El repositorio agrupa cuatro ejecuciones (`run_tag`) generadas desde un notebook de entrenamiento en Kaggle, todas ellas construidas sobre modelos de la familia Depth Anything V2 y combinaciones ensambladas con DPT y ConvNeXt. El objetivo es producir mapas de profundidad densos a partir de imagenes RGB, tarea relevante para vision por computador en robotica, conduccion autonoma, realidad aumentada y reconstruccion 3D.
 
-El modelo resuelve el problema de estimar un mapa de profundidad denso a partir de una imagen RGB, una tarea de visión por computador relevante para robótica, conducción autónoma, reconstrucción 3D y realidad aumentada. Su interés actual es limitado pero claro: es un ajuste específico de Depth Anything V2 Base para condiciones de baja luminosidad, un escenario donde los modelos genéricos suelen degradarse. El repositorio ocupa 0,4 GB y no incluye información sobre licencia, idiomas ni pipeline declarado.
+El modelo no es una arquitectura propia, sino un conjunto de fine-tunings y ensamblajes sobre backbones preentrenados de Depth Anything V2 (variantes base y large, tanto relativas como metricas). Los checkpoints se almacenan bajo `checkpoints/<run_tag>/` y el repositorio ocupa 7,3 GB en formato safetensors. La informacion publicada es escasa: no se detallan parametros, contexto, licencia ni idiomas, y la model card se limita a una tabla con los identificadores de ejecucion, el modelo base, el tamano de imagen de entrada y el RMSE de validacion.
+
+La relevancia actual del repositorio es limitada pero concreta: sirve como referencia de experimentos de ensamblado de modelos de profundidad con metricas de validacion (RMSE entre 12,91 y 14,12) y como punto de partida para quien quiera reproducir o reutilizar checkpoints de Depth Anything V2 ajustados en un entorno Kaggle.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoint derivado de Depth Anything V2 Base) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen de 336 px) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Ensemble de modelos de estimacion de profundidad basados en Depth Anything V2 (ViT/DPT) y ConvNeXt-UNet |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (entrada visual) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del checkpoint, pero indica que parte de `depth-anything/Depth-Anything-V2-Base-hf`. Depth Anything V2 es un modelo de estimación de profundidad monocular basado en un backbone transformer de visión (ViT) con un decodificador denso, entrenado con supervisión de pseudoetiquetas y datos sintéticos de alta calidad. El checkpoint aquí publicado se entrenó con entrada de 336 píxeles y se etiqueta como "low-light adapter", lo que apunta a un ajuste fino sobre el modelo base para mejorar el rendimiento en imágenes con iluminación reducida.
+Los checkpoints se construyen sobre backbones de Depth Anything V2. La primera ejecucion (`v1-dav2-base-336`) parte de `depth-anything/Depth-Anything-V2-Base-hf` con un adaptador para condiciones de baja luminosidad y un tamano de imagen de 336. La segunda (`v2-ensemble-3arch`) combina tres arquitecturas: Depth Anything V2 Large, un DPT hibrido y una ConvNeXt-UNet, con tamanos de entrada de 448 y 384. La tercera (`v3-depth-foundation-4arch`) ensambla cuatro variantes: Depth Anything V2 Base, la version metrica, DPT-NYU y Depth Anything V2 Large, con entradas de 392 y 336. La cuarta (`v4-full-depth-3arch`) usa un esquema de promedio de pesos (SWA) sobre datos completos con las variantes metrica base, base y metrica large.
 
-No se especifican en la información disponible el número de tokens o imágenes de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como LoRA, adaptadores o fine-tuning completo. El único dato de validación reportado es un RMSE de 13,9858 sobre el conjunto de validación del cuaderno de entrenamiento; no se detalla la métrica ni el dataset empleado para medirlo.
+No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de profundidad). El unico dato de entrenamiento disponible es el RMSE de validacion reportado en la tabla de la model card, que oscila entre 12,91 y 14,12 segun la ejecucion. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Estimación de profundidad monocular densa a partir de una imagen RGB.
-- Entrada de imagen a resolución de 336 píxeles, según la configuración del checkpoint.
-- Ajuste específico para escenas con poca luz ("low-light adapter"), aunque no se detalla el alcance real de la mejora.
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo.
-- No se declara soporte de visión más allá de la propia tarea de profundidad.
+- Estimacion de profundidad monoculo densa a partir de imagenes RGB.
+- Generacion de mapas de profundidad relativa (variantes Depth Anything V2 base/large).
+- Generacion de mapas de profundidad metrica (variantes `dav2_metric`).
+- Ensamblado de multiples arquitecturas (Depth Anything V2, DPT, ConvNeXt-UNet) para combinar predicciones.
+- Adaptacion a condiciones de baja luminosidad en la ejecucion v1.
+- No se documentan capacidades de texto, razonamiento, codigo, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Percepción para robótica móvil en interiores con iluminación baja: el checkpoint puede estimar profundidad a partir de la cámara del robot en pasillos o almacenes poco iluminados, aprovechando el ajuste low-light.
-- Navegación asistida para vehículos o drones en condiciones nocturnas: el modelo proporciona un mapa de profundidad por fotograma que puede alimentar módulos de evitación de obstáculos.
-- Reconstrucción 3D de escenas nocturnas: la profundidad estimada se puede integrar en pipelines de fotogrametría o SLAM como inicialización densa.
-- Realidad aumentada en entornos con poca luz: la profundidad permite ocluir objetos virtuales de forma coherente con la escena real.
-- Análisis de imágenes de vigilancia nocturna: estimación de distancias relativas para segmentación de primer plano y seguimiento de personas.
-- Generación de datos sintéticos para entrenamiento: los mapas de profundidad pueden usarse como pseudoetiquetas para otros modelos de visión en condiciones de baja luminosidad.
+- Reconstruccion 3D a partir de imagenes: los mapas de profundidad generados por los checkpoints pueden alimentar pipelines de nubes de puntos o mallas para escenas interiores o exteriores, aprovechando las variantes metricas para obtener escala real.
+- Robotica movil y navegacion: la estimacion de profundidad densa permite detectar obstaculos y planificar trayectorias en robots con camaras monoculares, usando la variante base por su menor coste computacional.
+- Realidad aumentada: la profundidad relativa de los checkpoints v2 y v3 sirve para ocluir objetos virtuales respecto a la escena real en aplicaciones moviles.
+- Analisis de imagenes en baja luminosidad: el adaptador de la ejecucion v1 esta disenado especificamente para escenas con poca luz, util en vigilancia nocturna o conduccion nocturna.
+- Benchmarking de ensamblados de profundidad: el repositorio documenta RMSE de validacion de cuatro configuraciones, lo que permite comparar el efecto de ensamblar arquitecturas frente a un unico modelo.
+- Reproduccion de experimentos en Kaggle: los checkpoints incluyen el `run_tag` y la version de Kaggle, lo que facilita reproducir el entrenamiento y extenderlo con nuevos datos.
+- Prototipado de percepcion en investigacion: util para investigadores que necesiten un punto de partida ajustado sobre Depth Anything V2 sin entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta un valor de validación:
+| run_tag | Modelo base | Tamano de imagen | RMSE de validacion |
+|---|---|---|---|
+| v1-dav2-base-336 | depth-anything/Depth-Anything-V2-Base-hf | 336 | 13,9858 |
+| v2-ensemble-3arch | dav2_large + dpt_hybrid + convnext_unet | 448/384 | 14,1161 |
+| v3-depth-foundation-4arch | dav2_base + dav2_metric + dpt_nyu + dav2_large | 392/336 | 12,9149 |
+| v4-full-depth-3arch | dav2_metric_base + dav2_base + dav2_metric_large | 392/336 | full-data-swa (sin valor numerico) |
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| val_rmse | 13,9858 | Conjunto de validación del cuaderno de entrenamiento; no se detalla el dataset ni la escala |
-
-No se han publicado resultados de benchmarks estandar (NYUv2, KITTI, DIODE, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (como NYUv2, KITTI o DIODE) en la informacion disponible; solo se reporta el RMSE de validacion de cada ejecucion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 0,4 GB en safetensors, por lo que la inferencia en fp16 debería caber holgadamente en GPUs consumer.
-- GPU recomendadas: no disponibles; por el tamaño del checkpoint, una RTX 3060 o superior debería ser suficiente para inferencia a 336 px.
-- Cabe en GPU consumer: previsiblemente sí, aunque no se confirma en la documentación.
-- Opciones de despliegue: no se declaran; al ser un checkpoint de visión con pesos safetensors, sería desplegable con PyTorch o con librerías de visión compatibles con Depth Anything V2, pero no se documenta.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 7,3 GB, por lo que cargar todos los checkpoints simultaneamente requeriria al menos esa cantidad de memoria; cada checkpoint individual de Depth Anything V2 Base o Large suele requerir entre 1 y 4 GB en funcion de la precision.
+- GPU recomendadas: no especificadas. Por el tamano de los backbones (Depth Anything V2 Base/Large, DPT, ConvNeXt), caben en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, y en GPUs de datacenter como A100 o H100.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3060 o superiores, aunque no se documenta.
+- Opciones de despliegue: no disponibles; al ser modelos de vision en safetensors, se cargarian con PyTorch o con librerias de vision como Transformers, pero no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RubixV/dlp-w11-depth-estimation | no disponible | imagen 336 px | val_rmse 13,9858 (dataset no detallado) | no disponible | Hugging Face |
-| depth-anything/Depth-Anything-V2-Base-hf | no disponible en la información | imagen (resolución configurable) | no disponible en la información | no disponible en la información | Hugging Face |
-| Depth Anything V2 Small / Large | no disponible en la información | imagen | no disponible en la información | no disponible en la información | Hugging Face |
+| DLP W11 Depth Estimation (este) | No disponible | No aplica | RMSE de validacion 12,91-14,12 | No disponible | Hugging Face (RubixV) |
+| Depth Anything V2 Base | No disponible en la informacion | No aplica | No disponible | No disponible en la informacion | Hugging Face (depth-anything) |
+| Depth Anything V2 Large | No disponible en la informacion | No aplica | No disponible | No disponible en la informacion | Hugging Face (depth-anything) |
+| DPT Hybrid | No disponible en la informacion | No aplica | No disponible | No disponible en la informacion | Hugging Face (Intel) |
 
-La información disponible no permite una comparativa cuantitativa fiable con alternativas; el único punto de referencia claro es el modelo base del que deriva.
+La comparativa se limita a los modelos base citados en la model card, ya que no se dispone de datos de rendimiento de alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada, por lo que no se puede confirmar el uso comercial del checkpoint.
-- El único dato de rendimiento es un RMSE de validación sin detalle del dataset ni de la métrica exacta, lo que impide evaluar su calidad real.
-- El ajuste "low-light" no está documentado en cuanto a datos, método ni magnitud de la mejora.
-- No se especifican sesgos conocidos ni dominios de aplicación validados.
-- Al derivar de Depth Anything V2 Base, hereda las limitaciones típicas de la estimación de profundidad monocular: ambigüedad de escala, dificultades con superficies reflectantes o transparentes y degradación en escenas fuera de distribución.
-- No hay información sobre cuantizaciones soportadas ni sobre compatibilidad con frameworks de despliegue concretos.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha, lo que sugiere que no ha sido validado por la comunidad.
+- La licencia no esta especificada, por lo que no se puede confirmar el uso comercial de los checkpoints.
+- No se documentan sesgos conocidos ni el dataset de entrenamiento, lo que impide evaluar su comportamiento en dominios distintos al de entrenamiento.
+- Riesgo de alucinacion en profundidad: los modelos de profundidad monoculo pueden producir mapas plausibles pero geometricamente incorrectos en escenas ambiguas o con objetos reflectantes.
+- El RMSE de validacion (12,91-14,12) sugiere un rendimiento moderado; no se aportan metricas absolutas ni comparativas con el estado del arte.
+- La ejecucion v4 no reporta un valor numerico de RMSE, solo la etiqueta "full-data-swa", lo que dificulta la comparacion.
+- No se especifican los idiomas ni el contexto, aunque al ser un modelo de vision estos campos no aplican.
+- El repositorio tiene pocas descargas (84) y ningun like, lo que indica una validacion comunitaria muy limitada.
+- No se documentan requisitos de hardware ni opciones de despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RubixV/dlp-w11-depth-estimation
-- Modelo base: https://huggingface.co/depth-anything/Depth-Anything-V2-Base-hf
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Depth Anything V2 Base: https://huggingface.co/depth-anything/Depth-Anything-V2-Base-hf
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

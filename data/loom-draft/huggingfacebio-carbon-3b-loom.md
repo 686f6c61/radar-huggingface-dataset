@@ -2,119 +2,100 @@
 
 ## Resumen
 
-HuggingFaceBio-Carbon-3B-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `HuggingFaceBio/Carbon-3B-GGUF` (`carbon-3b-q4_k_m.gguf`). Lo publica el usuario `loom-draft` y lo produce la herramienta `loom-port` (solo el generador, sin LLM en el bucle), apuntando a la pila de ejecucion ROCm `hrx-system` y al hardware AMD "Strix Halo" (gfx1151). No es un modelo nuevo ni un fine-tune de pesos: es un artefacto de portabilidad que traduce un GGUF existente a programas ejecutables por `loom-serve` y expone una API compatible con OpenAI.
+Carbon-3B-loom es un paquete de despliegue para el runtime AMD Loom, generado a partir del checkpoint GGUF no modificado `carbon-3b-q4_k_m.gguf` de HuggingFaceBio/Carbon-3B-GGUF. No se trata de un modelo entrenado desde cero ni de un fine-tuning: es una conversión del GGUF original a programas `.loom` y una tarjeta `model.json`, producida con la herramienta loom-port en su commit `85a695125d`, sin intervención de un LLM en el proceso de generación.
 
-Su relevancia es acotada pero tecnica: demuestra el flujo de portar checkpoints GGUF a un runtime alternativo a llama.cpp sobre GPUs AMD integradas de memoria unificada, con puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `agent`, `sampling`, `logits`, etc.) pensadas para validar paridad numerica frente a llama.cpp. No obstante, la propia tarjeta advierte de que es un "draft runtime": las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servir estos programas, y todas las mediciones de rendimiento y correccion aparecen como "no re-measured" (sin evidencia registrada).
+El paquete está orientado a GPUs AMD con arquitectura gfx1151, en concreto el Ryzen AI Max+ 395 "Strix Halo", y expone una API compatible con OpenAI (`/v1/chat/completions`) mediante `loom-serve`. La relevancia actual es de infraestructura más que de modelado: permite ejecutar un modelo de 3B cuantizado en Q4_K_M sobre hardware AMD integrado, fuera del ecosistema habitual de llama.cpp o vLLM.
 
-El modelo subyacente es Carbon-3B, un modelo de 3B de parametros en cuantizacion Q4_K_M, con contexto de 32.768 tokens por peticion y un maximo de 4.096 tokens de salida segun el preset.
+El estado del paquete es de borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavía no pueden servirlo, y las mediciones de rendimiento y las puertas de corrección sobre Strix Halo aparecen como no re-medidas en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del GGUF base `HuggingFaceBio/Carbon-3B-GGUF`) |
-| Parametros totales | 3B (segun el nombre del checkpoint base) |
+| Arquitectura | no disponible (el paquete envuelve un GGUF; la arquitectura del modelo base no se detalla en la informacion proporcionada) |
+| Parametros totales | 3B (segun el nombre del checkpoint Carbon-3B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 32.768 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF de origen) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen; empaquetado como programas `.loom` + `weights.loom` + `tokenizer.json` |
-| Salida maxima | 4.096 tokens (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| API | OpenAI-style `/v1/chat/completions` |
-| Hardware objetivo | AMD Strix Halo (gfx1151), Ryzen AI Max+ 395 |
-| Runtime | hrx-loom / loom-serve (build concreto de loom-port `c78994a957`) |
-| Esquema de tarjeta | `loom-card/3` |
+| Formato de pesos | GGUF (checkpoint original) y programas `.loom` + `weights.loom` (formato del runtime Loom) |
+
+Otros datos del paquete: max output tokens 4.096 (preset `max_tokens`), concurrencia de 1 peticion simultanea, esquema de tarjeta `loom-card/3`, generador de tarjeta `7742274`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo subyacente no se detalla en la informacion disponible: la tarjeta solo identifica el checkpoint base `HuggingFaceBio/Carbon-3B-GGUF` (commit `9afa5fb`, fichero `carbon-3b-q4_k_m.gguf`) y el tamano de 3B parametros. No hay datos sobre tipo de transformer, numero de capas, dimensiones, atencion, datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
+La model card no describe la arquitectura interna del modelo Carbon-3B ni su proceso de entrenamiento: no hay datos sobre tipo de transformer, numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO. Lo unico verificable es que el checkpoint de origen es un GGUF cuantizado en Q4_K_M y que el paquete Loom se genero a partir de el con loom-port, compilado contra ROCm/hrx-system en el commit `cffb8e5e85` con backports del runtime.
 
-Lo que si describe la tarjeta es la capa de portabilidad: `loom-port` genera programas `.loom` y `weights.loom` a partir del GGUF sin modificarlo, junto con `llm_config.json` y `tokenizer.json`. El paquete se ejecuta con `loom-serve` sobre `amdgpu://` con dos opciones relevantes: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva el pool de memoria por adelantado en lugar de crecimiento elastico). La decodificacion especulativa figura como "not applicable".
+La innovacion tecnica del paquete no esta en el modelo sino en el runtime: los programas `.loom` se generan para ejecutarse sobre AMD Loom, con opciones como `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elastico) y `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo). La tarjeta declara que no aplica decodificacion especulativa, ni entrada de imagen, ni entrada o salida de audio.
 
 ## Capacidades
 
-- Generacion de texto en formato chat mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 32.768 tokens por peticion y hasta 4.096 tokens de salida.
-- Tool calling: estado "not determined" (no determinado en la tarjeta).
-- Razonamiento / thinking: estado "not determined"; no se especifica si soporta etiquetas think ni esfuerzo de razonamiento.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "not determined".
-- Vision: no aplicable.
-- Audio: no aplicable.
-- Multilingue: no disponible.
-- Concurrencia: 1 peticion concurrente.
+- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 32.768 tokens por peticion, adecuado para documentos de 1k-32k tokens segun las pruebas de referencia descritas.
+- Tool calling: estado "no determinado" en la model card.
+- Razonamiento y modo thinking: estado "no determinado".
+- Ajuste de esfuerzo de razonamiento: estado "no determinado".
+- Muestreo (temperature, top_k, seed, min_p, penalizaciones): estado "no determinado".
+- Capacidades multilingues: no disponibles.
+- Vision, audio y decodificacion especulativa: no aplicables segun la tarjeta.
+- Concurrencia: 1 peticion simultanea.
+- Salida maxima: 4.096 tokens.
 
 ## Casos de uso
 
-- **Validacion de paridad numerica frente a llama.cpp**: el paquete incluye puertas de correccion (`golden`, `compare`, `kl`, `logits`, `sampling`) disenadas para comparar token a token y distribuciones de siguiente palabra contra una ejecucion de referencia en llama.cpp sobre el mismo GGUF. Uso realista: banco de pruebas para quien desarrolla o evalua el runtime `hrx-system`.
-- **Inferencia local en AMD Strix Halo**: con un Ryzen AI Max+ 395 y memoria unificada, `loom-serve` sirve el modelo en `amdgpu://` con hasta 32k de contexto, adecuado para asistentes locales de un solo usuario (concurrencia 1).
-- **Integracion con Lemonade**: la tarjeta documenta `lemonade pull loom-draft/HuggingFaceBio-Carbon-3B-loom`, pensado para desplegar el modelo desde el gestor de Lemonade; util para prototipos de chat local con API OpenAI.
-- **Chat multi-turno de contexto medio-largo**: 32.768 tokens permiten resumir documentos de decenas de paginas o mantener historiales largos en una unica conversacion, con salida limitada a 4.096 tokens.
-- **Evaluacion de kernels generados**: las puertas `kernel_tests` comparan los kernels generados contra implementaciones de referencia; util para ingenieros que auditan la correccion del codegen de `loom-port`.
-- **Pruebas de bucle de tool calling y agentes**: las puertas `agent` y `agent_think_off` verifican renderizado exacto de prompt, reutilizacion de historial y validez de llamadas a herramientas frente a llama.cpp, aunque el soporte de tool calling del modelo figura como no determinado.
-- **Referencia de cuantizacion Q4_K_M**: permite medir como se comporta una cuantizacion de 4 bits de un modelo de 3B en hardware AMD integrado, comparando calidad y latencia con la misma cuantizacion en llama.cpp.
+- Inferencia local en AMD Strix Halo: el paquete esta pensado para ejecutar Carbon-3B en el Ryzen AI Max+ 395 (gfx1151) con `loom-serve`, sin depender de CUDA ni de llama.cpp. Es el escenario principal y el unico documentado por el autor.
+- Servicio de chat compatible con OpenAI: al exponer `/v1/chat/completions`, se puede conectar un cliente existente (por ejemplo, un frontend o un SDK de OpenAI) apuntando a `http://127.0.0.1:8080` sin reescribir la capa de integracion.
+- Procesamiento de documentos medianos: con 32.768 tokens de contexto por peticion, el modelo puede recibir documentos de hasta 1k-32k tokens en una sola pasada, segun el rango que cubren las pruebas de referencia de la tarjeta.
+- Pruebas de portabilidad de runtime: util para equipos que evaluan Loom frente a llama.cpp sobre el mismo GGUF, ya que la tarjeta define puertas de correccion comparativas (tokens greedy, top-5 log-probs, divergencias de empate cercano).
+- Integracion con Lemonade: el flujo previsto es `lemonade pull loom-draft/HuggingFaceBio-Carbon-3B-loom`, aunque la tarjeta advierte de que la version publicada de Lemonade todavia no puede servir estos programas.
+- Evaluacion de cuantizacion Q4_K_M en hardware integrado: permite medir latencia y consumo de un 3B en Q4_K_M sobre GPU AMD integrada, siempre que se construya `loom-serve` desde el commit indicado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La seccion "Performance vs llama.cpp" de la tarjeta indica explicitamente que los resultados para Strix Halo "are not yet re-measured", y todas las puertas de correccion aparecen con el estado "not yet re-measured" (sin evidencia registrada).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Puerta | Descripcion | Strix Halo |
-|---|---|---|
-| `kernel_tests` | Tests unitarios de kernels generados vs referencia | no re-measured |
-| `golden` | Tokens greedy y top-5 log-probs vs llama.cpp (prompts cortos y documentos de 1k-32k) | no re-measured |
-| `compare` | Salida greedy vs llama.cpp token a token | no re-measured |
-| `kl` | Distancia de probabilidades de siguiente palabra vs matematica exacta (f32) | no re-measured |
-| `vision` | Entrada de imagen vs llama.cpp | no re-measured |
-| `consistency` | Peticiones concurrentes vs ejecucion aislada | no re-measured |
-| `spec` | Decodificacion especulativa on/off | no re-measured |
-| `agent` | Bucle multi-turno de tool calling vs llama.cpp | no re-measured |
-| `agent_think_off` | Bucle de tool calling con thinking off | no re-measured |
-| `sampling` | temperature, top_k, seed, min_p y penalizaciones | no re-measured |
-| `logits` | Lectura de logits en host (`llm.logits on`) | no re-measured |
-| `decision` | Respuestas de decision (choice, score, noul probabilities) | no re-measured |
+La model card indica explicitamente que los resultados para Strix Halo (gfx1151) "no se han vuelto a medir" y que todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". Una puerta sin ejecucion registrada no aporta evidencia.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explicita; al tratarse de un modelo de 3B en Q4_K_M, la huella de pesos ronda los 2 GB, pero la tarjeta no publica cifras de memoria del pool.
-- **GPU objetivo**: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con memoria unificada; el backend es `amdgpu://` sobre ROCm (`hrx-system`).
-- **GPU consumer**: el paquete esta orientado a APU AMD con memoria unificada; no se documenta soporte en GPUs NVIDIA ni en RTX 4090.
-- **Opciones de despliegue**: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`), o Lemonade (`lemonade pull loom-draft/HuggingFaceBio-Carbon-3B-loom`). Requiere compilar `loom-serve` desde el commit `c78994a957` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve` mientras no exista una release de `hrx-loom` con esa revision.
-- **Latencia y throughput**: no disponibles; las mediciones de rendimiento no se han vuelto a realizar.
-- **Concurrencia**: 1 peticion concurrente, lo que limita el despliegue en produccion multi-usuario.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151). No se documentan otros dispositivos.
+- VRAM estimada para inferencia: no disponible. El checkpoint es Q4_K_M de 3B, pero la tarjeta no publica cifras de memoria.
+- GPU recomendadas: unicamente la gfx1151 citada; no hay datos para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: el paquete apunta a una APU con GPU integrada AMD; no se indica soporte para GPUs NVIDIA.
+- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`), `loom-fetch` para descargar el paquete, y Lemonade como cliente previsto. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Aviso de compilacion: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no sirven estos programas; hay que compilar `loom-serve` desde el commit `85a695125d` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
+- Latencia y throughput: no disponibles; las mediciones frente a llama.cpp no se han re-medido.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni comparativas con otros modelos de 3B, y las puertas de correccion frente a llama.cpp estan sin medir. Como referencia estructural, el propio paquete se compara contra llama.cpp ejecutando el mismo GGUF `carbon-3b-q4_k_m.gguf`, pero no hay numeros publicados.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| HuggingFaceBio/Carbon-3B-loom | 3B | 32.768 | GGUF + `.loom` | MIT | Paquete de runtime para AMD Loom (gfx1151); sin mediciones publicadas |
+| HuggingFaceBio/Carbon-3B-GGUF | 3B | no disponible | GGUF (Q4_K_M) | MIT (segun el paquete derivado) | Checkpoint de origen, sin modificaciones |
+| Alternativas de 3B en GGUF | 3B | no disponible | GGUF | variable | No se dispone de datos comparativos en la informacion proporcionada |
 
-| Aspecto | Carbon-3B-loom | llama.cpp (mismo GGUF) | Otros 3B |
-|---|---|---|---|
-| Parametros | 3B | 3B | no disponible |
-| Contexto | 32.768 tokens | no disponible | no disponible |
-| Cuantizacion | Q4_K_M | Q4_K_M | no disponible |
-| Licencia | MIT | MIT (heredada) | no disponible |
-| Rendimiento | no re-measured | referencia | no disponible |
+No hay datos de rendimiento del paquete que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- **Runtime en borrador**: los programas provienen de `loom-port` `c78994a957`, construido contra `ROCm/hrx-system` `4804a0259e` con backports de runtime. Las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlos todavia; hay que compilar `loom-serve` desde ese commit concreto.
-- **Sin evidencia de correccion**: todas las puertas (`kernel_tests`, `golden`, `compare`, `kl`, `agent`, `sampling`, `logits`, `decision`, etc.) figuran como "not yet re-measured". Una puerta sin ejecucion registrada no aporta evidencia.
-- **Sin mediciones de rendimiento**: la seccion de rendimiento frente a llama.cpp en Strix Halo no se ha vuelto a medir.
-- **Capacidades sin determinar**: tool calling, razonamiento/thinking, esfuerzo de razonamiento y muestreo aparecen como "not determined".
-- **Concurrencia limitada a 1**: no apto para servir a varios usuarios simultaneos sin escalado externo.
-- **Sin vision ni audio**: no aplicables en este paquete.
-- **Idiomas no disponibles**: la tarjeta no declara idiomas soportados; no se puede asumir multilingue.
-- **Sesgos y alucinacion**: no hay informacion sobre sesgos, calidad del checkpoint base ni tasas de alucinacion. Al ser un artefacto de portabilidad, la calidad del texto depende enteramente de `HuggingFaceBio/Carbon-3B-GGUF`, cuyas caracteristicas no se detallan aqui.
-- **Licencia MIT**: permite uso comercial, pero conviene verificar la licencia y condiciones del checkpoint base `HuggingFaceBio/Carbon-3B-GGUF` (commit `9afa5fb`) antes de produccion.
-- **Hardware restringido**: orientado a AMD Strix Halo (gfx1151); no se documenta funcionamiento en otras GPUs.
-- **Consumo de CPU con espera activa**: `completion_spin_ns=4294967295` mantiene la CPU ocupada mientras hay trabajo de GPU en vuelo; es la configuracion usada en las mediciones de la tarjeta.
+- Estado de borrador: el runtime necesario no esta en ninguna release publicada de hrx-loom ni en Lemonade; requiere compilacion manual desde un commit concreto.
+- Ausencia total de evidencia de correccion: las doce puertas de la tarjeta figuran como no re-medidas, por lo que no hay garantia publicada de que la salida coincida con la referencia de llama.cpp.
+- Sin mediciones de rendimiento en Strix Halo: no se puede estimar latencia ni throughput a partir de la informacion disponible.
+- Capacidades sin determinar: tool calling, razonamiento, esfuerzo de razonamiento y muestreo aparecen como "not determined", lo que impide recomendar el paquete para flujos de agentes o function calling en produccion.
+- Concurrencia limitada a una peticion simultanea, lo que descarta escenarios de servidor con carga paralela.
+- Salida maxima de 4.096 tokens, inferior a la ventana de contexto de 32.768 tokens.
+- Idiomas soportados no disponibles: no se puede confirmar el comportamiento en castellano.
+- Licencia MIT declarada en la tarjeta, pero la licencia del checkpoint de origen no se detalla en la informacion proporcionada; conviene verificarla antes de uso comercial.
+- Repositorio con tamano de 0.0 GB y 46 descargas, sin likes: senal de proyecto muy incipiente y sin validacion de la comunidad.
+- La opcion `completion_spin_ns=4294967295` mantiene la CPU ocupada mientras hay trabajo en GPU, lo que afecta al consumo energetico en despliegues continuos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/loom-draft/HuggingFaceBio-Carbon-3B-loom
+- Paquete en Hugging Face: https://huggingface.co/loom-draft/HuggingFaceBio-Carbon-3B-loom
 - Checkpoint base: https://huggingface.co/HuggingFaceBio/Carbon-3B-GGUF
-- Repositorio `loom-port`: https://github.com/loom-fun/loom-port
-- Commit de `loom-port` usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Repositorio `ROCm/hrx-system`: https://github.com/ROCm/hrx-system
+- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/

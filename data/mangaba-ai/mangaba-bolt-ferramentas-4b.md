@@ -2,97 +2,88 @@
 
 ## Resumen
 
-Mangaba-Bolt-Ferramentas-4B es un adaptador LoRA desarrollado por Mangaba AI sobre el modelo base nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16. Su propósito es especializar al modelo en la llamada de herramientas (tool calling o function calling): seleccionar la función correcta, rellenar los argumentos de forma exacta y abstenerse de invocar ninguna herramienta cuando la petición del usuario no la requiere. El adaptador se distribuye como pesos PEFT en formato safetensors, con un tamaño de repositorio de 0,2 GB, lo que refleja que solo contiene los pesos del adaptador y no el modelo completo.
+Mangaba-Bolt-Ferramentas-4B es un adaptador LoRA de la serie de agentes y llamada de herramientas de Mangaba AI, construido sobre el modelo base nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16. Su objetivo concreto es que el modelo elija la funcion correcta, rellene los argumentos con exactitud y, cuando la peticion no requiere ninguna herramienta, no invoque nada. El adaptador se publica en formato PEFT (safetensors) y ocupa aproximadamente 0,2 GB en el repositorio.
 
-El ajuste se realizó mediante SFT con LoRA de rango 16 y alpha 32, con una tasa de aprendizaje de 1e-4 durante una única época, empleando 2 GPU L40S. Los datos de entrenamiento provienen de conjuntos abiertos: Hermes function-calling v1 (Apache-2.0), xLAM function-calling 60k y xLAM irrelevance (CC-BY-4.0), sin datos de clientes. El modelo declara soporte para portugués e inglés y una licencia OpenMDW 1.1, aunque el autor indica que el acceso está restringido y requiere aprobación.
+El ajuste se realizo con SFT y LoRA (r=16, alpha=32, learning rate 1e-4) durante una epoca sobre 2 GPU L40S, empleando datos abiertos de function calling: Hermes function-calling v1 (Apache-2.0), xLAM function-calling 60k y xLAM irrelevance (CC-BY-4.0). No se usaron datos de clientes. El modelo esta orientado a portugues de Brasil e ingles, y su relevancia actual radica en que mejora la tasa de rechazo correcto de llamadas innecesarias (de 94% a 100%) sin degradar la exactitud de la llamada, un punto critico en pipelines de agentes en produccion.
 
-La relevancia de esta ficha radica en que documenta un adaptador de nicho orientado a agentes y pipelines de function calling, con métricas declaradas por el autor sobre un conjunto de evaluación propio. Es importante señalar que no se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, por lo que la evaluación se limita a las cifras internas reportadas en la model card.
+La ficha se basa exclusivamente en la informacion publicada en la model card y en los metadatos de Hugging Face; los datos no disponibles se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer base nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base es de 4B según su denominación) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización dependería del modelo base) |
-| Idiomas soportados | portugués (pt), inglés (en) |
-| Licencia | OpenMDW 1.1 (openmdw-1.1) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer (modelo base NVIDIA Nemotron-3.5-Bolt-E4B) con adaptador LoRA acoplado |
+| Parametros totales | No disponible (el adaptador pesa ~0,2 GB; el modelo base es de clase 4B) |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors BF16; no se documentan cuantizaciones del adaptador) |
+| Idiomas soportados | Portugues (pt, pt-BR) e ingles (en) |
+| Licencia | OpenMDW 1.1 (licencia del modelo base; el adaptador se publica bajo la misma licencia "other" enlazada a OpenMDW 1.1) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA, libreria `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre el modelo base nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, un transformer de aproximadamente 4B parámetros según la nomenclatura del autor. El ajuste emplea LoRA con rango 16 y alpha 32, con una tasa de aprendizaje de 1e-4, durante una sola época, sobre 2 GPU L40S. La librería declarada es PEFT y el repositorio contiene únicamente los pesos del adaptador en safetensors (0,2 GB), no el modelo completo.
+El modelo es un adaptador LoRA (rango 16, alpha 32) aplicado sobre el modelo base nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, que pertenece a la familia Nemotron 3.5 Bolt de NVIDIA. La model card no detalla la arquitectura interna del modelo base (tipo de atencion, numero de capas, dimensiones, mecanismos de atencion lineal o decodificacion especulativa), por lo que esos datos no estan disponibles en la informacion proporcionada.
 
-Los datos de entrenamiento son conjuntos abiertos de function calling: Hermes function-calling v1 (licencia Apache-2.0), xLAM function-calling 60k y xLAM irrelevance (CC-BY-4.0). El autor declara explícitamente que no se emplearon datos de clientes. La innovación principal del ajuste no es arquitectónica, sino de comportamiento: se entrena al modelo para abstenerse de llamar herramientas cuando la petición no lo requiere, un aspecto habitualmente problemático en pipelines de agentes. No se documentan técnicas adicionales como decodificación especulativa, atención lineal o RLHF/DPO.
+El entrenamiento consistio en SFT con LoRA durante una epoca, con learning rate 1e-4, ejecutado en 2 GPU NVIDIA L40S en Brasil. Los datos de entrenamiento son abiertos y provienen de tres fuentes: Hermes function-calling v1 (Apache-2.0), xLAM function-calling 60k y xLAM irrelevance (CC-BY-4.0), publicados como dataset mangaba-ai/mangaba-ferramentas-sft. La innovacion destacable es el enfasis explicito en la clase negativa (casos en los que no hay herramienta adecuada), lo que se refleja en la metrica de "no llamar cuando no se debe", que pasa del 94% en el modelo original al 100% en el ajustado.
 
 ## Capacidades
 
-- Llamada de herramientas (tool calling / function calling): selección de la función correcta entre un conjunto de herramientas disponibles.
-- Relleno de argumentos: generación de los parámetros de la función con el formato esperado.
-- Abstención de llamada: capacidad de no invocar ninguna herramienta cuando la petición no la necesita, entrenada explícitamente con el conjunto xLAM irrelevance.
-- Soporte de agentes: adecuado para flujos de razonamiento multi-paso que encadenan llamadas a herramientas.
-- Multilingüe limitado: portugués e inglés declarados.
-- Generación de texto y razonamiento general: heredados del modelo base Nemotron 3.5 Bolt E4B.
-- No se documentan capacidades de visión, audio ni modo de pensamiento explícito en la información disponible.
+- Llamada de funciones y herramientas (tool calling / function calling): seleccion de la funcion correcta y generacion de argumentos.
+- Rechazo correcto de llamadas: el modelo no invoca ninguna herramienta cuando la peticion no lo requiere.
+- Razonamiento multi-paso orientado a agentes: el caso de uso declarado es el de agentes y pipelines de llamada de herramientas.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Capacidades multilingues limitadas a portugues (pt, pt-BR) e ingles (en).
+- No se documentan capacidades de vision, audio, modo de razonamiento explicito ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de atención al cliente: el adaptador permite decidir cuándo consultar una herramienta (por ejemplo, estado de un pedido) y cuándo responder directamente, reduciendo llamadas innecesarias gracias a su entrenamiento en abstención.
-- Orquestación de APIs en backend: integración en un pipeline que recibe la intención del usuario y genera la llamada JSON exacta a un endpoint interno, con validación de argumentos.
-- Asistentes de operaciones internas: selección de funciones entre un catálogo de herramientas corporativas (consulta de inventario, creación de tickets) con rellenado de parámetros a partir de lenguaje natural en portugués o inglés.
-- Automatización de flujos RPA: el modelo decide qué acción ejecutar y con qué argumentos, y se abstiene cuando la tarea requiere intervención humana.
-- Enrutamiento de consultas: clasificación de peticiones entrantes para decidir si deben resolverse con una herramienta o derivarse a un humano, usando la capacidad de irrelevancia aprendida.
-- Prototipado de agentes multi-paso: encadenamiento de varias llamadas a herramientas en un bucle de razonamiento, aprovechando el ajuste sobre function calling para mantener formatos consistentes.
-- Evaluación de pipelines de function calling: útil como componente de referencia para comparar tasas de acierto en selección de función y abstención frente a otros modelos.
+- Atencion al cliente automatizada en portugues de Brasil: el modelo puede decidir si la consulta del usuario requiere consultar una API interna (estado de pedido, saldo, ticket) o responder directamente, gracias a su 100% de rechazo correcto en peticiones sin herramienta adecuada, lo que evita llamadas innecesarias y reduce coste y latencia.
+- Orquestacion de agentes en produccion: al integrarse sobre el modelo base Nemotron 3.5 Bolt, el adaptador actua como capa de enrutamiento de herramientas en un agente que encadena llamadas a distintas APIs; es adecuado porque mantiene el 87% de exactitud en la llamada y mejora la selectividad.
+- Automatizacion de back-office en empresas brasilenas: extraccion de argumentos estructurados (fechas, identificadores, importes) a partir de texto libre para rellenar formularios o lanzar operaciones en sistemas ERP/CRM, aprovechando el soporte de pt-BR.
+- Asistentes de codigo con acceso a herramientas: el modelo puede decidir cuando invocar funciones como ejecutar tests, consultar documentacion o abrir un issue, y abstenerse cuando la pregunta es puramente conceptual.
+- Pipelines de atencion en ingles y portugues: entornos bilingues donde el mismo adaptador debe gestionar peticiones en ambos idiomas, por ejemplo soporte tecnico en una empresa con clientes en Brasil y en mercados angloparlantes.
+- Evaluacion y benchmarking de function calling: el adaptador sirve como referencia para medir la mejora de la tasa de rechazo correcto sobre el modelo base en conjuntos de prueba fuera de entrenamiento (100 casos con llamada y 50 sin herramienta adecuada).
 
 ## Benchmarks y rendimiento
 
-El autor reporta métricas sobre un conjunto de evaluación propio de 100 casos de llamada y 50 casos sin herramienta adecuada, fuera del conjunto de entrenamiento:
+La model card reporta una evaluacion propia sobre 150 casos fuera de entrenamiento (100 casos de llamada y 50 casos sin herramienta adecuada):
 
-| Metrica | Original | Ajustado |
+| Metrica | Modelo original | Modelo ajustado |
 |---|---|---|
-| Ferramenta certa (función correcta) | 99% | 100% |
-| Chamada exata (argumentos exactos) | 87% | 87% |
-| Não chamou quando não devia (abstención correcta) | 94% | 100% |
+| Herramienta correcta | 99% | 100% |
+| Llamada exacta | 87% | 87% |
+| No llamo cuando no debia | 94% | 100% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las cifras anteriores son declaradas por el autor y no han sido verificadas de forma independiente.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BFCL, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica para el adaptador; depende del modelo base de 4B. Como referencia orientativa, un modelo de 4B en FP16 requiere aproximadamente 8 GB de VRAM, y en cuantización de 4 bits alrededor de 2,5-3 GB, aunque estas cifras no están confirmadas en la información proporcionada.
-- GPU recomendadas: el entrenamiento se realizó en 2 GPU L40S; para inferencia del modelo base de 4B son suficientes GPU consumer de gama media-alta, aunque no se documentan requisitos oficiales.
-- Cabe en GPU consumer: probablemente sí para el modelo base cuantizado, pero no confirmado en la información disponible.
-- Opciones de despliegue: el adaptador es PEFT, por lo que requiere cargar el modelo base con la librería PEFT (transformers + peft). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador pesa ~0,2 GB y debe cargarse junto con el modelo base de clase 4B en BF16, que por tamano requiere del orden de 8-10 GB de VRAM en BF16 (estimacion orientativa no confirmada en la model card).
+- GPU recomendadas: el entrenamiento se realizo en 2x NVIDIA L40S; para inferencia del modelo base de 4B son adecuadas GPU de 16 GB o superiores (RTX 4090, L40S, A100, H100).
+- Cabe en GPU de consumo: si, previsiblemente en RTX 4090 (24 GB) y en GPU de 16 GB con cuantizacion del modelo base; no se documentan requisitos minimos exactos.
+- Opciones de despliegue: al ser un adaptador PEFT/LoRA, debe cargarse con la libreria `peft` sobre el modelo base; no se documentan conversiones a GGUF ni compatibilidad con llama.cpp, Ollama o vLLM en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría. El adaptador se especializa en function calling sobre un modelo base concreto, y no se han publicado métricas comparables frente a otros adaptadores o modelos de tool calling en la información disponible.
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Mangaba-Bolt-Ferramentas-4B | Adaptador LoRA sobre base 4B | no disponible | Function calling y abstención | OpenMDW 1.1 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia estructural, el modelo se compara en la propia model card contra su modelo base (NVIDIA Nemotron-3.5-Bolt-E4B-BF16), con los resultados de la tabla de benchmarks. No se han documentado comparaciones con otros adaptadores de function calling (por ejemplo, variantes de Hermes o xLAM) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el autor indica que el uso requiere aprobación de Mangaba AI, lo que limita su disponibilidad pública pese a estar alojado en Hugging Face.
-- Licencia OpenMDW 1.1: es necesario revisar sus términos para uso comercial; el autor no aclara restricciones adicionales más allá de la licencia del modelo base.
-- Propiedad intelectual: el ajuste y los pesos resultantes se declaran propiedad de Mangaba AI; la titularidad está registrada a nombre del fundador hasta la constitución de la empresa, lo que puede afectar a la claridad legal para terceros.
-- Evaluación limitada: las métricas reportadas provienen de un conjunto propio de 150 casos y no han sido verificadas de forma independiente; no hay benchmarks estándar publicados.
-- Idiomas limitados: solo portugués e inglés declarados; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación: heredado del modelo base; en function calling puede traducirse en argumentos inventados o funciones inexistentes, aunque el ajuste busca reducirlo.
-- Contexto: no se documenta la longitud de contexto soportada, lo que impide evaluar su idoneidad para conversaciones o catálogos de herramientas extensos.
-- Dependencia del modelo base: el adaptador no es autónomo; requiere cargar nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 y respetar su licencia.
-- Sin datos de clientes en entrenamiento, según el autor, pero sin auditoría externa disponible.
+- Sesgos conocidos: no documentados en la model card; al entrenarse con datasets abiertos de function calling en ingles y portugues, el comportamiento fuera de esos dominios no esta caracterizado.
+- Riesgo de alucinacion: el modelo puede generar argumentos plausibles pero incorrectos en llamadas a funciones; la exactitud de la llamada se mantiene en 87%, por lo que uno de cada ocho casos aproximados puede fallar en los argumentos.
+- Limitaciones de contexto e idioma: solo se declaran portugues (pt, pt-BR) e ingles; no hay datos sobre longitud de contexto maxima ni sobre rendimiento en otros idiomas.
+- Restricciones de licencia: el adaptador se publica bajo OpenMDW 1.1, la misma licencia del modelo base; deben revisarse los terminos de OpenMDW 1.1 para uso comercial. La model card declara que el ajuste y los pesos resultantes son propiedad intelectual de Mangaba AI, con titularidad registrada a nombre del fundador (Dheiver Santos) hasta la constitucion del CNPJ.
+- Caveats para produccion: el modelo es un adaptador LoRA, no un modelo autonomo; requiere cargar el modelo base NVIDIA Nemotron-3.5-Bolt-E4B-BF16 y la libreria `peft`. La evaluacion reportada (150 casos) es pequena y de elaboracion propia, sin benchmarks estandar ni evaluacion por terceros. El repositorio tiene 36 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion comunitaria.
+- El modelo base pertenece a NVIDIA y sigue su licencia; cualquier uso debe cumplir simultaneamente las condiciones del modelo base y del adaptador.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/mangaba-ai/Mangaba-Bolt-Ferramentas-4B
+- Hugging Face del modelo: https://huggingface.co/mangaba-ai/Mangaba-Bolt-Ferramentas-4B
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+- Dataset de entrenamiento: https://huggingface.co/datasets/mangaba-ai/mangaba-ferramentas-sft
+- Coleccion de agentes y llamada de herramientas: https://huggingface.co/collections/mangaba-ai/mangaba-ai-agentes-e-chamada-de-ferramentas-6b0c19ce2cbcb3cea9a42efc
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Sitio del autor: https://mangaba.ia.br
-- Hermes function-calling v1: no disponible (enlace no proporcionado en la información)
-- xLAM function-calling 60k y xLAM irrelevance: no disponible (enlace no proporcionado en la información)
+- Sitio del autor: https://www.mangaba.ia.br
+- Perfil del autor en Hugging Face: https://huggingface.co/mangaba-ai

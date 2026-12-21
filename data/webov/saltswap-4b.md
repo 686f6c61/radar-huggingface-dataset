@@ -2,141 +2,128 @@
 
 ## Resumen
 
-SaltSwap-4B es un adaptador LoRA publicado por el usuario webov sobre el modelo base Qwen/Qwen3.5-4B. Su proposito es muy concreto: leer texto de medicamentos indios (etiquetas de blisters y lineas de prescripcion, en ingles, hinglish y hindi mezclado) y devolver la composicion exacta como un unico objeto JSON, o bien rechazar la peticion cuando no es posible determinarla con seguridad. No genera precios, codigos de producto ni consejo medico.
+SaltSwap-4B es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario webov, especializado en extraccion de informacion estructurada a partir de texto de medicamentos indios (etiquetas de blisters, lineas de receta, texto en ingles, hinglish e hindi mixto). El modelo recibe texto libre y devuelve la composicion exacta como un unico objeto JSON, o declina responder cuando no puede determinarlo con seguridad.
 
-El adaptador se distribuye como pesos PEFT en formato safetensors (0,7 GB de repositorio) con licencia Apache 2.0 y se apoya en un conjunto de comprobaciones deterministas en codigo (`saltswap/checked.py`) y en un listado de referencia de medicamentos Jan Aushadhi (`saltswap/ledger.py`). La propuesta es relevante porque combina un modelo pequeno (4B) con verificacion post-hoc para una tarea de extraccion estructurada con requisitos de seguridad altos, y publica una evaluacion con intervalos de Wilson sobre conjuntos de test bloqueados antes de la evaluacion.
+El modelo resuelve un problema muy concreto: la extraccion fiable de principios activos (sales) y dosis a partir de etiquetas y recetas medicas indias, un dominio donde los sistemas basados en reglas fallan con frecuencia y donde los errores tienen consecuencias graves. Su relevancia radica en que combina el adaptador con un paquete de comprobaciones deterministicas (`saltswap/checked.py`) y una lista de precios de referencia (Jan Aushadhi, `saltswap/ledger.py`), alcanzando una precision segura del 99,97% en el mayor test final publicado (40.000 filas generadas) frente al 99,42% del modelo solo y el 88,14% de las reglas sin modelo.
 
-El modelo se enmarca en el Adaptive Intelligence Challenge con Adaptive Data, AutoScientist y Visualize, y esta orientado a la extraccion de informacion farmaceutica en el contexto del sistema publico de medicamentos de la India.
+El adaptador esta construido con PEFT/LoRA sobre Qwen3.5-4B, con licencia Apache 2.0, y soporta ingles e hindi. Fue desarrollado para el Adaptive Intelligence Challenge con Adaptive Data, AutoScientist y Visualize. El tamano del repositorio es de 0,7 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer Qwen3.5-4B (arquitectura base no detallada en la informacion disponible) |
-| Parametros totales | 4B en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el modelo base admite las cuantizaciones de Qwen3.5-4B) |
-| Idiomas soportados | en, hi (incluye texto hinglish y hindi mezclado) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA), libreria `peft` |
+| Arquitectura | LoRA adapter (PEFT) sobre transformer Qwen/Qwen3.5-4B |
+| Parametros totales | No disponible (adaptador de 0,7 GB sobre base de 4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en), hindi (hi), hinglish y texto hindi-ingles mixto |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA acoplado a Qwen/Qwen3.5-4B, cargado mediante `PeftModel.from_pretrained` sobre el modelo base en `float16`. La model card no detalla la arquitectura interna del base ni la configuracion del adaptador (rango, modulos objetivo, hiperparametros). La tarea para la que se entrena es de extraccion estructurada con salida JSON y con tres comportamientos posibles: responder con la composicion, pedir aclaracion cuando varios productos encajan, o rechazar cuando el producto no esta en la lista, falta la concentracion o el texto es ilegible.
+SaltSwap-4B es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base Qwen/Qwen3.5-4B, un transformer de 4.000 millones de parametros. El adaptador se distribuye en formato PEFT con pesos safetensors y se carga sobre el modelo base sin necesidad de reentrenar los pesos completos. No se dispone de informacion publicada sobre el rango del LoRA, el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque el autor referencia el dataset `webov/saltswap-instruct`.
 
-El entrenamiento usa el dataset `webov/saltswap-instruct`, generado de forma sintetica. La model card advierte explicitamente de que el texto de entrenamiento y el de test provienen del mismo generador, por lo que los resultados sobre texto generado no reflejan necesariamente la variabilidad de etiquetas y recetas reales. Para mitigar este sesgo se evalua tambien sobre 2.308 etiquetas y lineas escritas por otros modelos de lenguaje para productos no vistos. No se mencionan RLHF, DPO ni datos de preentrenamiento del base.
-
-La innovacion principal no esta en el adaptador sino en el sistema que lo rodea: un modulo de comprobaciones en codigo que corrige nombres de ingredientes mal leidos hacia el nombre listado mas parecido, extrae concentracion, volumen y forma del texto impreso cuando es inequivoco, y aplica una regla escrita para las lineas de prescripcion. La model card reconoce que en las lineas de prescripcion las comprobaciones usan la misma regla de emparejamiento que el generador empleo para escribir las respuestas, de modo que ahi demuestran que la regla se aplica sin errores, no que se lea cualquier caligrafia medica.
+El entrenamiento se ha orientado a una tarea de extraccion de informacion con salida estructurada: dado un texto de etiqueta o receta, el modelo debe devolver un objeto JSON con la composicion exacta o declinar. El sistema completo combina el modelo con comprobaciones deterministicas en codigo (`saltswap/checked.py`) que corrigen nombres de ingredientes mal leidos, extraen dosis, volumen y forma del texto impreso cuando es inequivoco, y aplican una regla escrita para lineas de receta. Ademas, `saltswap/ledger.py` busca el mismo medicamento en la lista Jan Aushadhi. El autor documenta que el texto de entrenamiento y el de test provienen del mismo generador, por lo que se realizaron evaluaciones adicionales con etiquetas y lineas escritas por otros modelos de lenguaje para productos no vistos.
 
 ## Capacidades
 
-- Extraccion de composicion de medicamentos a JSON estructurado a partir de etiquetas de blisters y lineas de prescripcion.
-- Deteccion de ambiguedad: pide aclaracion cuando varios productos de la lista encajan con el texto.
-- Rechazo controlado: declina responder si el producto no esta en la lista, falta la concentracion, el texto es ilegible o no es un medicamento.
-- Multilingue limitado a ingles, hindi y texto hindi mezclado o hinglish.
-- Integracion con comprobaciones deterministas externas (`saltswap/checked.py`) y con el listado Jan Aushadhi (`saltswap/ledger.py`).
-- No soporta tool calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido segun la informacion disponible.
+- Extraccion de informacion estructurada: convierte texto de medicamentos indios (etiquetas de blisters y lineas de receta) en un unico objeto JSON con la composicion exacta.
+- Capacidad de declinar: el modelo puede rechazar responder cuando no puede determinar la composicion con seguridad, en lugar de inventar.
+- Soporte multilingue: ingles, hindi, hinglish y texto hindi-ingles mixto.
+- Razonamiento sobre composicion de medicamentos: identifica principios activos (sales), dosis, volumen y forma farmaceutica.
+- Integracion con comprobaciones deterministicas: el adaptador esta disenado para funcionar junto a `saltswap/checked.py` y `saltswap/ledger.py`.
+- No genera precios, codigos de producto ni consejos medicos.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Digitalizacion de etiquetas de blisters en farmacias: el modelo recibe la transcripcion OCR de la etiqueta y devuelve la composicion en JSON, que las comprobaciones validan contra el texto antes de registrarla. Adecuado porque la salida es un objeto unico y verificable, y porque el rechazo explicito evita registrar composiciones inventadas.
-- Normalizacion de lineas de prescripcion en sistemas de historia clinica: a partir de la linea transcrita, el adaptador extrae principio activo, concentracion y forma, y el sistema marca para revision humana los casos en que el modelo pide aclaracion.
-- Busqueda de equivalentes en el listado Jan Aushadhi: una vez extraida la composicion, `saltswap/ledger.py` localiza el mismo medicamento en la lista publica de medicamentos genericos, lo que permite orientar al farmaceutico hacia una alternativa de menor coste.
-- Control de calidad de catalogos farmaceuticos: procesar de forma masiva descripciones de producto en ingles e hinglish y detectar entradas cuya composicion no coincide con el texto original, gracias a la comprobacion post-hoc.
-- Asistente de mostrador con derivacion a profesional: el modelo responde solo con la composicion y declina cualquier otra pregunta; la model card subraya que no da consejo medico ni precios, lo que encaja con un flujo donde el farmaceutico mantiene la decision.
-- Evaluacion comparativa de pipelines de extraccion: el conjunto de test bloqueado y las metricas con intervalos de Wilson permiten comparar el adaptador frente a reglas puras o frente al modelo base con ejemplos, como ya hace la propia model card.
-- Filtrado previo en pipelines de datos: descartar o marcar registros de medicamentos no reconocidos antes de alimentar una base de datos, usando las categorias de rechazo (no es medicamento, concentracion ausente, ilegible).
+- Extraccion de composicion en farmacias y distribuidoras: el modelo procesa etiquetas de blisters y devuelve un JSON con las sales y dosis, lo que permite poblar bases de datos de inventario de forma automatica. Su precision del 99,97% con comprobaciones en el test de 40.000 filas lo hace adecuado para pipelines de digitalizacion masiva.
+- Verificacion de recetas en aplicaciones de salud: dado el texto de una receta en ingles, hinglish o hindi, el modelo extrae la composicion y el sistema comprueba la coincidencia con la lista Jan Aushadhi para identificar equivalentes genericos. La capacidad de declinar reduce el riesgo de respuestas erroneas.
+- Control de calidad en cadenas de suministro farmaceutico: el modelo puede auditar etiquetas contra una base de datos de referencia, marcando discrepancias en composicion o dosis antes de que el producto llegue al paciente.
+- Asistencia a farmaceuticos en entornos multilingues: el modelo maneja texto hindi-ingles mixto, comun en etiquetas indias, y devuelve una representacion estructurada que el farmaceutico puede revisar rapidamente.
+- Generacion de datasets etiquetados: el modelo puede usarse para anotar grandes volumenes de texto de medicamentos con composicion estructurada, acelerando la creacion de corpus para otros sistemas.
+- Integracion en sistemas de informacion hospitalaria: el JSON de salida se puede validar contra el texto original mediante `saltswap/checked.py`, lo que permite un flujo de extraccion con verificacion automatica antes de registrar datos en historia clinica.
+- Investigacion sobre extraccion de informacion en dominios de bajo recurso: el adaptador y el dataset `webov/saltswap-instruct` sirven como referencia para estudiar tecnicas de LoRA y comprobaciones deterministicas en dominios especializados.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card corresponden a la tarea concreta de extraccion y se expresan como precision segura (safe accuracy) y tasa de error inseguro, con intervalos de Wilson al 95% y decodificacion greedy.
+Los resultados publicados por el autor corresponden a tests finales bloqueados antes de que ningun sistema respondiera, con intervalos de confianza Wilson al 95%. Las metricas son "safe accuracy" (precision segura), "unsafe error" (tasa de errores inseguros) y "rows wrong" (filas incorrectas).
 
-Test final (6.000 filas generadas, bloqueadas antes de evaluar):
+### Test final mayor (19 de diciembre de 2026)
 
-| Sistema | Precision segura | Error inseguro | Filas erroneas |
+40.000 filas generadas nuevas sobre productos excluidos del entrenamiento:
+
+| Sistema | Safe accuracy | Unsafe error | Rows wrong |
 |---|---|---|---|
-| SaltSwap-4B + comprobaciones | 99,92 [99,81; 99,96] | 0,02 [0,00; 0,09] | 5 de 6.000 |
-| SaltSwap-4B, solo modelo | 99,37 [99,13; 99,54] | 0,28 [0,18; 0,45] | 38 de 6.000 |
-| Reglas + comprobaciones, sin modelo | 96,15 [95,63; 96,61] | 0,47 [0,32; 0,67] | 231 de 6.000 |
-| Solo reglas | 87,08 [86,21; 87,91] | 5,33 [4,79; 5,93] | 775 de 6.000 |
+| SaltSwap-4B + checks | 99,97 [99,94, 99,98] | 0,02 [0,01, 0,04] | 14 de 40.000 |
+| SaltSwap-4B, modelo solo | 99,42 [99,34, 99,49] | 0,35 [0,29, 0,41] | 233 de 40.000 |
+| Reglas + checks, sin modelo | 96,37 [96,18, 96,55] | 0,45 [0,39, 0,52] | 1.452 de 40.000 |
+| Reglas solas | 88,14 [87,82, 88,46] | 4,96 [4,75, 5,17] | 4.742 de 40.000 |
 
-Primer test final (1.500 primeras filas), comparando tambien con el base:
+2.449 filas escritas por otros modelos de lenguaje para productos excluidos:
 
-| Sistema | Precision segura | Error inseguro | Filas erroneas |
+| Sistema | Safe accuracy | Unsafe error | Rows wrong |
 |---|---|---|---|
-| SaltSwap-4B, solo modelo | 99,20 [98,61; 99,54] | 0,27 [0,10; 0,68] | 12 de 1.500 |
-| Primera version, solo modelo | 95,40 [94,22; 96,35] | 3,33 [2,54; 4,37] | 69 de 1.500 |
-| Qwen3.5-4B con seis ejemplos resueltos | 73,33 [71,04; 75,51] | 8,87 [7,53; 10,41] | 400 de 1.500 |
+| SaltSwap-4B + checks | 98,90 [98,40, 99,24] | 0,65 [0,40, 1,06] | 27 de 2.449 |
+| SaltSwap-4B, modelo solo | 98,98 [98,50, 99,31] | 0,82 [0,53, 1,26] | 25 de 2.449 |
+| Reglas + checks, sin modelo | 69,58 [67,73, 71,37] | 0,61 [0,37, 1,01] | 745 de 2.449 |
+| Reglas solas | 59,90 [57,95, 61,83] | 2,37 [1,84, 3,05] | 982 de 2.449 |
 
-Conjunto externo de 2.308 etiquetas y lineas escritas por otros modelos de lenguaje para productos no vistos:
+### Test final anterior (17 de diciembre de 2026)
 
-| Sistema | Precision segura | Error inseguro | Filas erroneas |
+6.000 filas generadas nuevas, con composicion nueva en 2.374 de ellas, decodificacion greedy:
+
+| Sistema | Safe accuracy | Unsafe error | Rows wrong |
 |---|---|---|---|
-| SaltSwap-4B + comprobaciones | 99,18 [98,72; 99,47] | 0,48 [0,27; 0,85] | 19 de 2.308 |
-| SaltSwap-4B, solo modelo | 98,79 [98,25; 99,16] | 0,95 [0,63; 1,44] | 28 de 2.308 |
-| Reglas + comprobaciones, sin modelo | 68,11 [66,18; 69,98] | 0,91 [0,60; 1,39] | 736 de 2.308 |
-| Solo reglas | 57,97 [55,95; 59,97] | 3,03 [2,41; 3,81] | 970 de 2.308 |
+| SaltSwap-4B + checks | 99,92 [99,81, 99,96] | 0,02 [0,00, 0,09] | 5 de 6.000 |
+| SaltSwap-4B, modelo solo | 99,37 [99,13, 99,54] | 0,28 [0,18, 0,45] | 38 de 6.000 |
+| Reglas + checks, sin modelo | 96,15 [95,63, 96,61] | 0,47 [0,32, 0,67] | 231 de 6.000 |
+| Reglas solas | 87,08 [86,21, 87,91] | 5,33 [4,79, 5,93] | 775 de 6.000 |
 
-Primer conjunto de test (600 filas, no es un test limpio para esta version):
+### Comparativa con base y versiones previas (1.500 filas)
 
-| Sistema | Precision segura | Error inseguro | Filas erroneas |
+| Sistema | Safe accuracy | Unsafe error | Rows wrong |
 |---|---|---|---|
-| SaltSwap-4B + comprobaciones | 100,0 [99,4; 100,0] | 0,0 [0,0; 0,6] | 0 de 600 |
-| SaltSwap-4B, solo modelo | 99,5 [98,5; 99,8] | 0,0 [0,0; 0,6] | 3 de 600 |
-| Reglas + comprobaciones, sin modelo | 96,2 [94,3; 97,4] | 1,0 [0,5; 2,2] | 23 de 600 |
-| Solo reglas | 86,3 [83,4; 88,9] | 6,5 [4,8; 8,8] | 82 de 600 |
-
-Precision segura por tipo de texto en el test final:
-
-| Categoria | n | Solo modelo | Modelo + comprobaciones |
-|---|---|---|---|
-| Etiquetas | 2.735 | 99,82 | 100,00 |
-| Lineas de prescripcion | 3.265 | 98,99 | 99,85 |
-| Ingles | 3.440 | 99,53 | 99,97 |
-| Hindi mezclado | 1.559 | 99,29 | 99,81 |
-| Hinglish | 1.001 | 98,90 | 99,90 |
-| Respuesta esperada | 4.475 | 99,42 | 99,93 |
-| Debe pedir aclaracion (varios productos) | 208 | 97,6 | 99,5 |
-| Debe rechazar (producto fuera de lista) | 466 | 98,5 | 99,8 |
-| Debe rechazar (falta concentracion) | 190 | 100,0 | 100,0 |
-| Debe rechazar (ilegible) | 229 | 100,0 | 100,0 |
-| Debe rechazar (no es medicamento) | 432 | 100,0 | 100,0 |
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| SaltSwap-4B, modelo solo | 99,20 [98,61, 99,54] | 0,27 [0,10, 0,68] | 12 de 1.500 |
+| Primera version, modelo solo | 95,40 [94,22, 96,35] | 3,33 [2,54, 4,37] | 69 de 1.500 |
+| Qwen3.5-4B con seis ejemplos | 73,33 [71,04, 75,51] | 8,87 [7,53, 10,41] | 400 de 1.500 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 4B en `float16` ocupa aproximadamente 8 GB de pesos; con cuantizacion de 8 bits rondaria los 4-5 GB y en 4 bits los 2,5-3 GB. El adaptador LoRA anade un consumo marginal (el repositorio pesa 0,7 GB en safetensors). Son estimaciones a partir del tamano del base, no datos publicados en la model card.
-- GPU recomendadas: cualquier GPU con al menos 8-10 GB de VRAM en `float16` (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100, H100). En consumer GPU cabe con cuantizacion de 4 u 8 bits.
-- Opciones de despliegue: la model card muestra carga con `transformers` y `peft` (`AutoModelForMultimodalLM` y `PeftModel.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; al ser un adaptador PEFT, el despliegue pasa por fusionarlo con el base o servirlo junto a el.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al ser un adaptador LoRA sobre un modelo base de 4.000 millones de parametros, los requisitos son los del modelo base Qwen/Qwen3.5-4B mas el adaptador (0,7 GB en disco).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: no disponible en la informacion proporcionada. El modelo se distribuye en formato PEFT/safetensors, por lo que requiere cargar el modelo base Qwen/Qwen3.5-4B y aplicar el adaptador.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SaltSwap-4B (adaptador LoRA) | 4B (base) | no disponible | Extraccion de composicion de medicamentos indios a JSON | apache-2.0 | Hugging Face (`webov/saltswap-4b`) |
-| Qwen3.5-4B (base) | 4B | no disponible | Uso general | no disponible en la informacion proporcionada | Hugging Face (`Qwen/Qwen3.5-4B`) |
-| Reglas + comprobaciones sin modelo | 0 | no aplica | Misma tarea | no disponible | Repositorio `github.com/vj-io/saltswap` |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo base Qwen/Qwen3.5-4B se menciona como referencia en los benchmarks (73,33% de safe accuracy con seis ejemplos, frente al 99,20% del adaptador solo en 1.500 filas), pero no se ofrecen datos de otros adaptadores o modelos especializados en extraccion de informacion de medicamentos indios.
 
-La comparativa directa mas informativa es la que ya publica la model card: frente al base Qwen3.5-4B con seis ejemplos resueltos, el adaptador pasa de 73,33% a 99,20% de precision segura en el primer test final; frente a un sistema de reglas puras, la combinacion de adaptador y comprobaciones pasa de 87,08% a 99,92% en el test final. No se han identificado en la informacion disponible otros adaptadores especializados en extraccion de composicion de medicamentos indios para comparar.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SaltSwap-4B | 4B (base) + LoRA | No disponible | 99,97% safe accuracy (con checks) | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B (base, 6 ejemplos) | 4B | No disponible | 73,33% safe accuracy | No disponible | Hugging Face |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgo de generador: el texto de entrenamiento y el de test provienen del mismo generador sintetico; las etiquetas y recetas reales varian mas. La evaluacion sobre 2.308 filas escritas por otros modelos de lenguaje reduce pero no elimina este riesgo.
-- Circularidad en lineas de prescripcion: las comprobaciones aplican la misma regla de emparejamiento que el generador uso para escribir las respuestas, por lo que ahi miden consistencia de la regla, no capacidad de lectura de escritura medica real.
-- Riesgo de alucinacion: aunque el diseno obliga a rechazar o pedir aclaracion, el modelo solo alcanza 99,37% de precision segura sin comprobaciones en el test final; el uso en produccion deberia ir acompanado del codigo de verificacion.
-- Ambito muy restringido: solo cubre medicamentos del listado Jan Aushadhi y solo devuelve composicion; no da precios, codigos ni consejo medico.
-- Idiomas: solo ingles, hindi y texto hindi mezclado o hinglish; no hay soporte declarado para otras lenguas.
-- Licencia: Apache 2.0 en el adaptador; el uso comercial queda sujeto tambien a la licencia del modelo base, no detallada en la informacion disponible.
-- Aviso de la model card: informacion solo, no consejo medico; los precios provienen de listas publicas fechadas el 2026-12-16 y pueden haber cambiado.
-- Datos de despliegue: no se documentan requisitos de contexto, latencia ni cuantizaciones probadas, lo que dificulta planificar capacidad en produccion.
+- El texto de entrenamiento y el texto de test provienen del mismo generador; las etiquetas y recetas reales varian mas que las generadas, por lo que el rendimiento en produccion puede ser inferior al de los benchmarks.
+- En lineas de receta, las comprobaciones usan la misma regla de coincidencia que el generador empleo para escribir las respuestas; esto demuestra que la regla se aplica sin errores, no que se lea correctamente cualquier escritura medica real.
+- El modelo puede cometer errores de extraccion; el autor recomienda usar siempre el paquete de comprobaciones (`saltswap/checked.py`) junto al modelo para reducir errores inseguros.
+- El modelo no genera precios, codigos de producto ni consejos medicos; cualquier informacion de precios proviene de listas publicas con fecha 2026-12-16 y puede haber cambiado.
+- El modelo es informativo, no constituye consejo medico; se debe consultar a un medico o farmaceutico antes de cambiar cualquier medicamento.
+- La longitud de contexto no esta documentada, lo que limita saber que volumen de texto puede procesar por peticion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B tiene su propia licencia que debe verificarse por separado.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos mas alla de la advertencia general sobre errores de extraccion.
+- El modelo solo soporta ingles, hindi y texto mixto hindi-ingles; no se documenta soporte para otros idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webov/saltswap-4b
-- Dataset y benchmark: https://huggingface.co/datasets/webov/saltswap-instruct
+- Dataset de entrenamiento y benchmark: https://huggingface.co/datasets/webov/saltswap-instruct
 - Codigo y comprobaciones: https://github.com/vj-io/saltswap
-- Notebook de reproduccion en Kaggle: https://www.kaggle.com/code/vaibhav2105/saltswap-reproduce
+- Notebook de reproduccion: https://www.kaggle.com/code/vaibhav2105/saltswap-reproduce
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

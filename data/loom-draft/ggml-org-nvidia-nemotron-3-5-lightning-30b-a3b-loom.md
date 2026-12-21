@@ -2,97 +2,104 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado por el autor, sino un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q8_0.gguf`, publicado originalmente por ggml-org. El paquete ha sido generado con la herramienta `loom-port` (commit `c78994a957`) a partir del GGUF sin modificaciones, y su objetivo es ejecutar ese checkpoint en GPUs AMD mediante el runtime ROCm/hrx-system y el servidor `loom-serve`.
+`loom-draft/ggml-org-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-loom` es un paquete de ejecución para AMD Loom (formato `.loom` más una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF` (concretamente el fichero `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q8_0.gguf`). No es un modelo nuevo ni un ajuste fino: es una portabilidad del modelo base de NVIDIA (familia Nemotron 3.5 Lightning, 30B de parámetros totales con 3B activos, según el nombre) a un runtime alternativo para GPUs AMD.
 
-El modelo subyacente, NVIDIA Nemotron 3.5 Lightning 30B-A3B, es un transformer de tipo Mixture-of-Experts con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura A3B del identificador. El paquete expone una API compatible con OpenAI (`/v1/chat/completions`) con una ventana de 40.960 tokens por peticion y un maximo de 4.096 tokens de salida.
+El paquete lo publica el usuario `loom-draft` mediante la herramienta `loom-port` (commit `85a695125d`), compilada contra ROCm/hrx-system `cffb8e5e85` con backports del propio runtime. Está pensado para hardware AMD Strix Halo (gfx1151, Ryzen AI Max+ 395) y expone una API compatible con OpenAI (`/v1/chat/completions`). Su relevancia es acotada: es un artefacto de borrador (draft runtime) orientado a validar la ejecución de un GGUF grande en GPUs AMD mediante Loom, no un checkpoint para uso general en producción.
 
-Su relevancia es acotada: se trata de un borrador de runtime (el propio autor advierte que las versiones publicadas de hrx-loom 0.3.0 y Lemonade aun no pueden servirlo) y el repositorio tiene 0 descargas y 0 likes, con un tamano de 0,0 GB, lo que sugiere que los pesos no estan alojados en el propio repo sino que se resuelven via `loom-fetch`.
+La información disponible es escasa: el repositorio ocupa 0.0 GB, no declara pipeline, no declara idiomas y la model card no documenta arquitectura, datos de entrenamiento ni benchmarks del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (deducida del identificador 30B-A3B; no detallada en la model card) |
-| Parametros totales | 30B (segun el identificador del modelo) |
-| Parametros activos | ~3B (segun el identificador A3B) |
-| Longitud de contexto | 40.960 tokens por peticion |
-| Tipos de cuantizacion | Q8_0 (checkpoint GGUF de origen); el paquete Loom se presenta como BF16 en los comandos de ejemplo |
+| Arquitectura | no disponible (modelo base de la familia NVIDIA Nemotron 3.5 Lightning; no se detalla en la información proporcionada) |
+| Parametros totales | 30B (según el nombre del checkpoint: `30B-A3B`) |
+| Parametros activos | 3B (según el nombre del checkpoint: `30B-A3B`, indicativo de arquitectura MoE) |
+| Longitud de contexto | 40.960 tokens por petición (límite configurado en el paquete Loom) |
+| Tipos de cuantizacion | Q8_0 en el GGUF de origen; el paquete Loom se publica como pesos `weights.loom` derivados de ese Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (origen) y programas `.loom` + `weights.loom` (paquete de despliegue) |
-
-Otros datos del paquete: maximo de tokens de salida 4.096 (preset `max_tokens`), concurrencia de 1 peticion simultanea, esquema de tarjeta `loom-card/3`, generador de tarjeta `7742274`.
+| Formato de pesos | GGUF (origen) y formato Loom (`.loom` / `weights.loom`) |
+| Salida maxima | 4.096 tokens (preset `max_tokens`) |
+| Concurrencia | 1 petición concurrente |
+| API | compatible con OpenAI (`/v1/chat/completions`) |
+| Modelo base | `ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF` |
+| Tamano del repo | 0.0 GB (según metadatos de Hugging Face) |
+| Descargas / likes | 50 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La model card de este repositorio no describe la arquitectura interna ni el proceso de entrenamiento del modelo base: solo indica que se empaqueta el GGUF `NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q8_0.gguf` de ggml-org sin modificarlo. Por la nomenclatura del identificador cabe inferir una arquitectura Mixture-of-Experts con 30B parametros totales y unos 3B activos, pero no hay en la informacion disponible datos sobre numero de capas, dimensiones, numero de expertos, tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
+La información proporcionada no describe la arquitectura del modelo base más allá de lo que sugiere su nombre (`30B-A3B`, esto es, 30.000 millones de parámetros totales y 3.000 millones activos, patrón típico de un transformer con mezcla de expertos). Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO u otras técnicas de alineamiento. Todo ello corresponde al modelo original de NVIDIA, cuya model card no está incluida en la información disponible.
 
-La innovacion tecnica del repositorio no esta en el modelo sino en el runtime: `loom-port` traduce el grafo del GGUF a programas `.loom` ejecutables sobre ROCm/hrx-system, con soporte de pool de memoria fijo (`--pool_backing=fixed`) y espera activa de finalizaciones de GPU (`completion_spin_ns=4294967295`). La tarjeta declara explicitamente que la decodificacion especulativa y el razonamiento con esfuerzo configurable no son aplicables en este paquete.
+Lo que sí se detalla es la capa de portabilidad: el paquete contiene programas `.loom` generados automáticamente por `loom-port` a partir del GGUF Q8_0, junto con `tokenizer.json`, `llm_config.json`, `model.json` (tarjeta con ficheros fuente fijados por sha256) e `info.json` (mediciones y evidencia de gates). El runtime empleado es una revisión en borrador de hrx-loom: las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavía no pueden servir estos programas, por lo que es necesario compilar `loom-serve` desde el mismo commit de `loom-port`. La model card menciona además opciones de ejecución como `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria).
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Ventana de contexto de 40.960 tokens por peticion, adecuada para documentos largos y conversaciones multi-turno.
-- Salida limitada a 4.096 tokens por respuesta (valor del preset `max_tokens`).
-- Concurrencia de una sola peticion simultanea.
-- Tool calling / function calling: estado "no determinado" en la tabla de caracteristicas de la model card.
-- Razonamiento / modo thinking: estado "no determinado"; el razonamiento con esfuerzo configurable figura como no aplicable.
-- Decodificacion especulativa: no aplicable.
-- Entrada de imagen y entrada/salida de audio: no aplicables.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "no determinado".
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional a través de una API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 40.960 tokens por petición y hasta 4.096 tokens de salida.
+- Tool calling: estado "no determinado" en la model card; no hay evidencia registrada.
+- Razonamiento / modo thinking: estado "no determinado"; el paquete incluye un gate `agent_think_off` para probar el bucle de tool calling con thinking desactivado, pero sin medición registrada.
+- Decodificación especulativa: no aplicable en este paquete.
+- Entrada de imagen: no aplicable.
+- Entrada y salida de audio: no aplicable.
+- Multilingüismo: no disponible (no se declaran idiomas).
+- Concurrencia: 1 petición simultánea.
+- Muestreo (temperature, top_k, seed, penalizaciones): estado "no determinado"; existe un gate `sampling` sin medición registrada.
 
 ## Casos de uso
 
-- Servicio de chat local en GPUs AMD Strix Halo: el paquete esta orientado a gfx1151 (Ryzen AI Max+ 395) y expone un endpoint compatible con OpenAI, por lo que puede sustituir a un servidor remoto en prototipos de asistente conversacional que deban ejecutarse en hardware AMD integrado.
-- Procesamiento de documentos largos: con 40.960 tokens de contexto por peticion, el modelo puede resumir o responder preguntas sobre contratos, informes o documentacion tecnica de decenas de miles de tokens en una sola pasada.
-- Evaluacion comparativa de runtimes: las puertas de correccion (`golden`, `compare`, `kl`, `sampling`, `logits`, `agent`) estan disenadas para comparar token a token la salida de Loom frente a la referencia de llama.cpp sobre el mismo GGUF, lo que convierte al paquete en una herramienta de validacion de fidelidad numerica del runtime.
-- Integracion en Lemonade: el comando `lemonade pull` permite descargar el paquete desde el gestor de modelos de Lemonade, aunque el autor advierte que las versiones actuales aun no pueden servirlo, por lo que el caso realista es el de pruebas preliminares de integracion.
-- Inferencia en entornos con restricciones de licencia permisiva: al ser MIT tanto el paquete como la licencia declarada, puede incorporarse a flujos internos o comerciales sin obligaciones de atribucion complejas, siempre que se cumplan las condiciones de la licencia del checkpoint de origen.
-- Banco de pruebas de cuantizacion Q8_0: al partir de un GGUF Q8_0 concreto, sirve para medir latencia y consumo de memoria de esa cuantizacion en GPUs AMD frente a otras configuraciones.
+- Evaluación de la pila Loom sobre AMD Strix Halo: el paquete sirve para medir si los programas `.loom` generados reproducen la salida de llama.cpp sobre el mismo GGUF Q8_0, usando los gates `golden`, `compare` y `kl`. Es el caso de uso principal del artefacto.
+- Pruebas de integración de API compatible con OpenAI: permite levantar un endpoint local en `127.0.0.1:8080` y validar clientes que esperan el esquema `/v1/chat/completions` antes de migrar a un backend definitivo.
+- Experimentos de portabilidad de checkpoints GGUF a GPUs AMD: con `loom-port` y `loom-fetch` se puede reproducir el flujo completo (descarga con verificación sha256, generación de programas, servicio) para otros GGUF de la misma familia.
+- Prototipado de asistentes conversacionales con contexto largo en local: el límite de 40.960 tokens por petición permite probar conversaciones multi-turno y documentos extensos en un equipo con GPU AMD, aunque con una sola petición concurrente.
+- Validación de cuantización Q8_0 en hardware consumer: al partir del GGUF Q8_0 de ggml-org, el paquete permite comparar fidelidad numérica frente a la ejecución de referencia en llama.cpp mediante el gate `kl` (distancia de las probabilidades next-word frente a una ejecución f32 del mismo GGUF).
+- Banco de pruebas de corrección de kernels: los gates `kernel_tests`, `consistency`, `logits` y `decision` están diseñados para verificar kernels generados frente a implementaciones de referencia; el paquete actúa como caso de prueba con un modelo de 30B.
+- Reproducción de entornos de desarrollo con Lemonade: la model card documenta `lemonade pull loom-draft/ggml-org-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-loom`, útil para preparar entornos de demostración una vez que la versión publicada de hrx-loom incluya la revisión necesaria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados de rendimiento para Strix Halo (gfx1151) "no se han vuelto a medir" y que todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured", es decir, sin evidencia registrada.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card indica explícitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "no se han vuelto a medir" para este paquete, y que todos los gates de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured", es decir, sin evidencia registrada.
 
 ## Requisitos de hardware
 
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), segun la seccion de rendimiento de la model card.
-- VRAM estimada: no disponible en la informacion proporcionada. Como referencia de orden de magnitud, un checkpoint de 30B parametros en Q8_0 ocupa aproximadamente 30 GB de pesos, cantidad que excede la memoria dedicada tipica de GPUs de consumo y encaja con el perfil de memoria unificada de Strix Halo.
-- GPUs NVIDIA (A100, H100, RTX 4090): no soportadas por este paquete, que se distribuye para el runtime ROCm/hrx-system.
-- Despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`, o compilado desde el commit `c78994a957` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`) y Lemonade via `lemonade pull`.
-- Opciones de llama.cpp, vLLM, Ollama o TGI: no disponibles para este paquete; llama.cpp se usa unicamente como referencia de correccion.
-- Latencia y throughput: no disponibles; las mediciones para Strix Halo no se han vuelto a realizar.
-- Concurrencia maxima: 1 peticion simultanea, lo que limita el throughput agregado en produccion.
+- VRAM estimada: no disponible de forma explícita. Como referencia de orden de magnitud, un checkpoint de 30B en Q8_0 ronda los 30 GB de pesos; el paquete Loom deriva de ese Q8_0 y reserva el pool de memoria de forma fija con `--pool_backing=fixed`.
+- GPU objetivo declarada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+- Compatibilidad con GPU consumer NVIDIA: no disponible; el paquete está generado para el runtime Loom sobre AMD (`--device=amdgpu://`).
+- Opciones de despliegue: `loom-serve` (compilado desde el commit `85a695125d` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`), o Lemonade mediante `lemonade pull`. Las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavía.
+- Flujo de descarga: `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch huggingface:loom-draft/ggml-org-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-loom:chat --output=NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`.
+- Latencia y throughput: no disponibles; no hay mediciones registradas en la información proporcionada.
+- Concurrencia máxima: 1 petición simultánea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Estado |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| NVIDIA Nemotron 3.5 Lightning 30B-A3B (paquete Loom, este repo) | 30B totales, ~3B activos | 40.960 tokens | MIT | `.loom` sobre ROCm/hrx-system | Borrador, 0 descargas |
-| NVIDIA Nemotron 3.5 Lightning 30B-A3B GGUF (ggml-org) | 30B totales, ~3B activos | no disponible | no disponible | GGUF, ejecutable con llama.cpp | Checkpoint de origen |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `loom-draft/ggml-org-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-loom` | 30B totales / 3B activos (según nombre) | 40.960 tokens por petición | MIT | Loom (`.loom`, `weights.loom`) | Paquete de borrador para AMD Loom; gates sin medir |
+| `ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF` | 30B totales / 3B activos (según nombre) | no disponible | no disponible | GGUF (incluye Q8_0) | Checkpoint de origen sin modificar; ejecutable con llama.cpp |
+| NVIDIA Nemotron 3.5 Lightning 30B-A3B (modelo original) | 30B totales / 3B activos (según nombre) | no disponible | no disponible | no disponible | Modelo base de NVIDIA; datos de arquitectura y entrenamiento no incluidos en la información disponible |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+No se dispone de datos de rendimiento comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de borrador: el autor advierte que las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde un commit concreto de loom-port.
-- Ausencia total de validacion: ninguna de las puertas de correccion tiene evidencia registrada para Strix Halo, incluida la comparacion token a token frente a llama.cpp.
-- Tool calling, razonamiento y muestreo figuran como "no determinado", por lo que no deben asumirse en produccion.
-- Concurrencia limitada a una peticion simultanea y salida maxima de 4.096 tokens.
-- Sin soporte de vision, audio ni decodificacion especulativa.
-- El repositorio ocupa 0,0 GB y tiene 0 descargas: los pesos no estan alojados aqui y dependen de `loom-fetch` y del repositorio de ggml-org.
-- Riesgo de alucinacion y sesgos: no disponible; no hay evaluaciones publicadas en la informacion proporcionada.
-- Idiomas soportados: no disponible.
-- Licencia MIT declarada para el paquete, pero la licencia y condiciones del checkpoint de origen no se detallan en la informacion disponible; conviene verificarlas antes de un uso comercial.
+- Es un artefacto en estado de borrador: la model card advierte de que las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas; hay que compilar `loom-serve` desde un commit concreto de `loom-port`.
+- Ningún gate de corrección tiene medición registrada para Strix Halo: no hay evidencia publicada de que la salida coincida con la referencia de llama.cpp.
+- Tool calling, modo thinking y muestreo figuran como "no determinado": no se debe asumir su funcionamiento en producción.
+- Concurrencia limitada a 1 petición simultánea y salida máxima de 4.096 tokens, lo que restringe su uso como servicio multiusuario.
+- No hay datos de sesgos, tasas de alucinación ni cobertura lingüística en la información disponible.
+- La licencia declarada del paquete es MIT, pero la licencia del modelo base de NVIDIA no aparece en la información proporcionada; conviene verificarla antes de cualquier uso comercial.
+- El tamaño del repositorio figura como 0.0 GB en los metadatos de Hugging Face, lo que no refleja el volumen real de los pesos; no se debe interpretar como un modelo pequeño.
+- El paquete está orientado exclusivamente a AMD (`amdgpu://`) y no se documenta soporte para otras plataformas.
+- La fecha de creación del repositorio (2026-12-17) y el número de descargas (50) indican un artefacto reciente y con poca validación comunitaria.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/loom-draft/ggml-org-NVIDIA-Nemotron-3.5-Lightning-30B-A3B-loom
-- Checkpoint GGUF de origen: https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
+- Modelo base GGUF: https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF
 - Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Documentación de Lemonade: https://lemonade-server.ai/docs/guide/install/

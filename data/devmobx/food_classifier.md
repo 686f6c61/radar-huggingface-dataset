@@ -2,85 +2,97 @@
 
 ## Resumen
 
-`devmobx/food_classifier` es un modelo publicado en Hugging Face por el usuario `devmobx` bajo licencia Apache 2.0. Por su identificador y por la ausencia de cualquier otra documentación, se trata presumiblemente de un clasificador de imágenes de alimentos, aunque la model card no aporta ninguna confirmación explícita sobre la tarea, la arquitectura ni los datos de entrenamiento.
+El modelo `devmobx/food_classifier` es un clasificador de imágenes de comida basado en EfficientNet-B3, ajustado con la librería fastai sobre el conjunto de datos Food-101. Lo publica el usuario devmobx en Hugging Face y su propósito es clasificar fotografías de alimentos en una de las 101 categorías definidas por el dataset. El repositorio ocupa unos 0,2 GB e incluye pesos exportados a ONNX y el archivo de la librería fastai.
 
-La información disponible es mínima: el repositorio se creó y actualizó el 14 de diciembre de 2026, no registra descargas ni likes, y no declara pipeline, idiomas ni especificaciones técnicas. La model card se limita a una cabecera YAML con la licencia Apache 2.0, sin cuerpo de texto, lo que impide verificar cualquier afirmación sobre su funcionamiento.
+El modelo parte de pesos preentrenados en ImageNet (`timm/efficientnet_b3.ra2_in1k`) y se ha afinado durante 20 épocas con una sesión de Google Colab sobre una GPU T4. La entrada es una imagen RGB de 192 × 192 píxeles redimensionada con método *squish* y normalizada con las estadísticas de ImageNet. La salida es una distribución softmax sobre 101 clases.
 
-Su relevancia actual es, por tanto, muy limitada para evaluación técnica: no hay benchmarks, no hay arquitectura declarada y no hay ejemplos de uso. Esta ficha documenta lo que se puede afirmar con rigor y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
+Es relevante como ejemplo reproducible de fine-tuning de un clasificador de imágenes con fastai y como punto de partida ligero para tareas de reconocimiento de platos o etiquetado automático de recetas, aunque su precisión (77,78 % top-1 en validación) queda lejos del estado del arte del dataset (en torno al 93 %). La licencia es Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no aplicable si es un clasificador de imagen) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | EfficientNet-B3 (`timm/efficientnet_b3.ra2_in1k`), red convolucional con escalado compuesto |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 192 × 192 píxeles) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX y formato fastai `.pkl`) |
+| Idiomas soportados | no disponible (las etiquetas de clase están en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | ONNX (`food_classifier.onnx`) y fastai `food-classifier-efficientnet-b3.pkl` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El nombre del repositorio sugiere una tarea de clasificación de imágenes de comida, pero la model card no especifica si se trata de una CNN, un transformer visual (ViT, Swin, ConvNeXt) o un modelo multimodal con backbone de lenguaje. Tampoco se indica el número de clases de salida, el tamaño de las imágenes de entrada ni si existe una cabeza de clasificación lineal sobre un backbone preentrenado.
+EfficientNet-B3 es una red neuronal convolucional que escala de forma compuesta la profundidad, la anchura y la resolución de la red respecto a la versión base. En este caso se ha partido de los pesos de ImageNet publicados en `timm` y se ha sustituido la cabeza de clasificación por una capa lineal de 101 salidas correspondientes a las categorías de Food-101. El entrenamiento se realizó con `vision_learner` de fastai 2.7.17 sobre PyTorch 2.4.1, con tasas de aprendizaje discriminativas por defecto. Primero se congeló el cuerpo y se entrenó la cabeza durante una época (error rate del 52,90 %); después se descongeló toda la red y se afinó durante 20 épocas con `SaveModelCallback` monitorizando el error rate.
 
-Respecto al entrenamiento, no hay datos sobre el número de ejemplos, la composición del dataset (por ejemplo, Food-101, Recipe1M u otro), las técnicas de aumento de datos, el régimen de fine-tuning ni si se aplicaron métodos de regularización o destilación. No se documenta ninguna innovación técnica.
+El conjunto de datos Food-101 contiene 101.000 imágenes repartidas en 101 categorías (1.000 por clase). Se usó el split oficial de entrenamiento (75.750 imágenes) dividido internamente al 80/20 (60.600 de entrenamiento y 15.150 de validación, semilla 42), y el split oficial de test (25.250 imágenes) quedó reservado. El preprocesado aplica `Resize(192, method=ResizeMethod.Squish)` y normalización con media `[0.485, 0.456, 0.406]` y desviación `[0.229, 0.224, 0.225]`. El entrenamiento se hizo en una GPU T4 de Google Colab, con aproximadamente 11 minutos por época y unas 4 horas en total. No se documenta uso de RLHF, DPO ni técnicas de regularización adicionales más allá de las transformaciones por defecto de fastai.
 
 ## Capacidades
 
-- Clasificación de imágenes de alimentos: no confirmada por la model card, solo inferida del nombre del repositorio.
-- Generación de texto: no disponible.
-- Razonamiento, código o matemáticas: no disponible.
-- Tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Clasificación de imágenes de alimentos en 101 categorías concretas (por ejemplo, `apple_pie`, `hamburger`, `sushi`, `tiramisu`, `poutine`).
+- Devuelve probabilidades por clase (softmax sobre 101 salidas), lo que permite consultar el top-5 de predicciones.
+- Inferencia mediante fastai (`load_learner` + `learn.predict`) y mediante ONNX Runtime con preprocesado manual.
+- Entrada de imagen RGB de 192 × 192 píxeles; no admite otras resoluciones sin reescalado previo.
+- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, visión general ni audio.
+- Capacidad multilingüe: no aplica; las etiquetas de salida están en inglés.
 
 ## Casos de uso
 
-Dado que la model card no documenta la tarea ni el formato de entrada/salida, los siguientes casos son hipotéticos y requerirían validación previa por parte del equipo que quiera adoptar el modelo:
-
-- Etiquetado de fotos de menús o recetas en una aplicación de dietética: se usaría como clasificador de imagen a texto para identificar el plato y asociarlo a una base de datos nutricional, siempre que se verifique primero la lista de clases del modelo.
-- Moderación de contenido en plataformas de reparto: filtrar imágenes que no correspondan a comida (por ejemplo, fotos de usuarios) antes de publicarlas en un catálogo.
-- Automatización de inventario en cocinas industriales: clasificar fotos de bandejas para estimar qué platos se han preparado, previa comprobación de que las clases cubren el catálogo real.
-- Enriquecimiento de datasets de visión: usar el modelo como etiquetador débil en un pipeline de anotación semiautomática, midiendo antes su precisión en un conjunto de validación propio.
-- Prototipado rápido en investigación: servir como línea base para comparar con clasificadores propios, dado que la licencia Apache 2.0 permite uso comercial y modificación.
-- Filtro previo en un sistema multimodal: descartar imágenes no alimentarias antes de pasarlas a un modelo mayor de captioning o de recomendación de recetas.
-
-En todos los casos, la ausencia de documentación obliga a realizar una evaluación empírica antes de cualquier despliegue en producción.
+- Etiquetado automático de recetas o menús: dado un conjunto de fotografías de platos, el modelo asigna una de las 101 categorías y puede usarse para poblar bases de datos culinarias o catálogos de restaurante con etiquetas consistentes.
+- Moderación o filtrado de contenido en aplicaciones de comida: permite detectar si una imagen subida por un usuario corresponde a comida y clasificarla, con umbral de confianza configurable a partir de las probabilidades softmax.
+- Asistente de dietética o registro alimentario: integrado en una app móvil, clasifica fotos de platos para estimar el tipo de alimento antes de aplicar una tabla nutricional asociada a cada categoría.
+- Búsqueda visual en catálogos gastronómicos: combinado con un índice de imágenes, permite recuperar platos similares a partir de una foto consulta y la etiqueta predicha.
+- Automatización de inventario en cocinas industriales o cadenas de restauración: clasificación rápida de bandejas o platos fotografiados en línea de producción, usando ONNX Runtime para despliegue en CPU.
+- Prototipado educativo y benchmarking: sirve como referencia reproducible de fine-tuning con fastai sobre Food-101 y como línea base para comparar pipelines de aumento de datos o modelos mayores.
+- Etiquetado asistido en pipelines de anotación: el modelo propone una clase top-1 y top-5 para que un anotador humano confirme, reduciendo el tiempo de etiquetado en proyectos de visión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Top-1 accuracy (validación) | 77,78 % |
+| Top-1 error rate (validación) | 22,22 % |
+| Mejor valid loss | 0,8613 (época 18) |
+| Mejor error rate | 22,22 % (época 19) |
+| Estado del arte en Food-101 | ~93 % |
+| Diferencia con el estado del arte | ~15 puntos porcentuales |
+
+No se han publicado resultados de benchmarks adicionales (por ejemplo, en el split oficial de test) en la información disponible. El autor atribuye la brecha respecto al estado del arte a que el modelo se entrenó en una única sesión de Colab como ejercicio de aprendizaje, con modelos más pequeños, sin aumento de datos pesado y con un calendario de entrenamiento corto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no se puede determinar sin conocer el número de parámetros; si se trata de un clasificador pequeño (por ejemplo, un ResNet o ViT-base), cabría en GPUs de 8-12 GB, pero es una suposición no verificada.
-- Opciones de despliegue: no disponible; si los pesos están en formato PyTorch o safetensors, podría servirse con TorchServe o FastAPI, y si existieran pesos GGUF, con llama.cpp u Ollama, pero no hay confirmación de formatos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; por el tamaño del repositorio (0,2 GB) y la arquitectura EfficientNet-B3, el modelo cabe holgadamente en cualquier GPU consumer, pero no se documenta una cifra concreta.
+- GPU recomendadas: no disponible; el autor solo documenta que el entrenamiento se realizó en una GPU T4 de Google Colab.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos unos pocos GB de VRAM; no se especifica el mínimo.
+- Opciones de despliegue: fastai (`load_learner`), ONNX Runtime (según el ejemplo de la model card) y, en general, cualquier runtime que cargue el `.onnx` exportado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imágenes.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen la arquitectura, el tamaño y el rendimiento del modelo. A modo de referencia de categoría (clasificación de alimentos), existirían alternativas como Food-101 con ResNet o ViT, pero no se dispone de datos de `devmobx/food_classifier` para contrastar parámetros, contexto, precisión ni disponibilidad.
+| Modelo | Arquitectura | Parametros | Contexto / entrada | Rendimiento en Food-101 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `devmobx/food_classifier` | EfficientNet-B3 | no disponible | 192 × 192 px | 77,78 % top-1 (validación) | Apache 2.0 | Hugging Face |
+| EfficientNet-B3 (ImageNet, timm) | EfficientNet-B3 | no disponible | 300 × 300 px típico | no aplica (no afinado en Food-101) | Apache 2.0 | timm / Hugging Face |
+| Modelos SotA en Food-101 | no disponible | no disponible | no disponible | ~93 % top-1 | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| devmobx/food_classifier | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas de clasificación de alimentos | no disponible | no aplica | no disponible | variable | no disponible |
+No se dispone de datos detallados de alternativas comparables en la información proporcionada; la única referencia explícita es el estado del arte del dataset (en torno al 93 %), sin nombre de modelo ni detalles de arquitectura.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe la tarea, las clases, el formato de entrada ni el preprocesado esperado, lo que impide un uso fiable sin ingeniería inversa.
-- Riesgo elevado de alucinación o clasificación errónea: sin métricas publicadas no se puede estimar la precisión ni el comportamiento ante clases no vistas.
-- Sesgos desconocidos: al no documentarse el dataset de entrenamiento, no se puede evaluar el sesgo por tipo de cocina, iluminación, origen geográfico o calidad de imagen.
-- Limitaciones de idioma: no aplica si es un clasificador de imagen, pero se desconoce si el modelo produce etiquetas en algún idioma concreto.
-- Licencia Apache 2.0: permite uso comercial y modificación, siempre que se conserve el aviso de copyright y la cláusula de patentes; no obstante, el usuario asume toda la responsabilidad sobre el comportamiento del modelo.
-- Repositorio sin actividad (0 descargas, 0 likes) y creado en una fecha futura respecto a la redacción habitual de fichas, lo que sugiere que puede tratarse de una prueba o de un modelo no validado por la comunidad.
-- No apto para producción sin una evaluación previa sobre un conjunto de validación propio y sin verificar la integridad de los pesos.
+- Rendimiento limitado: 77,78 % de top-1 en validación, unos 15 puntos por debajo del estado del arte en Food-101.
+- Dependencia de la distribución de Food-101: el rendimiento se degrada fuera de esa distribución (la model card se corta en la sección de limitaciones, pero indica explícitamente que el modelo está entrenado sobre la distribución de Food-101).
+- Etiquetas ruidosas: Food-101 incluye intencionadamente imágenes mal etiquetadas en entrenamiento, lo que introduce ruido en el aprendizaje.
+- Entrada fija de 192 × 192 con redimensionado *squish*, que puede distorsionar imágenes con relaciones de aspecto muy distintas.
+- Clases cerradas: solo reconoce las 101 categorías de Food-101; cualquier plato fuera de esa lista se forzará a una de las clases existentes.
+- Etiquetas en inglés: los nombres de clase están en inglés, lo que requiere mapeo si se integra en aplicaciones en castellano.
+- Sin datos sobre sesgos, calibración de probabilidades ni evaluación en el split oficial de test.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia en producción.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta; no hay evidencia de uso en producción ni mantenimiento continuado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/devmobx/food_classifier
+- Dataset Food-101: https://data.vision.ee.ethz.ch/cvl/datasets_extra/food-101/
+- Repositorio `timm` (pesos EfficientNet-B3): no disponible en la información proporcionada
+- Paper de EfficientNet: no disponible en la información proporcionada
+- Demos o blogs adicionales: no disponible en la información proporcionada

@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-Cantonese-Audio-exp es un modelo experimental (prueba de concepto) desarrollado por el usuario JackyHoCL que adapta el modelo base Qwen/Qwen3.6-35B-A3B para dotarlo de capacidad de comprensión de audio en cantonés. Se trata de un thinker multimodal que recibe audio directamente a través de la API de chat (campo `input_audio`), lo transcribe, lo interpreta y responde aprovechando el contexto conversacional. La arquitectura es un transformer multimodal con un codificador de voz AuT y una cola de audio entrenada, sobre un backbone de tipo MoE con aproximadamente 36.600 millones de parámetros totales.
+Qwen3.6-35B-A3B-Cantonese-Audio-exp es un modelo experimental (proof of concept) publicado por JackyHoCL que adapta el modelo base Qwen/Qwen3.6-35B-A3B para aceptar audio en cantonés directamente a través del campo `input_audio` de la API de chat. El modelo es capaz de transcribir y comprender habla en cantonés, manteniendo el contexto conversacional, y responde en texto. No es una versión de producción: el propio autor lo posiciona como una validación de la ruta "audio directo a thinker".
 
-El modelo se distribuye en formato FP8 y ocupa 72,5 GB en el repositorio, con pesos en safetensors. La versión actual es la v5 thinker, publicada el 28 de noviembre de 2026, que incorpora una pasada de entrenamiento para rechazo de habla no reconocible (permanece en silencio ante ruido puro y silencio en lugar de alucinar una transcripción). Sustituye a la versión 112501, retirada por regresiones en código y disciplina de rechazo.
+La arquitectura es de tipo MoE (Mixture of Experts) con 35B parámetros totales y 3B activos, según el nombre del modelo, cuantizado en FP8. El bundle incluye un encoder de voz (AuT) y un "audio tail" entrenado, junto con los pesos del modelo base. El repositorio ocupa 72,5 GB e incluye 51 archivos, de los cuales 40 son shards de capas.
 
-Su relevancia radica en que valida la vía de "audio directo a thinker" para cantonés, un idioma con recursos limitados, sobre un modelo base de gran tamaño con capacidades de razonamiento y tool calling. No está pensado para producción: el propio autor lo posiciona como experimento de investigación.
+La relevancia actual radica en que demuestra que es posible dotar de comprensión de audio en un idioma de bajos recursos como el cantonés a un modelo MoE de 35B sin degradar significativamente el rendimiento en texto, aunque con regresiones medibles en tool calling y disciplina de rechazo. La versión actual (v5 thinker, restaurada el 2026-11-28) incorpora un pase de entrenamiento para rechazar ruido y silencio, evitando alucinaciones de transcripción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (MoE en el backbone, codificador de voz AuT y cola de audio entrenada) |
-| Parametros totales | 36.604.013.040 |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (Mixture of Experts), transformer; incluye encoder de audio AuT y "audio tail" entrenado |
+| Parametros totales | 35B (según nombre del modelo; no verificado) |
+| Parametros activos | 3B (según nombre del modelo; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (pesos distribuidos en FP8) |
-| Idiomas soportados | Cantonés (audio y texto), inglés (evaluado en ASR), code-switching cantonés-inglés |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | FP8 (pesos base en FP8) |
+| Idiomas soportados | Cantonés (audio), inglés (audio), code-switching; texto: no disponible |
+| Licencia | mitnc-1.0 (licencia "other", enlace: https://github.com/the-shop/mitnc) |
+| Formato de pesos | safetensors (40 shards de capas + audio.safetensors + mtp.safetensors + outside.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.6-35B-A3B, un transformer de tipo mixture-of-experts con unos 36.600 millones de parámetros totales. Sobre ese backbone se añade un front-end de audio compuesto por el codificador de voz AuT y una cola de audio entrenada, empaquetados en `audio.safetensors`. El adaptador de texto es un LoRA del lado textual, y siete filas especiales de audio están integradas en los pesos base. El repositorio conserva intactos los 1.560 tensores `mtp.*` y los 333 tensores `model.visual.*`, idénticos bit a bit al base FP8 original.
+El modelo parte de Qwen/Qwen3.6-35B-A3B, un transformer MoE con 35B parámetros totales y 3B activos, cuantizado en FP8. Sobre esa base se añade un encoder de voz AuT (`audio.safetensors`) y un "audio tail" entrenado para procesar audio de entrada. El bundle conserva los 64.725 tensores del índice de pesos, incluyendo 1.560 tensores `mtp.*` y 333 tensores `model.visual.*` bit-idénticos al base FP8 original.
 
-El entrenamiento combina ajuste supervisado (SFT) sobre datos de audio en cantonés con una pasada específica de rechazo de habla no reconocible. La versión 112501, retirada, mezclaba SFT mixto y mostraba regresiones en HumanEval (82,9 % frente al 95,7 % de la v5) y en disciplina de rechazo (50 % en Restraint & Refusal). El reentrenamiento limpio del 27 de noviembre de 2026, partiendo de la raíz v5, confirmó que la dirección de datos de aquella mezcla producía una regresión significativa en código (HumanEval 144 frente a 157, McNemar p = 0,0024) sin ganancia de conocimiento (GPQA +5,6 puntos, p = 0,11 sobre 198 ítems). El mecanismo se identificó en la composición de la mezcla: el 69 % de las filas de código eran soluciones aceptadas de programación competitiva, 941 de 1.749 sin `def` y con `isinstance` presente solo en el 1 %.
+El entrenamiento de la versión v5 thinker consistió en un ajuste fino con LoRA en el lado de texto más 7 filas especiales de audio integradas en los pesos base. Se realizó un pase adicional de "no-speech rejection" para que el modelo permanezca en silencio ante ruido puro y silencio, en lugar de alucinar transcripciones. El autor documenta que una versión anterior (112501, retirada) fue descartada porque, aunque mejoraba GPQA Diamond (56,1 % vs 49,5 %), degradaba HumanEval (82,9 % vs 95,7 %) y rompía la disciplina de rechazo (50 % en Restraint & Refusal). El experimento de reconstrucción limpia del 2026-11-27 confirmó que esa dirección de datos no aportaba conocimiento (GPQA +5,6 pt, McNemar p = 0,11) y causaba una regresión significativa en código (HumanEval 144 vs 157, McNemar p = 0,0024).
+
+No se dispone de información sobre el número total de tokens de entrenamiento ni la composición completa del dataset, salvo que el mix de la versión retirada contenía un 69 % de filas de código con soluciones de programación competitiva (941 de 1.749 sin `def`).
 
 ## Capacidades
 
-- Reconocimiento automático de habla (ASR) en cantonés con ruta nativa `input_audio`, incluyendo transcripción y respuesta con contexto conversacional.
-- Comprensión de audio con code-switching cantonés-inglés.
-- Rechazo de habla no reconocible: permanece en silencio ante ruido puro y silencio en lugar de alucinar transcripciones.
-- Generación de texto y razonamiento de tipo thinker heredado del modelo base.
-- Generación de código: 95,7 % en HumanEval (157/164) en modo directo y greedy.
-- Tool calling y function calling, evaluado con ToolEvalBench (82/100 en la v5).
-- Capacidades de visión heredadas del base (tensores `model.visual.*` presentes e idénticos al base).
-- Capacidades multilingües limitadas a los idiomas evaluados (cantonés, inglés).
-- Modo de respuesta directa y modo con etiquetas think (el autor distingue ambos protocolos en sus evaluaciones).
+- Transcripción de audio en cantonés (ASR) con 2,27 % CER macro en 20 clips no vistos de Common Voice (16/20 exactos a nivel de carácter).
+- Comprensión de audio en inglés (LibriSpeech, 4,93 % WER) y code-switching (16,64 % CER).
+- Rechazo de ruido y silencio: 199/200 rechazos en ruido puro y 50/50 en silencio.
+- Generación de texto y razonamiento (GPQA Diamond 49,5 % en zero-shot CoT, greedy, modo directo).
+- Generación de código (HumanEval 95,7 %, 157/164, greedy, modo directo).
+- Tool calling / function calling (ToolEvalBench 82/100, frente a 88/100 del base).
+- Conversación multi-turno con contexto de audio integrado mediante `input_audio` en la API de chat.
+- Capacidades multilingües limitadas a cantonés e inglés en audio; texto en otros idiomas no verificado.
+- Modo "thinker" (etiquetas think) para razonamiento; el modelo base incluye pesos MTP (multi-token prediction) y visuales, aunque no se documenta uso de visión en esta ficha.
 
 ## Casos de uso
 
-- Transcripción de audio en cantonés para actas y subtitulado: el modelo procesa audio directamente vía `input_audio` y ofrece 2,27 % de CER macro en clips reales de Common Voice, adecuado para generar transcripciones de reuniones o contenido audiovisual en cantonés.
-- Asistencia conversacional por voz en cantonés: integrado en una API de chat, mantiene contexto multi-turno y responde a consultas habladas, útil para asistentes de atención al cliente en mercados de habla cantonesa.
-- Análisis de sesiones legislativas: con 12,60 / 13,85 % de CER en 800 clips reales de consejo legislativo y 62,0 / 68,3 % de recall en nombres propios, sirve para indexar y buscar intervenciones parlamentarias.
-- Filtrado de audio ruidoso en pipelines de ASR: el rechazo de ruido (199/200 en ruido puro, 50/50 en silencio) permite descartar segmentos no válidos antes de procesar, reduciendo alucinaciones en producción.
-- Prototipado de agentes de voz con tool calling: la combinación de entrada de audio y ToolEvalBench 82/100 permite construir agentes que reciben órdenes habladas y ejecutan funciones, siempre en fase de investigación.
-- Evaluación de robustez frente a ruido: los datos de CER bajo ruido aditivo (39,3 / 25,4 / 19,4 / 12,0 % a SNR −3 / 0 / +5 / +10 dB) permiten caracterizar el rendimiento en entornos reales antes de desplegar.
-- Investigación en adaptación de modelos grandes a idiomas de bajos recursos: sirve como referencia metodológica para estudiar el equilibrio entre ganancias de conocimiento y regresiones en código y rechazo.
+- Transcripción de audio en cantonés para atención al cliente: el modelo puede recibir `input_audio` directamente y transcribir conversaciones de clientes en cantonés con un CER del 2,27 % en clips limpios, integrándose en un pipeline de chat multi-turno.
+- Subtitulado y transcripción de sesiones legislativas: el autor reporta 12,60/13,85 % CER en 800 clips reales de consejo legislativo, con recall de nombres propios del 62-68 %, útil para archivado y búsqueda de actas.
+- Asistente de voz para hablantes de cantonés: al aceptar audio nativo en la API de chat, permite construir interfaces conversacionales sin un ASR separado, manteniendo el contexto de la conversación.
+- Filtrado de ruido en grabaciones: el pase de no-speech rejection (199/200 en ruido puro) permite descartar segmentos sin habla en pipelines de grabación automática.
+- Evaluación de robustez acústica: con CER medido a distintos SNR (−3 dB: 39,3 %; 0 dB: 25,4 %; +5 dB: 19,4 %; +10 dB: 12,0 %), sirve para caracterizar el rendimiento en entornos ruidosos antes de desplegar.
+- Generación de código asistida en cantonés: aunque el modelo tiene capacidad de código (HumanEval 95,7 %), su uso en producción está limitado por la regresión en tool calling; es adecuado para prototipos y experimentación.
+- Investigación en adaptación de audio a modelos MoE: el bundle documenta el proceso de entrenamiento y las regresiones observadas, siendo útil como referencia para experimentos de fine-tuning multimodal en idiomas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| ASR cantonés, 20 clips reales no vistos (Common Voice, ruta nativa) | 2,27 % CER macro, 16/20 exactos a nivel de carácter |
-| ASR retenido, 300 clips por conjunto: cantonés (cv22) | 7,60 % CER |
-| ASR retenido, inglés (LibriSpeech) | 4,93 % WER |
-| ASR code-switched | 16,64 % CER |
-| Consejo legislativo real, 800 clips retenidos (val / test) | CER hablado 12,60 / 13,85; recall de nombres propios 62,0 / 68,3 % |
-| Rechazo de habla no reconocible | ruido puro 199/200; silencio 50/50 |
-| CER bajo ruido aditivo (SNR −3 / 0 / +5 / +10 dB) | 39,3 / 25,4 / 19,4 / 12,0 % (referencia en silencio 15,7 %) |
-| GPQA Diamond, 198 preguntas, zero-shot CoT, greedy, modo directo | 49,5 % (base sin tocar: 50,5 %) |
-| ToolEvalBench, 69 escenarios, seed 42 | 82/100 (base: 88/100) |
-| HumanEval, 164 tareas, greedy, modo directo | 95,7 % (157/164) |
-| Velocidad de decodificación | 46,7 tok/s con CUDA graphs; 8 peticiones en paralelo, TTFT p50 0,49 s |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| Cantonese ASR (20 clips Common Voice, `input_audio`) | 2,27 % CER macro; 16/20 exactos | Held-out real |
+| Cantonese ASR (cv22, 300 clips) | 7,60 % CER | Held-out |
+| English ASR (LibriSpeech, 300 clips) | 4,93 % WER | Held-out |
+| Code-switched ASR (300 clips) | 16,64 % CER | Held-out |
+| Consejo legislativo cantonés (800 clips, val/test) | 12,60 / 13,85 % CER hablado; recall nombres propios 62,0 / 68,3 % | Held-out |
+| No-speech rejection | Ruido puro 199/200; silencio 50/50 | — |
+| CER bajo ruido aditivo (SNR −3/0/+5/+10 dB) | 39,3 / 25,4 / 19,4 / 12,0 % (referencia limpia 15,7 %) | — |
+| GPQA Diamond (198 preguntas, zero-shot CoT, greedy, directo) | 49,5 % vs base 50,5 % | Sin regresión |
+| ToolEvalBench (69 escenarios, seed 42) | 82/100 vs base 88/100 | Regresión de 6 puntos |
+| HumanEval (164 tareas, greedy, directo) | 95,7 % (157/164) | — |
+| Velocidad de decodificación | 46,7 tok/s, CUDA graphs activados; 8 peticiones paralelas, TTFT p50 0,49 s | En NVIDIA GB10, 121 GB memoria unificada |
 
-El autor advierte que el GPQA de ~50 % frente al 86 % de la model card del base se debe al protocolo: la card usa few-shot con modo thinking, mientras que esta medición es zero-shot, greedy, modo directo y con tope de 2.048 tokens de respuesta (101 de 198 filas alcanzaron el tope también en el base).
+El autor aclara que el GPQA del 49,5 % frente al 86 % de la model card del base se debe a protocolo (few-shot con thinking mode en la card vs zero-shot greedy directo con límite de 2.048 tokens en esta medición; 101 de 198 filas alcanzaron el límite también en el base).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 72,5 GB en FP8; la inferencia requiere al menos ese espacio más overhead de activaciones y KV cache.
-- GPU recomendadas: el autor midió sobre una única NVIDIA GB10 con 121 GB de memoria unificada. Para FP8 se necesitan GPUs con soporte de FP8 nativo (H100, H200, B200) o suficiente memoria unificada.
-- GPU de consumo: no cabe en GPUs de consumo convencionales de 24 GB en FP8; se requeriría cuantización adicional no publicada en este repositorio.
-- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles; el autor menciona una "serve recipe" propia al final de la model card. No se documentan vLLM, llama.cpp ni Ollama para este checkpoint.
-- Latencia y throughput: 46,7 tok/s de decodificación con CUDA graphs activados; con 8 peticiones en paralelo, TTFT p50 de 0,49 s.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 72,5 GB en FP8, por lo que se requiere al menos ~70-80 GB de memoria para cargar los pesos completos.
+- GPU recomendadas: NVIDIA GB10 con 121 GB de memoria unificada (entorno de medición del autor); no se documentan otras GPU.
+- ¿Cabe en GPU consumer? No disponible; con 72,5 GB en FP8 no cabe en GPU consumer típicas (24 GB) sin cuantización adicional no documentada.
+- Opciones de despliegue: no se documentan explícitamente; la librería es `transformers` y el tag `endpoints_compatible` sugiere compatibilidad con endpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 46,7 tok/s de decodificación con CUDA graphs; TTFT p50 de 0,49 s con 8 peticiones paralelas en NVIDIA GB10.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ASR cantonés | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-Cantonese-Audio-exp (este) | 36,6 B | no disponible | 2,27 % CER (20 clips) | apache-2.0 | Hugging Face |
-| Qwen/Qwen3.6-35B-A3B (base) | 36,6 B | no disponible | no soporta audio | apache-2.0 | Hugging Face |
-| Alternativas de ASR cantonés dedicadas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.6-35B-A3B-Cantonese-Audio-exp (este) | 35B totales / 3B activos | no disponible | GPQA 49,5 %, HumanEval 95,7 %, ToolEvalBench 82/100, ASR cantonés 2,27 % CER | mitnc-1.0 | Hugging Face (177 descargas) |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos | no disponible | GPQA 50,5 %, ToolEvalBench 88/100 | no disponible | Hugging Face |
+| Versión retirada 112501 (archive-112501) | 35B totales / 3B activos | no disponible | GPQA 56,1 %, HumanEval 82,9 %, ToolEvalBench 85/100, ASR cantonés 2,27 % CER | mitnc-1.0 | Hugging Face (tag archive-112501) |
 
-La comparación directa con el base es la más informativa: el modelo adaptado iguala el conocimiento de múltiples opciones (GPQA 49,5 % frente a 50,5 %) y cede algo de tool calling (82 frente a 88 en ToolEvalBench) a cambio de la capacidad de audio en cantonés. No se dispone de datos de otros modelos comparables de audio en cantonés en la información proporcionada.
+No se dispone de datos de otros modelos comparables de audio en cantonés en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental de prueba de concepto: el autor lo posiciona explícitamente como no apto para producción.
-- Regresión en tool calling frente al base: 82/100 frente a 88/100 en ToolEvalBench.
-- El CER se degrada notablemente con ruido: hasta 39,3 % a SNR −3 dB frente al 15,7 % en silencio.
-- El CER en code-switching (16,64 %) es sustancialmente peor que en cantonés puro (7,60 %).
-- El recall de nombres propios en audio legislativo real es moderado (62,0–68,3 %), lo que limita su uso en dominios con terminología especializada.
-- Riesgo de alucinación en transcripciones: mitigado parcialmente por la pasada de rechazo de ruido y silencio, pero no eliminado en audio con habla real degradada.
-- Sesgos conocidos: no documentados en la información disponible.
-- Licencia apache-2.0: permite uso comercial, pero el estado experimental y las regresiones medidas desaconsejan su despliegue en producción.
-- La versión 112501 está retirada y disponible solo en la etiqueta git `archive-112501`; no debe usarse como referencia de rendimiento.
-- El protocolo de evaluación (zero-shot, greedy, modo directo, tope de 2.048 tokens) difiere del de la model card del base, por lo que las comparaciones de GPQA deben interpretarse con cautela.
+- Modelo experimental (proof of concept), no apto para producción según el propio autor.
+- Regresión en tool calling: ToolEvalBench 82/100 frente a 88/100 del base.
+- Regresión en disciplina de rechazo en la versión retirada (50 % en Restraint & Refusal); la v5 reporta 100 en Refusal y 92 en Safety, pero el autor advierte de no desplegar donde la corrección del rechazo sea crítica.
+- Regresión en código documentada en la dirección de datos del mix (HumanEval 144 vs 157 en el experimento de reconstrucción, McNemar p = 0,0024).
+- Riesgo de alucinación en transcripción bajo ruido: CER del 39,3 % a SNR −3 dB y 25,4 % a 0 dB.
+- Limitación de idiomas: audio solo en cantonés e inglés (y code-switching); texto en otros idiomas no verificado.
+- Licencia mitnc-1.0 (no MIT estándar); revisar términos en https://github.com/the-shop/mitnc antes de uso comercial.
+- El recuento de parámetros no está verificado; el tamaño de pesos no debe inferirse del recuento.
+- La versión 112501 está retirada y su receta de entrenamiento no es reconstruible; solo disponible en el tag archive-112501 para investigación.
+- El rendimiento medido corresponde a un entorno concreto (NVIDIA GB10, 121 GB); no se garantiza en otras configuraciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JackyHoCL/Qwen3.6-35B-A3B-Cantonese-Audio-exp
+- Hugging Face: https://huggingface.co/JackyHoCL/Qwen3.6-35B-A3B-Cantonese-Audio-exp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Versión retirada (etiqueta git): https://huggingface.co/JackyHoCL/Qwen3.6-35B-A3B-Cantonese-Audio-exp/tree/archive-112501
+- Licencia mitnc-1.0: https://github.com/the-shop/mitnc
+- Tag de versión retirada: https://huggingface.co/JackyHoCL/Qwen3.6-35B-A3B-Cantonese-Audio-exp/tree/archive-112501

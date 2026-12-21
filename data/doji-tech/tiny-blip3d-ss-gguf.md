@@ -2,88 +2,90 @@
 
 ## Resumen
 
-`doji-tech/tiny-blip3d-ss-gguf` es un conjunto de pesos aleatorios de tamaño reducido publicados por doji-tech con el formato GGUF, pensados exclusivamente para pruebas y validación de tuberías de inferencia relacionadas con BLIP-3D y TRELLIS.2. No es un modelo entrenado: la propia model card indica que los pesos son aleatorios y que las estructuras que generan son ruido, por lo que no debe emplearse en producción ni para generar contenido real.
+`doji-tech/tiny-blip3d-ss-gguf` es un repositorio de pesos aleatorios ("tiny random") en formato GGUF que reproduce la estructura de los ficheros de la familia BLIP-3D publicados por `julienkay/BLIP-3D-gguf`. No es un modelo entrenado: la model card indica explicitamente que los pesos son aleatorios y que las estructuras que generan son ruido, por lo que su unico proposito es servir de fixture para pruebas de integracion y validacion de pipelines de conversion e inferencia.
 
-El repositorio replica la disposición de tensores de los ficheros GGUF reales de `julienkay/BLIP-3D-gguf` e incluye varias torres y decodificadores: una torre de estructura dispersa (`tiny_blip3d_ss.gguf`, también en cuantización Q8_0), una torre de forma (`tiny_blip3d_shape.gguf`), una torre de textura (`tiny_blip3d_tex.gguf`) y decodificadores de TRELLIS y TRELLIS.2 en float16 y float32. Su relevancia es práctica para desarrolladores que integran o testean conversores GGUF, cargadores y pipelines de generación 3D sin necesidad de descargar checkpoints de varios gigabytes.
+El repositorio agrupa varias torres y decodificadores de tamano minimo: una torre de estructura dispersa (`SparseStructureFlowModel` de TRELLIS.2), una torre de forma (`SLatFlowModel`), una torre de textura, decodificadores de estructura y forma de TRELLIS/TRELLIS.2, un DINOv3 diminuto y un Qwen3-VL diminuto con su torre de vision. Todas ellas usan los nombres de tensor de `Blip3DTower` o de llama.cpp, lo que permite ejercitar el codigo de carga sin descargar checkpoints reales de varios gigabytes.
 
-La librería declarada es `trellis2`, la licencia es MIT y el repositorio ocupa 0.0 GB. No se dispone de información sobre idiomas, pipeline ni parámetros totales verificados.
+Su relevancia es de infraestructura: con un repo de tamano practicamente nulo (0,0 GB reportados) y licencia MIT, permite a desarrolladores validar conversores, kernels GGUF y flujos de generacion 3D en CI sin depender de pesos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Torres de difusión/flow matching de TRELLIS.2 (`SparseStructureFlowModel`, `SLatFlowModel`) con conector de condicionamiento BLIP-3D y decodificadores VAE dispersos (`SparseStructureDecoder`, `SparseUnetVaeDecoder`) |
-| Parametros totales | no disponible (el recuento no está verificado y no debe inferirse del tamaño del repo) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | Q8_0 (en `tiny_blip3d_ss_q8_0.gguf`); float16 y float32 en los decodificadores |
-| Idiomas soportados | no disponible |
+| Arquitectura | Torres de flujo TRELLIS.2 (`SparseStructureFlowModel`, `SLatFlowModel`), decodificadores `SparseUnetVaeDecoder` / `SparseStructureDecoder`, ViT DINOv3 y LLM+vision Qwen3-VL, todos en version reducida |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; los ficheros son "tiny" por diseno) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (lineales de la torre de estructura dispersa); float16 y float32 en decodificadores; pesos sin cuantizar en el resto |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-Los ficheros emulan la arquitectura de BLIP-3D sobre TRELLIS.2: una torre de estructura dispersa basada en `SparseStructureFlowModel`, una torre de forma basada en `SLatFlowModel`, una torre de textura que lee el latente de textura ruidoso y el latente de forma de los mismos vóxeles, y decodificadores `SparseStructureDecoder` (canales 32, 16, 8) y `SparseUnetVaeDecoder` (4 niveles, canales 32, 16, 16, 8) para forma y textura. Los nombres de tensores siguen el esquema de `Blip3DTower` y de los checkpoints de referencia `microsoft/TRELLIS-image-large` y `microsoft/TRELLIS.2-4B`.
+El repositorio contiene ocho ficheros GGUF con arquitecturas heterogeneas pero todas en version minima. `tiny_blip3d_ss.gguf` implementa un `SparseStructureFlowModel` de TRELLIS.2 junto al conector de condicionamiento de BLIP-3D (`connector.*`) y la tabla de codigos de vista (`views.table`), con los nombres de tensor de `Blip3DTower`; `tiny_blip3d_ss_q8_0.gguf` es el mismo fichero con los pesos lineales en Q8_0. `tiny_blip3d_shape.gguf` contiene un `SLatFlowModel` con la misma disposicion, y `tiny_blip3d_tex.gguf` una torre de textura cuyo flujo lee el latente de textura ruidoso y el latente de forma de los mismos voxeles de forma secuencial.
 
-No hubo entrenamiento: los pesos son aleatorios y se generan mediante scripts del repositorio `tools.doji.blip-3d` (`tools/tiny_pipelines/make_tiny_ss.py`, `make_tiny_shape.py`, `make_tiny_ss_dec.py` y `make_tiny_shape_dec.py`). El decodificador de textura produce 6 salidas (color base, metalicidad, rugosidad y alfa) y replica la configuración en float16 de `tex_dec_next_dc_f16c32_fp16`. La innovación relevante no es algorítmica, sino de ingeniería: reproducir el layout exacto de los GGUF reales en un tamaño mínimo para validar cargadores y conversores.
+Los decodificadores incluyen un `SparseStructureDecoder` de TRELLIS (canales 32, 16, 8) que convierte el latente de estructura dispersa en una rejilla de ocupacion, con convoluciones en float16 al estilo de `ss_dec_conv3d_16l8_fp16` de `microsoft/TRELLIS-image-large`; un `SparseUnetVaeDecoder` de TRELLIS.2 de 4 niveles (canales 32, 16, 16, 8) con estadisticas latentes aleatorias (`latent_mean`, `latent_std`) en float32 y su variante float16; y un decodificador de textura con 6 salidas (color base, metalico, rugosidad, alpha). Completan el conjunto un DINOv3 diminuto con la disposicion de `tools/convert_dino.py` y un Qwen3-VL diminuto (LLM sin tokenizer mas `mmproj` de vision) con nombres de tensor de llama.cpp.
+
+No hay entrenamiento: la model card declara explicitamente "Random weights, for tests only". Los ficheros se generan con los scripts `tools/tiny_pipelines/make_tiny_ss.py`, `make_tiny_shape.py`, `make_tiny_ss_dec.py`, `make_tiny_shape_dec.py` y `make_tiny_vision.py` del repositorio `tools.doji.blip-3d`.
 
 ## Capacidades
 
-- No genera contenido útil: los pesos son aleatorios y las salidas son ruido.
-- Sirve para validar la carga de GGUF con tensores de `Blip3DTower` (`flow.*`, `connector.*`, `views.table`).
-- Permite probar la cuantización Q8_0 frente a los pesos en float16/float32.
-- Cubre las etapas de estructura dispersa, forma y textura, así como sus decodificadores de ocupación y de malla/textura.
-- No dispone de generación de texto, razonamiento, código, matemáticas ni visión.
-- No soporta tool calling, function calling ni flujos de agentes.
-- No tiene capacidades multilingües declaradas.
+- Carga y validacion de ficheros GGUF con la disposicion de tensor de `Blip3DTower` (torres de estructura dispersa, forma y textura).
+- Ejercicio de rutas de cuantizacion Q8_0 frente a pesos sin cuantizar en los mismos tensores.
+- Prueba de decodificadores de estructura, forma y textura en float16 y float32, incluida la lectura secuencial de latentes de textura y forma.
+- Validacion de conversores de DINOv3 y de Qwen3-VL (LLM + torre de vision) con nombres de tensor de llama.cpp.
+- Generacion de salidas 3D: tecnicamente ejecutable, pero produce ruido por construccion, no geometria util.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente: los pesos son aleatorios y el LLM incluido carece de tokenizer.
+- Multilingue: no disponible.
 
 ## Casos de uso
 
-- Integración continua de conversores GGUF: usar los ficheros como fixtures para comprobar que un conversor produce nombres de tensor y metadatos compatibles con `Blip3DTower` sin descargar checkpoints grandes.
-- Desarrollo de cargadores en C++/Rust: validar la lectura de tensores `flow.*`, `connector.*` y `views.table`, y la gestión de mezclas float16/float32 en un repositorio de 0.0 GB.
-- Pruebas unitarias de cuantización: comparar la carga de `tiny_blip3d_ss.gguf` con `tiny_blip3d_ss_q8_0.gguf` para verificar que la ruta Q8_0 se ejecuta sin errores.
-- Validación de decodificadores 3D: ejecutar `tiny_trellis_ss_dec.gguf` y `tiny_trellis2_shape_dec.gguf` para comprobar la forma de las salidas (rejilla de ocupación y latentes) y las estadísticas `latent_mean`/`latent_std`.
-- Test de pipelines de textura: usar `tiny_trellis2_tex_dec_f16.gguf` para verificar que el decodificador emite 6 canales (color base, metalicidad, rugosidad, alfa) en float16.
-- Depuración de memoria y latencia en entornos de desarrollo: al ser modelos mínimos, permiten medir el overhead del runtime y del cargador antes de pasar a los checkpoints reales de TRELLIS.2-4B.
-- Formación y documentación: servir de ejemplo reproducible para explicar el layout de los GGUF de BLIP-3D en talleres o tutoriales.
+- Pruebas de integracion en CI de conversores GGUF: el repositorio permite validar que un conversor emite los nombres de tensor y las formas esperadas de `Blip3DTower` sin descargar checkpoints reales de varios GB.
+- Validacion de kernels de cuantizacion Q8_0: comparar la salida de `tiny_blip3d_ss.gguf` con `tiny_blip3d_ss_q8_0.gguf` para detectar regresiones en la ruta de dequantizacion.
+- Pruebas de decodificadores VAE dispersos: ejercitar `tiny_trellis2_shape_dec.gguf` y su variante `_f16` para comprobar que la ruta float32 y float16 producen resultados coherentes entre si.
+- Verificacion de carga de modelos multimodales en llama.cpp: usar `tiny_qwen3vl.gguf` y `tiny_mmproj_qwen3vl.gguf` para probar el pipeline de proyeccion de vision sin un LLM real.
+- Test de la torre de textura con lectura secuencial de latentes: comprobar que el flujo de textura consume correctamente el latente de forma de los mismos voxeles.
+- Banco de pruebas de memoria y latencia del runtime: al ser ficheros minimos, permiten medir el overhead fijo del cargador GGUF y del grafo de ejecucion con independencia del tamano del modelo.
+- Validacion de scripts de generacion de fixtures: los scripts `make_tiny_*.py` del repo `tools.doji.blip-3d` se prueban contra estos ficheros como referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de pesos aleatorios, cualquier métrica de calidad sería carente de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. Los pesos son aleatorios y la model card indica que las salidas son ruido, por lo que no existe rendimiento de tarea medible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable; el repositorio ocupa 0.0 GB y los tensores son mínimos, por lo que cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquiera con soporte para operaciones en float16 (por ejemplo, RTX 3060 o superior); no requiere A100 ni H100.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos unos pocos cientos de MB de VRAM libre.
-- Opciones de despliegue: cargadores GGUF personalizados del ecosistema `tools.doji.blip-3d`; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles; al ser pesos aleatorios y mínimos, la latencia vendrá dominada por el overhead del runtime.
+- VRAM estimada: no disponible de forma fiable; el recuento de parametros del repo no esta verificado y la model card no publica tamanos. Por la naturaleza "tiny" de los ficheros y el tamano de repo reportado (0,0 GB), se espera que quepan en CPU y en cualquier GPU consumer, pero es una inferencia no confirmada por datos.
+- GPU recomendadas: no disponible; no se requiere GPU para las pruebas de carga.
+- Cabe en GPU consumer: previsiblemente si, en cualquiera, dado el caracter minimo de los ficheros.
+- Opciones de despliegue: llama.cpp (los ficheros de Qwen3-VL usan nombres de tensor de llama.cpp); el resto de torres y decodificadores estan pensados para el runtime de `tools.doji.blip-3d` sobre TRELLIS.2. vLLM, Ollama y TGI no estan indicados en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Proposito |
+| Modelo | Proposito | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `doji-tech/tiny-blip3d-ss-gguf` | GGUF de prueba (TRELLIS.2/BLIP-3D) | no disponible | no aplica | MIT | Fixtures de test con pesos aleatorios |
-| `julienkay/BLIP-3D-gguf` | GGUF real de BLIP-3D | no disponible | no aplica | no disponible | Checkpoints reales de generación 3D |
-| `microsoft/TRELLIS.2-4B` | Modelo de generación 3D | 4B (según nombre) | no aplica | no disponible | Generación 3D real con TRELLIS.2 |
-| `microsoft/TRELLIS-image-large` | Modelo de generación 3D | no disponible | no aplica | no disponible | Generación 3D a partir de imagen |
+| `doji-tech/tiny-blip3d-ss-gguf` | Fixtures de test con pesos aleatorios, disposicion BLIP-3D/TRELLIS.2 | No disponible (tiny) | No disponible | MIT | Hugging Face, GGUF |
+| `julienkay/BLIP-3D-gguf` | Checkpoints BLIP-3D reales en GGUF | No disponible | No disponible | No disponible | Hugging Face |
+| `microsoft/TRELLIS.2-4B` | Modelo de generacion 3D TRELLIS.2 | ~4B (segun nombre) | No disponible | No disponible | Hugging Face |
+| `microsoft/TRELLIS-image-large` | Modelo de generacion 3D TRELLIS | No disponible | No disponible | No disponible | Hugging Face |
 
-La comparativa es estructural: el modelo de doji-tech replica el layout de los anteriores pero sin pesos entrenados, por lo que no compite en calidad sino en utilidad para pruebas.
+La comparativa es estructural, no de rendimiento: el repositorio de `doji-tech` replica la disposicion de tensor de los checkpoints reales pero con pesos aleatorios, de modo que solo es intercambiable con ellos a efectos de prueba de codigo, no de inferencia util.
 
 ## Limitaciones y advertencias
 
-- Los pesos son aleatorios: las salidas son ruido y no deben interpretarse como resultados válidos.
-- No es apto para producción ni para generar activos 3D reales.
-- No se dispone de información sobre sesgos, idiomas ni alucinación porque no es un modelo de lenguaje.
-- La licencia MIT permite uso comercial y modificación, pero el contenido generado carece de valor.
-- El recuento de parámetros no está verificado; no debe inferirse el tamaño real del modelo a partir del tamaño del repositorio.
-- La librería `trellis2` es específica y no estándar; la integración requiere los cargadores del repositorio `tools.doji.blip-3d`.
-- Los decodificadores mezclan precisiones (float16 y float32); hay que respetar el layout para evitar errores de carga.
+- Pesos aleatorios: la model card advierte que las estructuras generadas son ruido; no debe usarse para ninguna tarea de generacion real.
+- El LLM de `tiny_qwen3vl.gguf` no incluye tokenizer, por lo que no puede ejecutar inferencia de texto completa por si solo.
+- El recuento de parametros del repositorio no esta verificado; no deben inferirse tamanos de pesos ni requisitos de VRAM a partir de el.
+- No hay informacion sobre sesgos, idiomas ni comportamiento en produccion, al no existir entrenamiento.
+- Licencia MIT: permisiva para uso comercial, pero irrelevante en la practica dado que el contenido son fixtures de prueba.
+- Los nombres de tensor replican los de `Blip3DTower` y llama.cpp; un cambio en esos formatos puede invalidar los ficheros sin aviso.
+- No se han publicado benchmarks ni metricas de latencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/doji-tech/tiny-blip3d-ss-gguf
-- Repositorio de herramientas: https://github.com/julienkay/tools.doji.blip-3d
-- GGUF de referencia de BLIP-3D: https://huggingface.co/julienkay/BLIP-3D-gguf
-- TRELLIS.2-4B: https://huggingface.co/microsoft/TRELLIS.2-4B
-- TRELLIS-image-large: https://huggingface.co/microsoft/TRELLIS-image-large
+- Repositorio de herramientas y tests: https://github.com/julienkay/tools.doji.blip-3d
+- Checkpoints BLIP-3D en GGUF referenciados: `julienkay/BLIP-3D-gguf` (Hugging Face)
+- Checkpoints TRELLIS.2 referenciados: `microsoft/TRELLIS.2-4B` (Hugging Face)
+- Checkpoint TRELLIS referenciado: `microsoft/TRELLIS-image-large` (Hugging Face)

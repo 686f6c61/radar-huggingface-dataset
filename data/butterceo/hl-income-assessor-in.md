@@ -2,91 +2,103 @@
 
 ## Resumen
 
-Home-Loan Income Assessor (India) — Open Rulebook v1 es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por butterceo para evaluar la elegibilidad de solicitantes de préstamos hipotecarios en India. Dado un perfil de prestatario (tipo de empleo, ITR, facturación GST, alquiler, EMIs existentes, valor de la propiedad y préstamo solicitado), el modelo selecciona el método de evaluación de ingresos, calcula la renta mensual, aplica los ratios FOIR y LTV y devuelve el préstamo elegible junto con el desglose del cálculo.
+Home-Loan Income Assessor (India) es un adaptador LoRA de bajo rango entrenado sobre Qwen3.5-2B, un modelo base de 2.000 millones de parametros, orientado a evaluar la elegibilidad de prestamos hipotecarios en la India. Lo publica el usuario butterceo en Hugging Face dentro del marco del Adaptive Intelligence Challenge y utiliza la plataforma Adaption para la adaptacion de datos y el ajuste fino supervisado. El adaptador ocupa aproximadamente 0,1 GB en el repositorio y se distribuye con licencia MIT.
 
-El modelo se entrenó con LoRA (r=32, alpha=64) durante 3 épocas con una tasa de aprendizaje de 5e-5, usando la plataforma Adaption AutoScientist (Tiny) sobre 500 filas de un rulebook sintético más 500 filas de propósito general añadidas para diversidad. El conjunto de datos es completamente sintético (generado con `generate.py` con semillas fijas), sin datos reales de clientes ni entidades financieras.
+El modelo resuelve un problema muy concreto: dado un perfil de prestatario (asalariado, autonomo, profesional con ITR o comerciante con GST), selecciona el metodo de calculo de ingresos segun el denominado Open Rulebook v1, calcula la renta mensual tasada, aplica el ratio FOIR (Fixed Obligation to Income Ratio) y el LTV (Loan-to-Value) y devuelve el importe de prestamo elegible junto con el desglose del calculo. Su relevancia practica radica en que el modelo base no conoce ni las reglas ni el formato de salida, mientras que el adaptador alcanza un 98,3 % de acierto en metodo y decision sobre 60 casos de evaluacion reservados.
 
-Es relevante como ejemplo de adaptación de un modelo pequeño (2B parámetros) a una tarea de dominio muy específica con aritmética exacta y formato de salida fijo, lo que permite ejecutarlo en hardware muy modesto. La licencia MIT facilita su reutilización y estudio.
+La arquitectura subyacente es la del transformer Qwen3.5-2B, sobre el que se aplica un adaptador LoRA con rango 32 y alpha 64. El contexto y el resto de parametros tecnicos del modelo base no se detallan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-2B) con adaptador LoRA (r=32, alpha=64) |
-| Parametros totales | No disponible (modelo base de 2B; el adaptador LoRA añade una fracción) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (Qwen3.5-2B) con adaptador LoRA (r=32, alpha=64, dropout 0.05) |
+| Parametros totales | Modelo base de 2.000 millones; tamano del adaptador no disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (adaptador LoRA sobre el modelo base; no se especifica safetensors, GGUF, etc.) |
+| Formato de pesos | Safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 y alpha 64 aplicado sobre Qwen/Qwen3.5-2B, un transformer de 2.000 millones de parámetros. El entrenamiento se realizó durante 3 épocas con una tasa de aprendizaje de 5e-5 mediante Adaption AutoScientist (Tiny). El conjunto de entrenamiento consta de 500 filas del rulebook sintético más 500 filas de propósito general añadidas por Adaption para alcanzar el mínimo de 1.000 filas requerido por la plataforma.
+El modelo es un adaptador LoRA de bajo rango (r=32, alpha=64, dropout 0,05) montado sobre Qwen3.5-2B. El ajuste se realizo mediante supervisacion de instrucciones (SFT) durante 3 epocas y 75 pasos, con una tasa de aprendizaje maxima de 1,5e-4, utilizando Adaption AutoScientist (Tiny). La configuracion del adaptador hace referencia a `togethercomputer/Qwen3.5-2B`, aunque la evaluacion publicada se ejecuto con `Qwen/Qwen3.5-2B`.
 
-El proceso de curación de datos incluyó una evaluación de calidad inicial (calificación 3/10, con la advertencia de que el evaluador está ajustado para texto conversacional y las filas son telegráficas y numéricas), deduplicación de prompts y verificación con checklist, con una mejora de calidad reportada del 180%. Un hallazgo importante del autor: las completions "mejoradas" por Adaption modificaban márgenes, valores FOIR y el formato de salida, por lo que el entrenamiento final utilizó las completions originales para preservar la aritmética exacta. No se menciona RLHF ni DPO.
-
-La innovación técnica principal no está en la arquitectura sino en el enfoque de adaptación: un rulebook cerrado ("Open Rulebook v1") con nueve reglas deterministas que el modelo debe aplicar en orden fijo y sin alterar cifras.
+Los datos de entrenamiento consisten en 500 filas del rulebook generadas sinteticamente mediante un script (`generate.py`) con semillas fijas, a las que Adaption anadio 500 filas de proposito general para alcanzar el minimo de 1.000 filas de la plataforma. No se emplearon datos reales de clientes ni de entidades financieras. La perdida de entrenamiento evoluciono de 1,40 a 0,57 y la de validacion de 0,75 a 0,74. Durante la inspeccion previa al entrenamiento se detecto que las completions mejoradas por Adaption alteraban margenes, valores de FOIR y el formato de salida, por lo que se opto por entrenar con las completions originales. No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Evaluación de elegibilidad de préstamos hipotecarios en India según el rulebook Open Rulebook v1.
-- Selección automática del método de evaluación de ingresos: salarial, GROSS_RECEIPTS (médicos, contables, arquitectos con ITR), NET_PROFIT (autónomos con 2 ITR), GST_SURROGATE (12 meses de GST) o NOT_ASSESSABLE.
-- Cálculo de renta mensual con reglas específicas (50% de variable, 50% de gross receipts, cash profit = PAT + depreciación, márgenes por tipo de negocio: trader 8%, manufacturer 10%, services 15%).
-- Aplicación de FOIR escalonado (50% por debajo de Rs 50.000; 55% hasta Rs 1,00,000; 60% por encima).
-- Cálculo de capacidad EMI, tenure máximo (30 años, hasta edad 60 para salariados o 70 para autónomos), LTV por tramos (90% hasta Rs 30 lakh, 80% hasta Rs 75 lakh, 75% por encima) y préstamo elegible con la restricción limitante identificada.
-- Salida con formato fijo y desglose del cálculo ("working").
-- Capacidades multilingües: solo inglés.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Evaluacion de elegibilidad hipotecaria segun el Open Rulebook v1: seleccion del metodo de ingresos (salarial, GROSS_RECEIPTS, NET_PROFIT, GST_SURROGATE o NOT_ASSESSABLE).
+- Calculo de la renta mensual tasada, redondeada a la baja a multiplos de 100 rupias.
+- Aplicacion de la tabla FOIR (50 %, 55 % o 60 % segun tramos de renta) y calculo de la capacidad de EMI restando las cuotas existentes.
+- Determinacion de la tenure maxima segun edad y tipo de prestatario (60 anos para asalariados, 70 para autonomos) y rechazo si es inferior a 5 anos.
+- Calculo del LTV maximo segun el valor de la propiedad (90 %, 80 % o 75 %) y seleccion de la restriccion vinculante.
+- Generacion de la salida con el desglose completo del calculo en un formato de lineas fijas.
+- Capacidad de razonamiento aritmetico sencillo dentro del dominio del rulebook.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Pre-evaluación de solicitudes hipotecarias en banca digital india**: el modelo puede procesar perfiles estructurados de solicitantes y devolver una estimación preliminar de elegibilidad con el método de ingresos aplicable, útil como primera capa de triaje antes de la revisión humana.
-- **Generación de explicaciones auditables para compliance**: al devolver el desglose del cálculo con el orden fijo de campos, facilita la trazabilidad de por qué un solicitante resulta elegible o no, algo valioso en entornos regulados.
-- **Prototipado de motores de decisión crediticia**: sirve como referencia funcional para equipos que diseñan sistemas de scoring y quieren validar reglas de negocio antes de implementarlas en código determinista.
-- **Formación y simulación para analistas de crédito**: permite generar casos de ejemplo con cálculos completos para entrenar a personal junior en la aplicación de reglas FOIR, LTV y métodos de ingresos.
-- **Evaluación comparativa de metodologías de ingresos**: investigadores pueden usar el modelo para estudiar cómo distintos perfiles (salariados, autónomos, comerciantes) caen en métodos distintos y cómo cambia la elegibilidad según los parámetros.
-- **Integración en chatbots de atención al cliente**: dado su tamaño (base de 2B), puede desplegarse en infraestructura modesta para responder consultas de elegibilidad con contexto estructurado, siempre con recálculo en código antes de cualquier uso real.
-- **Generación de datos sintéticos etiquetados**: el modelo puede servir para anotar nuevos perfiles sintéticos con decisiones y cálculos consistentes con el rulebook, ampliando conjuntos de entrenamiento o test.
+- Pre-evaluacion de solicitudes hipotecarias: el modelo clasifica el metodo de ingresos aplicable y emite una decision preliminar (ELIGIBLE, NOT_ELIGIBLE o NOT_ASSESSABLE) con el desglose del calculo, lo que permite filtrar solicitudes antes de la revision humana.
+- Explicacion auditable de decisiones de credito: la salida incluye linea a linea el metodo, la renta tasada, el FOIR, la capacidad de EMI, la tenure, el LTV y la restriccion vinculante, lo que facilita la trazabilidad ante auditorias o reclamaciones.
+- Generacion de casos de prueba para sistemas de scoring: los 500 casos sinteticos y las 60 evaluaciones reservadas pueden servir como conjunto de referencia para validar motores de reglas o modelos de credito.
+- Formacion y simulacion de analistas: el modelo puede utilizarse en entornos de practica para mostrar como se aplica un rulebook de prestamos hipotecarios en el mercado indio.
+- Integracion en asistentes de atencion al prestatario: el modelo puede responder consultas sobre que documentacion o metodo de ingresos necesita un solicitante segun su perfil.
+- Prototipado de politicas de credito: al estar el rulebook codificado en el adaptador, permite experimentar con variantes de politica modificando el conjunto de entrenamiento y comparando decisiones.
+- Clasificacion previa de perfiles para enrutamiento: el modelo puede etiquetar solicitudes por metodo de ingresos (NET_PROFIT, GST_SURROGATE, etc.) para asignarlas a equipos o flujos de revision especializados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente "Results: TBD" para el conjunto de evaluación de 60 casos retenidos (`eval.csv`), puntuados campo a campo con `score.py`.
+Evaluacion sobre 60 casos reservados (`eval.csv`), nunca vistos en entrenamiento, con el mismo prompt para ambos modelos y sin instrucciones adicionales:
+
+| Campo | Base (Qwen3.5-2B) | Adaptado |
+|---|---|---|
+| Metodo | 0/60 (0 %) | 59/60 (98,3 %) |
+| Decision | 0/60 (0 %) | 59/60 (98,3 %) |
+| Restriccion vinculante | 0/50 (0 %) | 44/50 (88,0 %) |
+| FOIR | 0/54 (0 %) | 44/54 (81,5 %) |
+| Tenure | 0/51 (0 %) | 42/51 (82,4 %) |
+| LTV | 0/50 (0 %) | 40/50 (80,0 %) |
+| Renta tasada (dentro del 2 %) | 0/54 (0 %) | 42/54 (77,8 %) |
+| Prestamo elegible (dentro del 2 %) | 0/50 (0 %) | 20/50 (40,0 %) |
+| Todos los campos correctos | 0/60 (0 %) | 17/60 (28,3 %) |
+
+Notas de lectura publicadas por el autor: el modelo base obtiene cero porque desconoce el rulebook y el formato de salida; el adaptado acierta metodo y decision en 59 de 60 casos; el punto debil es el importe final del prestamo (40 %), que depende de un calculo de valor presente que un modelo de 2B solo aproxima. La metrica AutoScientist win rate de Adaption fue de 26 para el modelo base y 74 para el adaptado.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible en la documentación. Como referencia, un modelo base de 2B parámetros en precisión FP16 ocupa aproximadamente 4-5 GB de VRAM; en cuantización de 4 bits, alrededor de 1,5-2 GB. El adaptador LoRA añade una cantidad marginal.
-- **GPU recomendadas**: no especificadas. Por tamaño, el modelo base Qwen3.5-2B puede ejecutarse en GPUs consumer como RTX 3060, RTX 4060, RTX 4090 o superiores, así como en A100/H100 para despliegues de mayor throughput.
-- **Cabe en GPU consumer**: sí, previsiblemente en cualquier GPU con 6 GB o más de VRAM en FP16, y en GPUs de 4 GB o menos con cuantización.
-- **Opciones de despliegue**: no se documentan opciones específicas. Al ser un adaptador LoRA sobre Qwen3.5-2B, sería compatible con frameworks que soporten LoRA y el modelo base (vLLM, llama.cpp, Ollama, TGI, transformers con PEFT), aunque no se confirma en la información disponible.
-- **Latencia y throughput estimados**: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un adaptador sobre un modelo de 2.000 millones de parametros, el requisito vendra determinado por el modelo base y la cuantizacion elegida.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: la libreria declarada es PEFT; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información proporcionada. El modelo es un adaptador LoRA de dominio muy específico (evaluación hipotecaria en India) sobre Qwen3.5-2B, sin alternativas directas documentadas en la búsqueda.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| butterceo/hl-income-assessor-in | Base 2B + LoRA | No disponible | Sin benchmarks publicados | MIT | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3.5-2B (modelo base) | 2B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Alternativas específicas de dominio | No disponible | No disponible | No disponible | No disponible | No disponible |
+| butterceo/hl-income-assessor-in | Base 2B + LoRA | No disponible | 98,3 % metodo/decision; 40 % importe | MIT | Hugging Face, Kaggle, GitHub |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | 0 % en todos los campos | No disponible | Hugging Face |
+| Alternativas de evaluacion crediticia | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han identificado en la informacion proporcionada otros modelos comparables especificos para evaluacion de prestamos hipotecarios en la India.
 
 ## Limitaciones y advertencias
 
-- **Carácter advisory**: el propio autor advierte que el modelo es solo orientativo y nunca constituye una aprobación de préstamo. Los prestamistas reales aplican sus propias políticas, verificaciones de bureau y comprobaciones de propiedad.
-- **Aritmética de LLM**: la model card recomienda explícitamente recalcular en código cualquier aritmética de préstamos antes de usarla, dado que los modelos de lenguaje pueden cometer errores en cálculos numéricos.
-- **Datos completamente sintéticos**: el entrenamiento usa 500 casos generados con `generate.py` con semillas fijas; no hay datos reales de clientes ni entidades, lo que limita la representatividad frente a casos reales.
-- **Rulebook ilustrativo**: Open Rulebook v1 es una política genérica escrita para el proyecto y no corresponde a la política de crédito de ningún prestamista real.
-- **Idioma**: solo inglés; no soporta otros idiomas.
-- **Sesgos conocidos**: no documentados, pero al derivar de datos sintéticos y de un rulebook genérico, puede no reflejar prácticas reales del mercado indio.
-- **Riesgo de alucinación**: no evaluado formalmente (resultados TBD en el conjunto de evaluación).
-- **Restricciones de licencia**: MIT, permite uso comercial con atribución, pero el modelo base Qwen3.5-2B tiene su propia licencia que debe verificarse.
-- **Madurez**: 0 descargas y 0 likes en Hugging Face; sin benchmarks publicados; creado y actualizado el mismo día (17 de diciembre de 2026), lo que indica un proyecto en fase muy temprana.
-- **Formato de salida**: el entrenamiento preservó las completions originales porque las "mejoradas" alteraban cifras y formato; esto sugiere sensibilidad del modelo a variaciones en el prompt.
+- El importe final del prestamo solo es correcto en el 40 % de los casos; el autor recomienda usar el modelo para metodo, renta y decision, y recalcular el importe en codigo.
+- Solo el 28,3 % de los casos tiene todos los campos correctos, por lo que no es apto como sistema autonomo de decision crediticia.
+- El rulebook v1 es ilustrativo y generico; no corresponde a la politica de credito de ninguna entidad financiera real.
+- Los datos de entrenamiento son 100 % sinteticos (500 casos generados con semillas fijas), lo que limita la generalizacion a perfiles reales fuera de la distribucion del generador.
+- El modelo solo soporta ingles y esta especializado en el mercado indio; no se documenta comportamiento en otros idiomas ni en otras jurisdicciones.
+- Riesgo de alucinacion en calculos aritmeticos complejos, especialmente en el valor presente del prestamo.
+- Sesgos conocidos: no se documentan.
+- La licencia MIT permite uso comercial, pero la ausencia de validacion con datos reales desaconseja su uso en produccion sin revision humana.
+- El adaptador depende del modelo base Qwen3.5-2B; la configuracion cita `togethercomputer/Qwen3.5-2B` mientras que la evaluacion uso `Qwen/Qwen3.5-2B`, lo que puede introducir discrepancias.
+- No se documentan requisitos de hardware, cuantizacion ni opciones de despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/butterceo/hl-income-assessor-in
-- Repositorio de código, datos y script de scoring: https://github.com/butter-ceo/hl-income-assessor-in
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Hugging Face: https://huggingface.co/butterceo/hl-income-assessor-in
+- GitHub (codigo, datos, rulebook y script de scoring): https://github.com/butter-ceo/hl-income-assessor-in
+- Kaggle: https://www.kaggle.com/models/butterceo/hl-income-assessor-in

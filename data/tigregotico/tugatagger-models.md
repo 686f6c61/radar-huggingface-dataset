@@ -2,95 +2,112 @@
 
 ## Resumen
 
-Tugatagger-models es un repositorio de modelos ONNX para etiquetado gramatical (POS tagging) en portugués, desarrollado por TigreGotico como parte del proyecto de código abierto [tugatagger](https://github.com/TigreGotico/tugatagger). No se trata de un modelo de lenguaje generativo, sino de un clasificador de tokens que asigna etiquetas UPOS (Universal Part-of-Speech) a cada palabra de una frase en portugués. Cada modelo del repositorio se almacena en una rama independiente e incluye el grafo ONNX (`model.onnx`) junto con un fichero de metadatos (`tagger.json`) que describe etiquetas, especificación de características, datos de entrenamiento y métricas.
+TigreGotico/tugatagger-models es un repositorio de modelos de etiquetado morfosintactico (part-of-speech, etiquetas UPOS) para portugues, empaquetados en formato ONNX para el motor `onnx` de la libreria tugatagger. Lo desarrolla TigreGotico y agrupa en un unico repositorio de 7,3 GB mas de treinta carpetas-modelo de cuatro familias distintas: BERTimbau (fine-tuning de `neuralmind/bert-base-portuguese-cased`), BiLSTM sobre caracteres y morfologia, clasificadores lineales LinearSVC y modelos nupyml (perceptron, MEMM, HMM y linear hashed).
 
-La implementación principal es `linearsvc-morph-v1-clean`, un clasificador LinearSVC sobre características hasheadas con una tabla de 2^18 entradas y 18 MB de peso. Existe además una variante compacta de 2,2 MB con tabla de 2^16 e pesos int16. Ambos modelos dependen del paquete `tugamorph` para la extracción de características morfológicas. El repositorio no contiene pesos en formato safetensors ni un transformer subyacente: son modelos lineales exportados a ONNX.
+El problema que resuelve es el etiquetado UPOS de alta precision en portugues con coste de inferencia muy variable: desde un LinearSVC de 2,1 MB hasta un BERTimbau de 413,5 MB, todos con la misma interfaz de carga y evaluados sobre los mismos conjuntos de test. La relevancia practica esta en que permite elegir el compromiso precision/tamano de forma explicita: los modelos BERTimbau alcanzan entre 97,99 y 98,58 de exactitud macro UPOS en dev y entre 93,63 y 95,72 fuera de dominio, mientras que los LinearSVC de 2,1 MB se quedan en 95,53 en dev y 93,47 fuera de dominio.
 
-La relevancia de este modelo radica en su rendimiento competitivo frente a Stanza 1.15.1 en varios conjuntos de test en portugués, con un tamaño mucho menor (18 MB frente a cientos de MB de un modelo neuronal). Su licencia CC BY-SA 4.0 y su formato ONNX lo hacen adecuado para despliegues ligeros en producción, aunque las condiciones de los datos de entrenamiento imponen restricciones para uso comercial.
+El repositorio se actualiza activamente (creado en diciembre de 2026, ultima revision en la misma fecha) y la model card advierte de que fue generada automaticamente por un asistente de IA sin revision humana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LinearSVC sobre características hasheadas (no transformer) |
-| Parametros totales | No disponible (modelo lineal; tabla de 2^18 entradas en la variante principal) |
+| Arquitectura | Multiple: BERTimbau (transformer encoder), BiLSTM sobre caracteres, LinearSVC, nupyml (perceptron, MEMM, HMM, linear hashed) |
+| Parametros totales | No disponible (varia por carpeta; el fichero `model.onnx` oscila entre 2,1 MB y 413,5 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (etiquetado token a token; sin ventana de contexto definida) |
-| Tipos de cuantizacion | Pesos int16 en la variante `-2e16-int16`; variante principal sin cuantizar |
-| Idiomas soportados | Portugués (pt) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | ONNX (`model.onnx`) + `tagger.json` |
+| Longitud de contexto | No disponible (modelos de etiquetado por token, no generativos) |
+| Tipos de cuantizacion | int8 e int16 (sufijos `-int8` e `-int16` en los nombres de carpeta) |
+| Idiomas soportados | Portugues (pt) |
+| Licencia | `other` / `per-folder-data-terms`: la licencia de cada carpeta es la de sus datos de entrenamiento; la del modelo base de los fine-tuned es MIT |
+| Formato de pesos | ONNX (`model.onnx`), mas `tagger.json` por carpeta y ficheros de tokenizer para los modelos BERTimbau |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador lineal del tipo LinearSVC entrenado sobre características hasheadas con una tabla de 2^18 entradas (variante principal) o 2^16 (variante compacta). No emplea una arquitectura transformer ni mecanismos de atención: se trata de un modelo de token-classification clásico que asigna una etiqueta UPOS a cada token a partir de un vector de características morfológicas extraído por `tugamorph`. La variante `linearsvc-morph-v1-clean` se exporta a ONNX para inferencia sin dependencia de frameworks de deep learning.
+El repositorio no contiene un modelo unico sino una coleccion de familias. La familia BERTimbau parte de `neuralmind/bert-base-portuguese-cased` (licencia MIT) y se fine-tunea para clasificacion de tokens con etiquetas UPOS; usa el esquema de features `wordpiece-v1` y no requiere la libreria tugamorph. La familia BiLSTM opera sobre features de caracteres y morfologia (`chars-morph-v1`) y si requiere tugamorph. Las familias LinearSVC y nupyml trabajan sobre features lexicas, morfologicas o de ventana (`lex-v1`, `morph-v1`, `window-v1`), con variantes hashed, perceptron, MEMM y HMM.
 
-El entrenamiento se realizó sobre las particiones de train de UD Bosque, GSD, PetroGold, Porttinari, DANTEStocks, PortJur y Alienista (con licencias CC BY-SA 4.0 o CC BY 4.0), además de Mac-Morpho y Tycho Brahe. No se documenta el número exacto de tokens de entrenamiento ni si hubo fases de ajuste fino o RLHF (no aplica a un clasificador). La innovación principal es la eficiencia: un modelo de 18 MB que iguala o supera a Stanza en varios conjuntos de test, con una variante de 2,2 MB para entornos con restricciones de memoria.
+Las carpetas se diferencian por el corpus de entrenamiento (bosque, full, pt-br, pt-pt, ud, ud-bosque, ud-equal, clean, ud-wd) y por la cuantizacion. Cada carpeta registra en su `tagger.json` los terminos de licencia de los datos usados. Los corpus citados incluyen bosque, alienista, cintil, cordial-sin, dantestocks, gsd, macmorpho, petrogold, portjur, porttinari y tycho. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO (no aplica a modelos discriminativos de etiquetado).
 
 ## Capacidades
 
-- Etiquetado UPOS token a token para portugués (sustantivo, verbo, adjetivo, etc.).
-- Extracción de características morfológicas mediante `tugamorph` (variante morph-v1).
-- Inferencia en formato ONNX, sin necesidad de GPU ni de frameworks de deep learning.
-- Integración con la librería `tugatagger` mediante `TugaTagger(engine="onnx", ...)`.
-- Dos variantes de tamaño: 18 MB (precisión máxima) y 2,2 MB (int16, entorno limitado).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No soporta visión, audio ni modo thinking.
-- Capacidad multilingüe limitada al portugués (pt).
+- Etiquetado morfosintactico UPOS de tokens en portugues (token classification).
+- Cuatro familias de modelo con distintos compromisos de precision y tamano: BERTimbau, BiLSTM, LinearSVC y nupyml.
+- Variantes cuantizadas int8 e int16 para despliegue con menor huella de memoria.
+- Carga mediante la API `TugaTagger(engine="onnx", model=..., revision=...)`, con soporte de carpeta local, carpeta del repo o `<owner>/<repo>/<folder>`.
+- Fijado de version por commit sha (`revision`) para reproducibilidad.
+- Seleccion automatica de modelo (`auto`) entre los de `tugatagger.DEFAULT_MODELS`.
+- No es un modelo generativo: no hay tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
 
 ## Casos de uso
 
-- Preprocesado lingüístico en pipelines de PLN: el modelo etiqueta cada token con su categoría gramatical para alimentar analizadores sintácticos, extractores de entidades o sistemas de búsqueda léxica, con un coste computacional mínimo gracias a su formato ONNX.
-- Anotación de corpus en investigación: investigadores que necesiten etiquetar grandes volúmenes de texto en portugués pueden usar la variante de 18 MB para obtener anotaciones UPOS con precisión cercana a Stanza, sin depender de GPU.
-- Despliegue en dispositivos edge o entornos con memoria limitada: la variante `-2e16-int16` de 2,2 MB cabe en microcontroladores o contenedores ligeros, permitiendo etiquetado POS en tiempo real sin infraestructura pesada.
-- Enriquecimiento de motores de búsqueda y recuperación: añadir etiquetas POS a los documentos indexados permite filtrar por categoría gramatical (por ejemplo, buscar solo verbos o sustantivos) en sistemas de búsqueda en portugués.
-- Corrección ortográfica y gramatical: el etiquetado UPOS sirve como señal para detectar errores de concordancia o usos incorrectos de categorías gramaticales en herramientas de revisión de texto en portugués.
-- Análisis de sentimiento y minería de opiniones: las etiquetas POS ayudan a identificar adjetivos y adverbios relevantes en reseñas o redes sociales en portugués, como paso previo a clasificadores de sentimiento.
-- Docencia y herramientas educativas: el modelo puede integrarse en aplicaciones que muestren la categoría gramatical de cada palabra en tiempo real, con la ventaja de su reducido tamaño para ejecutarse en el navegador o en dispositivos de bajo coste.
+- Analisis linguistico de corpus en portugues: etiquetar automaticamente grandes volumenes de texto con UPOS usando la variante BERTimbau (`bertimbau-base-ud-equal`, 98,39 dev / 95,72 fuera de dominio) cuando la precision es prioritaria.
+- Procesamiento en entornos con memoria limitada: desplegar `linearsvc-window-v1-clean-2e16-int16` (2,1 MB) o `linearsvc-morph-v1-clean-2e16-int16` (2,1 MB) en servicios con restricciones de RAM donde 95,5-95,7 de exactitud dev es suficiente.
+- Preprocesado para pipelines NLP aguas abajo: el etiquetado UPOS sirve como feature de entrada para lematizacion, analisis de dependencias o extraccion de informacion en portugues.
+- Clasificacion de texto y busqueda: usar las etiquetas POS como senal adicional en indexacion o en modelos de recuperacion.
+- Investigacion linguistica comparativa: el repositorio ofrece la misma metrica sobre los mismos conjuntos de test para todas las familias, lo que permite comparar arquitecturas (transformer frente a BiLSTM frente a lineal) con rigor.
+- Despliegue en produccion con ONNX Runtime: todos los modelos son ONNX, por lo que se integran en servidores de inferencia sin dependencias de frameworks de deep learning pesados.
+- Evaluacion de robustez fuera de dominio: las metricas sobre `pprincipe` y `pud` permiten seleccionar el modelo que mejor generaliza a corpus no vistos.
 
 ## Benchmarks y rendimiento
 
-Precisión UPOS sobre tokens gold y texto crudo en conjuntos de test no vistos durante el entrenamiento, comparada con Stanza 1.15.1 (modelo `pt` por defecto, entrenado en Bosque):
+Resultados publicados en la model card (exactitud macro UPOS en dev y media fuera de dominio sobre `pprincipe` y `pud`):
 
-| Conjunto de test | tugatagger (gold / raw) | Stanza (gold / raw) |
-|---|---:|---:|
-| PUD | 92,25 / 91,08 | 92,04 / 91,01 |
-| Porttinari-Principe (pprincipe) | 95,29 / 95,10 | 95,15 / 94,57 |
-| CINTIL | 94,61 / 94,15 | 94,18 / 93,85 |
-| CORDIAL-SIN | 89,87 / no disponible | 87,85 / no disponible |
-| Bosque (ambos entrenados en él) | 93,99 / 93,38 | 97,80 / 97,55 |
+| Carpeta | Familia | Tamano model.onnx | Dev macro UPOS | Fuera de dominio |
+|---|---|---:|---:|---:|
+| `bertimbau-base-pt-pt` | BERTimbau | 413,5 MB | 98,58 | 93,63 |
+| `bertimbau-base-ud-equal` | BERTimbau | 413,5 MB | 98,39 | 95,72 |
+| `bertimbau-base-ud` | BERTimbau | 413,5 MB | 98,33 | 95,63 |
+| `bertimbau-base-bosque` | BERTimbau | 413,5 MB | 98,17 | 93,99 |
+| `bertimbau-base-pt-br` | BERTimbau | 413,5 MB | 98,13 | 94,69 |
+| `bertimbau-base-ud-bosque` | BERTimbau | 413,5 MB | 98,00 | 95,03 |
+| `bertimbau-base-full` | BERTimbau | 413,5 MB | 97,99 | 94,76 |
+| `bilstm-morph-v1-ud-wd` | BiLSTM | 139,3 MB | 97,24 | 94,35 |
+| `bilstm-morph-v1-ud` | BiLSTM | 139,3 MB | 97,16 | 94,06 |
+| `bilstm-morph-v1-clean` | BiLSTM | 139,3 MB | 96,81 | 94,76 |
+| `nupyml-perceptron-morph-v1-clean` | nupyml | 17,0 MB | 96,16 | 93,94 |
+| `linearsvc-lex-v1-full-int16` | LinearSVC | 8,5 MB | 96,12 | 93,85 |
+| `linearsvc-morph-v1-clean` | LinearSVC | 17,0 MB | 95,94 | 93,78 |
+| `linearsvc-window-v1-full-int16` | LinearSVC | 8,5 MB | 95,95 | 93,62 |
+| `linearsvc-morph-v1-clean-2e16-int16` | LinearSVC | 2,1 MB | 95,71 | 93,56 |
+| `linearsvc-window-v1-clean-2e16-int16` | LinearSVC | 2,1 MB | 95,53 | 93,47 |
+| `nupyml-memm-morph-v1-clean` | nupyml | 17,0 MB | 94,66 | 93,23 |
+| `nupyml-hashed-linear-morph-v1-clean` | nupyml | 17,0 MB | 94,62 | 93,00 |
+| `nupyml-hmm-morph-v1-clean` | nupyml | 34,3 MB | 92,11 | 92,21 |
+
+Las variantes `-int8` mantienen exactamente las mismas cifras de exactitud que sus equivalentes sin cuantizar, con reduccion de tamano de `model.onnx` (por ejemplo, `bertimbau-base-ud-equal-int8` pasa de 413,5 MB a 104,5 MB; `bilstm-morph-v1-clean-int8` de 139,3 MB a 34,9 MB).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB (modelo ONNX lineal, ejecutable en CPU).
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU x86 o ARM.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU; la variante de 2,2 MB cabe en microcontroladores.
-- Opciones de despliegue: ONNX Runtime, librería `tugatagger` (engine="onnx"), integración en aplicaciones Python mediante el paquete `tugatagger`.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un modelo lineal de 18 MB, se espera latencia de milisegundos por frase en CPU, pero no se aportan cifras concretas.
+- VRAM/RAM de inferencia: proporcional al tamano del `model.onnx`; desde 2,1 MB (LinearSVC int16) hasta 413,5 MB (BERTimbau sin cuantizar).
+- Los modelos BERTimbau en int8 (104,5 MB) o int16 (171,1 MB) caben en cualquier GPU consumer y en CPU.
+- Los modelos BiLSTM int8 (34,9 MB) y LinearSVC (2,1-8,5 MB) se ejecutan en CPU sin problema.
+- GPU recomendadas: no se especifican; al ser modelos ONNX de menos de 500 MB, cualquier GPU (RTX 3060 en adelante) o incluso CPU es suficiente.
+- Opciones de despliegue: motor `onnx` de tugatagger y, en general, ONNX Runtime; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos discriminativos).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto | Precisión UPOS (PUD) | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---|---|
-| tugatagger `linearsvc-morph-v1-clean` | LinearSVC + ONNX | 18 MB | No aplica | 92,25 / 91,08 | CC BY-SA 4.0 | Hugging Face (rama del repo) |
-| tugatagger `linearsvc-morph-v1-clean-2e16-int16` | LinearSVC + ONNX (int16) | 2,2 MB | No aplica | No disponible | CC BY-SA 4.0 | Hugging Face (rama del repo) |
-| Stanza 1.15.1 (pt) | Red neuronal (BiLSTM/transformer) | Cientos de MB | No aplica | 92,04 / 91,01 | Apache 2.0 | Stanford NLP |
-| spaCy `pt_core_news` | CNN/transformer | ~50-500 MB | No aplica | No disponible en la información | MIT | spaCy |
+| Modelo | Familia | Tamano | Dev UPOS | Fuera de dominio | Licencia |
+|---|---|---:|---:|---:|---|
+| `bertimbau-base-ud-equal` | BERTimbau | 413,5 MB | 98,39 | 95,72 | MIT (base) + terminos de datos |
+| `bilstm-morph-v1-ud-wd` | BiLSTM | 139,3 MB | 97,24 | 94,35 | terminos de datos |
+| `linearsvc-window-v1-clean-2e16-int16` | LinearSVC | 2,1 MB | 95,53 | 93,47 | terminos de datos |
+| `nupyml-perceptron-morph-v1-clean` | nupyml | 17,0 MB | 96,16 | 93,94 | terminos de datos |
+
+No se dispone de comparativas con modelos externos de etiquetado UPOS en portugues en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo auto-generado por Claude Opus 5.5 sin revisión humana; el autor advierte de que debe verificarse antes de usarlo en producción.
-- Restricciones de licencia para uso comercial: los datos de entrenamiento incluyen Mac-Morpho y Tycho Brahe, con términos no comerciales o no verificados; es necesario revisar `tagger.json` y las condiciones de cada dataset antes de cualquier uso comercial.
-- Solo soporta portugués; no es multilingüe.
-- No es un modelo generativo: no produce texto, no razona y no soporta tool calling ni agentes.
-- Riesgo de errores en categorías gramaticales ambiguas o en dominios muy alejados de los datos de entrenamiento (por ejemplo, CORDIAL-SIN muestra una caída a 89,87 frente a 95,29 en Porttinari).
-- El rendimiento en Bosque es inferior al de Stanza (93,99 frente a 97,80), lo que sugiere que el modelo lineal no captura toda la complejidad sintáctica en ese dominio.
-- Dependencia de `tugamorph` para la extracción de características; sin ese paquete, el modelo no puede usarse.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni comunidad establecida.
+- Model card generada automaticamente por un asistente de IA sin revision humana; conviene verificar los datos antes de usarlos en produccion.
+- Licencia heterogenea por carpeta: la licencia es la de los datos de entrenamiento. Algunos corpus tienen restricciones relevantes: `cordial-sin` y `cintil` son CC BY-NC-ND 4.0 (evaluacion solo, sin redistribucion), `tycho` es solo para uso academico y pedagogico sin uso comercial ni redistribucion, y `macmorpho` tiene terminos comerciales no verificados.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si hay riesgo de errores de etiquetado en dominios distintos a los de entrenamiento (exactitud fuera de dominio entre 92,21 y 95,72).
+- Cobertura limitada al portugues; no hay soporte multilingue.
+- Algunas carpetas requieren la libreria tugamorph (`Needs tugamorph: yes`), lo que anade una dependencia adicional.
+- No se documenta la longitud de contexto ni el comportamiento con secuencias largas.
+- La exactitud macro UPOS puede ocultar bajo rendimiento en clases minoritarias; no se publican metricas por clase.
+- No se publican datos de latencia, throughput ni consumo de memoria en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TigreGotico/tugatagger-models
-- Repositorio del proyecto: https://github.com/TigreGotico/tugatagger
-- Paquete `tugamorph`: no disponible (referenciado en la model card, sin URL directa)
-- Paper o blog: no disponible en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/TigreGotico/tugatagger-models
+- Repositorio de la libreria tugatagger: https://github.com/TigreGotico/tugatagger
+- Modelo base BERTimbau: `neuralmind/bert-base-portuguese-cased` (no se proporciona URL directa en la informacion disponible)

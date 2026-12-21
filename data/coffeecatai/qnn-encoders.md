@@ -2,108 +2,112 @@
 
 ## Resumen
 
-`qnn-encoders` es una colección de encoders de audio para reconocimiento automático del habla (ASR) compilados como *context binaries* para la NPU Hexagon de Qualcomm, mediante Qualcomm AI Engine Direct 2.50 con el backend QNN HTP. No es un modelo entrenado por el autor, sino un conjunto de conversiones y optimizaciones de los encoders de audio de cinco familias de modelos ASR de terceros: Qwen3-ASR 0.6B y 1.7B, Whisper small, Whisper large-v3-turbo, Cohere Transcribe Arabic y Cohere Transcribe 2.0 nano. El repositorio lo publica el usuario `coffeecatai` y ocupa 37,8 GB.
+`coffeecatai/qnn-encoders` es una coleccion de encoders de audio para modelos de reconocimiento automatico del habla (ASR), compilados como context binaries de Qualcomm AI Engine Direct 2.50 para el backend QNN HTP y ejecutables sobre la NPU Hexagon de distintos SoC Snapdragon. El repositorio no contiene un modelo unico: agrupa los encoders de Qwen3-ASR 0.6B y 1.7B, Whisper small, Whisper large-v3-turbo, Cohere Transcribe Arabic, Cohere Transcribe 2.0 nano y Cohere Transcribe 2.0, cada uno con variantes por arquitectura Hexagon (`qnn-v69`, `qnn-v73`, `qnn-v75`, `qnn-v79`, `qnn-v81`).
 
-El problema que resuelve es la ejecución eficiente de la parte de codificación acústica de estos modelos en dispositivos móviles con SoC Snapdragon, sin depender de la GPU o la CPU. Cada binario cubre una arquitectura Hexagon concreta (v69, v73, v75, v79, v81) y una precisión (fp16 o w8a16), con una ventana fija de 30 segundos (35 segundos en Cohere Transcribe 2.0 nano). La salida del encoder es un tensor de características que se pasa al decodificador del modelo original, que no se incluye.
+El problema que resuelve es la ejecucion en dispositivo (on-device) de la etapa de encoding de audio de pipelines ASR sobre aceleradores moviles, evitando depender de una GPU o de la nube. Cada binario expone una grafica con una ventana fija de 30 s (35 s en los modelos Cohere Transcribe 2.0), con entradas y salidas en float32 o cuantizadas segun declare el propio binario. El repo ocupa 53,7 GB y los ficheros de mas de 1 MB estan comprimidos con zstd (`.zst`).
 
-La relevancia actual reside en que permite desplegar ASR de calidad en el propio dispositivo con aceleración NPU, con pérdidas de precisión medidas y acotadas frente a los encoders originales en PyTorch. Las licencias son por modelo (Apache 2.0, MIT y otras), por lo que el uso comercial depende del componente concreto que se utilice.
+Es relevante porque permite desplegar encoders de modelos ASR modernos en telefonos y dispositivos con Snapdragon 8 Gen 1 a 8 Elite Gen 5, con variantes `fp16` para HTP con computo fp16 y `w8a16` (pesos de 8 bits, activaciones de 16 bits, calibrado) para generaciones que no lo soportan. La licencia es "other" con nombre `per-model`: cada directorio de modelo lleva su propio `LICENSE` y `NOTICE` (Apache 2.0 para los Qwen3-ASR y Cohere, MIT para los Whisper).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoders de audio transformer (una parte del modelo ASR completo), compilados como grafos QNN HTP |
-| Parámetros totales | No disponible (depende del encoder de origen: Qwen3-ASR 0.6B/1.7B, Whisper small, Whisper large-v3-turbo, Cohere Transcribe Arabic, Cohere Transcribe 2.0 nano) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventana fija de 30 s de audio (35 s en Cohere Transcribe 2.0 nano) |
-| Tipos de cuantización | fp16 y w8a16 (pesos de 8 bits, activaciones de 16 bits, calibrado) según binario |
-| Idiomas soportados | No disponible como lista; las evaluaciones cubren en, de, ar, hi y 14 idiomas en Cohere Transcribe 2.0 nano |
-| Licencia | Por modelo: Apache 2.0 (Qwen3-ASR, Cohere Transcribe Arabic, Cohere Transcribe 2.0 nano), MIT (Whisper small y large-v3-turbo); licencia global `other` con ficheros LICENSE y NOTICE por directorio |
-| Formato de pesos | Binarios QNN (`.bin`), comprimidos con zstd (`.zst`) los ficheros de más de 1 MB |
+| Arquitectura | Encoders de audio de modelos ASR (transformer/encoder-decoder), compilados como context binaries QNN HTP para NPU Hexagon |
+| Parametros totales | No disponible (depende del encoder: Qwen3-ASR 0.6B, Qwen3-ASR 1.7B, Whisper small, Whisper large-v3-turbo, Cohere Transcribe Arabic, Cohere Transcribe 2.0 nano, Cohere Transcribe 2.0) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de audio fija de 30 s (35 s en Cohere Transcribe 2.0 y 2.0 nano); no es contexto de texto |
+| Tipos de cuantizacion | `fp16` (HTP con computo fp16, serie 8) y `w8a16` (pesos 8 bits, activaciones 16 bits, calibrado) segun variante y arquitectura |
+| Idiomas soportados | No disponible de forma agregada; evaluado en FLEURS con en, de, ar, hi y 14 idiomas en Cohere Transcribe 2.0 nano |
+| Licencia | `other` con nombre `per-model`; Apache 2.0 (Qwen3-ASR, Cohere), MIT (Whisper) |
+| Formato de pesos | Context binaries QNN (`encoder.bin`, `chunk00.bin`...`chunk05.bin`), comprimidos en `.zst` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: contiene los encoders de audio de modelos ASR existentes, convertidos y compilados con Qualcomm AI Engine Direct 2.50 para el backend QNN HTP. Cada binario contiene un único grafo con ventana fija y todas las entradas y salidas con dimensión de batch 1. Los tensores de entrada son log-mel de 30 s (128×3000 o 80×3000 según el modelo) y, en algunos casos, una longitud válida en int32. Las salidas varían: 390×1024 para Qwen3-ASR 0.6B, 390×2048 para Qwen3-ASR 1.7B, 1500×768 para Whisper small, 1500×1280 para Whisper large-v3-turbo, 375×1024 para Cohere Transcribe Arabic (en tres grafos encadenados) y 438×1024 para Cohere Transcribe 2.0 nano (que incluye la proyección encoder-decoder).
+El repositorio no entrena modelos: convierte y compila los encoders de audio de modelos ASR existentes a context binaries de Qualcomm AI Engine Direct 2.50 con backend QNN HTP. Cada binario contiene una grafica con ventana fija y tensores de entrada/salida con forma `[1, ...]`, en float32 o cuantizados segun declare el binario (los parametros de cuantizacion van embebidos). Las variantes se organizan por arquitectura Hexagon: `qnn-v69` (Snapdragon 8 Gen 1), `qnn-v73` (8 Gen 2, 7 Gen 4), `qnn-v75` (8 Gen 3), `qnn-v79` (8 Elite) y `qnn-v81` (8 Elite Gen 5).
 
-La innovación técnica está en la conversión y cuantización: variantes fp16 para HTP que computa fp16 (series 8) y variantes w8a16 calibradas para las que no. La precisión se valida comparando la similitud coseno de la salida con el encoder original en fp32 y midiendo el WER/CER resultante en FLEURS con el mismo pipeline. Whisper large-v3-turbo no tiene variantes para v69 y v73 porque el binario necesita más memoria NPU de la que esas generaciones permiten en un grafo. No se dispone de información sobre datos de entrenamiento ni sobre RLHF/DPO, ya que el autor no entrena los modelos base.
+Las interfaces de tensor son especificas por modelo. Qwen3-ASR 0.6B recibe `mel` [1, 128, 3000] y `length` [1] int32 y produce [1, 390, 1024]; Qwen3-ASR 1.7B produce [1, 390, 2048]. Whisper small recibe `mel` [1, 80, 3000] y produce [1, 1500, 768]; Whisper large-v3-turbo recibe `mel` [1, 128, 3000] y produce [1, 1500, 1280], y solo tiene variantes v75, v79 y v81 porque el binario necesita mas memoria NPU de la que ofrecen v69 y v73 para una grafica. Cohere Transcribe Arabic se divide en tres partes (`chunk00` a `chunk02`) con entradas `mel`, `length`, `hidden`, `key_mask` y `pad_mask`. Cohere Transcribe 2.0 nano usa ventana de 35 s (`mel` [1, 128, 3500], salida [1, 438, 1024], con las primeras ceil(`length`/8) filas validas) e incluye la proyeccion encoder-decoder. Cohere Transcribe 2.0 se reparte en seis partes de ocho bloques (`chunk00` a `chunk05`, unos 680 MB cada una).
 
 ## Capacidades
 
-- Codificación acústica de audio para ASR: transforma log-mel de 30 s (35 s en Cohere Transcribe 2.0 nano) en características para el decodificador del modelo original.
-- Compatibilidad con cinco familias de ASR: Qwen3-ASR 0.6B, Qwen3-ASR 1.7B, Whisper small, Whisper large-v3-turbo, Cohere Transcribe Arabic y Cohere Transcribe 2.0 nano.
-- Aceleración en NPU Hexagon de Qualcomm en cinco arquitecturas: v69 (Snapdragon 8 Gen 1), v73 (8 Gen 2, 7 Gen 4), v75 (8 Gen 3), v79 (8 Elite) y v81 (8 Elite Gen 5).
-- Ejecución con ventana fija y batch 1, adecuada para inferencia en dispositivo.
-- Soporte de máscaras y longitudes válidas en los modelos que lo requieren (Qwen3-ASR y Cohere Transcribe).
-- No incluye decodificador, tokenizer ni lógica de ASR completa: el usuario debe aportar el resto del pipeline.
-- No dispone de tool calling, capacidades de agente ni multimodalidad más allá del audio de entrada.
+- Extraccion de caracteristicas de audio (log-mel) para pipelines ASR: convierte 30 s (o 35 s) de audio en representaciones que alimentan al decoder del modelo ASR correspondiente.
+- Soporte de multiples familias ASR: Qwen3-ASR 0.6B y 1.7B, Whisper small y large-v3-turbo, Cohere Transcribe Arabic, Cohere Transcribe 2.0 nano y Cohere Transcribe 2.0.
+- Ejecucion en NPU Hexagon via QNN HTP, con variantes por generacion de Snapdragon.
+- Cuantizacion selectiva: `fp16` en HTP con computo fp16 y `w8a16` calibrado en generaciones sin soporte fp16.
+- No incluye decoder, tokenizer ni logica de decodificacion: solo la etapa de encoder.
+- No dispone de tool calling, function calling, modo thinking ni capacidades de agente; no es un modelo generativo de texto.
+- Capacidades multilingues heredadas del modelo ASR de origen (evaluado en FLEURS con en, de, ar, hi y 14 idiomas en Cohere Transcribe 2.0 nano).
 
 ## Casos de uso
 
-- Transcripción en dispositivo en móviles Snapdragon: integrar el binario correspondiente a la arquitectura del SoC (por ejemplo, v75 para 8 Gen 3) y ejecutar el encoder en la NPU, dejando el decodificador en CPU o GPU para reducir consumo y latencia.
-- Aplicaciones de dictado y notas de voz sin conexión: usar Whisper small o Qwen3-ASR 0.6B con ventana de 30 s para transcribir audio local sin enviar datos a la nube.
-- Subtitulado y transcripción de reuniones en tiempo casi real: emplear Whisper large-v3-turbo en dispositivos v75 o superiores, donde el encoder cabe en la NPU y la precisión medida se mantiene prácticamente idéntica a fp32.
-- ASR en árabe para mercados específicos: desplegar Cohere Transcribe Arabic en tres grafos encadenados con cuantización w8a16, con un WER medido de 4,20 % en FLEURS Arabic frente a 4,02 % del encoder sin convertir.
-- Transcripción multilingüe en dispositivos de gama alta: Cohere Transcribe 2.0 nano, con ventana de 35 s y proyección encoder-decoder incluida, evaluado en 14 idiomas con similitud coseno de 0,998 a 0,999.
-- Investigación en eficiencia de ASR en el borde: comparar variantes fp16 y w8a16 sobre el mismo encoder para medir el impacto de la cuantización en WER y en consumo de memoria NPU.
-- Integración en pipelines de aplicaciones Android o Linux embebido: cargar el binario QNN desde el runtime de Qualcomm AI Engine Direct y alimentar el decodificador con las características de salida.
+- Transcripcion on-device en telefonos Snapdragon: desplegar el encoder de Qwen3-ASR 0.6B o Whisper small en el HTP de un 8 Gen 1 o 8 Gen 2 para transcribir audio localmente sin enviar datos a la nube, usando la variante `qnn-v69-fp16` o `qnn-v73-fp16` segun el SoC.
+- Asistentes de voz en dispositivos con Snapdragon 8 Gen 3 o superior: usar Whisper large-v3-turbo (`qnn-v75-fp16`) o Qwen3-ASR 1.7B para dictado y comandos de voz con mayor precision, aprovechando la ventana de 30 s por grafica.
+- Transcripcion de arabe en movil: emplear Cohere Transcribe Arabic en variantes `w8a16` (v73 a v81) para pipelines ASR especificos de arabe, ejecutando los tres chunks en orden con las mascaras `key_mask` y `pad_mask`.
+- Pipelines ASR multilingues con ventana de 35 s: integrar Cohere Transcribe 2.0 nano (`qnn-v69-fp16` a `qnn-v81-fp16`), que incluye la proyeccion encoder-decoder y cubre 14 idiomas en evaluacion, para transcripcion de audio de hasta 35 s por pasada.
+- Procesamiento por lotes en el borde con Cohere Transcribe 2.0: ejecutar los seis chunks de ocho bloques secuencialmente para obtener representaciones [1, 438, 1280] en dispositivos de gama alta (v69 a v81), utiles en grabadoras o dispositivos IoT con Snapdragon.
+- Evaluacion y prototipado de ASR en dispositivo: comparar el WER/CER del encoder convertido frente al encoder PyTorch original en el mismo pipeline, usando los datos de FLEURS reportados (por ejemplo, 4,20 % frente a 4,02 % en arabe para Cohere Transcribe Arabic).
+- Integracion en aplicaciones Android con QNN: cargar los context binaries mediante Qualcomm AI Engine Direct y alimentar el decoder del modelo ASR correspondiente, gestionando la descompresion `.zst` previa de los ficheros mayores de 1 MB.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad de la conversión, no benchmarks estándar de ASR del modelo completo.
+| Modelo / variante | Metrica | Resultado | Referencia |
+|---|---|---|---|
+| Qwen3-ASR 0.6B `fp16` | Similitud coseno vs. encoder fp32 PyTorch | 0,9994 media; 0,9885 minimo | — |
+| Qwen3-ASR 0.6B `fp16` | WER/CER en FLEURS (en, de, ar, hi; 240 clips) | -0,37 a +0,39 puntos vs. encoder sin convertir | Mismo pipeline |
+| Qwen3-ASR 0.6B `w8a16` | WER/CER en FLEURS (en, de, ar, hi; 240 clips) | -0,46 a +0,92 puntos vs. encoder sin convertir | Mismo pipeline |
+| Qwen3-ASR 1.7B `fp16` | WER/CER en FLEURS (en, de, ar, hi; 240 clips) | -0,27 a +0,33 puntos vs. encoder sin convertir (58/60 clips en ingles identicos) | Mismo pipeline |
+| Whisper small `fp16` | WER en FLEURS (en, de; 120 clips) | +0,07 a +0,38 puntos vs. encoder fp32 PyTorch | Mismo pipeline |
+| Whisper small `w8a16` | WER en FLEURS (en, de; 120 clips) | +0,30 a +0,36 puntos vs. encoder fp32 PyTorch | Mismo pipeline |
+| Whisper large-v3-turbo `fp16` | WER en FLEURS (en, de; 120 clips) | -0,14 a +0,00 puntos vs. encoder fp32 PyTorch (58/60 y 57/60 clips identicos) | Mismo pipeline |
+| Cohere Transcribe Arabic `w8a16` | WER en FLEURS arabe (60 clips) | 4,20 % vs. 4,02 % del encoder sin convertir | Mismo pipeline |
+| Cohere Transcribe 2.0 nano `fp16` | Similitud coseno vs. encoder fp32 PyTorch | 0,998 (v69, v73, v75) y 0,999 (v79, v81) media, 33 clips en 14 idiomas | — |
+| Cohere Transcribe 2.0 nano `v75 fp16` | WER en FLEURS (150 en_us + 150 de_de) | 4,20 % / 3,75 %, igual que el encoder fp32 (296/300 transcripciones identicas) | Mismo pipeline |
 
-| Modelo y variante | Métrica | Resultado |
-|---|---|---|
-| Qwen3-ASR 0.6B fp16 | Similitud coseno vs. encoder fp32 | 0,9994 media; 0,9885 mínimo |
-| Qwen3-ASR 0.6B fp16 | WER/CER en FLEURS (en, de, ar, hi; 240 clips) | Entre -0,37 y +0,39 puntos respecto al encoder sin convertir |
-| Qwen3-ASR 0.6B w8a16 | WER/CER en FLEURS | Entre -0,46 y +0,92 puntos |
-| Qwen3-ASR 1.7B fp16 | WER/CER en FLEURS (en, de, ar, hi; 240 clips) | Entre -0,27 y +0,33 puntos; 58/60 clips en inglés idénticos |
-| Whisper small fp16 | WER en FLEURS (en, de; 120 clips) | Entre +0,07 y +0,38 puntos |
-| Whisper small w8a16 | WER en FLEURS | Entre +0,30 y +0,36 puntos |
-| Whisper large-v3-turbo fp16 | WER en FLEURS (en, de; 120 clips) | Entre -0,14 y +0,00 puntos; 58/60 y 57/60 clips idénticos |
-| Cohere Transcribe Arabic w8a16 | WER en FLEURS Arabic (60 clips) | 4,20 % frente a 4,02 % del encoder sin convertir |
-| Cohere Transcribe 2.0 nano fp16 | Similitud coseno vs. encoder fp32 | 0,998 (v69, v73, v75) y 0,999 (v79, v81) media, 33 clips en 14 idiomas |
-| Cohere Transcribe 2.0 nano v75 fp16 | WER en FLEURS (150 en_us + 150 de_de) | 4,20 % / 3,75 %, igual que fp32; 296/300 transcripciones idénticas |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni métricas de latencia o throughput en la información disponible.
+No se han publicado resultados de benchmarks comparativos frente a otros modelos ASR en la informacion disponible; las cifras anteriores miden la fidelidad de la conversion respecto al encoder original.
 
 ## Requisitos de hardware
 
-- NPU Hexagon de Qualcomm: obligatoria; los binarios son específicos por arquitectura (v69, v73, v75, v79, v81) y no funcionan en otras.
-- SoC compatibles: Snapdragon 8 Gen 1 (v69), 8 Gen 2 y 7 Gen 4 (v73), 8 Gen 3 (v75), 8 Elite (v79), 8 Elite Gen 5 (v81).
-- Memoria NPU: Whisper large-v3-turbo requiere más memoria de la que ofrecen v69 y v73 en un solo grafo, por lo que no tiene variante para esas arquitecturas.
-- No cabe en GPU de consumo convencional: el destino es la NPU del SoC, no una RTX o A100; el uso en escritorio requeriría emulación o el runtime QNN sobre hardware Qualcomm compatible.
-- Despliegue: runtime de Qualcomm AI Engine Direct 2.50 con backend QNN HTP; los ficheros `.zst` deben descomprimirse antes de su uso.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- NPU Hexagon obligatoria: el repo solo contiene context binaries QNN HTP; no hay pesos en safetensors ni GGUF para ejecucion en GPU o CPU.
+- SoC compatibles: Snapdragon 8 Gen 1 (`qnn-v69`), 8 Gen 2 y 7 Gen 4 (`qnn-v73`), 8 Gen 3 (`qnn-v75`), 8 Elite (`qnn-v79`) y 8 Elite Gen 5 (`qnn-v81`).
+- Variantes `fp16` solo en HTP con computo fp16 (serie 8); en el resto debe usarse `w8a16` cuando exista (Qwen3-ASR 0.6B, Whisper small y Cohere Transcribe Arabic en v73).
+- Whisper large-v3-turbo no tiene variantes para v69 ni v73: el context binary requiere mas memoria NPU de la que esas generaciones asignan a una grafica.
+- Cohere Transcribe 2.0 se divide en seis chunks de unos 680 MB cada uno para ajustarse a la memoria NPU; Cohere Transcribe Arabic en tres chunks.
+- Almacenamiento: repo de 53,7 GB; los ficheros mayores de 1 MB estan en `.zst` y deben descomprimirse antes de usar.
+- Despliegue: Qualcomm AI Engine Direct 2.50 con backend QNN HTP. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| qnn-encoders (este repo) | Encoders de 0,6B a large-v3-turbo | Ventana fija de 30 s (35 s en Cohere 2.0 nano) | Por modelo (Apache 2.0, MIT, other) | Hugging Face, binarios QNN |
-| Qwen3-ASR 0.6B / 1.7B (original) | 0,6B / 1,7B | No disponible | Apache 2.0 | Hugging Face |
-| Whisper large-v3-turbo (original) | No disponible | Ventana de 30 s | MIT | Hugging Face y GitHub de OpenAI |
-| Cohere Transcribe 2.0 nano (original) | No disponible | Ventana de 35 s | Apache 2.0 | Hugging Face |
+| `coffeecatai/qnn-encoders` (Qwen3-ASR 0.6B) | 0,6B (encoder) | 30 s | Apache 2.0 | QNN HTP, v69 a v81, fp16 y w8a16 en v73 |
+| Qwen/Qwen3-ASR-0.6B | 0,6B | No disponible | Apache 2.0 | Pesos PyTorch en Hugging Face |
+| `coffeecatai/qnn-encoders` (Whisper small) | 244M (Whisper small) | 30 s | MIT | QNN HTP, v69 a v81, fp16 y w8a16 en v73 |
+| OpenAI Whisper small | 244M | 30 s | MIT | Pesos PyTorch en GitHub/Hugging Face |
+| `coffeecatai/qnn-encoders` (Whisper large-v3-turbo) | 809M (Whisper large-v3-turbo) | 30 s | MIT | QNN HTP, solo v75, v79 y v81 |
+| `coffeecatai/qnn-encoders` (Cohere Transcribe 2.0 nano) | No disponible | 35 s | Apache 2.0 | QNN HTP, v69 a v81, fp16 |
 
-La comparación directa es limitada: este repositorio no es un modelo alternativo, sino una versión compilada para NPU de los encoders de los modelos de la columna izquierda. La ventaja es la ejecución acelerada en dispositivo; la desventaja, la dependencia de hardware Qualcomm y la ausencia de decodificador.
+La diferencia principal frente a los modelos originales es el formato y el destino de ejecucion: los originales se distribuyen como pesos PyTorch para GPU/CPU, mientras que este repo ofrece context binaries para NPU Hexagon con cuantizacion `fp16` o `w8a16` y fidelidad medida frente al encoder sin convertir.
 
 ## Limitaciones y advertencias
 
-- Solo contiene el encoder: no incluye decodificador, tokenizer ni pipeline ASR completo, por lo que no puede usarse de forma autónoma para transcribir.
-- Dependencia estricta de hardware: cada binario solo funciona en la arquitectura Hexagon indicada; no hay variantes para otras NPU ni GPU.
-- Ventana fija de 30 s (35 s en Cohere Transcribe 2.0 nano) y batch 1: no admite audio más largo sin segmentación externa ni procesamiento por lotes.
-- Whisper large-v3-turbo no está disponible para v69 ni v73 por límite de memoria NPU.
-- La cuantización w8a16 introduce degradación medida (hasta +0,92 puntos de WER/CER en Qwen3-ASR 0.6B y +0,36 en Whisper small), aceptable pero no nula.
-- Las evaluaciones se limitan a FLEURS y a un subconjunto de idiomas (en, de, ar, hi y 14 idiomas en Cohere 2.0 nano); el comportamiento en otros idiomas y dominios no está documentado.
-- Licencias heterogéneas por modelo: es necesario revisar el LICENSE y NOTICE de cada directorio antes de un uso comercial.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; hereda las limitaciones de los modelos base.
-- Los ficheros de más de 1 MB están comprimidos con zstd y deben descomprimirse antes de su uso.
+- Solo contiene encoders: no incluye decoder, tokenizer, logica de decodificacion ni pipeline ASR completo; el usuario debe aportar el resto del pipeline.
+- Dependencia total de hardware Qualcomm Hexagon y de Qualcomm AI Engine Direct 2.50; no es ejecutable en GPU NVIDIA, CPU ni otros aceleradores.
+- Ventana fija de 30 s (35 s en Cohere Transcribe 2.0 y 2.0 nano): audios mas largos requieren segmentacion y gestion de solapamientos.
+- Whisper large-v3-turbo no esta disponible para Snapdragon 8 Gen 1 ni 8 Gen 2/7 Gen 4 por limites de memoria NPU.
+- La licencia es `other` con nombre `per-model`: cada subdirectorio tiene su propio `LICENSE` y `NOTICE`, por lo que hay que revisar la licencia de cada modelo antes de uso comercial (Apache 2.0 en Qwen3-ASR y Cohere, MIT en Whisper).
+- Los ficheros mayores de 1 MB estan comprimidos en `.zst` y deben descomprimirse antes de cargarlos.
+- La cuantizacion `w8a16` introduce una degradacion pequena pero medible: hasta +0,92 puntos de WER/CER en Qwen3-ASR 0.6B y +0,36 en Whisper small.
+- No se dispone de datos de latencia, throughput ni consumo energetico en la informacion proporcionada.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- No se especifican sesgos conocidos ni tasas de alucinacion; dependen del modelo ASR de origen y del decoder utilizado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/coffeecatai/qnn-encoders
-- Árbol de ficheros y licencias: https://huggingface.co/coffeecatai/qnn-encoders/tree/main
+- Licencias por modelo: https://huggingface.co/coffeecatai/qnn-encoders/tree/main
 - Qwen3-ASR 0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
 - Qwen3-ASR 1.7B: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
 - Whisper (OpenAI): https://github.com/openai/whisper
 - Cohere Transcribe Arabic: https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026
 - Cohere Transcribe 2.0 nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Cohere Transcribe 2.0: https://huggingface.co/CohereLabs/cohere-transcribe-2.0

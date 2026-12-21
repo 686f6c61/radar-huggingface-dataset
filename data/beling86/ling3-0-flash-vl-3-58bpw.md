@@ -2,113 +2,102 @@
 
 ## Resumen
 
-Ling3.0-Flash-VL-3.58BPW es una cuantización de precisión mixta del modelo multimodal inclusionAI/Ling-3.0-flash-VL, publicada por el usuario Beling86. Se ha generado con AutoRound 0.16.1 (algoritmo SignRound) y combina pesos W3, W4 y W8 según la sensibilidad de cada componente: expertos enrutados en W3/W4, proyecciones de atención y MLP denso en W8, y routers, embeddings, LM head y normas en BF16. El resultado es un checkpoint de 51,94 GiB con una media de 3,58 bits por peso, pensado para servir el modelo en una única GPU de 64 GB o más.
+Ling3.0-Flash-VL-3.58BPW es una cuantizacion de precision mixta generada con AutoRound (SignRound, version 0.16.1) sobre el modelo multimodal inclusionAI/Ling-3.0-flash-VL, publicada por el usuario Beling86. El resultado es un checkpoint solo-texto: se han eliminado la torre de vision, el proyector y la capa MTP del modelo original, de modo que el artefacto conserva unicamente el modelo de lenguaje. El checkpoint ocupa 51,9 GiB y promedia 3,58 bits por peso contando pesos empaquetados, escalas, puntos cero y las partes que permanecen en BF16.
 
-La particularidad principal es que se trata de una variante **solo texto**: se han eliminado el torreón de visión, el proyector y la capa MTP del modelo base. Por tanto, aunque el nombre conserve el sufijo "VL", esta versión no procesa imágenes. El modelo subyacente es un transformer híbrido con arquitectura `bailing_hybrid`, que combina atención KDA (Kimi Delta Attention) y MLA (Multi-head Latent Attention) con capas MoE, y cuenta con 15.068.570.336 parámetros totales según los safetensors del repositorio.
+La relevancia de esta ficha radica en que permite ejecutar en una unica GPU de 64 GB o mas un modelo MoE de 15.068.570.336 parametros totales con arquitectura hibrida `bailing_hybrid` (atencion KDA mas MLA) y ventana de contexto de 131.072 tokens, a costa de una perdida de fidelidad medida y documentada frente al BF16 de referencia. El autor publica metricas de divergencia KL por dominio (chat, codigo, matematicas y prosa), lo que permite evaluar el compromiso entre ahorro de memoria y calidad antes de desplegar.
 
-Su relevancia práctica radica en que permite desplegar un modelo MoE de aproximadamente 15.000 millones de parámetros con una fidelidad respecto a BF16 razonablemente documentada (KL medio de 0,342 sobre el conjunto global, con acuerdo top-1 del 88,71 %) en hardware de una sola GPU, algo inviable con los pesos originales en BF16. La model card incluye además parches necesarios para vLLM 0.32.0/0.33.0, lo que indica que el autor ha validado el despliegue en producción.
+No se trata de un modelo nuevo ni de un entrenamiento propio: es un artefacto de cuantizacion derivado de un modelo base de inclusionAI. Su interes practico esta en el diseno de la mezcla de precision (expertos enrutados en W3A16/W4A16, atencion y MLP denso en W8A16, routers y embeddings en BF16) y en las dos correcciones necesarias para servir el checkpoint con vLLM 0.32.0/0.33.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido `bailing_hybrid` con atención KDA + MLA y capas MoE |
+| Arquitectura | MoE hibrida `bailing_hybrid` (atencion KDA + MLA), derivada de inclusionAI/Ling-3.0-flash-VL |
 | Parametros totales | 15.068.570.336 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (valor de `--max-model-len` usado en el ejemplo de despliegue) |
-| Tipos de cuantizacion | Precisión mixta AutoRound: W4A16 (grupo 128), W3A16 (grupo 64 y 128), W8A16 (grupo 128) y BF16; media de 3,58 bits por peso |
+| Longitud de contexto | 131.072 tokens (valor usado en el ejemplo de despliegue con `--max-model-len`) |
+| Tipos de cuantizacion | Precision mixta AutoRound: W3A16 grupo 64 y grupo 128, W4A16 grupo 128, W8A16 grupo 128, componentes en BF16; media de 3,58 bits por peso |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (formato de cuantización `auto_round:auto_gptq`) |
+| Formato de pesos | safetensors, formato de cuantizacion `auto_round:auto_gptq` |
+| Tamano del checkpoint | 51,9 GiB (el repositorio en el Hub ocupa 112,5 GB) |
+| Libreria | transformers (requiere `trust-remote-code`) |
+| Pipeline | text-generation |
+| Modelo base | inclusionAI/Ling-3.0-flash-VL |
+| Herramienta de cuantizacion | AutoRound 0.16.1 (SignRound) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer híbrido de tipo MoE con dos mecanismos de atención diferenciados: KDA (Kimi Delta Attention) y MLA (Multi-head Latent Attention). La cuantización respeta esta estructura asignando precisiones distintas por componente. Los expertos enrutados de 8 capas MoE (3, 5, 6, 9, 14, 17, 20, 24) se cuantizan en W4A16 con grupo 128; los de 4 capas (18, 27, 28, 40) en W3A16 con grupo 64; y los de las 28 capas restantes en W3A16 con grupo 128. Las proyecciones de atención (KDA y MLA) y el MLP denso de las capas 0–1 se mantienen en W8A16, con la `f_proj` de KDA en BF16. Routers, embeddings, LM head y normas permanecen en BF16.
+El modelo base emplea una arquitectura MoE hibrida denominada `bailing_hybrid`, que combina proyecciones de atencion KDA (con un `f_proj` que se mantiene en BF16) y MLA. La cuantizacion reparte la precision por tipo de componente: los expertos enrutados de las capas 3, 5, 6, 9, 14, 17, 20 y 24 se almacenan en W4A16 con grupo 128 simetrico; los expertos enrutados de cuatro capas MoE (18, 27, 28 y 40) en W3A16 con grupo 64 simetrico; y los expertos de las 28 capas MoE restantes (2, 4, 7, 8, 10, 11, 12, 13, 15, 16, 19, 21, 22, 23, 25, 26, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39 y 41) en W3A16 con grupo 128 simetrico. Las proyecciones de atencion (KDA y MLA), el MLP denso de las capas 0 y 1 y los expertos compartidos se mantienen en W8A16 con grupo 128 simetrico, mientras que routers, embeddings, LM head y normas permanecen en BF16.
 
-El proceso de cuantización empleó AutoRound 0.16.1 (SignRound) con 400 iteraciones por bloque y 1.024 muestras de calibración de 2.048 tokens cada una, cubriendo chat, código, razonamiento, contexto largo y prosa de wikitext, con la plantilla de chat de producción. Se usó `best-MSE=False` y el formato `auto_round:auto_gptq`. La fidelidad se midió con KL de vocabulario completo forzado por profesor sobre un conjunto reservado de 24 × 1.024 tokens, disjunto de la calibración: KL medio global de 0,34248, mediana 0,00426, P99 de 6,5247, con PPL BF16 3,809 frente a 3,804 cuantizado. Por dominio, el código presenta el peor P99 (12,8685) y la prosa el mejor acuerdo top-1 (90,54 %).
+No se dispone de informacion sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO). La innovacion tecnica documentada de este artefacto es el esquema de precision mixta con AutoRound: el autor reporta una evaluacion de fidelidad teacher-forced de vocabulario completo frente al BF16 sobre un conjunto reservado de 24 x 1.024 tokens, con fuentes y particiones disjuntas del calibrado. En el agregado de 24.552 posiciones se obtiene una KL media de 0,342, mediana de 0,0043, P99 de 6,52 y una concordancia top-1 del 88,7 %, con perplejidad 3,81 en BF16 frente a 3,80 en cuantizado. Por dominio: chat (10.230 posiciones) KL media 0,189 y top-1 88,1 %; codigo (5.115 posiciones) KL media 0,604 y top-1 89,6 %; matematicas (5.115 posiciones) KL media 0,491 y top-1 87,5 %; prosa (4.092 posiciones) KL media 0,212 y top-1 90,5 %. La cola de la distribucion llega a P99.9 KL de 18,03 y maximo de 31,3. Frente al decodificador de referencia en las mismas ventanas, vLLM alcanza un 93,5 % de concordancia top-1 y un 78,8 % de solapamiento top-20.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat de producción usada durante la calibración.
-- Razonamiento y matemáticas, con datos de calibración específicos de razonamiento y evaluación KL separada para math.
-- Generación de código, incluida en el conjunto de calibración y evaluada de forma independiente.
-- Procesamiento de contexto largo: el ejemplo de despliegue configura 131.072 tokens de ventana.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión: **no disponibles en esta variante**, ya que el torreón de visión, el proyector y la capa MTP han sido eliminados del checkpoint.
+- Generacion de texto conversacional en un unico turno y en multi-turno, con el modelo base orientado a dialogos.
+- Razonamiento, generacion de codigo y resolucion de problemas matematicos, dominios evaluados explicitamente en las metricas de fidelidad.
+- Capacidades de vision: no disponibles en este artefacto, porque la torre de vision, el proyector y la capa MTP se han eliminado; el checkpoint es solo texto.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; no se declaran idiomas soportados.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Entrada y salida de audio: no disponible.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 131.072 tokens, lo que permite mantener historiales extensos de interacción sin truncar. La calibración incluyó datos de chat con la plantilla de producción, lo que reduce la degradación típica de la cuantización en ese dominio (KL medio de 0,189 en chat).
-
-- **Generación de código en pipelines de CI/CD**: al mantener las proyecciones de atención en W8A16 y conservar routers y embeddings en BF16, el modelo preserva mejor la coherencia en tareas de código. El acuerdo top-1 en el dominio de código es del 89,64 %, el segundo más alto tras prosa, lo que lo hace adecuado para revisión de código, generación de tests o documentación técnica automatizada.
-
-- **Asistente de razonamiento matemático**: la evaluación específica de matemáticas muestra un acuerdo top-1 del 87,45 % y un PPL prácticamente idéntico al BF16 (4,261 frente a 4,240), lo que respalda su uso en resolución de problemas paso a paso y tutoría educativa.
-
-- **Procesamiento de documentación larga**: con 131.072 tokens de contexto, puede resumir, extraer información o responder preguntas sobre contratos, informes o artículos extensos. El buen comportamiento en prosa (mejor acuerdo top-1, 90,54 %) favorece tareas de análisis textual.
-
-- **Despliegue en infraestructura de una sola GPU**: el checkpoint de 51,94 GiB cabe en una GPU de 64 GB o más, lo que permite ofrecer un modelo MoE de 15.000 millones de parámetros en entornos con una sola tarjeta, reduciendo costes frente a despliegues multi-GPU en BF16.
-
-- **Servicio de inferencia con vLLM**: el autor proporciona parches idempotentes para vLLM 0.32.0/0.33.0 que corrigen dos fallos (lectura del ancho de bits por capa en MoE fusionado y registro de la atención KDA fuera de la captura de CUDA graphs), lo que facilita su integración en infraestructuras de serving existentes basadas en vLLM.
-
-- **Prototipado e investigación en cuantización**: la model card documenta con detalle las métricas de fidelidad (KL por dominio, PPL, acuerdo top-1) y las variantes de referencia, lo que lo convierte en un punto de comparación útil para estudiar el impacto de precisiones mixtas en modelos MoE.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de 131.072 tokens, lo que permite mantener el historial completo de una sesion y documentacion de producto en el mismo prompt. El dominio chat es el que menor divergencia KL presenta (0,189 de media), lo que lo hace el escenario mas seguro para esta cuantizacion.
+- Asistente de codigo en produccion: la concordancia top-1 del 89,6 % en el dominio de codigo permite integrarlo en pipelines de revision de parches o generacion de tests, siempre que se valide la salida con compilacion y ejecucion antes de aplicarla. No hay datos que confirmen soporte de tool calling para integrarlo en CI/CD mediante llamadas a herramientas.
+- Generacion y resumen de documentacion tecnica: el dominio de prosa obtiene la mejor concordancia top-1 (90,5 %) y una KL media de 0,212, por lo que es adecuado para redaccion asistida y resumenes de documentos largos que quepan en la ventana de contexto.
+- Tutorizacion y resolucion de problemas matematicos: el modelo mantiene una KL media de 0,491 en matematicas con perplejidad practicamente identica a BF16 (4,24 frente a 4,26), lo que permite usarlo en entornos educativos con verificacion posterior de los pasos.
+- Despliegue en una unica GPU de 64 GB o superior: el checkpoint de 51,9 GiB con vLLM 0.32.0/0.33.0 y `--dtype bfloat16` permite servir el modelo con contexto de 131.072 tokens en una sola tarjeta, evitando la infraestructura multi-GPU que exigiria el BF16 completo.
+- Evaluacion comparativa de tecnicas de cuantizacion: las metricas KL por dominio y la concordancia top-1 frente al decodificador de referencia convierten este checkpoint en un caso de estudio reproducible para investigadores que comparan esquemas de precision mixta en modelos MoE.
+- Servicio de chat de bajo coste en entornos con restricciones de memoria: al reducir el peso medio a 3,58 bits, el modelo cabe en GPUs de gama profesional de 64 GB, lo que abarata el coste por token frente al modelo base sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye métricas de fidelidad de la cuantización frente a BF16:
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento proporcionados son las metricas de fidelidad frente al BF16 descritas en la seccion de arquitectura y entrenamiento:
 
-| Dominio | Posiciones | KL medio | KL mediana | KL P99 | Acuerdo top-1 | PPL BF16 → cuantizado |
+| Dominio | Posiciones | KL media | KL mediana | KL P99 | Concordancia top-1 | PPL BF16 -> cuantizado |
 |---|---:|---:|---:|---:|---:|---:|
-| Global | 24552 | 0,34248 | 0,00426 | 6,5247 | 88,71 % | 3,809 → 3,804 |
-| Chat | 10230 | 0,18930 | 0,01430 | 2,6132 | 88,14 % | 4,953 → 4,980 |
-| Código | 5115 | 0,60426 | 0,00010 | 12,8685 | 89,64 % | 3,536 → 3,417 |
-| Matemáticas | 5115 | 0,49119 | 0,00314 | 8,2542 | 87,45 % | 4,261 → 4,240 |
-| Prosa | 4092 | 0,21231 | 0,00475 | 2,7778 | 90,54 % | 1,884 → 1,937 |
-
-Comparativa interna con la variante de referencia sobre pesos base distintos (`Ling3.0-Flash`, solo texto):
-
-| Variante | Config | Tamaño / BPW | KL medio | KL P99 | Top-1 | KL prosa | P99.9 math | P99.9 código |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `Ling3.0-Flash-3.44BPW` | 128 muestras, 200 iter, 2× W4 | 49,82 GiB / 3,44 | 0,08767 | 1,2216 | 92,88 % | 0,11341 | 10,307 | 13,536 |
-| `Ling3.0-Flash-3.58BPW` | 1024 muestras, 400 iter, 8× W4, best-MSE | 51,93 GiB / 3,58 | 0,08165 | 1,1531 | 93,39 % | 0,09677 | 6,406 | 11,040 |
-
-Además, la comparación entre el decodificador vLLM y el decodificador de referencia sobre las mismas ventanas arroja un acuerdo top-1 del 93,48 % y un solapamiento top-20 del 78,8 %, marcado como FAIL en la propia model card.
+| all | 24.552 | 0,342 | 0,0043 | 6,52 | 88,7 % | 3,81 -> 3,80 |
+| chat | 10.230 | 0,189 | 0,0143 | 2,61 | 88,1 % | 4,95 -> 4,98 |
+| code | 5.115 | 0,604 | 0,0001 | 12,87 | 89,6 % | 3,54 -> 3,42 |
+| math | 5.115 | 0,491 | 0,0031 | 8,25 | 87,5 % | 4,26 -> 4,24 |
+| prose | 4.092 | 0,212 | 0,0048 | 2,78 | 90,5 % | 1,88 -> 1,94 |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: el checkpoint ocupa 51,94 GiB, por lo que se necesita una GPU con al menos 64 GB para servirlo con vLLM junto con la caché KV y el margen de trabajo.
-- **GPU recomendadas**: el autor indica explícitamente "single 64+ GB GPU", lo que apunta a A100 80 GB, H100 80 GB, H200 o GPUs de 64 GB como la MI250X en configuraciones compatibles.
-- **GPU de consumo**: no cabe en GPUs de consumo típicas (RTX 4090 con 24 GB, RTX 3090 con 24 GB) sin reducir contexto o aplicar cuantizaciones adicionales no documentadas.
-- **Opciones de despliegue**: vLLM 0.32.0 o 0.33.0 con `--trust-remote-code`, `--dtype bfloat16` y `--max-model-len 131072`. Requiere aplicar `vllm-patch.py` (idempotente, con `--check` y `--revert`) para corregir el parseo de bits por capa en MoE fusionado y el registro de la atención KDA fuera de la captura de CUDA graphs. Como alternativa a la segunda corrección, puede usarse `--compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}'` o `--enforce-eager`.
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el checkpoint ocupa 51,9 GiB, por lo que se necesita una GPU de 64 GB o mas para cargarlo con vLLM y `--dtype bfloat16`; el autor indica explicitamente "single 64+ GB GPU".
+- GPU recomendadas: no se nombran modelos concretos en la informacion proporcionada; por capacidad de memoria encajan tarjetas de 64 GB o superiores (por ejemplo, gama profesional de 64 GB o A100/H100 de 80 GB), pero esto no esta confirmado por el autor.
+- Cabe en GPU de consumo: no disponible; las tarjetas de consumo actuales de 24 GB no pueden alojar un checkpoint de 51,9 GiB. No se documentan variantes adicionales mas agresivas en este repositorio.
+- Opciones de despliegue: vLLM 0.32.0 o 0.33.0 con `--trust-remote-code --dtype bfloat16 --max-model-len 131072`. El autor proporciona `vllm-patch.py` (idempotente, con `--check` y `--revert`) para corregir dos fallos de stock vLLM: (1) en `quantization/inc/config_parser.py`, el ancho de bits por capa de una capa MoE fusionada solo se lee si el nombre de clase contiene `fusedmoe`, pero la clase ahora es `RoutedExperts`, de modo que todas las capas MoE caen silenciosamente al `bits: 4` global y los expertos W3 reciben contenedores de 4 bits, provocando CUDA OOM en la construccion del modelo; (2) en `models/bailing_moe_v3.py`, `bailing_v3_kda_attention` (actualizacion de estado KDA con sincronizacion de host) no se registra mediante `eager_break_during_capture` y se ejecuta dentro de la captura de CUDA graph, produciendo `cudaErrorStreamCaptureUnsupported` en `state_indices[~has_initial_state]`. Sin el segundo parche puede ejecutarse con `--compilation-config '{"cudagraph_mode":"FULL_DECODE_ONLY"}'` o con `--enforce-eager`.
+- Latencia y throughput estimados: no disponibles. La unica cifra de rendimiento de decodificacion es la concordancia top-1 del 93,5 % y el solapamiento top-20 del 78,8 % entre vLLM y el decodificador de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling3.0-Flash-VL-3.58BPW | 15.068.570.336 | 131.072 tokens (config. de despliegue) | Precisión mixta W3/W4/W8/BF16, 3,58 BPW | no disponible | Hugging Face (Beling86) |
-| Ling3.0-Flash-3.58BPW (referencia, solo texto) | no disponible | no disponible | Precisión mixta, 3,58 BPW | no disponible | Hugging Face (referencia interna del autor) |
-| Ling3.0-Flash-3.44BPW (referencia, solo texto) | no disponible | no disponible | Precisión mixta, 3,44 BPW | no disponible | Hugging Face (referencia interna del autor) |
-| inclusionAI/Ling-3.0-flash-VL (BF16) | no disponible | no disponible | BF16 | no disponible | Hugging Face (inclusionAI) |
+| Ling3.0-Flash-VL-3.58BPW | 15.068.570.336 totales (activos no disponibles) | 131.072 | Precision mixta AutoRound, 3,58 bits por peso, 51,9 GiB | no disponible | Hugging Face, 184 descargas |
+| inclusionAI/Ling-3.0-flash-VL (BF16) | mismos parametros totales | no disponible en la informacion proporcionada | BF16 (sin cuantizar) | no disponible | Hugging Face, modelo base |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Las tres variantes de referencia comparten la misma familia Ling 3.0 y permiten comparar el compromiso entre tamaño y fidelidad: la variante de 3,44 BPW ocupa 49,82 GiB con KL medio de 0,08767, mientras que la de 3,58 BPW ocupa 51,93 GiB con KL medio de 0,08165, a costa de 2,1 GiB adicionales. No se dispone de datos de benchmarks estándar para comparar con modelos de otras familias.
+No se dispone de datos sobre otros modelos comparables en la informacion proporcionada, por lo que no se pueden contrastar parametros activos, contexto ni rendimiento frente a terceros.
 
 ## Limitaciones y advertencias
 
-- **Sin capacidades de visión**: a pesar del sufijo "VL" en el nombre, el torreón de visión, el proyector y la capa MTP han sido eliminados. No debe usarse para tareas de imagen.
-- **Licencia no disponible**: no se especifica la licencia del checkpoint ni la del modelo base en la información proporcionada, lo que impide confirmar si el uso comercial está permitido. Es imprescindible verificar la licencia del modelo base antes de cualquier despliegue en producción.
-- **Idiomas no disponibles**: no se documenta qué idiomas soporta el modelo, por lo que no puede garantizarse un rendimiento adecuado fuera de los idiomas presentes en los datos de calibración.
-- **Riesgo de alucinación**: inherente a los modelos generativos; la cuantización introduce además una divergencia respecto a BF16 (KL medio global de 0,34248, P99 de 6,5247), que puede manifestarse en respuestas menos fieles en dominios sensibles como código (P99 de 12,8685) y matemáticas (P99 de 8,2542).
-- **Discrepancia en decodificación vLLM**: el acuerdo top-1 del 93,48 % y el solapamiento top-20 del 78,8 % frente al decodificador de referencia están marcados como FAIL en la propia model card, lo que indica que el comportamiento en vLLM puede diferir del esperado con los pesos de referencia.
-- **Parches obligatorios en vLLM**: sin `vllm-patch.py`, el modelo falla con OOM en construcción (por el fallback silencioso a 4 bits en capas MoE) o con errores de captura de CUDA graphs en la atención KDA. Esto añade complejidad operativa y riesgo de rotura al actualizar vLLM.
-- **Requisito de VRAM elevado**: 51,94 GiB de checkpoint implican una GPU de 64 GB o más; no es desplegable en GPUs de consumo sin modificaciones no documentadas.
-- **Repositorio sin tracción**: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validación comunitaria y el soporte disponible.
-- **Precisión mixta no estándar**: el formato `auto_round:auto_gptq` con capas W3, W4 y W8 requiere el soporte específico de AutoRound en vLLM; otras herramientas de inferencia (llama.cpp, Ollama, TGI) no están documentadas como compatibles.
+- Es un artefacto de cuantizacion derivado del modelo base, no un modelo entrenado de forma independiente; hereda los sesgos y limitaciones del modelo inclusionAI/Ling-3.0-flash-VL, que no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de tasas de alucinacion. La fidelidad medida es respecto al BF16 de referencia, no respecto a la verdad de los hechos, de modo que la cuantizacion preserva en gran medida los errores del modelo base.
+- La cola de la divergencia es apreciable: P99 de KL de 6,52 y P99.9 de 18,03, con un maximo de 31,3, lo que indica que una pequena fraccion de posiciones se desvia de forma notable del BF16.
+- El dominio de codigo es el mas afectado (KL media 0,604 y P99 de 12,87), por lo que conviene validar las salidas de codigo antes de usarlas en produccion.
+- El checkpoint es solo texto: no conserva la torre de vision, el proyector ni la capa MTP del modelo base, por lo que no puede procesar imagenes ni realizar decodificacion especulativa con la capa MTP.
+- Licencia no disponible: no puede confirmarse si se permite el uso comercial. Antes de un despliegue en produccion hay que verificar la licencia del modelo base inclusionAI/Ling-3.0-flash-VL.
+- Idiomas soportados no disponibles: no se documenta cobertura multilingue, por lo que no debe asumirse un rendimiento homogeneo fuera del ingles.
+- Requiere `trust-remote-code` y codigo personalizado (`bailing_hybrid`), lo que implica ejecutar codigo del repositorio en el entorno de inferencia.
+- Con vLLM 0.32.0/0.33.0 de stock el modelo no arranca correctamente: sin el primer parche se produce CUDA OOM en la construccion y sin el segundo falla la captura de CUDA graph. Es obligatorio aplicar `vllm-patch.py` o usar `--enforce-eager`.
+- El repositorio del Hub ocupa 112,5 GB frente a los 51,9 GiB del checkpoint, por lo que la descarga y el almacenamiento requieren planificar espacio adicional.
+- El modelo tiene 184 descargas y 0 likes en el momento de la consulta, sin historial de validacion por parte de terceros.
 
 ## Enlaces
 
-- [Beling86/Ling3.0-Flash-VL-3.58BPW en Hugging Face](https://huggingface.co/Beling86/Ling3.0-Flash-VL-3.58BPW)
-- [inclusionAI/Ling-3.0-flash-VL (modelo base)](https://huggingface.co/inclusionAI/Ling-3.0-flash-VL)
-- [AutoRound (herramienta de cuantización)](https://github.com/intel/auto-round)
-- [vLLM](https://github.com/vllm-project/vllm)
+- https://huggingface.co/Beling86/Ling3.0-Flash-VL-3.58BPW
+- https://huggingface.co/inclusionAI/Ling-3.0-flash-VL

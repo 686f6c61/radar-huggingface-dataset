@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "litert-community/turath-dalil-reranker-nli-litert",
+  "slug": "litert-community-turath-dalil-reranker-nli-litert",
+  "author": "litert-community",
+  "url": "https://huggingface.co/litert-community/turath-dalil-reranker-nli-litert",
+  "created_at": "2026-12-20T22:42:16.000Z",
+  "updated_at": "2026-12-20T22:42:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "litert",
+  "languages": [
+    "id",
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "litert",
+    "tflite",
+    "xlm-roberta-cross-encoder-reranker-nli",
+    "reranker",
+    "nli",
+    "dalil-verification",
+    "islamic-nlp",
+    "android",
+    "text-classification",
+    "id",
+    "ar",
+    "en",
+    "base_model:ridloabelian/turath-dalil-reranker-nli-onnx",
+    "base_model:finetune:ridloabelian/turath-dalil-reranker-nli-onnx",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 736662617,
+  "storage_human": "737 MB",
+  "context_length": null,
+  "base_model": "ridloabelian/turath-dalil-reranker-nli-onnx",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "LiteRT: High-Performance On-Device Machine Learning Framework",
+      "url": "https://developers.google.com/edge/litert",
+      "snippet": "Dec 4, 2026 · LiteRT (formerly TensorFlow Lite) is Google's framework for running ML and generative AI models on-device, with …Read more"
+    },
+    {
+      "title": "GitHub - google-ai-edge/LiteRT: LiteRT, successor to TensorFlow Lite ...",
+      "url": "https://github.com/google-ai-edge/litert",
+      "snippet": "LiteRT continues the legacy of TensorFlow Lite as the trusted, high-performance runtime for on-device AI. Featuring advanced …Read more"
+    },
+    {
+      "title": "LiteRT.org",
+      "url": "https://litert.org/",
+      "snippet": "LiteRT.org Lightweight Runtime Solutions High-performance, lightweight runtime libraries and tools."
+    },
+    {
+      "title": "LiteRT-LM Overview | Google AI Edge | Google for Developers",
+      "url": "https://developers.google.com/edge/litert-lm/overview",
+      "snippet": "3 days ago · LiteRT-LM is the production-ready orchestration layer to run LLMs with LiteRT, engineered for high-performance, cross …Read more"
+    },
+    {
+      "title": "LiteRT Community (FKA TFLite) - Hugging Face",
+      "url": "https://huggingface.co/litert-community",
+      "snippet": "DJemma: Hands-Free Music-Making with On-Device Gemma SwarmMind: Robots with Redundant Inference! Every question within …Read more"
+    }
+  ]
+}

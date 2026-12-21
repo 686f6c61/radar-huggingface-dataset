@@ -2,103 +2,115 @@
 
 ## Resumen
 
-Chotu-TTS v0.3 es un modelo de síntesis de voz (text-to-speech) ultraligero desarrollado por KingNish, con 792.489 parámetros y un peso cuantizado en INT8 de menos de 1 MB (0,973 MB en el archivo `chotu_tts_v0_3_int8_all.onnx`). Su propuesta principal es ofrecer TTS en streaming de baja latencia (5 ms de TTFA, tiempo hasta el primer audio) ejecutable en un único núcleo de CPU o en WebAssembly, lo que lo sitúa en el segmento de edge AI y aplicaciones de voz en navegador.
+Chotu-TTS v0.3 es un modelo de síntesis de voz (text-to-speech) de código abierto desarrollado por KingNish, diseñado específicamente para despliegue en el borde (edge) y en navegador. Con 792.489 parámetros y un peso INT8 de apenas 0,95 MB, el modelo prioriza la eficiencia extrema sobre la calidad de estudios: se ejecuta en un único núcleo de CPU a velocidades de hasta 125x tiempo real y puede compilarse a WebAssembly. La salida es audio PCM de 24 kHz.
 
-El modelo se distribuye en formato ONNX (opset 17) con tres variantes: INT8 completamente cuantizado, INT8 solo en MatMul y FP32 de referencia. Genera audio a 24 kHz e incluye 8 voces integradas y combinables (896 bytes cada una, vector de 224 valores float32), con acentos de inglés estadounidense y británico, tanto masculinas como femeninas.
+La propuesta diferencial es el streaming dúplex: el modelo acepta tokens de un LLM en streaming y emite fragmentos continuos de audio con un time-to-first-audio (TTFA) de 5 ms, eliminando el silencio de espera típico de los sistemas TTS que bufferizan por frases. Esto lo hace relevante para agentes de voz en tiempo real, asistentes embebidos y aplicaciones web sin GPU.
 
-Su relevancia actual radica en la combinación de tamaño sub-megabyte, licencia Apache 2.0 y capacidad de streaming dúplex (acepta tokens de un LLM y emite audio simultáneamente), lo que elimina el silencio de espera típico de los sistemas TTS basados en acumulación de frases completas.
+El modelo se distribuye en formato ONNX (opset 17) con cuantización INT8 y FP32, bajo licencia Apache 2.0, e incluye 8 voces integradas mezclables (inglés estadounidense y británico, masculinas y femeninas) de 896 bytes cada una.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de streaming con decodificador XSA (4 bucles, `dec_dim=160`, 4 cabezas) y vocoder ConvNeXt con FFT integrada (n_fft=512, 257 bins) |
-| Parametros totales | 792.489 (792K) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS; procesa tokens de texto en streaming) |
-| Tipos de cuantizacion | INT8 (todo el grafo), INT8 en MatMul, FP32 |
-| Idiomas soportados | Inglés (variantes US y UK) |
+| Arquitectura | Decoder con streaming XSA + vocoder, condicionamiento FiLM por bloque; ONNX opset 17 |
+| Parámetros totales | 792.489 (792K) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de contexto textual) |
+| Tipos de cuantización | INT8 (all-quantized y MatMul-only) y FP32 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17) |
+| Formato de pesos | ONNX (INT8 y FP32) |
+| Frecuencia de muestreo | 24 kHz |
+| Voces integradas | 8 (af_heart, am_fenrir, am_michael, af_bella, am_adam, bf_emma, bm_lewis, af_nicole) |
+| Streaming | Dúplex, TTFA de 5 ms en CPU |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de v0.3 se describe en la model card como un decodificador de streaming expandido con `dec_dim=160`, 4 cabezas de atención de dimensión 40, 4 bucles de decodificación y un lookahead de 2. La condición de hablante se inyecta mediante FiLM por bloque, tanto en cada bucle XSA del decodificador (K=4) como en los 4 bloques ConvNeXt del vocoder (`film_hidden=16`). El vocoder incorpora una FFT de streaming compacta con ventana sqrt-Tukey COLA exacta y una RFFT/IRFFT radix-16x32 Cooley-Tukey de 14 KB sin dependencias DSP externas. La cuantización INT8 es segura para FFT, preservando la precisión de fase del vocoder dentro de un único archivo ONNX.
+La arquitectura de v0.3 se detalla parcialmente en la model card: un decoder de streaming con `dec_dim=160`, `dec_heads=4`, `head_dim=40`, `dec_loops=4` y `dec_lookahead=2`, seguido de un vocoder. El condicionamiento de hablante se inyecta mediante FiLM (Feature-wise Linear Modulation) por bloque en cada bucle XSA del decoder (`K=4`) y en el vocoder. El modelo opera a 24 kHz y se exporta a ONNX opset 17.
 
-No se han publicado en la información disponible detalles sobre el conjunto de datos de entrenamiento, el número de tokens o muestras de audio utilizadas, ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se especifica el proceso de destilación o compresión que permitió reducir el modelo a 792K parámetros.
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, el proceso de alineación (RLHF/DPO) ni detalles del vocoder más allá de su existencia y del condicionamiento FiLM. La innovación técnica destacable es el streaming dúplex con TTFA de 5 ms, que permite alimentar tokens de un LLM y producir audio simultáneamente sin bufferizar por frases.
 
 ## Capacidades
 
-- Síntesis de voz en inglés (US y UK) a 24 kHz con 8 voces integradas y combinables.
-- Streaming dúplex: acepta tokens de texto (por ejemplo, de un LLM) y emite fragmentos de audio de forma continua con 5 ms de TTFA.
-- Ejecución en CPU de un solo núcleo con velocidades de hasta 125x tiempo real (variante INT8 MatMul).
-- Despliegue en WebAssembly para aplicaciones de navegador.
-- Control de hablante mediante vectores de 224 float32 (896 bytes por voz) e inyección FiLM por bloque.
-- No soporta tool calling, agentes, visión ni otras modalidades fuera del audio.
-- Capacidad multilingüe limitada al inglés.
+- Síntesis de voz en inglés a 24 kHz con 8 voces integradas mezclables (896 bytes por voz, 224 valores float32).
+- Streaming dúplex: entrada de tokens de LLM y salida continua de audio con TTFA de 5 ms en CPU.
+- Ejecución en un único núcleo de CPU con velocidades de hasta 125x tiempo real (build INT8 MatMul).
+- Despliegue en navegador mediante WebAssembly.
+- Cuantización INT8 con impacto mínimo en calidad (RTF 0.0080-0.0104 en CPU).
+- No soporta tool calling, agentes, visión ni audio de entrada: es exclusivamente un modelo TTS.
+- Capacidad multilingüe limitada al inglés (variantes US y UK).
 
 ## Casos de uso
 
-- Agentes de voz en tiempo real: el modelo puede conectarse a la salida de tokens de un LLM y emitir audio con 5 ms de TTFA, eliminando la espera de acumulación de frases en asistentes conversacionales.
-- Aplicaciones web de accesibilidad: al compilarse a WASM con un peso de 0,95 MB, puede integrarse en el navegador para leer contenido en voz alta sin servidor ni conexión.
-- Dispositivos embebidos y edge: con 792K parámetros y ejecución en un solo núcleo de CPU a ~96x RT, es viable en microcontroladores con recursos limitados o Raspberry Pi para avisos y notificaciones habladas.
-- Sistemas de atención al cliente telefónica: la latencia de 5 ms y el streaming continuo permiten respuestas naturales en IVR y menús interactivos donde la espera degrada la experiencia.
-- Generación de audio para prototipos y pruebas: la licencia Apache 2.0 y el tamaño reducido facilitan la integración en pipelines de CI para generar locuciones de prueba sin coste de GPU.
-- Lectura de notificaciones en aplicaciones móviles o de escritorio: el modelo puede ejecutarse localmente en CPU para anunciar alertas y mensajes sin enviar texto a servicios externos.
-- Sistemas de navegación y avisos en vehículo: la baja latencia y el consumo mínimo de recursos permiten integrarlo en unidades con CPU limitada para instrucciones habladas.
+- Agentes de voz en tiempo real: el modelo acepta tokens de un LLM en streaming y emite audio con 5 ms de TTFA, lo que permite conversaciones naturales sin el silencio de espera de los TTS que bufferizan por frases. Adecuado para asistentes conversacionales en CPU.
+- Aplicaciones web sin servidor: al compilarse a WebAssembly y ocupar menos de 1 MB en INT8, puede embeberse en una página web para leer contenido dinámico o accesibilidad sin depender de APIs externas de TTS.
+- Dispositivos embebidos y edge: con 792K parámetros y 0,95 MB, cabe en microcontroladores con recursos limitados y se ejecuta a 96-125x tiempo real en un solo núcleo de CPU, lo que permite síntesis local en dispositivos IoT.
+- Lectura de notificaciones y alertas en sistemas embebidos: la baja latencia y el tamaño reducido lo hacen viable para anuncios de voz en paneles industriales, electrodomésticos o vehículos sin GPU.
+- Prototipado y demos interactivas: el Space de Hugging Face y el paquete `chotu-tts` en PyPI permiten integrar TTS en demos de LLM en minutos, con 8 voces listas para usar y mezcla de voces para ajustar el timbre.
+- Sistemas de accesibilidad en kioscos o terminales: síntesis local de texto a voz en inglés para interfaces de punto de venta o terminales de información, sin conexión a internet y con licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Mean UTMOS | 4,348 (rango 4,000-4,469) |
-| MCD | 3,28 dB |
-| Mel80 L1 | 0,444 |
-| F0 RMSE | 19,24 Hz |
-| F0 Corr | 0,938 |
-| Dynamic Range | 74,31 dB |
+| Mean UTMOS | 4.348 (rango 4.000-4.469) |
+| MCD | 3.28 dB |
+| Mel80 L1 | 0.444 |
+| F0 RMSE | 19.24 Hz |
+| F0 Corr | 0.938 |
+| Dynamic Range | 74.31 dB |
 
-| Archivo | Tamano | RTF (CPU) | Velocidad tiempo real |
-|---|---|---|---|
-| `chotu_tts_v0_3_int8_all.onnx` | 0,973 MB | 0,0104 | ~96x RT |
-| `chotu_tts_v0_3_int8_mm.onnx` | 1,282 MB | 0,0080 | 125x RT |
-| `chotu_tts_v0_3_fp32.onnx` | 3,223 MB | 0,0111 | ~90x RT |
+| Fichero | Tamaño | RTF (CPU) | Velocidad tiempo real |
+|---|---:|---:|---:|
+| `chotu_tts_v0_3_int8_all.onnx` | 0.973 MB | 0.0104 | ~96x RT |
+| `chotu_tts_v0_3_int8_mm.onnx` | 1.282 MB | 0.0080 | 125x RT |
+| `chotu_tts_v0_3_fp32.onnx` | 3.223 MB | 0.0111 | ~90x RT |
 
-UTMOS por voz: `af_heart` 4,469; `am_fenrir` 4,469; `am_michael` 4,438; `af_bella` 4,406; `am_adam` 4,375; `bf_emma` 4,312; `bm_lewis` 4,312; `af_nicole` 4,000.
+| Voz | Acento / Género | UTMOS |
+|---|---|---:|
+| `af_heart` | US English Female | 4.469 |
+| `am_fenrir` | US English Male | 4.469 |
+| `am_michael` | US English Male | 4.438 |
+| `af_bella` | US English Female | 4.406 |
+| `am_adam` | US English Male | 4.375 |
+| `bf_emma` | UK English Female | 4.312 |
+| `bm_lewis` | UK English Male | 4.312 |
+| `af_nicole` | US English Female | 4.000 |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está diseñado para CPU y WASM, con un peso de 0,95 MB en INT8.
-- GPU recomendadas: no aplica; el despliegue objetivo es CPU de un solo núcleo o navegador.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU; el consumo de memoria es inferior a 1 MB para los pesos INT8.
-- Opciones de despliegue: ONNX Runtime (CPU y WASM), con optimización de grafo ORT incluida en la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS ONNX).
-- Latencia y throughput: 5 ms de TTFA en streaming dúplex; RTF de 0,0080-0,0111 según variante, equivalente a 90x-125x tiempo real en CPU.
+- VRAM estimada: no requiere GPU; el modelo está diseñado para CPU. El build INT8 all-quantized ocupa 0,973 MB y el FP32 3,223 MB en disco.
+- GPU recomendadas: no aplica; el modelo no está pensado para GPU. Cualquier CPU moderna es suficiente.
+- Cabe en cualquier CPU de consumo, microcontrolador con al menos unos pocos MB de RAM y en navegador vía WASM.
+- Opciones de despliegue: ONNX Runtime (CPU), WebAssembly en navegador, paquete `chotu-tts` en PyPI, y el Space de Hugging Face para demo.
+- Latencia y throughput: TTFA de 5 ms en CPU en modo dúplex; RTF de 0.0080 a 0.0111 según build, equivalente a 90-125x tiempo real en un único núcleo de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano desplegable | Streaming | Hardware | Licencia |
-|---|---|---|---|---|---|
-| Chotu-TTS v0.3 | 792K | 0,95 MB (INT8 ONNX) | Duplex (5 ms TTFA) | CPU un nucleo / WASM | Apache 2.0 |
+| Modelo | Parámetros | Tamaño desplegable | Streaming | Hardware | Licencia |
+|---|---:|---:|---|---|---|
+| **Chotu-TTS v0.3** | **792K** | **0.95 MB (INT8 ONNX)** | **Dúplex, TTFA 5 ms** | **CPU / WASM** | **Apache 2.0** |
 | KittenTTS-nano (v0.8) | ~15M | ~24 MB (ONNX cuantizado) | Chunk / frase | CPU / WASM | Apache 2.0 |
 | Piper VITS (medium) | ~15M-30M | ~63 MB (ONNX por voz) | Nivel de frase | CPU | GPL-3.0 / MIT + por voz |
 | Kokoro-82M (ONNX) | 82M | ~92 MB (INT8 ONNX) | Nivel de frase | CPU / WASM / GPU | Apache 2.0 |
-| F5-TTS (v1 Base) | ~335M | ~1,35 GB (safetensors) | Flow-matching por chunks | GPU recomendada | CC-BY-NC-4.0 |
+| F5-TTS (v1 Base) | ~335M | ~1.35 GB (safetensors) | Flow-matching por chunks | GPU recomendada | CC-BY-NC-4.0 |
 
-Chotu-TTS v0.3 es entre 19 y 100 veces más pequeño que las alternativas de la tabla, a costa de un alcance lingüístico limitado al inglés y de un conjunto de voces fijo.
+Chotu-TTS v0.3 es entre 19 y 100 veces más pequeño que sus alternativas y el único con streaming dúplex a nivel de token con TTFA de 5 ms. La contrapartida es un idioma único (inglés) y un conjunto limitado de 8 voces fijas, frente a modelos como Kokoro o F5-TTS que ofrecen mayor expresividad y clonación de voz.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (variantes US y UK); no hay soporte multilingüe ni de castellano.
-- Las 8 voces integradas son fijas, aunque combinables; no se documenta clonación de voz ni adaptación a nuevos hablantes.
-- Al ser un modelo de 792K parámetros, la naturalidad y prosodia estarán por debajo de modelos de mayor tamaño como Kokoro-82M o F5-TTS en textos complejos.
-- No se han publicado detalles sobre sesgos del dataset de entrenamiento ni sobre el proceso de evaluación subjetiva (MOS humano).
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que las voces integradas no arrastren restricciones adicionales no documentadas.
-- La información de benchmarks se limita a métricas automáticas (UTMOS, MCD, F0); no hay comparativas ciegas con modelos de referencia.
-- El repositorio figura con tamaño 0,0 GB en los metadatos de Hugging Face, lo que puede indicar que los pesos se alojan en archivos LFS o en un espacio separado; verificar la disponibilidad real de los archivos antes de integrarlo en producción.
+- Solo soporta inglés (variantes US y UK); no hay soporte multilingüe documentado.
+- Conjunto de voces cerrado: 8 voces integradas; no se documenta clonación de voz ni zero-shot voice cloning.
+- No se han publicado datos sobre sesgos del dataset de entrenamiento ni sobre el proceso de entrenamiento (tokens, composición, alineación).
+- Riesgo de artefactos y menor naturalidad frente a modelos de mayor tamaño (UTMOS medio 4.348, con la voz `af_nicole` en 4.000, el mínimo del rango).
+- Licencia Apache 2.0: permite uso comercial sin restricciones, a diferencia de F5-TTS (CC-BY-NC-4.0) o Piper (GPL-3.0 en algunos componentes).
+- El tamaño del repositorio en Hugging Face figura como 0.0 GB, lo que puede indicar que los ficheros ONNX se distribuyen por otras vías o que el dato está incompleto; conviene verificar los ficheros reales antes de desplegar.
+- Para producción en idiomas distintos del inglés o con requisitos de calidad de estudio, será necesario recurrir a modelos de mayor tamaño.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KingNish/Chotu-TTS-v0.3
-- Demo en Space: https://huggingface.co/spaces/KingNish/Chotu-TTS
-- Archivo INT8 completo: https://huggingface.co/KingNish/Chotu-TTS-v0.3/blob/main/chotu_tts_v0_3_int8_all.onnx
-- Paper, blog o repositorio adicional: no disponible en la información proporcionada.
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/KingNish/Chotu-TTS
+- Repositorio GitHub: https://github.com/KingNish24/chotu-tts
+- Paquete PyPI: https://pypi.org/project/chotu-tts/
+- Fichero INT8 all-quantized: https://huggingface.co/KingNish/Chotu-TTS-v0.3/blob/main/chotu_tts_v0_3_int8_all.onnx

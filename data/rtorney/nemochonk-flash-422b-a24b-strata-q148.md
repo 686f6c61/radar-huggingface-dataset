@@ -1,100 +1,105 @@
 # RTorney/NemoChonk-Flash-422B-A24B-Strata-Q148
 
 ## Resumen
-NemoChonk-Flash-422B-A24B-Strata-Q148 es una cuantización asimétrica de tres niveles del checkpoint mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario RTorney (Ruben Torney). El modelo base es un Mixture-of-Experts (MoE) de arquitectura Mistral 5 Flash con 422.000 millones de parámetros totales y 24.000 millones activos por token, ventana de contexto de 1.048.576 tokens y capacidad de visión (pipeline image-text-to-text). El objetivo de esta versión es reducir el peso del modelo original de 240,57 GiB a 149,65 GiB en texto (155,15 GiB con el módulo de predicción multi-token y el codificador de visión), de modo que pueda ejecutarse en estaciones de trabajo locales con 48 GiB de VRAM y 128 GiB de RAM sin recurrir a paginación en NVMe.
 
-La cuantización mantiene el tronco denso en FP8-E4M3 con bloques de 32 (UE8M0), conserva embeddings, lm_head, normalizaciones, routers e hyper-connections en BF16/F32 sin pérdida, y aplica tres niveles de precisión a los expertos enrutados según su frecuencia de activación: los expertos "calientes" (top-56 por capa, 2.016 en total) se mantienen en MXFP4 nativo sin pérdida (4,25 bpw), los "templados" pasan a Strata S3_K (3,25 bpw) y los "fríos" a Strata S2_K (2,25 bpw). El autor reporta una fidelidad media de 19,97 dB de SQNR y 0,99417 de similitud coseno en la salida de las 36 capas MoE.
+NemoChonk-Flash-422B-A24B-Strata-Q148 es una cuantizacion asimetrica calibrada en tres niveles del modelo mistralai/NemoChonk-Flash-422B-A24B-Preview, un transformer Mixture-of-Experts (MoE) de 422.000 millones de parametros totales y 24.000 millones activos. Lo desarrolla Ruben Torney (RTorney) y se publica en Hugging Face con la licencia mistral-5-ecosystem-open-weight-license. El pipeline declarado es image-text-to-text, por lo que el checkpoint incluye codificador de vision ademas del modelo de lenguaje.
 
-Es relevante porque propone una alternativa práctica a la inferencia en la nube para un modelo de 422B: la cuantización asimétrica basada en telemetría real de enrutamiento (distribución Zipf) permite que el 52,66 % del tráfico de tokens recaiga sobre expertos que caben íntegros en GPU, mientras el resto se reparte entre RAM y VRAM. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y el tamaño del repo figura como 0,0 GB, por lo que la disponibilidad efectiva de los pesos no está confirmada por los metadatos.
+El problema que resuelve es de memoria: el checkpoint original en BF16 + MXFP4 pesa 240,57 GiB, lo que obliga a paginar en NVMe en estaciones de trabajo con 48 GiB de VRAM y 128 GiB de RAM. Esta version reduce el modelo de texto a 149,65 GiB (un 37,8% menos) y a 155,15 GiB sumando el shard MoE de Multi-Token Prediction (profundidad 3, 3,82 GiB) y el codificador de vision de 30 capas (1,69 GiB), con una KLD mediana de 0,00725 y un 89,77% de coincidencia Top-1 frente al modelo base.
+
+La relevancia es practica: permite ejecutar un modelo MoE de 422B en dos RTX 3090 con 128 GiB de RAM sin swap a SSD, algo inviable con el checkpoint original. La cuantizacion mezcla MXFP4, FP8 y esquemas S3_K/S2_K calibrados por capa y por experto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (Mistral 5 Flash), 92 subcapas, 52 bloques: 12 bloques DSA (topk=2048) + 40 bloques GDP |
-| Parametros totales | 422B |
-| Parametros activos | 24B (10 de 512 expertos enrutados + 1 experto compartido siempre activo, en 36 capas MoE) |
-| Longitud de contexto | 1.048.576 tokens (1M), con caché KV en FP8 e indexador DSA en FP8 |
-| Tipos de cuantizacion | FP8-E4M3 block-32 (UE8M0) en tronco denso y mixers; MXFP4 nativo sin pérdida (4,25 bpw) en expertos calientes; Strata S3_K (3,25 bpw) en expertos templados; Strata S2_K (2,25 bpw) en expertos fríos; BF16/F32 sin pérdida en embeddings, lm_head, normas, routers e hyper-connections |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | Strata nativo (sin GGML); shards separados strata-mtp y strata-vision |
-| Tamano texto | 149,65 GiB (frente a 235+ GiB del upstream) |
-| Tamano completo | 155,15 GiB (incluye MTP de 3,82 GiB y visión de 1,69 GiB) |
-| Fidelidad MoE | 19,97 dB SQNR medio, 0,99417 coseno de salida medio (mín. 15,76 dB / 0,98668; máx. 27,65 dB / 0,99914) |
-| Pipeline | image-text-to-text |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), con MTP (Multi-Token Prediction, depth=3) y codificador de vision de 30 capas |
+| Parametros totales | 422B (segun nombre del modelo) |
+| Parametros activos | 24B (segun nombre del modelo) |
+| Longitud de contexto | no disponible (el vocabulario lm_head es de 262.144 tokens; la ventana de contexto no se especifica) |
+| Tipos de cuantizacion | Asimetrica en 3 niveles: MXFP4, FP8, S3_K y S2_K (calibrada por capa/experto) |
+| Idiomas soportados | no disponible (la model card menciona paridad bilingue en prosa francesa durante la evaluacion) |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | no disponible explicitamente (repo de 166,6 GB; se mencionan shards) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE de Mistral 5 Flash con 422B de parámetros totales y 24B activos, compuesto por 52 bloques y 92 subcapas. Doce bloques emplean DSA (atención dispersa con topk=2048) y cuarenta emplean GDP. Cada token se enruta a 10 de 512 expertos enrutados más un experto compartido siempre activo, lo que da un total de 18.432 expertos enrutados repartidos en 36 capas MoE. El checkpoint upstream se distribuye en BF16 + MXFP4 y pesa 240,57 GiB.
 
-La innovación de esta versión es la cuantización asimétrica en tres niveles calibrada con tráfico real: el autor ejecutó un forward exacto sobre 32 secuencias de 384 tokens y observó que la activación de expertos sigue una ley de potencias Zipf. Los 2.016 expertos más frecuentes (10,9 % del total) absorben el 52,66 % del tráfico de enrutamiento (hasta el 65,4 % en la capa L33) y se conservan en MXFP4 sin pérdida (21,96 GiB, fijados en VRAM). Los 6.432 expertos templados (35,65 % del tráfico) se cuantizan con Strata S3_K (53,59 GiB) usando fwht64 + Block-LDL + MACaQ, y los 9.984 expertos fríos (11,69 % del tráfico, 0 % en capas de borde) con Strata S2_K (57,58 GiB). No se practica poda ni eliminación de capas. El paquete incluye además un shard de predicción multi-token (MTP, profundidad 3) de 3,82 GiB con 64 expertos MXFP4, 128 S3_K y 320 S2_K (coseno 0,98278), y un codificador de visión ViT de 30 capas de 1,69 GiB con patch-merge nativo a 1540 px.
+El modelo base es un transformer MoE de 422B parametros totales con 24B activos por token. Incluye 52 bloques acumulativos (92 subcapas), 36 capas MoE con enrutador Top-10, un lm_head de 262.144 tokens en FP32, una cabeza MTP de profundidad 3 para decodificacion especulativa y un codificador de vision de 30 capas. El checkpoint original combina BF16 y MXFP4.
 
-No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO.
+Esta version no es un reentrenamiento: es una cuantizacion post-entrenamiento calibrada. El autor reporta que el 29,0% de las rutas no vistas permanecen en MXFP4, el 33,9% en S3_K y el 37,1% en S2_K, con una concentracion 2,65x en Hot-56. La evaluacion se hizo con un forward pass acumulativo completo de 52 bloques sobre 10.220 tokens estrictamente fuera del corpus de calibracion, midiendo divergencia de logits sobre la distribucion completa de 262.144 tokens. No se dispone de datos sobre el dataset de entrenamiento original, el numero de tokens vistos ni si hubo RLHF o DPO.
 
 ## Capacidades
-- Generación de texto y razonamiento en un modelo MoE de 422B con 24B activos.
-- Capacidad de visión: pipeline image-text-to-text con codificador ViT de 30 capas y patch-merge nativo a 1540 px.
-- Predicción multi-token (MTP, profundidad 3) para decodificación especulativa, con shard dedicado de 3,82 GiB.
-- Ventana de contexto de 1.048.576 tokens, con caché KV en FP8 e indexador DSA en FP8 para atender contextos largos.
-- Atención dispersa (DSA, topk=2048) en 12 de los 52 bloques, orientada a eficiencia en contexto largo.
-- Capacidades multilingües: no disponible (los idiomas no están declarados en el repositorio).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explícito (etiquetas think): no disponible.
+
+- Generacion de texto y razonamiento en dominios STEM, matematicas, economia y logica (20/20 en multiple-choice zero-shot).
+- Generacion de codigo en Go, TypeScript, Python y C++20 con preservacion casi sin perdida (96,14% Top-1 en codigo no visto).
+- Capacidades multimodales de imagen a texto mediante el codificador de vision de 30 capas incluido en el repo.
+- Decodificacion especulativa mediante cabeza MTP de profundidad 3, con autoaceptacion Top-1 del 68,21% frente al 68,75% del base.
+- Salida estructurada tipo JSON y comportamiento de agente, con 91,98% Top-1 en JSON/agente y prosa francesa no vista.
+- Capacidades multilingues: la model card cita paridad bilingue en prosa francesa, pero no se declara la lista completa de idiomas.
+- Soporte de tool calling y function calling: no disponible explicitamente en la informacion proporcionada.
 
 ## Casos de uso
-- Inferencia local de un modelo de 422B en estaciones de trabajo de doble GPU: el formato Strata-Q148 reduce el peso a 149,65 GiB (155,15 GiB con MTP y visión), lo que permite cargarlo en 48 GiB de VRAM más 128 GiB de RAM sin paginación en NVMe. Es el escenario principal declarado por el autor.
-- Procesamiento de documentos extensos y análisis de repositorios completos: la ventana de 1M tokens con caché KV en FP8 y atención DSA (topk=2048) permite pasar manuales, bases de código o expedientes largos en una sola petición sin troceado.
-- Decodificación especulativa acelerada: el shard MTP de profundidad 3 (3,82 GiB, 53,41 % de tráfico MXFP4, coseno 0,98278) puede usarse como borrador para reducir la latencia de generación en el modelo principal.
-- Tareas multimodal imagen-texto: el codificador de visión ViT de 30 capas (1,69 GiB, 1540 px) permite describir imágenes, extraer texto de capturas o responder preguntas sobre diagramas y documentos escaneados.
-- Despliegue en una sola GPU de 96 GiB (RTX PRO 6000) con 128 GiB de RAM: el tronco denso, los 2.016 expertos calientes y unos 4.500 expertos templados caben en VRAM, lo que reduce la latencia de los tokens que caen en esos expertos.
-- Despliegue en estaciones con memoria unificada de 192–256 GiB: el paquete completo (texto, MTP y visión) queda residente al 100 % en memoria unificada, útil para prototipado e investigación sin infraestructura de centro de datos.
-- Evaluación de técnicas de cuantización asimétrica: el repositorio publica telemetría por capa (SQNR, coseno de salida, coseno latente) y el mapa de colocación de memoria, lo que sirve como referencia reproducible para investigar cuantización guiada por enrutamiento.
+
+- Inferencia local en estacion de trabajo dual-GPU: el checkpoint cabe en 48 GiB de VRAM mas 128 GiB de RAM sin paginacion a NVMe, lo que permite servir el modelo en un equipo propio con dos RTX 3090.
+- Generacion de codigo en produccion: el 96,14% de coincidencia Top-1 en codigo no visto (Go, TypeScript, Python, C++20) lo hace adecuado para autocompletado y refactorizacion integrados en pipelines de CI/CD.
+- Razonamiento matematico y demostraciones: el 94,08% Top-1 en matematicas y pruebas no vistas permite usarlo en asistencia a demostracion formal y resolucion algebraica.
+- Agentes con salida JSON estricta: el 91,98% Top-1 en JSON/agente no visto respalda pipelines de agentes que requieren esquemas de salida validos de forma consistente.
+- Analisis de imagenes con descripcion textual: el pipeline image-text-to-text y el codificador de vision de 30 capas permiten tareas de captioning, extraccion de informacion de documentos escaneados y respuesta visual a preguntas.
+- Aceleracion de inferencia con MTP: la cabeza de decodificacion especulativa mantiene el 65,85% de aceptacion esperada, reduciendo latencia en generacion autoregresiva de contexto largo.
+- Evaluacion comparativa de cuantizaciones: el informe KLD publicado permite usar este checkpoint como referencia para medir el impacto de esquemas de cuantizacion asimetrica en modelos MoE grandes.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son métricas de fidelidad de la cuantización:
 
-| Metrica | Valor |
-|---|---|
-| SQNR medio MoE (36 capas) | 19,97 dB |
-| Coseno de salida medio | 0,99417 |
-| SQNR mínimo / máximo | 15,76 dB (0,98668) / 27,65 dB (0,99914) |
-| Coseno latente medio | 0,99745 |
-| Coseno del shard MTP (d=3) | 0,98278 |
-| Trafico absorbido por expertos calientes | 52,66 % (pico 65,4 % en L33) |
-| Trafico absorbido por expertos templados | 35,65 % |
-| Trafico absorbido por expertos fríos | 11,69 % |
+Resultados de la cuantizacion frente al modelo base (240,57 GiB), medidos sobre 10.220 tokens no vistos:
+
+| Dominio | Tokens | KLD media | KLD mediana | Top-1 | Top-5 | Notas |
+|---|---:|---:|---:|---:|---:|---|
+| Codigo no visto (Go/TS/Py/C++20) | 2.044 | 0,0235 | 0,00179 | 96,14% | 100,00% | Preservacion casi sin perdida |
+| Matematicas y pruebas no vistas | 2.044 | 0,0402 | 0,00413 | 94,08% | 99,95% | Fidelidad algebraica |
+| JSON/agente y prosa francesa | 2.044 | 0,0498 | 0,00497 | 91,98% | 99,71% | Paridad de esquema y bilingue |
+| WikiText-2 Test | 4.088 | 0,3020 | 0,03300 | 83,32% | 96,33% | PPL 6,007 a 6,256 (+4,16%) |
+| Global | 10.220 | 0,1435 | 0,00725 | 89,77% | 98,46% | Coseno de lectura 0,9547 |
+
+| Subsystema | Base (240,57 GiB) | Strata-Q148 (149,65 GiB) | Delta |
+|---|---:|---:|---|
+| Multiple-choice zero-shot (20 preguntas) | 20/20 (100%) | 20/20 (100%) | Paridad exacta |
+| Acuerdo de enrutador MoE Top-10 (36 capas) | 100% | 89,77% medio | Estable en 92 subcapas |
+| Autoaceptacion Top-1 de cabeza MTP | 68,75% | 68,21% | -0,54% |
+| Aceptacion especulativa esperada MTP | 67,19% | 65,85% | -1,34% |
+| Cabeza MTP frente a MTP base (4.072 posiciones) | Referencia | KLD 0,1914 (mediana 0,0312), Top-1 86,42% / Top-5 97,15% | Comprimida a 3,82 GiB |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM y memoria: 176 GiB de memoria rápida total (48 GiB VRAM + 128 GiB RAM) para el objetivo principal, con 38,5 GiB de VRAM ocupados por el tronco denso y los 2.016 expertos calientes MXFP4, 111,2 GiB de RAM para S3_K y S2_K, y unos 9,5 GiB de VRAM libres para la caché KV en FP8.
-- GPU recomendadas: 2x RTX 3090 o 2x RTX 4090 (48 GiB VRAM) con 128 GiB RAM como configuración objetivo; 1x RTX PRO 6000 (96 GiB VRAM) con 128 GiB RAM para mayor residencia en VRAM; 2x RTX 5090 (64 GiB VRAM) con 128 GiB RAM para hardware FP4 nativo; 1x RTX 3090/4090 (24 GiB VRAM) con 192 GiB RAM en modo de descarga intensiva a RAM.
-- Memoria unificada: estaciones con 192–256 GiB o más pueden mantener el paquete completo residente al 100 %.
-- Cabe en GPU de consumo: sí, en configuraciones de doble RTX 3090/4090 o doble RTX 5090; en una sola GPU de 24 GiB solo con descarga parcial a RAM.
-- Opciones de despliegue: el formato es Strata nativo y el autor indica explícitamente "Zero GGML", por lo que no hay soporte GGUF declarado; no se especifican motores de inferencia compatibles (vLLM, llama.cpp, Ollama, TGI: no disponible).
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada: el checkpoint completo ocupa 155,15 GiB (149,65 GiB de texto + 3,82 GiB de MTP + 1,69 GiB de vision); el objetivo declarado es 48 GiB de VRAM mas 128 GiB de RAM.
+- GPU recomendadas: dos RTX 3090 (24 GiB cada una) con 128 GiB de RAM del sistema, sin swap a SSD.
+- Cabe en GPU consumer: si, en configuracion dual-GPU RTX 3090; no cabe en una unica GPU consumer.
+- Opciones de despliegue: no disponible explicitamente; el repo esta orientado a inferencia local en estaciones dual-GPU.
+- Latencia y throughput: no disponibles; la cabeza MTP ofrece un 65,85% de aceptacion especulativa esperada, lo que reduce la latencia frente a generacion autoregresiva pura.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Strata-Q148 (este) | 422B totales / 24B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Repo HF, 0 descargas, 1 like, tamaño de repo 0,0 GB |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (upstream) | 422B totales / 24B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Checkpoint oficial de Mistral; 240,57 GiB en BF16 + MXFP4 |
-| Otras cuantizaciones del mismo modelo base | 422B totales / 24B activos | 1.048.576 | dependiente del autor | no disponible |
-
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Strata-Q148 | 422B totales / 24B activos | no disponible | 89,77% Top-1 frente al base; 20/20 multiple-choice | mistral-5-ecosystem-open-weight-license | Hugging Face, 319 descargas, 10 likes |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | 422B totales / 24B activos | no disponible | Referencia (240,57 GiB) | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- La cuantización introduce pérdida: el SQNR mínimo por capa es de 15,76 dB (coseno 0,98668), por debajo de la media de 19,97 dB; las tareas sensibles a la precisión numérica pueden degradarse.
-- El formato es Strata nativo sin soporte GGML, lo que limita las opciones de despliegue a los motores que implementen ese formato; no se documentan motores compatibles.
-- El repositorio muestra 0 descargas, 1 like y un tamaño de 0,0 GB, lo que sugiere que los pesos pueden no estar publicados o accesibles; conviene verificar antes de planificar su uso.
-- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other": las condiciones de uso comercial no están detalladas en la información disponible y deben consultarse en el archivo LICENSE.md del repositorio.
-- No hay información sobre idiomas soportados, sesgos, tasas de alucinación ni evaluación en tareas estándar; no se han publicado benchmarks de calidad del modelo base ni de la versión cuantizada.
-- El requisito de 48 GiB de VRAM más 128 GiB de RAM (176 GiB de memoria rápida) queda fuera del alcance de estaciones de trabajo convencionales; en configuraciones de una sola GPU de 24 GiB la mayor parte de los expertos se sirve desde RAM, con la latencia asociada.
-- El modelo base es una versión "Preview", por lo que su comportamiento y su licencia pueden cambiar en versiones posteriores.
-- No se especifican capacidades de tool calling, agentes ni modo de razonamiento, por lo que no deben asumirse en producción.
+
+- La cuantizacion introduce una perdida medible: KLD media global de 0,1435 y aumento de perplejidad en WikiText-2 del 4,16% (de 6,007 a 6,256).
+- El acuerdo de enrutador MoE Top-10 baja al 89,77% de media, con un minimo del 85,4% en la capa L86; en tareas muy sensibles al enrutamiento puede haber deriva.
+- La cabeza MTP pierde 0,54 puntos de autoaceptacion Top-1 y 1,34 puntos de aceptacion especulativa esperada, lo que reduce ligeramente la ganancia de velocidad.
+- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other" y no es una licencia open source estandar; es necesario revisar LICENSE.md antes de uso comercial.
+- No se especifica la longitud de contexto soportada ni la lista completa de idiomas, lo que limita la planificacion de despliegues con ventanas largas o requisitos multilingues estrictos.
+- El modelo base es un checkpoint "Preview", por lo que puede cambiar y la cuantizacion depende de esa version concreta.
+- El riesgo de alucinacion es el inherente a un modelo de lenguaje de este tamano; no se han publicado evaluaciones de seguridad o alineacion en la informacion disponible.
+- El despliegue requiere al menos 48 GiB de VRAM mas 128 GiB de RAM; por debajo de esa configuracion se vuelve a la paginacion a NVMe que la cuantizacion trata de evitar.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/RTorney/NemoChonk-Flash-422B-A24B-Strata-Q148
+
+- Hugging Face: https://huggingface.co/RTorney/NemoChonk-Flash-422B-A24B-Strata-Q148
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
 - Sitio del autor: https://rubentorney.com
-- Licencia: LICENSE.md en el repositorio de Hugging Face (no se proporciona URL directa)
+- Informe KLD: kld_benchmark_report.json (incluido en el repositorio)
+- Licencia: LICENSE.md (incluido en el repositorio)

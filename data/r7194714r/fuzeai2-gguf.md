@@ -2,50 +2,51 @@
 
 ## Resumen
 
-FuzeAI2-gguf es un modelo de lenguaje conversacional publicado en formato GGUF por el usuario r7194714R. Segun la model card, se trata de un fine-tuning del modelo base Qwen2.5-Coder-7B-Instruct, convertido a GGUF mediante Unsloth. El repositorio contiene un unico archivo de pesos cuantizado: `Qwen2.5-Coder-7B-Instruct.Q4_K_M.gguf`, con un total de 7.615.616.512 parametros segun los metadatos del Hub y un tamano de repositorio de 4,7 GB.
+FuzeAI2-gguf es un modelo de lenguaje conversacional derivado de Qwen2.5-Coder-7B-Instruct y publicado por el usuario r7194714R en Hugging Face. El autor indica que el modelo fue afinado y convertido a formato GGUF mediante Unsloth, y que la arquitectura base pertenece a la familia Qwen2, segun los tags del repositorio (qwen2, llama.cpp, llama-cpp, unsloth, conversational).
 
-El modelo esta orientado a inferencia local con llama.cpp y Ollama, e incluye un Modelfile de Ollama para despliegue sencillo. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints tipo API de Hugging Face, aunque no se detalla en la model card. Dado que el autor no publica informacion sobre el dataset de fine-tuning, la licencia ni los idiomas soportados, la ficha se limita a los datos verificables del repositorio y del modelo base declarado.
+El repositorio contiene un unico archivo de pesos en precision F16 denominado Qwen2.5-Coder-7B-Instruct.F16.gguf, con 7.615.616.512 parametros totales segun los metadatos del Hub, lo que corresponde a un modelo denso de aproximadamente 7,6 mil millones de parametros. El tamano total del repositorio es de 28,0 GB, coherente con pesos F16 mas posibles archivos auxiliares.
 
-La relevancia de este modelo es limitada: se trata de un fine-tuning comunitario sin documentacion tecnica, sin benchmarks publicados y sin descargas ni likes en el momento de la consulta. Su interes principal es como ejemplo de flujo de trabajo Unsloth + GGUF para cuantizar y desplegar modelos Qwen2.5-Coder en local.
+Su relevancia es limitada: se trata de un fine-tune comunitario sin documentacion tecnica detallada, sin licencia declarada y sin resultados de evaluacion publicados. Resulta util principalmente como ejemplo de flujo de trabajo Unsloth a GGUF para despliegue local con llama.cpp u Ollama, no como un modelo con garantias de calidad o soporte.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder-7B-Instruct, segun la model card) |
-| Parametros totales | 7.615.616.512 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer denso basado en Qwen2 (tag qwen2) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Tipos de cuantizacion | F16 en el repositorio; el formato GGUF permite cuantizaciones adicionales generadas por el usuario con llama.cpp |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (archivo Qwen2.5-Coder-7B-Instruct.F16.gguf) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo fue fine-tuneado y convertido a GGUF con Unsloth, y que el archivo publicado deriva de Qwen2.5-Coder-7B-Instruct. No se especifica la arquitectura interna mas alla de lo que implica el modelo base (transformer decoder-only de la familia Qwen2), ni se detallan hiperparametros de entrenamiento, numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+La arquitectura subyacente es un transformer denso de la familia Qwen2, segun los tags del repositorio y el nombre del archivo de pesos, que apunta a Qwen2.5-Coder-7B-Instruct como modelo base. El autor declara que el modelo fue afinado (finetuned) y convertido a GGUF con Unsloth, una libreria que acelera el fine-tuning y la exportacion a formatos de inferencia local.
 
-La unica innovacion tecnica documentada es el propio pipeline de Unsloth para acelerar el fine-tuning y la conversion a GGUF, junto con la inclusion de un Modelfile de Ollama para despliegue. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste, el uso de RLHF, DPO o SFT, ni sobre innovaciones tecnicas especificas del fine-tune. Tampoco se documenta si el ajuste fue supervisado con datos propios o si se limito a la conversion de formato. El modelo base Qwen2.5-Coder-7B-Instruct es conocido por su orientacion a generacion de codigo e instrucciones, pero las capacidades finales de este fine-tune concreto no estan verificadas en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del Hub.
-- Generacion de codigo, heredada del modelo base Qwen2.5-Coder-7B-Instruct (no verificado con benchmarks en este repositorio).
-- Inferencia local mediante llama.cpp (`llama-cli -hf r7194714R/FuzeAI2-gguf --jinja`).
-- Despliegue con Ollama mediante el Modelfile incluido.
-- Compatibilidad declarada con endpoints (etiqueta `endpoints_compatible`).
-- Soporte de plantilla de chat mediante la bandera `--jinja` de llama.cpp.
-- Capacidades multimodales: no disponibles; la model card menciona `llama-mtmd-cli` como ejemplo generico, pero el unico archivo publicado es un GGUF de texto.
-- Tool calling, agentes, modo thinking, vision y audio: no disponible.
+- Generacion de texto conversacional, segun el tag conversational del repositorio.
+- Generacion y asistencia de codigo, heredada presumiblemente del base Qwen2.5-Coder-7B-Instruct (no verificado en la model card).
+- Ejecucion local mediante llama.cpp con el comando `llama-cli -hf r7194714R/FuzeAI2-gguf --jinja`.
+- Soporte de plantillas de chat mediante la flag `--jinja` de llama.cpp.
+- Despliegue en Ollama mediante el Modelfile incluido en el repositorio.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Capacidades multimodales: la model card menciona `llama-mtmd-cli` como ejemplo generico, pero no se confirma que este modelo concreto tenga vision.
+- Tool calling, function calling, agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede ejecutarse con llama.cpp u Ollama en una maquina de desarrollo para autocompletar y explicar codigo, aprovechando su origen en Qwen2.5-Coder-7B-Instruct y el formato GGUF Q4_K_M, que reduce el peso a unos 4,7 GB.
-- Prototipado de chatbots conversacionales: la etiqueta `conversational` y el soporte de plantilla de chat con `--jinja` permiten montar un chat multi-turno basico en local sin infraestructura cloud.
-- Evaluacion de pipelines de cuantizacion: sirve como caso practico para comparar el comportamiento de un Qwen2.5-Coder-7B-Instruct cuantizado en Q4_K_M frente al modelo original en tareas de generacion de codigo.
-- Despliegue en entornos sin GPU dedicada: al ser un GGUF de 7B en Q4_K_M, puede ejecutarse en CPU con llama.cpp, lo que lo hace util para pruebas en portatiles o servidores sin acelerador.
-- Integracion en flujos de Ollama: el Modelfile incluido permite levantar el modelo con `ollama run` y conectarlo a herramientas que consuman la API local de Ollama.
-- Base para fine-tunings posteriores: al estar documentado el pipeline Unsloth + GGUF, el repositorio puede servir de plantilla para replicar el proceso con otros modelos Qwen2.5.
+- Asistencia de codigo en local: al estar en formato GGUF y derivar de Qwen2.5-Coder-7B-Instruct, puede usarse con llama.cpp para autocompletado y explicacion de codigo en entornos sin conexion, siempre que se valide la calidad del fine-tune.
+- Despliegue en estaciones de trabajo sin GPU dedicada: el formato GGUF permite cuantizaciones Q4/Q5 generadas por el usuario que reducen la huella de memoria a unos pocos GB, facilitando inferencia en CPU.
+- Integracion en Ollama: el Modelfile incluido permite levantar el modelo con `ollama run` para prototipos conversacionales locales y pruebas de prompts.
+- Chat conversacional de proposito general: el tag conversational sugiere uso en dialogos multi-turno, aunque la longitud de contexto no esta documentada y debe medirse antes de produccion.
+- Evaluacion comparativa de fine-tunes comunitarios: util como caso de estudio del pipeline Unsloth a GGUF para investigadores que quieran replicar el flujo.
+- Pruebas de integracion con endpoints compatibles: el tag endpoints_compatible indica que puede servirse detras de APIs estilo OpenAI mediante llama.cpp server u Ollama, para validar pipelines de aplicaciones.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB con la cuantizacion Q4_K_M publicada (archivo de 4,7 GB mas overhead de contexto y KV cache).
-- GPU recomendadas: no disponible en la model card; por tamano, cabe en GPUs consumer de 8 GB o mas (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) y en GPUs de datacenter como A100 o H100 sin problema.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos 8 GB de VRAM para Q4_K_M; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf r7194714R/FuzeAI2-gguf --jinja`) y Ollama mediante el Modelfile incluido. No se documentan otras opciones como vLLM o TGI para este repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en F16: aproximadamente 15,2 GB solo para pesos (7.615.616.512 parametros x 2 bytes), mas overhead de contexto y KV cache, lo que situa el requisito practico en torno a 16-20 GB.
+- VRAM estimada con cuantizacion Q4_K_M (generada por el usuario): aproximadamente 4,5-5 GB de pesos, con overhead adicional segun contexto.
+- GPU recomendadas para F16: A100 40GB, H100, RTX 4090 24GB, RTX 3090 24GB, A6000 48GB.
+- GPU consumer: cabe en RTX 4090/3090 en F16 con contexto moderado; en cuantizacion Q4 cabe en GPUs de 8-12 GB como RTX 3060 12GB, RTX 4060 Ti 16GB o RTX 4070.
+- Despliegue: llama.cpp (`llama-cli -hf r7194714R/FuzeAI2-gguf --jinja`), Ollama (Modelfile incluido), llama.cpp server para endpoints compatibles. vLLM y TGI no son compatibles directamente con GGUF sin conversion previa.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| FuzeAI2-gguf (este) | 7,6B | no disponible | no disponible | GGUF (Q4_K_M) | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-7B-Instruct | 7,6B | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Hugging Face (modelo base) |
-| Fine-tunings comunitarios de Qwen2.5-Coder-7B en GGUF | ~7,6B | variable | variable | GGUF | Hugging Face |
+| FuzeAI2-gguf (este) | 7,6B | no disponible | no disponible | GGUF en HF, 269 descargas | Fine-tune comunitario sin benchmarks |
+| Qwen2.5-Coder-7B-Instruct | 7,6B | 32K (segun documentacion publica del base) | Apache 2.0 (base Qwen) | safetensors y GGUF oficiales | Modelo base presumible; benchmarks publicados por Alibaba |
+| Llama 3.1 8B Instruct | 8B | 128K | Llama Community License | safetensors y GGUF | Alternativa generalista con licencia restrictiva para algunos usos |
+| Mistral 7B Instruct v0.3 | 7,2B | 32K | Apache 2.0 | safetensors y GGUF | Alternativa densa de tamano similar con licencia permisiva |
 
-La comparativa se limita al modelo base declarado, ya que no se dispone de datos de benchmarks ni de licencia del fine-tuning para establecer comparaciones cuantitativas con alternativas.
+La comparativa con el base Qwen2.5-Coder-7B-Instruct es la mas directa: este fine-tune no documenta mejoras medibles sobre el base, por lo que en produccion conviene preferir el modelo oficial salvo que se valide el ajuste.
 
 ## Limitaciones y advertencias
 
-- No se publica licencia: no es posible determinar si el uso comercial esta permitido. Habria que consultar la licencia del modelo base Qwen2.5-Coder-7B-Instruct y la del propio repositorio, que no figura en los metadatos.
-- No se documenta el dataset de fine-tuning ni el proceso de entrenamiento, por lo que no se puede evaluar el riesgo de sesgos introducidos en el fine-tuning.
-- Riesgo de alucinacion: no evaluado; al ser un fine-tuning sin benchmarks publicados, no hay evidencia de su fiabilidad en tareas de codigo o conversacion.
-- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Idiomas soportados no disponibles: no se garantiza un rendimiento multilingue mas alla del comportamiento del modelo base.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validacion externa.
-- La cuantizacion Q4_K_M introduce perdida de precision frente al modelo original en safetensors; no se han publicado comparativas de calidad.
-- La model card menciona `llama-mtmd-cli` para modelos multimodales, pero el unico archivo publicado es de texto; no debe asumirse soporte de vision.
+- Licencia no declarada: no se especifica si el uso comercial esta permitido; debe consultarse al autor antes de cualquier despliegue productivo.
+- Sin benchmarks ni evaluacion publicada: no hay evidencia de que el fine-tune mejore al base Qwen2.5-Coder-7B-Instruct.
+- Sin documentacion de datos de entrenamiento: riesgo de sesgos desconocidos y de comportamientos no previstos introducidos por el dataset de ajuste.
+- Longitud de contexto no documentada: no se puede asumir la ventana del base sin verificacion empirica.
+- Riesgo de alucinacion estandar en modelos de 7B, agravado por la ausencia de evaluaciones.
+- Repositorio con 0 likes y 269 descargas: poca validacion comunitaria.
+- El tag endpoints_compatible y la mencion a `llama-mtmd-cli` no garantizan soporte multimodal real; debe comprobarse.
+- El tamano del repo (28 GB) es superior al de un unico F16 de 7,6B (~15 GB), lo que sugiere archivos adicionales no documentados en la model card.
+- Fecha de creacion en el Hub (2026-12-18) y actualizacion el mismo dia: modelo muy reciente y sin historial de mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/r7194714R/FuzeAI2-gguf
-- Unsloth (herramienta de fine-tuning y conversion a GGUF): https://github.com/unslothai/unsloth
-- Modelo base declarado: Qwen2.5-Coder-7B-Instruct (referencia en la model card, sin enlace directo proporcionado)
+- Hugging Face: https://huggingface.co/r7194714R/FuzeAI2-gguf
+- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Modelo base presumible (Qwen2.5-Coder-7B-Instruct): no se proporciona enlace en la informacion disponible; buscar en https://huggingface.co/Qwen

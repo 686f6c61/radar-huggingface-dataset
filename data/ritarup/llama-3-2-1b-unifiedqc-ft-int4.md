@@ -2,88 +2,102 @@
 
 ## Resumen
 
-Llama-3.2-1B-UnifiedQC-FT-INT4 es una variante cuantizada del modelo Llama 3.2 1B de Meta, publicada por el usuario ritarup en Hugging Face. El identificador y las etiquetas del repositorio indican que se trata de una version sometida a cuantizacion unificada ("UnifiedQC"), ajuste fino ("FT") y conversion a INT4, empaquetada en formato ExecuTorch para su despliegue en dispositivos de borde. El repositorio tiene un tamano de 0,8 GB, coherente con un modelo de 1.000 millones de parametros almacenado en 4 bits.
+Llama-3.2-1B-UnifiedQC-FT-INT4 es un fine-tuning de Llama 3.2 1B Instruct, desarrollado por el equipo formado por Pritish Mondal, Ritendu Sarkar y Ritarup Tripathy para el Bharat AI-SoC Challenge 2026-27 (Problem Statement 5). El modelo está especializado en el análisis de causa raíz y la generación de acciones correctivas para control de calidad de superficies metálicas en entornos industriales, y se distribuye como artefacto `.pte` cuantizado a INT4 para su ejecución completamente offline en dispositivos ARM64.
 
-El modelo base, Llama 3.2 1B, es un transformer decoder-only de Meta disenado para inferencia eficiente en local, con soporte multilingue declarado y una ventana de contexto de 128.000 tokens en su version original. Esta variante concreta no documenta en su model card ningun detalle sobre el proceso de cuantizacion, los datos de ajuste fino ni los resultados obtenidos, por lo que la mayor parte de las especificaciones tecnicas no estan disponibles y deben tratarse como no verificadas.
+La pieza diferencial es su formato de despliegue: se exporta con PyTorch ExecuTorch y el delegado XNNPACK, lo que permite ejecutarlo en Raspberry Pi 5 (con Hailo-8L) y en Android mediante la librería `executorch-android`. El modelo consume telemetría estructurada de inspección visual (familia de material, etiqueta de defecto, grupo, severidad, confianza, área de unión y puntuación de anomalía PatchCore) y produce avisos concisos con el formato `Possible Cause: ... | Recommended Action: ...`.
 
-La relevancia de esta publicacion es limitada pero concreta: ofrece un artefacto listo para ExecuTorch, el runtime de Meta para ejecutar modelos en movil y dispositivos embebidos, lo que facilita probar Llama 3.2 1B en Android, iOS o hardware con recursos muy restringidos. Sin descargas ni likes en el momento de la consulta, se trata de un experimento personal sin validacion comunitaria.
+Con 1.000 millones de parámetros en el modelo base, cuantización INT4 (`8da4w`, `group_size=32`) y una ventana de contexto de solo 256 tokens, el modelo está pensado para ser un componente ligero de soporte a la decisión dentro de un pipeline de visión por computador, no como un asistente generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.2 1B; no detallada en el repo) |
-| Parametros totales | 1.000 millones (aproximado, segun el nombre del modelo base) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en el repo; el modelo base Llama 3.2 1B declara 128.000 tokens |
-| Tipos de cuantizacion | INT4 (segun el nombre del modelo); no se documenta el esquema exacto (por grupo, simetrico/asimetrico) |
-| Idiomas soportados | no disponible en el repo; el modelo base declara soporte multilingue (8 idiomas oficiales) |
-| Licencia | llama3.2 (Llama 3.2 Community License) |
-| Formato de pesos | ExecuTorch (etiqueta `executorch`); no se confirma presencia de safetensors ni GGUF |
-| Tamano del repositorio | 0,8 GB |
-| Pipeline declarado | no disponible |
+| Arquitectura | Transformer decoder-only (Llama 3.2 1B), exportado a ExecuTorch |
+| Parametros totales | 1.000 millones (modelo base Llama 3.2 1B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (`seq_len`) |
+| Tipos de cuantizacion | INT4 `8da4w` con `group_size=32` (XNNPACK) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | `.pte` (PyTorch ExecuTorch), 820,09 MiB (859.922.816 bytes) |
+
+Datos adicionales: tokenizador SentencePiece `tokenizer.model` (2,08 MiB, incluido en los repositorios complementarios); decodificación recomendada `temperature=0.0`, `max_new_tokens=150`; tamaño del repositorio 0,9 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Llama 3.2 1B, un transformer decoder-only con atencion por grupos (GQA) y tokenizador BPE de 128.000 entradas, entrenado por Meta sobre datos multilingues. El proceso de entrenamiento original incluye preentrenamiento masivo seguido de ajuste con RLHF y DPO para alineamiento. Esta variante anade, segun su nombre, una fase de ajuste fino posterior ("FT") y una cuantizacion unificada a INT4 ("UnifiedQC"), pero el autor no publica ni la receta de cuantizacion, ni el dataset de ajuste fino, ni el numero de tokens empleados, ni la metodologia de calibracion.
+El modelo parte de `meta-llama/Llama-3.2-1B-Instruct`, un transformer decoder-only de 1.000 millones de parámetros con atención causal estándar. El fine-tuning se realizó sobre la variante `unsloth/Llama-3.2-1B-Instruct`, y posteriormente se exportó a ExecuTorch con el delegado XNNPACK y cuantización INT4 `8da4w` con `group_size=32`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO adicionales tras el fine-tuning.
 
-El unico dato tecnico verificable es el formato de salida: ExecuTorch, el stack de Meta para exportar y ejecutar modelos PyTorch en dispositivos de borde mediante un runtime ligero y un formato de archivo `.pte`. No se documenta si la exportacion incluye kernels especificos para CPU ARM, DSP o NPU, ni si se ha validado la inferencia en algun dispositivo concreto.
+La innovación técnica relevante no está en la arquitectura del modelo, sino en el pipeline de despliegue: el artefacto `.pte` se ejecuta íntegramente en ARM64 sin conexión, con un `llama_daemon` fijado a los núcleos 2-3 de la CPU del Raspberry Pi 5 y dos hilos de trabajo. El modelo espera la plantilla de chat estándar de Llama 3.2 con la respuesta del asistente pre-rellenada con `Possible Cause: `, lo que fuerza el formato de salida estructurado.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Llama 3.2 1B.
-- Razonamiento basico y respuesta a instrucciones; el ajuste fino adicional podria reforzar el seguimiento de instrucciones, aunque no se documenta.
-- Capacidades multilingues segun el modelo base (no verificadas en esta variante).
-- Ejecucion en dispositivos de borde mediante el runtime ExecuTorch (capacidad del formato, no del modelo en si).
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking, vision ni audio en esta variante.
-- No se documenta ninguna capacidad especial anadida por el ajuste fino.
+- Generación de texto en inglés con formato estructurado de dos campos: `Possible Cause:` y `Recommended Action:`.
+- Razonamiento de causa raíz sobre telemetría de inspección visual: familia de material, etiqueta de defecto, grupo de defecto, severidad, confianza, área de unión y puntuación de anomalía.
+- Cobertura de cinco familias metálicas: `steel_sheet`, `aluminium`, `weld`, `casting` y `machined_part`, más una compuerta `not_metal`.
+- Cobertura de ocho grupos de defecto: `scratch`, `pit_void`, `crack`, `stain_oxide`, `inclusion_slag`, `weld_porosity`, `deformation` y `machining_tear`.
+- Manejo de tres formatos de entrada: defecto detectado, superficie nominal limpia (`PASS`) y rechazo por objeto no metálico (`not_metal`).
+- Generación determinista recomendada (`temperature=0.0`), adecuada para avisos repetibles en planta.
+- No dispone de soporte documentado de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Prototipado en movil con ExecuTorch: el artefacto esta empaquetado para el runtime de Meta, lo que permite cargarlo en una app Android o iOS y medir latencia real de un LLM de 1B en INT4 sin pasar por un servidor.
-- Asistentes offline en dispositivos sin conectividad: al caber en 0,8 GB, el modelo puede residir en almacenamiento local de un telefono o una Raspberry Pi y ofrecer generacion de texto sin depender de la nube.
-- Clasificacion y etiquetado de texto en el dispositivo: tareas de extraccion de entidades, categorizacion de mensajes o resumenes cortos donde la privacidad exige que los datos no salgan del terminal.
-- Autocompletado y sugerencias en aplicaciones de escritorio: integracion en editores o formularios para generar borradores breves con baja latencia y sin coste de API.
-- Evaluacion de tecnicas de cuantizacion: util como punto de partida para comparar la calidad de un Llama 3.2 1B en INT4 frente al modelo original en FP16 en tareas concretas.
-- Educacion e investigacion sobre despliegue en el borde: sirve para estudiar el flujo de exportacion a ExecuTorch, el particionado de operadores y el rendimiento en hardware de bajos recursos.
-- Filtrado previo en pipelines hibridos: usar el modelo local para descartar o preclasificar entradas antes de enviar solo los casos complejos a un modelo mayor en servidor.
+- **Soporte a la decisión en línea de inspección de chapa de acero**: el modelo recibe la telemetría de un detector YOLO11n o PatchCore y devuelve una causa probable y una acción correctiva en menos de 6 segundos en Raspberry Pi 5, lo que permite al operario actuar antes de que el lote avance a la siguiente estación.
+- **Aplicación Android de inspección en planta (DefectLens)**: integrado vía `org.pytorch:executorch-android`, el modelo permite que un técnico con un móvil obtenga un diagnóstico offline de un defecto capturado con la cámara, sin depender de conectividad ni de servicios en la nube.
+- **Nodo C++17 en Raspberry Pi 5 con Hailo-8L**: el `llama_daemon` fijado a los núcleos 2-3 permite ejecutar la inferencia de texto en paralelo a la inferencia de visión en el acelerador Hailo-8L, con un consumo medio de 3,49 W y sin throttling térmico (60,6 °C máximos).
+- **Generación de avisos de planta listos para operario**: la salida en formato `Possible Cause: ... | Recommended Action: ...` con dos frases técnicas por campo se puede volcar directamente a paneles de planta o a registros de calidad sin post-procesado.
+- **Triaje de superficies nominales (`PASS`)**: el modelo distingue entradas de superficie limpia y evita generar avisos innecesarios, lo que reduce el ruido en los registros de calidad cuando el detector de visión no encuentra defectos.
+- **Compuerta de rechazo por objeto no metálico**: la entrada `not_metal` permite que el modelo emita un rechazo explícito cuando la región de interés contiene un objeto que no es metal, útil en líneas con contaminación cruzada.
+- **Análisis de causa raíz en mantenimiento correctivo**: a partir de la familia de defecto (por ejemplo, `weld_porosity` o `machining_tear`), el modelo sugiere disparadores de proceso y verificaciones posteriores que el técnico de mantenimiento puede contrastar con el historial de la máquina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de perplexity, MMLU, HumanEval ni evaluaciones de degradacion por cuantizacion, y tampoco se han encontrado resultados independientes para este repositorio concreto.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye métricas de rendimiento en dispositivo medido en Raspberry Pi 5 (8 GB RAM, Broadcom BCM2712 quad-core Cortex-A76 a 2,4 GHz, Ubuntu 24.04.5 LTS aarch64) con Hailo-8L 13 TOPS M.2 AI HAT:
+
+| Metrica | Resultado medido |
+|---|---|
+| Time to First Token (TTFT) | 1.491 – 2.070 ms |
+| Tasa de decodificacion | 13,2 – 13,8 tokens/s |
+| Latencia total del aviso | 4.639 – 6.126 ms |
+| Latencia extremo a extremo (vision + aviso) | 4.704 – 6.203 ms |
+| Memoria residente pico del daemon | ~889 MiB (`llama_daemon`, ~864 MiB en telemetria DEMO) |
+| Consumo del sistema (Pi PMIC) | 2,09 W en reposo; 3,49 W de media (8,16 W pico) bajo carga DEMO |
+| Temperatura del SoC | 55,7 °C de media / 60,6 °C maximo bajo carga DEMO (sin throttling) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: en torno a 0,8-1,2 GB para los pesos en INT4, mas el overhead del runtime ExecuTorch y del contexto KV; con contexto largo la memoria del KV cache crece de forma proporcional.
-- GPU: no aplica como requisito principal; el formato ExecuTorch esta orientado a CPU, DSP y NPU de dispositivos moviles y embebidos.
-- Cabe en GPU de consumo: si, en cualquier GPU con 2 GB o mas de VRAM si se dispone de un camino de ejecucion compatible; en la practica el destino natural es CPU movil.
-- Despliegue: ExecuTorch (runtime nativo para Android, iOS y Linux embebido). No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el repositorio no incluye pesos en safetensors ni GGUF.
-- Latencia y throughput: no disponibles; dependen del SoC, del numero de hilos y de la longitud de contexto, y el autor no publica mediciones.
+- **VRAM/RAM estimada para inferencia**: ~889 MiB de memoria residente pico del proceso `llama_daemon` en Raspberry Pi 5; el fichero `.pte` ocupa 820,09 MiB en disco.
+- **GPU recomendadas**: no se documenta uso de GPU. El despliegue objetivo es CPU ARM64 (Cortex-A76 en Raspberry Pi 5) con delegado XNNPACK; el acelerador Hailo-8L se emplea para la parte de visión, no para el modelo de lenguaje.
+- **¿Cabe en GPU de consumo?**: no es el formato de despliegue previsto; el artefacto es `.pte` para ExecuTorch y no se distribuyen pesos en safetensors ni GGUF para GPU de consumo.
+- **Opciones de despliegue**: PyTorch ExecuTorch con delegado XNNPACK (`.pte`), mediante `edge-metal-qc-assistant` en Raspberry Pi 5 (script `setup_and_run_rpi5.sh`) o mediante la app Android DefectLens con `org.pytorch:executorch-android`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: TTFT de 1.491 a 2.070 ms, 13,2 a 13,8 tokens/s de decodificación y latencia total del aviso de 4,6 a 6,1 segundos en Raspberry Pi 5 con el daemon fijado a dos núcleos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| ritarup/Llama-3.2-1B-UnifiedQC-FT-INT4 | ~1B | no disponible (base: 128k) | ExecuTorch INT4 | llama3.2 | Hugging Face, 0 descargas |
-| meta-llama/Llama-3.2-1B | ~1B | 128k | safetensors | llama3.2 | Hugging Face, oficial de Meta |
-| meta-llama/Llama-3.2-1B-Instruct | ~1B | 128k | safetensors | llama3.2 | Hugging Face, oficial de Meta |
-| Variantes GGUF de Llama 3.2 1B (comunidad) | ~1B | 128k | GGUF | llama3.2 | Multiples repos comunitarios |
+| Llama-3.2-1B-UnifiedQC-FT-INT4 | 1.000 M | 256 tokens | `.pte` (ExecuTorch, INT4) | Llama 3.2 Community | Fine-tuning para QC de superficies metálicas en edge |
+| Llama-3.2-1B-Instruct (base) | 1.000 M | 128.000 tokens | safetensors, GGUF | Llama 3.2 Community | Asistente generalista multilingüe |
+| Llama-3.2-3B-Instruct | 3.000 M | 128.000 tokens | safetensors, GGUF | Llama 3.2 Community | Asistente generalista con mayor capacidad |
+| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens | safetensors, GGUF | Apache 2.0 | Asistente generalista multilingüe |
 
-La diferencia principal frente al modelo oficial y sus variantes GGUF es el formato: esta version apunta a ExecuTorch y no a llama.cpp ni a transformers, lo que restringe su uso a ese ecosistema. No hay datos de rendimiento que permitan comparar calidad frente al modelo base.
+La comparativa no está disponible en la información proporcionada más allá de los datos del modelo base. La diferencia clave frente al Llama 3.2 1B Instruct original es el contexto reducido (256 frente a 128.000 tokens), la cuantización INT4 fijada y la especialización en el dominio de control de calidad metálica.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card no describe el proceso de cuantizacion, el dataset de ajuste fino ni los hiperparametros, lo que impide reproducir o auditar el artefacto.
-- Riesgo de degradacion por cuantizacion INT4: sin metricas publicadas no se puede estimar la perdida de calidad frente al modelo en FP16, especialmente en matematicas y codigo.
-- Riesgo de alucinacion: inherente a un modelo de 1B parametros, agravado por el ajuste fino no documentado.
-- Sesgos: heredados de los datos de preentrenamiento de Llama 3.2 y de cualquier dataset usado en el ajuste fino, que se desconoce.
-- Licencia Llama 3.2 Community License: permite uso comercial con restricciones (limite de 700 millones de usuarios mensuales, obligacion de atribucion y de nombrar el modelo "Llama"), pero debe revisarse antes de produccion.
-- Sin validacion comunitaria: cero descargas y cero likes en el momento de la consulta; no hay evidencia de que el artefacto funcione correctamente en ningun dispositivo.
-- Compatibilidad limitada: al no publicarse safetensors ni GGUF, no se puede usar directamente con transformers, llama.cpp, vLLM u Ollama.
-- Idiomas no verificados: el soporte multilingue del modelo base no esta confirmado tras el ajuste fino.
+- **Contexto muy reducido**: 256 tokens de longitud de secuencia, suficiente para la plantilla de chat y la telemetría de entrada, pero insuficiente para conversaciones multi-turno o documentos largos.
+- **Dominio cerrado**: el modelo está entrenado para familias metálicas y grupos de defecto concretos; fuera de ese vocabulario su comportamiento no está documentado y es probable que genere avisos incoherentes.
+- **Monolingüe**: la model card declara únicamente inglés; no hay evidencia de capacidades multilingües.
+- **Riesgo de alucinación**: al ser un modelo de 1.000 millones de parámetros, puede generar causas físicas o acciones correctivas plausibles pero incorrectas; los avisos deben tratarse como soporte a la decisión, no como diagnóstico definitivo.
+- **Licencia Llama 3.2 Community**: impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos antes de integrarlo en un producto.
+- **Formato de despliegue específico**: el artefacto `.pte` solo es utilizable con ExecuTorch y XNNPACK; no hay pesos en safetensors ni GGUF publicados en este repositorio.
+- **Dependencia del pipeline de visión**: el modelo no analiza imágenes; requiere que un detector previo (Stage-0 router, YOLO11n, PatchCore) produzca la telemetría estructurada de entrada.
+- **Formato de salida forzado**: la calidad depende de pre-rellenar la respuesta con `Possible Cause: ` y de usar `temperature=0.0`; desviarse de esa configuración puede degradar el formato.
+- **Sin benchmarks académicos**: no hay evaluación publicada en tareas estándar que permita comparar su calidad frente a otros modelos.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/ritarup/Llama-3.2-1B-UnifiedQC-FT-INT4
-- Modelo base oficial: https://huggingface.co/meta-llama/Llama-3.2-1B
-- Coleccion Llama 3.2 de Meta: https://huggingface.co/collections/meta-llama/llama-32
+- Hugging Face: https://huggingface.co/ritarup/Llama-3.2-1B-UnifiedQC-FT-INT4
+- Repositorio Raspberry Pi 5: https://github.com/Ritarup/edge-metal-qc-assistant
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
+- Variante usada para el fine-tuning: https://huggingface.co/unsloth/Llama-3.2-1B-Instruct
+- Artefacto `.pte`: https://huggingface.co/ritarup/Llama-3.2-1B-UnifiedQC-FT-INT4/resolve/main/Llama-3.2-1B-UnifiedQC-FT-INT4.pte

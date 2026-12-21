@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ChatGPT - Tchat GPT",
-      "url": "https://chatgpt.com/fr-FR/",
-      "snippet": "Utilisez ChatGPT pour répondre aux questions, rédiger, créer des images, accomplir des tâches et coder, le tout au même endroit. …"
-    },
-    {
-      "title": "ChatGPT Français",
-      "url": "https://chatgpt.com/fr-CA/",
-      "snippet": "Utilisez ChatGPT pour répondre à des questions, rédiger, créer des images, accomplir des tâches et coder, le tout au même endroit. …"
-    },
-    {
-      "title": "ChatGPT – Applications sur Google Play",
-      "url": "https://play.google.com/store/apps/details?id=com.openai.chatgpt&hl=fr",
-      "snippet": "Cette appli officielle est gratuite, synchronise votre historique sur tous les appareils et met à votre disposition les dernières …"
-    },
-    {
-      "title": "Nouveau : ChatGPT - OpenAI",
-      "url": "https://openai.com/fr-FR/index/chatgpt/",
-      "snippet": "Nov 30, 2022 · Nous sommes très heureux de dévoiler ChatGPT et de recueillir les commentaires de nos utilisateurs pour découvrir …"
-    },
-    {
-      "title": "Chat GPT Gratuit en Français | Sans Inscription",
-      "url": "https://chatgptgratuit.app/",
-      "snippet": "Cette intelligence artificielle, basée sur les modèles GPT-3, GPT-3.5 et GPT-4, a trouvé un vrai public en France grâce à sa capacité …"
-    }
-  ]
+  "sources": []
 }

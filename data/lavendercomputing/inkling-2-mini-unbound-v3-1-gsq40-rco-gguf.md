@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-v3.1-GSQ40-RCO-GGUF es una cuantización GGUF mixta experimental de Inkling 2 Mini Unbound v3.1 (nokeepai), a su vez derivado de Inkling 2 Mini de Thinking Machines Lab. Lavender Computing realizó la cuantización y la evaluación del export. El modelo base tiene 26.070.385.152 parámetros totales y arquitectura MoE (según las etiquetas del repositorio), orientado a generación de texto en inglés.
+Inkling-2-Mini-Unbound-v3.1-GSQ40-RCO-GGUF es una cuantización en formato GGUF del modelo base nokeepai/Inkling-2-Mini-Unbound, publicada por el usuario lavendercomputing. Se trata de una variante experimental (etiquetada como v3.1) generada mediante un esquema de cuantización propio denominado GSQ40-RCO, orientado a reducir el peso del modelo manteniendo la fidelidad de los pesos originales. El repositorio ocupa 8,9 GB y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de este checkpoint reside en la técnica de cuantización: GSQ (arXiv:2604.18556) combinada con una búsqueda continua RCO (arXiv:2605.00649), que produce un archivo de 8,9 GB con 2,73410 bits por peso (límite nominal de 2,75). Es un export experimental: el update 300 no alcanzó los objetivos de retención (KLD ≤ 0,0595 nats y acuerdo top-1 ≥ 91,6%) y, según la propia model card, las métricas teacher-forced no garantizan rendimiento en código, tool use u otras tareas generativas.
+El modelo está etiquetado como text-generation y soporta únicamente inglés según los metadatos de Hugging Face. La model card es mínima: remite al repositorio original de la serie GSQ-RCO para obtener checksums, evaluaciones y la versión actual recomendada (un GGUF Q2_0 con NVFP4 nativo de 2,75 GB). No se publican detalles sobre arquitectura, número de parámetros, longitud de contexto ni datos de entrenamiento en la información disponible.
 
-El paquete contiene únicamente el modelo de texto y requiere soporte para la arquitectura `inkling2_loop` y tipos de tensor GGML como `Q1_0` y `Q2_0` en llama.cpp.
+Su relevancia radica en que ofrece una alternativa cuantizada y ligera para ejecutar el modelo Inkling-2-Mini-Unbound en entornos con recursos limitados mediante llama.cpp y derivados, aunque al tratarse de una cuantización experimental con pocas descargas (275) y sin métricas publicadas, debe evaluarse con cautela antes de usarla en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (etiqueta `moe`); arquitectura GGML `inkling2_loop` |
-| Parametros totales | 26.070.385.152 |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de los pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF mixta GSQ40-RCO; tensores `Q1_0`, `Q2_0`, `IQ3_S` (embedding), `Q4_K` (output head), 478 tensores F32 fijos; 2,73410 bits por peso |
-| Idiomas soportados | inglés (`en`) |
+| Tipos de cuantizacion | GSQ40-RCO (esquema propio del autor); el repositorio original ofrece además Q2_0 + NVFP4 nativo |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF |
+| Modelo base | nokeepai/Inkling-2-Mini-Unbound |
+| Tamano del repositorio | 8,9 GB |
+| Libreria | gguf |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Inkling 2 Mini (Thinking Machines Lab), del que no se dispone de detalles de entrenamiento en la información proporcionada. La cuantización GSQ generó 4.226 elecciones empaquetadas sobre 226 tensores elegibles. La búsqueda continua RCO partió de cero, con cuatro muestras de Gumbel por actualización de Adam y un teacher nativo Unbound v3.1 como referencia. El objetivo fue la KLD teacher-to-student sobre los 64 tokens más probables más un bucket de cola. El corpus de calibración fueron 148 filas de Bartowski, incluida una fila de 1.189 tokens.
+No se dispone de información sobre la arquitectura del modelo base nokeepai/Inkling-2-Mini-Unbound en la documentación proporcionada: no se indica si es un transformer denso, un modelo MoE, híbrido o SSM, ni el número de capas, cabezas de atención o dimensión oculta. Tampoco hay datos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si se aplicaron técnicas de alineación como RLHF, DPO o instruction tuning.
 
-El export decodificó los logits sin perturbar del update 300 bajo el límite de bytes y copió los bytes empaquetados seleccionados. La búsqueda se detuvo en el update 300 con una confianza media de primera elección del 85,0%; 133 de los 226 tensores elegibles estaban en el 90% o por encima. El archivo ocupa 8.909.871.680 bytes y queda 51.823.216 bytes por debajo del límite de 8.961.694.896 bytes.
+La única información técnica relevante es que esta variante aplica una cuantización denominada GSQ40-RCO (presumiblemente una cuantización de grupo con escalado y corrección de rango, según la nomenclatura), generada por lavendercomputing sobre el modelo base. La model card indica que la versión v3.1 es experimental y que los checksums y evaluaciones se publican en el repositorio original de la serie GSQ-RCO, no en este. Existe también una versión anterior v2 disponible bajo la etiqueta v2-u575.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y generación de código: no verificados; la model card advierte explícitamente que las métricas teacher-forced no establecen rendimiento en código ni en tool use.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Capacidades especiales (visión, audio, modo pensamiento): no disponibles; el paquete contiene solo el modelo de texto.
+- Generación de texto en inglés, según el pipeline declarado (text-generation).
+- No se documentan capacidades específicas de razonamiento, matemáticas, generación de código, visión, audio ni modo de pensamiento.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte para agentes o razonamiento multi-paso.
+- Capacidades multilingües: únicamente inglés según los metadatos; no se declaran otros idiomas.
+- Al ser un GGUF, es compatible con motores de inferencia locales basados en llama.cpp (llama.cpp, Ollama, LM Studio, entre otros), lo que permite ejecución en CPU y GPU.
 
 ## Casos de uso
 
-- Evaluación de técnicas de cuantización extrema: el checkpoint sirve como referencia reproducible para comparar GSQ+RCO frente a cuantizaciones estándar (Q2_K, IQ2) usando la misma metodología de KLD y acuerdo top-1 descrita en la model card.
-- Investigación sobre destilación de logits a baja precisión: el objetivo KLD sobre top-64 más cola permite estudiar cómo se degrada la distribución de salida al comprimir un MoE de 26B a ~2,73 bits por peso.
-- Prototipado de inferencia local en llama.cpp: con 8,9 GB de archivo, permite probar la arquitectura `inkling2_loop` en entornos con memoria limitada, siempre que la build de llama.cpp incluya los tipos `Q1_0` y `Q2_0`.
-- Generación de texto en inglés en entornos con restricciones de VRAM: el tamaño del archivo facilita desplegar un modelo de 26B parámetros en GPU de consumo, a costa de la degradación medida (KLD held-out de 0,21763).
-- Reproducción de benchmarks de cuantización: el repositorio incluye `evaluation.json` con valores exactos, definiciones de scoring y procedencia, útil para validar pipelines de evaluación propios.
-- Estudio de calibración con corpus pequeños: el uso de 148 filas de Bartowski (con una fila de 1.189 tokens) como corpus de calibración es un caso concreto para investigar el impacto del tamaño y composición del dataset de calibración en cuantizaciones MoE.
+- Inferencia local en equipos de sobremesa: al distribuirse como GGUF de 8,9 GB, el modelo puede cargarse con llama.cpp u Ollama en máquinas con GPU de consumo (por ejemplo, RTX 3090/4090 con 24 GB de VRAM) o incluso en CPU con suficiente RAM, lo que facilita prototipado sin depender de la nube.
+- Evaluación de esquemas de cuantización: investigadores interesados en comparar el impacto de GSQ40-RCO frente a otras cuantizaciones (Q4_K_M, Q5_K_M, Q8_0) pueden usar este repositorio como punto de partida para medir perplejidad y calidad de generación.
+- Integración en pipelines de generación de texto en inglés: el modelo puede servir como componente de generación en aplicaciones donde el idioma de trabajo sea exclusivamente inglés y el presupuesto de cómputo sea reducido.
+- Experimentación con modelos derivados: al estar bajo Apache 2.0, puede utilizarse como base para fine-tuning o destilación en proyectos de investigación que necesiten un modelo ligero en formato GGUF.
+- Despliegue en entornos air-gapped: el formato GGUF y la licencia permisiva permiten distribuirlo en infraestructuras sin conexión a internet, siempre que se verifiquen los checksums del repositorio original.
+- Benchmarking de motores de inferencia: útil para comparar el rendimiento (tokens por segundo, latencia) de distintos backends (llama.cpp, Ollama, vLLM con soporte GGUF) sobre un mismo artefacto cuantizado.
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad al teacher nativo v3.1 (scorer CUDA de llama.cpp). KLD de corpus completo sobre 302.097 posiciones predichas; panel held-out Unbound con 8 filas (16.376 posiciones); extractos de Bartowski in-corpus (766 posiciones).
-
-| Export | KLD Bartowski completo | KLD / PPL / top-1 held-out Unbound | KLD / PPL / top-1 extractos Bartowski |
-|---|---:|---:|---:|
-| GSQ40 seed | 0,17958 | 0,21062 / 5,502 / 87,64% | 0,31963 / 9,676 / 82,25% |
-| RCO u200 | 0,17286 | 0,22164 / 5,839 / 87,41% | 0,28454 / 10,601 / 84,73% |
-| RCO u300 (este archivo) | 0,17454 | 0,21763 / 6,030 / 87,77% | 0,30917 / 11,291 / 81,72% |
-
-El seed tiene la KLD held-out más baja, u200 la KLD de corpus completo más baja y u300 el mayor acuerdo top-1 held-out de los exports probados. Ninguno cumple los objetivos declarados de KLD ≤ 0,0595 nats y top-1 ≥ 91,6%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al repositorio original de la serie GSQ-RCO para consultar las evaluaciones, pero no se incluyen cifras en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF pesa 8,9 GB; con overhead de contexto y buffers de llama.cpp, se estima un rango aproximado de 10-12 GB en GPU (estimación propia, no publicada por el autor).
-- GPU recomendadas: no disponible en la información proporcionada; cualquier GPU con ≥ 12 GB de VRAM podría alojar el modelo completo en una sola tarjeta.
-- GPU de consumo: encaja en tarjetas de 12 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) según la estimación anterior.
-- Opciones de despliegue: llama.cpp (evaluado con el commit `dfdfca22` en CUDA); requiere soporte de `inkling2_loop` y de los tipos GGML `Q1_0` y `Q2_0`. Otras herramientas (vLLM, Ollama, TGI) no están confirmadas en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma fiable. El repositorio ocupa 8,9 GB, por lo que se necesitaría al menos esa cantidad de memoria (VRAM o RAM) para cargar los pesos completos, más el overhead del contexto y del motor de inferencia.
+- GPU recomendadas: no disponibles. Por el tamaño del artefacto, cabría esperar que funcione en GPU de consumo con 12-24 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090), pero no hay confirmación en la documentación.
+- Cabe en GPU de consumo: probablemente sí, en función de la cuantización efectiva de los pesos, aunque no se especifica.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: la información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE de ~26B en GGUF de baja precisión).
+No se dispone de información suficiente para establecer una comparativa rigurosa: no se conocen los parámetros del modelo base, su contexto ni sus resultados de benchmarks, y la información proporcionada no incluye modelos comparables de la misma categoría.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Unbound-v3.1-GSQ40-RCO-GGUF | no disponible | no disponible | Apache 2.0 | GGUF | Cuantización experimental GSQ40-RCO |
+| Inkling-2-Mini-Unbound (base) | no disponible | no disponible | no disponible | no disponible | Modelo original de nokeepai |
+| Inkling-2-Mini-Unbound-GSQ-RCO-GGUF (v3.1 Q2_0 + NVFP4) | no disponible | no disponible | Apache 2.0 | GGUF | Versión recomendada por el autor, 2,75 GB |
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental: no cumple los objetivos de retención (KLD ≤ 0,0595 nats, top-1 ≥ 91,6%). La KLD held-out medida es 0,21763 y el acuerdo top-1 es 87,77%.
-- Las métricas teacher-forced no establecen rendimiento en código, tool use ni tareas generativas; no debe asumirse capacidad agéntica.
-- Solo inglés; sin soporte multilingüe declarado.
-- Requiere una build específica de llama.cpp con la arquitectura `inkling2_loop` y los tipos `Q1_0`/`Q2_0`; otras herramientas de inferencia pueden no cargar el archivo.
-- Riesgo de alucinación: no evaluado en la información disponible; la degradación de logits respecto al teacher (KLD ~0,22 en held-out) sugiere mayor desviación de la distribución original.
-- Sesgos: no documentados en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el estado experimental del export y la falta de evaluación de tareas generativas desaconsejan su uso en producción sin validación propia.
-- El paquete contiene solo el modelo de texto; no incluye componentes multimodales si el modelo base los tuviera.
+- Sesgos conocidos: no documentados. Al ser un modelo entrenado únicamente en inglés, es probable que presente sesgos propios de los corpus anglosajones, pero no hay evidencia publicada.
+- Riesgo de alucinación: no evaluado en la documentación proporcionada.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte de inglés; no se especifica la longitud de contexto, por lo que no puede asumirse una ventana amplia.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y conservación del aviso de licencia. No obstante, debe verificarse la licencia del modelo base nokeepai/Inkling-2-Mini-Unbound, que no se detalla en la información disponible.
+- Cuantización experimental: la model card califica explícitamente la v3.1 como experimental y remite al repositorio original para obtener la versión actual recomendada (Q2_0 + NVFP4 de 2,75 GB). Este repositorio concreto puede estar desactualizado o contener artefactos no verificados.
+- Falta de evaluaciones: no hay benchmarks, checksums ni métricas de calidad publicadas en este repositorio, lo que dificulta validar el impacto de la cuantización GSQ40-RCO frente al modelo base.
+- Popularidad muy baja: 275 descargas y 0 likes en el momento de la consulta; conviene contrastar con el repositorio principal de la serie antes de adoptarlo.
+- Recuento de parámetros sin verificar: el tamaño del repositorio (8,9 GB) no debe usarse para inferir el número de parámetros ni los requisitos de VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lavendercomputing/Inkling-2-Mini-Unbound-v3.1-GSQ40-RCO-GGUF
-- Modelo base (nokeepai): https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound/tree/6966abffd2f447d3cf32d746a465a0fbdcb0de1e
-- Modelo original (Thinking Machines Lab): https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper GSQ: https://arxiv.org/abs/2604.18556
-- Paper RCO: https://arxiv.org/abs/2605.00649
-- llama.cpp (commit evaluado): https://github.com/ggml-org/llama.cpp/tree/dfdfca22bce36f66b4cfa3e6c96f0c4d92dac0fe
+- Repositorio Hugging Face: https://huggingface.co/lavendercomputing/Inkling-2-Mini-Unbound-v3.1-GSQ40-RCO-GGUF
+- Repositorio original de la serie GSQ-RCO: https://huggingface.co/lavendercomputing/Inkling-2-Mini-Unbound-GSQ-RCO-GGUF
+- GGUF recomendado (Q2_0 + NVFP4, 2,75 GB): https://huggingface.co/lavendercomputing/Inkling-2-Mini-Unbound-GSQ-RCO-GGUF/blob/main/Inkling-2-Mini-Unbound-v3.1-GSQ40-RCO-u300-Q2Fix-NVFP4-2.75.gguf
+- Versión anterior v2 (etiqueta v2-u575): https://huggingface.co/lavendercomputing/Inkling-2-Mini-Unbound-GSQ-RCO-GGUF/tree/v2-u575
+- Modelo base: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound

@@ -2,80 +2,104 @@
 
 ## Resumen
 
-`jreed1701/deepnado` es un repositorio de modelo publicado en Hugging Face por el usuario `jreed1701`. La informacion disponible se limita a los metadatos basicos del repositorio: identificador, licencia AGPL-3.0, region `us` y fechas de creacion y actualizacion (17 de diciembre de 2026). No se ha publicado model card descriptiva, pipeline asociado, idiomas soportados ni resultados de evaluacion.
+deepnado es un detector de tornados basado en un transformer espacio-temporal que opera sobre muestras de radar meteorológico WSR-88D level-II del benchmark TorNet (Veillette et al. 2025). Lo desarrolla el usuario jreed1701 y extiende la CNN original de TorNet añadiendo atención temporal entre cuatro volúmenes de radar consecutivos (15 minutos, del más antiguo al más reciente) para producir un mapa de verosimilitud y una probabilidad global de tornado.
 
-El repositorio no incluye informacion sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento o capacidades. Tampoco registra descargas ni "likes" en el momento de la consulta, lo que sugiere un proyecto recien creado o sin difusion. Por tanto, esta ficha documenta lo que existe y marca explicitamente como "no disponible" todo aquello que el autor no ha especificado.
+El modelo tiene 5.555.905 parámetros y se distribuye en cinco variantes entrenadas con la misma receta y semillas aleatorias distintas; la versión por defecto (modelo 2) se eligió por mejor AUC-PD de validación. Es relevante porque demuestra que añadir atención espacio-temporal sobre las características de una CNN mejora la detección de tornados fuertes (EF2+) respecto al modelo de un solo fotograma, con un coste computacional moderado (unas 5,3 horas de entrenamiento por modelo en seis GTX 1070/1080).
 
-Su relevancia actual es limitada desde el punto de vista tecnico, ya que no hay evidencia publicada de rendimiento ni documentacion de uso. Cualquier evaluacion seria requeriria inspeccionar los archivos del repositorio (pesos, configuracion, tokenizer) directamente en Hugging Face.
+No es un modelo de lenguaje: es un modelo de visión aplicado a radar polarimétrico, con entradas de tensor `[batch, time, tilt, az, rng]` y salida `[batch, 1, 8, 15]`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | CNN (bloques 1-3 con pesos compartidos por volumen) + transformer de 2 capas + bloque 4 CNN + cabeza de clasificación y máximo global |
+| Parametros totales | 5.555.905 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana temporal de 4 volúmenes de radar, 15 min) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponible (modelo no lingüístico) |
+| Licencia | AGPL-3.0-only |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM, hibrida u otra), el numero de parametros ni la longitud de contexto. La model card del repositorio contiene unicamente la declaracion de licencia `agpl-3.0`, sin secciones tecnicas.
+El modelo procesa cuatro volúmenes de radar consecutivos (15 minutos, ordenados del más antiguo al más reciente). Los bloques 1-3 de la CNN se aplican a cada volumen con pesos compartidos; a continuación, un transformer de 2 capas permite que las características del bloque 3 del volumen más reciente atiendan a los cuatro volúmenes; finalmente, el bloque 4, la cabeza y un máximo global convierten las características del volumen más reciente en una probabilidad de tornado. Las ramas residuales del transformer se inicializan a cero, de modo que el modelo arranca como la CNN de un solo fotograma y aprende a aprovechar la información temporal durante el entrenamiento.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion del dataset), tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas destacables. No es posible determinar si el repositorio contiene pesos entrenados, un checkpoint parcial, codigo o simplemente metadatos.
+Se entrenó sobre la partición de entrenamiento de TorNet (2013-2022), reservando un 10% de episodios de tormenta para validación. Optimizador AdamW con learning rate pico de 3e-4, warmup de una época y decaimiento coseno, weight decay 0.05, dropout 0.1, label smoothing 0.1, rotación aleatoria alrededor del radar de hasta ±24 bins de azimut, 10 épocas y 192 muestras por actualización (16 por GPU × 2 pasos acumulados × 6 GPU). El checkpoint elegido es la época con mejor AUC-PD de validación entre aquellas cuya brecha train-validación de AUC-PD es como máximo 0.05. El entrenamiento de cada modelo requirió unas 5,3 horas en seis GTX 1070/1080.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas del modelo en la informacion disponible.
-- No hay evidencia publicada de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre soporte de agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (etiquetas think, vision, audio).
+- Detección de tornados a partir de muestras de radar WSR-88D level-II (TorNet).
+- Clasificación binaria con mapa de verosimilitud `[batch, 1, 8, 15]` y probabilidad global `sigmoid(2 × max del mapa)`.
+- Procesamiento de secuencias temporales de cuatro volúmenes de radar (15 minutos).
+- Atención espacio-temporal entre volúmenes mediante transformer de 2 capas.
+- Manejo de entradas multicanal polarimétricas y multi-tilt (canales primero).
+- No soporta tool calling, agentes, generación de texto ni capacidades multilingües (no es un modelo de lenguaje).
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentacion tecnica ni evidencia de capacidades. A continuacion se indican escenarios que solo serian evaluables tras inspeccionar el repositorio:
-
-- Evaluacion exploratoria de pesos: descargar el repositorio y comprobar si contiene safetensors, GGUF o configuracion de modelo para determinar su naturaleza real.
-- Analisis de licencia en proyectos derivados: la AGPL-3.0 impone obligaciones de copyleft fuerte, por lo que cualquier uso en red requeriria publicar el codigo fuente modificado.
-- Estudio de repositorios comunitarios: util como caso de analisis de publicaciones sin model card ni documentacion, para entender practicas de publicacion en Hugging Face.
-- Verificacion de integridad: comprobar hashes y archivos del repositorio antes de cualquier uso en pipelines.
-- Auditoria de cumplimiento: revisar si el uso previsto es compatible con AGPL-3.0 en un entorno comercial.
-- Reproduccion de metadatos: usar el identificador y fechas para trazabilidad en inventarios internos de modelos.
-
-Ninguno de estos casos implica que el modelo funcione o sea apto para produccion.
+- Investigación en detección de tornados: sirve como línea base reproducible para comparar arquitecturas espacio-temporales frente a la CNN de TorNet en el benchmark público, con cinco semillas para estimar varianza.
+- Prototipado de sistemas de alerta temprana: el mapa de verosimilitud y la probabilidad global permiten construir un pipeline de puntuación por episodio de tormenta que priorice casos para revisión humana, siempre con recalibración previa.
+- Análisis retrospectivo de episodios severos: aplicar el modelo sobre archivos históricos de radar (2013-2022) para estudiar la evolución temporal de la probabilidad en tornados EF2+ y tornados en tierra durante toda la ventana de 15 minutos.
+- Evaluación comparativa de arquitecturas: usar las cinco variantes publicadas para medir la sensibilidad a la semilla y validar metodologías de selección de checkpoint (mejor AUC-PD de validación con brecha train-val limitada).
+- Detección de tornados fuertes en datos de radar: el modelo rinde especialmente en tornados EF2+ y en tornados en tierra durante toda la ventana, por lo que es adecuado para escenarios donde el objetivo es priorizar eventos de alta severidad.
+- Integración en pipelines de investigación meteorológica: la API de Python (`deepnado` + `TornadoDataLoader`) permite cargar muestras TorNet con las cuatro tramas y obtener puntuaciones por lote en entornos de análisis con GPU consumer.
+- Docencia y divulgación: ejemplo didáctico de cómo añadir atención temporal sobre una CNN con inicialización residual a cero, con código y paper públicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en la partición de test de TorNet (2013-2022), media ± desviación estándar sobre los cinco modelos:
+
+| Vista | AUC | AUC-PD | Max CSI | Max ACC |
+|---|---|---|---|---|
+| NC (todos los nulos vs confirmados) | 0.889 ± 0.002 | 0.553 ± 0.010 | 0.354 ± 0.002 | 0.951 ± 0.001 |
+| RC (celdas aleatorias vs confirmados) | 0.937 ± 0.002 | 0.787 ± 0.005 | 0.570 ± 0.010 | 0.952 ± 0.001 |
+| WC (avisos vs confirmados) | 0.804 ± 0.005 | 0.585 ± 0.012 | 0.369 ± 0.005 | 0.880 ± 0.002 |
+
+Resultados por modelo individual (vista NC):
+
+| Modelo | Semilla | Época | Brecha train-val | Val AUC-PD | Test AUC-PD (NC) | Test AUC (NC) |
+|---|---|---|---|---|---|---|
+| 1 | 6 | 10 | 0.039 | 0.631 | 0.563 | 0.889 |
+| 2 (por defecto) | 7 | 9 | 0.022 | 0.632 | 0.563 | 0.892 |
+| 3 | 8 | 9 | 0.035 | 0.610 | 0.546 | 0.886 |
+| 4 | 9 | 8 | 0.031 | 0.603 | 0.543 | 0.888 |
+| 5 | 10 | 9 | 0.046 | 0.599 | 0.548 | 0.888 |
+
+Referencia: la CNN publicada de TorNet obtiene AUC-PD de 0.529 ± 0.009 en todos-los-nulos, y la reimplementación de un solo fotograma de los autores obtiene 0.524 ± 0.008. Max CSI y Max ACC se calculan con el mejor umbral sobre el propio test, por lo que son optimistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 5,5 M de parámetros en fp32 los pesos ocupan unos 22 MB, por lo que la memoria dominada por las activaciones de las muestras de radar es reducida y cabe holgadamente en GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; el entrenamiento se realizó en GTX 1070/1080, lo que indica que la inferencia funciona en hardware consumer modesto.
+- Cabe en GPU consumer: sí, en GTX 1070/1080 y superiores.
+- Opciones de despliegue: PyTorch nativo mediante el paquete `deepnado` (`pip install git+https://github.com/deepnado/deepnado`) y carga de pesos con `safetensors`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de radar).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
+| Modelo | Parámetros | Contexto / ventana | AUC-PD (NC) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| deepnado (este modelo) | 5.555.905 | 4 volúmenes (15 min) | 0.553 ± 0.010 | AGPL-3.0-only | Hugging Face + GitHub |
+| CNN TorNet publicada | no disponible | 1 volumen | 0.529 ± 0.009 | no disponible | benchmark TorNet |
+| Reimplementación single-frame de los autores | no disponible | 1 volumen | 0.524 ± 0.008 | AGPL-3.0-only (código deepnado) | GitHub deepnado |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento ni uso previsto.
-- Sin datos de benchmarks ni evaluaciones publicadas: no hay evidencia de calidad o rendimiento.
-- Sin informacion sobre sesgos, riesgo de alucinacion o limitaciones de contexto e idioma.
-- Licencia AGPL-3.0: copyleft fuerte; el uso en servicios de red obliga a liberar el codigo fuente correspondiente, lo que puede ser incompatible con despliegues comerciales cerrados.
-- Cero descargas y cero "likes": no hay senales de adopcion ni validacion por parte de la comunidad.
-- Fecha de creacion y actualizacion identicas (17 de diciembre de 2026): repositorio sin mantenimiento posterior registrado.
-- No se debe asumir que el repositorio contiene pesos utilizables; habria que inspeccionar los archivos antes de cualquier integracion.
+- Las verosimilitudes no son probabilidades calibradas: la receta de entrenamiento (pesos de muestra 2.0 para tornados EF2+ y 0.5 para avisos, label smoothing 0.1) hace que salgan altas (media 0.131 en test, cuya tasa de tornados es 0.063). Recalibrar antes de interpretarlas como probabilidades.
+- El modelo necesita los volúmenes anteriores de la misma tormenta; si se le da el historial de otra tormenta, puntúa muy por debajo de un modelo de un solo fotograma. Un sistema en tiempo real necesita un fallback para escaneos ausentes o desalineados.
+- La mejora frente al modelo de un solo fotograma se concentra en tornados fuertes (EF2+) y en tornados en tierra durante toda la ventana de 15 minutos; los tornados débiles y los que se forman dentro de la ventana no se detectan con más frecuencia.
+- Durante el desarrollo, las configuraciones se compararon con puntuaciones de test de una sola ejecución; los cinco modelos reportados no se compararon así.
+- Es un modelo de investigación, no un sistema operativo de avisos.
+- Licencia AGPL-3.0-only: impone obligaciones de copyleft sobre el código derivado, lo que puede restringir su uso en productos propietarios.
+- El modelo se entrenó exclusivamente con datos TorNet (2013-2022); no hay evidencia de generalización a otras redes de radar, regiones o periodos.
+- No se han publicado datos sobre sesgos, idiomas ni cuantizaciones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jreed1701/deepnado
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/jreed1701/deepnado
+- Repositorio de código y paper: https://github.com/deepnado/deepnado
+- Paper (PDF): https://github.com/deepnado/deepnado/blob/main/docs/paper/deepnado-temporal-paper.pdf
+- Benchmark TorNet: https://github.com/mit-ll/tornet
+- Cita de TorNet: Veillette, M. S., J. M. Kurdzo, P. M. Stepanian, J. Y. N. Cho, T. Reis, S. Samsi, J. McDonald, and N. Chisler, 2025: A benchmark dataset for tornado detection and prediction using full-resolution polarimetric weather radar data. *Artif. Intell. Earth Syst.*, **4**, e240006, https://doi.org/10.1175/AIES-D-24-0006.1

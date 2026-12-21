@@ -2,92 +2,95 @@
 
 ## Resumen
 
-jev-clone es un modelo de clasificación de texto basado en un cross-encoder construido sobre jhu-clsp/mmBERT-base, un transformer de tipo ModernBERT multilingüe. Lo desarrolla illiamtsk como proyecto de laboratorio universitario (curso de LLM, Lab 10) y su función principal es puntuar pares `(texto, hipótesis)` para producir la probabilidad p(yes), es decir, evaluar si una hipótesis se deduce del texto dado. Una clase envoltorio en `jev.py` convierte esa puntuación en tres tipos de pregunta (`noul`, `choice`, `score`) en el formato `/v1/systemone`.
+`illiamtsk/jev-clone` es un cross-encoder de clasificación de texto construido sobre `jhu-clsp/mmBERT-base`, un encoder multilingüe de tipo ModernBERT. El modelo puntúa pares `(text, hypothesis)` y devuelve la probabilidad `p(yes)`, orientado a tareas de verificación de afirmaciones y respuesta a preguntas de tipo sí/no. Está desarrollado por el usuario de Hugging Face `illiamtsk` como proyecto de laboratorio de un curso de LLM (Lab 10).
 
-El modelo tiene 307.531.778 parámetros y un repositorio de 1,3 GB en formato safetensors, con licencia MIT y soporte para ucraniano e inglés. Aunque su pipeline declarado es text-classification, su interés radica en que implementa un esquema de decisión estructurado (preguntas sí/no, elección múltiple y puntuación) sobre un backbone encoder compacto, lo que lo hace adecuado para tareas de verificación de afirmaciones y question answering extractivo.
+El modelo se afina en dos fases: primero sobre el conjunto BoolQ (2 épocas con los embeddings congelados) y después sobre 1.491 ejemplos sintéticos en ucraniano e inglés generados con Claude Haiku 5.5, combinados con 4.000 pares adicionales de BoolQ (1 época). La clase envoltorio `decision_model.py` transforma la salida binaria en tres tipos de pregunta (`noul`, `choice`, `score`) expuestas mediante una API local `/v1/systemone`.
 
-Su relevancia actual es limitada: se trata de un proyecto académico con 0 descargas y 0 likes en el Hub, sin resultados publicados frente a benchmarks estándar más allá de los datos internos del autor. Aun así, sirve como ejemplo reproducible de fine-tuning de un encoder multilingüe con datos sintéticos y calibración de temperatura.
+Es relevante como ejemplo de pipeline completo de ajuste fino de un encoder multilingüe para clasificación con calibración de probabilidades, con artefactos de entrenamiento, evaluación y despliegue incluidos en el repositorio. El modelo tiene 307.531.778 parámetros, un tamaño de repositorio de 1,3 GB y licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (cross-encoder sobre mmBERT-base) |
+| Arquitectura | ModernBERT (encoder transformer), base `jhu-clsp/mmBERT-base` |
 | Parametros totales | 307.531.778 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ucraniano (uk), ingles (en) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | ucraniano (uk), inglés (en) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder basado en jhu-clsp/mmBERT-base, un transformer de la familia ModernBERT orientado a tareas de codificación y clasificación multilingüe. La arquitectura concreta de mmBERT-base (número de capas, dimensión oculta, mecanismo de atención) no se detalla en la información disponible. El modelo recibe un par `(texto, hipótesis)` y devuelve una puntuación que se interpreta como p(yes); la clase envoltorio `jev.py` transforma esa salida en tres modalidades de pregunta: `noul` (sí/no), `choice` (elección entre opciones) y `score` (puntuación continua).
+El modelo es un cross-encoder basado en `jhu-clsp/mmBERT-base`, un encoder ModernBERT multilingüe. La tarea es clasificación binaria de pares `(text, hypothesis)`: la salida es `p(yes)`. La clase `DecisionModel` en `decision_model.py` convierte esta probabilidad en tres tipos de pregunta del formato `/v1/systemone`: `noul`, `choice` y `score`. El repositorio incluye dos temperaturas de calibración en `calibration.json`: `temperature_noul` (aplicada sobre sigmoide) y `temperature_multi` (softmax sobre opciones).
 
-El entrenamiento se realizó en dos fases. Primero, fine-tuning sobre el dataset BoolQ durante 2 épocas con los embeddings congelados. Después, una segunda fase con 1.491 ejemplos sintéticos en ucraniano e inglés cubriendo 30 dominios, generados con Claude Haiku 5.5, combinados con 4.000 pares de BoolQ durante 1 época. Los scripts de generación (`generate_data.py`) y los datos sintéticos (`data/synthetic.jsonl`) están incluidos en el repositorio, y el proceso completo de entrenamiento y evaluación se documenta en `Lab10.ipynb`. El modelo incluye además un archivo `calibration.json` con dos temperaturas de calibración: `temperature_noul` (aplicada con sigmoide) y `temperature_multi` (softmax sobre opciones).
+El entrenamiento consta de dos fases: (1) BoolQ durante 2 épocas con los embeddings congelados; (2) 1.491 ejemplos sintéticos en ucraniano e inglés cubriendo 30 dominios, generados con Claude Haiku 5.5, más 4.000 pares de BoolQ, durante 1 época. Los scripts de generación de datos (`generate_data.py`, `data/synthetic.jsonl`) y el cuaderno de entrenamiento y evaluación (`Lab10.ipynb`) están incluidos en el repositorio. No se documentan detalles sobre número total de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de pares `(texto, hipótesis)` mediante cross-encoder, devolviendo p(yes).
-- Tres modalidades de decisión: `noul` (pregunta sí/no), `choice` (elección múltiple) y `score` (puntuación continua).
-- Soporte bilingüe ucraniano e inglés.
-- Integración con el formato de API `/v1/systemone` a través de la clase envoltorio `jev.py`.
-- Calibración de probabilidades mediante temperaturas específicas por modalidad.
-- No dispone de capacidades de generación de texto libre, tool calling, agentes, visión ni audio según la información disponible.
+- Clasificación binaria de pares `(text, hypothesis)` devolviendo `p(yes)`.
+- Tres modos de pregunta mediante la clase envoltorio: `noul`, `choice` y `score`.
+- Calibración de probabilidades con dos temperaturas configurables (`temperature_noul` y `temperature_multi`).
+- Soporte multilingüe limitado a ucraniano e inglés.
+- Exposición mediante API local `POST /v1/systemone` (FastAPI) y formulario web Gradio en el puerto 7860.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Verificación de afirmaciones (fact-checking): el modelo puntúa pares `(texto fuente, afirmación)` y devuelve p(yes), lo que permite filtrar afirmaciones no respaldadas por un documento de referencia en pipelines de revisión documental.
-- Question answering extractivo sobre BoolQ: dado un pasaje y una pregunta formulada como hipótesis, el modelo indica si la respuesta es afirmativa, útil para sistemas de QA binario en inglés.
-- Clasificación de consultas de soporte en ucraniano e inglés: la modalidad `choice` permite asignar una consulta a una de varias categorías predefinidas mediante softmax calibrado.
-- Enrutamiento de decisiones en formularios estructurados: la modalidad `noul` (sí/no) con temperatura calibrada (`ECE` de 0,026) sirve para decidir si un documento cumple un criterio binario.
-- Puntuación de relevancia o similitud semántica: la modalidad `score` devuelve una puntuación continua (MAE de 0,78 en datos sintéticos) aprovechable para ordenar resultados o medir grado de cumplimiento.
-- Evaluación educativa automatizada: el proyecto procede de un curso de LLM y su envoltorio `/v1/systemone` puede reutilizarse como referencia para ejercicios de calibración y evaluación de modelos de decisión.
-- Prototipado de clasificadores multilingües de bajo coste: con 307 M de parámetros y licencia MIT, puede desplegarse en entornos con recursos limitados para tareas de clasificación binaria o multietiqueta.
+- Verificación de afirmaciones en inglés y ucraniano: el cross-encoder puntúa pares `(texto, hipótesis)` y devuelve `p(yes)`, adecuado para comprobar si una afirmación está respaldada por un pasaje dado.
+- Respuesta a preguntas de tipo sí/no sobre documentos: integrado detrás de una capa de recuperación, el modelo evalúa si un fragmento recuperado responde afirmativamente a una pregunta binaria.
+- Filtrado de candidatos en pipelines RAG: usar `p(yes)` como puntuación de relevancia para reordenar o descartar pasajes antes de pasarlos a un modelo generativo.
+- Clasificación con umbral calibrado: las temperaturas de `calibration.json` permiten umbrales consistentes en producción para las tres modalidades (`noul`, `choice`, `score`).
+- Evaluación de opciones múltiples: el modo `choice` con softmax sobre opciones sirve para seleccionar entre alternativas predefinidas en cuestionarios o tests automatizados.
+- Servicio local de decisión: el endpoint `POST /v1/systemone` y la interfaz Gradio permiten desplegar el modelo como microservicio de clasificación en un entorno de laboratorio o prototipo.
+- Investigación y docencia: el repositorio incluye scripts de generación de datos sintéticos, cuaderno de entrenamiento y evaluación, útil como referencia reproducible para ajuste fino de encoders multilingües.
 
 ## Benchmarks y rendimiento
 
+Resultados publicados en la model card (conjunto de test):
+
 | Metrica | Valor |
 |---|---|
-| BoolQ accuracy (test) | 81,5 % |
-| synthetic `choice` accuracy | 92,0 % |
-| synthetic `noul` accuracy | 90,7 % |
-| synthetic `score` accuracy / MAE | 50,7 % / 0,78 |
+| BoolQ accuracy | 81,5 % |
+| Synthetic `choice` accuracy | 92,0 % |
+| Synthetic `noul` accuracy | 90,7 % |
+| Synthetic `score` accuracy / MAE | 50,7 % / 0,78 |
 | ECE `noul` / `choice`+`score` | 0,026 / 0,051 |
 
-No se han publicado resultados de benchmarks estándar adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos anteriores provienen de la evaluación interna del autor sobre el conjunto de test de BoolQ y sobre datos sintéticos.
+No se han publicado comparaciones con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 307,5 M de parámetros en precisión completa (fp32) serían aproximadamente 1,2 GB de pesos, y en fp16/bf16 alrededor de 0,6 GB, más el overhead de activaciones.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo cabe en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, así como en A100 o H100 para despliegues por lotes.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM libres según la precisión y el tamaño de lote.
-- Opciones de despliegue: al ser un modelo safetensors de la familia ModernBERT, es compatible con bibliotecas de transformers; no se documentan integraciones específicas con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 307,5 M de parámetros en safetensors (repo de 1,3 GB), la inferencia en fp32 ronda los 1,2 GB de pesos y en fp16/bf16 aproximadamente 0,6 GB, más overhead de activaciones.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU con al menos 2-4 GB de VRAM debería ser suficiente en fp16.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060 o superiores; no se documenta confirmación del autor.
+- Opciones de despliegue: la model card describe ejecución local con `app.py` (Gradio + FastAPI, endpoint `POST /v1/systemone`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| jev-clone | 307,5 M | no disponible | BoolQ 81,5 % (test) | MIT | Hugging Face (0 descargas) |
-| jhu-clsp/mmBERT-base | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `illiamtsk/jev-clone` | 307,5 M | no disponible | Clasificación de pares (cross-encoder) | MIT | Hugging Face |
+| `jhu-clsp/mmBERT-base` (modelo base) | no disponible en la información | no disponible | Encoder multilingüe base | no disponible | Hugging Face |
+| Alternativas de clasificación multilingüe | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para comparar jev-clone con alternativas de la misma categoría (cross-encoders de clasificación binaria o QA booleano). El único modelo de referencia identificable es su propio backbone, jhu-clsp/mmBERT-base, del que no se detallan parámetros ni resultados en la información proporcionada.
+No se dispone de datos de rendimiento de modelos comparables en la información proporcionada, por lo que no se puede establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo se entrenó principalmente con BoolQ (inglés) y datos sintéticos generados por un LLM, lo que puede introducir sesgos del generador y del dominio de entrenamiento.
-- Riesgo de alucinación: al ser un clasificador y no un generador, no produce texto libre; el riesgo se traslada a falsos positivos o negativos en la puntuación p(yes).
-- Limitaciones de contexto o idioma: solo soporta ucraniano e inglés; la longitud máxima de contexto no está documentada. La cobertura de 30 dominios en los datos sintéticos es limitada.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, sin restricciones documentadas más allá de la atribución habitual.
-- Caveats para producción: se trata de un proyecto académico con 0 descargas y 0 likes, sin validación externa ni benchmarks estándar publicados; la evaluación se basa en datos sintéticos generados por el propio autor. La precisión en `score` (50,7 %) y el MAE de 0,78 indican un rendimiento moderado en la modalidad de puntuación continua. No se documentan pruebas de robustez, adversarios ni sesgos.
+- Modelo de laboratorio (proyecto de curso, Lab 10): no hay evidencia de validación en producción ni de uso a escala.
+- Solo soporta ucraniano e inglés; no se documenta cobertura de otros idiomas.
+- La evaluación en tareas sintéticas se realizó sobre datos generados con Claude Haiku 5.5, lo que puede introducir sesgos del generador en las métricas reportadas.
+- La métrica `score` muestra un rendimiento bajo (50,7 % de accuracy, MAE 0,78), lo que limita su uso en tareas de puntuación fina.
+- No se documenta la longitud máxima de contexto soportada, lo que impide garantizar el comportamiento con entradas largas.
+- Riesgo de alucinación no aplica directamente al ser un clasificador, pero la calibración de `p(yes)` puede degradarse fuera de la distribución de entrenamiento (BoolQ + datos sintéticos).
+- Licencia MIT: permite uso comercial, pero el modelo base `jhu-clsp/mmBERT-base` tiene su propia licencia que debe verificarse antes de redistribuir o usar comercialmente.
+- El repositorio de la model card menciona `illiamtsk/decision-model` como origen de los pesos cargados por la app, mientras que el ID del modelo es `illiamtsk/jev-clone`; conviene verificar la correspondencia antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/illiamtsk/jev-clone
+- Hugging Face: https://huggingface.co/illiamtsk/jev-clone
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Demo y API (Space): https://huggingface.co/spaces/illiamtsk/jev-clone
-- Dataset de entrenamiento: google/boolq (referenciado en la model card)
-- Scripts y notebook mencionados en la model card: `jev.py`, `generate_data.py`, `data/synthetic.jsonl`, `Lab10.ipynb`, `calibration.json` (incluidos en el repositorio del modelo)
+- Dataset: https://huggingface.co/datasets/google/boolq

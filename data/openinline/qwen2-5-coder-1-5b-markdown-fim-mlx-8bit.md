@@ -2,98 +2,110 @@
 
 ## Resumen
 
-OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-8bit es un modelo de generacion de texto derivado de Qwen/Qwen2.5-Coder-1.5B, especializado en rellenar huecos (fill-in-the-middle, FIM) en documentacion Markdown en ingles. Lo desarrolla OpenInline y se distribuye en formato MLX cuantizado a 8 bits, pensado para edicion local en Apple silicon. Resuelve un problema muy concreto: sugerir una insercion corta a partir del texto que hay antes y despues del cursor, util para editores que soportan prompts FIM de Qwen.
+OpenInline Markdown FIM 1.5B MLX-8bit es una version cuantizada a 8 bits del modelo OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-BF16, desarrollado por OpenInline y orientado a la generacion de inserciones cortas en Markdown mediante la tecnica de fill-in-the-middle (FIM). El modelo parte de la base Qwen2.5-Coder-1.5B y ha sido ajustado con datasets propios (OpenInline-FIM, Markdown-Decisions y Markdown-Practice) para sugerir texto que encaja entre el contenido previo y posterior al cursor en documentacion, notas e informes en ingles.
 
-La arquitectura subyacente es un transformer de 28 capas con aproximadamente 1.5B de parametros (heredada de Qwen2.5-Coder-1.5B). Sobre esa base se entreno un LoRA de rango 16 y alpha 32 en todas las proyecciones de atencion y MLP, y el resultado se fusiono y cuantizo con cuantizacion afin por grupos de 64. El modelo es relevante ahora porque ofrece una alternativa ligera y local (1.65 GB en disco) para autocompletado de Markdown, con una evaluacion de desarrollo publicada y comparativa frente a su version anterior.
+La relevancia actual del modelo reside en su enfoque: no es un asistente conversacional general, sino un modelo especializado en autocompletado inline para editores como VS Code, disenado para ejecutarse localmente en Apple Silicon sin depender de servicios en la nube. La cuantizacion affine en grupos de 64 reduce el peso a 1,64 GB, lo que permite ejecutarlo en equipos con memoria unificada moderada. La version v0.2.0 mejora la precision en campos exactos y reduce las sugerencias no soportadas respecto a la version anterior, aunque sacrifica algo de exactitud en formato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2.5-Coder-1.5B, 28 capas) con LoRA de rango 16 y alpha 32 fusionado |
-| Parametros totales | 1.5B (modelo base Qwen2.5-Coder-1.5B); recuento de parametros no verificado |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 1.5B (etiqueta del modelo base; recuento sin verificar) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8 bits (cuantizacion afin por grupos de 64); existe tambien variante MLX-4bit y GGUF |
+| Tipos de cuantizacion | 8-bit affine, grupos de 64 (MLX) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), libreria mlx; repo de 3.3 GB |
+| Formato de pesos | safetensors (MLX, 1 archivo de 1,64 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-Coder-1.5B, un transformer de 28 capas. OpenInline entreno un LoRA de rango 16 y alpha 32 sobre todas las proyecciones de atencion y MLP, en dos etapas: una etapa inicial de "lookup" focalizada y, tras reiniciar el optimizador, una segunda etapa sobre escritura natural, decisiones estructuradas y 16 ejemplos de repaso por actualizacion. En el paso 78 de la segunda etapa el modelo habia visto 25.854 presentaciones de ejemplo, incluidas 25.230 filas de entrenamiento distintas. El checkpoint seleccionado es T78 del estudio R8.
+El modelo se basa en la arquitectura Qwen2 de 1.5B parametros, un transformer decoder-only con atencion causal estandar. Sobre esta base se aplico un ajuste fino supervisado con datos propios de OpenInline orientados a tareas de fill-in-the-middle en Markdown: el modelo recibe un prefijo y un sufijo delimitados por las etiquetas especiales FIM (`<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`) y genera el fragmento intermedio. Los datasets empleados son OpenInline/OpenInline-FIM, OpenInline/Markdown-Decisions y OpenInline/Markdown-Practice.
 
-Los datos provienen de los datasets OpenInline/OpenInline-FIM, OpenInline/Markdown-Decisions y Markdown Practice. El modelo final se cuantizo a 8 bits con cuantizacion afin en grupos de 64 para su ejecucion con MLX en Apple silicon. La innovacion principal es la especializacion en FIM con formato nativo de Qwen (`<|fim_prefix|>`, `<|fim_suffix|>`, `<|fim_middle|>`) y decodificacion greedy para inserciones cortas.
+La cuantizacion a 8 bits utiliza cuantizacion affine en grupos de 64, implementada con la libreria MLX de Apple. El adaptador LoRA del modelo original ya esta fusionado en esta version, por lo que el checkpoint es autocontenido. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Relleno de huecos (fill-in-the-middle) en Markdown en ingles: sugiere una insercion corta a partir del texto anterior y posterior al cursor.
-- Generacion de texto en formato FIM con los tokens especiales de Qwen; la primera ficha de parada (EOS inmediato) indica que no hay sugerencia.
-- Edicion de documentacion, notas y reportes con inserciones de hasta 24 tokens en la evaluacion publicada.
-- Soporte de prompts conversacionales segun los tags de la model card (text-generation, conversational), aunque el uso principal es FIM.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
-- Capacidades multilingues limitadas al ingles segun el campo language.
+- Generacion de texto especializada en inserciones cortas en Markdown mediante FIM.
+- Autocompletado inline en editores: sugiere texto que encaja entre el contenido anterior y posterior al cursor.
+- Rellenado de campos en documentacion, notas e informes en ingles (valores, nombres, fechas, comandos, enlaces).
+- Completado de estructuras Markdown: tablas, bloques de codigo, listas, separadores e indentacion.
+- Generacion con decodificacion greedy y parada temprana (EOS) para controlar la longitud de la sugerencia.
+- No soporta tool calling, function calling, agentes multi-paso ni razonamiento conversacional; la model card indica explicitamente que el chat quedo fuera de la evaluacion.
+- Capacidades multilingues limitadas al ingles.
+- No dispone de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Autocompletado en editores de Markdown: integrar el modelo en un editor que emita prompts FIM con el texto previo y posterior al cursor para sugerir valores, rutas o fragmentos breves; encaja por su tamano reducido y su formato compatible con Qwen.
-- Documentacion tecnica en local: completar rutas de directorios, nombres de ficheros o comandos en notas de ingenieria sobre Apple silicon, con revision humana obligatoria segun la model card.
-- Relleno de tablas y separadores: la evaluacion incluye tareas de formato (separadores de tabla, vallas de codigo, indentacion), por lo que puede asistir en la correccion de estructura Markdown.
-- Asistencia en decisiones estructuradas: el entrenamiento incluye "structured decisions" y escenarios ficticios con evidencia a ambos lados del cursor, adecuado para campos concretos en plantillas.
-- Prototipado de pipelines de edicion asistida: servir el modelo con mlx_lm para experimentar con sugerencias de bajo coste en un portatil Mac antes de escalar a modelos mayores.
-- Evaluacion comparativa de cuantizaciones: usar las variantes MLX-8bit, MLX-4bit, BF16 y GGUF para medir el impacto de la cuantizacion en la calidad de las inserciones en un flujo propio.
+- Autocompletado en VS Code para documentacion tecnica: el modelo se integra mediante la extension OpenInline y un servidor local (oMLX) en Apple Silicon, sugiriendo inserciones en Markdown que el usuario acepta con Tab. Es adecuado porque esta entrenado especificamente para FIM en Markdown y mantiene los datos en local.
+- Rellenado de campos en informes y notas: en escenarios con evidencia a ambos lados del cursor (por ejemplo, una ruta de directorio o un numero de version), el modelo completa el valor exacto; la evaluacion de desarrollo reporta 184/192 campos exactos en v0.2.0.
+- Completado de tablas Markdown: el modelo genera separadores, alineaciones y celdas en tablas existentes, aunque la model card advierte de que v0.2.0 dejo mas huecos de formato sin rellenar que la version anterior.
+- Generacion de bloques de codigo en documentacion: dado un prefijo y sufijo en Markdown, el modelo inserta fragmentos de codigo o comandos dentro de bloques cercados, util para guias tecnicas.
+- Edicion local sin conexion: al ejecutarse con MLX en Apple Silicon y pesar 1,64 GB, permite autocompletado en entornos sin acceso a la nube, con latencia controlada (la metrica OQS-250 exige completar la decision en 250 ms).
+- Prototipado de pipelines FIM: investigadores pueden usar el modelo como referencia para evaluar tecnicas de fill-in-the-middle en Markdown con prompts delimitados por etiquetas FIM y decodificacion greedy.
+- Generacion de sugerencias con parada temprana: el modelo puede emitir EOS inmediato cuando no hay una insercion fiable, lo que permite filtrar sugerencias de baja confianza en herramientas de edicion.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion de desarrollo con 600 prompts (72 huecos de escritura natural, 144 tareas de formato y 384 peticiones de 24 escenarios ficticios), con limite de 24 tokens y decodificacion greedy:
+La model card incluye comprobaciones de desarrollo sobre 600 prompts (72 huecos de escritura natural, 144 tareas de formato y 384 peticiones de 24 escenarios ficticios), no benchmarks estandar como MMLU o HumanEval.
 
-| Build | Useful writing /72 | Format exact /132 | Intact stops /12 | Field exact /192 | Unsupported offers /192 (menor mejor) | Corrections after cursor /24 | Partial stops /48 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Previous MLX-8bit (v0.1.0-rc1) | 35 | 75 | 10 | 133 | 192 | 17 | 0 |
-| This MLX-8bit (v0.2.0) | 35 | 69 | 12 | 184 | 120 | 22 | 11 |
+| Comprobacion | v0.1.0-rc1 | v0.2.0 | Cambio |
+|---|---:|---:|---:|
+| Escritura util | 35 / 72 | 35 / 72 | 0 |
+| Formato exacto | 75 / 132 | 69 / 132 | −6 |
+| Paradas intactas | 10 / 12 | 12 / 12 | +2 |
+| Campos exactos | 133 / 192 | 184 / 192 | +51 |
+| Ofertas no soportadas (menor es mejor) | 192 / 192 | 120 / 192 | −72 |
+| Correcciones tras el cursor | 17 / 24 | 22 / 24 | +5 |
+| Paradas parciales | 0 / 48 | 11 / 48 | +11 |
 
-La model card advierte que son comprobaciones de desarrollo, no tasas de aceptacion de usuarios, y que diferencias pequenas pueden ser ruido. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Ademas, la model card menciona una comparativa de desarrollo con 588 casos Markdown puntuados mediante OpenInline Quality Score (OQS) y OQS-250, pero la tabla comparativa aparece truncada en la informacion disponible y no se incluyen los valores numericos completos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 3.3 GB y el build pesa 1.65 GB en disco; la model card no detalla requisitos de memoria en ejecucion. El recuento de parametros no esta verificado, por lo que no se infiere VRAM a partir del tamano de pesos.
-- GPU recomendadas: disenado para Apple silicon (MLX); no se documentan GPU NVIDIA en la informacion disponible.
-- Cabe en equipos consumer Apple silicon por su tamano reducido (1.65 GB en 8 bits); no hay datos para GPUs consumer NVIDIA.
-- Opciones de despliegue: mlx_lm (libreria declarada), con variantes GGUF para llama.cpp y BF16 para CUDA BF16 segun la model card. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. La model card indica que CUDA BF16, MLX y llama.cpp pueden producir respuestas distintas.
+- VRAM/memoria estimada: 1,64 GB de pesos en 8 bits; con overhead de ejecucion, se recomienda al menos 3-4 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con soporte MLX. No esta disenado para CUDA; la model card indica que CUDA BF16, MLX y llama.cpp pueden producir respuestas distintas.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada; existe una variante GGUF para llama.cpp y una variante MLX-4bit para equipos con menos memoria.
+- Opciones de despliegue: MLX (`mlx-lm`) y servidor oMLX para integracion con VS Code; variante GGUF para llama.cpp; no se menciona soporte para vLLM ni TGI.
+- Latencia y throughput: la metrica OQS-250 evalua decisiones completadas en menos de 250 ms en el entorno de desarrollo; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-8bit | 1.5B (base Qwen2.5-Coder-1.5B) | No disponible | FIM en Markdown, 8 bits MLX | Apache 2.0 | Hugging Face (MLX-8bit, MLX-4bit, BF16, GGUF, LoRA) |
-| OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-BF16 | 1.5B | No disponible | Mismo modelo en BF16 | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-Coder-1.5B | 1.5B | No disponible en la informacion | Modelo base de codigo general | Licencia Qwen original (ver QWEN-LICENSE) | Hugging Face |
+| OpenInline Markdown FIM 1.5B MLX-8bit | 1.5B | No disponible | FIM en Markdown (8-bit) | Apache 2.0 | Hugging Face, MLX |
+| OpenInline Markdown FIM 1.5B BF16 | 1.5B | No disponible | FIM en Markdown (BF16) | Apache 2.0 | Hugging Face |
+| OpenInline Markdown FIM 1.5B MLX-4bit | 1.5B | No disponible | FIM en Markdown (4-bit) | Apache 2.0 | Hugging Face, MLX |
+| OpenInline Markdown FIM 1.5B GGUF | 1.5B | No disponible | FIM en Markdown (GGUF) | Apache 2.0 | Hugging Face, llama.cpp |
+| Qwen2.5-Coder-1.5B (base) | 1.5B | No disponible | Generacion de codigo general | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, enfoque, licencia y disponibilidad.
+La comparativa se limita a las variantes del mismo modelo y a su base Qwen2.5-Coder-1.5B, ya que no se dispone de datos de benchmarks frente a otros modelos de autocompletado FIM.
 
 ## Limitaciones y advertencias
 
-- Puede suprimir completaciones utiles, especialmente cuando un valor parece incierto; en la evaluacion de desarrollo ofrecio menos sugerencias respaldadas que la version anterior.
-- Deja mas huecos de formato vacios que v0.1.0-rc1; conviene revisar separadores de tabla, vallas de codigo e indentacion.
-- Los clientes en streaming pueden perder un espacio inicial aunque el modelo lo haya generado.
-- Riesgo de alucinacion en numeros, enlaces, comandos, nombres y fechas; puede completar un valor incierto, ignorar una correccion, repetir texto cercano o detenerse demasiado pronto. Nunca debe usarse una sugerencia para establecer un hecho.
-- La evaluacion se limita a inserciones cortas en ingles con limite de 24 tokens; generacion larga, otros idiomas y chat quedaron fuera.
-- Idioma soportado: solo ingles.
-- Licencia Apache 2.0 para las contribuciones del modelo, con terminos upstream de Qwen retenidos en los creditos; revisar QWEN-LICENSE para uso comercial.
-- Las diferencias entre backends (CUDA BF16, MLX, llama.cpp) pueden alterar las respuestas; validar en el entorno de produccion.
+- Riesgo de alucinacion en valores: el modelo puede completar un valor incierto, ignorar una correccion, repetir texto cercano o detenerse demasiado pronto; nunca debe usarse una sugerencia para establecer un hecho.
+- Evaluacion limitada: los resultados corresponden a inserciones cortas en ingles con un limite de 24 tokens; la generacion larga, otros idiomas y el chat quedaron fuera de la evaluacion.
+- Supresion de completados utiles: v0.2.0 puede suprimir una insercion valida cuando el valor parece incierto, ofreciendo menos sugerencias soportadas que la version anterior.
+- Huecos de formato: v0.2.0 dejo mas huecos de formato sin rellenar que v0.1.0-rc1; conviene revisar separadores de tabla, bloques de codigo e indentacion.
+- Clientes en streaming pueden perder un espacio inicial aunque el modelo lo haya generado.
+- Solo ingles: el modelo no esta entrenado ni evaluado para otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda mantener revision humana activada en produccion.
+- Las comprobaciones son de desarrollo, no tasas de aceptacion de usuarios; las diferencias pequenas pueden ser ruido.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-8bit
-- Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-BF16/tree/v0.2.0
-- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-4bit/tree/v0.2.0
-- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-GGUF/tree/v0.2.0
-- LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-LoRA/tree/v0.2.0
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B/tree/df3ce67c0e24480f20468b6ef2894622d69eb73b
-- Dataset OpenInline FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
-- Dataset Markdown Decisions: https://huggingface.co/datasets/OpenInline/Markdown-Decisions
-- Dataset Markdown Practice: https://huggingface.co/datasets/OpenInline/Markdown-Practice/tree/849b9c6a11ad66fa0118664ff63d9aac7551fe97
-- Guia de reproduccion R8: https://huggingface.co/datasets/OpenInline/Markdown-Practice/blob/849b9c6a11ad66fa0118664ff63d9aac7551fe97/REPRODUCE.md
-- Repositorio OpenInline: https://github.com/OpenInline/OpenInline
-- Recursos de entrenamiento: https://github.com/OpenInline/training
+- Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-BF16
+- Variante LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-LoRA
+- Variante MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-4bit
+- Variante GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-GGUF
+- Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Markdown-FIM-MLX-8bit/blob/main/SHA256SUMS
+- Documentacion: https://docs.openinline.dev/
+- GitHub: https://github.com/OpenInline/OpenInline
+- Extension VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Documentacion de oMLX: https://docs.openinline.dev/providers/omlx/
+- Guia de inicio: https://docs.openinline.dev/getting-started/
+- Configuracion de lenguajes: https://docs.openinline.dev/configuration/languages/#markdown
+- OpenInline Quality Score: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md

@@ -2,85 +2,85 @@
 
 ## Resumen
 
-IndicWhisper-Medium-Marathi es un modelo de reconocimiento automático del habla (ASR) publicado por el usuario HundredKicks en Hugging Face, derivado de la familia Whisper de OpenAI en su variante Medium y orientado al idioma maratí (Marathi). El repositorio ocupa 1,5 GB y se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones adicionales más allá de la atribución.
+IndicWhisper-Medium-Marathi es un ajuste fino (fine-tuning) del modelo Whisper Medium de OpenAI, publicado por el usuario HundredKicks en Hugging Face, orientado al reconocimiento automatico del habla (ASR) en marathi (`mr`), una lengua indoaria hablada principalmente en el estado indio de Maharashtra. El modelo parte de la arquitectura encoder-decoder de tipo transformer de Whisper, con aproximadamente 769 millones de parametros en su version Medium, y hereda la ventana de contexto de audio de 30 segundos propia de la familia Whisper.
 
-La model card publicada es mínima: únicamente declara la licencia MIT, sin descripción de arquitectura, datos de entrenamiento, métricas ni instrucciones de uso. Por tanto, la mayor parte de las especificaciones técnicas de esta ficha no están disponibles y deben tratarse como desconocidas hasta que el autor publique documentación adicional. El modelo no registra descargas ni likes en el momento de la consulta, lo que indica que se trata de un artefacto reciente y sin validación comunitaria.
+La relevancia de este modelo radica en su especializacion: Whisper original esta entrenado de forma masiva y multilingue, pero su rendimiento en lenguas de bajos recursos como el marathi puede mejorarse mediante ajuste fino con datos especificos del idioma. Este checkpoint ofrece una alternativa ligera (1,5 GB en el repositorio) para tareas de transcripcion en marathi, con licencia MIT que permite uso comercial sin restricciones adicionales.
 
-Su relevancia potencial radica en cubrir ASR en maratí, un idioma con relativamente pocos modelos ajustados disponibles en comparación con inglés o español, pero al no existir benchmarks ni documentación de entrenamiento, su calidad real no puede evaluarse con los datos disponibles.
+No obstante, la informacion publicada es muy limitada: la model card no incluye detalles sobre el dataset de entrenamiento, hiperparametros, metricas de evaluacion ni resultados de benchmarks, por lo que cualquier evaluacion debe realizarse de forma empirica por el usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper Medium (transformer encoder-decoder), segun el nombre del repositorio; no confirmado en la model card |
-| Parametros totales | no disponible (Whisper Medium estandar tiene ~769 M, pero no se confirma en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | marati (segun el nombre del modelo); no disponible en la model card |
+| Arquitectura | Transformer encoder-decoder (Whisper Medium) |
+| Parametros totales | Aproximadamente 769 millones (heredados de openai/whisper-medium) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 30 segundos de audio por ventana (caracteristica de Whisper) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Marathi (`mr`) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de 1,5 GB en PyTorch; no se especifica safetensors ni GGUF) |
+| Formato de pesos | PyTorch (repo de 1,5 GB; probablemente safetensors/binarios, no especificado) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del repositorio indica que se trata de una variante de Whisper Medium, el modelo encoder-decoder basado en transformer de OpenAI para transcripcion y traduccion de voz, con unos 769 millones de parametros en su version estandar. Sin embargo, la model card no confirma la arquitectura, no describe el proceso de ajuste fino ni especifica si se partio de los pesos oficiales de Whisper Medium o de otra variante.
+El modelo se basa en la arquitectura Whisper Medium de OpenAI, un transformer encoder-decoder disenado para reconocimiento automatico del habla. El encoder procesa espectrogramas Mel de audio de 30 segundos y el decoder genera tokens de texto de forma autoregresiva, con soporte nativo para tareas como transcripcion, traduccion y deteccion de idioma. La version Medium cuenta con 24 capas de encoder y 24 de decoder, con una dimension de modelo de 1024.
 
-No hay informacion sobre el volumen de datos de entrenamiento, la composicion del dataset en maratí, el uso de técnicas de ajuste (fine-tuning supervisado, LoRA, destilacion) ni sobre posibles procesos de alineacion o evaluacion. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o mejoras de eficiencia. Toda esta seccion debe considerarse no disponible.
+El proceso de ajuste fino se realizo sobre el checkpoint `openai/whisper-medium` con datos especificos del idioma marathi, segun indica la etiqueta `base_model:finetune:openai/whisper-medium`. Sin embargo, la model card no proporciona informacion sobre el numero de tokens de audio utilizados, la composicion del dataset, si se aplicaron tecnicas de regularizacion, aumento de datos o ajuste de hiperparametros, ni si hubo etapas de RLHF o DPO (poco habituales en modelos ASR). Tampoco se documenta si se congelaron capas o se ajusto el modelo completo.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en maratí, segun el nombre del modelo; no confirmado por documentacion.
-- Transcripcion de audio a texto (capacidad estandar de la familia Whisper, no verificada en este repositorio).
-- Traduccion de voz a texto en ingles (capacidad estandar de Whisper, no verificada en este repositorio).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica a un modelo ASR.
-- Capacidades multilingues: no disponibles; el nombre sugiere foco en maratí.
-- Modo thinking, vision o audio adicional: no disponible.
+- Reconocimiento automatico del habla en marathi, con transcripcion de audio a texto.
+- Procesamiento de audio en ventanas de 30 segundos, con capacidad de manejar grabaciones mas largas mediante segmentacion.
+- Hereda las capacidades multilingues del modelo base, aunque el ajuste fino puede haber especializado el modelo hacia el marathi y degradado su rendimiento en otros idiomas.
+- Soporte de transcripcion con marcas de tiempo a nivel de segmento (caracteristica estandar de Whisper).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso, ya que no son capacidades propias de un modelo ASR.
+- No se documenta modo de pensamiento (thinking mode) ni capacidades de vision o audio mas alla de la transcripcion.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas en maratí: el modelo podria convertir grabaciones de audio en texto para equipos que operan en India, siempre que se valide su calidad con muestras reales antes de usarlo en produccion.
-- Subtitulado automatico de contenido audiovisual en maratí: permitiria generar subtitulos para videos educativos o institucionales en este idioma, reduciendo el coste frente a transcripcion manual.
-- Atencion al cliente por voz en maratí: integrado en un pipeline de ASR mas un LLM posterior, podria transcribir consultas telefonicas para su clasificacion y respuesta.
-- Accesibilidad para personas con discapacidad auditiva: generacion de transcripciones en tiempo casi real de charlas o clases impartidas en maratí.
-- Archivado y busqueda de audio historico: transcripcion de archivos de radio o registros institucionales en maratí para hacerlos indexables y buscables.
-- Investigacion linguistica y creacion de corpus: generacion de transcripciones para estudios de maratí hablado, con la advertencia de que la calidad del modelo no esta documentada.
-- Prototipado rapido de aplicaciones de voz: al ser un modelo de tamano medio con licencia MIT, es adecuado para experimentar en entornos de desarrollo antes de invertir en modelos mayores.
+- Transcripcion de reuniones y entrevistas en marathi: el modelo puede convertir grabaciones de audio en texto para actas, subtitulos o busquedas posteriores, aprovechando la ventana de 30 segundos y la segmentacion automatica de Whisper.
+- Generacion de subtitulos para contenido audiovisual en marathi: integrado en pipelines de postproduccion, permite generar subtitulos con marcas de tiempo para videos, cursos o material educativo.
+- Atencion al cliente en marathi: transcripcion de llamadas o mensajes de voz para su posterior analisis, clasificacion o respuesta automatizada en centros de contacto que operen en este idioma.
+- Accesibilidad para personas con discapacidad auditiva: conversion de audio en marathi a texto en tiempo casi real para aplicaciones de accesibilidad en movil o escritorio.
+- Archivado y digitalizacion de contenido oral: transcripcion de archivos historicos, entrevistas etnograficas o grabaciones de radio en marathi para su indexacion y consulta.
+- Analisis de opinion y mineria de datos en audio: transcripcion de encuestas telefonicas o llamadas de soporte en marathi para alimentar sistemas de analitica de sentimiento o topicos.
+- Integracion en asistentes de voz locales: como componente ASR en un pipeline de asistente conversacional en marathi, combinado con un LLM para la generacion de respuestas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como WER (Word Error Rate) o CER (Character Error Rate) sobre conjuntos de evaluacion en marathi, ni comparaciones con el modelo base o con otros modelos ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion. Como referencia general de Whisper Medium en precision FP16, se suele requerir del orden de 2-3 GB de VRAM, pero este dato no esta confirmado para este repositorio concreto.
-- GPU recomendadas: no disponible. Un modelo de este tamano suele ejecutarse en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, pero no hay datos especificos del autor.
-- Cabe en GPU consumer: probablemente si, dado el tamano del repo (1,5 GB), aunque no confirmado.
-- Opciones de despliegue: no disponibles en la documentacion. La familia Whisper suele ser compatible con implementaciones como faster-whisper, whisper.cpp, vLLM (con soporte parcial) o Hugging Face Transformers, pero no se especifica para este modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB en precision fp16 para los 769 millones de parametros, mas el overhead de activaciones y buffers de audio (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: NVIDIA RTX 3090, RTX 4090, A100 o H100 para inferencia en fp16; tarjetas con 8 GB o mas de VRAM pueden ejecutar el modelo en fp16.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4070, RTX 4080 o superiores; en GPUs con 6-8 GB puede requerir cuantizacion o precision reducida.
+- Opciones de despliegue: transformers (PyTorch), faster-whisper (CTranslate2) para mayor eficiencia, whisper.cpp para CPU, y servidores como vLLM no aplican directamente a Whisper pero existen integraciones con TGI para modelos de audio.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen del hardware y de la implementacion (faster-whisper suele ofrecer mejor throughput que la implementacion original de transformers).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en marati | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IndicWhisper-Medium-Marathi | no disponible (~769 M si es Whisper Medium) | no disponible | no disponible | MIT | Hugging Face |
-| Whisper Medium (OpenAI) | ~769 M | 30 s de audio por ventana | multilingue, incluye marati | MIT | Hugging Face / OpenAI |
-| Whisper Large-v3 (OpenAI) | ~1,55 B | 30 s de audio por ventana | multilingue, incluye marati | MIT | Hugging Face / OpenAI |
-| Modelos IndicWhisper de AI4Bharat | no disponible | no disponible | orientados a idiomas indios | no disponible | Hugging Face |
+| IndicWhisper-Medium-Marathi | ~769 M | 30 s audio | Marathi | MIT | Hugging Face (27 descargas) |
+| openai/whisper-medium | ~769 M | 30 s audio | Multilingue (99 idiomas) | MIT | Hugging Face, muy popular |
+| openai/whisper-small | ~244 M | 30 s audio | Multilingue | MIT | Hugging Face |
+| AI4Bharat IndicWhisper (familia) | Variable | 30 s audio | Lenguas indias | MIT/Apache (segun variante) | Hugging Face |
 
-No hay datos de rendimiento comparativo publicados para este modelo concreto. La comparativa se limita a caracteristicas estructurales conocidas de la familia Whisper y de iniciativas similares para idiomas indios.
+El modelo comparado mas directo es `openai/whisper-medium`, del que deriva. La diferencia principal es la especializacion en marathi, que previsiblemente mejora el WER en este idioma a costa de un posible deterioro en otros. Frente a `whisper-small`, este modelo ofrece mayor capacidad (769 M vs 244 M) pero mayor coste computacional. La familia IndicWhisper de AI4Bharat es la alternativa mas cercana en cuanto a especializacion en lenguas indias, aunque no se dispone de datos comparativos de rendimiento en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, datos de entrenamiento ni evaluacion, por lo que la calidad del modelo es desconocida.
-- Riesgo de alucinacion en transcripciones: los modelos Whisper pueden generar texto inventado en segmentos con silencio o ruido, especialmente en idiomas de bajos recursos; no hay evaluacion publicada para este caso.
-- Sesgos conocidos: no disponibles; los modelos ASR suelen heredar sesgos de los datos de entrenamiento, pero no se documenta nada al respecto.
-- Limitaciones de contexto o idioma: no disponibles; se desconoce si el modelo solo soporta marati o mantiene capacidades multilingues de Whisper.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales.
-- Caveat para produccion: al no existir benchmarks ni validacion comunitaria (0 descargas, 0 likes), no se recomienda su uso en produccion sin una evaluacion propia con datos representativos.
-- El repositorio se creo y actualizo en diciembre de 2026 segun los metadatos, lo que sugiere un artefacto muy reciente y sin historial de mantenimiento.
+- Sesgos conocidos: no documentados por el autor; al ser un ajuste fino sobre Whisper, puede heredar sesgos del modelo base en cuanto a acentos, genero o variedades dialectales del marathi.
+- Riesgo de alucinacion: Whisper es conocido por generar texto inventado en segmentos de silencio o ruido, especialmente en lenguas de bajos recursos; este riesgo persiste en el ajuste fino.
+- Limitaciones de contexto o idioma: el modelo esta especializado en marathi y su rendimiento en otros idiomas no esta garantizado; la ventana de 30 segundos limita el procesamiento de audio largo sin segmentacion previa.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion sin restricciones significativas, siempre que se incluya el aviso de copyright.
+- Caveats para produccion: no hay documentacion sobre el dataset de entrenamiento, lo que dificulta evaluar la cobertura de dominios (conversacional, formal, ruido de fondo); no se han publicado metricas de calidad; el numero de descargas (27) y likes (0) sugiere que el modelo no ha sido ampliamente validado por la comunidad; se recomienda evaluar con un conjunto de prueba propio antes de desplegarlo en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HundredKicks/IndicWhisper-Medium-Marathi
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/openai/whisper-medium
+- Repositorio de Whisper (OpenAI): https://github.com/openai/whisper
+- faster-whisper (implementacion eficiente): https://github.com/SYSTRAN/faster-whisper
+- whisper.cpp (implementacion en C/C++): https://github.com/ggerganov/whisper.cpp

@@ -29,8 +29,6 @@
     "dataset:HuggingFaceTB/smollm-corpus",
     "dataset:openbmb/UltraData-Code",
     "dataset:openbmb/UltraData-Math",
-    "base_model:SupraLabs/do-not-use-Supra2.5-Ultra-do-not-use",
-    "base_model:quantized:SupraLabs/do-not-use-Supra2.5-Ultra-do-not-use",
     "license:apache-2.0",
     "region:us"
   ],

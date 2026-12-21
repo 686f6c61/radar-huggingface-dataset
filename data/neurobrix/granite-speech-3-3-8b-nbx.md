@@ -2,103 +2,85 @@
 
 ## Resumen
 
-`Neurobrix/granite-speech-3.3-8b-nbx` es un contenedor `.nbx` del modelo `ibm-granite/granite-speech-3.3-8b` de IBM, empaquetado por NeuroBrix para su ejecución en el motor de inferencia del mismo nombre. No se trata de un modelo nuevo ni de un fine-tuning: es el mismo modelo, con los mismos pesos y la misma licencia Apache 2.0, pero distribuido como un artefacto autocontenido que incluye el grafo de computación, los pesos, la topología de componentes y los valores por defecto de ejecución necesarios para que el motor lo cargue sin configuración adicional.
+Neurobrix/granite-speech-3.3-8b-nbx es una conversión del modelo IBM granite-speech-3.3-8b al formato y runtime propietarios de Neurobrix (formato NBX, librería `neurobrix`, backend Triton), orientada a inferencia local de un modelo de audio-lenguaje para reconocimiento automático del habla (ASR). El modelo base es un audio-LLM de 8.000 millones de parámetros desarrollado por IBM, y esta variante se publica bajo licencia Apache 2.0 con acceso restringido (gated) en Hugging Face.
 
-El modelo subyacente es un modelo de comprensión de voz (speech-understanding) de la familia Granite de IBM, con 8.000 millones de parámetros y una ventana de contexto diseñada para procesar audio y texto conjuntamente. Resuelve tareas de reconocimiento automático del habla (ASR) y, según la familia a la que pertenece, tareas derivadas como resumen de reuniones, transcripción con contexto largo y respuesta a instrucciones sobre audio. Su relevancia actual radica en que combina un modelo abierto con licencia permisiva con un formato de despliegue que abstrae la planificación de hardware.
+La relevancia de esta ficha radica en que el repositorio no documenta arquitectura, datos de entrenamiento ni benchmarks propios: la información disponible se limita a metadatos de la model card de Hugging Face (pipeline `automatic-speech-recognition`, tamaño del repo de 51,9 GB, 695 descargas, 0 likes). Cualquier evaluación técnica debe remitirse al modelo base `ibm-granite/granite-speech-3.3-8b` para los detalles de arquitectura y rendimiento, que no se han incluido en la información proporcionada.
 
-La aportación específica de esta ficha es el empaquetado: NeuroBrix planifica automáticamente dónde ejecutar cada parte del modelo (una GPU, varias, streaming o host) y ofrece dos backends, PyTorch y Triton, este último sin dependencia de PyTorch mediante los kernels `nbxtensor`. El contenedor ocupa 17,3 GB y se distribuye con verificación SHA-256.
+El caso de uso principal es el despliegue local de transcripción y comprensión de audio con un runtime alternativo basado en Triton, sin salir del ecosistema Neurobrix. Al tratarse de una conversión de pesos y no de un modelo entrenado desde cero, sus capacidades heredan las del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de la familia Granite orientado a comprensión de voz; el detalle de capas y atención no figura en la información proporcionada) |
-| Parametros totales | 8 000 millones (según el identificador `granite-speech-3.3-8b`) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el contenedor se distribuye como artefacto `.nbx` de 17,3 GB; no se enumeran cuantizaciones) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en la información proporcionada (modelo base: audio-LLM granite-speech-3.3-8b de IBM) |
+| Parámetros totales | 8B (según el identificador del modelo) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (formato NBX; el repo ocupa 51,9 GB) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | contenedor `.nbx` (grafo de computación + pesos + topología + defaults de runtime); no se expone safetensors ni GGUF |
-| Tamano del contenedor | 17,3 GB |
-| SHA-256 | `b8b722adbf18d1569079ce69666fdb53b24b2a7f75494c16392691dd29bf246f` |
-| Backends de ejecución | PyTorch y Triton (kernels `nbxtensor`, sin PyTorch) |
-| Hardware soportado | GPUs NVIDIA, GPUs de Mac (Metal) y CPU |
-| Pipeline declarado | automatic-speech-recognition |
+| Formato de pesos | NBX (runtime Neurobrix, backend Triton); no se indica disponibilidad de safetensors/GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, los datos de entrenamiento, el número de tokens procesados ni las técnicas de alineación (RLHF, DPO) del modelo subyacente en la información proporcionada. La model card del contenedor remite explícitamente a la model card original de `ibm-granite/granite-speech-3.3-8b` para el detalle de entrenamiento, uso previsto y limitaciones, y declara que estos se aplican sin cambios.
+No se ha publicado información sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación (RLHF/DPO) en la información proporcionada. El modelo es una conversión de pesos de `ibm-granite/granite-speech-3.3-8b`, por lo que la arquitectura subyacente corresponde a la del modelo base de IBM, no documentada aquí.
 
-Lo que sí está documentado es la capa de empaquetado. El contenedor `.nbx` incluye cuatro elementos: el grafo de computación del modelo, los pesos, la descripción de cómo se conectan sus componentes y los valores por defecto de runtime. El motor NeuroBrix realiza una planificación de placement que decide dónde ejecutar cada parte del modelo en función de las GPUs y la memoria disponibles, con modos de una GPU, varias GPUs, streaming o ejecución en host. El backend Triton emplea kernels `nbxtensor` certificados por clase de GPU, lo que elimina la dependencia de PyTorch en ese modo de ejecución.
+El elemento diferencial de esta variante es el runtime: la librería `neurobrix` con backend Triton y formato de pesos NBX, orientado a inferencia local. No se detallan innovaciones técnicas propias (decodificación especulativa, atención lineal, etc.) en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR): transcripción de audio a texto, tarea declarada en el `pipeline_tag` del contenedor.
-- Comprensión de audio con instrucciones: la interfaz de ejecución acepta un fichero de audio y un prompt de texto (`--audio meeting.wav --prompt "Summarize this call."`), lo que indica capacidad de responder instrucciones sobre el contenido del audio.
-- Resumen de audio: el ejemplo canónico de la model card es el resumen de una llamada, lo que apunta a capacidades de abstracción sobre transcripciones.
-- Procesamiento de audio-LLM: la etiqueta `audio-llm` confirma que el modelo combina un encoder de audio con un modelo de lenguaje.
-- Ejecución local: inferencia en hardware propio, sin depender de API externa.
-- Planificación automática de hardware: reparto de cómputo entre una o varias GPUs, streaming o CPU.
-- Doble backend: PyTorch y Triton, con kernels certificados por clase de GPU en el segundo caso.
+- Reconocimiento automático del habla (ASR), según el pipeline declarado `automatic-speech-recognition`.
+- Procesamiento de audio en un modelo de lenguaje multimodal (audio-LLM), por herencia del modelo base.
+- Generación de texto condicionada a entrada de audio (transcripción y respuestas sobre el contenido de audio, presumiblemente).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; los idiomas no figuran en la información proporcionada.
-- Modo thinking, visión o audio bidireccional adicional: no disponible.
+- Capacidades multilingües: no disponibles (el campo de idiomas figura como no disponible).
+- Modo de razonamiento (etiquetas think), visión o audio adicional: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas: el modelo recibe un fichero de audio y devuelve texto; el ejemplo de la model card (`--audio meeting.wav --prompt "Summarize this call."`) muestra el flujo completo de transcripción más resumen en una sola invocación, adecuado para actas automáticas de reuniones internas.
-- Resumen de llamadas de atención al cliente: con un prompt de resumen sobre el audio de la llamada, se puede generar un resumen estructurado del motivo de contacto, la resolución y los siguientes pasos, integrándolo en un CRM.
-- Generación de subtítulos y actas para contenido audiovisual: procesamiento por lotes de ficheros de audio o vídeo para producir transcripciones con marcas temporales, si el modelo las soporta (no confirmado en la información disponible), o al menos texto plano alineado por segmentos.
-- Análisis de entrevistas cualitativas: transcripción y resumen de entrevistas de investigación o periodísticas, aprovechando la ejecución local para mantener el audio dentro de la infraestructura de la organización.
-- Accesibilidad: conversión de audio a texto para personas con discapacidad auditiva en entornos donde no se puede enviar audio a servicios en la nube por requisitos de privacidad.
-- Procesamiento de audio en el borde o en estaciones de trabajo: al soportar GPUs de Mac (Metal) y CPU, el contenedor permite desplegar transcripción en portátiles y equipos sin GPU dedicada NVIDIA, útil para periodistas o investigadores en campo.
-- Pipelines internos de documentación: transcripción de notas de voz y grabaciones de soporte para alimentar bases de conocimiento, con la ventaja de que la licencia Apache 2.0 no impone restricciones de uso comercial.
+- Transcripción local de reuniones y llamadas: el modelo puede procesar audio en un despliegue local con backend Triton, evitando el envío de grabaciones a servicios en la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Subtitulado y generación de actas: al ser un audio-LLM, puede transcribir y resumir el contenido de audio en un solo paso, integrándose en pipelines de post-procesado de vídeo o podcast.
+- Integración en pipelines de datos para entrenamiento: transcripción masiva de corpus de audio en infraestructura propia, aprovechando el formato NBX y el runtime Neurobrix para estandarizar el despliegue.
+- Asistentes de voz en aplicaciones de escritorio: el modelo puede ejecutarse en local para dictado o comandos por voz, siempre que el hardware cumpla los requisitos del modelo de 8B (no detallados aquí).
+- Evaluación comparativa de runtimes: este repo sirve para medir el rendimiento de Triton/Neurobrix frente a vLLM, llama.cpp u otras alternativas sobre el mismo modelo base, en tareas de ASR.
+- Investigación en modelos de audio-lenguaje: punto de partida para fine-tuning o experimentación con el modelo base de IBM en un formato de pesos alternativo, sujeto a la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del contenedor no incluye métricas de WER, MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos; remite a la model card original de IBM para cualquier dato de rendimiento.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia de orden de magnitud, el contenedor pesa 17,3 GB; con pesos en FP16 un modelo de 8 000 millones de parámetros requiere del orden de 16 GB solo para pesos, más overhead de activaciones y del encoder de audio. La cifra exacta no está publicada.
-- GPU recomendadas: no especificadas. El motor soporta GPUs NVIDIA, GPUs de Mac con Metal y CPU.
-- ¿Cabe en GPU de consumo? No confirmado. Por tamaño de pesos, sería necesario al menos una GPU con 24 GB o más para FP16, o cuantización no documentada para tarjetas menores; no se dispone de datos de cuantización.
-- Despliegue: `neurobrix import ibm-granite/granite-speech-3.3-8b --accept-license` y `neurobrix run --model ibm-granite/granite-speech-3.3-8b --audio <fichero> --prompt "<instrucción>"`. Backends PyTorch y Triton. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este contenedor.
-- Modos de ejecución: una GPU, varias GPUs, streaming o host, con planificación automática por parte del motor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa por el tamaño del repo (51,9 GB), el despliegue en precisión completa requeriría del orden de 16-20 GB de VRAM para un modelo de 8B, pero este dato no está confirmado en la información disponible.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: runtime Neurobrix con backend Triton (según los tags del repo). No se indica soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| `Neurobrix/granite-speech-3.3-8b-nbx` | 8 000 M | no disponible | Apache 2.0 | contenedor `.nbx` | Empaquetado NeuroBrix del modelo IBM; ejecución local con planificación de hardware |
-| `ibm-granite/granite-speech-3.3-8b` | 8 000 M | no disponible | Apache 2.0 | no disponible en esta ficha | Modelo original de IBM; misma arquitectura y pesos |
-| `openai/whisper-large-v3` | 1 550 M | 30 s de audio por ventana | Apache 2.0 | safetensors, GGUF, etc. | Referencia ASR pura, sin capa de instrucciones; parámetros muy inferiores |
-| `Qwen/Qwen2-Audio-7B-Instruct` | 7 000 M aprox. | no disponible | Apache 2.0 (según versión) | safetensors | Modelo audio-LLM comparable en tamaño y enfoque instruccional |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Neurobrix/granite-speech-3.3-8b-nbx | 8B | No disponible | Apache 2.0 | Gated en Hugging Face, formato NBX |
+| ibm-granite/granite-speech-3.3-8b (modelo base) | 8B | No disponible | No disponible en esta ficha | Hugging Face (modelo original de IBM) |
+| Otras alternativas de audio-LLM de ~8B | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con Whisper y Qwen2-Audio se ofrece como referencia de categoría; los datos de esos modelos no proceden de la información proporcionada en esta ficha y deben verificarse en sus respectivas model cards. No se dispone de benchmarks comparativos publicados para el modelo objeto de esta ficha.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparativa se limita a la relación con el modelo base.
 
 ## Limitaciones y advertencias
 
-- La información disponible es la de un contenedor de empaquetado, no la de un modelo nuevo: cualquier limitación del modelo original de IBM aplica sin cambios y debe consultarse en su model card.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluación de robustez en la información proporcionada.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe sin consultar la documentación original.
-- Longitud de contexto no disponible: no se puede planificar el tamaño máximo de audio o transcripción por invocación con los datos actuales.
-- No se documentan cuantizaciones: el contenedor es un artefacto único de 17,3 GB, lo que limita el despliegue en GPUs de gama baja sin información adicional.
-- Dependencia del ecosistema NeuroBrix: el modelo se ejecuta a través del motor `neurobrix`, no como un checkpoint estándar de Transformers; migrar a vLLM, TGI o llama.cpp requeriría el modelo original.
-- Licencia Apache 2.0: permisiva para uso comercial, pero conviene conservar los avisos de atribución a IBM y verificar los términos del empaquetado de NeuroBrix.
-- Verificar la integridad del contenedor con el SHA-256 publicado antes de desplegarlo en producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria reportada.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede bloquear automatizaciones y pipelines de CI.
+- Formato propietario NBX y dependencia de la librería `neurobrix` con backend Triton: no hay evidencia de compatibilidad con ecosistemas estándar (transformers, vLLM, llama.cpp), lo que limita la portabilidad.
+- Tamaño del repositorio de 51,9 GB: implica requisitos de almacenamiento y ancho de banda considerables; no se especifica qué precisión o cuantización contiene.
+- Sin información sobre idiomas soportados: no se puede garantizar el rendimiento en castellano ni en otros idiomas.
+- Sin benchmarks publicados en esta ficha: el rendimiento real en ASR no está verificado aquí; debe consultarse la documentación del modelo base de IBM.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; al ser una conversión de pesos, hereda los del modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero deben revisarse las condiciones del acceso gated y los términos del modelo base de IBM.
+- Fecha de creación futura en los metadatos (2026-11-13): conviene verificar la vigencia y el mantenimiento del repositorio antes de usarlo en producción.
 
 ## Enlaces
 
-- Contenedor en Hugging Face: https://huggingface.co/Neurobrix/granite-speech-3.3-8b-nbx
-- Modelo original de IBM: https://huggingface.co/ibm-granite/granite-speech-3.3-8b
-- Página del contenedor en NeuroBrix: https://neurobrix.org/models/ibm-granite/granite-speech-3.3-8b
-- Repositorio GitHub de NeuroBrix: https://github.com/NeuroBrix
-- Kernels nbxtensor: https://github.com/NeuroBrix/nbxtensor
-- Documentación: https://docs.neurobrix.org
-- Hub de NeuroBrix: https://neurobrix.org
-- Canal de YouTube: https://www.youtube.com/@NeuroBrix
+- Hugging Face: https://huggingface.co/Neurobrix/granite-speech-3.3-8b-nbx
+- Modelo base: https://huggingface.co/ibm-granite/granite-speech-3.3-8b
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

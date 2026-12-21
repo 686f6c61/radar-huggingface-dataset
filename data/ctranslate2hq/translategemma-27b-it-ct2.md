@@ -2,95 +2,91 @@
 
 ## Resumen
 
-TranslateGemma 27B IT en formato CTranslate2 es la conversión del modelo de traducción automática `google/translategemma-27b-it` de Google, mantenida por CTranslate2HQ. Se trata de un modelo especializado en traducción multilingüe construido sobre la arquitectura Gemma 3, con 27.000 millones de parámetros en precisión bfloat16 (sin cuantizar respecto al original) y orientado a la pipeline `translation` de Hugging Face.
+TranslateGemma 27B IT en formato CTranslate2 es una conversión optimizada para inferencia del modelo de traducción automática `google/translategemma-27b-it`, desarrollado por Google sobre la arquitectura Gemma 3. El modelo original está orientado a traducción multilingüe de texto y esta conversión, publicada por CTranslate2HQ, lo empaqueta en el formato nativo de CTranslate2 con cuantización bfloat16, lo que permite servirlo con el runtime de OpenNMT sin depender de PyTorch en producción.
 
-El modelo resuelve el problema de la traducción neuronal de alta calidad con un único modelo multilingüe, evitando mantener pares de modelos por idioma. Al estar convertido a CTranslate2, puede servirse con un runtime optimizado de inferencia (CTranslate2 >= 4.9.2) que ofrece cuantización int8 e int8_float16 para reducir el consumo de memoria desde los ~54 GB de los pesos bf16.
+La conversión incluye únicamente los pesos del modelo de texto: los pesos de visión del Gemma 3 original no están presentes en este repositorio. El repositorio ocupa 108,1 GB, coherente con un modelo de 27 mil millones de parámetros en bfloat16 (aproximadamente 54 GB de pesos más ficheros auxiliares y posibles variantes). La licencia aplicable es la licencia Gemma del modelo base.
 
-Es relevante porque permite desplegar un traductor de 27B en infraestructura propia con latencia y throughput propios de CTranslate2, y porque la conversión solo incluye el modelo de texto (los pesos de visión del Gemma 3 original no están incluidos), lo que simplifica el despliegue en escenarios de traducción pura.
+Es relevante para equipos que necesitan desplegar traducción neuronal de alta calidad en infraestructura propia con latencia controlada, aprovechando las optimizaciones de CTranslate2 (gestión de memoria, cuantización y ejecución en CPU/GPU) sin reescribir el pipeline de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 3), solo componente de texto |
-| Parametros totales | 27B (27.000 millones) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3), conversión a CTranslate2 |
+| Parametros totales | 27B (según nombre del modelo; no se detalla el desglose exacto) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bfloat16 (original, ~54 GB), int8, int8_float16 |
-| Idiomas soportados | Multilingue (lista concreta no disponible en la informacion) |
-| Licencia | Gemma Terms of Use |
-| Formato de pesos | CTranslate2 (repo de 54,1 GB) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | bfloat16 (única cuantización publicada en este repo) |
+| Idiomas soportados | Multilingüe (etiqueta `multilingual`; el ejemplo de uso muestra en→uk) |
+| Licencia | Gemma (términos del modelo base `google/translategemma-27b-it`) |
+| Formato de pesos | CTranslate2 (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `google/translategemma-27b-it`, una variante de traducción de la familia Gemma 3 de Google con 27.000 millones de parámetros. La conversión a CTranslate2 se realizó con `ct2-transformers-converter --model google/translategemma-27b-it --quantization bfloat16`, conservando la precisión original sin cuantización adicional. La model card indica explícitamente que solo se ha convertido el modelo de texto y que los pesos de visión no están incluidos.
+El modelo base es `google/translategemma-27b-it`, un modelo de la familia Gemma 3 de Google ajustado para traducción automática. La arquitectura subyacente es un transformer decoder-only con atención causal estándar; esta conversión elimina los componentes de visión del Gemma 3 original y conserva solo la torre de texto. El prompt de traducción se construye con la plantilla de chat del tokenizador, pasando códigos de idioma origen y destino (`source_lang_code`, `target_lang_code`) junto con el texto a traducir.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card remite a la ficha original de `google/translategemma-27b-it` para los idiomas soportados y el uso previsto. La conversión requiere CTranslate2 >= 4.9.2 (validada con la versión 4.9.2, commit 270f605, y transformers 5.25.1).
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en el ajuste del modelo base. La conversión a CTranslate2 se realizó con `ct2-transformers-converter` (CTranslate2 4.9.4, transformers 5.27.1) usando cuantización bfloat16 y copiando los ficheros de tokenizador y configuración necesarios (`tokenizer.json`, `tokenizer.model`, `chat_template.jinja`, `generation_config.json`, entre otros).
 
 ## Capacidades
 
-- Traducción automática multilingüe con control explícito de idioma origen y destino mediante los campos `source_lang_code` y `target_lang_code` en el mensaje de usuario.
-- Generación de texto condicionada por plantilla de chat (`apply_chat_template`), con soporte de prompts estructurados.
-- Ejecución en CPU o GPU mediante CTranslate2 con selección automática de dispositivo y tipo de cómputo (`device="auto"`, `compute_type="auto"`).
-- Cuantización en tiempo de carga a int8 o int8_float16 para reducir huella de memoria.
-- Decodificación greedy (`sampling_topk=1`) y control de longitud máxima de generación.
-- Capacidades de visión: no disponibles en esta conversión (pesos de visión excluidos).
-- Tool calling, agentes y modo de razonamiento extendido: no disponibles en la información proporcionada.
+- Traducción automática multilingüe de texto con indicación explícita de idioma origen y destino mediante códigos de idioma.
+- Generación de texto autoregresiva con decodificación greedy (el ejemplo usa `sampling_topk=1`) o muestreo configurable.
+- Integración con la plantilla de chat del tokenizador para construir prompts de traducción.
+- Ejecución optimizada mediante el runtime CTranslate2, con soporte de dispositivos CPU y GPU (`device="auto"`, `compute_type="auto"`).
+- Capacidad de procesamiento por lotes (`generate_batch`) para traducir múltiples segmentos en paralelo.
+- No incluye capacidades de visión: los pesos multimodales del Gemma 3 original fueron descartados en la conversión.
+- No se documentan en la información disponible capacidades de tool calling, agentes o modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Traducción de documentación técnica en pipelines de localización: el modelo acepta pares de códigos de idioma (`source_lang_code`, `target_lang_code`) y puede integrarse en un servicio batch que traduzca ficheros Markdown o HTML manteniendo la estructura mediante procesamiento por segmentos.
-- Atención al cliente multilingüe: se puede desplegar detrás de un servicio de mensajería para traducir conversaciones entrantes y salientes en tiempo real, aprovechando el runtime CTranslate2 para servir peticiones concurrentes con `generate_batch`.
-- Traducción de contenido editorial y artículos: la calidad medida en FLORES-200 (BLEU 21,52 / chrF 54,09 en inglés-ucraniano con int8) lo hace adecuado para traducción de prosa general donde se prioriza fidelidad sobre creatividad.
-- Localización de interfaces y cadenas de producto: al soportar multitud de idiomas con un único modelo, simplifica la gestión de recursos frente a mantener modelos por par de idiomas.
-- Subtitulado y transcripción traducida: combinado con un sistema ASR previo, puede traducir segmentos de texto cortos con baja latencia usando decodificación greedy.
-- Servicio de traducción on-premise para datos sensibles: al ejecutarse con CTranslate2 en infraestructura propia, permite traducir documentos internos sin enviar datos a APIs externas.
-- Evaluación comparativa de motores de traducción: útil como referencia de calidad en experiments de investigación sobre traducción neuronal, gracias a la reproducibilidad del formato CTranslate2 y a las métricas publicadas en FLORES-200.
+- Traducción de documentación técnica en pipelines de localización: el modelo recibe segmentos con códigos de idioma origen/destino y devuelve traducciones; su tamaño de 27B permite calidad superior a modelos pequeños en terminología especializada, y CTranslate2 facilita el despliegue en servidores propios.
+- Servicio de traducción de atención al cliente: integrado detrás de una API, traduce mensajes entrantes y respuestas en tiempo real; el procesamiento por lotes de CTranslate2 permite agrupar peticiones concurrentes para amortizar el coste de GPU.
+- Traducción de contenido web y e-commerce a escala: el modelo multilingüe puede traducir catálogos y fichas de producto entre múltiples pares de idiomas usando el mismo checkpoint, reduciendo el número de modelos a mantener.
+- Subtitulado y transcripción traducida: combinado con un sistema ASR, traduce segmentos de texto con marcas de idioma por segmento, aprovechando la ventana de contexto del modelo base para mantener coherencia terminológica.
+- Investigación en evaluación de traducción automática: al estar en formato CTranslate2 con cuantización bfloat16 fija, sirve como referencia reproducible para comparar BLEU/chrF frente a otras cuantizaciones o runtimes.
+- Despliegue en entornos sin PyTorch: equipos que ya operan CTranslate2 (por ejemplo, para modelos de traducción OpenNMT) pueden incorporar este modelo sin añadir dependencias de transformers en inferencia, usando el tokenizador exportado en el repo.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación en FLORES-200 devtest (primeras 400 frases, decodificación greedy) para inglés a ucraniano:
+Evaluación publicada en la model card sobre FLORES-200 devtest, par en→uk, primeras 400 frases, decodificación greedy:
 
-| Metrica | Este modelo (int8, CTranslate2) | Original bf16 (transformers) |
-|---|---|---|
-| BLEU | 21,52 | 22,05 |
-| chrF | 54,09 | 54,28 |
+| Metrica | Valor |
+|---|---|
+| BLEU | 21,05 |
+| chrF | 53,64 |
 
-No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros).
+No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 54 GB, según indica la model card para los pesos bf16.
-- Con `compute_type="int8"`: la huella se reduce aproximadamente a la mitad respecto a bf16 (en torno a 27 GB), con una pérdida de calidad medida de ~0,5 BLEU y ~0,19 chrF en el par inglés-ucraniano.
-- Con `compute_type="int8_float16"` en GPU: reduce memoria respecto a bf16 manteniendo parte del cómputo en float16.
-- GPU recomendadas: para bf16, GPU con 80 GB (A100 80GB, H100); para int8, GPU con 40 GB (A100 40GB) o configuraciones multi-GPU. No cabe en GPU de consumo (RTX 4090 con 24 GB) en bf16 ni en int8 sin cuantización adicional fuera del alcance de esta conversión.
-- Despliegue: CTranslate2 >= 4.9.2 como runtime principal; la model card no menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 54 GB solo para pesos, más overhead de activaciones y caché KV; en la práctica se recomienda al menos 64-80 GB de VRAM para el modelo completo en GPU.
+- GPU recomendadas para bfloat16 completo: A100 80GB, H100 80GB o configuraciones multi-GPU. En GPUs de 24 GB (RTX 4090) no cabe en bfloat16 sin cuantización adicional no publicada en este repo.
+- Opciones de despliegue: runtime CTranslate2 (Python o C++), con soporte de CPU y GPU; el ejemplo de la model card usa `ctranslate2.Generator` con `device="auto"` y `compute_type="auto"`.
+- En CPU: es posible ejecutar con CTranslate2, pero con latencia alta para un modelo de 27B; no se proporcionan cifras de throughput.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| CTranslate2HQ/translategemma-27b-it-ct2 | 27B | No disponible | Traducción (Gemma 3, solo texto) | Gemma Terms of Use | Hugging Face (CTranslate2) |
-| google/translategemma-27b-it | 27B | No disponible | Traducción (Gemma 3, texto + visión) | Gemma Terms of Use | Hugging Face (transformers) |
-| Otros modelos de traducción de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| CTranslate2HQ/translategemma-27b-it-ct2 | 27B | No disponible | CTranslate2 (bfloat16) | Gemma | Solo texto; conversión optimizada para CTranslate2 |
+| google/translategemma-27b-it | 27B | No disponible | Transformers (safetensors, presumible) | Gemma | Modelo original; incluye pesos de visión según la conversión |
+| Otros modelos de traducción de la familia Gemma o NMT dedicados | No disponible | No disponible | No disponible | Variable | No se dispone de datos comparativos en la información proporcionada |
 
-La comparación más directa es con el modelo original `google/translategemma-27b-it`: misma arquitectura y parámetros, pero la conversión CTranslate2 excluye los pesos de visión y ofrece un runtime optimizado con cuantización int8. No se dispone en la información proporcionada de otros modelos comparables de la misma categoría.
+No se dispone de información suficiente para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La conversión no incluye los pesos de visión del modelo original, por lo que no puede procesar imágenes.
-- La cuantización int8 introduce una pérdida medible de calidad (aproximadamente 0,5 BLEU y 0,19 chrF en inglés-ucraniano según la model card).
-- La licencia Gemma Terms of Use impone restricciones específicas de uso comercial y de redistribución; es obligatorio revisar sus términos antes de desplegar en producción.
-- No se dispone de la lista concreta de idiomas soportados en esta ficha; debe consultarse la model card original de `google/translategemma-27b-it`.
-- La longitud de contexto no está documentada en la información disponible, lo que limita la planificación de traducción de documentos largos sin segmentación previa.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; como modelo generativo de traducción, puede producir traducciones plausibles pero incorrectas en dominios especializados.
-- Requiere CTranslate2 >= 4.9.2; versiones anteriores pueden no cargar correctamente los pesos.
-- El tamaño del repositorio (54,1 GB) implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
+- Solo se ha convertido la torre de texto: cualquier caso de uso que requiera visión (traducción de imágenes, OCR integrado) no es posible con este repositorio.
+- La única cuantización publicada es bfloat16, lo que implica requisitos de memoria muy altos (108,1 GB de repo); no hay variantes int8 o int4 en este repositorio para reducir huella.
+- La licencia Gemma impone términos de uso específicos (incluidas restricciones de uso comercial y obligaciones de atribución); es necesario revisar los términos del modelo base antes de desplegar en producción.
+- El modelo está ajustado para traducción; su uso como modelo generalista de chat o razonamiento no está validado en la información disponible.
+- Riesgo de alucinación y de traducciones incorrectas en dominios muy especializados o pares de idiomas poco representados; la evaluación publicada se limita a un único par (en→uk) y 400 frases.
+- No se documentan sesgos conocidos ni limitaciones específicas de contexto o idioma más allá de la etiqueta genérica `multilingual`.
+- El ejemplo de la model card fija `max_length=256`, lo que sugiere que la generación está pensada para segmentos cortos; para documentos largos habrá que trocear la entrada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/CTranslate2HQ/translategemma-27b-it-ct2
 - Modelo base: https://huggingface.co/google/translategemma-27b-it
-- CTranslate2 (GitHub): https://github.com/OpenNMT/CTranslate2
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- CTranslate2 (repositorio): https://github.com/OpenNMT/CTranslate2

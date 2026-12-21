@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Qwen3-Omni-30B-A3B-Instruct-nbx es una distribucion del modelo Qwen3-Omni-30B-A3B-Instruct de Alibaba Qwen, publicada por Neurobrix bajo el identificador `Neurobrix/Qwen3-Omni-30B-A3B-Instruct-nbx`. Se trata de un modelo multimodal any-to-any: acepta y genera texto, imagen, audio y video dentro de una misma arquitectura. El sufijo `-nbx` indica que los pesos han sido empaquetados para la libreria propietaria `neurobrix`, orientada a inferencia local con kernels Triton, en lugar de distribuirse en el formato original de Transformers.
+Neurobrix/Qwen3-Omni-30B-A3B-Instruct-nbx es una variante optimizada del modelo multimodal Qwen3-Omni-30B-A3B-Instruct, desarrollado originalmente por el equipo Qwen (Alibaba) y redistribuido por Neurobrix con un runtime propio basado en Triton para inferencia local. El modelo es de tipo any-to-any, es decir, acepta y genera multiples modalidades (texto, imagen, audio y video), y sigue una arquitectura Mixture-of-Experts (MoE) con 30.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, lo que reduce el coste computacional de la inferencia.
 
-El modelo subyacente es un transformer de tipo Mixture-of-Experts con 30.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token (de ahi el sufijo A3B), lo que permite un coste de computo por token cercano al de un modelo denso de 3B pese a contar con la capacidad de uno de 30B. Esta pensado para despliegues locales y entornos con recursos limitados donde se necesita procesamiento multimodal completo sin depender de APIs externas.
-
-La relevancia de esta ficha radica en que el repositorio no es una version oficial de Qwen sino un reempaquetado de terceros: la licencia declarada es Apache 2.0, el acceso esta restringido (gated) y la libreria de inferencia es especifica de Neurobrix. Cualquier evaluacion tecnica debe partir del modelo base Qwen3-Omni-30B-A3B-Instruct, ya que la informacion publicada en este repositorio es minima y no documenta cambios en pesos, datos de entrenamiento ni evaluaciones propias.
+La relevancia de esta ficha radica en que combina capacidades multimodales completas con un perfil de activacion disperso (A3B) que lo hace desplegable en hardware de gama alta de consumo o en una unica GPU profesional. La distribucion de Neurobrix anade una capa de ejecucion especifica (libreria `neurobrix`, kernels Triton) orientada a despliegue local, y el acceso al repositorio esta restringido mediante gating en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts multimodal (any-to-any), basada en Qwen3-Omni |
-| Parametros totales | 30B (segun denominacion del modelo base) |
-| Parametros activos | ~3B por token (MoE, segun denominacion A3B) |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, any-to-any (base: Qwen3-Omni-30B-A3B-Instruct) |
+| Parametros totales | 30B (aproximado, segun nombre del modelo) |
+| Parametros activos | 3B (aproximado, segun nombre del modelo) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 70,6 GB, libreria `neurobrix`) |
+| Formato de pesos | no disponible (libreria `neurobrix`; tamano de repo 212,2 GB) |
+| Pipeline | any-to-any |
+| Acceso | restringido (gated) en Hugging Face |
+| Descargas | 987 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-Omni-30B-A3B-Instruct emplea una arquitectura Mixture-of-Experts con enrutamiento disperso, disenada para procesar y generar multiples modalidades (texto, imagen, audio y video) en un unico modelo. La denominacion A3B indica que, de los 30B parametros totales, solo alrededor de 3B se activan por token durante la inferencia, lo que reduce el coste computacional y de memoria respecto a un denso equivalente.
+El modelo base es Qwen3-Omni-30B-A3B-Instruct, un modelo multimodal any-to-any de la familia Qwen3 que emplea una arquitectura Mixture-of-Experts con 30.000 millones de parametros totales y 3.000 millones activos. La nomenclatura "Omni" indica soporte nativo de multiples modalidades de entrada y salida (texto, imagen, audio y video), integrando codificadores especificos por modalidad junto con el backbone de lenguaje MoE. Al ser una variante "Instruct", el modelo base ha pasado por etapas de ajuste supervisado y alineacion orientadas a seguir instrucciones.
 
-No se dispone de informacion en el repositorio de Neurobrix sobre el numero de tokens de entrenamiento, la composicion del dataset, las tecnicas de alineacion (RLHF, DPO) ni posibles innovaciones tecnicas adicionales. Tampoco se documenta si el reempaquetado `-nbx` introduce cambios en los pesos, en la tokenizacion o en el grafo de computo respecto al modelo original de Qwen. Se recomienda consultar la model card oficial de `Qwen/Qwen3-Omni-30B-A3B-Instruct` para los detalles de arquitectura y entrenamiento.
+La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas concretas como RLHF o DPO. La contribucion especifica de Neurobrix consiste en un empaquetado y runtime propio (`neurobrix`) con kernels Triton para inferencia local, segun las etiquetas del repositorio (`triton`, `local-inference`). No se dispone de detalles adicionales sobre innovaciones tecnicas de decodificacion o atencion en esta ficha.
 
 ## Capacidades
 
-- Generacion y comprension de texto, con capacidad de razonamiento y respuesta conversacional multi-turno.
-- Procesamiento de imagen y video como entrada (modalidad any-to-any declarada en el pipeline).
-- Procesamiento de audio como entrada y salida, segun la naturaleza multimodal del modelo base.
-- Generacion de codigo y matematicas, heredada de la familia Qwen3.
-- Soporte multilingue: no documentado en este repositorio; debe verificarse en el modelo base.
-- Tool calling y function calling: no documentado en este repositorio.
-- Modo de razonamiento extendido (thinking): no documentado en este repositorio.
-- Inferencia local acelerada mediante kernels Triton a traves de la libreria `neurobrix`.
+- Generacion multimodal any-to-any: procesamiento y generacion de texto, imagen, audio y video (segun pipeline declarado).
+- Razonamiento y generacion de texto en lenguaje natural.
+- Capacidades de codigo y matematicas heredadas del backbone Qwen3 (no cuantificadas en la informacion disponible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (idiomas no listados en la model card).
+- Modo "thinking": no disponible en la informacion proporcionada.
+- Inferencia local optimizada mediante kernels Triton (libreria `neurobrix`).
 
 ## Casos de uso
 
-- Asistentes multimodales locales: el modelo puede recibir imagen, audio o video junto con texto y generar respuestas en cualquiera de esas modalidades, lo que permite construir asistentes que operan sin enviar datos a APIs externas.
-- Transcripcion y analisis de reuniones: combinando entrada de audio con salida de texto estructurado, se puede integrar en pipelines de actas y resumenes donde la confidencialidad exige inferencia on-premise.
-- Analisis de video para monitorizacion: al aceptar video como entrada, resulta adecuado para tareas de descripcion de escenas o extraccion de eventos en flujos de camaras.
-- Generacion de codigo asistida: el modelo hereda las capacidades de codigo de Qwen3 y puede integrarse en entornos de desarrollo con inferencia local, reduciendo la dependencia de servicios en la nube.
-- Procesamiento de documentos con imagenes: extraccion y razonamiento sobre capturas, diagramas o formularios escaneados combinando vision y texto.
-- Despliegue en hardware de gama alta para investigacion: con 30B parametros totales y ~3B activos, es viable en estaciones con GPU de gran memoria para experimentacion con modelos MoE multimodales.
-- Prototipado de agentes any-to-any: la combinacion de modalidades permite construir agentes que razonan sobre audio, imagen y texto en un mismo bucle, aunque la ausencia de documentacion sobre tool calling en este repositorio exige validacion previa.
+- Asistentes multimodales locales: el modelo puede recibir imagen y audio junto con texto y generar respuestas en texto, lo que permite construir asistentes de escritorio o edge que no envian datos a la nube, aprovechando el runtime Triton de Neurobrix para inferencia local.
+- Analisis de video y audio en pipelines de accesibilidad: transcripcion y descripcion de contenido audiovisual en un unico modelo any-to-any, reduciendo la necesidad de encadenar modelos separados de ASR, vision y LLM.
+- Generacion de codigo asistida en entornos con restricciones de privacidad: al ser desplegable localmente con licencia Apache 2.0, es adecuado para equipos que no pueden usar APIs externas por requisitos de cumplimiento.
+- Prototipado de agentes multimodales: la combinacion de MoE con 3B activos permite iterar rapidamente en investigacion sobre agentes que alternan entre modalidades, con coste de inferencia contenido.
+- Atencion al cliente con entrada multimodal: el modelo puede procesar capturas de pantalla o mensajes de voz de usuarios y responder en texto, siempre que se valide el soporte de contexto largo (no disponible en la ficha).
+- Investigacion academica en modelos any-to-any: util como baseline reproducible con licencia permisiva para comparar tecnicas de cuantizacion, decodificacion especulativa o despliegue en hardware consumer.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio de Neurobrix no incluye tablas de evaluacion propias ni comparaciones con el modelo base. Para datos de rendimiento debe consultarse la model card oficial de `Qwen/Qwen3-Omni-30B-A3B-Instruct`.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. Como referencia teorica, un modelo de 30B parametros en precision de 16 bits requiere del orden de 60 GB solo para pesos, a lo que se suman activaciones y cache KV; las cifras exactas dependen del formato de pesos del repositorio (70,6 GB) y de la implementacion de `neurobrix`.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo encaja en GPU de centro de datos con 80 GB (A100, H100) y probablemente en configuraciones multi-GPU para consumer.
-- Compatibilidad con GPU de consumo: no confirmada; un modelo de este tamano no cabe en una unica GPU consumer de 24 GB sin cuantizacion, y el repositorio no documenta variantes cuantizadas.
-- Opciones de despliegue: la libreria `neurobrix` con kernels Triton es el mecanismo documentado por el autor. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 30B parametros totales en precision de 16 bits se requeririan aproximadamente 60 GB, y en cuantizacion de 4 bits alrededor de 15-16 GB, pero estos valores son estimaciones genericas y no provienen de la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el perfil MoE con 3B activos sugiere viabilidad en GPUs de gama alta de consumo, pero no hay datos oficiales.
+- Opciones de despliegue: libreria `neurobrix` (runtime propio con Triton) segun la model card; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Tamano del repositorio: 212,2 GB, lo que sugiere que el checkout completo incluye multiples formatos o artefactos pesados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Neurobrix/Qwen3-Omni-30B-A3B-Instruct-nbx | 30B totales, ~3B activos | no disponible | Texto, imagen, audio, video | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen3-Omni-30B-A3B-Instruct | 30B totales, ~3B activos | no disponible | Texto, imagen, audio, video | Apache 2.0 (segun repositorio derivado) | Repositorio oficial de Qwen |
-| Modelos multimodales densos de ~30B | ~30B activos | no disponible | Variable | Variable | Variable |
+| Modelo | Parametros | Contexto | Licencia | Acceso |
+|---|---|---|---|---|
+| Neurobrix/Qwen3-Omni-30B-A3B-Instruct-nbx | 30B totales / 3B activos (MoE) | no disponible | Apache 2.0 | Gated en HF |
+| Qwen/Qwen3-Omni-30B-A3B-Instruct | 30B totales / 3B activos (MoE) | no disponible | Apache 2.0 | Publico en HF |
+| Otros modelos any-to-any comparables | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa mas relevante es contra el modelo base oficial de Qwen, del que este repositorio es un reempaquetado. Cualquier diferencia en rendimiento, cuantizacion o compatibilidad con frameworks debe atribuirse al empaquetado de Neurobrix y no al modelo original, y no esta documentada en la informacion disponible.
+La comparativa mas directa es con el modelo base original de Qwen, del que esta variante hereda arquitectura y licencia; la diferencia principal es el runtime Triton y el empaquetado de Neurobrix, no los pesos. No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
 
-- Repositorio de terceros: no es una publicacion oficial de Qwen; los pesos y el formato pueden diferir del original y no hay garantia de equivalencia funcional.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que anade friccion a pipelines automatizados.
-- Libreria propietaria: la inferencia depende de `neurobrix` y kernels Triton; la portabilidad a otros frameworks (vLLM, llama.cpp, TGI) no esta documentada.
-- Documentacion minima: no se publican idiomas soportados, contexto, cuantizaciones, benchmarks ni detalles de entrenamiento en este repositorio.
-- Riesgo de alucinacion: inherente a los modelos generativos multimodales; debe validarse en dominios sensibles.
-- Sesgos: no documentados en este repositorio; deben evaluarse a partir del modelo base.
-- Licencia Apache 2.0 declarada, pero al tratarse de un derivado conviene verificar las condiciones del modelo base y las del acceso gated antes de uso comercial.
-- Fecha de publicacion futura en los metadatos (noviembre de 2026), lo que sugiere que la informacion puede estar incompleta o sujeta a cambios.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatizacion en CI/CD.
+- Repositorio de 212,2 GB: el almacenamiento y el ancho de banda necesarios para el despliegue son elevados.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en la model card proporcionada.
+- Idiomas soportados no documentados: no se puede garantizar el rendimiento multilingue sin validacion previa.
+- Longitud de contexto no disponible: impide planificar casos de uso con ventanas largas sin verificacion empirica.
+- Licencia Apache 2.0: permisiva para uso comercial, pero el modelo base y sus dependencias deben cumplir tambien sus propias condiciones.
+- El runtime `neurobrix` es una capa propietaria de terceros sobre el modelo base; su mantenimiento, soporte y compatibilidad futura no estan garantizados por el equipo Qwen.
+- La ausencia de likes y el bajo numero de descargas (987) indican una adopcion limitada, por lo que la validacion en produccion recae enteramente en el usuario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/Qwen3-Omni-30B-A3B-Instruct-nbx
+- Hugging Face: https://huggingface.co/Neurobrix/Qwen3-Omni-30B-A3B-Instruct-nbx
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

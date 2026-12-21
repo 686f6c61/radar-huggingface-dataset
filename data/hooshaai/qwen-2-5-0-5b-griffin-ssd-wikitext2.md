@@ -2,108 +2,106 @@
 
 ## Resumen
 
-`Hooshaai/qwen-2.5-0.5b-griffin-ssd-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente los bloques de atencion del decoder por el modulo `griffin_ssd` del registro `ATTENTION_REGISTRY` del proyecto NeuralOps. El objetivo no es producir un modelo de proposito general, sino validar una infraestructura de "cirugia de atencion": reemplazar atencion cuadratica estandar por alternativas subcuadraticas (en este caso, una hibridacion de ventana local con atencion lineal SSD, al estilo Griffin) y recuperar la calidad mediante destilacion de conocimiento en dos etapas.
+`Hooshaai/qwen-2.5-0.5b-griffin-ssd-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que los bloques de atencion del decoder han sido sustituidos quirurgicamente por el modulo `griffin_ssd` (atencion hibrida: ventana local mas SSD linear attention) del registro `ATTENTION_REGISTRY` de la libreria NeuralOps. El modelo lo publica Hooshaai (Mohammad Taha Majlesi) y se enmarca en el proyecto "Qwen Attention Zoo", orientado a estudiar la viabilidad de reemplazar atencion cuadratica por alternativas subcuadraticas en modelos ya entrenados.
 
-El modelo conserva la arquitectura base de Qwen2.5-0.5B (transformer decoder-only, 24 capas, hidden size 896, 14 cabezas de consulta y 2 cabezas KV con GQA, head_dim 64) y mantiene 6 de las 24 capas con atencion cuadratica completa como anclas, mientras que las otras 18 usan el bloque hibrido `griffin_ssd`. El entrenamiento se limita a WikiText-2 y a 277 pasos de optimizacion (unos 180 segundos), lo que da una idea clara de su naturaleza: es una prueba de concepto de la toolchain, no un modelo listo para produccion.
+El checkpoint tiene 510.085.240 parametros y mantiene la arquitectura base Qwen2 (hidden_size 896, 14 cabezas de query, 2 cabezas KV, head_dim 64, 24 capas). La intervencion sigue el patron `hybrid_3_1`: 18 de las 24 capas se transplantan a `griffin_ssd` y 6 capas ancla cuadraticas se conservan en los indices 3, 7, 11, 15, 19 y 23. Tras la cirugia, el modelo se recupera mediante destilacion de conocimiento en dos etapas sobre WikiText-2, pasando de una perplejidad de 379.143,46 a 171,65.
 
-Su relevancia actual es metodologica: demuestra que es posible trasplantar mecanismos de atencion alternativos sobre un checkpoint preentrenado y recuperar perplejidad de forma medible (de 379143.46 a 171.65 en WikiText-2 validacion) con un coste de computo minimo. Aun asi, la perplejidad final sigue siendo muy alta para estandares de modelos de 0.5B, por lo que debe interpretarse como un artefacto de investigacion sobre atencion subcuadratica y destilacion, no como un sustituto del modelo base.
+Su relevancia es fundamentalmente de investigacion: es un ejemplo reproducible y documentado de "surgery" de atencion sobre un modelo pequeno, con telemetria completa del proceso de destilacion, util para quienes exploran arquitecturas hibridas y atencion lineal sin reentrenar desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only hibrido: 18/24 capas con `GriffinSSDBlock` (ventana local + SSD linear attention) y 6/24 capas con atencion cuadratica completa (indices 3, 7, 11, 15, 19, 23) |
+| Arquitectura | Transformer decoder Qwen2 con atencion hibrida `griffin_ssd` (ventana local + SSD linear attention) en 18/24 capas y atencion cuadratica completa en 6/24 |
 | Parametros totales | 510.085.240 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrenado con `seq_len=512`) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, FP16 en el ejemplo de carga) |
+| Longitud de contexto | no disponible (entrenamiento con seq_len=512; contexto nativo de Qwen2.5-0.5B no declarado en la ficha) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se declaran variantes GGUF/AWQ/GPTQ) |
 | Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors` 972.96 MB, `attention_weights.safetensors` 114.75 MB) |
+| Formato de pesos | safetensors (`model.safetensors` 972,96 MB y `attention_weights.safetensors` 114,75 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B y aplica un patron de cirugia `hybrid_3_1`: por cada tres capas con atencion subcuadratica se conserva una capa con atencion cuadratica completa, resultando en 18 capas transplantadas y 6 anclas. El bloque `GriffinSSDBlock` combina una ventana de atencion local con atencion lineal del tipo SSD (state space duality), un esquema hibrido inspirado en Griffin. La adaptacion se realiza mediante `QwenAttentionAdapter`, que mapea las proyecciones originales de `Qwen2Attention` (14 cabezas de consulta, 2 cabezas KV, `head_dim=64`, `hidden_size=896`) con expansion automatica 7x de las cabezas KV donde es necesario y un contrato de unica `o_proj`. El modulo declara soporte causal, bidireccional y cross-attention, pero no soporte nativo de GQA ni de RoPE.
+El modelo parte de `Qwen/Qwen2.5-0.5B` y aplica una sustitucion modular de atencion mediante `QwenAttentionAdapter`, que mapea las proyecciones `Qwen2Attention` (14 cabezas de query, 2 cabezas KV, head_dim 64, hidden_size 896) con expansion automatica de cabezas KV 7x donde es necesario y respeta el contrato de bypass de una unica `o_proj`. El patron `hybrid_3_1` intercala bloques `GriffinSSDBlock` con capas cuadraticas ancla, de modo que el modelo combina atencion local de ventana, SSD linear attention y atencion completa. El modulo `griffin_ssd` declara soporte causal autoregresivo, bidireccional y cross-attention, pero no soporte nativo de GQA ni de RoPE (marcado como N/A).
 
-El entrenamiento es una destilacion de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), con `seq_len=512`, `grad_accum=4` y `topk=64`. La etapa 1 (alineacion con backbone congelado, `lm_head` bypassado) dura 77 pasos (54.6 s) y usa MSE y coseno a nivel de capa con peso 0.25. La etapa 2 (destilacion de representacion multicapa) dura 200 pasos (125.3 s) con peso 0.50. En total, 277 pasos y 180.3 s de optimizacion, con un pico de VRAM de 20004 MB en FP16 autocast con parametros maestros del estudiante en FP32. La perplejidad causal pasa de 379143.46 tras la cirugia sin entrenar a 171.65 tras la destilacion.
+El entrenamiento consiste en una destilacion de conocimiento en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`). La etapa 1 (alineacion con backbone congelado) ejecuta 77 pasos en 54,6 s con `lm_head` bypassado y perdida MSE + coseno por capa con peso 0,25. La etapa 2 (destilacion de representaciones multicapa) ejecuta 200 pasos en 125,3 s con peso 0,50. En total, 277 pasos de optimizacion en 180,3 s con `seq_len=512`, `grad_accum=4` y `topk=64`, con un pico de VRAM de 20.004 MB en FP16 autocast y parametros maestros del estudiante en FP32. La perplejidad causal pasa de 379.143,46 (baseline zero-shot tras la cirugia) a 171,65 tras la destilacion.
 
 ## Capacidades
 
-- Generacion de texto causal autorregresiva en ingles, heredada del tokenizador y del modelo base Qwen2.5-0.5B.
-- Razonamiento basico y generacion de texto conversacional limitada por el tamano (0.5B) y por el entrenamiento exclusivo en WikiText-2.
-- Soporte de atencion causal, bidireccional y cross-attention a nivel de modulo `GriffinSSDBlock`.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- No se documenta soporte de vision, audio ni modo thinking.
-- Capacidad multilingue: solo ingles declarado.
-- Integracion con el ecosistema NeuralOps mediante `load_surgeried_model` y `apply_qwen_attention_surgery`.
+- Generacion de texto autoregresiva en ingles, heredada del modelo base Qwen2.5-0.5B.
+- Conversacion multi-turno basica (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo limitados por el tamano de 0,5B y por el dominio de ajuste (WikiText-2).
+- Soporte de atencion causal, bidireccional y cross-attention a nivel de modulo `griffin_ssd`.
+- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Investigacion sobre atencion subcuadratica: el modelo sirve como banco de pruebas reproducible para medir el impacto de sustituir atencion cuadratica por `griffin_ssd` en un transformer preentrenado, con telemetria de perplejidad antes y despues de la destilacion.
-- Validacion de la toolchain NeuralOps: permite comprobar de extremo a extremo el flujo `apply_qwen_attention_surgery` + carga de pesos transplantados + `load_surgeried_model`, util para equipos que desarrollan o extienden el registro `ATTENTION_REGISTRY`.
-- Experimentos de destilacion de conocimiento: las dos etapas documentadas (alineacion con backbone congelado y destilacion de representacion multicapa) sirven como receta base para recuperar calidad tras modificaciones arquitectonicas agresivas.
-- Benchmarking de eficiencia de atencion: al mantener 6 capas cuadraticas como anclas y 18 subcuadraticas, es util para estudiar compromisos entre coste computacional y calidad en contextos de 512 tokens.
-- Docencia y divulgacion tecnica: ejemplo concreto y de bajo coste (180 s de entrenamiento, 20 GB de VRAM) para explicar hibridaciones tipo Griffin, SSD y cirugia de atencion en cursos o tutoriales.
-- Pruebas de integracion en pipelines de Hugging Face: verificar la compatibilidad de checkpoints con pesos safetensors separados (`model.safetensors` + `attention_weights.safetensors`) en flujos de carga con `transformers` y `neuralops.hub`.
+- Investigacion en atencion subcuadratica: el checkpoint sirve como referencia reproducible para medir el impacto de sustituir atencion cuadratica por `griffin_ssd` en un modelo ya entrenado, comparando la perplejidad antes y despues de la destilacion.
+- Experimentos de destilacion de conocimiento: la telemetria de dos etapas (77 + 200 pasos, perdidas MSE + coseno) permite replicar y ajustar recetas de recuperacion tras cirugia de atencion en modelos de menos de 1B.
+- Prototipado de modelos hibridos en entornos con VRAM limitada: con 510M de parametros y pesos de ~1,1 GB, cabe en GPUs consumer para pruebas de generacion y evaluacion de perplejidad.
+- Evaluacion comparativa de patrones de intercalado: el patron `hybrid_3_1` con 6 capas ancla cuadraticas permite estudiar el compromiso entre coste computacional y calidad frente a un modelo totalmente cuadratico.
+- Generacion de texto en ingles de baja latencia para demos y pruebas de integracion con la libreria NeuralOps (`load_surgeried_model`).
+- Docencia y formacion tecnica: ejemplo practico de como se aplica una cirugia de atencion paso a paso con `apply_qwen_attention_surgery` y se valida con WikiText-2.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (`verified: false`):
+Datos declarados por el autor en el `model-index` (no verificados):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| WikiText-2 (`wikitext-2-raw-v1`, validation) | Perplejidad | 171.65 |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Causal Language Modeling | Salesforce/wikitext (`wikitext-2-raw-v1`, validation) | Perplexity | 171,65 |
 
-Telemetria de entrenamiento reportada por el autor:
+Telemetria adicional del proceso de destilacion declarada en la model card:
 
 | Metrica | Valor |
 |---|---|
-| Perplejidad causal pre-KD (Stage 0) | 379143.46 |
-| Perplejidad causal post-KD | 171.65 |
-| Delta de perplejidad | -378971.80 |
-| Pasos totales de optimizacion | 277 |
-| Tiempo total de optimizacion | 180.3 s |
-| VRAM pico | 20004 MB |
+| Perplejidad causal pre-KD (etapa 0) | 379.143,46 |
+| Perplejidad causal post-KD | 171,65 |
+| Delta de perplejidad | -378.971,80 |
+| Pasos de optimizacion totales | 277 (180,3 s) |
+| VRAM pico | 20.004 MB |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: en torno a 1-2 GB para los pesos (510 M parametros), mas overhead de activaciones y cache; el entrenamiento reportado consumio 20004 MB con FP16 autocast y maestros FP32.
-- GPU recomendadas para entrenamiento o experimentacion: GPU con al menos 20 GB de VRAM (A100 40 GB, H100, RTX 3090/4090 con margen ajustado segun configuracion).
-- Cabe en GPU de consumo para inferencia: si, en tarjetas con 4 GB o mas (RTX 3050, RTX 4060, RTX 3060, etc.) en FP16 o cuantizado, aunque no se documentan pesos GGUF.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `apply_qwen_attention_surgery`, o `neuralops.hub.load_surgeried_model`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 1,1 GB de pesos mas overhead de activaciones y cache KV; en la practica cabe en GPUs consumer de 4-8 GB.
+- VRAM durante el entrenamiento de destilacion: 20.004 MB de pico segun la model card, lo que requiere GPUs de 24 GB o superiores (A100, H100, RTX 3090/4090 con precaucion).
+- GPU recomendadas: cualquier GPU con al menos 4 GB para inferencia; A100/H100 o RTX 3090/4090 para reproducir la destilacion.
+- Cabe en GPU consumer: si, en tarjetas con 4-8 GB o superiores en FP16; en cuantizacion no declarada no hay datos.
+- Opciones de despliegue: la model card documenta `transformers` con `apply_qwen_attention_surgery` y la API `neuralops.hub.load_surgeried_model`; no se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/qwen-2.5-0.5b-griffin-ssd-wikitext2` | 510 M | no disponible (entrenado a 512) | PPL WikiText-2: 171.65 (no verificado) | MIT | Hugging Face, 264 descargas |
-| `Qwen/Qwen2.5-0.5B` (base) | 494 M aprox. | 32768 tokens (modelo base) | No disponible en esta ficha | Apache 2.0 (modelo base Qwen2.5) | Hugging Face, ampliamente utilizado |
-| `Qwen/Qwen2.5-1.5B` | 1.5 B aprox. | 32768 tokens (modelo base) | No disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Alternativas Griffin/SSD puras | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Hooshaai/qwen-2.5-0.5b-griffin-ssd-wikitext2 | 510M | no disponible | PPL WikiText-2 val: 171,65 | MIT | Hugging Face, 57 descargas |
+| Qwen/Qwen2.5-0.5B (base) | 494M aprox. | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 (segun el modelo base) | Hugging Face |
+| Alternativas de atencion lineal/hibrida de ~0,5B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con el modelo base es la mas informativa: el checkpoint aqui descrito no pretende superar a Qwen2.5-0.5B en calidad, sino demostrar la viabilidad de la cirugia de atencion. No se dispone de datos de perplejidad del modelo base en WikiText-2 en la informacion proporcionada para cuantificar la brecha.
+No se dispone de datos comparativos de perplejidad del modelo base ni de otros modelos hibridos de tamano similar en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente sobre WikiText-2 en ingles; el dominio y el idioma estan severamente restringidos.
-- Perplejidad final de 171.65 en WikiText-2, muy alta para un modelo de 0.5B; la calidad de generacion sera limitada y propensa a incoherencias.
-- Solo 277 pasos de destilacion y 180 s de computo: no hay garantia de recuperacion completa de las capacidades del modelo base.
-- Riesgo elevado de alucinacion y de texto degenerado, especialmente fuera de dominios similares a WikiText-2.
-- Sin soporte nativo de GQA ni de RoPE en el modulo `griffin_ssd`, lo que puede afectar a la extension de contexto y a la compatibilidad con herramientas que asumen la arquitectura Qwen2 estandar.
-- La longitud de contexto efectiva no esta documentada; el entrenamiento usa `seq_len=512`.
-- El modelo base Qwen2.5-0.5B se distribuye bajo Apache 2.0, pero este checkpoint se declara MIT; conviene revisar las condiciones de atribucion al modelo base si se usa comercialmente.
-- No apto para produccion sin validacion adicional: es un artefacto de investigacion sobre atencion subcuadratica.
-- Los resultados de benchmarks estan marcados como no verificados (`verified: false`) por el autor.
-- La carga requiere el paquete `neuralops` o aplicar manualmente la cirugia con `apply_qwen_attention_surgery`; no es un checkpoint plug-and-play con `transformers` puro sin ese paso.
+- Perplejidad de 171,65 en WikiText-2: es un valor alto para un modelo de 0,5B, lo que indica que la recuperacion tras la cirugia es parcial y la calidad de generacion sera limitada.
+- El ajuste se ha realizado exclusivamente sobre WikiText-2 en ingles; el dominio y el idioma estan restringidos y el modelo puede degradarse fuera de ese registro.
+- Riesgo elevado de alucinacion y de generacion incoherente por el tamano reducido y la destilacion parcial.
+- No se declara soporte de GQA ni de RoPE en el modulo `griffin_ssd`, lo que puede afectar a la extension de contexto y a la eficiencia en produccion.
+- La licencia MIT aplica al checkpoint publicado; el modelo base Qwen2.5-0.5B tiene su propia licencia (Apache 2.0 segun la informacion del modelo base), que debe verificarse antes de uso comercial.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
+- No hay datos de cuantizacion, latencia ni throughput, por lo que no se recomienda su uso en produccion sin evaluacion previa.
+- El pipeline de carga requiere la libreria NeuralOps y el script `apply_qwen_attention_surgery`; no es un checkpoint estandar de `transformers` sin ese paso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-griffin-ssd-wikitext2
-- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps (MIT): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-griffin-ssd-wikitext2
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Organizacion Hoosha AI: https://huggingface.co/Hooshaai
+- GitHub Hoosha AI: https://github.com/Hooshaai
+- GitHub NeuralOps: https://github.com/tahamajs/NeuralOps
+- Blog de investigacion: https://hooshaai.substack.com/
+- Dataset de resultados: https://huggingface.co/datasets/Hooshaai/neuralops-results
 - Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext

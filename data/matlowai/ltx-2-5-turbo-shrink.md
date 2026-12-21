@@ -2,112 +2,102 @@
 
 ## Resumen
 
-LTX-2.5 Turbo Shrink es un conjunto de adaptadores LoRA y "basins" de espacio latente publicados por MATLOWAI sobre el modelo base LTX-2.5 (22B, audio-visual) de Lightricks. No es un modelo generativo independiente: son ficheros de pesos de pequeno tamano (4,78 MiB y 144,7 KiB) que modifican el comportamiento del modelo base en tareas de generacion de video a partir de texto, con enfasis en la coherencia audio-video.
+LTX-2.5 Turbo Shrink es un conjunto de adaptadores LoRA y "basins" esparsos publicados por MATLOWAI sobre el modelo base LTX-2.5 (22B, audio-visual) de Lightricks, orientado a generación de vídeo con audio sincronizado en ComfyUI. No es un modelo fundacional nuevo: es una colección de ficheros de pesos de pequeño tamaño (4,78 MiB por atlas espacial y 144,7 KiB para el dial acústico) que modifican el comportamiento de inferencia del modelo base en puntos concretos de su pila de bloques.
 
-El paquete incluye tres ficheros verificados: dos "atlas espaciales" (pre-cliff B10+16+22 y late B32+36+40) que actuan sobre las capas tempranas y tardias del transformer, y un "dial acustico" de 148 KB que permite controlar el timbre y la ambiencia del audio con una semilla fija. El autor reporta mejoras de +6,9 % en DINO sobre 12 clips OOD no vistos, CLIP 29,51 y una generacion HD 1280x768 en 14,8 s, unas 10 veces mas rapida que el DeRoPE HD de MiniMax-H3.
+La propuesta técnica se centra en tres ideas: aplicar los adaptadores antes del "cliff" de rango espectral que el autor sitúa en torno al bloque 26 (donde la precisión efectiva de la destilación AV cae de PR 117,8 a 17,6), separar la dirección espacial del vídeo de la dirección acústica del audio mediante el dial de 148 KB, y usar DeRoPE para extender la generación conjunta de audio y vídeo hasta 14,8 s en HD 1280×768 con 2× de reescalado.
 
-La relevancia actual es metodologica: el trabajo documenta un "pre-cliff" espectral (caida de rango efectivo de PR 117,8 a 17,6 a partir del bloque 26) y propone insertar los adaptadores antes de esa caida, ademas de ofrecer recetas listas para ComfyUI con nodos personalizados.
+Es relevante ahora porque demuestra que se puede intervenir sobre modelos de vídeo-audio de 22B con adaptadores de menos de 5 MB, sin reentrenar, y porque publica pesos, workflows JSON y una Space interactiva de comparación A/B. La contrapartida es que el repositorio tiene 0 descargas y 0 likes, el tamaño declarado del repo es 0,0 GB y toda la evidencia de rendimiento procede del propio autor, sin benchmarks de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA / adaptadores de espacio latente sobre LTX-2.5 (22B audio-visual, transformer de difusion) |
-| Parametros totales | No disponible para los adaptadores (pesos de 4,78 MiB y 144,7 KiB); modelo base 22B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | LoRA / "basin" esparsos sobre el modelo base LTX-2.5 (22B, audio-visual); no se especifica la arquitectura interna del base en la información disponible |
+| Parametros totales | No disponible para el adaptador; el modelo base se describe como 22B |
+| Parametros activos | No disponible (no se indica que el base sea MoE) |
+| Longitud de contexto | No disponible (en vídeo, el autor reporta generación conjunta AV de 14,8 s en HD 1280×768 y una secuencia de 49f→585f) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | other (inherits-upstream-base-and-adapter-license) |
-| Formato de pesos | safetensors (basin.safetensors) y grafos JSON de ComfyUI |
+| Licencia | Other — `inherits-upstream-base-and-adapter-license` (hereda la licencia del modelo base y del adaptador upstream) |
+| Formato de pesos | safetensors (`.basin.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se aplican sobre LTX-2.5, un modelo de difusion audio-visual de 22B parametros. El autor describe un fenomeno de "spectral plunge" en el que el rango efectivo (participation ratio) de la destilacion AV Rank-450/384 cae de 117,8 a 17,6 a partir del bloque 26, y de forma analoga en el flujo de audio en los bloques 42-47. Los basins espaciales se colocan antes de esa caida (bloques 10, 16 y 22) para preservar diversidad, y un segundo atlas se aplica en bloques tardios (32, 36, 40) para detalle e iluminacion.
+El repositorio no contiene un modelo entrenado desde cero, sino tres ficheros de adaptación: dos atlas espaciales (`ltx25_early_b10_16_22_spatial.basin.safetensors` y `ltx25_b32_36_40_spatial.basin.safetensors`, 4,78 MiB cada uno) y un dial acústico (`ltx25_audio_b36_40_44.basin.safetensors`, 144,7 KiB). Los nombres indican que los adaptadores se insertan en bloques concretos de la pila del transformer de LTX-2.5: bloques 10, 16 y 22 para el atlas pre-cliff, bloques 32, 36 y 40 para el atlas tardío de detalle e iluminación, y bloques 36, 40 y 44 del flujo de audio para el dial acústico.
 
-El dial acustico opera sobre los bloques 36, 40 y 44 del flujo de audio y permite variar timbre y ambiencia (dispersion espectral de 3,52 dB, SpecDiv 11,85) manteniendo la semilla bloqueada y sin degradar la nitidez del video (TOP lap 11,96). No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable es la aplicacion de adaptadores "zero-hook" (cargables en `LoraLoaderModelOnly` sin nodos personalizados) y el uso de `MAIDialBasinRack` / `MAIDialTurboUnclamp` para el control por pasos.
+El autor describe un hallazgo de "spectral plunge" en la destilación AV de LTX-2.5: el rango efectivo (PR) cae de 117,8 a 17,6 a partir del bloque 26, y en audio entre los bloques 42 y 47. Colocar el basin espacial antes de ese punto de caída (bloques 10/16/22) es lo que, según el autor, produce la mejora de +6,9 % en DINO sobre un conjunto OOD de 12 clips no vistos. El dial acústico permite variar timbre y ambiente de audio con semilla congelada (3,52 dB de dispersión espectral) manteniendo la nitidez de vídeo. La extensión temporal y el reescalado 2× en HD se atribuyen a DeRoPE, con una ganancia reportada de tCos +0,075 y supresión de shimmer en HD. No se detallan en la información disponible el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) con salida audio-visual conjunta.
-- Control de audio por "dial acustico": variacion de timbre y ambiencia con semilla fija.
-- Generacion HD 2x (1280x768) con DeRoPE conjunto en 14,8 s segun el autor.
-- Reduccion de shimmer en HD (tCos +0,075 reportado).
-- Amplificacion de separacion de basins con la misma semilla (DINO 1,051x, PatD 1,125x).
-- Integracion en ComfyUI mediante grafos JSON y nodos `MAIDialBasinRack`, `MAIDialTurboUnclamp` y `MAIDialTurboUnclamp`.
-- Carga directa en `LoraLoaderModelOnly` de ComfyUI para los ficheros zero-hook.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues.
+- Generación de vídeo a partir de texto (pipeline `text-to-video`) sobre el modelo base LTX-2.5.
+- Generación conjunta de audio y vídeo sincronizados, con control independiente del timbre y el ambiente mediante el dial acústico de 148 KB.
+- Control de la dirección espacial (detalle, iluminación, profundidad) mediante atlas de basins aplicados en bloques tempranos y tardíos.
+- Extensión temporal mediante DeRoPE: el autor reporta clips conjuntos AV de 14,8 s en 1280×768 y una secuencia de 49 a 585 fotogramas.
+- Integración con ComfyUI mediante los nodos `MAIDialBasinRack` y `MAIDialTurboUnclamp` (requiere `ComfyUI-Dials` y `ComfyUI-MAINodes`); los ficheros de menos de 1 MB y los "micro-turbo" también cargan en `LoraLoaderModelOnly` sin nodos personalizados.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes ni multilingüismo de texto; el pipeline es exclusivamente de vídeo.
 
 ## Casos de uso
 
-- Generacion de clips publicitarios audio-visuales: el dial acustico permite ajustar la ambiencia y el timbre de la pista de audio sin regenerar el video, manteniendo la semilla y por tanto la composicion visual.
-- Prototipado rapido de storyboards en HD: la generacion 1280x768 en 14,8 s permite iterar sobre variantes de escena antes de renderizar en calidad final.
-- Postproduccion de video con control de coherencia temporal: los basins pre-cliff (bloques 10, 16, 22) preservan diversidad espacial y reducen el colapso de rango observado tras el bloque 26.
-- Integracion en pipelines de ComfyUI para artistas tecnicos: los grafos JSON incluidos y los nodos `MAIDialBasinRack` permiten montar flujos reproducibles sin escribir codigo.
-- Investigacion sobre destilacion de modelos de difusion: el trabajo documenta el "spectral plunge" y ofrece una metodologia reproducible para insertar adaptadores antes de la caida de rango.
-- Generacion de video con audio sincronizado para redes sociales: el modelo base LTX-2.5 produce audio y video conjuntamente, y el dial acustico ajusta el resultado sin reentrenar.
-- Evaluacion comparativa de adaptadores LoRA: los ficheros son pequenos (4,78 MiB y 144,7 KiB) y cargables en vanilla `LoraLoaderModelOnly`, lo que facilita pruebas A/B en entornos con recursos limitados.
+- Prototipado rápido de clips AV en ComfyUI: cargar el atlas pre-cliff con `MAIDialBasinRack` (`space=spatial`, `strength=1.5`, `gate_steps=1`) para obtener clips de 3,08 s por clip con mejor separación de semilla y DINO reportado de 26,06 sobre OOD12.
+- Ajuste de ambiente sonoro sin regenerar el vídeo: usar el dial acústico sobre una semilla congelada para variar timbre y reverberación (3,52 dB de dispersión espectral) manteniendo el plano visual intacto, útil en doblaje y sound design iterativo.
+- Extensión a HD 1280×768 con audio: aplicar DeRoPE para generar clips conjuntos de 14,8 s y evitar el parpadeo (shimmer) típico del reescalado, según la comparación del autor frente a MiniMax-H3 HD DeRoPE (10× más rápido).
+- Rejillas de profundidad de vídeo 2D: apilar el atlas tardío `B32+36+40` después del pre-cliff (`strength=1.2`) para tareas de depth/estructura, donde el autor reporta TOP CLIP 29,51.
+- Investigación sobre intervención de modelos de difusión: usar los basins como caso de estudio de edición de pesos por bloques y validar la hipótesis del "cliff" de rango espectral en la pila de LTX-2.5.
+- Evaluación comparativa A/B de variantes: la Space interactiva del autor permite inspeccionar píxeles con sliders de comparación antes de descargar los pesos, lo que sirve como banco de pruebas para decidir qué atlas aplicar en un pipeline concreto.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+No se han publicado resultados de benchmarks en la información disponible. Las únicas métricas presentes son las reportadas por el propio autor en la model card, sin comparación con evaluaciones independientes:
 
 | Metrica | Valor reportado | Contexto |
 |---|---|---|
-| OOD12 DINO | 26,06 (+6,9 %) | 12 clips OOD no vistos, basin pre-cliff B10/16/22 |
-| TOP CLIP | 29,51 | Basin pre-cliff |
-| tCos | 0,9250 | Basin pre-cliff |
-| Tiempo por clip | 3,08 s | Basin pre-cliff |
-| Dispersion espectral de audio | 3,52 dB | Dial acustico, semilla bloqueada |
-| SpecDiv | 11,85 | Dial acustico |
-| TOP lap (video) | 11,96 | Dial acustico |
-| DeRoPE HD 1280x768 | 14,8 s | 10x mas rapido que MiniMax-H3 HD DeRoPE |
-| tCos en HD | +0,075 | Reduccion de shimmer |
-| Separacion de basins | DINO 1,051x, PatD 1,125x | Misma semilla, HD DeRoPE |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, VBench, etc.) en la informacion disponible.
+| DINO OOD12 | 26,06 (+6,9 %) | Atlas espacial pre-cliff B10/16/22, 12 clips no vistos |
+| TOP CLIP | 29,51 | Atlas pre-cliff + tardío en rejilla de profundidad 2D |
+| tCos | 0,9250 | Atlas pre-cliff |
+| Tiempo por clip | 3,08 s/clip | Atlas pre-cliff |
+| Dispersión espectral de audio | 3,52 dB (SpecDiv 11,85) | Dial acústico B36/40/44 con semilla congelada |
+| TOP lap (vídeo) | 11,96 | Dial acústico activo |
+| tCos en HD DeRoPE | +0,075 | Clip conjunto AV 1280×768 de 14,8 s |
+| Separación de semilla en HD | DINO 1,051×, PatD 1,125× | DeRoPE 2× HD |
+| Caída de rango espectral | PR 117,8 → 17,6 | Destilación AV de LTX-2.5 a partir de B26 (audio B42–47) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base LTX-2.5 (22B), no de los adaptadores (que suman menos de 10 MiB).
-- GPU recomendadas: no disponible en la informacion proporcionada; por el tamano del modelo base se requiere GPU de gama alta (A100, H100 o similar), aunque no se confirma.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: ComfyUI (con `ComfyUI-Dials` y `ComfyUI-MAINodes` para los nodos personalizados; los ficheros zero-hook cargan en `LoraLoaderModelOnly` sin nodos extra).
-- Latencia y throughput: 3,08 s/clip para el basin pre-cliff y 14,8 s para HD 1280x768 DeRoPE, segun el autor.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Los adaptadores ocupan menos de 10 MiB en total, pero la inferencia depende del modelo base LTX-2.5 de 22B, cuyo requisito de VRAM no se detalla.
+- GPU recomendadas: no disponible. El autor no especifica GPU ni configuración de memoria para los tiempos reportados (3,08 s/clip y 14,8 s para HD).
+- Cabe en GPU de consumo: no disponible; no se indica si el base de 22B cabe en tarjetas como RTX 4090 con cuantización.
+- Opciones de despliegue: ComfyUI con `ComfyUI-Dials` y `ComfyUI-MAINodes` (nodos `MAIDialBasinRack`, `MAIDialTurboUnclamp`); carga directa en `LoraLoaderModelOnly` para los ficheros de menos de 1 MB. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de vídeo.
+- Latencia y throughput: 3,08 s/clip para el atlas pre-cliff y 14,8 s para el clip conjunto AV HD 1280×768 con DeRoPE, ambos reportados por el autor sin especificar hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / duración | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LTX-2.5 Turbo Shrink (este) | Adaptadores sobre 22B | No disponible | OOD12 DINO 26,06; HD DeRoPE 14,8 s | other (hereda base y adaptador) | Hugging Face, 0 descargas, 0 likes |
-| MiniMax-H3 Turbo Shrink | Adaptadores sobre 22B video+imagen | No disponible | HD DeRoPE ~10x mas lento que LTX-2.5 segun el autor | other (hereda) | Hugging Face (MATLOWAI) |
-| Ideogram 4.6 Turbo Shrink | Adaptadores sobre 9,3B | No disponible | 0,76 s 2-step single-file | other (hereda) | Hugging Face (MATLOWAI) |
-| Qwen-Image 2.1 Turbo Shrink | Adaptadores sobre 32 bloques | No disponible | TOP OOD CLIP 29,81 | other (hereda) | Hugging Face (MATLOWAI) |
+| LTX-2.5 Turbo Shrink (este repo) | Adaptadores de 4,78 MiB y 144,7 KiB sobre base de 22B | 14,8 s AV en HD 1280×768 (DeRoPE) | DINO OOD12 26,06; TOP CLIP 29,51 (autor) | Other, hereda licencia upstream | Hugging Face, 0 descargas, 0 likes |
+| MiniMax-H3 Turbo Shrink (mismo autor) | Adaptadores de 3,91–21,4 MB sobre base de 22B vídeo+imagen | 55–58 s rápido, 70 s HD anime | +15 % a +47 % de nitidez frente a base (autor) | Other, hereda licencia upstream | Hugging Face |
+| LTX-2.5 base (Lightricks) | 22B audio-visual | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a la familia Turbo Shrink del mismo autor; no se dispone de datos de modelos de terceros equivalentes en la informacion proporcionada.
+La comparativa con modelos de terceros no está disponible: la información proporcionada solo incluye otros repositorios de la misma colección Turbo Shrink del mismo autor, por lo que no hay una referencia independiente de parámetros, contexto o licencia para alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de los resultados.
-- Los benchmarks son autoinformados por el autor y no se acompanan de codigo de evaluacion publico en la informacion disponible.
-- Licencia "other" que hereda las condiciones del modelo base LTX-2.5 y del adaptador; es necesario revisar la licencia upstream antes de uso comercial.
-- Los adaptadores requieren el modelo base LTX-2.5 (22B), por lo que el coste real de despliegue es el del modelo base, no el de los ficheros de 4,78 MiB.
-- Algunos ficheros requieren nodos personalizados (`ComfyUI-Dials`, `ComfyUI-MAINodes`); solo los zero-hook cargan en ComfyUI estandar.
-- No se documentan sesgos conocidos ni riesgos de alucinacion especificos del modelo de video.
-- No se documentan idiomas soportados ni limitaciones de contexto.
-- El modelo base es de generacion de video y audio; no es adecuado para tareas de texto, codigo o razonamiento.
-- La fecha de creacion del repositorio (2026-12-14) y el tamano del repo (0,0 GB) no son coherentes con los ficheros descritos en la model card; conviene verificar la integridad de los pesos antes de usarlos en produccion.
+- Evidencia exclusivamente autoinformada: todas las métricas (DINO, CLIP, tCos, tiempos) proceden de la model card del autor, sin evaluación independiente ni comparación con el modelo base en las mismas condiciones.
+- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, con tamaño de repo declarado de 0,0 GB, lo que impide verificar los ficheros desde los metadatos.
+- Licencia ambigua: `other` con nombre `inherits-upstream-base-and-adapter-license`; el uso comercial depende de las condiciones del modelo base LTX-2.5 y del adaptador upstream, que no se detallan, por lo que hay que revisarlas antes de producción.
+- Dependencia de nodos personalizados: los workflows requieren `ComfyUI-Dials` y `ComfyUI-MAINodes`; solo los ficheros de menos de 1 MB y los micro-turbo funcionan en `LoraLoaderModelOnly` estándar.
+- Riesgo de sobreajuste a la semilla y al conjunto de evaluación: las mejoras se miden sobre 12 clips OOD y semillas concretas; no hay garantía de generalización a otros dominios, resoluciones o duraciones.
+- Sin información sobre sesgos, idiomas, cuantización ni requisitos de VRAM del base de 22B, lo que limita la planificación de despliegue.
+- Los términos "cliff", "basin" y "DeRoPE" son terminología propia del autor; conviene contrastar la metodología en el repositorio DeTangle antes de asumir que los efectos son reproducibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MATLOWAI/ltx-2.5-turbo-shrink
-- Space interactivo Turbo Shrink: https://huggingface.co/spaces/MATLOWAI/turbo-shrink
-- Metodologia: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
-- ComfyUI-Dials: https://github.com/matlowai/ComfyUI-Dials
-- DeTangle Research Code: https://github.com/matlowai/DeTangle
-- Coleccion MiniMax-H3 Turbo Shrink: https://huggingface.co/MATLOWAI/minimax-h3-turbo-shrink
-- Coleccion Ideogram 4.6 Turbo Shrink: https://huggingface.co/MATLOWAI/ideogram-4.6-turbo-shrink
-- Coleccion Qwen-Image 2.1 Turbo Shrink: https://huggingface.co/MATLOWAI/qwen-image-2.1-turbo-shrink
-- Demos DeRoPE: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-derope&derope=ltx25hd y https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-derope&derope=ltx25
-- Pareto OOD12: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=ltx25_exp44b_ood12
-- Grid 2D de profundidad: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=ltx25_exp44a_2d_grid
+- Repositorio en Hugging Face: https://huggingface.co/MATLOWAI/ltx-2.5-turbo-shrink
+- Space interactiva Turbo Shrink (comparación A/B): https://huggingface.co/spaces/MATLOWAI/turbo-shrink
+- Metodología completa: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
+- Demo DeRoPE HD 1280×768: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-derope&derope=ltx25hd
+- Demo DeRoPE 49f→585f: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-derope&derope=ltx25
+- Suite OOD12 AV: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=ltx25_exp44b_ood12
+- Rejilla 4×4 de profundidad de vídeo 2D: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=ltx25_exp44a_2d_grid
+- Nodos ComfyUI-Dials: https://github.com/matlowai/ComfyUI-Dials
+- Código de investigación DeTangle: https://github.com/matlowai/DeTangle
+- Repositorio hermano MiniMax-H3 Turbo Shrink: https://huggingface.co/MATLOWAI/minimax-h3-turbo-shrink

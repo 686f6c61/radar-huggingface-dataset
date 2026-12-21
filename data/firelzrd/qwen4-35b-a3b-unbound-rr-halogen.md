@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-RR-Halogen es un checkpoint cuantizado en formato halogen (`.hgn`, ht4) del modelo Qwen4-35B-A3B-Unbound, publicado por el usuario firelzrd. Se trata de una variante "Repetition-Reduced" (RR) en la que se han desactivado las cabezas de atención 9 y 12 de la última capa para reducir la tendencia del modelo a quedarse atrapado en bucles de repetición durante el razonamiento. No es una arquitectura de capas en bucle, sino una modificación puntual sobre los pesos.
+Qwen4-35B-A3B-Unbound-RR-Halogen es un checkpoint cuantizado en formato halogen (`.hgn`, ht4) derivado de Qwen4-35B-A3B-Unbound v1.4 de nokeep, a su vez una variante sin censura del modelo base Qwen4-35B-A3B de Alibaba Cloud. Lo publica el usuario firelzrd y esta pensado para ejecutarse en equipos AMD Strix Halo mediante el servidor halogen-flash-server, en modalidad solo texto.
 
-El modelo está pensado para servirse con la imagen halogen-flash-server sobre hardware AMD Strix Halo (gfx1151). El autor lo marca explícitamente como "candidato": solo se ha medido el efecto sobre los bucles, no la calidad general, y no se han ejecutado benchmarks de precisión. El checkpoint pesa 17,1 GiB y se acompaña de una tabla n-gram de 19 GiB y del tokenizer.
+Se trata de un modelo de arquitectura MoE (Mixture of Experts) de 35.000 millones de parametros totales con 3.000 millones activos por token, segun la nomenclatura A3B del identificador. La variante RR (Repetition-Reduced) aplica una edicion sobre los pesos del propio archivo `.hgn`: los cabezales de atencion 9 y 12 de la ultima capa (capa 39) se anulan poniendo a cero sus columnas de entrada en `layers.39.self_attn.o_proj.suh`. El autor aclara que no se trata de una arquitectura con capas en bucle.
 
-La relevancia de esta ficha es doble: por un lado documenta una técnica de mitigación de bucles basada en ablación de cabezas de atención aplicada directamente sobre el fichero cuantizado (sin recuantizar); por otro, ilustra el ecosistema emergente de formatos de pesos específicos para aceleradores AMD. La licencia del modelo es Apache-2.0, aunque el modelo base impone una obligación de atribución adicional.
+El modelo se publica bajo licencia Apache-2.0, con un aviso de atribucion obligatoria a nokeep para cualquier uso como servicio alojado, API o producto. Su estado es experimental: la verificacion `halogen verify` pasa y hay una prueba de humo correcta, pero la calidad (KL frente a BF16, precision) y la tasa de bucles no se han medido en esta compilacion. El repositorio ocupa 77,8 GB e incluye el checkpoint (17,1 GiB) y la tabla n-gram (19 GiB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B); no es una arquitectura de capas en bucle |
-| Parametros totales | 35B (según el nombre del modelo base; no confirmado en la informacion proporcionada) |
-| Parametros activos | A3B (aproximadamente 3B activos, según nomenclatura; no confirmado) |
-| Longitud de contexto | No disponible (la medición se hizo con ~145k tokens de contexto, pero no se especifica el máximo soportado) |
-| Tipos de cuantizacion | ht4 (formato halogen `.hgn`); tabla n-gram separada |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (con obligación de atribución a "Qwen4-35B-A3B-Unbound by nokeep" para uso como servicio hospedado, API o producto) |
-| Formato de pesos | `.hgn` (halogen ht4), más tokenizer y tabla n-gram `.hgn` |
+| Arquitectura | MoE (Mixture of Experts), transformer; etiquetas del repo: qwen4, moe |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | halogen ht4 (formato `.hgn`); no se detallan otras cuantizaciones |
+| Idiomas soportados | no disponible en la model card (se mencionan pruebas con japones e ingles) |
+| Licencia | Apache-2.0 (con aviso de atribucion a nokeep para uso como servicio) |
+| Formato de pesos | halogen `.hgn` (ht4), mas tabla n-gram `.hgn` y tokenizer/chat template en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) desarrollado por Alibaba Cloud, con aproximadamente 35B parámetros totales y unos 3B activos por token. Sobre esa base, nokeep publicó la variante Unbound. El presente checkpoint es una cuantización ht4 realizada con `halogen quant` (halogen 0.22.x, gfx1151) sobre `nokeepai/Qwen4-35B-A3B-Unbound`, usando un corpus de calibración de 706 ejemplos de fuentes públicas (biblioteca estándar de Python, glaive-function-calling-v2, Wikipedia en japonés e inglés, GSM8K y databricks-dolly-15k-ja).
+El modelo es una red MoE de 35B parametros totales con 3B activos, heredada de la familia Qwen4-35B-A3B de Alibaba Cloud. La variante Unbound de nokeep elimina los rechazos (refusals) del modelo base, de modo que sigue las instrucciones que recibe, incluidas las daninas. Sobre esa base, firelzrd aplica dos transformaciones: primero cuantiza Unbound v1.4 con `halogen quant` (halogen 0.23.1, gfx1151) usando un texto de calibracion de 387.000 tokens, con el resultado de que 362 de 1466 tensores difieren del Qwen4-35B-A3B original; despues aplica la edicion RR directamente sobre el archivo `.hgn`, poniendo a cero los 512 valores correspondientes a los cabezales 9 y 12 de la ultima capa (indices 2304-2559 y 3072-3327) en `layers.39.self_attn.o_proj.suh`, y actualiza el checksum de la tabla.
 
-La innovación técnica destacable es el método de edición: en lugar de recuantizar, el autor aplicó la modificación RR directamente sobre el fichero `.hgn`. En el tensor `layers.39.self_attn.o_proj.suh` (vector de signos f16 de 4096 entradas, todas exactamente ±1) se pusieron a 0 las 512 entradas correspondientes a las cabezas 9 y 12 (índices 2304-2559 y 3072-3327), lo que anula exactamente esas columnas de entrada de la matriz. Se actualizó el checksum de la tabla de ese tensor; 514 bytes del fichero difieren del original y `halogen verify` pasa correctamente (1687 tensores, checksums OK). El fichero conserva su nombre original y es el nombre del repositorio el que lo distingue. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La innovacion tecnica destacable de esta publicacion es la ablacion de cabezales de atencion (idea tomada de la discusion #130 en `Qwen/Qwen4-35B-A3B`) orientada a reducir repeticiones y bucles de razonamiento, junto con el formato halogen ht4 y su servidor asociado. La verificacion `halogen verify` pasa con 1687 tensores y checksums correctos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo "thinking", con mitigación parcial de bucles de repetición.
-- Soporte de conversaciones agénticas de codificación de contexto largo (se midió con ~145k tokens de contexto).
-- Capacidad de razonamiento multi-paso y uso prolongado en tareas de agente.
-- Soporte de function calling heredado del modelo base (el corpus de calibración incluye glaive-function-calling-v2).
-- Capacidades multilingües: no confirmadas explícitamente; el corpus de calibración incluye japonés e inglés.
-- Decodificación especulativa mediante un drafter separado (`qwen4-35b-a3b-drafter-v2.hgn`), no incluido en el repositorio.
-- No se documentan capacidades de visión ni audio.
+- Generacion de texto en modalidad solo texto (el checkpoint no incluye vision ni audio).
+- Razonamiento y modo "thinking": el repo etiqueta el modelo con `thinking-loops`, es decir, se ha intervenido para mitigar bucles en las etiquetas think.
+- Reduccion de repeticiones mediante la ablacion RR de los cabezales 9 y 12 de la ultima capa.
+- Modelo sin censura: no presenta rechazos y sigue instrucciones, incluidas las daninas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no detalladas; las pruebas del autor incluyen historias cortas en japones, con incidencias de caracteres chinos.
+- Decodificacion especulativa: el servidor halogen usa un drafter (`qwen4-35b-a3b-drafter-v2.hgn`) que no esta incluido en este repo y debe descargarse de `peonist-ai/halogen-qwen4-35b-a3b-ht4`.
 
 ## Casos de uso
 
-- Servicio de agente de codificación sobre AMD Strix Halo: el modelo puede gestionar sesiones largas de conversación agéntica (se midió con ~145k tokens de contexto) y la edición RR reduce la probabilidad de que entre en bucles infinitos de razonamiento, un fallo crítico en pipelines autónomos.
-- Despliegue local en hardware de escritorio AMD: al estar empaquetado en formato `.hgn` y servirse con halogen-flash-server vía contenedor Podman, permite ejecutar un MoE de 35B en un equipo con GPU integrada Strix Halo, sin depender de CUDA.
-- Generación de código asistida en producción: el soporte de function calling y el contexto largo lo hacen apto para integrarse en flujos de CI/CD o asistentes de IDE, siempre que se valide la calidad con benchmarks propios, dado que el autor no los ha ejecutado.
-- Investigación sobre mitigación de bucles: el checkpoint sirve como caso de estudio reproducible de ablación de cabezas de atención aplicada sobre pesos cuantizados, con metodología de medición documentada (12 prompts propensos a bucles × 2 muestras).
-- Prototipado de asistentes conversacionales multi-turno: la ventana de contexto medida (~145k tokens) permite mantener historiales extensos, aunque no se especifica el máximo oficial.
-- Evaluación comparativa de formatos de pesos: útil para equipos que comparan halogen frente a GGUF o safetensors en aceleradores AMD, ya que el autor documenta el proceso de verificación y los checksums.
+- Inferencia local en AMD Strix Halo: el checkpoint esta compilado especificamente para el servidor halogen-flash-server sobre gfx1151, de modo que se puede desplegar en un equipo con GPU integrada Strix Halo usando el comando podman documentado en la model card.
+- Investigacion sobre ablacion de cabezales de atencion: el modelo sirve como caso de estudio reproducible de como anular cabezales concretos en la ultima capa afecta a repeticiones y bucles, con los indices exactos y el checksum documentados.
+- Evaluacion de modelos sin censura en entornos controlados: util para estudiar el comportamiento de modelos con los rechazos eliminados, siempre que la aplicacion mantenga moderacion y comprobaciones de aprobacion propias.
+- Generacion de texto creativo en japones e ingles: el autor ha probado 64 historias cortas en japones (8 prompts x 8 muestras), por lo que es un caso realista, aunque con la advertencia de caracteres chinos en el 7 de las respuestas.
+- Servicio de generacion de texto autoalojado: el servidor halogen expone el modelo por HTTP (puerto 8731 en el ejemplo) y permite integrarlo en pipelines internos con control total de los datos.
+- Pruebas de decodificacion especulativa: combinado con el drafter v2 de peonist-ai, permite medir el rendimiento de la decodificacion especulativa en el formato halogen ht4.
+- Comparacion de cuantizaciones: al existir el modelo base Unbound v1.4 y esta version ht4, se puede comparar la fidelidad de la cuantizacion frente a BF16, aunque el autor aun no ha publicado la KL.
 
 ## Benchmarks y rendimiento
 
-El autor solo ha medido el efecto sobre bucles de repetición. No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
-
-Medición de bucles (replay de conversaciones agénticas reales, ~145k tokens de contexto, 12 prompts propensos a bucles × 2 muestras, sampler por defecto del servidor, Strix Halo gfx1151, halogen 0.22.4):
-
-| Métrica | `unbound-ht4.hgn` sin parchear | Este fichero (RR) |
-|---|---|---|
-| Generaciones con bucle | 16/24 (67%) | 9/24 (38%), p = 0,08 (Fisher, dos colas) |
-| Tokens medios por generación | 4747 | 3831 |
-| Prompts que no entraban en bucle antes | 0/8 | 0/8 |
-
-En una build QEngine del mismo modelo, la misma edición dio 16/24 → 7/24 (p = 0,02), según la model card BF16. Con temperatura 0, 5 de 6 prompts de prueba divergen del fichero sin parchear en los primeros cientos de caracteres, lo que confirma que la edición está activa.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la calidad (KL frente a BF16, precision) y la tasa de bucles no se han medido en esta compilacion; solo consta que `halogen verify` pasa y que una prueba de humo de una pregunta es correcta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint pesa 17,1 GiB y la tabla n-gram 19 GiB; el total del repositorio es de 38,9 GB. Se necesita además el drafter de decodificación especulativa (no incluido) y memoria para el pool KV (la medición usó `HALOGEN_KV_POOL_POSITIONS=2097152` y `HALOGEN_KV_SLOTS=8`).
-- GPU objetivo: AMD Strix Halo (gfx1151); el servidor requiere `/dev/kfd` y `/dev/dri`.
-- No se documenta compatibilidad con GPU NVIDIA ni consumer GPU convencionales; el formato `.hgn` es específico del stack halogen.
-- Despliegue: contenedor `ghcr.io/peonist-ai/halogen-flash-server:0.22.4` vía Podman, con `HALOGEN_WEIGHTS_LOCK=1` y `--ulimit memlock=-1:-1`.
-- Latencia y throughput: no disponibles; solo se reporta el número medio de tokens generados por respuesta (4747 sin parchear frente a 3831 con RR).
+- VRAM estimada: el checkpoint `.hgn` ocupa 17,1 GiB y la tabla n-gram 19 GiB; el total de archivos del repo es de 77,8 GB. No se indica la VRAM exacta necesaria en la model card.
+- GPU recomendadas: AMD Strix Halo (gfx1151), unica plataforma mencionada por el autor.
+- Cabe en GPU consumer: si, en equipos AMD Strix Halo con memoria unificada; no hay datos para GPU NVIDIA.
+- Opciones de despliegue: halogen-flash-server 0.23.1 mediante contenedor podman (`ghcr.io/peonist-ai/halogen-flash-server:0.23.1`), con montaje del modelo y del tokenizer y variables `HALOGEN_MODEL_ID` y `HALOGEN_CHECKPOINT`.
+- Decodificacion especulativa: requiere descargar el drafter `qwen4-35b-a3b-drafter-v2.hgn` de `peonist-ai/halogen-qwen4-35b-a3b-ht4` en la misma carpeta.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (RR-Halogen) | 35B totales / ~3B activos | No disponible (~145k medidos) | `.hgn` ht4 | Apache-2.0 + atribución | Bucles reducidos 67% → 38% (p = 0,08) |
-| `firelzrd/Qwen4-35B-A3B-Unbound-RR` (BF16) | 35B totales / ~3B activos | No disponible | BF16 (QEngine) | Apache-2.0 + atribución | Misma edición RR; bucles 16/24 → 7/24 (p = 0,02) |
-| `nokeepai/Qwen4-35B-A3B-Unbound` | 35B totales / ~3B activos | No disponible | No disponible | Apache-2.0 + atribución | Modelo base sin edición RR |
-| `Qwen/Qwen4-35B-A3B` | 35B totales / ~3B activos | No disponible | No disponible | Apache-2.0 | Modelo original de Alibaba Cloud |
+| Qwen4-35B-A3B-Unbound-RR-Halogen (este) | 35B totales / 3B activos | no disponible | halogen `.hgn` (ht4) | Apache-2.0 con atribucion a nokeep | Hugging Face, experimental |
+| Qwen4-35B-A3B-Unbound-RR | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 con atribucion a nokeep | Hugging Face (modelo base de este) |
+| Qwen4-35B-A3B-Unbound v1.4 (nokeep) | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 con atribucion a nokeep | Hugging Face |
+| Qwen4-35B-A3B (Alibaba Cloud) | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face |
+
+Los datos de rendimiento comparativo no estan disponibles porque el autor no ha publicado metricas de calidad para esta compilacion.
 
 ## Limitaciones y advertencias
 
-- Estado "candidato": solo se ha medido el efecto sobre bucles; no hay benchmarks de calidad ni medición de KL, por lo que se desconoce el impacto de la ablación de cabezas sobre la precisión.
-- Metodología de medición débil: todas las muestras de bucle provienen de una única sesión, con 24 muestras por celda y un detector heurístico de bucles (≥30% de 8-gramas repetidos y un 8-grama repetido cinco o más veces); el resultado principal no alcanza significación estadística (p = 0,08).
-- La edición RR no elimina los bucles: 8 prompts que antes no entraban en bucle siguen sin entrar, pero 9 de 24 generaciones siguen loopando.
-- Obligación de atribución: quien ofrezca el modelo o un derivado como servicio hospedado, API o parte de un producto debe acreditar "Qwen4-35B-A3B-Unbound by nokeep" con enlace a https://nokeep.ai, según el NOTICE del modelo base.
-- Dependencia del stack halogen: el formato `.hgn` solo se sirve con halogen-flash-server; no es portable a vLLM, llama.cpp, Ollama ni TGI.
-- El drafter de decodificación especulativa no está incluido y debe descargarse por separado desde `peonist-ai/halogen-qwen4-35b-a3b-ht4`.
-- Idiomas soportados y longitud máxima de contexto no documentados; riesgo de alucinación no evaluado.
-- Riesgo de sesgos del modelo base no evaluado en esta variante.
+- Estado experimental: la calidad (KL frente a BF16, precision) y la tasa de bucles no se han medido; no se recomienda produccion sin evaluacion propia.
+- Sin censura: Unbound tiene los rechazos eliminados y sigue instrucciones daninas; es obligatorio mantener moderacion y comprobaciones de aprobacion en la aplicacion.
+- Caracteres chinos en japones: en 64 historias cortas en japones, 7 respuestas contenian al menos un caracter solo chino (por ejemplo 么, 给, 开) y otras 12 contenian solo kanji de forma antigua como 每 por 毎.
+- Restriccion de licencia: aunque la licencia es Apache-2.0, el NOTICE exige que cualquiera que ofrezca el modelo o un derivado como servicio alojado, API o parte de un producto acredite "Qwen4-35B-A3B-Unbound by nokeep" con enlace a https://nokeep.ai.
+- Dependencia de plataforma: el formato `.hgn` y el servidor halogen estan orientados a AMD Strix Halo (gfx1151); no hay informacion de soporte en otras GPU.
+- El drafter para decodificacion especulativa no esta incluido en el repo y hay que obtenerlo de otro repositorio.
+- La model card no detalla la longitud de contexto ni los idiomas soportados, lo que limita la planificacion de despliegues multi-turno o multilingues.
+- La edicion RR anula cabezales de atencion de la ultima capa; su efecto sobre tareas distintas de la generacion creativa no esta documentado.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR-Halogen
-- Modelo base (BF16, misma edición RR): https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR
-- Modelo base original de nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo original de Alibaba Cloud: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del servidor halogen: https://github.com/peonist-ai/halogen-flash-server
-- Checkpoint halogen con drafter: https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4
-- Discusión sobre ablación de cabezas: discussion #130 en `Qwen/Qwen4-35B-A3B`
-- nokeep: https://nokeep.ai
+- Modelo en Hugging Face: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR-Halogen
+- Modelo base de esta compilacion: https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR
+- Revision anterior (Unbound anterior): https://huggingface.co/firelzrd/Qwen4-35B-A3B-Unbound-RR-Halogen/tree/46deead071f36b0bb617115e197003d9552a0cb2
+- Modelo origen Unbound v1.4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Web de nokeep: https://nokeep.ai
+- Servidor halogen-flash-server: https://github.com/peonist-ai/halogen-flash-server
+- Repo con el drafter: https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4
+- Discusion sobre ablacion de cabezales: discussion #130 en `Qwen/Qwen4-35B-A3B`

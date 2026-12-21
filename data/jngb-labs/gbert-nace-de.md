@@ -2,107 +2,101 @@
 
 ## Resumen
 
-gbert-nace-de es un modelo de clasificación de texto en alemán desarrollado por jngb-labs que asigna códigos de actividad económica NACE Rev. 2.1 (equivalentes a los WZ 2025 alemanes hasta cuatro dígitos) a partir del objeto social de empresas alemanas tal como aparece en el registro mercantil. Se trata de un fine-tuning de deepset/gbert-base, un BERT base con 110 millones de parámetros, sobre el que se ha construido un clasificador de 651 clases finales (608 en uso efectivo según el autor) que cubre la jerarquía completa: sección, división, grupo y clase.
+gbert-nace-de es un modelo de clasificación de texto en alemán desarrollado por jngb-labs que asigna un código de actividad económica NACE Rev. 2.1 (en Alemania, WZ 2025) a partir del objeto social (*Unternehmensgegenstand*) de una empresa registrado en el Registro Mercantil alemán (*Handelsregister*). El modelo resuelve un problema concreto de acceso a datos: en Alemania el código oficial de actividad económica de cada empresa no es público por secreto estadístico, mientras que el objeto social sí lo es como texto libre.
 
-El problema que resuelve es concreto: Alemania asigna oficialmente un código de industria a cada empresa pero lo mantiene confidencial por ley, de modo que el registro público solo ofrece un párrafo de texto libre redactado por notario. Cualquier análisis sectorial, dimensionamiento de mercado, modelo de riesgo o investigación económica requería hasta ahora comprar los códigos a un proveedor de datos o estimarlos manualmente.
+El modelo se construye mediante destilación sobre deepset/gbert-base, un transformer BERT de 110,4 millones de parámetros, y se distribuye con licencia MIT. Su relevancia práctica radica en que ofrece una estimación abierta y reproducible de la clasificación sectorial, con tasas de acierto declaradas por el autor para cuatro niveles de granularidad de la taxonomía NACE, lo que permite filtrar, contar y analizar empresas alemanas por sector sin depender de proveedores comerciales de datos.
 
-El modelo es relevante por su enfoque de destilación entre jurisdicciones: al no existir etiquetas alemanas, se entrenó primero con datos austríacos (que sí publican código oficial) y se adaptó después a la prosa notarial alemana mediante etiquetas generadas por un LLM. Es de licencia MIT, cabe en CPU y procesa aproximadamente 13 empresas por segundo en dos núcleos.
+El contexto de uso es específico: textos de objeto social de empresas alemanas (media de 185 caracteres, con fórmulas jurídicas habituales), en un único idioma (alemán), con una ventana de contexto heredada de gbert-base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base) |
-| Parámetros totales | 110.395.232 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (entrada truncada a 48 tokens en uso recomendado) |
-| Tipos de cuantización | no disponible (pesos safetensors en fp32; compatible con cuantización estándar de transformers) |
+| Arquitectura | BERT (base), destilado desde deepset/gbert-base |
+| Parametros totales | 110.395.232 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones no declaradas por el autor) |
 | Idiomas soportados | Alemán (de) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La base es gbert-base de deepset, un BERT base estándar de 12 capas y 110 millones de parámetros preentrenado en corpus alemán. Sobre él se añade una cabeza de clasificación para 608 clases NACE de cuatro dígitos (651 en la evaluación, según la tabla de benchmarks). El modelo opera sobre los primeros 48 tokens de entrada (unos 210 caracteres de alemán), lo que cubre la longitud típica de un objeto social austríaco pero trunca buena parte de los alemanes, que promedian 185 caracteres.
+El modelo hereda la arquitectura de deepset/gbert-base, un transformer encoder tipo BERT con 110,4 millones de parámetros, adaptado a clasificación de texto multi-etiqueta jerárquica sobre la taxonomía NACE Rev. 2.1 / WZ 2025 (secciones de 22 letras, divisiones de 2 dígitos, grupos de 3 dígitos y clases de 4 dígitos). El entrenamiento se realizó por destilación, según indica la etiqueta `distillation` de la model card, pero no se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, el uso de técnicas de ajuste fino adicionales (RLHF/DPO no aplica en un modelo de clasificación) ni los hiperparámetros del proceso.
 
-El entrenamiento se realizó en tres fases. Primero, fine-tuning sobre 220.230 entradas del registro austríaco con su código ÖNACE oficial, alcanzando un 74,9% de acierto en sección sobre empresas austríacas retenidas. Segundo, adaptación al dominio alemán: 1.204 empresas alemanas fueron codificadas por Claude Opus 5 tres veces cada una (voto mayoritario), reservando 444 como conjunto de test. Tercero, entrenamiento adicional sobre esas etiquetas sintéticas para corregir la brecha de dominio (la precisión caía al 69,1% en empresas alemanas con el modelo solo austríaco). No se aplicó RLHF ni DPO; es un fine-tuning supervisado convencional. La innovación metodológica es la transferencia entre jurisdicciones con etiquetas generadas por LLM como puente.
+La innovación técnica más destacable es el propio planteamiento del problema: convertir un texto jurídico libre y heterogéneo (el objeto social redactado por notarios) en una etiqueta estructurada de una taxonomía oficial, con métricas declaradas para cuatro niveles de granularidad. El modelo está preparado para despliegue con text-embeddings-inference y es compatible con endpoints.
 
 ## Capacidades
 
-- Clasificación de texto multinivel: devuelve la clase NACE de cuatro dígitos, de la que se derivan grupo (3 dígitos), división (2 dígitos) y sección (letra).
-- Procesamiento de prosa notarial alemana: entrenado específicamente sobre el estilo del *Unternehmensgegenstand* del registro mercantil.
-- Clasificación de 608 clases de actividad económica (NACE Rev. 2.1 / WZ 2025).
-- Salida con puntuación de confianza calibrada de forma utilizable: el score ordena bien los aciertos (por encima de 0,9 la precisión de clase llega al 96,9%).
-- Ejecución en CPU: no requiere GPU para inferencia.
-- Integración con el pipeline de transformers y con text-embeddings-inference / endpoints compatibles.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un clasificador puro.
-- Multilingüismo: únicamente alemán.
+- Clasificación de texto en alemán: asigna códigos NACE Rev. 2.1 / WZ 2025 a partir de descripciones de actividad empresarial.
+- Predicción jerárquica en cuatro niveles: sección (22 letras), división (2 dígitos), grupo (3 dígitos) y clase (4 dígitos).
+- Procesamiento de textos de objeto social del Registro Mercantil alemán, incluidos textos con fórmulas jurídicas habituales ("sowie alle damit zusammenhängenden Geschäfte").
+- No dispone de generación de texto, razonamiento conversacional, tool calling, capacidades de agente, visión, audio ni modo de pensamiento (etiquetas think no mencionadas).
+- Capacidad multilingüe: solo alemán.
 
 ## Casos de uso
 
-- Codificación masiva del registro mercantil: procesar los 1,65 millones de sociedades limitadas alemanas en unas 33 horas con un servidor de dos núcleos sin GPU, para construir bases de datos sectoriales completas.
-- Dimensionamiento de mercado y estudios económicos: contar y comparar empresas por industria (por ejemplo, cuántos fabricantes de maquinaria hay en Baviera) sin depender de proveedores de datos de pago.
-- Enriquecimiento de CRM y listas de leads: clasificar exportaciones de CRM o listas de prospectos escritas en prosa registral para segmentar por sector.
-- Validación de códigos de terceros: usar el modelo como segunda opinión con tasa de error conocida frente a los códigos comprados a un proveedor de datos.
-- Modelos de crédito y riesgo: incorporar la industria estimada como variable en scoring crediticio cuando el código oficial no está disponible.
-- Detección de nuevas constituciones: clasificar automáticamente empresas recién registradas a medida que se publican en el registro.
-- Punto de partida para fine-tuning: servir de baseline sobre el que entrenar con etiquetas propias o mejorar con datos etiquetados por humanos.
+- Análisis sectorial de empresas alemanas: clasificar en lote los objetos sociales extraídos del portal handelsregister.de (documentos AD o SI en XML) para contar cuántas empresas hay por sector, por ejemplo cuántas panaderías o fabricantes de maquinaria operan en una región, usando la salida a nivel de división o grupo.
+- Enriquecimiento de bases de datos comerciales: añadir un código WZ 2025 estimado a registros de empresas que solo contienen el texto del objeto social, con la tasa de acierto declarada como referencia de calidad para decidir si se usa como filtro o como campo informativo.
+- Filtrado y búsqueda de proveedores: seleccionar empresas de un sector concreto (por ejemplo, comercio minorista de productos sanitarios, código 47.74) a partir de un volcado del registro, sin comprar códigos a un proveedor de datos.
+- Investigación económica y estudios de mercado: construir muestras sectoriales reproducibles a partir de datos públicos del Handelsregister, documentando el error de clasificación por nivel jerárquico (0,824 en sección frente a 0,626 en clase).
+- Detección de empresas holding y sociedades patrimoniales: identificar objetos sociales del tipo "Erwerb, Halten und Verwalten von Beteiligungen" (código 64.21) para separar sociedades de tenencia de empresas operativas.
+- Preprocesado para pipelines de compliance o KYC: asignar un sector preliminar a empresas nuevas o poco documentadas a partir de su objeto social registral, como señal previa a una revisión manual.
+- Automatización de altas en sistemas internos: en un CRM o ERP, sugerir el código de actividad al dar de alta una empresa alemana a partir del texto copiado del registro, con revisión humana en los niveles de grupo y clase.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). La referencia son etiquetas generadas por Claude Fable 5.2 sobre 3.998 empresas alemanas retenidas, sin intervención humana. El propio examinador muestra una consistencia intra-modelo del 95,1% en sección y 88,5% en clase, lo que marca el techo alcanzable frente a esta referencia.
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Nivel | Categorías | Acierto | Margen |
-|---|---:|---:|---:|
-| Sección (letra) | 22 | 82,4% | ±1,2 |
-| División (2 dígitos) | 87 | 75,3% | ±1,3 |
-| Grupo (3 dígitos) | 287 | 66,8% | ±1,5 |
-| Clase (4 dígitos) | 651 | 62,6% | ±1,5 |
+| Metrica | Valor |
+|---|---|
+| Accuracy, sección (22 letras) | 0,824 |
+| Accuracy, división (2 dígitos) | 0,753 |
+| Accuracy, grupo (3 dígitos) | 0,668 |
+| Accuracy, clase (4 dígitos) | 0,626 |
 
-Calibración del score (mismas 3.998 empresas):
-
-| Score | Porcentaje de empresas | Clase correcta | Sección correcta |
-|---|---:|---:|---:|
-| < 0,3 | 25% | 26,8% | 67,3% |
-| 0,3–0,5 | 22% | 49,3% | 76,0% |
-| 0,5–0,7 | 27% | 77,6% | 88,6% |
-| 0,7–0,9 | 19% | 90,8% | 94,9% |
-| ≥ 0,9 | 7% | 96,9% | 98,1% |
-
-Test adicional: 444 empresas retenidas codificadas tres veces por Claude Opus 5 con voto mayoritario dieron 83,1% en sección y 64,0% en clase. Como referencia, las reglas de palabras clave manuales que el modelo sustituye acertaban el 28,0% de las secciones.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: aproximadamente 0,5 GB en fp32 (110 M de parámetros); menos de 0,3 GB en fp16.
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU. Cualquier GPU consumer (RTX 3060 en adelante) acelera el throughput, pero no es necesaria.
-- Cabe en cualquier GPU consumer e incluso en Raspberry Pi y entornos sin acelerador.
-- Despliegue: pipeline de transformers, text-embeddings-inference, endpoints compatibles de Hugging Face; también exportable a ONNX para servir en CPU.
-- Throughput medido: unas 13 empresas por segundo en dos núcleos de CPU; 1,65 millones de empresas en 33 horas en un servidor cloud de dos núcleos sin GPU.
+- VRAM estimada para inferencia: el modelo tiene 110,4 millones de parámetros; en fp32 ocupa aproximadamente 0,44 GB de pesos y en fp16 aproximadamente 0,22 GB, más el overhead de activaciones y del tokenizador. El tamaño del repositorio es de 0,4 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; cabe holgadamente en GPU de consumo como RTX 3060, RTX 4090 o incluso en CPU.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna y también en CPU para cargas por lotes.
+- Opciones de despliegue: transformers, text-embeddings-inference (compatible con endpoints), y en general cualquier runtime que soporte safetensors y BERT; no se declaran conversiones a GGUF ni integración con Ollama o llama.cpp.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gbert-nace-de | 110 M | 512 (uso a 48) | Clasificación NACE alemana | MIT | Hugging Face |
-| deepset/gbert-base | 110 M | 512 | Modelo base alemán (sin clasificación sectorial) | MIT | Hugging Face |
-| Modelos NACE genéricos | no disponible | no disponible | Clasificación sectorial multilingüe | no disponible | no disponible |
+| gbert-nace-de | 110,4 M | No disponible | Clasificación NACE/WZ 2025 en alemán | MIT | Hugging Face (jngb-labs) |
+| deepset/gbert-base | 110,4 M | No disponible | Modelo base BERT alemán (encoder) | MIT | Hugging Face (deepset) |
+| Modelos de clasificación sectorial comerciales | No disponible | No disponible | Asignación de códigos de actividad | Propietaria | Proveedores de datos (de pago) |
 
-No se conocen en la información disponible alternativas públicas equivalentes especializadas en clasificación NACE de prosa registral alemana; los proveedores comerciales de códigos de industria no publican pesos ni tasas de error comparables.
+gbert-nace-de es un ajuste específico de deepset/gbert-base para una tarea concreta; frente al modelo base, aporta la cabeza de clasificación y las métricas de la tarea, mientras que el modelo base es un encoder genérico sin capacidad de clasificación sectorial. No se dispone de datos públicos de otros modelos comparables en la misma tarea.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de referencia y de entrenamiento alemán fueron generadas por LLM sin verificación humana; la precisión reportada es "IA evaluada por IA" y no refleja el acuerdo con el código oficial, que es confidencial.
-- Aproximadamente una de cada seis empresas cae en la sección equivocada; a nivel de clase de cuatro dígitos el error supera el 37%.
-- Sesgo hacia la clase 64.21 (sociedades holding): el modelo la asigna al 13,8% de las empresas frente al 9,8% de la referencia, principalmente a costa de la 70.10 (sedes centrales).
-- Mal rendimiento en comercio mayorista (división 46): solo el 31% de acierto de clase.
-- Diversidad limitada de clases: usa 201 clases distintas donde la referencia usa 370.
-- Truncamiento a 48 tokens: los objetos sociales alemanes que superan los ~210 caracteres pierden información; el modelo no ve el texto completo.
-- Solo alemán; no procesa otros idiomas ni texto fuera del dominio registral.
-- No es el código oficial y no debe presentarse como tal en contextos regulatorios o fiscales.
-- Licencia MIT: permite uso comercial sin restricciones, pero sin garantías; el autor no asume responsabilidad por decisiones tomadas a partir de las predicciones.
+- Es una estimación abierta, no el código oficial: en Alemania el código de actividad económica no es público por secreto estadístico y el Registro Mercantil no lo contiene; el modelo infiere el código a partir del texto del objeto social.
+- El objeto social describe lo que la empresa está autorizada a hacer, que no siempre coincide con lo que hace en la práctica.
+- Precisión limitada en los niveles más finos: el accuracy declarado baja de 0,824 en sección a 0,626 en clase de 4 dígitos, por lo que los niveles de grupo y clase requieren revisión humana en usos críticos.
+- Solo alemán: no soporta otros idiomas ni textos fuera del dominio del Registro Mercantil alemán.
+- Riesgo de alucinación en el sentido de asignar un código plausible pero incorrecto cuando el objeto social es ambiguo, muy genérico o contiene múltiples actividades.
+- Sesgos potenciales derivados del corpus de entrenamiento (empresas registradas en Alemania, redacción notarial típica) no cuantificados en la información disponible.
+- Licencia MIT: permite uso comercial sin restricciones declaradas, pero el autor no ofrece garantías sobre la exactitud de las clasificaciones.
+- No se declaran cuantizaciones ni formatos alternativos a safetensors, lo que limita su uso en entornos que solo admiten GGUF.
+- Los resultados de benchmarks son declarados por el autor y figuran como no verificados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jngb-labs/gbert-nace-de
+- Hugging Face: https://huggingface.co/jngb-labs/gbert-nace-de
 - Modelo base: https://huggingface.co/deepset/gbert-base
-- NACE Rev. 2.1 (Eurostat): https://ec.europa.eu/eurostat/web/nace
+- Portal del Registro Mercantil alemán: https://www.handelsregister.de
+- Portal Unternehmensregister: https://www.unternehmensregister.de
+- Statistikregistergesetz: https://www.gesetze-im-internet.de/statregg/BJNR130010998.html
+- § 16 Bundesstatistikgesetz: https://www.gesetze-im-internet.de/bstatg_1987/__16.html
+- § 3 GmbHG: https://www.gesetze-im-internet.de/gmbhg/__3.html
+- § 23 AktG: https://www.gesetze-im-internet.de/aktg/__23.html
+- § 10 GmbHG: https://www.gesetze-im-internet.de/gmbhg/__10.html
+- § 43 Handelsregisterverordnung: https://www.gesetze-im-internet.de/hdlregvfg/__43.html

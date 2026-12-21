@@ -2,105 +2,107 @@
 
 ## Resumen
 
-Raon-1-mini-p150 es un paquete de despliegue para servir el modelo Raon-1-mini de KRAFTON AI sobre una única tarjeta Tenstorrent Blackhole p150. No se trata de un modelo nuevo ni de pesos reentrenados: es un port de terceros, no afiliado ni respaldado por KRAFTON, que empaqueta los pesos originales sin modificar (descargados del repositorio del autor en el commit `cbb5887d`) junto con un binario C++20 precompilado llamado `tt-lab-raon`, que se ejecuta en modo bare-metal sobre las 120 tiles Tensix utilizables de la tarjeta, sin Python, PyTorch, tt-metal, Docker ni compilación en tiempo de ejecución.
+Raon-1-mini-p150 es un paquete de despliegue de terceros que empaqueta el modelo Raon-1-mini de KRAFTON AI para ejecutarlo en una unica tarjeta Tenstorrent Blackhole p150. El modelo base es un transformer hibrido Mixture-of-Experts de 28.800 millones de parametros totales con 4.300 millones activos por token, entrenado desde cero por KRAFTON con foco en coreano, multilingue, razonamiento y tool calling agentico. Su contexto nativo es de 262.144 tokens.
 
-El modelo subyacente, Raon-1-mini, es un Mixture-of-Experts híbrido de 28.800 millones de parámetros totales con 4.300 millones activos por token, entrenado desde cero por KRAFTON AI con capacidades destacadas en coreano, multilingüe, razonamiento y tool calling agéntico. Su arquitectura combina 18 capas de atención lineal Raon Delta Attention (RDA) con 7 capas de NoPE Gated Multi-head Latent Attention (MLA) en una estructura de 25 capas, sobre un residual de hiperconexiones con restricciones de variedad Raon-mHC de 4 flujos. El contexto nativo es de 262.144 tokens.
+La relevancia de este paquete reside en que demuestra inferencia bare-metal sobre hardware no-GPU: un binario C++20 con firmware RISC-V embebido para las tiles Tensix del Blackhole, sin Python, PyTorch, tt-metal ni Docker en tiempo de ejecucion. Incluye decodificacion especulativa opcional con DFlash2, decodificacion restringida por gramatica JSON Schema 2020-12 y cache de prefijos en dispositivo, lo que lo convierte en una alternativa interesante para despliegues locales y offline fuera del ecosistema CUDA.
 
-La relevancia de este paquete es de infraestructura: demuestra que un modelo MoE de casi 29.000 millones de parámetros puede servirse íntegramente en una sola tarjeta aceleradora no convencional (Blackhole p150) con el contexto nativo completo, caché KV BF16 exacta de MLA absorbida (1,97 GiB a 256K), decodificación restringida por gramática JSON Schema 2020-12 y decodificación especulativa opcional DFlash2 en dispositivo. Está pensado para investigación, prototipado y uso local u offline, no para producción a gran escala.
+Es importante senalar que se trata de un port no oficial, sin afiliacion ni respaldo de KRAFTON, y que los pesos no se redistribuyen en este repositorio: se descargan del repositorio original en el primer arranque.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 25 capas (18 RDA de atención lineal + 7 NoPE Gated MLA), residual Raon-mHC de 4 flujos, capa 0 con MLP denso SiTU-GLU (12.032), capas 1-24 con MoE de 128 expertos top-6 sigmoide + 1 experto compartido (1.088) |
-| Parametros totales | 28.800 millones (28,8B) |
-| Parametros activos | 4.300 millones (4,3B) por token |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | Perfiles de pesos en dispositivo: `default` ALL-BFP8 (27,91 GiB) y `fast` (15,96 GiB); pesos upstream en BF16; caché KV BF16 exacta |
-| Idiomas soportados | Coreano y multilingüe (idiomas concretos no disponibles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint upstream (30,5 GiB) más imágenes de pesos preconvertidas para dispositivo en `changh95/Raon-1-mini-p150-images`; bundle tt-model-manager v6 con binario `bin/tt-lab-raon` y código fuente en `extra_code/tt_lab_raon/` |
+| Arquitectura | Transformer hibrido MoE: 18 capas Raon Delta Attention (RDA, atencion lineal) + 7 capas NoPE Gated Multi-head Latent Attention (MLA), con residual Raon-mHC de 4 streams |
+| Parametros totales | 28.800 millones (28.8B) |
+| Parametros activos | 4.300 millones (4.3B) por token |
+| Longitud de contexto | 262.144 tokens (nativo) |
+| Tipos de cuantizacion | Perfiles de pesos en dispositivo: `default` (27,91 GiB) y `fast` (15,96 GiB); no se detalla el esquema numerico exacto |
+| Idiomas soportados | Coreano y multilingue (lista de idiomas no disponible) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Checkpoint original de 30,5 GiB descargado de KRAFTON/Raon-1-mini; imagenes de pesos para dispositivo convertidas localmente en CPU |
+
+Detalles adicionales de la arquitectura declarados en la model card: capa 0 con MLP denso SiTU-GLU de 12.032 unidades; capas 1-24 con MoE de 128 expertos, top-6 con activacion sigmoide y 1 experto compartido de 1.088 unidades; 5 capas de vectores de steering para seis niveles de `reasoning_effort` por peticion.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Raon-1-mini fue entrenado desde cero por KRAFTON AI. Su arquitectura es un transformer híbrido que alterna 18 capas de Raon Delta Attention (RDA), una atención lineal, con 7 capas de NoPE Gated Multi-head Latent Attention (MLA), distribuidas en 25 capas totales. La capa 0 contiene un MLP denso SiTU-GLU de dimensión 12.032; las capas 1 a 24 emplean un MoE de 128 expertos con enrutamiento top-6 sigmoide más un experto compartido de dimensión 1.088. El residual usa hiperconexiones Raon-mHC de 4 flujos con restricciones de variedad. Incorpora vectores de dirección de 5 capas para seis niveles de `reasoning_effort` configurables por petición.
+El modelo base combina atencion lineal (RDA) en la mayoria de capas con atencion MLA sin codificacion posicional (NoPE) en 7 capas, sobre un residual de hyper-conexiones con restriccion de variedad (Raon-mHC) de 4 streams. Esta mezcla busca mantener el coste de atencion acotado en contextos muy largos (262.144 tokens) sin renunciar a la calidad de recuperacion de las capas MLA. El bloque MoE utiliza enrutamiento top-6 sobre 128 expertos con funcion sigmoide mas un experto compartido, lo que explica la relacion de 28,8B parametros totales frente a 4,3B activos.
 
-El paquete p150 no modifica los pesos: los descarga del repositorio del autor y los sirve mediante `tt-lab-raon`, un programa C++20 bare-metal con firmware RISC-V BRISC/TRISC embebido para Blackhole. Incluye un Prefill Engine v2, caché de prefijo en dispositivo con reconocimiento de esfuerzo (34-64 ranuras de instantáneas RDA en dispositivo más hasta 6 GiB de instantáneas en host), decodificación restringida por gramática JSON Schema 2020-12 y decodificación especulativa opcional DFlash2 en dispositivo (modelo `KRAFTON/Raon-1-mini-dflash2`, 1,26 GiB adicionales). Los detalles de composición del dataset de entrenamiento, número de tokens y proceso de RLHF/DPO no están disponibles en la información proporcionada; se remite a la model card original de KRAFTON.
+El paquete p150 no entrena ni modifica pesos: descarga el checkpoint original de KRAFTON en el commit `cbb5887d` y convierte localmente las imagenes de pesos para el dispositivo (proceso determinista, sin calibracion, de unos 4-5 minutos, reanudable). La model card remite al repositorio original para detalles de entrenamiento y benchmarks base; en la informacion disponible no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+
+Innovaciones tecnicas del paquete de despliegue: cache KV MLA absorbido en BF16 exacto (1,97 GiB a 256K), Prefill Engine v2, cache de prefijos en dispositivo (31-64 slots de snapshot RDA) y en host (hasta 6 GiB), decodificacion especulativa DFlash2 opcional en dispositivo y decodificacion con gramatica JSON Schema 2020-12.
 
 ## Capacidades
 
-- Generación de texto y chat en coreano y otros idiomas (multilingüe).
-- Razonamiento con control dinámico de `reasoning_effort` en seis niveles por petición, mediante vectores de dirección de 5 capas.
-- Tool calling y function calling agéntico.
-- Generación estructurada con decodificación restringida por gramática JSON Schema 2020-12.
-- Análisis de documentos largos gracias al contexto nativo de 262.144 tokens.
-- Decodificación especulativa opcional DFlash2 en dispositivo para acelerar la generación.
-- Compatibilidad con clientes OpenAI y Anthropic (API compatible en `http://127.0.0.1:20000`).
-- Caché de prefijo en dispositivo con reconocimiento de esfuerzo para conversaciones multi-turno y prompts repetidos.
+- Generacion de texto y chat multilingue, con especial enfasis en coreano.
+- Razonamiento con control dinamico de esfuerzo mediante `reasoning_effort` (seis niveles por peticion, implementados con vectores de steering).
+- Tool calling y function calling para flujos agenticos.
+- Razonamiento multi-paso y uso en agentes.
+- Generacion estructurada con restriccion de gramatica JSON Schema 2020-12.
+- Analisis de documentos largos hasta 262.144 tokens.
+- Decodificacion especulativa opcional con el modelo DFlash2 de KRAFTON (hasta 132,4 tok/s en codigo Python segun la model card).
+- Compatibilidad con clientes OpenAI y Anthropic mediante API HTTP local.
 
 ## Casos de uso
 
-- Chat multilingüe local y offline: el modelo atiende conversaciones en coreano y otros idiomas desde cualquier cliente compatible con OpenAI o Anthropic, sin dependencia de servicios en la nube, adecuado para entornos con requisitos de privacidad.
-- Análisis de documentos largos: con 262.144 tokens de contexto nativo y caché KV BF16 exacta de 1,97 GiB a 256K, puede procesar contratos, informes o bases de código extensas en una sola pasada.
-- Agentes con tool calling: el soporte de function calling y razonamiento multi-paso permite construir agentes que invocan APIs externas, con control de esfuerzo de razonamiento por petición para equilibrar latencia y profundidad.
-- Generación de JSON estructurado: la decodificación restringida por JSON Schema 2020-12 garantiza salidas conformes a esquema, útil para extracción de datos, rellenado de formularios y pipelines de integración.
-- Investigación en aceleradores no convencionales: sirve como banco de pruebas para estudiar el rendimiento de modelos MoE de 28,8B en una sola tarjeta Tenstorrent Blackhole p150 con firmware bare-metal.
-- Prototipado y evaluación de modelos: investigadores pueden desplegar el modelo en local para comparar calidad de razonamiento, coreano y tool calling frente a alternativas, con perfiles `default` y `fast` según el equilibrio memoria/velocidad deseado.
-- Asistentes de razonamiento con latencia controlada: los seis niveles de `reasoning_effort` permiten ajustar el coste computacional por consulta, desde respuestas rápidas hasta cadenas de razonamiento profundas.
+- Atencion al cliente en coreano y multilingue: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens nativos y a la cache de prefijos en dispositivo, que evita recalcular el historial en cada turno.
+- Asistentes agenticos con tool calling: su soporte de function calling y razonamiento multi-paso permite integrarlo en bucles de agente que consultan APIs externas, con el nivel de `reasoning_effort` ajustable segun la complejidad de la tarea.
+- Generacion de codigo asistida: la decodificacion especulativa DFlash2 acelera la generacion de codigo Python hasta 132,4 tok/s, adecuada para autocompletado interactivo en entornos locales.
+- Salidas estructuradas para pipelines de datos: la decodificacion restringida por JSON Schema 2020-12 garantiza respuestas validas contra un esquema, util para extraccion de informacion y alimentacion de sistemas downstream.
+- Analisis de documentos extensos offline: con 262.144 tokens de contexto y despliegue bare-metal sin dependencias cloud, encaja en escenarios con requisitos de confidencialidad o conectividad limitada.
+- Prototipado e investigacion en hardware no-GPU: permite evaluar modelos MoE grandes sobre una tarjeta Tenstorrent Blackhole p150, util para equipos que exploran alternativas a CUDA.
+- Servidores compatibles con OpenAI/Anthropic en local: cualquier cliente existente puede apuntar a `http://127.0.0.1:20000` sin cambios de codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible; se remite a la model card original de KRAFTON/Raon-1-mini. Los únicos datos de rendimiento proporcionados son de serving en la tarjeta p150:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la del modelo original (KRAFTON/Raon-1-mini) para los benchmarks base.
+
+Datos de rendimiento del paquete de despliegue declarados por el autor:
 
 | Metrica | Valor |
 |---|---|
-| Throughput de prefill (HTTP en frío, 8K) | 1.630-1.913 tok/s |
-| Throughput de prefill (motor, 8K) | 1.858-2.167 tok/s |
-| Caché KV BF16 MLA absorbida a 256K | 1,97 GiB |
-| Ranuras de instantáneas RDA en dispositivo | 34-64 |
-| Instantáneas de prefijo en host | hasta 6 GiB |
-| Tiempo de arranque en frío (`fast`, 15,96 GiB) | ~43 s |
-| Tiempo de arranque en frío (`default`, 27,91 GiB) | ~74 s |
-| Tiempo de arranque con caché de página caliente | ~22-38 s |
+| Prefill (HTTP en frio, 8K) | 1.921-2.074 tok/s |
+| Decodificacion con DFlash2 (codigo Python) | hasta 132,4 tok/s |
+| Tiempo de arranque en frio (`fast`, 15,96 GiB) | ~32 s |
+| Tiempo de arranque en frio (`default`, 27,91 GiB) | ~57 s |
+| Tiempo de arranque con cache de pagina caliente | ~11 s |
+| Conversion inicial de pesos | ~4-5 min |
 
 ## Requisitos de hardware
 
-- Una tarjeta Tenstorrent Blackhole p150 con driver tt-kmd 2.10 o superior (abre `/dev/tenstorrent/0` por defecto).
-- Linux x86-64 con AVX2 y glibc 2.35 o superior (Ubuntu 22.04 o posterior).
-- Una hugepage libre de 1 GiB por servidor, que el servidor fija como búfer DMA; `run.sh` no arranca sin ella.
-- Memoria de host: 16 GB mínimo, 32 GB recomendado. Solo se mantienen en host los embeddings de tokens, normas y escalares, instantáneas opcionales de prefijo (hasta 6 GiB) y un índice de gramática perezoso de 8,25 MiB; las imágenes de pesos (15,96-27,91 GiB) se transmiten a la GDDR6 del dispositivo y se expulsan de la caché de página del host.
-- Disco: checkpoint upstream (30,5 GiB) más imágenes del perfil servido (`default` 27,91 GiB, `fast` 15,96 GiB; 43,87 GiB con ambos perfiles), más 1,26 GiB opcionales con `--dflash`. Aproximadamente 59 GiB para `default` y 47 GiB para `fast`.
-- No aplica VRAM de GPU convencional: el modelo se ejecuta en la memoria GDDR6 de la tarjeta Blackhole p150, no en una GPU NVIDIA o AMD. No cabe en GPU de consumo porque no es su plataforma objetivo.
-- Opciones de despliegue: `tt-model pull/serve/check/stop` (tt-model-manager v6) o directamente `bash install.sh` y `bash run.sh --port 20000`. No se soportan vLLM, llama.cpp, Ollama ni TGI en esta plataforma.
-- Latencia y throughput: prefill de 1.630-2.167 tok/s a 8K según perfil y modo; no se proporcionan datos de latencia de decodificación.
+- Hardware obligatorio: una tarjeta Tenstorrent Blackhole p150 con las 120 tiles Tensix utilizables y el driver tt-kmd 2.10 o superior.
+- Memoria del dispositivo: imagenes de pesos de 27,91 GiB (`default`) o 15,96 GiB (`fast`) transmitidas a GDDR6; cache KV MLA de 1,97 GiB a 256K.
+- Memoria host: 16 GB minimo, 32 GB recomendado; paginas huge de 1 GiB (al menos una libre) para el buffer DMA.
+- Disco: unos 59 GiB para el perfil `default` (47 GiB para `fast`), incluyendo el checkpoint de 30,5 GiB y las imagenes convertidas; 1,26 GiB adicionales si se activa `--dflash`.
+- CPU y sistema: Linux x86-64 con AVX2 y glibc 2.35 o superior (Ubuntu 22.04 o posterior).
+- No es compatible con GPU consumer (RTX 4090, etc.) ni con CUDA: el binario es especifico para Blackhole.
+- Despliegue: `tt-model pull/serve/check/stop` de tt-model-manager v6, o bash con `install.sh` y `run.sh`; servidor HTTP en el puerto 20000 con API compatible OpenAI/Anthropic.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Plataforma |
-|---|---|---|---|---|---|
-| Raon-1-mini-p150 (este paquete) | 28,8B | 4,3B | 262.144 | Apache 2.0 | 1x Tenstorrent Blackhole p150 |
-| KRAFTON/Raon-1-mini (upstream) | 28,8B | 4,3B | 262.144 | Apache 2.0 | GPU convencional (segun model card original) |
-| Modelos MoE de tamano similar (p. ej. familia Qwen MoE, Mixtral) | no disponible | no disponible | no disponible | no disponible | GPU convencional |
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos de la misma categoria (MoE de ~28B con contexto de 256K) en parametros, contexto, rendimiento y licencia. El unico comparable directo identificable es el propio modelo base KRAFTON/Raon-1-mini, del que este paquete es una cuantizacion/port para hardware Tenstorrent con pesos sin modificar.
 
-No se dispone de datos de benchmarks que permitan una comparación de rendimiento con alternativas; la comparativa se limita a parámetros, contexto, licencia y plataforma. Los modelos MoE de código abierto de tamaño comparable se ejecutan habitualmente en GPU NVIDIA, mientras que este paquete está atado al hardware Tenstorrent.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| KRAFTON/Raon-1-mini | 28,8B totales / 4,3B activos | 262.144 | Apache-2.0 (segun este paquete) | Modelo base original, ejecucion en GPU |
+| changh95/Raon-1-mini-p150 | 28,8B totales / 4,3B activos | 262.144 | Apache-2.0 | Port no oficial para Tenstorrent Blackhole p150 |
 
 ## Limitaciones y advertencias
 
-- Es un port de terceros no afiliado ni respaldado por KRAFTON; los pesos son los originales sin modificar, pero el rendimiento y la corrección del serving dependen del binario `tt-lab-raon`, no del autor original.
-- Requiere hardware específico (Tenstorrent Blackhole p150) y driver tt-kmd 2.10 o superior; no es desplegable en GPU convencional ni en CPU.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es de 0,0 GB (los pesos se descargan de repositorios externos), lo que limita la evidencia de uso en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad en la información disponible.
-- Sesgos conocidos: no disponibles; la model card original de KRAFTON debería consultarse para detalles sobre composición del dataset y sesgos.
-- Idiomas soportados: solo se confirma coreano y multilingüe de forma genérica; no hay lista concreta de idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el despliegue exige hardware propietario y el binario precompilado se distribuye tal cual, sin garantías.
-- El arranque en frío requiere descargar unos 59 GiB (perfil `default`) y verificar `SHA256SUMS`; la primera puesta en marcha es lenta.
-- La decodificación especulativa DFlash2 es opcional y añade 1,26 GiB de descarga; su impacto real en latencia no se cuantifica en la información disponible.
+- Port de terceros no afiliado ni respaldado por KRAFTON; la calidad y el soporte dependen del autor del paquete.
+- Requiere hardware muy especifico (Tenstorrent Blackhole p150); no es ejecutable en GPU ni en CPU.
+- Los pesos no se incluyen en el repositorio (tamano de repo 0,0 GB): la primera ejecucion descarga 30,5 GiB y convierte localmente, con un consumo de disco de hasta ~59 GiB.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia publica de validacion por terceros.
+- La lista de idiomas soportados no esta disponible; el foco declarado es coreano y multilingue, sin detalle de cobertura.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad en la informacion disponible.
+- El esquema exacto de cuantizacion de los perfiles `default` y `fast` no se detalla, por lo que no se puede evaluar la perdida de precision frente al modelo base.
+- La decodificacion especulativa DFlash2 requiere un modelo adicional (1,26 GiB) y es opcional.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original y de los componentes de firmware incluidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/changh95/Raon-1-mini-p150
+- Repositorio del paquete: https://huggingface.co/changh95/Raon-1-mini-p150
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
-- Modelo de decodificación especulativa: https://huggingface.co/KRAFTON/Raon-1-mini-dflash2
-- Imágenes de pesos para dispositivo: https://huggingface.co/changh95/Raon-1-mini-p150-images
+- Modelo de decodificacion especulativa: https://huggingface.co/KRAFTON/Raon-1-mini-dflash2
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Guía de operador (SERVING.md): https://huggingface.co/changh95/Raon-1-mini-p150/blob/main/SERVING.md
+- Guia de operador: SERVING.md (incluida en el repositorio del paquete)
+- Codigo fuente incluido: `extra_code/tt_lab_raon/` (dentro del repositorio del paquete)

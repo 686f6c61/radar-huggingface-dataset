@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,16 +58,5 @@
       "value": 91.63
     }
   ],
-  "sources": [
-    {
-      "title": "Best NFT Aggregator Tools - finance4.net",
-      "url": "https://www.finance4.net/best-nft-aggregator-tools/",
-      "snippet": "Discover the best NFT aggregator tools to find, compare, and trade NFTs across multiple marketplaces efficiently. Stay ahead in the …"
-    },
-    {
-      "title": "The Ultimate NFT Marketplace Comparison Guide",
-      "url": "https://cryptomaximal.com/nft-marketplace-comparison/",
-      "snippet": "Jul 28, 2025 · Discover the best NFT marketplaces with our comprehensive NFT marketplace comparison guide. Learn which …"
-    }
-  ]
+  "sources": []
 }

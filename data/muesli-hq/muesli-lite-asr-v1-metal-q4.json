@@ -5,7 +5,7 @@
   "author": "Muesli-HQ",
   "url": "https://huggingface.co/Muesli-HQ/muesli-lite-asr-v1-metal-q4",
   "created_at": "2026-12-12T02:45:16.000Z",
-  "updated_at": "2026-12-12T02:45:48.000Z",
+  "updated_at": "2026-12-20T08:47:56.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",

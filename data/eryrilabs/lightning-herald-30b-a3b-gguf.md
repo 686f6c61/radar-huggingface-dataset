@@ -2,79 +2,88 @@
 
 ## Resumen
 
-Lightning-Herald-30B-A3B-GGUF es una colección de pesos cuantizados en formato GGUF del modelo base EryriLabs/Lightning-Herald-30B-A3B, un ajuste fino de tipo Hermes-Agent sobre NVIDIA Nemotron 3.5 Lightning. Desarrollado por EryriLabs (Dwain Barnes), este modelo combina una arquitectura de mezcla de expertos (MoE) con 30 mil millones de parámetros totales y solo 3 mil millones activos por token, lo que permite un rendimiento de inferencia cercano a modelos mucho más grandes con un coste computacional reducido. El ajuste se ha centrado en capacidades agénticas y tool calling, lo que lo hace especialmente adecuado para aplicaciones de agentes conversacionales y automatización de tareas.
+Lightning-Herald-30B-A3B-GGUF es la distribucion en formato GGUF del modelo Lightning-Herald-30B-A3B, un ajuste fino (fine-tune) de tipo Hermes-Agent realizado por EryriLabs (Dwain Barnes) sobre NVIDIA Nemotron 3.5 Lightning. El modelo base tiene 30B parametros totales con 3B activos, lo que indica una arquitectura Mixture-of-Experts (MoE) de tipo Nemotron-H, disenada para despliegue eficiente en inferencia manteniendo capacidad de razonamiento y uso de herramientas.
 
-La relevancia de esta versión GGUF radica en su despliegue local eficiente mediante llama.cpp y herramientas compatibles como llama-server. Al estar cuantizado en varios niveles (desde IQ4_XS hasta Q8_0), ofrece flexibilidad para ejecutarse en hardware de consumo (una GPU de 24 GB con contexto amplio) o en entornos con más recursos. El modelo hereda la licencia OpenMDW-1.1 y está diseñado para integrarse con Hermes Agent a través de una API compatible con OpenAI, lo que facilita su uso en pipelines de agentes.
+El repositorio contiene unicamente los pesos cuantizados para llama.cpp en cinco niveles (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0), con el objetivo de facilitar el despliegue local en GPUs de consumo y servidores modestos. El ajuste esta orientado explicitamente a flujos agenticos y tool calling, con integracion documentada para Hermes Agent y soporte de plantillas Jinja para parseo estructurado de llamadas a herramientas.
+
+Su relevancia actual radica en que combina un modelo de 30B con solo 3B activos por token, lo que reduce drasticamente los requisitos de computo frente a un denso de tamano equivalente, y lo hace viable en una unica GPU de 24 GB con contexto largo usando la cuantizacion IQ4_XS (19 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en NVIDIA Nemotron 3.5 Lightning |
-| Parametros totales | 32.913.266.240 (30B nominales) |
-| Parametros activos | 3.000.000.000 (3B) |
-| Longitud de contexto | 32768 tokens (según comando de ejecución recomendado) |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Arquitectura | Mixture-of-Experts (Nemotron-H, segun etiquetas del autor) |
+| Parametros totales | 32.913.266.240 (aproximadamente 32,9B) |
+| Parametros activos | 3B (segun denominacion "30B-A3B" y model card) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de ejecucion usa `-c 32768` |
+| Tipos de cuantizacion | IQ4_XS (19 GB), Q4_K_M (25 GB), Q5_K_M (27 GB), Q6_K (35 GB), Q8_0 (35 GB) |
 | Idiomas soportados | No disponible |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | GGUF (convertido desde BF16 con llama.cpp b10413) |
+| Licencia | OpenMDW-1.1 (heredada del modelo base) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Lightning-Herald-30B-A3B es un ajuste fino de NVIDIA Nemotron 3.5 Lightning, una arquitectura MoE con 30 mil millones de parámetros totales y 3 mil millones activos. Este diseño permite que cada token active solo una fracción de los parámetros, reduciendo significativamente la latencia y el uso de memoria en comparación con un modelo denso del mismo tamaño. El ajuste fino, denominado Hermes-Agent, se ha orientado a mejorar las capacidades de tool calling y razonamiento agéntico, probablemente mediante técnicas de supervisión con datos de instrucciones y ejemplos de uso de herramientas.
+El modelo sigue la arquitectura Nemotron-H de NVIDIA, una variante Mixture-of-Experts del transformer con 30B parametros totales y 3B activos por token, segun la model card y las etiquetas del repositorio. El ajuste fino fue realizado por EryriLabs sobre NVIDIA Nemotron 3.5 Lightning con un enfoque de tipo Hermes-Agent, orientado a comportamiento agentico y tool calling. La model card indica que los datos de entrenamiento utilizados eran de licencia Apache 2.0, aunque no se especifica el numero de tokens ni la composicion del dataset.
 
-No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO. El autor indica que los datos de entrenamiento eran Apache 2.0, pero no se especifica su composición. La cuantización GGUF se realizó con llama.cpp versión b10413, que incluye soporte para la arquitectura Nemotron-H, necesaria para ejecutar este modelo correctamente.
+Las cuantizaciones GGUF se generaron con llama.cpp b10413 mediante `convert_hf_to_gguf.py` seguido de `llama-quantize`, partiendo de los pesos BF16 publicados. Se requiere una build de llama.cpp con soporte para Nemotron-H (b10413 o superior). La model card recomienda `--jinja` para que llama.cpp renderice la plantilla de chat con las herramientas del usuario y parsee las llamadas a herramientas en `tool_calls` estructurados, y sugiere los parametros de muestreo `--temp 1.0 --top-p 0.95` como recomendacion de NVIDIA para el modelo base.
 
 ## Capacidades
 
-- Generación de texto y chat conversacional con plantilla Jinja para renderizado correcto de mensajes y herramientas.
-- Tool calling estructurado: gracias al uso de `--jinja` en llama.cpp, el modelo puede generar llamadas a funciones y parsearlas en objetos `tool_calls` estructurados.
-- Soporte agéntico: diseñado específicamente para integrarse con Hermes Agent, permitiendo flujos de trabajo de múltiples pasos con razonamiento y ejecución de acciones.
-- Compatibilidad con API OpenAI: se puede servir mediante llama-server en el endpoint `/v1`, facilitando la integración con frameworks existentes.
-- Multilingüismo: no confirmado; la información disponible no especifica idiomas soportados.
-- Razonamiento y matemáticas: al estar basado en Nemotron 3.5 Lightning, hereda capacidades generales de razonamiento, aunque no se han publicado evaluaciones específicas.
+- Generacion de texto conversacional en formato chat.
+- Tool calling y function calling con parseo estructurado mediante `--jinja` en llama.cpp.
+- Comportamiento agentico y razonamiento multi-paso, segun las etiquetas `agentic` y `hermes-agent`.
+- Integracion documentada con Hermes Agent apuntando a un endpoint compatible con la API de OpenAI (`http://127.0.0.1:8080/v1`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de vision, audio o modo de razonamiento explicito: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales con acceso a herramientas: el modelo puede gestionar diálogos multi-turno y llamar a APIs externas (búsqueda web, bases de datos, calculadoras) gracias a su soporte nativo de tool calling, lo que lo hace ideal para asistentes personales o de soporte técnico.
-- Automatización de tareas de oficina: integrándolo con Hermes Agent, puede ejecutar acciones como enviar correos, crear documentos o actualizar registros, siguiendo instrucciones en lenguaje natural.
-- Agentes de atención al cliente: con una ventana de contexto de 32K tokens, puede manejar historiales largos de conversación y consultar sistemas de ticketing o CRM mediante funciones, ofreciendo respuestas contextualizadas.
-- Generación de código asistida por herramientas: puede escribir código y ejecutarlo en un entorno controlado (por ejemplo, mediante tool calling a un intérprete), útil para prototipado rápido o resolución de problemas de programación.
-- RAG (generación aumentada por recuperación): su capacidad de tool calling permite conectar con motores de búsqueda o bases vectoriales, combinando recuperación de información con generación de respuestas.
-- Despliegue en entornos con recursos limitados: la cuantización IQ4_XS (19 GB) permite ejecutarlo en una GPU de 24 GB con contexto amplio, siendo adecuado para servidores locales o prototipos sin acceso a GPUs de gran tamaño.
+- Agente local con tool calling: el modelo puede ejecutarse via `llama-server` con `--jinja` y conectarse a Hermes Agent en un endpoint compatible con OpenAI, gestionando llamadas a herramientas estructuradas en flujos de automatizacion personal o de investigacion.
+- Asistente de codigo en estacion de trabajo: con la cuantizacion IQ4_XS (19 GB) cabe en una GPU de 24 GB con contexto de 32K, lo que permite mantener conversaciones largas sobre repositorios y generar parches o scripts en local sin depender de la nube.
+- Automatizacion de tareas multi-paso: su perfil agentico y MoE de 3B activos reduce la latencia por token frente a un denso de 30B, adecuado para bucles de planificacion y ejecucion con varias llamadas a herramientas.
+- Prototipado de pipelines de agentes en investigacion: al ser un ajuste abierto con licencia OpenMDW-1.1 y datos Apache 2.0, permite experimentar con configuraciones de agentes y evaluar el impacto del ajuste Hermes-Agent frente al Nemotron base.
+- Despliegue en servidor modesto con offload: las variantes Q4_K_M (25 GB) y Q5_K_M (27 GB) permiten ejecutar el modelo en dos GPUs o en una de 24 GB con offload parcial a CPU, util para entornos de desarrollo sin hardware de datacenter.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye cinco niveles de cuantizacion, lo que facilita medir el compromiso entre calidad y memoria en un mismo modelo y decidir la variante optima para produccion.
+- Chat conversacional de proposito general: la etiqueta `conversational` y el pipeline `text-generation` lo hacen apto para asistentes de chat locales con contexto extendido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona un "before/after benchmark" (comparación antes y después del ajuste), pero no se incluyen cifras concretas. Por tanto, no es posible presentar una tabla comparativa con datos verificados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los benchmarks completos y los detalles de entrenamiento estan en el repositorio del modelo base (`EryriLabs/Lightning-Herald-30B-A3B`), pero no se incluyen cifras en este repositorio GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización:
-  - IQ4_XS: 19 GB (cabe en una GPU de 24 GB con contexto grande).
-  - Q4_K_M: 25 GB (requiere dos GPUs o CPU offload en una GPU de 24 GB).
-  - Q5_K_M: 27 GB.
-  - Q6_K: 35 GB.
-  - Q8_0: 35 GB (casi sin pérdida de calidad).
-- GPU recomendadas: para IQ4_XS, una RTX 4090 (24 GB) o similar es suficiente; para cuantizaciones mayores, se necesitan GPUs de 32 GB o más (A100, H100) o configuraciones multi-GPU.
-- Opciones de despliegue: llama.cpp (llama-server), compatible con Hermes Agent a través de la API `/v1`. También se puede usar con otras herramientas que soporten GGUF, como Ollama o LM Studio, siempre que tengan soporte para Nemotron-H.
-- Latencia y throughput: no se proporcionan datos específicos. Dado que es un MoE con 3B activos, se espera una latencia baja en comparación con modelos densos de 30B, pero depende del hardware y la cuantización.
+- VRAM estimada para inferencia segun cuantizacion: IQ4_XS 19 GB, Q4_K_M 25 GB, Q5_K_M 27 GB, Q6_K 35 GB, Q8_0 35 GB (tamanos de archivo; la VRAM real anade overhead de contexto KV).
+- GPU recomendadas: una GPU de 24 GB (por ejemplo RTX 4090 o A5000) es el objetivo declarado para IQ4_XS con contexto grande; Q4_K_M y Q5_K_M requieren dos GPUs o offload parcial a CPU en 24 GB; Q6_K y Q8_0 necesitan al menos 40-48 GB de VRAM o configuraciones multi-GPU.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con IQ4_XS y contexto de hasta 32K segun el ejemplo de la model card; en GPUs de 16 GB no cabe en ninguna cuantizacion publicada.
+- Opciones de despliegue: llama.cpp (build b10413 o superior con soporte Nemotron-H), `llama-server` con `--jinja`, integracion con Hermes Agent via endpoint compatible con OpenAI. Otras opciones (vLLM, TGI, Ollama) no estan documentadas en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; el autor menciona un benchmark "before/after" con IQ4_XS pero no publica cifras en esta model card.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con otros modelos de la misma categoría (MoE de ~30B con enfoque agéntico). Se podría comparar con Mixtral 8x7B (47B totales, 13B activos) o con el propio Nemotron 3.5 Lightning, pero no hay datos de rendimiento disponibles para Lightning-Herald. Por tanto, la comparativa no está disponible.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Lightning-Herald-30B-A3B-GGUF | 32,9B | 3B | No disponible (ejemplo con 32K) | OpenMDW-1.1 | GGUF |
+| NVIDIA Nemotron 3.5 Lightning (base) | 30B | 3B | No disponible | No disponible | No disponible |
+| Lightning-Herald-30B-A3B (BF16) | 32,9B | 3B | No disponible | OpenMDW-1.1 | Safetensors (repo base) |
+
+No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia OpenMDW-1.1: es una licencia personalizada que debe revisarse antes de un uso comercial. Aunque los datos de entrenamiento son Apache 2.0, los términos de la licencia del modelo pueden imponer restricciones adicionales.
-- Sesgos y alucinaciones: al ser un modelo de lenguaje, puede generar contenido inexacto o sesgado. No se han publicado evaluaciones de sesgo específicas para este ajuste.
-- Contexto limitado a 32K tokens: aunque es amplio, no es suficiente para documentos muy extensos; para contextos mayores sería necesario otro modelo.
-- Dependencia de la versión de llama.cpp: requiere una build con soporte Nemotron-H (b10413 o superior); versiones antiguas no podrán cargar el modelo.
-- Sin datos de rendimiento publicados: no hay benchmarks que permitan evaluar su calidad en tareas estándar (MMLU, HumanEval, etc.), por lo que su rendimiento real es incierto.
-- Idiomas no especificados: no se confirma qué idiomas soporta, aunque probablemente herede las capacidades del modelo base (principalmente inglés).
+- El autor declara explicitamente que es un lanzamiento independiente de hobby e investigacion, proporcionado "AS IS" y sin garantia de ningun tipo.
+- Riesgo de alucinacion: la model card advierte que los modelos de lenguaje pueden generar salidas inexactas, incompletas o sesgadas, y que nada generado constituye asesoramiento legal, medico, financiero ni de seguridad critica.
+- No debe usarse para toma de decisiones de alto riesgo u operativas sin verificacion humana.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingue adecuado.
+- Restricciones de licencia: OpenMDW-1.1 heredada del modelo base; el uso comercial esta sujeto a los terminos de dicha licencia y a las licencias upstream del modelo base, que deben revisarse antes de produccion.
+- Requiere una build de llama.cpp con soporte Nemotron-H (b10413 o superior); versiones anteriores no cargaran el modelo correctamente.
+- Sin `--jinja`, el parseo de llamadas a herramientas no se realiza de forma estructurada, lo que degrada el comportamiento agentico.
+- El repositorio ocupa 141,4 GB en total por incluir cinco cuantizaciones; descargar solo la variante necesaria.
+- No se publican benchmarks en este repositorio, por lo que la calidad real del ajuste frente al modelo base no esta cuantificada aqui.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/EryriLabs/Lightning-Herald-30B-A3B-GGUF
-- Modelo base (con model card completa y benchmarks): https://huggingface.co/EryriLabs/Lightning-Herald-30B-A3B
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Repositorio GGUF: https://huggingface.co/EryriLabs/Lightning-Herald-30B-A3B-GGUF
+- Modelo base (BF16): https://huggingface.co/EryriLabs/Lightning-Herald-30B-A3B
 - Perfil del autor: https://huggingface.co/EryriLabs
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

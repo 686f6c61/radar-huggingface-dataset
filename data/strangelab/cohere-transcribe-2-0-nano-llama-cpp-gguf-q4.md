@@ -2,112 +2,106 @@
 
 ## Resumen
 
-Cohere-Transcribe-2.0-Nano-llama.cpp-GGUF-Q4 es una cuantización en formato GGUF del modelo de reconocimiento automático del habla Cohere Transcribe 2.0 Nano, publicado por el usuario strangelab y pensada para su uso con llama-server de llama.cpp. El modelo base, CohereLabs/cohere-transcribe-2.0-nano, está desarrollado por Cohere Labs y resuelve la transcripción de voz a texto en local, sin depender de APIs externas, con un peso total de descarga de aproximadamente 259 MB (decodificador Q4_K_M y codificador de audio Q4_K).
+Cohere-Transcribe-2.0-Nano-llama.cpp-GGUF-Q4 es una cuantización Q4_K en formato GGUF del modelo de reconocimiento automático del habla CohereLabs/cohere-transcribe-2.0-nano, publicada por el usuario strangelab para su uso con llama.cpp y llama-server. El paquete incluye el decodificador y el proyector de audio cuantizados, con un tamaño combinado de aproximadamente 259 MB, lo que permite ejecutar transcripción de voz completamente en local en hardware modesto, incluidos equipos Apple Silicon.
 
-La relevancia de esta versión radica en su reducido tamaño: permite ejecutar transcripción multilingüe (14 idiomas) en portátiles con Apple Silicon y en equipos de consumo, con una latencia mediana de 215 ms por petición en un Apple M4. El repositorio incluye dos ficheros GGUF (decodificador y proyector multimodal) que deben cargarse conjuntamente, y está orientado a instalaciones offline donde el espacio en disco es un factor crítico.
+El modelo resuelve el problema de la transcripción offline multilingüe con una huella de memoria muy reducida: cubre 14 idiomas (árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino) y está pensado para integrarse en servidores llama-server con una sola ranura y contexto de 2048 tokens. Su relevancia actual radica en que ofrece una alternativa ligera (259 MB frente a los 438 MB de la variante Q8_0) para despliegues embebidos, aplicaciones de escritorio y flujos de trabajo sin conexión.
 
-La ficha se centra en la variante Q4_K, que sacrifica una fracción mínima de precisión (4,26 % de WER frente a 4,06 % de la variante Q8_0 en FLEURS) a cambio de ahorrar 179 MB respecto al par oficial Q4_K_M + Q8_0.
+El modelo base cuenta con 83.901.440 parámetros según los metadatos del Hub, y esta variante se distribuye bajo licencia Apache 2.0. El autor reporta resultados de WER en FLEURS, HCRC Map Task, Earnings22 y LibriSpeech, comparando las cuantizaciones Q4_K y Q8_0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de transcripción de voz a texto con decodificador y codificador de audio (proyector multimodal), empaquetado para llama.cpp |
-| Parametros totales | 83.901.440 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (valor recomendado en el comando de ejemplo de llama-server) |
-| Tipos de cuantizacion | Q4_K (decodificador Q4_K_M y proyector Q4_K) y Q8_0 como referencia en las pruebas del autor |
+| Arquitectura | Modelo de transcripción de audio (decodificador + proyector de audio) en formato GGUF para llama.cpp |
+| Parametros totales | 83.901.440 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2048 tokens (configuración recomendada en llama-server, `-c 2048`) |
+| Tipos de cuantizacion | Q4_K (esta variante); el autor compara con Q8_0 |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos ficheros: decodificador y mmproj) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp / llama-server) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base CohereLabs/cohere-transcribe-2.0-nano es un sistema de reconocimiento automático del habla que combina un codificador de audio con un decodificador de texto, ambos empaquetados en esta versión como dos ficheros GGUF independientes: el decodificador (cuantizado Q4_K_M) y el proyector multimodal (mmproj, cuantizado Q4_K). El tamaño conjunto de ambos ficheros es de 258.938.592 bytes (aproximadamente 259 MB en MB decimales), frente a los 437.836.384 bytes del par Q8_0.
+El modelo base CohereLabs/cohere-transcribe-2.0-nano es un sistema de reconocimiento automático del habla compuesto por un decodificador y un proyector de audio. Esta variante GGUF empaqueta ambos componentes cuantizados a Q4_K, con un tamaño combinado de 258.938.592 bytes (aproximadamente 259 MB), frente a los 437.836.384 bytes (aproximadamente 438 MB) de la variante Q8_0. El paquete se ejecuta sobre llama.cpp a partir de la build b13368 o compatible, requiriendo ambos archivos GGUF en el servidor.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la model card proporcionada. El autor indica que esta cuantización mantiene el decodificador Q4_K_M oficial de ggml-org y convierte el proyector de audio desde BF16. Las pruebas se realizaron con llama.cpp b13368 y llama-server, con un único slot y el idioma especificado por petición para grabaciones cortas.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. El autor indica que el par oficial (decodificador Q4_K_M y codificador de audio Q8_0) cometió menos errores en lecturas cortas, mientras que este par más pequeño cometió menos errores en seis llamadas de resultados financieros; no se observó mejora de velocidad en un Apple M4.
 
 ## Capacidades
 
-- Transcripción de voz a texto (ASR) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
-- Funcionamiento offline local mediante llama-server, sin llamadas a servicios externos.
-- Endpoint compatible con la API de transcripciones de OpenAI (`/v1/audio/transcriptions`) con parámetros `language`, `response_format` y `temperature`.
-- Procesamiento de grabaciones cortas con idioma conocido declarado en la petición.
-- Salida en formato JSON (y presumiblemente otros formatos soportados por llama-server, no detallados en la información proporcionada).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio más allá de la transcripción.
+- Transcripción automática del habla (ASR) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+- Ejecución local y offline mediante llama.cpp y llama-server, sin dependencia de servicios en la nube.
+- Soporte de audio en formato WAV y MP3 (el autor reporta 40/40 peticiones con texto en ambos formatos en LibriSpeech test-clean).
+- Configuración de una sola ranura (`-np 1`) y contexto de 2048 tokens, con especificación del idioma por grabación corta.
+- Compatibilidad con Apple Silicon (pruebas realizadas en Apple M4).
+- Integración con endpoints compatibles (tag `endpoints_compatible`) y flujo conversacional (tag `conversational`).
+- No se reportan capacidades de tool calling, agentes, visión ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción local de notas de voz en portátil: con 259 MB de descarga y 215 ms de latencia mediana en Apple M4, el modelo permite transcribir grabaciones cortas en el propio equipo sin conexión, útil para periodistas o estudiantes que trabajan con material sensible.
-- Subtitulado de clips cortos en múltiples idiomas: el soporte de 14 idiomas y la API compatible con OpenAI permiten integrar el modelo en un pipeline que recibe un WAV y devuelve JSON con el texto, declarando el idioma por petición.
-- Automatización de formularios por voz en aplicaciones de escritorio: al ejecutarse con llama-server en localhost, puede actuar como microservicio interno que recibe audio desde una app nativa y devuelve la transcripción sin salir de la máquina.
-- Prototipado de asistentes conversacionales en investigación: el endpoint `/v1/audio/transcriptions` facilita sustituir APIs comerciales por una alternativa local en fases de desarrollo con presupuesto limitado.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de WER para Q4_K y Q8_0 sobre FLEURS y HCRC Map Task, lo que permite reproducir el compromiso tamaño/precisión antes de adoptar una variante en producción.
-- Transcripción en entornos con restricciones de disco o ancho de banda: en imágenes de contenedor o dispositivos embebidos donde 438 MB resultan excesivos, la variante Q4_K reduce la huella a 259 MB con una penalización de 0,20 puntos porcentuales de WER en lectura.
-- Procesamiento por lotes de grabaciones cortas en servidores modestos: con un solo slot y contexto de 2048 tokens, el modelo puede atender colas secuenciales de clips de pocos segundos con latencias de unos 200 ms por petición.
+- Transcripción de reuniones y llamadas en local: el modelo procesa grabaciones de audio en WAV o MP3 con un consumo de memoria de 259 MB, adecuado para equipos de escritorio o portátiles donde no se quiere enviar audio a la nube.
+- Subtitulado y actas de vídeo en varios idiomas: al cubrir 14 idiomas, puede generar transcripciones de contenido multilingüe especificando el idioma por segmento.
+- Análisis de llamadas de resultados financieros: el autor evaluó el modelo en seis llamadas de Earnings22 con un WER del 6,55 % en Q4_K, lo que lo hace viable para extracción de menciones de nombres y resúmenes posteriores.
+- Aplicaciones de escritorio con dictado por voz: el tamaño reducido permite empaquetar el modelo dentro de una app de escritorio en Apple Silicon con latencia mediana de 215 ms por petición en caliente.
+- Pipelines de accesibilidad para sordera o hipoacusia: transcripción en tiempo casi real de audio grabado o transmitido, con despliegue en servidor llama-server local.
+- Procesamiento por lotes de archivos de audio archivados: al no requerir GPU dedicada, puede ejecutarse en CPU para transcribir grandes volúmenes de grabaciones históricas.
+- Prototipado de asistentes de voz en entornos sin conectividad: integración en dispositivos edge o entornos aislados donde no se permite tráfico saliente.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre llama-server b13368:
+Datos declarados por el autor del modelo (no verificados):
 
-| Conjunto | Metrica | Q4_K | Q8_0 |
+| Dataset | Metrica | Q4_K | Q8_0 |
 |---|---|---|---|
-| FLEURS test (en, es, pl, de; 60 clips/idioma; 240 clips; 5.613 palabras) | Ediciones de palabra | 239 | 228 |
-| FLEURS test | WER (%) | 4,26 | 4,06 |
-| FLEURS test | Tiempo mediano en caliente, Apple M4 (ms) | 215,21 | 211,22 |
+| FLEURS test (60 clips × 4 idiomas: en, es, pl, de; 5613 palabras) | WER (%) | 4,26 | 4,06 |
+| FLEURS test | Errores de palabra | 239 | 228 |
+| FLEURS test | Latencia mediana en caliente, Apple M4 (ms) | 215,21 | 211,22 |
 | FLEURS test | Bytes decodificador + proyector | 258.938.592 | 437.836.384 |
-| HCRC Map Task (24 extractos mono de 12 diálogos en inglés; 1.753 palabras) | Ediciones de palabra | 397 | 395 |
-| HCRC Map Task | WER (%) | 22,65 | 22,53 |
+| HCRC Map Task (24 extractos mono, 12 diálogos en inglés; 1753 palabras) | WER (%) | 22,65 | 22,53 |
+| HCRC Map Task | Errores de palabra | 397 | 395 |
+| Earnings22 Cleaned AA (6 llamadas, 341 clips, 16.305 palabras) | WER (%) | 6,55 | 6,70 |
+| Earnings22 Cleaned AA | Errores de palabra | 1.068 | 1.092 |
+| Earnings22 Cleaned AA | Menciones de nombre alineadas (de 99) | 41 | 41 |
+| Earnings22 Cleaned AA (modelo 2B de referencia) | WER (%) | 5,88 | 5,92 |
+| Earnings22 Cleaned AA (modelo 2B de referencia) | Menciones de nombre alineadas (de 99) | 46 | 46 |
+| LibriSpeech test-clean (40 clips en inglés, 829 palabras) | Peticiones WAV con texto | 40/40 | — |
+| LibriSpeech test-clean | Errores de palabra WAV | 27 | — |
+| LibriSpeech test-clean | Peticiones MP3 con texto | 40/40 | — |
+| LibriSpeech test-clean | Errores de palabra MP3 | 29 | — |
 
-Desglose por idioma en FLEURS (ediciones de palabra Q4_K / Q8_0):
-
-| Idioma | Palabras | Q4_K | Q8_0 |
-|---|---:|---:|---:|
-| Inglés | 1.369 | 58 | 56 |
-| Español | 1.635 | 46 | 46 |
-| Polaco | 1.238 | 67 | 60 |
-| Alemán | 1.371 | 68 | 66 |
-
-El autor señala que, sobre 240 grabaciones, la variante Q4_K mejoró 5 transcripciones y empeoró 15 en ediciones de palabra; 220 quedaron iguales. Siete de las 11 ediciones extra se concentraron en polaco. La diferencia de WER fue de +0,20 puntos porcentuales en lectura y +0,11 en diálogo, con intervalos bootstrap del 95 % de −0,02 a +0,43 y de −0,40 a +0,62 puntos respectivamente.
+Notas del autor: el par oficial (Q4_K_M + Q8_0) cometió menos errores en lecturas cortas; este par más pequeño cometió menos errores en las seis llamadas de resultados financieros. No se observó mejora de velocidad en Apple M4. En LibriSpeech, las peticiones con configuración "Recommended", "Preserve Audio" y "Smallest" devolvieron texto en 0 de 40 casos, lo que indica que esas opciones no son compatibles con este par.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: aproximadamente 259 MB para el par Q4_K (decodificador + proyector); 438 MB para el par Q8_0.
-- GPU recomendadas: no se especifican; el autor probó en Apple M4 (Apple Silicon). Por tamaño, cabe en cualquier GPU de consumo con más de 1 GB de memoria libre.
-- GPU de consumo: sí, cabe en RTX 3060, RTX 4060, RTX 4090 y cualquier iGPU con suficiente memoria compartida; también en Apple Silicon (M1 en adelante).
-- Opciones de despliegue: llama-server (llama.cpp b13368 o build compatible), con soporte de `-hf` para descarga directa o carga offline con `--offline -m ... --mmproj ...`. No se documentan otras opciones (vLLM, TGI, Ollama) en la información proporcionada.
-- Latencia y throughput: 215,21 ms de mediana en caliente por petición en Apple M4 con Q4_K (240 lecturas tras un warmup); 211,22 ms con Q8_0. El autor indica que no observó ganancia de velocidad con Q4_K frente a Q8_0.
-- Configuración recomendada: `-np 1` (un slot), `-c 2048` (contexto), `-t 5` (hilos) y `--no-ui`.
+- VRAM/RAM estimada para inferencia: aproximadamente 259 MB para el par Q4_K (decodificador + proyector), más el overhead del servidor llama-server.
+- GPU recomendadas: no se especifican; el autor probó en Apple M4 (Apple Silicon). Al ser un modelo de 84 M de parámetros, es viable en CPU.
+- Cabe en GPU consumer: sí, con amplio margen, en cualquier GPU con más de 1 GB de VRAM; también en CPU.
+- Opciones de despliegue: llama.cpp (build b13368 o compatible) y llama-server con `-np 1 -c 2048`. Para Unsloth Studio, el autor recomienda usar la variante audio.cpp en su lugar.
+- Latencia y throughput estimados: latencia mediana en caliente de 215,21 ms (Q4_K) y 211,22 ms (Q8_0) por petición en Apple M4 según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER FLEURS (en/es/pl/de) | Licencia | Formato |
+| Modelo | Parametros | Contexto | WER FLEURS (en/es/pl/de) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cohere-Transcribe-2.0-Nano Q4_K (este repo) | 83,9 M | 2048 | 4,26 % | Apache-2.0 | GGUF (259 MB) |
-| Cohere-Transcribe-2.0-Nano Q8_0 (par oficial ggml-org) | 83,9 M | 2048 | 4,06 % | Apache-2.0 | GGUF (438 MB) |
-| Cohere-Transcribe-2.0 (2B) | no disponible | no disponible | no disponible | no disponible | GGUF (repo hermano de strangelab) |
+| Cohere-Transcribe-2.0-Nano Q4_K (este) | 83,9 M | 2048 | 4,26 % | Apache 2.0 | GGUF en HF |
+| Cohere-Transcribe-2.0-Nano Q8_0 | 83,9 M | 2048 | 4,06 % | Apache 2.0 | GGUF en HF |
+| Cohere-Transcribe-2.0-Nano (oficial Q4_K_M + Q8_0) | 83,9 M | 2048 | no disponible | Apache 2.0 | GGUF en HF (ggml-org) |
+| Modelo 2B de referencia (Earnings22) | ~2 B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos con otros modelos ASR (Whisper, etc.) en la información proporcionada.
+El autor indica que el par oficial cometió menos errores en lecturas cortas, mientras que esta variante Q4_K cometió menos errores en llamadas de resultados financieros (6,55 % frente a 5,88 % del modelo 2B en Earnings22). No se dispone de comparativas con otros sistemas ASR como Whisper en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks del autor no están verificados (`verified: false` en el model-index) y cubren solo clips cortos con idioma conocido; no se evaluaron streaming, ficheros largos, timestamps ni los 10 idiomas restantes.
-- En diálogo conversacional con solapamiento de hablantes (HCRC Map Task) el WER sube al 22,65 %, por lo que las transcripciones deben revisarse antes de usarse en producción.
-- La variante Q4_K empeora ligeramente la precisión frente a Q8_0 (+0,20 puntos en lectura, +0,11 en diálogo), con mayor impacto en polaco.
-- El autor no observó mejora de velocidad con Q4_K en Apple M4; la ventaja es únicamente de tamaño en disco.
-- Se requiere declarar el idioma en cada petición para grabaciones cortas; el comportamiento sin `language` no está documentado.
-- El modelo necesita dos ficheros GGUF del mismo paquete Nano; mezclar con el modelo 2B (que usa otro codificador) no es compatible.
-- Aplicaciones que esperan un único fichero audio.cpp necesitan su propio formato.
-- No se documentan sesgos, riesgos de alucinación específicos ni restricciones adicionales de la licencia Apache-2.0 más allá de las estándar.
+- Sesgos conocidos: no se reportan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no se documenta; en ASR el riesgo se manifiesta como inserciones o sustituciones de palabras, con WER de hasta 22,65 % en HCRC Map Task.
+- Limitaciones de contexto o idioma: contexto de 2048 tokens y una sola ranura; el idioma debe especificarse por grabación corta. El rendimiento en conversaciones solapadas (HCRC Map Task) es notablemente peor que en lecturas (22,65 % frente a 4,26 %).
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y conservación del aviso de licencia.
+- Caveats para producción: el autor advierte que el par oficial cometió menos errores en lecturas cortas; las opciones "Recommended", "Preserve Audio" y "Smallest" de llama-server devolvieron 0/40 transcripciones en LibriSpeech; Unsloth Studio puede listar este par pero no usarlo para transcripción (usar la variante audio.cpp); no se observó mejora de velocidad frente a Q8_0 en Apple M4; los benchmarks son declarados por el autor y no están verificados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-Nano-llama.cpp-GGUF-Q4
+- Hugging Face: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-Nano-llama.cpp-GGUF-Q4
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Par oficial Q4_K_M + Q8_0 (ggml-org): https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/tree/5f9f904d20e6f5184dbf8458400d4782dc272b58
-- Repo hermano 2B: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-llama.cpp-GGUF-Q4
-- Release llama.cpp b13368: https://github.com/ggml-org/llama.cpp/releases/tag/b13368
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd
-- HCRC Map Task: https://groups.inf.ed.ac.uk/maptask/
-- Fichero de benchmarks del autor: ./benchmark.json (relativo al repositorio)
-- Audio de ejemplo (jfk.wav): https://raw.githubusercontent.com/ggml-org/whisper.cpp/927cfce34f31707e17f2bff35c349632fb9e2c3a/samples/jfk.wav
+- Par oficial GGUF (ggml-org): https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/tree/5f9f904d20e6f5184dbf8458400d4782dc272b58
+- Variante audio.cpp para Unsloth Studio: https://huggingface.co/strangelab/Cohere-Transcribe-2.0-audio.cpp-GGUF-Q4
+- llama.cpp build b13368: https://github.com/ggml-org/llama.cpp/releases/tag/b13368

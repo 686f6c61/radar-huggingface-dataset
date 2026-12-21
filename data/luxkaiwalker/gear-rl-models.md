@@ -2,90 +2,83 @@
 
 ## Resumen
 
-Gear RL models es una coleccion de politicas de aprendizaje por refuerzo entrenadas para una tarea de ensamblaje robotico de precision: la insercion del engranaje solar (sun gear) entre los cuatro engranajes planetarios de una caja de cambios planetaria impresa en 3D. El modelo lo publica el usuario LuxKaiwalker como resultado del hackathon Forgis x NVIDIA Physical AI Hackathon (diciembre de 2026, reto C01 de ensamblaje de engranajes), y esta pensado para controlar un brazo Franka Panda real.
+`LuxKaiwalker/gear-rl-models` es un repositorio de politicas de aprendizaje por refuerzo (RL) entrenadas con PPO en Isaac Lab para una tarea de ensamblaje robotico: la insercion del engranaje solar (sun gear) entre cuatro engranajes planetarios ya asentados en una caja de cambios planetaria impresa en 3D. El modelo se desarrollo en el hackathon Forgis x NVIDIA Physical AI (diciembre de 2026, reto C01) y se ejecuto en un brazo real Franka Panda.
 
-No se trata de un modelo de lenguaje, sino de politicas de control (actores PPO) entrenadas en simulacion con Isaac Lab y exportadas a ONNX. Cada politica recibe un vector de observacion de 22 dimensiones y emite 4 acciones a 10 Hz en el marco de referencia de la base del robot. El repositorio incluye varias versiones: desde las ejecuciones base (`model_50`, `model_150`, `model_200`) hasta el ajuste fino sobre la geometria real de la pieza (`model_ft_realgeom_300`), que es el que se uso en la demostracion final con el brazo real.
+No es un modelo de lenguaje, sino un conjunto de politicas de control exportadas a ONNX que mapean una observacion de 22 dimensiones a una accion de 4 dimensiones a 10 Hz en el marco de la base del robot. La variante final `model_ft_realgeom_300` alcanzo un 95 % de exito en simulacion (N=20, geometria del kit real 150) y consiguio asentar el engranaje solar en el brazo real en una ejecucion completa de 309 s.
 
-Su relevancia radica en que documenta el ciclo completo simulacion-a-realidad (sim-to-real) para una tarea de contacto rico y tolerancias estrechas, con especificaciones completas de observacion y accion, y con resultados de evaluacion medidos tanto en simulacion como en el robot fisico. El tamano del repositorio es de 0,6 GB y las politicas se distribuyen en formato ONNX.
+Su relevancia radica en que documenta un flujo completo de sim-a-real para manipulacion de precision: entrenamiento PPO con `rsl_rl`, ajuste fino sobre la geometria real de la pieza, evaluacion sistematica por tamanos de kit y exportacion a ONNX con normalizacion integrada en el grafo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica de aprendizaje por refuerzo (actor PPO entrenado con rsl_rl en Isaac Lab), exportada a ONNX |
+| Arquitectura | Politica de control neuronal (MLP, segun el formato de observacion/accion; arquitectura exacta no disponible) entrenada con PPO en Isaac Lab |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; observacion de entrada `obs` de forma [1, 22] |
-| Tipos de cuantizacion | no disponible (exportacion ONNX; sin cuantizaciones publicadas) |
-| Idiomas soportados | no aplica (modelo de control robotico) |
-| Licencia | other (licencia no estandar; consultar terminos del autor) |
-| Formato de pesos | ONNX (`sun_insert_policy.onnx`); una version base incluye tambien PyTorch (`model_50.pt`) |
+| Longitud de contexto | no aplica (entrada fija de 22 dimensiones, salida de 4) |
+| Tipos de cuantizacion | no disponible (exportacion ONNX en precision nativa) |
+| Idiomas soportados | no aplica |
+| Licencia | other |
+| Formato de pesos | ONNX (`sun_insert_policy.onnx`) y checkpoints PyTorch (`model_*.pt`) |
 
 ## Arquitectura y entrenamiento
 
-Las politicas son actores de PPO entrenados con la libreria rsl_rl dentro de Isaac Lab, el entorno de simulacion fisica de NVIDIA para aprendizaje por refuerzo robotico. La tarea consiste en insertar el engranaje solar entre cuatro planetarios ya asentados, partiendo de una posicion de hover sobre el portasatelites. La observacion tiene 22 dimensiones, la accion 4 dimensiones, y el bucle de control opera a 10 Hz en el marco de la base del robot; la normalizacion esta integrada en el grafo ONNX, de modo que la politica se puede ejecutar directamente sobre observaciones sin preprocesado adicional.
+Las politicas se entrenaron con PPO mediante la libreria `rsl_rl` dentro de Isaac Lab, sobre la tarea de insercion del engranaje solar en una caja de cambios planetaria. La observacion tiene 22 dimensiones y la accion 4 dimensiones, ejecutada a 10 Hz en el marco de la base del robot. Cada carpeta de politica incluye `sun_insert_policy.onnx` y `sun_insert_policy_spec.yaml`, que define observaciones, acciones, marcos de referencia y unidades, con la normalizacion integrada en el grafo ONNX.
 
-El entrenamiento parte de ejecuciones base (`model_50`, `model_150`, `model_200`) y culmina en un ajuste fino sobre la geometria real de la pieza (`model_ft_realgeom_225/250/275/300`), siendo `model_ft_realgeom_300` la version final usada en la demostracion con el robot fisico. Cada carpeta incluye un fichero `sun_insert_policy_spec.yaml` con la definicion completa de observacion y accion, marcos de referencia y unidades, y en algunos casos sumas de verificacion `SHA256SUMS`.
+El repositorio contiene dos familias de ejecuciones: las de linea base (`model_50`, `model_150`, `model_200`) y el ajuste fino sobre la geometria real de la pieza (`model_ft_realgeom_225/250/275` y el final `model_ft_realgeom_300`). Los registros de entrenamiento (`training_runs/`) incluyen eventos de TensorBoard, configuraciones en `params/` y checkpoints `model_*.pt`, recuperados de dos maquinas con GPU (`classic-blue-gayal` para RL y `relative-sapphire-jackal` para simulacion).
 
 ## Capacidades
 
-- Control de insercion de precision: ejecuta una politica de ensamblaje para colocar el engranaje solar entre los planetarios de una caja de cambios planetaria.
-- Salida de acciones continuas de 4 dimensiones a 10 Hz en el marco de la base del robot, compatible con un Franka Panda.
-- Inferencia via ONNX Runtime, sin dependencia obligatoria de PyTorch en produccion.
-- Normalizacion de observaciones integrada en el grafo, lo que simplifica el despliegue.
-- Evaluacion en multiples tamanos de kit (130, 140, 150 y 160) en simulacion, lo que sugiere cierta generalizacion entre variantes geometricas.
-- No soporta generacion de texto, codigo, vision, tool calling, agentes ni capacidades multilingues: es exclusivamente una politica de control motor.
+- Control de manipulacion robotica para insercion de precision (sun gear entre planetarios).
+- Politica reactiva a partir de observaciones de 22 dimensiones, con salida de acciones de 4 dimensiones a 10 Hz.
+- Ejecucion en tiempo real sobre brazo Franka Panda real (demo final).
+- Exportacion a ONNX con normalizacion embebida, lista para inferencia en produccion.
+- Evaluacion en simulacion por tamanos de kit (130, 140, 150, 160), con metricas de tasa de exito y tiempo mediano.
+- No soporta generacion de texto, codigo, vision ni tool calling: es exclusivamente una politica de control.
 
 ## Casos de uso
 
-- Demostracion de ensamblaje robotico sim-to-real: usar `model_ft_realgeom_300` para reproducir la insercion del engranaje solar en un Franka Panda real con la geometria del kit 150, escenario para el que fue validada en el hackathon.
-- Investigacion en aprendizaje por refuerzo para manipulacion de contacto: servir como linea base reproducible de PPO en Isaac Lab para tareas de insercion con tolerancias estrechas.
-- Transferencia de politica entre variantes geometricas: evaluar `model_200` o `model_150` sobre kits de distinto tamano (130-160) para estudiar robustez ante cambios de pieza.
-- Integracion en pipelines de robotica industrial: desplegar la politica ONNX en un controlador que consuma observaciones a 10 Hz y emita comandos de accion en el marco de la base del robot.
-- Benchmarking de metodos de ajuste fino sim-to-real: comparar los distintos pasos de fine-tuning (`model_ft_realgeom_225` a `300`) para medir el efecto del ajuste sobre la geometria real.
-- Docencia y prototipado en robotica: usar la especificacion YAML y el modelo ONNX como ejemplo completo de contrato observacion-accion para una tarea de ensamblaje.
+- Ensamblaje automatizado de cajas de cambios planetarias: la politica `model_ft_realgeom_300` inserta el engranaje solar entre los cuatro planetarios desde una posicion de hover sobre el portasatelites, con un 95 % de exito en simulacion sobre la geometria real del kit 150.
+- Sim-a-real en lineas de produccion de bajo volumen: el flujo de ajuste fino sobre geometria real (`model_ft_realgeom_*`) permite adaptar la politica a piezas impresas en 3D con tolerancias variables sin reentrenar desde cero.
+- Benchmarking de algoritmos de RL para manipulacion: el repositorio incluye registros de TensorBoard, configuraciones y checkpoints de PPO, utiles para reproducir y comparar curvas de aprendizaje.
+- Integracion en celdas robotizadas con inferencia ONNX: el grafo incluye la normalizacion, de modo que el despliegue en un runtime ONNX (por ejemplo, en el controlador del brazo) no requiere preprocesado adicional.
+- Evaluacion de robustez geometrica: las metricas por tamano de kit (41/77/69/80 % en la linea base `model_200`) permiten estudiar la sensibilidad de la politica a variaciones dimensionales.
+- Investigacion en ensamblaje de precision con contacto: la tarea de insercion del solar entre planetarios es un caso representativo de manipulacion con restricciones de contacto, util como banco de pruebas para nuevas politicas.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion publicados en la model card (simulacion, salvo donde se indica):
-
-| Politica | Evaluacion en simulacion | Exito por tamano de kit (130/140/150/160) | Tiempo mediana |
+| Modelo | Evaluacion en simulacion | Exito por kit (130/140/150/160) | Tiempo mediano |
 |---|---|---|---|
-| `model_ft_realgeom_300` | 95 % (N=20, kit 150, eval separada) | no disponible | no disponible |
+| `model_ft_realgeom_300` | 95 % (N=20, kit 150, evaluacion separada) | no disponible | no disponible |
 | `model_200` | 66,8 % de 512 | 41 / 77 / 69 / 80 % | 3,1 s |
 | `model_150` | 65,2 % de 512 | 40 / 77 / 62 / 82 % | 3,1 s |
 | `model_50` | 59,8 % de 256 | 41 / 69 / 58 / 72 % | 3,9 s |
 
-En el robot real, la politica final (`model_ft_realgeom_300`) asento el engranaje solar en la mejor ejecucion completa de 309 s, con 5 s dedicados a la insercion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a este tipo de modelo.
+En el brazo real, la politica final asento el engranaje solar en la mejor ejecucion completa de 309 s (5 s en el mejor intento). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de una politica de control y no de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; al tratarse de una politica ONNX pequena (entrada [1, 22], salida [1, 4]), cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU compatible con ONNX Runtime es suficiente. Para el entrenamiento (no la inferencia) se requiere un entorno Isaac Lab con GPU NVIDIA.
-- Cabe en GPU consumer: si, practicamente en cualquier modelo (RTX 4090, RTX 3060, etc.), dado el reducido tamano de la red.
-- Opciones de despliegue: ONNX Runtime (recomendado, formato nativo); PyTorch para `model_50.pt`; integracion en el bucle de control del robot a 10 Hz.
-- Latencia y throughput: no disponibles de forma explicita; el bucle de control esta definido a 10 Hz, lo que fija el periodo de inferencia en 100 ms.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,8 GB e incluye todos los checkpoints y registros, por lo que cada politica ONNX individual es mucho menor.
+- GPU recomendadas: no disponible. El entrenamiento se realizo en dos maquinas con GPU (una para RL y otra para simulacion), sin especificar modelo.
+- Cabe en GPU de consumo: no disponible; al ser una politica de observacion de 22 dimensiones, la inferencia es ligera y previsiblemente ejecutable en CPU, aunque no se confirma en la informacion.
+- Opciones de despliegue: runtime ONNX (el grafo incluye la normalizacion); Isaac Lab para simulacion y evaluacion; `rsl_rl` para reentrenamiento.
+- Latencia y throughput: la politica opera a 10 Hz (periodo de 100 ms); no se publican cifras de latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Se trata de una politica especifica de una tarea de ensamblaje concreta (insercion de engranaje solar en una caja planetaria), por lo que la comparacion directa con otras politicas requeriria datos de terceros no incluidos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gear RL models (este) | no disponible | observacion 22 dim | 95 % sim (kit 150) | other | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de modelos comparables en la informacion proporcionada. Se trata de una politica de control especifica para una tarea de ensamblaje concreta (insercion de sun gear en caja planetaria sobre Franka Panda), por lo que no existe una categoria estandar de comparacion con parametros, contexto y licencia equiparables.
 
 ## Limitaciones y advertencias
 
-- Especificidad de tarea: las politicas solo realizan la insercion del engranaje solar; no son generalistas ni transferibles a otras tareas sin reentrenamiento.
-- Dependencia geometrica: el rendimiento varia con el tamano del kit (41-82 % en las ejecuciones base), y el mejor resultado (95 %) se midio solo en el kit 150 con evaluacion separada de N=20.
-- Brecha sim-to-real: la validacion en robot real es limitada (una demostracion, mejor ejecucion de 309 s); no hay datos de repetibilidad fisica a gran escala.
-- Licencia "other": los terminos no son estandar; es necesario revisar las condiciones del autor antes de cualquier uso comercial.
-- Sin datos de sesgos ni alucinacion en el sentido de modelos generativos, pero si riesgo de fallo de ensamblaje ante variaciones de friccion, calibracion o geometria no cubiertas en entrenamiento.
-- Requiere respetar el contrato exacto de observacion/accion (22 dimensiones de entrada, 4 de salida, 10 Hz, marco de la base del robot) descrito en el YAML; cualquier desviacion invalida la politica.
-- No se documentan idiomas, cuantizaciones ni parametros totales; el repositorio no incluye informacion sobre el numero de parametros de la red.
+- La licencia es `other`: no se detallan los terminos, por lo que el uso comercial requiere consultar al autor antes de desplegar.
+- El ambito de aplicacion es muy estrecho: la politica solo cubre la insercion del engranaje solar entre cuatro planetarios asentados; no es una politica general de manipulacion.
+- El rendimiento depende de la geometria de la pieza: la linea base cae hasta un 41 % en el kit 130 frente al 80 % en el kit 160, lo que indica sensibilidad a tolerancias dimensionales.
+- La evaluacion final de 95 % se realizo con N=20 sobre un unico tamano de kit (150); la muestra es pequena y no cubre el resto de geometrias.
+- No hay informacion sobre sesgos, alucinacion ni comportamiento fuera de distribucion; al ser una politica de control, el riesgo relevante es el fallo fisico en contacto, no la generacion de contenido.
+- No se especifican los datos de entrenamiento (numero de episodios, dominios aleatorizados, composicion del dataset).
+- Los registros de entrenamiento se recuperaron de las maquinas antes de su desmontaje, por lo que puede faltar trazabilidad completa de algunas ejecuciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LuxKaiwalker/gear-rl-models
-- Repositorio de codigo del autor: https://github.com/LuxKaiwalker (carpetas `gear-sim/` y `src/policy/sun_policy.py`)
+- Repositorio en Hugging Face: https://huggingface.co/LuxKaiwalker/gear-rl-models
+- Codigo del autor: https://github.com/LuxKaiwalker (carpeta `gear-sim/`, archivo `src/policy/sun_policy.py`)

@@ -2,84 +2,84 @@
 
 ## Resumen
 
-Whisper-Tiny-GGUF es la conversion a formato GGUF del checkpoint whisper-tiny de OpenAI, el modelo de reconocimiento automatico del habla (ASR) mas pequeno de la familia Whisper, con 37,7 millones de parametros. Lo publica ArifiLabs como parte de su coleccion de modelos de voz locales para su runtime nativo en C++20, llama-voice.cpp, orientado a ejecucion en dispositivos de borde sin dependencias de Python.
+Whisper-Tiny-GGUF es una conversion a formato GGUF del checkpoint openai/whisper-tiny, el modelo de reconocimiento automatico del habla (ASR) mas pequeno de la familia Whisper de OpenAI, con aproximadamente 37,8 millones de parametros. La publica ArifiLabs como parte de su coleccion de modelos de voz locales, empaquetados para su runtime nativo en C++20 llama-voice.cpp, con el objetivo de ofrecer transcripcion de audio sin dependencias de Python ni ffmpeg en maquinas muy limitadas.
 
-El modelo resuelve la transcripcion de audio a texto en entornos con recursos muy limitados (SBC de 2 a 4 GB, VMs y pruebas de humo en CI). Su relevancia radica en que ofrece tres cuantizaciones listas para usar (Q5_0 de 36,9 MiB, Q8_0 de 42,8 MiB y F16 de 75,4 MiB) que caben en cualquier dispositivo, permitiendo transcripcion multilingue en CPU con un binario nativo y sin ffmpeg.
+El modelo resuelve el caso de uso de transcripcion de voz en dispositivos edge con 2 a 4 GB de RAM (SBCs, VMs pequenas, pruebas de humo en CI) donde no cabe un Whisper mediano o grande. Se distribuye en tres cuantizaciones (F16, Q8_0 y Q5_0), siendo la Q5_0 de 36,9 MiB la recomendada por el autor como opcion por defecto para equipos muy ajustados.
+
+Es relevante ahora porque el ecosistema GGUF permite ejecutar modelos de voz en CPU con un binario unico, y esta ficha documenta una alternativa ultraligera para pipelines de transcripcion embebidos, aunque el propio autor advierte que para precision de produccion conviene subir a modelos mayores de la misma coleccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (encoder-decoder transformer) |
-| Parametros totales | 37.776.720 (aprox. 37,7 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s en Whisper) |
-| Tipos de cuantizacion | Q5_0, Q8_0, F16 |
-| Idiomas soportados | 99 idiomas segun la model card; metadatos del Hub listan en, es, fr, de, it, pt, zh, ja, ko, ar, hi, ru |
-| Licencia | MIT |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer encoder-decoder (Whisper de OpenAI) |
+| Parametros totales | 37.776.720 (aprox. 37,8 M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (Whisper opera sobre ventanas de audio de 30 s; no se especifica en la informacion proporcionada) |
+| Tipos de cuantizacion | F16, Q8_0, Q5_0 |
+| Idiomas soportados | 99 idiomas segun la model card; el Hub lista en, es, fr, de, it, pt, zh, ja, ko, ar, hi, ru |
+| Licencia | MIT (pesos originales); runtime y conversores bajo MITNC-1.0 |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del checkpoint original openai/whisper-tiny, un transformer encoder-decoder disenado para reconocimiento automatico del habla. No se ha realizado reentrenamiento ni ajuste fino por parte de ArifiLabs: la model card indica explicitamente `base_model_relation: quantized`, por lo que las capacidades y el comportamiento derivan integramente del modelo base de OpenAI.
+Whisper-tiny es un transformer encoder-decoder de OpenAI disenado para reconocimiento automatico del habla multilingue, entrenado sobre datos de audio y transcripciones a gran escala (la model card de este repo no detalla el numero de tokens ni la composicion del dataset). El checkpoint original tiene 37,8 millones de parametros y procesa audio en ventanas de 30 segundos, generando transcripciones y traducciones.
 
-La aportacion tecnica del repositorio es la conversion a GGUF con cuantizaciones nativas (Q5_0, Q8_0 y F16) compatibles con el runtime C++20 llama-voice.cpp, que incluye una implementacion especifica de Whisper (`src/models/whisper_stt.cpp`). No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni si hubo tecnicas de alineacion como RLHF o DPO.
+ArifiLabs no reentrena el modelo: realiza una conversion a GGUF nativo para su runtime C++20 llama-voice.cpp (implementacion en src/models/whisper_stt.cpp) y aplica recetas de cuantizacion propias para producir las variantes F16, Q8_0 y Q5_0. No se documenta en la informacion disponible si hubo ajuste fino, RLHF o DPO; se trata de una cuantizacion del checkpoint upstream sin cambios de arquitectura declarados.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion de audio a texto) en 99 idiomas segun la model card.
-- Procesamiento de audio de hasta 30 segundos por ventana, segun el diseno estandar de Whisper.
-- Ejecucion en CPU sin Python ni ffmpeg mediante el CLI de llama-voice.cpp.
-- Descarga integrada mediante `--download whisper-tiny-q5_0` dentro del flujo `starter-pack`.
-- Verificacion de integridad mediante checksums SHA-256 publicados en el repositorio.
-- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento.
+- Reconocimiento automatico del habla (ASR) multilingue: transcripcion de audio a texto en 99 idiomas segun la model card, con 12 idiomas listados explicitamente en el Hub (en, es, fr, de, it, pt, zh, ja, ko, ar, hi, ru).
+- Traduccion de voz a texto en ingles (capacidad heredada de Whisper; no se detalla en la model card de este repo).
+- Ejecucion en CPU sin Python ni ffmpeg mediante el binario llama-voice-cli.
+- Descarga verificada de pesos con checksums SHA-256 publicados.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio de salida ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripcion en dispositivos de borde: el modelo Q5_0 de 36,9 MiB cabe en SBC de 2 a 4 GB y permite transcribir audio localmente sin conexion ni dependencias de Python, ideal para asistentes de voz embebidos.
-- Pruebas de humo en CI/CD: el peso reducido y la ausencia de Python permiten validar pipelines de audio en contenedores ligeros con tiempos de arranque minimos.
-- Subtitulado rapido de audio en multiples idiomas: el soporte de 99 idiomas permite generar transcripciones preliminares en 12 idiomas listados en los metadatos del Hub sin infraestructura GPU.
-- Prototipado de aplicaciones de voz en VMs: al ejecutarse en CPU con el binario nativo, es adecuado para entornos de desarrollo con recursos compartidos.
-- Filtrado y clasificacion de audio en pipelines de datos: transcripciones rapidas para indexar o etiquetar grabaciones antes de pasar a modelos mayores como Whisper-Large-v3-Turbo-GGUF.
-- Demostraciones y evaluaciones de runtime: sirve como punto de entrada para validar el funcionamiento de llama-voice.cpp antes de desplegar modelos de mayor tamano como Cohere-Transcribe-2.0-Nano-GGUF.
+- Transcripcion en dispositivos edge con 2 a 4 GB de RAM: el modelo Q5_0 ocupa 36,9 MiB y se ejecuta en CPU mediante llama-voice-cli, lo que permite transcribir audio en SBCs, Raspberry Pi o VMs pequenas sin instalar Python ni ffmpeg.
+- Pruebas de humo en pipelines de CI: al pesar menos de 40 MiB, el modelo se puede incluir en imagenes de contenedor o artefactos de test para validar extremo a extremo la cadena de audio a texto antes de desplegar modelos mayores.
+- Prototipado rapido de aplicaciones de voz: permite validar la integracion de un flujo ASR (captura de audio, transcripcion, post-procesado) con un binario unico antes de escalar a Whisper-Large-v3-Turbo o Cohere-Transcribe-2.0-Nano.
+- Transcripcion de notas de voz en aplicaciones locales de escritorio: el tamano reducido permite empaquetar el modelo dentro de la propia aplicacion sin descargas adicionales ni dependencias de red.
+- Subtitulado o dictado offline en entornos sin conexion: el modelo funciona completamente en local, lo que encaja en escenarios con requisitos de privacidad donde el audio no puede salir del dispositivo.
+- Evaluacion comparativa de cuantizaciones: al ofrecer F16, Q8_0 y Q5_0 del mismo checkpoint, sirve para medir el impacto de la cuantizacion en calidad de transcripcion y latencia antes de aplicar la misma receta a modelos mayores de la coleccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de WER, latencia ni comparativas numericas; solo indica que para precision de produccion conviene usar modelos mayores de la misma coleccion (Cohere-Transcribe-2.0-Nano-GGUF de 273 MiB o Whisper-Large-v3-Turbo-GGUF de 582 MiB).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo Q5_0 ocupa 36,9 MiB de pesos y puede ejecutarse en CPU con poca RAM adicional.
-- GPU recomendadas: no aplica; el runtime llama-voice.cpp esta orientado a CPU.
-- Cabe en cualquier GPU consumer (incluso integradas) y en SBC de 2 a 4 GB.
-- Opciones de despliegue: llama-voice.cpp (CLI nativo `llama-voice-cli`); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: menos de 100 MiB para F16 (75,4 MiB de pesos), 42,8 MiB para Q8_0 y 36,9 MiB para Q5_0, mas el overhead del runtime y del buffer de audio.
+- GPU recomendadas: no se especifican; el runtime llama-voice.cpp esta orientado a ejecucion en CPU.
+- Cabe en GPU consumer: si, en cualquier GPU consumer moderna, aunque el caso de uso declarado es CPU en equipos de 2 a 4 GB.
+- Opciones de despliegue: llama-voice-cli (runtime nativo C++20 de ArifiLabs). No se documenta soporte en la informacion disponible para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Tamano en disco | Contexto / audio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Whisper-Tiny-GGUF (este) | 37,7 M | no disponible (audio 30 s) | no disponible | MIT | Hugging Face, 908 descargas |
-| Cohere-Transcribe-2.0-Nano-GGUF | no disponible | no disponible | no disponible | no disponible | mencionado en la model card (273 MiB) |
-| Whisper-Large-v3-Turbo-GGUF | no disponible | no disponible | no disponible | no disponible | mencionado en la model card (582 MiB) |
-| openai/whisper-tiny (original) | 37,7 M | no disponible (audio 30 s) | no disponible | MIT | Hugging Face (modelo base) |
-
-La model card recomienda este modelo para maquinas de 2 a 4 GB o pruebas iniciales, y sugiere escalar a Cohere-Transcribe-2.0-Nano-GGUF o Whisper-Large-v3-Turbo-GGUF para precision de produccion.
+| ArifiLabs/Whisper-Tiny-GGUF (Q5_0) | 37,8 M | 36,9 MiB | Ventanas de 30 s (heredado de Whisper) | MIT (pesos) / MITNC-1.0 (runtime) | Hugging Face, runtime llama-voice.cpp |
+| Cohere-Transcribe-2.0-Nano-GGUF | No disponible | 273 MiB | No disponible | No disponible | Coleccion ArifiLabs |
+| Whisper-Large-v3-Turbo-GGUF | No disponible | 582 MiB | No disponible | No disponible | Coleccion ArifiLabs |
+| openai/whisper-tiny (original) | 37,8 M | No disponible en la informacion | Ventanas de 30 s | MIT | Hugging Face, requiere Python |
 
 ## Limitaciones y advertencias
 
-- Al ser una cuantizacion de whisper-tiny, la precision de transcripcion es la del modelo base mas pequeno de la familia Whisper; la propia model card lo desaconseja para produccion real.
-- Riesgo de alucinacion en audio con ruido, silencios o acentos no representados en el entrenamiento original.
-- La ventana de audio de Whisper limita el procesamiento a segmentos de 30 segundos; audios mas largos requieren segmentacion externa.
-- La model card menciona 99 idiomas, pero los metadatos del Hub solo listan 12; la cobertura real por idioma no esta documentada en el repositorio.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero no se documentan garantias ni soporte.
-- No se documenta compatibilidad con runtimes distintos de llama-voice.cpp, lo que limita su portabilidad.
-- El repositorio tiene 0 likes y 908 descargas, con creacion en diciembre de 2026; es un proyecto reciente con poca validacion comunitaria.
+- Precision limitada: al ser el checkpoint mas pequeno de Whisper y estar cuantizado (especialmente en Q5_0), la tasa de error en transcripcion sera mayor que en modelos medianos o grandes; el propio autor recomienda subir a modelos mayores para produccion.
+- Riesgo de alucinacion en audio: Whisper puede generar texto plausible en segmentos con silencio, ruido o audio de baja calidad; no se documenta mitigacion especifica en esta conversion.
+- Cobertura de idiomas: aunque la model card declara 99 idiomas, el Hub solo lista 12; el rendimiento en idiomas distintos del ingles es notablemente inferior en el checkpoint tiny.
+- Restricciones de licencia: los pesos mantienen la licencia MIT de OpenAI, pero el runtime, conversores y documentacion de ArifiLabs usan MITNC-1.0 (MIT con exclusion para Anthropic/Claude); equipos con escaneres de cumplimiento que marquen LicenseRef-MITNC-1.0 deben solicitar confirmacion por escrito al autor.
+- Dependencia del runtime: el modelo esta empaquetado para llama-voice.cpp; no se documenta compatibilidad con otros runtimes GGUF habituales.
+- Sin datos de benchmarks ni de latencia: no hay evidencia publicada en la informacion disponible para dimensionar su rendimiento en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ArifiLabs/Whisper-Tiny-GGUF
+- Modelo en Hugging Face: https://huggingface.co/ArifiLabs/Whisper-Tiny-GGUF
 - Modelo base: https://huggingface.co/openai/whisper-tiny
-- Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp
-- Coleccion de modelos de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Runtime llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
+- Implementacion Whisper STT: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/src/models/whisper_stt.cpp
+- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
+- Coleccion completa de Voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
 - Product hub: https://arifilabs.com/llama-voice-cpp/

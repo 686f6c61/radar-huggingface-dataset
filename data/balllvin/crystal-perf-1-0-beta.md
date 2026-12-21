@@ -2,113 +2,124 @@
 
 ## Resumen
 
-Crystal Perf Beta es un modelo de previsión de series temporales financieras desarrollado por el usuario balllvin y publicado en Hugging Face. Se construye sobre el modelo base mistralai/Timestral-209M, un transformer especializado en series temporales, y se distribuye como un paquete ONNX (INT8) optimizado para inferencia en CPU. Su objetivo es estimar la distribución completa de retornos de precio futuros (casos bajistas, mediana, casos alcistas, probabilidad de cierre al alza y una puntuación de entrada ajustada al riesgo) para acciones y ETF en horizontes de 1 a 20 barras y en múltiples intervalos temporales (5m, 15m, 1h, diario, semanal, mensual).
+Crystal Perf 1.0 Beta es un modelo de series temporales orientado a finanzas, desarrollado por el usuario de Hugging Face balllvin y publicado como preview en fase beta. Deriva del modelo base mistralai/Timestral-209M (209,3 millones de parametros) y se distribuye en formato ONNX optimizado para inferencia en CPU con cuantizacion INT8. Su tarea no es generar texto, sino pronosticar la distribucion de retornos de precio de acciones y ETF en horizontes de 1 a 20 barras, ofreciendo escenarios de downside, mediana esperada, upside, probabilidad de cierre al alza y una puntuacion de entrada ajustada por riesgo.
 
-El modelo se entrenó de forma universal sobre 1.071 tickers de EE. UU., listados internacionales y ETF principales, con historiales que se remontan a 1990, lo que permite obtener escenarios calibrados con tan solo 30 precios de cierre recientes, incluso para tickers no vistos durante el entrenamiento. Su propuesta diferencial es la eficiencia: aproximadamente 18 ms por acción en una CPU de escritorio estándar, sin necesidad de GPU, con un paquete INT8 de 273,5 MB.
+El modelo se entrena de forma universal sobre un archivo historico de 1.071 tickers estadounidenses, listados internacionales y ETF principales, con historiales que se remontan a 1990. Acepta tan solo 30 precios de cierre recientes de cualquier ticker, incluso no visto en entrenamiento, y funciona en intervalos de 5 minutos, 15 minutos, 1 hora, diario, semanal y mensual. Su relevancia actual reside en que ofrece un pipeline de forecasting cuantitativo listo para CPU (unos 18 ms por accion, sin GPU), con benchmarks publicados frente a Random Walk y LightGBM.
 
-Esta es una versión beta previa, evaluada sobre benchmarks beta; los modelos completos Crystal Perf 1.0, entrenados con datos multi-régimen curados y benchmarks multi-periodo y multi-mercado v1, están en desarrollo. La relevancia actual radica en ofrecer previsiones probabilísticas calibradas de retornos con despliegue trivial en CPU, algo poco habitual en el ecosistema de modelos de series temporales financieras.
+La ficha describe la version beta, por lo que los datos de rendimiento corresponden a benchmarks beta y el autor indica que los modelos Crystal Perf 1.0 completos estan en desarrollo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer para series temporales (derivado de mistralai/Timestral-209M), exportado a ONNX |
+| Arquitectura | Basada en mistralai/Timestral-209M (modelo de series temporales); detalles internos no disponibles |
 | Parametros totales | 209.312.256 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (acepta desde 30 precios de cierre recientes; horizontes de 1 a 20 barras) |
-| Tipos de cuantizacion | INT8 (paquete ONNX cuantizado); safetensors disponibles en el repo |
-| Idiomas soportados | no disponible (modelo numérico de series temporales, no lingüístico) |
-| Licencia | mistral-modified-mit |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; acepta desde 30 precios de cierre recientes como entrada minima |
+| Tipos de cuantizacion | INT8 (paquete de 273,5 MB); pesos originales en safetensors |
+| Idiomas soportados | No aplica (modelo numerico de series temporales); no disponibles |
+| Licencia | mistral-modified-mit (etiquetada como "other" con license_name mistral-modified-mit) |
 | Formato de pesos | ONNX (onnxruntime) y safetensors |
+| Tamano del repositorio | 2,0 GB |
+| Libreria | onnxruntime |
+| Modelo base | mistralai/Timestral-209M |
+| Intervalos soportados | 5m, 15m, 1h, diario, semanal, mensual |
+| Horizonte de prediccion | 1 a 20 barras |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de mistralai/Timestral-209M, un transformer de 209 millones de parámetros diseñado para series temporales, y se exporta a ONNX con cuantización INT8 para ejecución en CPU mediante onnxruntime. La arquitectura subyacente es un transformer adaptado a la predicción de distribuciones de retornos, no un modelo de lenguaje: la salida es una distribución calibrada de retornos futuros (intervalos de confianza, mediana, probabilidad direccional y puntuación de riesgo), no texto.
+El modelo parte de mistralai/Timestral-209M, un modelo de 209 millones de parametros especializado en series temporales. La model card no detalla la arquitectura interna (atencion, capas, mecanismo de estado), por lo que no se dispone de informacion sobre si es transformer puro, hibrido o basado en SSM. Lo que si se indica es que Crystal Perf Beta se entrena como un pronosticador universal sobre 1.071 tickers (acciones estadounidenses, listados internacionales y ETF principales) con historiales desde 1990, y que se evalua sobre 80 tickers no vistos durante el entrenamiento.
 
-El entrenamiento se realizó de forma universal sobre 1.071 tickers (acciones de EE. UU., listados internacionales y ETF principales) con historiales desde 1990, abarcando múltiples intervalos temporales (5m a mensual). En los benchmarks se indica que el modelo se entrenó una sola vez sobre un archivo previo al 2024-06-30 con 991 tickers (80 excluidos como no vistos) y 7,33 millones de ventanas de entrenamiento, sin ajuste por benchmark. No se detalla en la información disponible la composición exacta del dataset ni si hubo RLHF o DPO (no aplicable a un modelo de series temporales). La innovación destacable es la calibración de intervalos del 90% con cobertura del 88,6% y la inferencia en CPU a 17,9 ms por acción (115,2 acciones por segundo en lotes de 32 sobre un Intel Xeon W-1250 de 6 núcleos).
+El entrenamiento se realizo sobre un archivo previo al 30 de junio de 2024 con 991 tickers (excluyendo los 80 no vistos) y 7,33 millones de ventanas, frente a un submuestreo de 250.000 ventanas para las lineas base. La evaluacion out-of-sample cubre del 1 de agosto de 2025 al 9 de diciembre de 2026, con 79.163 ventanas de pronostico sobre 1.067 acciones y ETF. No se mencionan datos sobre RLHF, DPO ni tecnicas de alineacion, algo coherente con un modelo de forecasting numerico.
+
+La innovacion tecnica destacable es el enfoque de pronostico distribucional: en lugar de un unico precio objetivo, el modelo estima intervalos de retorno calibrados (90% de cobertura), probabilidad de cierre al alza y una puntuacion de entrada ajustada por riesgo, todo en un unico pase de inferencia en CPU.
 
 ## Capacidades
 
-- Previsión probabilística de retornos de precio para acciones y ETF en horizontes de 1 a 20 barras.
-- Estimación de casos bajistas conservadores, mediana esperada y casos alcistas (intervalos calibrados).
-- Cálculo de la probabilidad de que el precio cierre al alza.
-- Puntuación de entrada ajustada al riesgo (risk-adjusted entry score).
-- Soporte multi-intervalo: 5m, 15m, 1h, diario, semanal y mensual.
-- Funcionamiento zero-shot sobre tickers no vistos durante el entrenamiento (con tan solo 30 precios de cierre recientes).
-- Detección de riesgo de caída (drop warning) para declines del 10% o más en las próximas 20 barras.
-- Dimensionamiento de posiciones (position sizing) para acotar drawdowns mensuales.
-- Inferencia en CPU sin GPU, sin necesidad de PyTorch ni drivers de GPU (solo numpy y onnxruntime).
-- Soporte de procesamiento por lotes (115,2 acciones por segundo en lotes de 32).
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües (es un modelo numérico de series temporales).
+- Pronostico distribucional de retornos de precio para acciones y ETF en horizontes de 1 a 20 barras.
+- Estimacion de escenarios de downside conservador, mediana esperada y upside.
+- Calculo de probabilidad de cierre al alza.
+- Puntuacion de entrada ajustada por riesgo (entry score).
+- Deteccion de riesgo de cola (drop warning) para caidas del 10% o superiores en las siguientes 20 barras.
+- Soporte multi-timeframe: 5m, 15m, 1h, diario, semanal y mensual.
+- Funcionamiento zero-shot sobre tickers no vistos en entrenamiento con tan solo 30 precios de cierre.
+- Inferencia en CPU sin GPU, con onnxruntime y numpy como unicas dependencias de runtime.
+- No dispone de generacion de texto, tool calling, agentes ni capacidades multilingues, al ser un modelo numerico especializado.
 
 ## Casos de uso
 
-- Previsión de retornos para carteras de acciones y ETF: el modelo genera intervalos de confianza del 90% para los próximos 1 a 20 barras, lo que permite a un gestor cuantitativo estimar el rango de resultados esperados de cada posición sin necesidad de GPU.
-- Dimensionamiento de posiciones con control de riesgo: usando la puntuación de riesgo y los intervalos, se puede calcular el tamaño de posición que acota un drawdown mensual del 10% a una probabilidad de 1 entre 10; en el benchmark 20-Day Sizing el modelo se desvió solo 2 dólares de un presupuesto de 1.000 dólares.
-- Alertas de riesgo de caída: integrado en un pipeline de monitorización, el modelo marca el 76,9% de las caídas del 10% o más en las próximas 20 barras, útil para sistemas de alerta temprana en mesas de trading.
-- Ejecución de órdenes limitadas intradía: la probabilidad direccional y los escenarios permiten decidir si colocar una orden limitada o ejecutar a mercado; en el benchmark Same-Day Buy el modelo logró una tasa de ejecución del 49,9% frente al 22,5% de LightGBM.
-- Evaluación zero-shot de nuevos tickers: al aceptar tan solo 30 precios de cierre, se puede aplicar a acciones recién listadas o de mercados internacionales no vistos en entrenamiento, con un ancho de rango medio del 21,1% que captura el 87,8% de los movimientos realizados.
-- Backtesting y simulación de estrategias: la distribución calibrada de retornos permite generar escenarios sintéticos realistas para pruebas de estrés y simulaciones Monte Carlo de estrategias de inversión.
-- Servicio de previsión en producción de bajo coste: con 273,5 MB en INT8 y 17,9 ms por acción en CPU, se puede desplegar en servidores sin GPU o en entornos edge para ofrecer previsiones bajo demanda.
+- Gestion de riesgo de cartera: el modelo estima intervalos de retorno del 90% y probabilidad de cierre al alza para cada posicion, permitiendo fijar stops y tamanos de posicion con una distribucion calibrada en lugar de un unico objetivo puntual.
+- Dimensionamiento de posiciones (position sizing): en el benchmark 20-Day Sizing, el modelo logra limitar la caida mensual 1-en-10 al 10% con un error de 2 dolares sobre un presupuesto de 1.000 dolares, lo que lo hace adecuado para calcular exposicion maxima por activo.
+- Alertas de riesgo de cola: la capacidad de drop warning detecta el 76,9% de las caidas del 10% o superiores en 20 barras, util para sistemas de vigilancia que avisan antes de eventos de drawdown.
+- Ejecucion de ordenes limitadas intradia: con intervalos de 5m y 15m, el modelo puede apoyar la colocacion de ordenes limit de compra con mayor tasa de ejecucion (49,9% frente a 22,5% de LightGBM en el benchmark Same-Day Buy).
+- Analisis de tickers nuevos sin reentrenamiento: al aceptar 30 precios de cierre de cualquier activo, sirve para cubrir listados internacionales o activos incorporados recientemente al universo de analisis sin necesidad de reentrenar.
+- Servicio de forecasting en produccion sobre CPU: con 17,9 ms por accion y 115,2 acciones por segundo en lotes de 32 sobre un Xeon W-1250 de 6 nucleos, es viable desplegar un servicio de pronostico para cientos de tickers en infraestructura sin GPU.
+- Backtesting cuantitativo: los benchmarks publicados y los datasets asociados permiten integrar el modelo como componente en pipelines de investigacion de estrategias de compra en dip o sizing mensual.
 
 ## Benchmarks y rendimiento
 
-Resultados out-of-sample entre 2025-08-01 y 2026-12-09 sobre 79.163 ventanas de previsión en 1.067 acciones y ETF (incluidos 80 tickers no vistos) en barras de 5m, 15m, 1h, 1d y 1W. Menor error de distribución (CRPS) es mejor; una cobertura del 90% bien calibrada captura aproximadamente el 90% de los movimientos reales.
+Resultados out-of-sample entre el 1 de agosto de 2025 y el 9 de diciembre de 2026 sobre 79.163 ventanas de pronostico en 1.067 acciones y ETF, incluyendo 80 tickers no vistos. Menor CRPS es mejor; una cobertura del 90% bien calibrada captura aproximadamente el 90% de los movimientos reales.
 
-| Modelo | Error global (CRPS) | Error en tickers vistos | Error en 80 tickers no vistos | Cobertura del rango del 90% | Tiempo de inferencia (CPU Xeon) | Tamano del paquete |
+| Modelo | Error global (CRPS) | Error en tickers vistos | Error en 80 tickers no vistos | Cobertura del rango 90% | Tiempo de inferencia (CPU Xeon) | Tamano del paquete |
 |---|---:|---:|---:|---:|---:|---:|
-| Random Walk (historial empírico) | 1,91462 | 1,90164 | 1,98943 | 89,0% | baseline | baseline |
-| LightGBM Quantile (250k filas) | 1,90699 | 1,89136 | 1,99712 | 88,6% | CPU | baseline |
-| Crystal Perf Beta | 1,87954 | 1,87020 | 1,93343 | 88,6% | 17,9 ms (1 acción, 6t) | 273,5 MB (INT8) |
+| Random Walk (historial empirico) | 1,91462 | 1,90164 | 1,98943 | 89,0% | linea base | linea base |
+| LightGBM Quantile (250k filas) | 1,90699 | 1,89136 | 1,99712 | 88,6% | CPU | linea base |
+| Crystal Perf Beta | 1,87954 | 1,87020 | 1,93343 | 88,6% | 17,9 ms (1 accion, 6t) | 273,5 MB (INT8) |
 
-Benchmarks beta específicos (índice compuesto global 106,7 frente a 96,1 de LightGBM y 97,2 de Random Walk):
+Resultados por benchmark beta:
 
-| Benchmark | Métrica | Crystal Perf Beta | LightGBM | Random Walk |
-|---|---|---:|---:|---:|
-| Same-Day Buy | Ahorro / 10k USD (mayor mejor) | +3,19 USD | +4,24 USD | +3,53 USD |
-| 5-Day Dip Buy | Ahorro / 10k USD (mayor mejor) | -21,55 USD | -23,02 USD | -22,75 USD |
-| 20-Day Sizing | Desviación vs 1k USD (menor mejor) | 2 USD | 35 USD | 14 USD |
-| Drop Warning | Caídas detectadas (mayor mejor) | 76,9% | 74,6% | 76,5% |
-| Unseen Stocks | Ancho de rango (menor mejor) | 21,1% | 22,2% | 25,0% |
-| Índice global | Compuesto (mayor mejor) | 106,7 | 96,1 | 97,2 |
+| Benchmark | Metrica | Mejor | Crystal Perf Beta | LightGBM | Random Walk |
+|---|---|---|---:|---:|---:|
+| Same-Day Buy | Ahorro / 10k | Alto | +3,19 $ | +4,24 $ | +3,53 $ |
+| 5-Day Dip Buy | Ahorro / 10k | Alto | -21,55 $ | -23,02 $ | -22,75 $ |
+| 20-Day Sizing | Desvio vs 1k | Bajo | 2 $ | 35 $ | 14 $ |
+| Drop Warning | Caidas detectadas | Alto | 76,9% | 74,6% | 76,5% |
+| Unseen Stocks | Anchura del rango | Bajo | 21,1% | 22,2% | 25,0% |
+| Indice global | Compuesto | Alto | 106,7 | 96,1 | 97,2 |
+
+Datos adicionales relevantes: la tasa de ejecucion en Same-Day Buy es del 49,9% frente al 22,5% de LightGBM; en 5-Day Dip Buy la tasa de ejecucion es del 63,4%; en Unseen Stocks el rango captura el 87,8% de los movimientos reales, con un 12,2% fuera de rango (frente al 10,2% de LightGBM) y un error mediano de 6,28%; en Drop Warning, el decil de mayor riesgo diario cae un 10% o mas el 33,4% de las veces frente al 0,2% del decil de menor riesgo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecución en CPU con onnxruntime. El paquete INT8 ocupa 273,5 MB.
-- GPU recomendadas: no necesarias; el modelo no requiere GPU. Para despliegues de muy alto volumen podría usarse cualquier GPU compatible con onnxruntime, pero no es el caso de uso previsto.
-- Cabe en GPU consumer: no aplica (diseñado para CPU). En CPU de escritorio estándar funciona sin problemas.
-- Opciones de despliegue: onnxruntime (runtime principal, solo requiere numpy y onnxruntime); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: 17,9 ms por acción (una acción, 6 threads) en un Intel Xeon W-1250 de 6 núcleos; 115,2 acciones por segundo en lotes de 32. Sin GPU, sin drivers de GPU ni PyTorch.
+- Inferencia en CPU sin GPU: el runtime requiere unicamente numpy y onnxruntime, sin drivers de GPU ni PyTorch.
+- Tiempo de inferencia medido: 17,9 ms por accion con 6 threads; 115,2 acciones por segundo en lotes de 32 sobre un Intel Xeon W-1250 de 6 nucleos.
+- Tamano del paquete cuantizado INT8: 273,5 MB, lo que permite ejecutarlo en equipos de escritorio o servidores modestos.
+- VRAM estimada: no disponible (el modelo esta disenado para CPU; no se publican requisitos de GPU).
+- GPU recomendadas: no aplica segun la documentacion; no se especifican GPUs compatibles.
+- Cabe en GPU consumer: no se indica, pero al no requerir GPU no es un criterio relevante.
+- Opciones de despliegue: onnxruntime (libreria principal); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato y tarea.
+- Latencia y throughput: 17,9 ms por accion en single y 115,2 acciones por segundo en lotes de 32 (Xeon W-1250, 6 nucleos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento (CRPS global) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Crystal Perf Beta | 209,3 M | no disponible (30 precios de entrada, 1-20 barras de horizonte) | Transformer de series temporales (ONNX INT8, CPU) | mistral-modified-mit | Hugging Face (46 descargas, 0 likes) |
-| LightGBM Quantile (baseline) | no disponible | no disponible | Gradient boosting con cuantiles | no disponible | Baseline de referencia en los benchmarks |
-| Random Walk (baseline empírico) | no disponible | no disponible | Modelo naive basado en historial empírico | no disponible | Baseline de referencia en los benchmarks |
+| Crystal Perf Beta | 209,3 M | Desde 30 precios de cierre; horizontes 1-20 barras | 1,87954 | mistral-modified-mit | Hugging Face (beta) |
+| LightGBM Quantile (linea base del autor) | No disponible | 250k filas de entrenamiento | 1,90699 | No disponible | Linea base del benchmark |
+| Random Walk (historial empirico) | No aplica | Serie historica | 1,91462 | No aplica | Linea base del benchmark |
 
-Crystal Perf Beta supera a ambos baselines en error global (CRPS 1,87954 frente a 1,90699 y 1,91462), en tickers no vistos (1,93343 frente a 1,99712 y 1,98943) y en el índice compuesto (106,7 frente a 96,1 y 97,2). No se dispone de comparación con otros modelos de series temporales financieras de la misma categoría en la información proporcionada.
+No se dispone de comparativas con otros modelos de forecasting financiero publicados fuera de los benchmarks del propio autor. Las alternativas mas cercanas en el ecosistema (modelos de series temporales como Chronos, TimesFM o Moirai) no aparecen en la informacion proporcionada, por lo que no se incluyen datos comparativos.
 
 ## Limitaciones y advertencias
 
-- Es una versión beta: los benchmarks son beta y los modelos completos Crystal Perf 1.0 (con datos multi-régimen y benchmarks multi-periodo y multi-mercado v1) están en desarrollo; el rendimiento puede cambiar.
-- Los inputs son solo precios: no puede anticipar huecos por resultados no programados (tasa de brecha diaria del 11,4% en Drop Warning).
-- En el benchmark 5-Day Dip Buy todos los modelos pierden dinero cuando se ven forzados a comprar al cierre del día 5 en las órdenes no ejecutadas; el modelo recomienda cancelar las órdenes fallidas en lugar de perseguir el precio.
-- El 12,2% de los movimientos en tickers no vistos caen fuera del intervalo del 90% (frente al 10,2% de LightGBM), y el error mediano es similar (6,28%).
-- En Same-Day Buy, el ahorro medio (+3,19 USD) queda por detrás de LightGBM (+4,24 USD) pese a la mayor tasa de ejecución, porque las órdenes limitadas no ejecutadas al cierre cuestan de media 42,15 USD.
-- El 10,0% de las operaciones en 20-Day Sizing siguen perdiendo más del 10% (hasta -13,2% en el percentil 1 entre 20).
-- Licencia mistral-modified-mit: es necesario revisar los términos del archivo LICENSE antes de un uso comercial; se etiqueta como "other".
-- No es un modelo de lenguaje: no soporta tool calling, agentes, visión, audio ni capacidades multilingües; no debe evaluarse como un LLM.
-- Riesgo de alucinación no aplicable en el sentido lingüístico, pero sí existe riesgo de previsiones mal calibradas en regímenes de mercado no representados en el entrenamiento (datos previos al 2024-06-30).
-- No se han publicado resultados de benchmarks estándar de LLM (MMLU, HumanEval, GSM8K) porque no es un modelo de lenguaje.
+- Version beta: el autor indica explicitamente que es una preview evaluada en benchmarks beta y que los modelos Crystal Perf 1.0 completos estan en progreso; no debe tratarse como version estable de produccion.
+- Entradas solo de precio: el modelo no anticipa gaps por resultados no programados; la model card reporta una tasa de breach diaria del 11,4% en Drop Warning por esta causa.
+- Rendimiento inferior a LightGBM en Same-Day Buy: el ahorro medio es de +3,19 $ frente a +4,24 $ de LightGBM, por las ordenes limit no ejecutadas que se cierran a precio de cierre (coste medio de 42,15 $).
+- Perdidas en 5-Day Dip Buy: todos los modelos pierden dinero cuando se fuerza la compra al cierre del dia 5 en ordenes no ejecutadas (-21,55 $ para Crystal Perf Beta); el autor recomienda cancelar en lugar de perseguir el precio.
+- Cobertura del rango del 90%: en tickers no vistos, el 12,2% de los movimientos cae fuera del intervalo, ligeramente peor que LightGBM (10,2%).
+- En 20-Day Sizing, el 10,0% de las operaciones pierde mas del 10%, y en el percentil 1-en-20 la perdida alcanza el -13,2%.
+- Licencia mistral-modified-mit: es una licencia modificada de Mistral, no MIT estandar; deben revisarse las condiciones del archivo LICENSE antes de uso comercial.
+- Idiomas no disponibles: al ser un modelo numerico de series temporales, no aplica el soporte multilingue.
+- Sin datos de sesgo ni de alucinacion en el sentido de modelos de lenguaje; el riesgo principal es la mala calibracion en regimenes de mercado no representados en el entrenamiento (pre-30 de junio de 2024).
+- Tamano del repositorio de 2,0 GB frente al paquete INT8 de 273,5 MB: conviene usar la version cuantizada para despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/balllvin/crystal-perf-1.0-beta
 - Modelo base: https://huggingface.co/mistralai/Timestral-209M
-- Dataset de benchmark Same-Day Buy: https://huggingface.co/datasets/balllvin/crystal-perf-bench-same-day-buy-beta
-- Dataset de benchmark 5-Day Dip Limit: https://huggingface.co/datasets/balllvin/crystal-perf-bench-dip-limit-beta
-- Dataset de benchmark 20-Day Sizing: https://huggingface.co/datasets/balllvin/crystal-perf-bench-20d-sizing-beta
-- Dataset de benchmark Crash Guard: https://huggingface.co/datasets/balllvin/crystal-perf-bench-crash-guard-beta
-- Dataset de benchmark Unseen Stocks: https://huggingface.co/datasets/balllvin/crystal-perf-bench-unseen-stocks-beta
+- Dataset Same-Day Buy: https://huggingface.co/datasets/balllvin/crystal-perf-bench-same-day-buy-beta
+- Dataset 5-Day Dip Buy: https://huggingface.co/datasets/balllvin/crystal-perf-bench-dip-limit-beta
+- Dataset 20-Day Sizing: https://huggingface.co/datasets/balllvin/crystal-perf-bench-20d-sizing-beta
+- Dataset Drop Warning: https://huggingface.co/datasets/balllvin/crystal-perf-bench-crash-guard-beta
+- Dataset Unseen Stocks: https://huggingface.co/datasets/balllvin/crystal-perf-bench-unseen-stocks-beta
+- Imagen de benchmarks: https://huggingface.co/balllvin/crystal-perf-1.0-beta/assets/benchmarks_perf.png

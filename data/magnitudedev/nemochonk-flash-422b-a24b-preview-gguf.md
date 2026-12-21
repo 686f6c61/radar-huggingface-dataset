@@ -2,51 +2,52 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-GGUF es un paquete de pesos en formato GGUF publicado por magnitudedev a partir del checkpoint oficial de Mistral AI `mistralai/NemoChonk-Flash-422B-A24B-Preview` (denominado comercialmente Mistral 5 Flash Preview). Se trata de un modelo Mixture-of-Experts de 422,1 mil millones de parametros totales con 24,1 mil millones activos por token, disenado para cargas multimodales de imagen y texto con una ventana de contexto de hasta 1 millon de tokens.
+NemoChonk-Flash-422B-A24B-Preview es un modelo multimodal de tipo mezcla de expertos (MoE) desarrollado por Mistral AI, distribuido en formato GGUF por magnitudedev para su uso en la aplicacion Magnitude. El modelo base cuenta con 422,1 mil millones de parametros totales y 24,1 mil millones activos por token, con una ventana de contexto de 1 millon de tokens, vision Pixtral integrada y razonamiento configurable.
 
-El modelo combina 46 capas (92 subcapas) que integran 37 bloques de atencion lineal Gated DeltaProduct y 9 bloques de Sparse MQA, con 512 expertos enrutados mas 1 experto compartido, enrutamiento top-10 con Shortcut Latent MoE y residual ancha estatica de 3 flujos. Incluye un codificador de vision Pixtral, esfuerzo de razonamiento configurable (low, high, max) y un drafter de decodificacion especulativa MTP de 3 tokens.
+La arquitectura combina 52 bloques troncales repartidos en 92 subcapas, con 40 bloques Gated DeltaProduct y 12 bloques Sparse MQA, 512 expertos enrutados mas 1 experto compartido y un MoE latente de atajo top-10. Este repositorio ofrece tres variantes cuantizadas: MXFP4 sin perdida (254,9 GB), IQ3_XXS de 3 bits (175,5 GB) e IQ2_XXS de 2 bits (124,7 GB), todas ellas con el drafter MTP original y el proyector de vision Pixtral.
 
-La relevancia de este repositorio es que ofrece una conversion sin perdidas a `MXFP4` nativo para los expertos enrutados y `BF16`/`F32` para el nucleo denso, reduciendo el peso a 254,9 GB, junto con el proyector de vision BF16 (3,39 GB) y el drafter MTP (6,52 GB). Esta empaquetado para el runtime de Magnitude y no es cargable por `llama.cpp` estandar, que todavia no soporta la arquitectura `nemochonk`.
+Es relevante porque permite ejecutar localmente un modelo de 422B parametros con capacidad multimodal y contexto de 1M en hardware de consumo o estaciones de trabajo, algo inviable con los pesos en bf16. La contrapartida es que la arquitectura `nemochonk` no esta soportada por `llama.cpp` estandar y requiere el runtime de Magnitude.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid MoE: 37 bloques Gated DeltaProduct (atencion lineal) + 9 bloques Sparse MQA, 46 capas / 92 subcapas, Shortcut Latent MoE top-10, residual ancha estatica de 3 flujos |
-| Parametros totales | 433.775.134.547 (≈433,8B segun metadatos del Hub; 422,1B segun la model card) |
+| Arquitectura | MoE hibrida: 52 bloques troncales en 92 subcapas (40 Gated DeltaProduct + 12 Sparse MQA), 512 expertos enrutados + 1 compartido, MoE latente de atajo top-10, residual ancho estatico de 3 flujos |
+| Parametros totales | 433.775.134.547 (~433,8B segun metadatos del Hub; 422,1B segun la model card) |
 | Parametros activos | 24,1B |
-| Longitud de contexto | Hasta 1.000.000 tokens |
-| Tipos de cuantizacion | `MXFP4` nativo (expertos enrutados, E2M1 + escalas UE8M0 de grupo 32) + `BF16`/`F32` (nucleo denso) |
-| Idiomas soportados | No disponible |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (etiquetada como `other` en el Hub) |
-| Formato de pesos | GGUF (repo de 264,8 GB; pesos principales 254,9 GB, drafter MTP 6,52 GB, proyector vision 3,39 GB) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | MXFP4 (4 bits nativo sin perdida), IQ3_XXS (3 bits), IQ2_XXS (2 bits), IQ4_NL y Q6_K para proyecciones densas seleccionadas, bf16 |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer hibrido con mezcla de expertos. Cada token activa 24,1B de parametros de un total de 422,1B. El modelo alterna 37 bloques de atencion lineal Gated DeltaProduct (una variante de atencion con estado recurrente que reduce el coste cuadratico) con 9 bloques de Sparse MQA con indexadores Lightning. La capa MoE dispone de 512 expertos enrutados con activacion ReLU² con clamp y un experto compartido, seleccionando top-10 mediante Shortcut Latent MoE. La residual ancha estatica de 3 flujos es una innovacion estructural que separa la informacion en tres corrientes paralelas.
+El modelo emplea una arquitectura MoE hibrida que mezcla bloques Gated DeltaProduct (una variante de atencion lineal con estado recurrente) con bloques Sparse MQA (atencion multi-query dispersa). El tronco se organiza en 52 bloques desplegados sobre 92 subcapas, con un residual ancho estatico de tres flujos. Cada capa MoE dispone de 512 expertos enrutados mas un experto compartido, con un mecanismo de atajo latente top-10 que selecciona los expertos activos. En total hay 18.432 expertos enrutados repartidos en 36 capas MoE.
 
-El paquete incluye un drafter MTP (Multi-Token Prediction) de 3 tokens para decodificacion especulativa, que acelera la generacion al proponer varios tokens por paso de verificacion, y un proyector de vision Pixtral en BF16 para entrada de imagenes. La cuantizacion `MXFP4` es nativa del checkpoint original de Mistral, no una cuantizacion posterior: los pesos se reempaquetan bit a bit, por lo que la conversion es sin perdidas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La cuantizacion MXFP4 es nativa: cada peso usa un valor E2M1 con una escala UE8M0 compartida por cada 32 pesos, preservando los pesos de los expertos de Mistral bit a bit. Las variantes IQ3_XXS e IQ2_XXS comprimen los expertos enrutados y aplican una mezcla de IQ4_NL y Q6_K en proyecciones densas seleccionadas. Todas las variantes conservan el drafter MTP (multi-token prediction) original, incluidos sus 512 expertos MXFP4, lo que habilita decodificacion especulativa. El modelo incorpora vision mediante un proyector Pixtral separado. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con ventana de hasta 1M tokens.
-- Razonamiento con esfuerzo configurable (`reasoning_effort`: low, high, max), que permite ajustar el coste computacional frente a la profundidad de razonamiento.
-- Entrada multimodal imagen-texto mediante el codificador de vision Pixtral.
-- Razonamiento multi-paso y uso como agente, con soporte de conexiones a herramientas de desarrollo (Pi, OpenCode, Codex, Claude Code, Cline, entre otras) segun la documentacion de Magnitude.
-- Decodificacion especulativa integrada mediante drafter MTP de 3 tokens.
-- API local compatible con OpenAI (`/inference/v1`) y con Anthropic (`/inference/anthropic`).
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
+- Generacion de texto conversacional multi-turno con ventana de hasta 1M tokens.
+- Razonamiento con esfuerzo configurable mediante el parametro `reasoning_effort` (valores `low`, `high` por defecto, `max`).
+- Comprension de imagenes mediante el proyector de vision Pixtral (pipeline image-text-to-text).
+- Decodificacion especulativa gracias al drafter MTP incluido en todas las variantes.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Integracion con clientes de agentes (Pi, OpenCode, Hermes, OpenClaw, Codex, Claude Code, Oh My Pi, Cline) a traves de la aplicacion Magnitude.
+- API local compatible con OpenAI (`/inference/v1`) y con Anthropic (`/inference/anthropic`).
 
 ## Casos de uso
 
-- Asistente de codigo en IDE: el modelo se conecta en un clic a herramientas como Codex, Claude Code o Cline a traves de Magnitude, aprovechando su contexto de 1M tokens para mantener el estado de repositorios completos y su modo de razonamiento configurable para tareas de depuracion compleja.
-- Analisis de documentos extensos con imagenes: gracias a la ventana de 1M tokens y al proyector Pixtral, puede procesar informes, contratos o articulos con figuras y tablas en una sola pasada sin troceado.
-- Agentes autonomos multi-paso: el soporte de razonamiento con esfuerzo configurable y la decodificacion especulativa MTP permiten ejecutar bucles de planificacion y accion con menor latencia en tareas de automatizacion.
-- Atencion al cliente multimodal: conversaciones multi-turno con contexto largo que incluyen capturas de pantalla o imagenes adjuntas por el usuario, manteniendo el historial completo dentro de la ventana de contexto.
-- Generacion aumentada por recuperacion (RAG) sobre corpus masivos: el contexto de 1M tokens permite inyectar decenas de documentos completos sin seleccion previa agresiva, reduciendo perdida de informacion en la recuperacion.
-- Despliegue local en estaciones de trabajo con GPU de gran memoria: mediante el runtime Magnitude y la API local compatible con OpenAI, se integra en pipelines internos sin depender de servicios en la nube.
-- Evaluacion e investigacion de arquitecturas hibridas: al exponer pesos `MXFP4` nativos y `BF16`, sirve para estudiar el comportamiento de atencion lineal Gated DeltaProduct y enrutamiento Shortcut Latent MoE en condiciones reales.
+- Analisis de documentos extensos con imagenes: la ventana de 1M tokens permite procesar manuales tecnicos, contratos o informes completos junto con sus figuras y diagramas, usando el proyector Pixtral para interpretar el contenido visual sin trocear el documento.
+- Asistentes de codigo integrados en IDE: el modelo puede conectarse a clientes como Cline, OpenCode o Claude Code mediante la API local compatible con OpenAI, sirviendo como backend de autocompletado, refactorizacion y explicacion de codigo en un entorno controlado.
+- Revision de capturas y diagramas de arquitectura: el pipeline image-text-to-text permite describir, auditar o generar documentacion a partir de imagenes de interfaces, esquemas de red o diagramas UML.
+- Razonamiento de alto esfuerzo para tareas complejas: con `reasoning_effort=max` el modelo puede destinarse a problemas de planificacion, analisis matematico o depuracion de sistemas donde se prioriza la precision sobre la latencia.
+- Despliegue en estaciones de trabajo con GPU de gran memoria: la variante IQ2_XXS (124,7 GB) permite ejecutar el modelo en configuraciones con varias GPU de 48 GB o una GPU de 141 GB, habilitando inferencia local sin depender de la nube.
+- Generacion aumentada por recuperacion (RAG) sobre corpus masivos: el contexto de 1M tokens reduce la necesidad de recuperacion selectiva, permitiendo inyectar colecciones enteras de documentacion en una sola peticion.
+- Servidor de inferencia local con API dual: `magnitude serve` expone endpoints compatibles con OpenAI y Anthropic en el puerto 10100, lo que facilita sustituir proveedores en la nube por inferencia propia sin cambiar el codigo cliente.
 
 ## Benchmarks y rendimiento
 
@@ -54,45 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos principales ocupan 254,9 GB en `MXFP4`+`BF16`; a ello se suman 6,52 GB del drafter MTP y 3,39 GB del proyector de vision. La memoria total necesaria supera los 265 GB solo para pesos, mas la cache KV correspondiente al contexto utilizado (que crece con la ventana de hasta 1M tokens, atenuada por los bloques de atencion lineal).
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible. Por el volumen de pesos, se requiere un sistema con al menos 265 GB de memoria de GPU o memoria unificada, lo que excluye GPUs consumer individuales.
-- Cabe en GPU consumer: no, con los datos disponibles (los pesos superan ampliamente la VRAM de cualquier GPU consumer actual).
-- Opciones de despliegue: Magnitude Desktop y Magnitude CLI (`magnitude models pull`, `magnitude serve`), con soporte de Docker para servidores. `llama.cpp` estandar no soporta la arquitectura `nemochonk` y no carga estos ficheros. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: no disponibles. La aplicacion Magnitude muestra una estimacion de tok/s por hardware antes de la descarga, pero no se publican cifras concretas.
+- VRAM estimada para inferencia: aproximadamente 254,9 GB para MXFP4, 175,5 GB para IQ3_XXS y 124,7 GB para IQ2_XXS, segun los tamanos de cada variante indicados en la model card.
+- GPU recomendadas: no disponible en la informacion proporcionada; por el volumen de memoria, las variantes requieren configuraciones multi-GPU de alta capacidad o GPU con 141 GB o mas.
+- Cabe en GPU de consumo: la variante IQ2_XXS (124,7 GB) no cabe en una GPU de consumo individual; requeriria repartirse entre varias GPU.
+- Opciones de despliegue: aplicacion de escritorio Magnitude (macOS, Windows, Linux), CLI `magnitude` (instalacion mediante `curl` en macOS/Linux o PowerShell en Windows), Docker y servidor headless con `magnitude serve`. `llama.cpp` estandar no soporta la arquitectura `nemochonk`.
+- Latencia y throughput: no disponible en la informacion proporcionada; la aplicacion Magnitude muestra un estimado de tok/s por hardware antes de descargar el modelo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada. La unica referencia disponible es el checkpoint base del que deriva este paquete:
-
-| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| magnitudedev/NemoChonk-Flash-422B-A24B-Preview-GGUF | ≈433,8B / 24,1B | 1M tokens | GGUF (`MXFP4`+`BF16`) | mistral-5-ecosystem-open-weight-license | Paquete para Magnitude, con drafter MTP y proyector Pixtral |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422,1B / 24,1B | 1M tokens | Checkpoint original de Mistral | mistral-5-ecosystem-open-weight-license | Modelo base; el GGUF se repaqueta sin perdidas desde aqui |
-
-Alternativas de otros fabricantes con arquitectura o tamano comparable: no disponible.
+| NemoChonk-Flash-422B-A24B-Preview (GGUF) | 422,1B totales / 24,1B activos | 1M | Si (Pixtral) | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face, runtime Magnitude |
+| NemoChonk-Flash-422B-A24B-Preview (base Mistral) | 422,1B totales / 24,1B activos | 1M | Si (Pixtral) | mistral-5-ecosystem-open-weight-license | Pesos originales en Hugging Face (mistralai) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los ficheros no cargan en `llama.cpp` estandar ni en runtimes que no implementen la arquitectura `nemochonk` (Gated DeltaProduct, residual ancha de 3 flujos y Shortcut Latent MoE). El uso practico queda ligado al ecosistema Magnitude.
-- Requisitos de memoria muy elevados (mas de 265 GB solo en pesos), lo que limita el despliegue a servidores o estaciones de trabajo de gama alta.
-- La licencia `mistral-5-ecosystem-open-weight-license` es una licencia propia con condiciones especificas; es necesario revisar el texto completo antes de cualquier uso comercial.
-- Discrepancia en el recuento de parametros: los metadatos del Hub indican 433.775.134.547 mientras que la model card cita 422,1B totales. Conviene verificar cual corresponde al checkpoint final.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad en la informacion disponible.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento en castellano.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validacion del paquete.
-- La cuantizacion `MXFP4` de los expertos es nativa y sin perdidas respecto al checkpoint, pero el resto del nucleo denso se mantiene en `BF16`/`F32`, de modo que el ahorro de memoria proviene unicamente de los expertos enrutados.
+- La arquitectura `nemochonk` no esta soportada por `llama.cpp` estandar; el uso requiere el runtime de Magnitude, lo que limita la portabilidad a otros motores de inferencia.
+- Las variantes IQ3_XXS e IQ2_XXS comprimen los expertos enrutados, por lo que introducen perdida de precision respecto a los pesos originales; solo MXFP4 preserva los pesos bit a bit.
+- El tamano minimo de la variante mas comprimida (124,7 GB) exige hardware de gama alta o multi-GPU, fuera del alcance de GPU de consumo individuales.
+- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other" y puede imponer restricciones al uso comercial; es necesario revisar el texto completo antes de desplegar en produccion.
+- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion ni idiomas soportados.
+- El modelo es una version "Preview", lo que implica que puede cambiar o ser sustituido por una version estable.
+- El contexto de 1M tokens no garantiza que el modelo utilice toda la ventana con la misma calidad; no hay datos publicados sobre rendimiento en contextos largos.
+- La generacion con `reasoning_effort=max` incrementa el consumo de tokens y la latencia; debe calibrarse segun el caso de uso.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/magnitudedev/NemoChonk-Flash-422B-A24B-Preview-GGUF
+- Repositorio GGUF: https://huggingface.co/magnitudedev/NemoChonk-Flash-422B-A24B-Preview-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
 - Licencia: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/main/LICENSE.md
-- Web de Magnitude: https://magnitude.dev
 - Descarga de Magnitude: https://magnitude.dev/download
 - Documentacion: https://docs.magnitude.dev
 - Instalacion CLI: https://docs.magnitude.dev/installation/cli-only
-- Instalacion con Docker: https://docs.magnitude.dev/installation/docker
+- Instalacion Docker: https://docs.magnitude.dev/installation/docker
 - Repositorio GitHub: https://github.com/magnitudedev/magnitude
 - Discord: https://discord.gg/EHt48pPWdC
-- Twitter/X: https://x.com/usemagnitude
+- Twitter: https://x.com/usemagnitude

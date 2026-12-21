@@ -2,112 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-RTX4080Super-Recipe es un paquete de despliegue publicado por el usuario bitlifter en Hugging Face, no un modelo nuevo. Se trata de un mirror del README de una receta de inferencia que acompaña al modelo base OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF, una variante sin censura del modelo Qwen4-35B-A3B. La receta documenta cómo servir ese modelo en cuantización Q4_K_M sobre una única GPU RTX 4080 Super de 16 GB usando el motor de inferencia Strata.
+Qwen4-35B-A3B-Uncensored-RTX4080Super-Recipe es un repositorio de configuración, no un modelo de pesos en sí. Lo publica el usuario bitlifter en Hugging Face como espejo de una receta de despliegue alojada en GitHub, y su objetivo es servir el modelo Qwen4-35B-A3B-Uncensored (cuantización Q4_K_M) en una única GPU RTX 4080 Super de 16 GB mediante el motor de inferencia Strata. El repositorio en Hugging Face tiene un tamaño de 0.0 GB, lo que confirma que no contiene archivos de pesos sino documentación y configuración.
 
-El modelo subyacente es un mixture-of-experts de aproximadamente 35 mil millones de parámetros totales con unos 3 mil millones activos por token, lo que permite que el pool de expertos resida en RAM del host mientras la GPU gestiona la atención y las capas densas. La receta reporta velocidades de decodificación de en torno a 157 tokens por segundo en chat en solitario y unos 135 tokens por segundo a 74K de contexto, con dos ranuras paralelas de 131.072 tokens cada una y visión habilitada, todo dentro de unos 11 GB de VRAM.
+El modelo subyacente es un MoE de 35.000 millones de parámetros totales con 3.000 millones activos por token (según la nomenclatura A3B), derivado de la familia Qwen4 y ajustado para eliminar filtros de contenido por el usuario OpenUncensored. La receta reporta velocidades de decodificación de ~157 tok/s en chat en solitario y ~132 tok/s a 128K de contexto, con dos slots paralelos de 131.072 tokens cada uno y soporte de entrada de visión.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso práctico de servir un MoE grande en hardware de consumo mediante streaming de expertos desde RAM; por otro, advierte de que la página de Hugging Face es solo un espejo del README, y que el paquete desplegable real (configuraciones, script de preflight, cliente de benchmark y prompt de instalación para agentes) vive en un repositorio de GitHub externo.
+La relevancia de esta ficha radica en que documenta una configuración reproducible y medida para ejecutar un modelo de 35B en hardware de consumo, algo poco habitual con modelos de esa escala. No obstante, la información disponible sobre el modelo base es limitada: no se publican detalles de arquitectura interna, datos de entrenamiento ni licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) transformer; motor de inferencia Strata 0.2.29 con motor q4-lite fijado a 0.1.74 |
-| Parametros totales | ~35B (según la receta; no se detalla en la model card) |
-| Parametros activos | ~3B por token (según la receta) |
-| Longitud de contexto | 131.072 tokens por ranura, 2 ranuras en paralelo (262.144 tokens agregados); las peticiones que exceden la ventana se rechazan con HTTP 400, nunca se truncan |
-| Tipos de cuantizacion | Q4_K_M (GGUF); el motor q4-lite sugiere un formato de cuantización propio del motor Strata |
+| Arquitectura | MoE (Mixture of Experts), segun la nomenclatura del modelo (A3B = 3B activos); detalles internos no disponibles |
+| Parametros totales | 35B |
+| Parametros activos | 3B |
+| Longitud de contexto | 131.072 tokens por slot, 2 slots en configuracion de produccion; ventana maxima probada de 2M tokens (carga) y 4M no carga en el host de referencia |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (tag gguf); el paquete incluye ficheros de configuración y assets preparados |
+| Formato de pesos | GGUF |
+| Motor de inferencia | Strata |
+| Hardware de referencia | 1x RTX 4080 Super 16 GB (16.376 MiB), host HP Z8 G4 con 2x Intel Xeon, 64 GiB RAM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un mixture-of-experts de aproximadamente 35B parámetros totales con unos 3B activos por token. La receta no documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO), ni detalles de la arquitectura más allá de su naturaleza MoE. Tampoco se especifica la variante exacta de Qwen4 sobre la que se construye la versión sin censura.
+La información proporcionada no detalla la arquitectura interna del modelo base más allá de indicar que es un MoE de 35B parámetros totales con 3B activos. El nombre "Qwen4-35B-A3B" sugiere una arquitectura de mezcla de expertos de la familia Qwen4, pero no se dispone de datos sobre número de capas, dimensión de atención, número de expertos, ni si emplea atención lineal o híbrida.
 
-La innovación técnica destacable no está en el modelo sino en la configuración de despliegue: el pool de expertos se mantiene en RAM del host (unos 42 GiB de RSS del proceso del motor) y se transmiten bajo demanda a la GPU, de modo que solo las capas densas y la atención ocupan VRAM. La receta fija versiones concretas del motor (Strata 0.2.29, Control 0.1.78, q4-lite 0.1.74) y advierte de que el pin importa. Incluye además un script de preflight que comprueba ancho de banda de RAM, generación de PCIe y otros factores que afectan al rendimiento, y documenta en GRAVEYARD.md las variantes descartadas.
+Tampoco se documentan los datos de entrenamiento: no hay información sobre número de tokens, composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. El sufijo "Uncensored" indica un ajuste para eliminar restricciones de contenido, pero no se especifica la metodología empleada. La receta sí documenta el proceso de cuantización a Q4_K_M y la configuración del motor Strata (caché de expertos de 5120 MiB, dos slots paralelos de 131K), pero no el entrenamiento del modelo.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con contexto muy largo (131K tokens por ranura).
-- Razonamiento y matemáticas: la receta reporta GSM8K de 0,868 con puntuación generativa.
-- Generación de código: HumanEval pass@1 de 0,8293 con puntuación generativa.
-- Entrada de visión: la configuración habilita entrada de imágenes según la receta.
-- Concurrencia: dos ranuras paralelas con agregado de ~104 tok/s en las pruebas.
-- Variante sin censura: el modelo base está etiquetado como "Uncensored", lo que implica ausencia de las capas de rechazo habituales.
-- No se documenta soporte de tool calling ni de razonamiento agéntico multi-paso en la información disponible.
-- Capacidades multilingües: no disponible.
+- Generación de texto en chat multi-turno con prefijos de sistema de ~15K tokens.
+- Razonamiento y matemáticas: la receta reporta GSM8K de 0.868 con puntuación generativa.
+- Generación de código: HumanEval pass@1 de 0.8293 con puntuación generativa.
+- Entrada de visión: la receta menciona "vision input" como capacidad soportada.
+- Contexto largo: probado hasta 2M tokens de ventana (carga) y hasta ~2,05M tokens de profundidad de prompt con sonda de recuperación superada.
+- Concurrencia de dos flujos: ~57 + ~47 tok/s (~104 agregado) con `--parallel 2`.
+- Modo "uncensored": sin filtros de contenido, según el nombre del modelo base.
+- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente conversacional local con contexto largo: con 131K tokens por ranura se pueden mantener conversaciones multi-turno con documentos extensos adjuntos sin truncamiento, y la configuración rechaza explícitamente peticiones fuera de ventana en lugar de recortarlas.
-- Servicio de chat con dos usuarios concurrentes: la configuración con `--parallel 2` mantiene dos ranuras activas a ~57 y ~47 tok/s, adecuada para un pequeño equipo o uso personal compartido.
-- Análisis de documentos largos con visión: la entrada de imágenes junto con el contexto extendido permite procesar capturas, diagramas o documentos escaneados en la misma sesión.
-- Generación de código en local: los resultados de HumanEval (0,8293 pass@1) y la velocidad de decodificación permiten usar el modelo como asistente de programación en un flujo de trabajo individual, sin depender de APIs externas.
-- Investigación sobre MoE y streaming de expertos: el paquete documenta metodología de benchmark reproducible (bench/BENCH.md) y un cliente ejecutable, útil para quien quiera reproducir o refutar los números.
-- Despliegue en hardware de consumo: con 16 GB de VRAM y 64 GB de RAM de host se puede servir un modelo de ~35B, un caso de uso relevante para laboratorios con presupuesto limitado.
-- Evaluación de modelos sin censura: para investigadores que necesitan estudiar el comportamiento de modelos sin capas de rechazo en entornos controlados.
+- Chat local de larga duración: el modelo mantiene conversaciones multi-turno con un prefijo de sistema de ~15K tokens y decodifica a ~157 tok/s en una sola RTX 4080 Super, lo que permite uso interactivo en hardware de consumo sin depender de la nube.
+- Análisis de documentos extensos: con dos slots de 131K tokens y decodificación de ~132 tok/s a 128K de contexto, es adecuado para resumir o consultar contratos, informes o bases de código largas sin truncar.
+- Procesamiento de contexto ultra-largo en modo mantenimiento: la receta documenta pruebas con ventanas de 256K, 512K y 2M tokens con sonda de recuperación superada, útil para tareas de recuperación de información en corpus masivos cuando se acepta una sola secuencia.
+- Asistencia de programación local: con HumanEval pass@1 de 0.8293 (puntuación generativa), puede integrarse en un flujo de autocompletado o revisión de código en local, evitando enviar código propietario a servicios externos.
+- Resolución de problemas matemáticos: con GSM8K de 0.868, sirve para tutoría o verificación de cálculos en entornos educativos o de análisis.
+- Atención al cliente sin filtros: el ajuste "uncensored" permite desplegar un asistente que no rechace consultas sensibles por política de contenido, útil en nichos donde los modelos alineados son demasiado restrictivos, siempre que se asuma la responsabilidad legal correspondiente.
+- Servicio concurrente de dos usuarios: con `--parallel 2` y ~104 tok/s agregados, puede atender dos sesiones simultáneas en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la receta y se midieron en la máquina de referencia descrita en la model card. Las cifras de capacidad son de puntuación generativa, no de loglikelihood, y la propia receta advierte que no deben compararse con números de loglikelihood de otras configuraciones.
-
 | Metrica | Resultado | Condiciones |
 |---|---|---|
-| Decodificación en chat en solitario | ~157 tok/s (± ~9) | Servidor de producción, temperatura 0, prefijo de sistema de ~15K tokens |
-| Decodificación en chat (A/B controlado) | 132–148 tok/s | Temperatura 0, prefijo de ~9,3K tokens, 8 turnos de seguimiento de 192 tokens |
-| Decodificación a ~74K de contexto | ~135 tok/s | Servidor de producción |
-| Decodificación a 45K / 69K / 91K | 138 / 131 / 128 tok/s | Turnos de seguimiento en profundidad |
-| Concurrencia de dos flujos | ~57 + ~47 tok/s (~104 agregado) | `--parallel 2`, ambas ranuras activas |
-| GSM8K | 0,868 | Puntuación generativa |
-| HumanEval pass@1 | 0,8293 | Puntuación generativa |
-| VRAM en reposo / pico | ~10,9 GB / ~11,0 GB | De 16.376 MiB totales, ~5,4 GB de margen |
+| GSM8K | 0.868 | Puntuación generativa |
+| HumanEval pass@1 | 0.8293 | Puntuación generativa |
+| Decodificación chat en solitario | ~157 tok/s (± ~9) | Servidor de producción, temp 0, prefijo de ~15K tokens |
+| Decodificación chat (A/B controlado) | 132–148 tok/s | Temp 0, prefijo de ~9,3K tokens, 8 turnos × 192 tok |
+| Decodificación a ~74K contexto | ~135 tok/s | Servidor de producción |
+| Decodificación a ~128K contexto | ~132 tok/s (131,8 ± 3,8) | 5 turnos × 256 tok a 127,8K–129K de profundidad |
+| Decodificación a ~256K contexto | 120,0 ± 6,6 tok/s | `--parallel 1`, ventana 262.144, sonda superada |
+| Decodificación a ~512K contexto | 108,8 ± 3,8 tok/s | `--parallel 1`, ventana 524.288, sonda superada |
+| Decodificación a ~2,05M contexto | 66,8 ± 6,6 tok/s | `--parallel 1`, ventana 2.097.152 al 97,8%, sonda superada |
+| Concurrencia dos flujos | ~57 + ~47 tok/s (~104 agregado) | `--parallel 2`, ambos slots activos |
+| VRAM en reposo (caché 5120) | ~14,8 GB | Configuración de producción adoptada |
+| VRAM pico doble llenado 128K | 14.942 MiB | De 16.376 MiB, 1.434 MiB de margen |
 
-No se han publicado resultados de MMLU, ARC ni otros benchmarks en la información disponible.
+Nota: las cifras de capacidad son generativas (el modelo genera respuestas que luego se puntúan). Las sondas de opción múltiple por loglikelihood se comportan de forma degenerada en esta combinación de modelo y motor, por lo que no son comparables con cifras de otros setups.
 
 ## Requisitos de hardware
 
-- GPU: RTX 4080 Super de 16 GB (Ada, SM89). Otras tarjetas Ada de 16 GB deberían funcionar con resultados inferiores; por debajo de 16 GB esta configuración no cabe.
-- RAM de host: 64 GB, requisito funcional y no de confort, porque el pool de expertos reside en RAM (unos 42 GiB de RSS del proceso del motor).
-- CPU: la máquina de referencia es un HP Z8 G4 con 2× Intel Xeon Gold 6144 a 3,50 GHz (16 núcleos / 32 hilos, 2 nodos NUMA); la receta indica que una CPU de escritorio moderna con RAM rápida también sirve. Lo que importa es el ancho de banda de RAM y la generación de PCIe hacia la GPU.
-- RAM total de la máquina de referencia: 184 GiB DDR4-2666 ECC RDIMM (23 de 24 ranuras pobladas; una RDIMM falló y se retiró).
-- Disco: al menos 150 GB libres para ficheros del modelo, assets preparados y packs.
-- Sistema operativo: Ubuntu 24.04 (22.04 también debería funcionar), en un contenedor LXC sobre Proxmox VE 9.3.1 con GPU passthrough.
-- Fijación NUMA: las CPUs y memoria del contenedor se fijan al nodo NUMA 0, el del socket de la GPU.
-- Software: Strata 0.2.29 con el motor q4-lite fijado a 0.1.74; el pin es relevante según la receta.
-- Opciones de despliegue: el paquete está diseñado para el motor Strata; no se documentan opciones para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: los valores medidos se recogen en la tabla de benchmarks; no se documentan latencias de primer token.
+- VRAM estimada: ~14,8 GB en reposo con caché de expertos de 5120 MiB; pico de 14.942 MiB con doble llenado a 128K. Con caché de 3100 MiB el reposo era ~11,0 GB.
+- GPU recomendada: 1x RTX 4080 Super 16 GB (16.376 MiB), hardware de referencia de la receta.
+- Cabe en GPU de consumo: sí, en RTX 4080 Super 16 GB; no se documentan pruebas en GPUs con menos VRAM.
+- Host de referencia: HP Z8 G4 con 2x Intel Xeon y 64 GiB de RAM. El techo de contexto de 2M está limitado por los 64 GiB de RAM del invitado, no por la VRAM; 4M no carga.
+- Opciones de despliegue: motor Strata (el documentado en la receta). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~157 tok/s en chat en solitario; ~132 tok/s a 128K; ~104 tok/s agregados con dos flujos.
+- Margen de seguridad: la receta exige 1 GiB de margen de VRAM; la caché de 6144 MiB se descartó por dejar solo 734 MiB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa. Como referencia cualitativa, el modelo base pertenece a la familia Qwen4 en su variante MoE de ~35B con ~3B activos, y la receta lo compara implícitamente con "resultados publicados para esta combinación de modelo y tarjeta", sin nombrar alternativas concretas.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored (esta receta) | 35B totales / 3B activos | 131K por slot × 2; hasta 2M probado | GSM8K 0.868, HumanEval 0.8293; ~157 tok/s en RTX 4080 Super | no disponible | GGUF, receta en GitHub |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored (esta receta) | ~35B totales, ~3B activos | 131K por ranura × 2 | no disponible | GGUF vía Hugging Face y GitHub |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparativa con alternativas de 35B MoE o de despliegue local en 16 GB queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- La página de Hugging Face es solo un mirror del README; el paquete desplegable real está en GitHub y puede cambiar de forma independiente a esta ficha.
-- La licencia no está declarada en la información disponible, lo que impide determinar si el uso comercial está permitido. Verificar antes de cualquier despliegue en producción.
-- El modelo base está etiquetado como "Uncensored": carece de las capas de rechazo habituales y puede generar contenido inapropiado, ofensivo o peligroso. Requiere filtros y políticas de uso adicionales en producción.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluación de seguridad en la información disponible.
-- Idiomas soportados no disponibles; no se puede confirmar el rendimiento multilingüe.
-- La configuración depende de versiones fijadas del motor Strata y del motor q4-lite; actualizar sin medir puede degradar el rendimiento o romper la receta.
-- Los números de rendimiento se midieron en una máquina de referencia concreta con una RDIMM menos de lo previsto (un canal de memoria del socket de la GPU sin poblar); en otro hardware los resultados diferirán.
-- Las cifras de GSM8K y HumanEval son de puntuación generativa y la receta advierte explícitamente que las sondas de loglikelihood se comportan de forma degenerada en esta combinación de modelo y motor, por lo que no son comparables con números de otros setups.
-- El requisito de 64 GB de RAM de host es funcional: por debajo de esa cifra el pool de expertos no cabe y el despliegue no funciona.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Verificar antes de desplegar en producción.
+- El ajuste "Uncensored" elimina filtros de contenido; el operador asume la responsabilidad legal y ética de las salidas generadas.
+- Riesgo de alucinación no cuantificado: no se publican datos de evaluación de fidelidad ni de tasas de alucinación.
+- Idiomas soportados no disponibles: no se confirma el rendimiento multilingüe.
+- Las cifras de benchmarks son generativas y no comparables con sondas de loglikelihood de otros setups.
+- El contexto máximo de 2M tokens está limitado por los 64 GiB de RAM del host de referencia; 4M no carga.
+- La configuración de producción usa dos slots de 131K; las peticiones que exceden la ventana se rechazan con HTTP 400, nunca se truncan.
+- La caché de expertos de 6144 MiB mejora el rendimiento (+21–52%) pero se descartó por margen de VRAM insuficiente; no usarla en 16 GB.
+- El repositorio de Hugging Face es solo un espejo de la receta (0.0 GB); el paquete desplegable real está en GitHub.
 - No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines agénticos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que la receta no ha sido validada por la comunidad.
 
 ## Enlaces
 
-- Página de Hugging Face: https://huggingface.co/bitlifter/Qwen4-35B-A3B-Uncensored-RTX4080Super-Recipe
+- Hugging Face: https://huggingface.co/bitlifter/Qwen4-35B-A3B-Uncensored-RTX4080Super-Recipe
+- Modelo base: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
 - Repositorio GitHub de la receta: https://github.com/bitlifter/qwen4-35b-a3b-uncensored-4080super-recipe
-- Modelo base en Hugging Face: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF
-- Artículo de Five Nines Life, Parte 1 (blog/part-1.md): referenciado en el README, sin URL directa en la información disponible
-- Documentación de benchmark (bench/BENCH.md): referenciada en el README, sin URL directa en la información disponible
-- Variantes descartadas (GRAVEYARD.md): referenciado en el README, sin URL directa en la información disponible
-- Procedencia y versiones fijadas (PROVENANCE.md): referenciado en el README, sin URL directa en la información disponible
-- Prompt de instalación para agentes (INSTALL-PROMPT.md): referenciado en el README, sin URL directa en la información disponible
+- Artículo Part 1: blog/part-1.md (en el repositorio GitHub)
+- Artículo Part 2: blog/part-2.md (en el repositorio GitHub)
+- Documentación de benchmarks: bench/BENCH.md (en el repositorio GitHub)
+- Variantes descartadas: GRAVEYARD.md (en el repositorio GitHub)
+- Procedencia y versiones: PROVENANCE.md (en el repositorio GitHub)
+- Prompt de instalación para agentes: INSTALL-PROMPT.md (en el repositorio GitHub)
+- Script de preflight: preflight/preflight.sh (en el repositorio GitHub)

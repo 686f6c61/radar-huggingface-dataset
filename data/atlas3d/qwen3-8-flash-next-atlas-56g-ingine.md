@@ -2,115 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-atlas-56g-ingine es una cuantizacion mixta del modelo Qwen3.8-Flash-Next (177B) publicada por Atlas3D bajo el formato propietario `atlas-ingine`. El checkpoint original pertenece a la familia Qwen3.8 de Alibaba y se distribuye aqui como un artefacto de 87.298.195.328 parametros (88,0 GB en repositorio) pensado exclusivamente para el runtime `Atlas3DSS/atlas-ingine`, no para transformers, vLLM, llama.cpp ni sglang.
+Qwen3.8-Flash-Next-atlas-56g-ingine es un checkpoint cuantizado y empaquetado por Atlas 3D a partir del modelo Qwen3.8-Flash-Next (177B parámetros totales) de Alibaba Qwen, concretamente derivado de la versión GGUF `UD-Q6_K_XL` publicada por unsloth. Se trata de un modelo de solo texto con arquitectura Mixture-of-Experts (`qwen4exp`, 48 capas, 512 expertos con top-10 y Hyper-Connections de 4 vías) en formato safetensors de precisión mixta denominado `atlas-56g`, diseñado específicamente para el runtime `atlas-ingine` de Atlas3DSS.
 
-La propuesta tecnica consiste en una cuantizacion elastica por capas: las capas MoE de frontera (L0-L1 y L46-L47), los embeddings y la cabeza de salida usan NVFP4; las capas MoE centrales (L2-L45) usan el formato propietario ATLAS3; y las proyecciones densas emplean FP8. Ademas, 81 shards NVFP4 de embeddings posicionales (PLE) quedan solo en host (`28.800.161.228` B). El resultado son `55,15 GiB` (`59,22 GB`) de pesos en GPU mas `26,82 GiB` (`28,80 GB`) en RAM de host.
+El objetivo del empaquetado es comprimir el checkpoint original de 158 GB a 59,22 GB de pesos en GPU (más 28,80 GB de shards PLE solo en host, mapeados en memoria) manteniendo la paridad de forward-pass de 48 capas frente al `UD-Q6_K_XL` dequantizado en FP32 (coseno 0,97220816, top-1 `' Paris'`). El repositorio ocupa 88,04 GB en 144 archivos: 49 shards de pesos GPU y 81 shards NVFP4 de Per-Layer Embedding que no consumen VRAM.
 
-El modelo es relevante como experimento de compresion agresiva para servir un MoE de 177B en una unica GPU de 32 GB (Tesla V100-PCIE-32GB, `sm_70`) mediante `TieredExpertCache`. No obstante, el propio autor declara explicitamente que la calidad general, la perplexity, el comportamiento en contexto largo y la paridad frente a los pesos sin cuantizar no estan medidas.
+Es relevante ahora porque propone ejecutar un MoE de 177B en una única GPU de 24-32 GB mediante `TieredExpertCache` (medido en una V100-PCIE-32GB con 4,43 GiB de pesos densos y 25,28 GiB de caché de expertos) o en 80-96 GB con `AllResident`. No obstante, el propio autor advierte que no es compatible con `transformers`, `vLLM`, `llama.cpp` ni `sglang`, y que la mayoría de métricas de calidad (benchmarks, perplejidad, tool-calling, retención de contexto largo) están sin medir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Qwen3.8-Flash-Next, `model_family="qwen4exp"`), cuantizacion elastica por capas |
-| Parametros totales | 87.298.195.328 |
+| Arquitectura | Mixture-of-Experts `qwen4exp`, 48 capas, 512 expertos / top-10, Hyper-Connections de 4 vías |
+| Parametros totales | 177B (según el autor; recuento de parámetros sin verificar) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 262.144 tokens segun referencia del autor; `--max-ctx 8192` en las pruebas; retencion no medida |
-| Tipos de cuantizacion | NVFP4 (L0-L1 y L46-L47 MoE, `token_embd`, `output`, PLE host-only), ATLAS3 (L2-L45 MoE), FP8 (proyecciones densas) |
+| Longitud de contexto | 8192-262144 (rango citado en la model card; retención no medida) |
+| Tipos de cuantizacion | `atlas-56g`: NVFP4 (MoE frontera L0-1, L46-47; token_embd/output; PLE en host), ATLAS3 3,5 b/w (MoE núcleo L2-45), FP8 (proyecciones densas) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
-| Formato de pesos | safetensors (49 shards GPU + 81 shards NVFP4 PLE host-only, 130 shards totales) |
-| Tamano del repositorio | 88,0 GB (`88.018.056.316` B) |
-| Pesos en GPU | `55,15 GiB` / `59,22 GB` (`59.217.895.088` B) |
-| Pesos en host (PLE) | `26,82 GiB` / `28,80 GB` (`28.800.161.228` B) |
-| Runtime requerido | `Atlas3DSS/atlas-ingine` (rama `main`, sin pin) |
-| Modelo base | Qwen/Qwen3.8-Flash-Next (via `unsloth/Qwen3.8-Flash-Next-GGUF` `UD-Q6_K_XL`, rev. `766911a6b7369840a91dbcd95f9f997acaab6cd6`) |
-| Descargas en Hugging Face | 58 |
+| Licencia | qwen-community-1.0 (`license: other`) |
+| Formato de pesos | safetensors (144 archivos, 88,04 GB; 49 shards GPU + 81 shards PLE host) |
+| Modelo base | Qwen/Qwen3.8-Flash-Next (vía unsloth/Qwen3.8-Flash-Next-GGUF `UD-Q6_K_XL`) |
+| Libreria / runtime | atlas-ingine (`qwen4exp-cuda`, `INGINE_TP_SIZE=1`) |
+| Huella en disco | 81,99 GiB / 88,04 GB |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint hereda la arquitectura del Qwen3.8-Flash-Next original: un transformer con mezcla de expertos (MoE) de 48 capas, con identificador de familia `qwen4exp` en el runtime. No se ha reentrenado ni afinado: se trata de una cuantizacion post-entrenamiento derivada de la version GGUF `UD-Q6_K_XL` de Unsloth, no de los pesos FP originales de Qwen. Este detalle es relevante porque el oraculo de paridad declarado es una desquantizacion FP32 de ese GGUF, no el modelo sin cuantizar.
+El modelo es un transformer Mixture-of-Experts de 48 capas con 512 expertos y enrutamiento top-10, más Hyper-Connections de 4 vías, identificado en la model card como arquitectura `qwen4exp`. No se documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO: esos datos pertenecen al modelo base Qwen3.8-Flash-Next y no se reproducen aquí.
 
-La innovacion principal es la cuantizacion elastica por capas combinada con `TieredExpertCache`: los expertos MoE se paginan entre VRAM y RAM de host, de modo que un modelo de 177B puede ejecutarse en una V100 de 32 GB con `4,43 GiB` de cache densa y `25,28 GiB` de cache de expertos (`9.819` slots). Las capas de frontera y los embeddings usan NVFP4 para reducir el coste de memoria en los extremos de la red, mientras que las capas centrales conservan mayor precision con ATLAS3. No se documentan datos de entrenamiento, tokens vistos, composicion del dataset ni etapas de RLHF o DPO, ya que el modelo base no se ha modificado en ese aspecto.
+La innovación técnica destacable es la cuantización elástica de precisión mixta `atlas-56g`, que asigna formatos distintos por capa (NVFP4 en frontera, ATLAS3 de 3,5 bits por peso en el núcleo MoE, FP8 en proyecciones densas) y separa los Per-Layer Embeddings en 81 shards NVFP4 mapeados desde RAM del host sin ocupar VRAM. El proceso de cuantización se realizó con `tools/quantize_elastic_qwen4exp.py` del repositorio `Atlas3DSS/atlas-ingine` sobre la revisión `766911a6b7369840a91dbcd95f9f997acaab6cd6` de `UD-Q6_K_XL` (158 GB). El autor reporta una variante experimental `atlas-42g` (ATLAS2 de 2,5 bits sin ponderar) que desplazaba el top-1 en sondas factuales y fue descartada. La verificación se apoya en un manifiesto (`atlas_elastic_manifest.json`, digest `6be6f0b4ea6a5d031a22ed6c0fdbeedbf6bf6a7643f9e993964f34519d27ee0f`) y en `SHA256SUMS` sobre 142 archivos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y codigo: capacidades heredadas del modelo base Qwen3.8-Flash-Next, si bien no se han medido en este checkpoint.
-- Tool calling y function calling: no verificado; el autor declara explicitamente que la calidad de tool-calling no esta medida.
-- Razonamiento multi-paso y uso como agente: no verificado en este checkpoint.
-- Capacidades multilingues: no disponibles; el modelo base probablemente las soporta, pero no hay evaluacion en esta cuantizacion.
-- Vision: excluida; el autor no incluye el `mmproj` y publica un checkpoint solo de texto.
-- Modo thinking: no confirmado para este checkpoint; el modelo base de la familia Qwen3.8 podria incluirlo, pero no hay evidencia en la informacion disponible.
-- Contexto largo: teoricamente hasta 262.144 tokens, aunque la retencion en contextos largos no esta medida y las pruebas se hicieron con `--max-ctx 8192`.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y conocimiento factual heredados del modelo base Qwen3.8-Flash-Next, aunque la calidad tras cuantización no está medida con benchmarks.
+- Capacidad multilingüe: no disponible (los idiomas del modelo no se declaran).
+- Tool calling / function calling: no verificado; la model card lo lista explícitamente como no medido.
+- Soporte de agentes y razonamiento multi-paso: no verificado.
+- Capacidades multimodales: no. El `mmproj` de visión está excluido; es un modelo de solo texto.
+- Contexto largo: el rango 8192-262144 se cita, pero la retención no está medida.
+- Modo thinking: no disponible en la información proporcionada.
+- Ejecución en una sola GPU con caché jerárquica de expertos (`TieredExpertCache`) o residente completo (`AllResident`).
 
 ## Casos de uso
 
-- Investigacion en cuantizacion extrema: el checkpoint sirve como banco de pruebas para estudiar el impacto de NVFP4, ATLAS3 y FP8 por capas en un MoE de 177B, comparando logits contra un oraculo FP32 fijado.
-- Despliegue en hardware legacy: ejecutar un modelo de 177B en una unica Tesla V100-PCIE-32GB (`sm_70`) mediante `TieredExpertCache`, util en entornos con GPUs antiguas y sin acceso a A100/H100.
-- Validacion de pipelines de compresion: verificar la consistencia de manifiestos (`atlas_elastic_manifest.json`, `hf_quant_config.json`, `model.safetensors.index.json`, `SHA256SUMS`) y digests de 130 shards como parte de un proceso de publicacion reproducible.
-- Prototipos de inferencia con presupuesto de VRAM ajustado: servir un MoE grande con `55,15 GiB` en GPU y `26,82 GiB` en host, adecuado para experimentos donde el throughput no es critico (6,06-6,12 tok/s en decodificacion greedy caliente).
-- Pruebas de paridad numerica: usar el protocolo del autor (cosine `0,97220816`, top-1 `11751 = ' Paris'`, `max_abs = 2,9486`, `rmse = 0,5951`) como referencia para validar futuras cuantizaciones o cambios en el runtime.
-- Evaluacion de riesgos de cuantizacion: medir degradacion en benchmarks y contexto largo frente a los pesos sin cuantizar, tarea que el autor deja explicitamente pendiente.
-- Despliegue experimental de chat de texto: `ingine-serve` devuelve respuestas validas con `finish_reason="stop"` en pruebas de humo HTTP, suficiente para demos controladas no criticas.
+- Inferencia de un MoE de 177B en hardware de gama alta de consumo o estación de trabajo: con `TieredExpertCache` el modelo cabe en una V100-PCIE-32GB (medido) y se dimensiona para GPUs de 24 GB, lo que permite experimentar con un modelo de escala 177B sin clúster multi-GPU.
+- Despliegue en servidor de 80-96 GB con `AllResident`: los 59,22 GB de pesos GPU más KV cache y buffers caben en A100/H100 de 80 GB o GPUs Blackwell de 96 GB, ofreciendo un endpoint OpenAI-compatible mediante `ingine-serve`.
+- Investigación en cuantización de MoE: el checkpoint sirve como caso de estudio reproducible de cuantización elástica por capas (NVFP4/ATLAS3/FP8) con manifiesto y checksums verificables.
+- Evaluación de paridad numérica: útil para comparar forward-passes frente al `UD-Q6_K_XL` dequantizado en FP32 (coseno 0,9722, top-1 `' Paris'`) en pipelines de validación de cuantizadores.
+- Prototipado de asistentes conversacionales de solo texto en entornos controlados donde se acepte el runtime `atlas-ingine` y no se requiera tool calling ni visión.
+- Benchmarking de rendimiento de decodificación en GPUs Volta: el autor midió 6,12 tok/s (re-verificado a 6,06 tok/s) en decodificación greedy de 8 tokens con caché caliente, dato útil como referencia para optimizar el runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de paridad y velocidad en su hardware de prueba:
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos medidos por el autor son de paridad numérica y velocidad en una V100-PCIE-32GB:
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Cosine vs oraculo FP32 `UD-Q6_K_XL` | 0,97220816 | V100-PCIE-32GB, `sm_70`, `TieredExpertCache` |
-| Top-1 token | `11751 = ' Paris'` | mismo setup |
-| `max_abs` | 2,9486 | mismo setup |
-| `rmse` | 0,5951 | mismo setup |
-| Decodificacion greedy caliente (8 tokens) | 6,12 tok/s / 6,06 tok/s | V100, warm cache |
-| Tiempo de carga | 3,10 s | V100 |
-| Prefill (5 tokens) | 1,31 s | V100 |
-| Prueba HTTP `ingine-serve` | "The capital of France is Paris." | `finish_reason="stop"` |
+| Metrica | Valor |
+|---|---|
+| Coseno vs `UD-Q6_K_XL` FP32 (48 capas) | 0,97220816 |
+| Top-1 en sonda factual | `' Paris'` (id 11751) |
+| max_abs / rmse | 2,9486 / 0,5951 |
+| Decodificacion greedy 8 tokens (cache caliente) | 6,12 tok/s (re-verificado 6,06 tok/s) |
+| Smoke test HTTP | `"The capital of France is Paris."` |
 
-El autor advierte que estas cifras no establecen precision en benchmarks, perplexity, calidad multi-turno, tool-calling, comportamiento de seguridad ni retencion en contexto largo.
+Benchmarks de calidad (MMLU, HumanEval, GSM8K, perplejidad), tool-calling, seguridad y retención de contexto largo: no disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: `55,15 GiB` (`59,22 GB`) para los pesos en GPU, mas KV cache y buffers del runtime. Los pesos PLE (`26,82 GiB`) residen en RAM de host.
-- GPU validadas: una unica NVIDIA Tesla V100-PCIE-32GB (`sm_70`) con `TieredExpertCache`.
-- GPU no validadas: SM120a Blackwell, GPUs de 80-96 GB con `AllResident`, SM86/SM89/SM90, y configuraciones de 24 GB con `TieredExpertCache` estan declaradas como no medidas o no soportadas.
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) en modo `AllResident`; el modo `TieredExpertCache` en 24 GB esta sin probar.
-- Despliegue: exclusivamente mediante `Atlas3DSS/atlas-ingine` (`ingine-serve`). No soporta transformers, vLLM, llama.cpp ni sglang.
-- Multi-GPU: `INGINE_TP_SIZE > 1` no esta medido ni soportado.
-- Throughput: 6,06-6,12 tok/s en decodificacion greedy caliente sobre V100; latencia de prefill con prompts largos no medida.
+- VRAM medida: V100-PCIE-32GB (`sm_70`) con `TieredExpertCache`: 4,43 GiB de pesos densos + 25,28 GiB de caché de expertos (9.819 slots).
+- VRAM dimensionada (sin medir sobre el 177B real): GPU de 24 GB con `TieredExpertCache` o GPU de 80-96 GB con `AllResident` (55,15 GiB / 59,22 GB de pesos GPU más KV cache y buffers).
+- RAM de host: >= 28,80 GB (26,82 GiB) para los 81 shards NVFP4 de PLE mapeados en memoria, más margen para el sistema operativo y el runtime.
+- Almacenamiento: ~88,04 GB (81,99 GiB) de disco.
+- GPU recomendadas: V100-32GB (medida), A100/H100 80 GB y Blackwell 96 GB (dimensionadas, sin medir); builds para `sm_86`, `sm_89`, `sm_120a` y `sm_70` vía CMake (`-DCMAKE_CUDA_ARCHITECTURES="86;89;120a"` o preset `legacy-fp16` en CUDA 12.9).
+- No cabe en GPUs de consumo de 8-16 GB según los requisitos declarados; el mínimo dimensionado es 24 GB.
+- Opciones de despliegue: exclusivamente `Atlas3DSS/atlas-ingine` (`ingine-serve`, `ingine-bench`, `INGINE_TP_SIZE=1`). No compatible con `transformers`, `vLLM`, `llama.cpp` ni `sglang`.
+- Latencia y throughput: 6,12 tok/s en decodificación greedy de 8 tokens con caché caliente en V100-32GB; throughput en frío, prefill de prompts largos y velocidad en `AllResident` sobre 80-96 GB: no medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Atlas3D/Qwen3.8-Flash-Next-atlas-56g-ingine | 87,3B (177B base) | hasta 262.144 (no verificado) | safetensors + atlas-ingine | qwen-community-1.0 | atlas-ingine |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | safetensors | qwen-community-1.0 | transformers, vLLM, etc. |
-| unsloth/Qwen3.8-Flash-Next-GGUF (`UD-Q6_K_XL`) | no disponible | no disponible | GGUF | qwen-community-1.0 | llama.cpp |
-| Atlas3D `atlas-70g` (referencia interna) | no disponible | no disponible | atlas-ingine | qwen-community-1.0 | atlas-ingine |
+| Qwen3.8-Flash-Next-atlas-56g-ingine | 177B MoE (sin verificar) | 8192-262144 (no medido) | Paridad coseno 0,9722 vs UD-Q6_K_XL; 6,12 tok/s en V100-32GB | qwen-community-1.0 | Hugging Face, solo runtime atlas-ingine |
+| Qwen/Qwen3.8-Flash-Next (base) | 177B MoE | no disponible | no disponible | qwen-community-1.0 | Hugging Face, ecosistema estándar |
+| unsloth/Qwen3.8-Flash-Next-GGUF (`UD-Q6_K_XL`) | 177B MoE (158 GB) | no disponible | no disponible | qwen-community-1.0 | Hugging Face, GGUF (llama.cpp) |
+| Variante experimental `atlas-42g` | 177B MoE | no disponible | Descartada: desplazaba el top-1 en sondas factuales | qwen-community-1.0 | Retenida por el autor |
 
-No hay datos publicos de benchmarks que permitan comparar rendimiento entre estas variantes. La comparativa se limita a parametros, formato, licencia y runtime.
+No se dispone de datos de benchmarks comparativos entre estas variantes ni frente a otros MoE de escala similar.
 
 ## Limitaciones y advertencias
 
-- Calidad no medida: perplexity, benchmarks multi-dominio, calidad multi-turno, tool-calling y retencion en contexto largo (hasta 262.144 tokens) no se han evaluado.
-- Distancia al modelo original no medida: la cuantizacion parte de un GGUF `UD-Q6_K_XL` de Unsloth, no de los pesos FP de Qwen, y el oraculo de paridad es una desquantizacion FP32 de ese mismo GGUF.
-- Acoplamiento al runtime: solo funciona con `Atlas3DSS/atlas-ingine` clonado desde `main` sin pin, por lo que cambios futuros pueden romper la carga o alterar las salidas.
-- Hardware muy restringido: solo validado en V100-PCIE-32GB; Blackwell SM120a, GPUs de 80-96 GB con `AllResident`, SM86/SM89/SM90 y 24 GB con `TieredExpertCache` no estan medidos.
-- Sin vision: el `mmproj` esta excluido; es un checkpoint solo de texto.
-- Sin soporte multi-GPU: `INGINE_TP_SIZE > 1` no esta soportado.
-- Riesgo de alucinacion y sesgos: no evaluados en esta cuantizacion; deben asumirse los del modelo base, agravados potencialmente por la compresion NVFP4/ATLAS3.
-- Licencia: Qwen Community License 1.0 con posibles restricciones para uso comercial; revisar `LICENSE` antes de desplegar en produccion.
-- Throughput bajo: 6 tok/s en V100 lo hace inadecuado para servicios interactivos de alta concurrencia.
-- Trazas de evaluacion no incluidas: el repositorio no incluye las trazas crudas de las pruebas de paridad.
-- El autor declara `certifies_zero_unknowns: false`; no hay certificacion de ausencia de incognitas.
+- No es compatible con `transformers`, `vLLM`, `llama.cpp` ni `sglang`; requiere compilar y usar `atlas-ingine`, lo que limita drásticamente su integración en stacks existentes.
+- No soporta paralelismo tensorial multi-GPU (`INGINE_TP_SIZE > 1`).
+- No es multimodal: el `mmproj` de visión está excluido.
+- La mayoría de métricas de calidad están sin medir: benchmarks generales, perplejidad, tool-calling, comportamiento de seguridad/rechazo, retención de contexto largo (8192-262144) y distancia respecto a los pesos sin cuantizar de Qwen3.8-Flash-Next.
+- El autor declara `certifies_zero_unknowns: false`: las mediciones reales cubren solo V100-PCIE-32GB con `TieredExpertCache`; `AllResident` en SM120a/80-96 GB, `TieredExpertCache` en 24 GB, ejecuciones en SM86/SM89/SM90, throughput en caché fría y prefill de prompts largos no están medidos.
+- El recuento de parámetros (177B) no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir de él.
+- Riesgo de alucinación y sesgos: no evaluados tras la cuantización; la variante `atlas-42g` ya mostró degradación del top-1 en sondas factuales, lo que indica sensibilidad de la cuantización agresiva a hechos concretos.
+- Idiomas soportados no declarados; no se garantiza cobertura multilingüe.
+- Licencia `qwen-community-1.0` (`other`): conviene revisar los términos del archivo `LICENSE` antes de uso comercial.
+- El script de inicio rápido clona la rama `main` de `atlas-ingine` sin fijar revisión, lo que introduce riesgo de reproducibilidad.
+- El repositorio ocupa 88 GB y exige >= 28,80 GB de RAM de host además de la VRAM, lo que puede ser un cuello de botella en estaciones de trabajo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Atlas3D/Qwen3.8-Flash-Next-atlas-56g-ingine
+- Modelo en Hugging Face: https://huggingface.co/Atlas3D/Qwen3.8-Flash-Next-atlas-56g-ingine
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- GGUF de origen: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF (revision `766911a6b7369840a91dbcd95f9f997acaab6cd6`)
-- Runtime: https://github.com/Atlas3DSS/atlas-ingine (rama `main`, sin pin)
-- Licencia: `LICENSE` en el repositorio de Hugging Face (Qwen Community License 1.0)
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- GGUF de origen: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Repositorio del runtime: https://github.com/Atlas3DSS/atlas-ingine
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

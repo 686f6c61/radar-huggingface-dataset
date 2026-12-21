@@ -59,5 +59,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "mradermacher/aurelia-9b-i1-GGUF - Hugging Face",
+      "url": "https://huggingface.co/mradermacher/aurelia-9b-i1-GGUF?local-app=pi",
+      "snippet": "Pull the model. # Download Lemonade from https://lemonade-server.ai/ lemonade pull mradermacher/aurelia-9b-i1-GGUF:Q4_K_M ; Run and chat with the model. lemonade ..."
+    },
+    {
+      "title": "Quantized Models for MethosPi/aurelia-9b - Hugging Face",
+      "url": "https://huggingface.co/models?other=base_model%3Aquantized%3AMethosPi%2Faurelia-9b",
+      "snippet": "Models · mradermacher/aurelia-9b-i1-GGUF · MethosPi/aurelia-9b-GGUF · mradermacher/aurelia-9b-GGUF."
+    },
+    {
+      "title": "mradermacher/aurelia-9b-GGUF - Hugging Face",
+      "url": "https://huggingface.co/mradermacher/aurelia-9b-GGUF",
+      "snippet": "Pull the model. # Download Lemonade from https://lemonade-server.ai/ lemonade pull mradermacher/aurelia-9b-GGUF:Q4_K_M ; Run and chat with the model. lemonade ..."
+    }
+  ]
 }

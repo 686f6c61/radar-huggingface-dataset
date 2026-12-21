@@ -2,99 +2,85 @@
 
 ## Resumen
 
-`whisper-large-v3-turbo-nbx` es un contenedor `.nbx` del modelo de reconocimiento automatico del habla **whisper-large-v3-turbo** de OpenAI, empaquetado por **Neurobrix** para ejecutarse con su motor de inferencia local. No se trata de un modelo nuevo ni de un fine-tune: el autor declara explicitamente que el modelo, los pesos y la licencia son los del original, y que el contenedor solo anade el grafo de computacion, los pesos, la topologia de componentes y los valores por defecto de ejecucion que necesita el motor NeuroBrix.
+Neurobrix/whisper-large-v3-turbo-nbx es un fine-tune del modelo de reconocimiento automatico del habla Whisper large-v3-turbo de OpenAI, publicado por Neurobrix y empaquetado para su ejecucion con su runtime propio basado en Triton (libreria `neurobrix`). El modelo hereda la arquitectura encoder-decoder transformer de Whisper y el checkpoint de partida de OpenAI, y se distribuye como un artefacto optimizado para inferencia local (STT) con kernels Triton, lo que apunta a reducir dependencias y mejorar el rendimiento en GPU sin salir del ecosistema local.
 
-La relevancia de este artefacto es de infraestructura, no de modelado: permite ejecutar un modelo STT de referencia sin depender del stack de PyTorch, gracias al motor Triton con kernels `nbxtensor` certificados por clase de GPU, y con planificacion automatica del reparto entre una o varias GPU, memoria host o streaming. El contenedor ocupa 1,6 GB y se distribuye bajo licencia MIT, la misma del modelo original.
+El checkpoint ocupa 5,1 GB en el repositorio de Hugging Face, lo que es coherente con un modelo de la familia large de Whisper en precision alta (los pesos originales de large-v3-turbo rondan los 809 M de parametros). Se distribuye bajo licencia MIT, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face, y esta etiquetado como tarea `automatic-speech-recognition`.
 
-Al estar construido sobre `openai/whisper-large-v3-turbo`, hereda la arquitectura encoder-decoder transformer de Whisper en su variante turbo (destilada para reducir latencia), aunque la model card de este repositorio no aporta cifras propias de parametros, contexto de audio ni resultados de benchmarks.
+Su relevancia actual radica en que Whisper large-v3-turbo es el checkpoint de referencia para transcripcion multilingue de alta calidad con coste de decodificacion reducido frente a large-v3, y esta variante ofrece un camino de despliegue alternativo (Neurobrix/Triton) para quienes necesitan inferencia local controlada, sin depender de la pila de PyTorch estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer (Whisper large-v3-turbo, heredada del modelo base; no detallada en la model card) |
-| Parametros totales | no disponible en la informacion proporcionada |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada no especificada) |
-| Tipos de cuantizacion | no disponible (el contenedor `.nbx` se distribuye como artefacto empaquetado de 1,6 GB) |
-| Idiomas soportados | no disponible en la model card de este repositorio (los del modelo base Whisper) |
+| Arquitectura | Encoder-decoder transformer (Whisper large-v3-turbo) |
+| Parametros totales | No disponible en la informacion proporcionada (checkpoint base Whisper large-v3-turbo, ~809 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (Whisper opera sobre ventanas de audio de 30 s) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible en la model card (el checkpoint base Whisper large-v3-turbo soporta multilingue) |
 | Licencia | MIT |
-| Formato de pesos | Contenedor `.nbx` (grafo de computacion + pesos + topologia + defaults de runtime) |
-| Tamano del contenedor | 1,6 GB |
-| SHA-256 | `99cf9f4b64fd9e70fbb190b2f554330adfd45e00ad8de8f5a9a442aab01ad0ab` |
-| Libreria | `neurobrix` |
-| Modelo base | `openai/whisper-large-v3-turbo` |
-| Pipeline | `automatic-speech-recognition` |
-| Backends de ejecucion | PyTorch engine o Triton engine (`nbxtensor`, sin PyTorch) |
-| Hardware soportado | GPU NVIDIA, GPU de Mac (Metal), CPU |
+| Formato de pesos | No disponible (repositorio de 5,1 GB, libreria `neurobrix`; probablemente safetensors/binarios propios, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ni modifica el modelo: es un empaquetado del checkpoint `openai/whisper-large-v3-turbo`. Por tanto, la arquitectura corresponde a la familia Whisper (encoder-decoder transformer con entrada de audio en log-Mel spectrogram y decodificacion autoregresiva de tokens de texto), en la variante *turbo* del modelo large-v3, que OpenAI disena para reducir el coste de decodificacion manteniendo calidad de transcripcion. La model card no reproduce el detalle de capas, dimensiones ocultas ni cabezas de atencion.
+El modelo parte de `openai/whisper-large-v3-turbo`, un encoder-decoder transformer disenado para reconocimiento automatico del habla. Whisper procesa audio en ventanas de 30 segundos convertidas a espectrogramas log-Mel, que el encoder transforma en representaciones y el decoder convierte en tokens de texto de forma autoregresiva. La variante `turbo` de large-v3 reduce el numero de capas del decoder respecto a large-v3, lo que disminuye la latencia de decodificacion manteniendo la calidad del encoder.
 
-En cuanto al entrenamiento, la informacion disponible no incluye numero de tokens, composicion del dataset, ni si hubo etapas de RLHF o DPO; esos datos corresponden a la model card original de OpenAI, que el autor remite explicitamente como fuente de verdad. La innovacion tecnica que anade este repositorio es el propio formato `.nbx`: un contenedor autocontenido que incluye el grafo de computacion, los pesos, la forma en que se conectan los componentes y los valores por defecto de runtime, de modo que el motor NeuroBrix puede planificar la ejecucion (una GPU, varias, streaming o host) sin intervencion manual.
-
-El motor ofrece dos rutas: el engine de PyTorch y el engine de Triton, este ultimo sin dependencia de PyTorch y basado en kernels `nbxtensor` certificados por clase de GPU. Es un cambio de runtime, no de matematica del modelo: los pesos y la licencia son los del original.
+Sobre el entrenamiento original de OpenAI (datos de audio multilingue a gran escala, con supervision debil y tareas auxiliares como deteccion de idioma y traduccion), Neurobrix aplica un fine-tune y un empaquetado especifico para su runtime `neurobrix`, con kernels Triton para ejecucion local. No se dispone en la informacion proporcionada de detalles sobre el dataset de fine-tune, el numero de tokens de audio utilizados, ni si hubo tecnicas de alineacion o RLHF (en Whisper no es habitual). Tampoco se documentan innovaciones tecnicas adicionales mas alla del empaquetado y la integracion con Triton.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (speech-to-text) sobre ficheros de audio, con el pipeline `automatic-speech-recognition`.
-- Transcripcion multilingue y traduccion al ingles, heredadas del modelo base Whisper large-v3-turbo (la model card de este repositorio no enumera idiomas concretos).
-- Ejecucion local sin servicios en la nube: el contenedor incluye todo lo necesario para correr el modelo en hardware propio.
-- Planificacion automatica de recursos: reparte el modelo entre una GPU, varias GPU, memoria host o streaming segun lo que detecte el motor.
-- Portabilidad de hardware: NVIDIA (CUDA), GPU de Mac (Metal) y CPU.
-- Ejecucion sin PyTorch mediante el engine Triton con kernels `nbxtensor`.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento explicito.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en modo offline/local.
+- Transcripcion multilingue y traduccion de audio a texto en ingles (capacidades heredadas del checkpoint base Whisper large-v3-turbo; la model card no detalla la lista de idiomas).
+- Deteccion de idioma y segmentacion con marcas de tiempo (capacidades estandar de Whisper, no confirmadas explicitamente en la informacion proporcionada).
+- Ejecucion mediante kernels Triton a traves de la libreria `neurobrix`, orientada a inferencia local en GPU.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio generativo ni modo de razonamiento extendido (etiquetas think): es un modelo exclusivamente STT.
 
 ## Casos de uso
 
-- **Transcripcion de reuniones y actas**: ejecutar `neurobrix run --model openai/whisper-large-v3-turbo --audio reunion.wav` en una estacion de trabajo con GPU consumer para obtener la transcripcion sin enviar audio a terceros, lo que simplifica el cumplimiento de proteccion de datos.
-- **Subtitulado de video en local**: integrar el contenedor en un pipeline de postproduccion que procese lotes de clips y genere subtitulos, aprovechando que el motor puede repartir la carga entre varias GPU si estan disponibles.
-- **Dictado en herramientas internas**: exponer el modelo como servicio STT dentro de una aplicacion de escritorio o web corporativa, con el engine Triton para evitar arrastrar la dependencia de PyTorch en la imagen de despliegue.
-- **Despliegue en macOS para equipos de investigacion**: usar la ruta Metal en Mac para prototipar y validar transcripciones sin acceso a servidores con GPU NVIDIA.
-- **Procesamiento por lotes en CPU**: en entornos sin GPU, ejecutar el modelo en CPU para transcripciones no urgentes (archivos historicos, auditorias) donde el throughput no es critico.
-- **Evaluacion de motores de inferencia**: comparar el engine PyTorch frente al engine Triton con kernels `nbxtensor` sobre el mismo checkpoint, midiendo latencia y uso de memoria por clase de GPU.
-- **Base para pipelines ASR propios**: al ser un contenedor reproducible con SHA-256 fijo, sirve como artefacto versionado en un registro interno de modelos para pipelines de datos de voz.
+- Transcripcion de reuniones y videollamadas: el modelo convierte grabaciones en texto con marcas de tiempo, adecuado para actas automaticas y busqueda sobre el contenido hablado gracias a la calidad del checkpoint large-v3-turbo.
+- Subtitulado automatico de video: generacion de subtitulos en multiples idiomas y traduccion al ingles, util en pipelines de postproduccion donde se requiere inferencia local sin enviar audio a la nube.
+- Atencion al cliente con analitica de llamadas: transcripcion masiva de grabaciones de call center para alimentar sistemas de analisis de sentimiento y control de calidad, con la ventaja de que el modelo corre en infraestructura propia.
+- Dictado y notas de voz en aplicaciones de productividad: integracion en apps de escritorio o moviles con GPU local para convertir voz en texto sin conexion, reduciendo latencia y coste por uso.
+- Documentacion clinica o legal: transcripcion de consultas o vistas orales donde la confidencialidad exige procesamiento local y no se puede depender de APIs externas.
+- Accesibilidad: generacion de transcripciones en tiempo casi real para personas con discapacidad auditiva en eventos o clases, desplegando el modelo en una GPU consumer o de servidor cercana.
+- Pipeline de datos para entrenamiento de modelos de lenguaje: conversion de corpus de audio (podcasts, entrevistas) a texto para construir datasets, aprovechando la licencia MIT para uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio no incluye WER, latencia ni throughput, y remite a la model card original de OpenAI para cualquier metrica del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible en la informacion proporcionada. El contenedor pesa 1,6 GB, lo que da una cota inferior del espacio de almacenamiento, no de la VRAM en ejecucion.
-- **GPU recomendadas**: no se especifican modelos concretos. El motor soporta GPU NVIDIA (CUDA), GPU de Mac (Metal) y CPU.
-- **GPU consumer**: no se confirma ni se descarta; la model card no indica requisitos minimos por clase de GPU, solo que existen kernels `nbxtensor` certificados por clase de GPU.
-- **Opciones de despliegue**: CLI de NeuroBrix (`pip install neurobrix`, `neurobrix import`, `neurobrix run`), con engine PyTorch o engine Triton. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este contenedor.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia, Whisper large-v3-turbo en fp16 requiere del orden de 2-3 GB de VRAM, y en fp32 alrededor de 3-4 GB, mas el overhead de activaciones y del runtime.
+- GPU recomendadas: no especificadas por el autor. Por tamano del checkpoint, cabria en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de servidor como A100 o H100 para alto throughput.
+- Compatibilidad con GPU consumer: previsiblemente si, dado que el modelo base cabe en GPUs de 6-8 GB o superiores; no confirmado por el autor.
+- Opciones de despliegue: la libreria `neurobrix` con kernels Triton es el camino documentado por el autor. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (Whisper no es un modelo de texto puro, por lo que vLLM/llama.cpp no aplican directamente; si aplicarian servidores STT como faster-whisper o WhisperX, aunque no estan confirmados para este empaquetado).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `Neurobrix/whisper-large-v3-turbo-nbx` | no disponible | no disponible | no disponible | MIT | Hugging Face + hub NeuroBrix (`.nbx`, 1,6 GB) |
-| `openai/whisper-large-v3-turbo` (original) | no disponible en la informacion | no disponible | no disponible | MIT | Hugging Face |
-| `nvidia/parakeet-tdt-1.1b` (segun docs de NeuroBrix) | 1,1 B (TDT) | no disponible | no disponible | no disponible | Contenedor `.nbx` de 4,0 GiB en el hub NeuroBrix |
+| Modelo | Parametros | Contexto de audio | Licencia | Notas |
+|---|---|---|---|---|
+| Neurobrix/whisper-large-v3-turbo-nbx | ~809 M (heredado) | Ventanas de 30 s | MIT | Fine-tune con runtime Triton propio, acceso gated |
+| openai/whisper-large-v3-turbo | ~809 M | Ventanas de 30 s | MIT | Checkpoint base oficial, ecosistema PyTorch/Transformers |
+| openai/whisper-large-v3 | ~1,55 B | Ventanas de 30 s | MIT | Mayor calidad, mayor coste de decodificacion |
+| faster-whisper (CTranslate2) | ~809 M (turbo) | Ventanas de 30 s | MIT (modelo base) | Implementacion optimizada de referencia para produccion |
 
-La unica diferencia verificable entre el primer y el segundo modelo es el formato y el runtime: mismo checkpoint, misma licencia, distinto motor de ejecucion. Frente a Parakeet TDT 1.1B, el contenedor de Whisper es mas pequeno (1,6 GB frente a 4,0 GiB), pero no hay datos publicados para comparar calidad de transcripcion.
+No se dispone de datos de rendimiento comparativo especificos de esta variante frente a los modelos anteriores.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo nuevo**: cualquier limitacion del checkpoint original de OpenAI (sesgos, alucinaciones en audio con ruido o silencios largos, errores en acentos y dominios especificos) se aplica sin cambios.
-- **Riesgo de alucinacion**: los modelos Whisper pueden generar texto plausible en segmentos sin habla o con audio degradado; conviene validar en produccion con deteccion de actividad de voz.
-- **Idiomas no documentados**: la model card de este repositorio no enumera idiomas soportados; hay que consultar la del modelo base.
-- **Sin benchmarks propios**: no hay evidencia publicada en este repositorio sobre latencia, throughput o WER del contenedor frente a otras rutas de ejecucion.
-- **Dependencia del ecosistema NeuroBrix**: el uso esta ligado a la CLI y al motor de NeuroBrix; no se documenta exportacion a GGUF, safetensors sueltos ni compatibilidad con vLLM, llama.cpp u Ollama.
-- **Madurez del artefacto**: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es nula.
-- **Licencia MIT**: permite uso comercial, pero se debe conservar el aviso de copyright y verificar los terminos del modelo base en su model card original.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que anade friccion a pipelines automatizados.
+- La model card no documenta el dataset de fine-tune ni los idiomas efectivamente soportados; el comportamiento multilingue se asume heredado del checkpoint base pero no esta verificado.
+- Riesgo de alucinacion inherente a Whisper en audio con ruido, silencios largos o dominios muy especializados (terminologia medica, jerga tecnica).
+- Dependencia de la libreria `neurobrix` y de kernels Triton: el despliegue esta atado a un runtime poco extendido, con menor comunidad y soporte que Transformers o faster-whisper.
+- Licencia MIT favorable al uso comercial, pero conviene revisar las condiciones del acceso gated y los terminos del modelo base de OpenAI.
+- No se documentan cuantizaciones disponibles ni formatos alternativos (GGUF, ONNX), lo que limita opciones de despliegue en entornos sin GPU o con VRAM reducida.
+- El modelo es exclusivamente STT: no sirve para generacion de texto, razonamiento ni tareas multimodales mas alla del audio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Neurobrix/whisper-large-v3-turbo-nbx
+- Hugging Face: https://huggingface.co/Neurobrix/whisper-large-v3-turbo-nbx
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Descarga del contenedor en el hub NeuroBrix: https://neurobrix.org/models/openai/whisper-large-v3-turbo
-- Documentacion de NeuroBrix: https://docs.neurobrix.org/
-- Hub de NeuroBrix: https://neurobrix.org
-- Repositorio GitHub de NeuroBrix: https://github.com/NeuroBrix
-- Kernels `nbxtensor`: https://github.com/NeuroBrix/nbxtensor
-- Canal de YouTube: https://www.youtube.com/@NeuroBrix
+- Paper de Whisper (referencia del checkpoint base): https://arxiv.org/abs/2212.04356
+- Repositorio oficial de Whisper de OpenAI: https://github.com/openai/whisper

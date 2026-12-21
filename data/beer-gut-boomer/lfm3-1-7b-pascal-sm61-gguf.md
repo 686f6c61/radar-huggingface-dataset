@@ -2,94 +2,96 @@
 
 ## Resumen
 
-LFM3-1.7B-Pascal-sm61-GGUF es una redistribución cuantizada en formato GGUF del modelo base LiquidAI/LFM3-1.7B, publicada por el usuario Beer-Gut-Boomer. El objetivo declarado es ofrecer una versión optimizada específicamente para GPUs NVIDIA Pascal (arquitectura sm_61, desde GT 1030 hasta Tesla P40 y Quadro P6000) y para hosts antiguos con CPU Ivy Bridge (AVX1+F16C, sin AVX2 ni FMA), un nicho que las cuantizaciones comunitarias habituales suelen dejar desatendido.
+LFM3-1.7B-Pascal-sm61-GGUF es una redistribución cuantizada en formato GGUF del modelo base LiquidAI/LFM3-1.7B, publicada por el usuario Beer-Gut-Boomer. Su particularidad no está en la arquitectura del modelo (heredada íntegramente del original de LiquidAI), sino en el pipeline de cuantización y ajuste aplicado: un LoRA de SFT orientado a código y tool calling, calibración con `llama-imatrix` sobre un corpus de aproximadamente 630.000 tokens, y una cuantización K-quant estricta (Q4_K, Q6_K, Q8_0) auditada para hardware NVIDIA Pascal `sm_61` (GT 1030, GTX 1050 Ti, GTX 1070/1080, Tesla P40, Quadro P6000).
 
-El autor aplica un pipeline propio que combina un LoRA de ajuste fino supervisado sobre proyecciones de atención (r=16, lora_alpha=32, 100 pasos, 3.783 ejemplos verificados de código y tool calling), una calibración con `llama-imatrix` sobre un corpus de aproximadamente 630.000 tokens con predominio de código Python/C++17/CUDA, y una cuantización estricta en K-quant lineal (Q4_K, Q6_K, Q8_0) con auditoría automática que garantiza la ausencia de tensores BF16, F16, IQ*, Q3_K, Q5_K y MXFP4.
+El objetivo declarado es cubrir un nicho concreto: GPUs Pascal sin Tensor Cores y con tasa FP16 nativa de 1:64, donde las cuantizaciones comunitarias estándar (orientadas a Ampere/Hopper o a CPUs con AVX2/AVX-512) rinden peor. El autor impone un perfil de cuantización lineal par (Q4_K/Q6_K/Q8_0 con normas y routers en F32) que evita tensores BF16, F16, IQ*, Q3_K, Q5_K y MXFP4, y verifica la ausencia de esos formatos mediante un script de auditoría propio (`pascal_gguf_audit.py`) más sumas SHA256.
 
-Es relevante porque demuestra un flujo reproducible para mantener modelos modernos de 1,7B parámetros operativos en hardware de hace más de una década, con énfasis en la compatibilidad con instrucciones INT8 `__dp4a` de Pascal y en la preservación de la precisión en tareas de código y llamadas a herramientas. El repositorio tiene un tamaño de 2,9 GB y muy poca tracción pública (17 descargas, 0 likes).
+El repositorio ocupa 2,9 GB e incluye varias tallas GGUF; el fichero Q4_K más pequeño pesa 0,98 GiB y está pensado para caber en una GT 1030 de 2 GB. La licencia es "other", remitiendo a la LFM Open License del modelo base de LiquidAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base LiquidAI/LFM3-1.7B) |
-| Parametros totales | 1,7B (segun el nombre del modelo base) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 (K-quant lineal); normas y routers en F32 |
-| Idiomas soportados | No disponibles |
-| Licencia | other (LFM Open License, heredada del modelo base) |
-| Formato de pesos | GGUF (safetensors no incluido en este repo) |
+| Arquitectura | no disponible (heredada de LiquidAI/LFM3-1.7B; el repo solo documenta el pipeline de cuantizacion GGUF) |
+| Parametros totales | aproximadamente 1,7B (segun el nombre del modelo base; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona KV de 131K en el contexto de planificacion de VRAM multi-GPU, sin confirmar el contexto nativo del modelo) |
+| Tipos de cuantizacion | Q4_K, Q6_K, Q8_0 (perfil lineal estricto; sin BF16, F16, IQ*, Q3_K, Q5_K ni MXFP4) |
+| Idiomas soportados | no disponible |
+| Licencia | other (LFM Open License del modelo base LiquidAI/LFM3-1.7B) |
+| Formato de pesos | GGUF (llama.cpp / ik_llama.cpp / sFNX / PolyStrata) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo base LiquidAI/LFM3-1.7B, cuyos detalles internos (tipo de transformer, atencion, contexto nativo) no se describen en la informacion proporcionada. Lo que sí se documenta es el proceso de adaptacion y cuantizacion aplicado por el autor.
+La arquitectura subyacente es la del modelo LiquidAI/LFM3-1.7B, que no se detalla en la información disponible. Lo que sí documenta la model card es el proceso aplicado sobre ese base:
 
-El pipeline tiene tres fases. Primero, un LoRA SFT de 100 pasos sobre las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj` con rango 16, alpha 32, learning rate 2e-5 y scheduler coseno, entrenado sobre 3.783 ejemplos de código y tool calling verificados por ejecución, sin solapamiento con el conjunto de evaluación `coding_eval_v1`; el adaptador se fusiona en BF16. Segundo, una calibración con `llama-imatrix` sobre un corpus de aproximadamente 630.000 tokens compuesto por un 40% de Python/C++17/CUDA sm_61, un 25% de tool calling y JSON, un 20% de matemáticas y razonamiento, y un 15% de prosa, para proteger los pesos sensibles al código frente a la pérdida por cuantización a 4 bits. Tercero, cuantizacion estricta a K-quant lineal con auditoría mediante `pascal_gguf_audit.py` y verificación SHA256SUMS.
+1. **LoRA de SFT para código y tool calling**: 100 pasos sobre las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`), con r=16, `lora_alpha=32`, `lr=2e-5` y schedule coseno. El dataset son 3.783 ejemplos de código y etiquetas de tool call verificados por ejecución (`train_sft.jsonl`), con solapamiento cero respecto a los holdouts de `coding_eval_v1`. El adaptador se fusiona después en BF16.
+2. **Calibración con `llama-imatrix`**: corpus de aproximadamente 630.000 tokens con 40% Python/C++17/CUDA `sm_61`, 25% tool call/JSON, 20% matemáticas y razonamiento, y 15% prosa. Se usa para calcular pesos de importancia de activaciones (tipo Fisher) que guían el redondeo de Q4_K/Q6_K.
+3. **Cuantización K-quant lineal y auditoría**: solo Q4_K/Q6_K/Q8_0 más normas y routers en F32, verificado con `pascal_gguf_audit.py` (0 tensores prohibidos) y SHA256SUMS.
 
-La motivación técnica es que Pascal sm_61 carece de Tensor Cores y tiene una tasa nativa de FP16 de 1:64, pero soporta instrucciones INT8 `__dp4a` rápidas. El bloque `block_q4_K` (144 bytes, con `qs[128]`) se alinea a líneas de caché GPU de 128 bytes y descomprime nibbles de 4 bits en dos operaciones ALU antes de `__dp4a`, evitando las tablas de búsqueda de 9 operaciones de IQ4_XS y el tráfico extra de máscaras de Q5_K.
+La justificación técnica del perfil es explícita: Pascal `sm_61` no tiene Tensor Cores, su tasa FP16 nativa es 1:64 y sí dispone de INT8 `__dp4a` rápido. El bloque `block_q4_K` (144 B, `qs[128]`) se alinea a líneas de caché de 128 B y desempaqueta nibbles de 4 bits en dos operaciones ALU antes del `__dp4a`, evitando las tablas de búsqueda de 9 operaciones de `IQ4_XS` y el tráfico extra de máscaras de `Q5_K`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y otros idiomas (idiomas no confirmados en la ficha).
-- Generacion de codigo con enfasis en Python, C++17 y CUDA sm_61, reforzada por el LoRA SFT y la calibracion imatrix.
-- Soporte de tool calling y function calling mediante formato JSON estructurado, reforzado durante el ajuste fino.
-- Razonamiento de multiples pasos y agentes, segun los ejemplos de entrenamiento con etiquetas think y tool_call.
-- Matematicas y razonamiento, presentes en un 20% del corpus de calibracion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Generación de código, reforzada por el LoRA de SFT sobre ejemplos Python/C++17/CUDA verificados por ejecución.
+- Tool calling / function calling con formato JSON, reforzado explícitamente durante el SFT y la calibración imatrix.
+- Razonamiento matemático y de varios pasos (20% del corpus de calibración).
+- Capacidades multilingües: no disponibles en la información del repo.
+- Modo thinking: la model card menciona etiquetas think en el contexto de RL sobre tool call, pero no se documenta un modo thinking específico de este modelo.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de codigo en estaciones de trabajo antiguas: el modelo puede generar y completar codigo Python, C++17 y CUDA en equipos con GT 1030, GTX 1050 Ti o Quadro P2000, donde las cuantizaciones estandar no se ejecutan con eficiencia. La calibracion imatrix sobre codigo protege la sintaxis y las estructuras JSON.
-- Automatizacion de tool calling en pipelines de agentes: el LoRA SFT sobre ejemplos de tool_call verificados permite emitir llamadas a funciones en JSON de forma fiable, integrable en flujos multi-paso con contexto conversacional.
-- Generacion de scripts de mantenimiento y automatizacion en entornos con CPU Ivy Bridge sin AVX2: al estar cuantizado en K-quant lineal compatible con `__dp4a` y con auditoría de tensores prohibidos, puede ejecutarse en llama.cpp sin caer en kernels no soportados.
-- Prototipado de asistentes conversacionales en hardware de bajo presupuesto: con el archivo Q4_K de 0,98 GiB cabe en una GT 1030 de 2 GB y permite iterar sobre prompts y esquemas de herramientas sin necesidad de GPUs modernas.
-- Educacion e investigacion sobre cuantizacion: el repositorio documenta un pipeline reproducible de LoRA, imatrix y auditoría de GGUF que sirve como referencia para estudiar el impacto de la cuantizacion en modelos pequeños.
-- Despliegue en servidores de inferencia con GPUs Pascal heredadas (Tesla P40, Quadro P6000): el autor documenta recetas para motores como `ik_llama.cpp`, `llama.cpp` personalizado y PolyStrata para configuraciones in-VRAM y out-of-VRAM.
-- Evaluacion de calidad de cuantizaciones en tareas de codigo: al comparar Q4_K, Q6_K y Q8_0 sobre el mismo modelo base, permite medir la degradacion introducida por la cuantizacion en benchmarks de programacion.
+- **Inferencia en GPUs Pascal de gama baja (GT 1030 2 GB, P400, P620)**: el fichero Q4_K de 0,98 GiB es la talla recomendada para el tier de 2 GB. El perfil K-quant lineal y la alineación a 128 B reducen el coste de desempaquetado en `sm_61` sin Tensor Cores, donde otras cuantizaciones comunitarias penalizan más.
+- **Estaciones de trabajo antiguas con CPU AVX1 (Ivy Bridge, sin AVX2/FMA/BMI2)**: la model card cita explícitamente este escenario (por ejemplo, un Z420 con RTX 1050 Ti de 4 GB) y recomienda `PolyStrata` (`strata-poly`) cuando los pesos exceden la VRAM de una sola tarjeta.
+- **Asistente de código en local para entornos sin GPU moderna**: el LoRA de SFT sobre 3.783 ejemplos verificados por ejecución y la calibración imatrix con 40% de Python/C++17/CUDA están orientados a preservar sintaxis y estructuras de código tras la cuantización a 4 bits.
+- **Generación de tool calls y JSON estructurado**: el 25% del corpus de calibración son tool call/JSON, y el SFT refuerza el formato. Es adecuado para pipelines donde el modelo debe emitir llamadas a funciones en JSON con esquema fijo.
+- **Despliegue con `llama.cpp` / `ik_llama.cpp` / `sFNX` en una sola GPU**: la matriz de motores del repo cubre cuatro cuadrantes (una GPU en VRAM, una GPU con offload, multi-GPU en VRAM y multi-GPU con offload), lo que facilita elegir motor según la VRAM disponible.
+- **Pruebas de cuantización y auditoría reproducibles**: el repo incluye `pascal_gguf_audit.py` y SHA256SUMS, útil para equipos que necesitan verificar que un GGUF no contiene tensores incompatibles con `sm_61` antes de desplegarlo.
+- **Prototipado de agentes multi-paso en hardware legacy**: el modelo base de 1,7B y las etiquetas de tool call permiten montar bucles de razonamiento con llamadas a herramientas en máquinas que no pueden ejecutar modelos de mayor tamaño.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el pipeline de entrenamiento y auditoría, pero no incluye tablas de MMLU, HumanEval, GSM8K ni métricas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K ocupa 0,98 GiB en disco y se indica como opcion de menor consumo, apta para GT 1030 de 2 GB. Los tamaños de Q6_K y Q8_0 no aparecen completos en la informacion proporcionada.
-- GPU recomendadas para sm_61: GT 1030 (2 GB, Q4_K), GTX 1050 Ti (4 GB, Q8_0), Quadro P2000/P2200, GTX 1070/1080, Quadro P5000, GTX 1080 Ti, Tesla P40, Quadro P6000.
-- Cabe en GPU de consumo: si, en GT 1030 y GTX 1050 Ti con las cuantizaciones indicadas.
-- Opciones de despliegue: `llama.cpp` personalizado para sm_61, `ik_llama.cpp` (sm_61), `Pascal-GP102-sFNX-Port`, y `PolyStrata` (`strata-poly`) para configuraciones out-of-VRAM. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Requisitos de CPU: el pipeline apunta a hosts Ivy Bridge con AVX1+F16C y sin AVX2, FMA ni BMI2.
+- **VRAM estimada**: el fichero Q4_K más pequeño ocupa 0,98 GiB en disco, por lo que cabe holgadamente en 2 GB de VRAM con margen para el contexto. Las tallas Q6_K y Q8_0 son mayores (el repo completo ocupa 2,9 GB), pero no se detalla el tamaño exacto de cada fichero en la información disponible.
+- **GPU recomendadas (Pascal `sm_61`)**: GT 1030 2 GB (Q4_K), GTX 1050 Ti 4 GB (Q8_0), Quadro P2000/P2200, GTX 1070/1080, Quadro P5000, GTX 1080 Ti, Tesla P40, Quadro P6000.
+- **Cabe en GPU de consumo**: sí, en GT 1030, GTX 1050 Ti y superiores de la generación Pascal. La model card no menciona GPUs no Pascal, aunque el formato GGUF es portable a otros backends.
+- **Opciones de despliegue**: `llama.cpp` (custom `sm_61`), `ik_llama.cpp`, `sFNX` (`Pascal-GP102-sFNX-Port`), y `PolyStrata` (`strata-poly`) para escenarios con offload a RAM de sistema. El repo también menciona `llama-cpp` como etiqueta.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion orientada a Pascal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Pascal-sm61-GGUF | 1,7B | No disponible | Si (Q4_K/Q6_K/Q8_0 auditados) | other (LFM Open License) | Hugging Face, 17 descargas |
-| LiquidAI/LFM3-1.7B | 1,7B | No disponible | No (pesos originales) | other (LFM Open License) | Hugging Face |
-| Cuantizaciones GGUF comunitarias de LFM3-1.7B | 1,7B | No disponible | No (orientadas a Ampere/Hopper y AVX2/AVX-512) | other (LFM Open License) | Hugging Face |
+| LFM3-1.7B-Pascal-sm61-GGUF | ~1,7B | no disponible | GGUF (Q4_K/Q6_K/Q8_0) | other (LFM Open License) | Cuantizacion auditada para Pascal `sm_61` con LoRA de codigo/tool call |
+| LiquidAI/LFM3-1.7B | ~1,7B | no disponible | safetensors (formato original) | LFM Open License | Modelo base sin cuantizar ni ajuste adicional |
+| Cuantizaciones GGUF comunitarias de LFM3-1.7B | ~1,7B | no disponible | GGUF (perfil variable) | segun autor | Sin auditoria especifica para `sm_61`; pueden incluir IQ*, Q3_K, Q5_K o F16 |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a caracteristicas estructurales y de compatibilidad de hardware.
+La diferencia principal frente al modelo base es el LoRA de código/tool call y la calibración imatrix; frente a otras cuantizaciones GGUF comunitarias, el perfil lineal estricto y la auditoría de tensores orientados a hardware Pascal sin Tensor Cores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion proporcionada; al derivar de LFM3-1.7B, hereda los sesgos del modelo base.
-- Riesgo de alucinacion: no cuantificado; el ajuste fino en codigo y tool calling puede reducir errores de formato pero no elimina las alucinaciones de contenido.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no se especifican; el LoRA SFT se centro en codigo y tool calling, lo que puede sesgar el comportamiento hacia esas tareas.
-- Restricciones de licencia: la licencia es "other" y remite a la LFM Open License del modelo base; es necesario revisar sus terminos antes de uso comercial.
-- Advertencias de produccion: el modelo tiene muy poca traccion publica (17 descargas, 0 likes) y el pipeline esta vinculado a repositorios personales del autor; conviene validar el comportamiento en el caso de uso concreto antes de desplegarlo.
-- El recuento de parametros no esta verificado en la ficha de Hugging Face; el tamaño de 1,7B proviene del nombre del modelo base.
-- La auditoría garantiza ausencia de ciertos tipos de tensor, pero no sustituye una evaluacion de calidad especifica del dominio de aplicacion.
+- **Licencia**: "other", sujeta a la LFM Open License del modelo base LiquidAI/LFM3-1.7B. No se detallan en la información disponible las restricciones concretas para uso comercial; es necesario consultar la licencia upstream antes de desplegar en producción.
+- **Modelo de nicho**: el pipeline está optimizado para Pascal `sm_61` y CPUs AVX1. En hardware moderno (Ampere, Hopper, CPUs AVX2/AVX-512) el perfil K-quant lineal puede no ser óptimo frente a cuantizaciones con IQ* o formatos nativos de Tensor Cores.
+- **Alcance del ajuste**: el LoRA de SFT se aplicó solo sobre las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `o_proj`) durante 100 pasos. No hay evidencia en la información disponible de mejoras en otras capacidades (razonamiento general, matemáticas, multilingüismo).
+- **Idiomas**: no se documentan los idiomas soportados; no se puede asumir un rendimiento multilingüe sin verificación.
+- **Riesgo de alucinación**: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación para esta versión ajustada.
+- **Contexto**: la model card menciona KV de 131K solo en el contexto de planificación de VRAM multi-GPU; no confirma el contexto nativo del modelo, por lo que no debe asumirse esa cifra como ventana efectiva.
+- **Reproducibilidad**: el autor proporciona SHA256SUMS y un script de auditoría, pero no se detalla la versión exacta de `llama.cpp`/`ik_llama.cpp` usada para generar los GGUF.
+- **Recuento de parámetros no verificado**: la información de Hugging Face advierte explícitamente de que el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Beer-Gut-Boomer/LFM3-1.7B-Pascal-sm61-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Beer-Gut-Boomer/LFM3-1.7B-Pascal-sm61-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Repositorio del pipeline: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory
 - Script de auditoría: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory/blob/main/scripts/pascal_gguf_audit.py
 - Matriz de motores: https://github.com/Hypo30285/Pascal-sm61-LLM-Training-Factory/blob/main/ENGINE_MODEL_MATRIX.md
 - Motor sFNX para GP102: https://github.com/Hypo30285/Pascal-GP102-sFNX-Port
 - PolyStrata: https://github.com/Hypo30285/PolyStrata-on-13-year-old-Z420-with-RTX-1050Ti-4GB
-- Motor Q4R sFNX Race: https://github.com/Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race
-- Motor Qwen3.8-27B sFNX: https://github.com/Hypo30285/Qwen-3.8-27B-Dense-sFNX-DFlash2-Inference-Engine
+- Q4R sFNX Race: https://github.com/Hypo30285/Qwen4-35B-A3B-Pascal-GP102-sFNX-Race
+- Qwen3.8-27B sFNX: https://github.com/Hypo30285/Qwen-3.8-27B-Dense-sFNX-DFlash2-Inference-Engine

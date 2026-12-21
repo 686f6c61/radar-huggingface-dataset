@@ -2,85 +2,91 @@
 
 ## Resumen
 
-DictaLM-3.0-Nemotron-12B-Hebrew-Summarization-GRPO es un modelo de lenguaje de 12.310.001.152 parámetros (aproximadamente 12,3 mil millones) especializado en resumen de texto en hebreo. Lo publica el usuario de Hugging Face `maayanorner` y deriva del modelo base `dicta-il/DictaLM-3.0-Nemotron-12B-Base`, desarrollado por Dicta (Israel). El modelo ha sido ajustado mediante LoRA SFT en BF16 seguido de GRPO (Group Relative Policy Optimization) con un verificador de rúbrica holística, sobre una versión auditada del conjunto de datos HebSummaries (2.616 ejemplos de entrenamiento, 278 de validación y 294 de test).
+DictaLM-3.0-Nemotron-12B-Hebrew-Summarization-GRPO es un modelo de lenguaje de 12.310.001.152 parámetros especializado en resumen de texto en hebreo, publicado por el usuario maayanorner sobre el checkpoint base dicta-il/DictaLM-3.0-Nemotron-12B-Base. El modelo ha sido sometido a un post-entrenamiento en dos fases: primero un ajuste supervisado con LoRA (SFT) y después un refinamiento mediante GRPO (Group Relative Policy Optimization) empleando DeepSeek-V4.1-Flash como verificador. El conjunto de datos utilizado es un subconjunto auditado de IAHLT HebSummaries con 2.616 ejemplos de entrenamiento, 278 de validación y 294 de prueba.
 
-El problema que resuelve es concreto: la generación de resúmenes de calidad en hebreo, un idioma con relativamente pocos recursos en el ecosistema de modelos abiertos. Al partir de un modelo base (sin plantilla de chat), el ajuste se ha orientado a una única tarea con un formato de prompt muy específico, lo que lo hace adecuado para pipelines de resumen controlados pero poco flexible para uso conversacional general.
+La relevancia de este modelo radica en que cubre una tarea y un idioma con escasa representación en el ecosistema open source: el resumen abstractivo de calidad en hebreo moderno. Al partir de un checkpoint base de la familia Nemotron (arquitectura nemotron_h, con código personalizado y soporte nativo en transformers), el modelo hereda la eficiencia de esa arquitectura y añade una especialización clara para una tarea concreta, lo que lo hace útil para medios de comunicación, organismos públicos y desarrolladores que necesiten procesar documentación en hebreo sin depender de APIs cerradas.
 
-Su relevancia radica en que combina un modelo base de arquitectura Nemotron (familia de NVIDIA) con un ajuste fino reforzado mediante GRPO, una técnica de optimización de políticas que ha ganado tracción para alinear modelos generativos con criterios de calidad verificables. El repositorio ocupa 24,6 GB en pesos safetensors en precisión BF16.
+El modelo se publica en formato safetensors con pesos fusionados en BF16 (el repositorio pesa 24,6 GB) y no dispone de plantilla de chat: el autor documenta un formato de prompt exacto con una instrucción en hebreo y un delimitador final. La licencia no está declarada en la información disponible.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Nemotron-H (transformer, según el tag `nemotron_h`; detalles internos no disponibles) |
-| Parametros totales | 12.310.001.152 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | nemotron_h (transformer con código personalizado, `custom_code`) |
+| Parámetros totales | 12.310.001.152 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (pesos completos fusionados); no se documentan otras cuantizaciones |
+| Tipos de cuantización | no disponible (los pesos publicados están en BF16) |
 | Idiomas soportados | hebreo (`he`) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (transformers, requiere `custom_code`) |
+| Formato de pesos | safetensors (BF16 fusionado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Nemotron-H del modelo base `dicta-il/DictaLM-3.0-Nemotron-12B-Base`, un transformer de aproximadamente 12,3 mil millones de parámetros. No se dispone de información detallada sobre el número de capas, dimensiones de atención, mecanismos de atención lineal o datos de preentrenamiento del modelo base en la información proporcionada.
+El modelo se basa en el checkpoint dicta-il/DictaLM-3.0-Nemotron-12B-Base, identificado en los metadatos como arquitectura `nemotron_h` con código personalizado (`custom_code`), lo que implica que requiere `trust_remote_code` o una versión de transformers que reconozca ese tipo de modelo. No se dispone de detalles adicionales sobre el número de capas, dimensión oculta, mecanismo de atención ni sobre el número de tokens con los que se preentrenó el checkpoint base.
 
-El ajuste fino se realizó en dos fases: primero un SFT con LoRA en precisión BF16 sobre el conjunto HebSummaries auditado (2.616 ejemplos de entrenamiento, 278 de validación, 294 de test), y después una fase de GRPO con un verificador de rúbrica holística identificado como `deepseek-v4.1-flash-1017`. Los pesos publicados son los pesos completos fusionados en BF16. Al derivar de un modelo base sin plantilla de chat, el modelo exige un formato de prompt exacto con prefijo y sufijo en hebreo, sin etiquetas de chat.
+El post-entrenamiento se realizó en dos etapas documentadas por el autor: una primera fase de SFT con LoRA sobre un subconjunto auditado de IAHLT HebSummaries (2.616 ejemplos de entrenamiento, 278 de validación y 294 de prueba) y una segunda fase de GRPO en la que se utilizó DeepSeek-V4.1-Flash como verificador para puntuar las salidas. Los pesos finales se publican fusionados en BF16. No se documenta el uso de RLHF, DPO ni de técnicas de decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de resúmenes en hebreo de artículos y textos largos.
-- Formato de prompt específico obligatorio: prefijo `סכם את הכתבה הבאה בעברית:` seguido del artículo y sufijo `סיכום:` con salto de línea final.
-- Generación de texto autoregresiva con parámetros de muestreo recomendados (temperature 0.6, top_p 0.95, top_k 20, max_new_tokens 1024).
-- Capacidad multilingüe limitada al hebreo según los metadatos del modelo.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la información disponible.
-- No dispone de plantilla de chat; no está pensado para conversación multi-turno.
+- Generación de texto en hebreo con foco específico en resumen abstractivo de artículos y documentos.
+- Sigue un formato de prompt concreto: instrucción en hebreo, cuerpo del artículo y delimitador `סיכום:` con salto de línea final.
+- No dispone de plantilla de chat: no está entrenado para conversación multi-turno ni para roles de sistema/usuario/asistente.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Capacidad multilingüe limitada al hebreo según los metadatos (`language: he`).
+- No se documentan capacidades de visión, audio, modo de razonamiento extendido ni etiquetas think.
 
 ## Casos de uso
 
-- Resumen automático de artículos periodísticos en hebreo: el modelo está ajustado específicamente sobre HebSummaries, por lo que puede condensar noticias y artículos de divulgación en párrafos coherentes en hebreo siguiendo el formato de prompt requerido.
-- Resumen de entradas enciclopédicas y documentación técnica en hebreo: los ejemplos de la model card muestran resúmenes de artículos de Wikipedia y de ciencia divulgativa (por ejemplo, sobre difusores ultrasónicos), lo que lo hace útil para bases de conocimiento en hebreo.
-- Integración en pipelines de procesamiento de contenido editorial: al tener un formato de prompt fijo y determinista, puede encadenarse en un pipeline batch que reciba artículos y devuelva resúmenes con parámetros de muestreo controlados.
-- Sistemas de resumen para medios de comunicación o agregadores de noticias en hebreo: el ajuste con GRPO orientado a rúbrica de calidad busca reducir resúmenes pobres o incompletos, adecuado para producción editorial con revisión humana.
-- Generación de resúmenes para accesibilidad o lectura rápida: artículos largos en hebreo pueden condensarse a un párrafo para lectores que necesitan una visión general.
-- Investigación en ajuste fino con RL para idiomas de bajos recursos: el modelo sirve como referencia reproducible de una pipeline SFT + GRPO sobre un modelo base Nemotron en hebreo, útil para investigadores que quieran replicar el enfoque en otros dominios o idiomas.
-- Evaluación comparativa de resumidores en hebreo: al publicar pesos completos en BF16 y un conjunto de test auditado de 294 ejemplos, puede usarse como baseline en benchmarks de summarization en hebreo.
+- Resumen automático de artículos de prensa en hebreo: el modelo está entrenado específicamente sobre IAHLT HebSummaries, un corpus de resúmenes de noticias, por lo que su uso natural es la generación de sumarios de artículos de medios como Globes o Weizmann, tal y como muestran los ejemplos de la model card.
+- Boletines y alertas informativas para organismos públicos: permite condensar comunicados y notas de prensa en hebreo para portales institucionales, reduciendo el trabajo manual de redacción de resúmenes.
+- Indexación y búsqueda semántica de archivo documental: generar resúmenes cortos de cada documento para alimentar un índice o un motor de búsqueda interna en organizaciones que trabajan en hebreo.
+- Moderación y triaje de contenido: resumir hilos largos o reportes extensos antes de que un revisor humano los evalúe, gracias a la capacidad de condensar textos de varios párrafos en una salida controlada.
+- Generación de metadatos y descripciones cortas: producir resúmenes de una o dos frases para catálogos de bibliotecas, archivos históricos o repositorios de noticias en hebreo.
+- Asistencia editorial en redacciones: ofrecer un primer borrador de sumario a periodistas que escriben en hebreo, que después revisan y editan, aprovechando que el modelo está ajustado con GRPO para alinearse con resúmenes de referencia.
+- Procesamiento por lotes de corpus hebreos: al ser un modelo de 12B en BF16, puede desplegarse en una GPU de 40-80 GB para resumir miles de documentos en un pipeline offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 24,6 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 32 GB de VRAM para inferencia cómoda con contexto moderado.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, o configuraciones multi-GPU con `device_map="auto"`.
-- En GPU de consumo: no cabe en una RTX 4090 (24 GB) en BF16 sin cuantización; requeriría cuantización a 8 bits o 4 bits (no documentada oficialmente) para intentar caber en 24 GB, con riesgo de degradación de calidad.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `device_map="auto"` (según la model card); requiere `custom_code` para la arquitectura `nemotron_h`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 24-26 GB solo para los pesos, más overhead de activaciones y caché KV; en la práctica se recomienda una GPU con al menos 32 GB.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 12-14 GB, apta para GPUs consumer de gama alta como RTX 4090 (24 GB).
+- VRAM estimada en cuantización de 4 bits: aproximadamente 7-9 GB, apta para RTX 3090, RTX 4080 o RTX 4090.
+- GPU recomendadas para BF16: A100 40/80 GB, H100 80 GB, L40S 48 GB o A6000 48 GB.
+- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) si se cuantiza a 8 o 4 bits; en BF16 no cabe en GPUs de 24 GB.
+- Opciones de despliegue: transformers con `device_map="auto"` (documentado por el autor), y previsiblemente vLLM o TGI si la arquitectura `nemotron_h` está soportada; llama.cpp y Ollama no están confirmados para esta arquitectura con `custom_code`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea principal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DictaLM-3.0-Nemotron-12B-Hebrew-Summarization-GRPO | 12,31 B | no disponible | hebreo | no disponible | Hugging Face (maayanorner) |
-| dicta-il/DictaLM-3.0-Nemotron-12B-Base | ~12 B | no disponible | hebreo | no disponible | Hugging Face (dicta-il) |
-| Otros modelos de resumen en hebreo | no disponible | no disponible | hebreo | no disponible | no disponible |
+| DictaLM-3.0-Nemotron-12B-Hebrew-Summarization-GRPO | 12,31B | no disponible | Resumen en hebreo | no disponible | Hugging Face |
+| dicta-il/DictaLM-3.0-Nemotron-12B-Base | 12,31B (mismo checkpoint base) | no disponible | Modelo base en hebreo | no disponible | Hugging Face |
+| Alternativas de resumen en hebreo de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación directa disponible es con el modelo base del que deriva, que no está ajustado para resumen. No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
+El único comparable directo identificable en la información proporcionada es el checkpoint base del que deriva, dicta-il/DictaLM-3.0-Nemotron-12B-Base, que no está especializado en resumen y requiere instrucciones explícitas para esa tarea. No se dispone de datos de otros modelos de resumen en hebreo con los que comparar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo exige un formato de prompt exacto en hebreo; cualquier desviación (envolver en etiquetas de chat, cambiar prefijo o sufijo, omitir el salto de línea final) puede degradar gravemente la calidad del resumen.
-- Al derivar de un modelo base sin plantilla de chat, no es adecuado para conversación multi-turno ni para instrucciones arbitrarias.
-- El ajuste se ha realizado sobre un conjunto de datos pequeño (2.616 ejemplos de entrenamiento), lo que puede limitar la generalización a dominios o estilos no representados en HebSummaries.
-- Riesgo de alucinación inherente a los modelos generativos de 12 B; los resúmenes deben revisarse en contextos de producción sensibles.
-- Soporte lingüístico limitado al hebreo según los metadatos; no se garantiza calidad en otros idiomas.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base `dicta-il/DictaLM-3.0-Nemotron-12B-Base` antes de cualquier despliegue comercial.
-- No se documentan cuantizaciones oficiales; el uso en GPU de consumo requiere cuantización no verificada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido ampliamente validado por la comunidad.
-- La longitud de contexto no está documentada, lo que dificulta planificar el tamaño máximo de artículo procesable.
+- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor o consultar la licencia del checkpoint base antes de desplegarlo en producción.
+- El modelo no tiene plantilla de chat: usar formatos conversacionales o roles de sistema/usuario puede degradar la calidad de las salidas; hay que respetar el prompt exacto documentado, incluido el salto de línea tras `סיכום:`.
+- Especialización estrecha: está ajustado para resumen en hebreo; su rendimiento en otras tareas (código, matemáticas, diálogo) no está garantizado y probablemente sea inferior al del checkpoint base.
+- Idioma único: los metadatos indican solo hebreo; no hay evidencia de capacidades multilingües.
+- Riesgo de alucinación: como todo modelo generativo, puede introducir detalles no presentes en el artículo original; en contextos periodísticos o institucionales se recomienda revisión humana.
+- Sesgos: el corpus de entrenamiento (IAHLT HebSummaries) proviene de un dominio concreto (noticias y textos divulgativos), por lo que el estilo y los sesgos del modelo reflejan esa distribución.
+- Longitud de contexto no documentada: no se puede garantizar el tratamiento correcto de artículos muy largos sin truncado previo.
+- Arquitectura con `custom_code`: requiere confiar en código remoto del repositorio o disponer de una versión de transformers que soporte `nemotron_h`; esto puede complicar el despliegue en entornos con restricciones de seguridad.
+- Repositorio de 24,6 GB en BF16: implica requisitos de almacenamiento y ancho de banda considerables para descarga y despliegue.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad frente a alternativas, por lo que la evaluación debe hacerse con el conjunto de prueba propio del usuario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/maayanorner/DictaLM-3.0-Nemotron-12B-Hebrew-Summarization-GRPO
-- Modelo base: https://huggingface.co/dicta-il/DictaLM-3.0-Nemotron-12B-Base
+- Modelo en Hugging Face: https://huggingface.co/maayanorner/DictaLM-3.0-Nemotron-12B-Hebrew-Summarization-GRPO
+- Checkpoint base: https://huggingface.co/dicta-il/DictaLM-3.0-Nemotron-12B-Base
+- Corpus IAHLT HebSummaries: no disponible (mencionado en la model card sin enlace directo)
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada

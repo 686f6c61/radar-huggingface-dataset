@@ -2,105 +2,110 @@
 
 ## Resumen
 
-FastEnhancer-students.AXERA es un paquete de 12 modelos de mejora de voz en streaming (reducción de ruido, desreverberación y separación de hablantes) compilados para la NPU del chip AX650N de Axera. Deriva del proyecto upstream `hernan-lc/fastenhancer-students` y lo publica el usuario HY-2012 como modelos precompilados en formato `.axmodel` junto con SDK en C++ y Python. Los modelos operan a 48 kHz en mono, con tamaños que van de 28K a 516K parámetros y ficheros `.axmodel` de entre 138 KB y 903 KB.
+FastEnhancer-students.AXERA es un paquete de 12 modelos de mejora de voz en streaming a 48 kHz, portados y optimizados para la NPU AX650N de AXera (AX650N/AX8850). Deriva del proyecto upstream `hernan-lc/fastenhancer-students` y lo publica el usuario HY-2012 en formato `axmodel`, listo para ejecutarse en placas con NPU AXera mediante un binario C++ o un SDK de Python basado en `pyaxengine`.
 
-La relevancia de esta ficha es de despliegue en el borde: no es un modelo de lenguaje, sino una familia de redes neuronales pequeñas de audio-a-audio optimizadas para ejecutarse íntegramente en NPU (sin fallback a CPU) con latencia muy baja. El autor reporta RTF de 0,045 a 0,123 en C++ y de 0,197 a 0,458 en Python sobre AX650N, con una precisión frente al ONNX FP32 original de coseno ≥ 0,9983. Incluye caché de estado por frame para procesamiento streaming y garantiza salida estrictamente a cero con entrada de silencio digital.
+El paquete cubre dos familias: tres variantes ligeras de reduccion de ruido (`tiny`, `base`, `small`) y nueve variantes de tamano medio orientadas a reduccion de ruido, desreverberacion y separacion de hablante (con nombres como `tono9` o `duo/i10`). La inferencia es streaming, con entrada y salida WAV mono a 48 kHz, y el binario C++ reporta un RTF de 0,045 a 0,107, lo que permite procesar audio en tiempo real en hardware embebido de bajo consumo.
+
+Su relevancia practica es que traslada modelos de mejora de voz de Python/GPU a un acelerador NPU de bajo coste, con ficheros `axmodel` de entre 154 y 1029 KB y una fidelidad numerica frente a FP32 (coseno) de 0,9983 a 0,99995. Esto lo hace util para integrar limpieza de audio en dispositivos edge sin depender de un servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de audio-a-audio en streaming (STFT/ISTFT en host + núcleo en NPU); arquitectura interna no detallada en la información disponible |
-| Parametros totales | 28K (`tiny`), 101K (`base`), 207K (`small`) y 516K (resto de variantes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (procesamiento por frames con caché de estado; ventana exacta no disponible) |
-| Tipos de cuantizacion | Compilación Pulsar2 8.0 con calibración sobre voz real; precisión numérica exacta no disponible |
-| Idiomas soportados | No disponible (procesamiento de señal de voz independiente del idioma) |
+| Arquitectura | no disponible (modelos de mejora de voz en streaming; arquitectura interna no detallada en la informacion proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (procesamiento streaming, sin ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible (pesos compilados a `axmodel` para NPU; precision de calibracion no detallada) |
+| Idiomas soportados | no disponible (procesamiento de audio, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | `.axmodel` (formato propietario de Axera para NPU AX650N) |
+| Formato de pesos | `axmodel` (AXera NPU); modelos base en ONNX para conversion con Pulsar2 |
+| Frecuencia de muestreo | 48 kHz, mono |
+| Tamano de fichero `axmodel` | 154-1029 KB |
+| Variantes incluidas | 12 (3 ligeras + 9 medias) |
+| Plataformas soportadas | AX650N, AX8850 (NPU3 por defecto, NPU1 en `models/npu1/`) |
+| Modelo base | hernan-lc/fastenhancer-students |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de la red (tipo de capas, diseño del encoder/decoder o si emplea convoluciones, atención o estructuras recurrentes). Sí se especifica el flujo de inferencia: el host realiza STFT/ISTFT y la NPU ejecuta el núcleo del modelo, con soporte de caché de estado por frame para streaming continuo. Los modelos se compilan con Pulsar2 8.0 tras un proceso de división de ONNX y calibración con voz real, y se ejecutan en un único núcleo de NPU (NPU1) del AX650N.
+La informacion disponible no detalla la arquitectura interna de la red (tipo de bloques, capas, atencion o convoluciones) ni los datos de entrenamiento del modelo upstream. Lo que si se documenta es el flujo de despliegue: se parte de modelos ONNX del proyecto `fastenhancer-students`, se realiza un troceado de nucleos (split de operadores para NPU), una calibracion con voz real y la compilacion a `axmodel` mediante Pulsar2 de AXera. El paquete incluye los scripts de conversion en `model_convert/`.
 
-No se publican datos sobre el conjunto de entrenamiento, número de tokens o frames, composición del dataset ni si hubo etapas de ajuste fino o refuerzo. El modelo base declarado es `hernan-lc/fastenhancer-students`, cuyo repositorio upstream se enlaza como fuente de los pesos originales.
+Las innovaciones destacables son de despliegue mas que de modelado: ejecucion en streaming a 48 kHz sobre la NPU de tres nucleos del AX650N, fidelidad numerica alta frente a FP32 (coseno 0,9983-0,99995) y un binario C++ autonomo que no requiere Python ni conda. El SDK de Python es opcional y usa numpy junto con `pyaxengine`.
 
 ## Capacidades
 
-- Mejora de voz en streaming a 48 kHz mono con salida en WAV PCM16.
-- Reducción de ruido (variantes `tiny`, `base`, `small`, `tono9`).
-- Desreverberación (variantes `rts`, `dry`, `mix90`, `sala75`).
-- Separación de hablantes en escenarios con varias voces simultáneas (`duo/i10`, `duo/rb50`, `duo/rc05`).
-- Preservación de voz seca con distinto grado de agresividad según variante (`medium-speech-v9` maximiza retención de voz, `dry` maximiza supresión).
-- Caché de estado por frame para procesamiento continuo sin cortes.
-- Garantía de salida estrictamente nula ante silencio digital y determinismo bit a bit entre ejecuciones.
-- SDK dual en C++ y Python (numpy + pyaxengine) para integración en aplicaciones de borde.
+- Mejora de voz en streaming a 48 kHz con salida WAV mono PCM16.
+- Reduccion de ruido en tres niveles de capacidad (`tiny`, `base`, `small`).
+- Variantes medias con reduccion de ruido, desreverberacion y separacion de hablante.
+- Procesamiento de audio en tiempo real sobre NPU embebida (RTF 0,045-0,107 en C++).
+- Ejecucion en C++ sin dependencias de Python o conda.
+- SDK de Python opcional para integracion en pipelines de datos.
+- No se documentan capacidades de generacion de texto, codigo, vision, tool calling ni agentes, por tratarse de un modelo de audio.
 
 ## Casos de uso
 
-- **Atención al cliente en dispositivos de borde**: integrar `tono9` en terminales con AX650N para limpiar audio de micrófono antes de enviarlo a un ASR o a un motor de diálogo, reduciendo ruido de fondo y reverberación en tiempo real con RTF inferior a 0,13 en C++.
-- **Videoconferencia y salas multiusuario**: usar `duo/i10` para separar hablantes cuando varias personas hablan a la vez, mejorando la inteligibilidad antes de la codificación o del reconocimiento de voz.
-- **Grabación en entornos reverberantes**: emplear `rts` o `dry` en aulas, salas de reuniones o vehículos para suprimir cola reverberante y obtener una señal más seca antes de almacenar o transcribir.
-- **Sistemas de megafonía y intercomunicación**: desplegar `tiny` (28K parámetros, 138 KB) en canales múltiples concurrentes donde el presupuesto de NPU es limitado y se necesita baja latencia.
-- **Preprocesado para pipelines de ASR**: colocar `medium-speech-v9` o `sala75` delante de un reconocedor para conservar el habla con mínima distorsión en escenarios de bajo ruido.
-- **Auriculares y dispositivos vestibles con NPU**: ejecutar la mejora de voz localmente sin nube, aprovechando el consumo reducido y la ausencia de dependencia de red.
-- **Telefonía VoIP en hardware embebido**: aplicar `duo/rb50` cuando el objetivo prioritario es reducir la tasa de error de palabra (WER) con un nivel de ruido de fondo más bajo.
+- Limpieza de audio en dispositivos edge: el modelo se ejecuta en la NPU del AX650N con un RTF inferior a 0,11, por lo que puede procesar audio de microfono en tiempo real en placas como M4N-Dock o AI Pyramid sin servidor externo.
+- Videollamadas y conferencias en hardware embebido: las variantes medias con desreverberacion y separacion de hablante permiten mejorar la voz captada por microfonos de sala en equipos de videoconferencia con recursos limitados.
+- Preprocesado para reconocimiento de voz (ASR): la reduccion de ruido y desreverberacion previa mejora la relacion senal-ruido antes de alimentar un motor ASR, usando la variante `tono9` o `duo/i10` segun el escenario.
+- Grabadoras y dispositivos de voz portatiles: con ficheros `axmodel` de 154 a 1029 KB, el modelo cabe en memoria de dispositivos con NPU AXera y puede integrarse en grabadoras o intercomunicadores que limpian la voz antes de almacenar.
+- Sistemas de megafonia y atencion al publico: la variante ligera `tiny` o `base` reduce ruido de fondo en tiempo real en cabinas o mostradores con hardware de bajo coste.
+- Pipelines de investigacion en Python: el SDK `fastenhancer_sdk` con numpy permite procesar lotes de WAV en scripts de evaluacion o generacion de datasets de audio limpio.
+- Integracion en productos con requisitos de licencia permisiva: al ser MIT, puede embeberse en productos comerciales sin obligaciones copyleft, siempre que se respete la atribucion.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en placa AX650N (Pulsar2 8.0, sin simulación) frente al ONNX FP32 en streaming original:
+No se han publicado resultados de benchmarks estandar (PESQ, STOI, SI-SDR, etc.) en la informacion disponible. Los datos de rendimiento documentados son:
 
-| Modelo | Coseno mínimo | SNR mínimo | SI-SDR noise10 (FP32 → placa) | SI-SDR noise5 (FP32 → placa) |
-|---|---:|---:|---:|---:|
-| `tiny` | 0,9996 | 27,8 dB | 14,43 → 14,46 dB | 9,75 → 9,76 dB |
-| `base` | 1,0000 | 40,0 dB | 15,02 → 14,98 dB | 11,01 → 10,96 dB |
-| `small` | 0,9999 | 37,0 dB | 15,38 → 15,33 dB | 11,91 → 11,87 dB |
-| `tono9` | 0,9999 | 39,3 dB | 15,97 → 15,98 dB | 12,94 → 12,94 dB |
-| `duo/i10` | 1,0000 | 40,2 dB | 15,88 → 15,91 dB | 12,92 → 12,93 dB |
-| `duo/rb50` | 0,9999 | 39,7 dB | 15,89 → 15,88 dB | 12,91 → 12,89 dB |
-| `duo/rc05` | 0,9999 | 39,3 dB | 15,89 → 15,88 dB | 12,91 → 12,90 dB |
-| `sala75` | 1,0000 | 40,2 dB | 15,98 → 15,97 dB | 12,92 → 12,92 dB |
-| `mix90` | 0,9999 | 39,5 dB | 16,07 → 16,07 dB | 12,97 → 12,96 dB |
-| `medium-speech-v9` | 0,9999 | 37,2 dB | 16,02 → 15,99 dB | 12,90 → 12,86 dB |
-| `rts` | 0,9999 | 35,6 dB | 15,49 → 15,47 dB | 12,63 → 12,60 dB |
-| `dry` | 0,9983 | 23,6 dB | 13,69 → 13,47 dB | 10,56 → 10,47 dB |
+| Metrica | Valor |
+|---|---|
+| RTF (C++, AX650N) | 0,045-0,107 |
+| Coseno frente a FP32 | 0,9983-0,99995 |
+| Tamano `axmodel` | 154-1029 KB |
+| Frecuencia de muestreo | 48 kHz mono |
+| Duracion de muestras generadas | 3 s por escenario |
 
-Rendimiento temporal reportado: RTF de 0,045 a 0,123 en C++ y de 0,197 a 0,458 en Python. Los SI-SDR se calculan sobre dos mezclas reales de 48 kHz (`t000_noise10` y `t000_noise5`) respecto a la señal limpia de referencia.
+La model card incluye muestras de audio generadas en placa para cuatro escenarios de ruido (ruido blanco a 10 dB, ruido rosa a 5 dB, ruido de fondo de voz a 5 dB y un cuarto escenario no visible en el fragmento), comparando entrada y salida de `tiny`, `base`, `small` y `tono9`.
 
 ## Requisitos de hardware
 
-- **Acelerador**: NPU del chip AX650N de Axera (un núcleo, NPU1).
-- **VRAM/DRAM**: no se especifica; los `.axmodel` ocupan entre 138 KB y 903 KB, por lo que el consumo de memoria es mínimo.
-- **GPU**: no aplica; el despliegue está orientado exclusivamente a la NPU AX650N.
-- **Compatibilidad con GPU de consumo**: no aplica en el formato publicado; los pesos originales en ONNX del repositorio upstream podrían ejecutarse en CPU/GPU, pero no se documenta en esta ficha.
-- **Opciones de despliegue**: binario C++ `bin/fastenhancer_ax650` (aarch64) y SDK Python con `pyaxengine`; scripts `setup.sh` y `run_ax650.sh` para puesta en marcha.
-- **Latencia y throughput**: RTF 0,045–0,123 (C++) y 0,197–0,458 (Python) sobre AX650N; el RTF inferior a 1 implica procesamiento más rápido que tiempo real.
+- VRAM/VRAM equivalente: no aplica; la inferencia se ejecuta en la NPU del SoC AX650N/AX8850, no en GPU.
+- GPU recomendadas: no aplica. Plataformas objetivo: AX650N DEMO Board, M4N-Dock (爱芯派Pro), AI Pyramid y tarjeta aceleradora M.2 (LLM-8850 Card).
+- Cabe en hardware embebido: si, es su proposito; los `axmodel` ocupan entre 154 y 1029 KB.
+- Opciones de despliegue: binario C++ `bin/fastenhancer_ax650` (recomendado, sin Python) y SDK de Python con `pyaxengine`; conversion desde ONNX mediante Pulsar2.
+- Latencia y throughput: RTF de 0,045 a 0,107 en C++ sobre AX650N, lo que equivale a procesar 1 segundo de audio en aproximadamente 45-107 ms.
+- Nucleos NPU: modelos NPU3 por defecto y variantes NPU1 en `models/npu1/`.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con otros modelos de mejora de voz o separación de hablantes (por ejemplo, DeepFilterNet, RNNoise o Demucs). Los únicos puntos de referencia son las propias variantes de la familia:
+No se dispone de datos comparativos con otros modelos de mejora de voz en la informacion proporcionada. Como referencia de categoria, este paquete se posiciona frente a modelos de mejora de voz en streaming ejecutados en CPU/GPU (por ejemplo, variantes de DeepFilterNet o similares), pero no hay cifras de estos en la informacion disponible para una comparacion rigurosa.
 
-| Variante | Parámetros | Tamaño `.axmodel` | Enfoque | Licencia |
-|---|---:|---:|---|---|
-| `tiny` | 28K | 138 KB | Reducción de ruido ligera, multipista | MIT |
-| `base` | 101K | 277 KB | Equilibrio general | MIT |
-| `small` | 207K | 370 KB | Reducción de ruido fuerte | MIT |
-| `tono9` | 516K | 903 KB | Recomendada: ruido + desreverberación | MIT |
-| `duo/i10` | 516K | 903 KB | Separación de hablantes | MIT |
-| `sala75` | 516K | 903 KB | Baja reverberación, preserva voz seca | MIT |
+| Criterio | FastEnhancer-students.AXERA | Alternativas de mejora de voz en CPU/GPU |
+|---|---|---|
+| Plataforma | NPU AX650N/AX8850 | CPU/GPU generica |
+| Formato | `axmodel` | ONNX, PyTorch, GGUF (segun proyecto) |
+| Tamano | 154-1029 KB por variante | no disponible |
+| Licencia | MIT | no disponible |
+| Contexto/streaming | Streaming 48 kHz | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Dependencia de hardware**: los `.axmodel` solo se ejecutan en la NPU del AX650N; no son portables a GPU, CPU ni a otras NPU sin reconversión.
-- **Formato de entrada restringido**: la entrada debe ser WAV mono a 48 kHz; otras frecuencias de muestreo o canales requieren remuestreo previo.
-- **Arquitectura no documentada**: no se detallan capas, ventana de contexto ni tamaño exacto del estado de streaming, lo que dificulta evaluar el comportamiento en flujos muy largos.
-- **Sesgos y dominio**: no hay información sobre la composición del dataset de entrenamiento ni sobre su cobertura de idiomas, acentos o condiciones acústicas; el rendimiento fuera de las condiciones de calibración puede degradarse.
-- **Riesgo de artefactos**: las variantes más agresivas (`dry`, `rts`) presentan menor SNR mínimo (23,6 dB y 35,6 dB) y menor SI-SDR, con posible supresión excesiva de voz en pasajes débiles.
-- **Licencia MIT**: permisiva para uso comercial, pero conviene revisar el fichero NOTICE y la licencia del modelo upstream `hernan-lc/fastenhancer-students`.
-- **Ausencia de benchmarks públicos externos**: las cifras reportadas son mediciones propias del autor; no hay validación independiente ni comparación con estándares de la comunidad.
+- Dependencia de hardware: los `axmodel` solo se ejecutan en NPU AXera (AX650N/AX8850); no son portables a GPU o CPU sin reconversion desde ONNX.
+- Arquitectura y datos de entrenamiento no documentados en la informacion disponible; la evaluacion objetiva de calidad (PESQ, STOI, SI-SDR) no se ha publicado aqui.
+- El modelo upstream es `hernan-lc/fastenhancer-students`; los sesgos y limitaciones heredados de ese proyecto no se detallan en la informacion proporcionada.
+- Riesgo de artefactos en audio: los modelos de reduccion de ruido pueden introducir distorsion o atenuacion de voz en condiciones de baja relacion senal-ruido; la model card solo muestra escenarios de 5-10 dB.
+- El fragmento de la model card esta parcialmente en chino y truncado; parte de la documentacion de resultados y escenarios no esta completa en la informacion disponible.
+- Licencia MIT: permite uso comercial con atribucion; no impone restricciones copyleft, pero conviene conservar los ficheros LICENSE y NOTICE del repositorio.
+- Repositorio con 44 descargas y 0 likes: proyecto reciente y poco validado por la comunidad; se recomienda verificar en placa antes de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HY-2012/fastenhancer-students.AXERA
-- GitHub (código, scripts de conversión y C++): https://github.com/ZY-2012/fastenhancer-students.AXERA
+- GitHub (codigo, scripts de conversion y C++): https://github.com/ZY-2012/fastenhancer-students.AXERA
 - Modelo upstream: https://github.com/hernan-lc/fastenhancer-students
+- Repositorio AXera Platform: https://github.com/AXERA-TECH
+- Documentacion de Pulsar2 (conversion ONNX a `axmodel`): https://pulsar2-docs.readthedocs.io/en/latest/pulsar2/introduction.html
+- Scripts de conversion: https://github.com/ZY-2012/fastenhancer-students.AXERA/tree/main/model_convert
+- `pyaxengine`: https://github.com/AXERA-TECH/pyaxengine/releases/latest
+- Placa M4N-Dock (爱芯派Pro): https://wiki.sipeed.com/hardware/zh/maixIV/m4ndock/m4ndock.html
+- AI Pyramid: https://docs.m5stack.com/zh_CN/ai_hardware/AI_Pyramid-Pro
+- Tarjeta M.2 Accelerator (LLM-8850 Card): https://docs.m5stack.com/en/ai_hardware/LLM-8850_Card

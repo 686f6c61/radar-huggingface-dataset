@@ -2,105 +2,110 @@
 
 ## Resumen
 
-Inkling-2-Mini-Base-LiteRT-LM es una conversion a formato LiteRT-LM del modelo base `thinkingmachines/Inkling-2-Mini-Base`, publicada por el usuario mlboydaisuke. Se trata de un unico fichero `.litertlm` de 26,24 GB en cuantizacion int8, pensado para ejecutarse en CPU mediante la libreria `litert-lm-nightly` (version 0.21.0.dev20261213). El modelo original es un transformer de tipo MoE (mixture of experts) preentrenado, entrenado con contextos de hasta 512K tokens, y esta conversion conserva esa arquitectura pero limita el contexto efectivo a 2.048 tokens.
+Inkling-2-Mini-Base-LiteRT-LM es una conversión al formato LiteRT-LM del modelo base de preentrenamiento thinkingmachines/Inkling-2-Mini-Base, realizada por el usuario mlboydaisuke. El objetivo es permitir la ejecución local del modelo en ordenadores personales mediante el runtime LiteRT-LM de Google AI Edge, sin necesidad de infraestructura de servidor ni de PyTorch. Se distribuyen dos ficheros: uno optimizado para GPU (Metal/WebGPU en macOS) con cuantización mixta int4 para las capas MoE, y otro en int8 para CPU.
 
-El modelo es un modelo base: continua el texto que se le proporciona y no responde como asistente conversacional. No incluye plantilla de chat ni postentrenamiento de seguridad, por lo que no debe usarse directamente en produccion ni en aplicaciones de cara al usuario. Su relevancia radica en que permite desplegar un modelo MoE de gran tamano en CPU sin GPU, aunque con un consumo de memoria elevado (hasta 27,3 GB en Linux x86-64 en el ejemplo del autor) y con precision limitada frente al original en PyTorch bf16.
+El modelo subyacente es un transformer de arquitectura MoE (mixture of experts) de tipo base, es decir, preentrenado sin ajuste conversacional: continúa texto en lugar de responder como asistente. La conversión conserva el comportamiento del original en texto, aunque el fichero de GPU incluye también el codificador de imágenes del modelo original (no probado según la model card). El repositorio ocupa 46,2 GB y los ficheros pesan 19,91 GB (GPU) y 26,24 GB (CPU), lo que refleja el tamaño del modelo original en precisión bf16.
 
-Esta ficha se basa exclusivamente en la informacion disponible en la model card y en los metadatos de Hugging Face; muchos datos del modelo original (parametros, benchmarks, idiomas) no se detallan en la conversion.
+Su relevancia radica en que demuestra una vía práctica de despliegue on-device de un MoE grande con cuantización mixta int4 y backend GPU en Apple Silicon, con métricas de velocidad y fidelidad frente al modelo original publicadas por el autor de la conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts); el original usa convoluciones cortas con estado en ejecucion, segun la model card |
+| Arquitectura | Transformer MoE (mixture of experts), con convoluciones cortas que mantienen estado |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 2.048 tokens en esta conversion (el original se entreno con hasta 512K) |
-| Tipos de cuantizacion | int8 (pesos por canal en los expertos y en la mayoria de capas lineales); routers, sesgo de posicion relativa y proyecciones de residuo de atencion sin cuantizar |
+| Longitud de contexto | 2.048 tokens en el fichero CPU; 4.096 tokens en el fichero GPU (el modelo original se entrenó con hasta 512K) |
+| Tipos de cuantizacion | int4 mixto (capas MoE, fichero GPU) e int8 (fichero CPU) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (sujeta ademas a la Model Acceptable Use Policy del autor) |
-| Formato de pesos | `.litertlm` (un unico fichero LiteRT-LM); el original almacena expertos en NVFP4 y MXFP8 |
+| Licencia | apache-2.0 |
+| Formato de pesos | LiteRT-LM (.litertlm) |
+| Modelo base | thinkingmachines/Inkling-2-Mini-Base |
+| Tamano del repositorio | 46,2 GB |
+| Libreria | litert-lm |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un transformer de tipo MoE. La conversion se realizo con LiteRT Torch a partir de la revision `b733a3f3232b24bf3f8015d80ca16705d972d40a` del autor, que almacena los expertos en NVFP4 y MXFP8. En la version LiteRT-LM, los expertos se ejecutan mediante la operacion `moe` de LiteRT con pesos int8 por canal; la mayoria de las demas capas lineales tambien son int8, mientras que los routers, el sesgo de posicion relativa y las proyecciones de residuo de atencion permanecen sin cuantizar. El tokenizador es el `tokenizer.json` original, copiado byte a byte, y no hay plantilla de chat.
+El modelo es una conversión cuantizada del modelo base thinkingmachines/Inkling-2-Mini-Base. La arquitectura del original es un transformer con capas de mezcla de expertos (MoE) y convoluciones cortas que mantienen un estado recurrente entre pasos, lo que obliga a crear un Engine nuevo por cada texto para evitar contaminación de estado entre conversaciones (el autor cita el issue LiteRT-LM#3165 como precedente). El modelo original fue entrenado con ventanas de hasta 512K tokens, aunque la conversión a LiteRT-LM reduce drásticamente el contexto efectivo: 2.048 tokens compartidos entre prompt y continuación en el fichero CPU, y 4.096 tokens en el fichero GPU (solo se probaron prompts de hasta 1.024 tokens).
 
-La model card menciona que el modelo mantiene un estado en ejecucion para sus convoluciones cortas, lo que implica que una misma instancia de Engine puede arrastrar estado entre conversaciones (se referencia el issue LiteRT-LM#3165, aunque una comprobacion con este fichero no lo reprodujo). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; el modelo es base y, segun la card, no recibio postentrenamiento de seguridad.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card indica explícitamente que el modelo base no recibió post-entrenamiento de seguridad, por lo que no rechaza contenido dañino. La conversión emplea cuantización mixta int4 para las capas MoE en el fichero de GPU y cuantización int8 para el fichero de CPU, con el objetivo de reducir el peso a 19,91 GB y 26,24 GB respectivamente.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo continuacion; no es un asistente de chat.
-- Razonamiento basico y listas (el ejemplo de la card genera los diez primeros numeros primos).
-- Generacion de codigo (el ejemplo de la card incluye una funcion de Python que coincidio en los 32 tokens con el modelo original).
-- Solo texto: el original acepta imagenes, pero esta conversion no.
-- No soporta tool calling ni function calling (es un modelo base sin postentrenamiento).
-- No soporta agentes ni razonamiento multi-paso estructurado.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No incluye modo de razonamiento explicito ni etiquetas think.
+- Generación de texto autoregresiva en modo continuación (modelo base, no chat).
+- Razonamiento y matemáticas básicas: en las pruebas del autor completó correctamente la secuencia de números primos y su suma.
+- Generación de código: una de las cuatro pruebas de fidelidad usó una función de Python como prefijo.
+- Capacidad multimodal potencial en el fichero GPU: contiene el codificador de imágenes del modelo original, aunque la entrada de imagen no fue probada.
+- Soporte de tool calling / function calling: no disponible (es un modelo base sin post-entrenamiento de instrucciones).
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad entrenada; el modelo solo continúa texto.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Experimentacion con modelos MoE en CPU: permite probar un modelo MoE de gran tamano en equipos sin GPU mediante `litert-lm-nightly`, util para investigacion sobre inferencia en dispositivo.
-- Evaluacion de cuantizacion int8: la card compara la salida del fichero int8 con el original en PyTorch bf16 (126/128 tokens siguientes identicos con contexto forzado; 69/128 en continuacion libre), lo que sirve para estudiar el impacto de la cuantizacion.
-- Prototipado de continuacion de texto: con prompts cortos (hasta 2.048 tokens compartidos entre prompt y continuacion) se puede usar para completar texto tecnico o listas.
-- Generacion de codigo en entornos aislados: el ejemplo de la card muestra una funcion de Python que coincide con el original, adecuado para pruebas de generacion de codigo sin GPU.
-- Investigacion sobre estado de convoluciones cortas: el modelo mantiene estado en ejecucion, lo que permite estudiar el comportamiento de sesiones y la reutilizacion de Engine.
-- Pruebas de portabilidad entre plataformas: la card reporta el mismo resultado en Linux x86-64 y en Apple M4 Max (128 GB, macOS 27.0), util para validar despliegues multiplataforma en CPU.
-- No es adecuado para atencion al cliente, agentes, tool calling ni produccion de cara al usuario, al ser un modelo base sin seguridad.
+- Investigación y experimentación con modelos base: el fichero permite estudiar el comportamiento de continuación de texto de un MoE grande en local sin montar un stack de PyTorch, útil para analizar sesgos o dinámicas de generación.
+- Evaluación de cuantización on-device: comparar la fidelidad de int4 mixto e int8 frente al original en bf16 usando las métricas publicadas (123/128 y 126/128 de coincidencia en el siguiente token) como referencia reproducible.
+- Prototipado de aplicaciones de autocompletado: al ser un modelo de continuación, encaja en escenarios de completar prefijos (listas, código, texto técnico) siempre que el prompt quepa en 2.048 o 4.096 tokens.
+- Desarrollo de pipelines de fine-tuning: el modelo base en LiteRT-LM sirve como punto de partida para experimentos de ajuste o destilación antes de portar el resultado a otro runtime.
+- Benchmarking de hardware Apple Silicon y Linux x86-64: las cifras de prefill y decode publicadas (666,93 tok/s y 39,90 tok/s en Metal) permiten comparar el rendimiento de LiteRT-LM entre máquinas.
+- Generación de datos sintéticos de continuación: en entornos controlados y con revisión posterior, puede usarse para producir continuaciones de texto técnico, dado su carácter de modelo base sin filtros de seguridad.
+- Integración en aplicaciones de escritorio con LiteRT-LM: el runtime permite incrustar el modelo en una app local con backend GPU o CPU, aunque para chat habría que usar la variante litert-community/Inkling-2-Mini.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad en la informacion disponible. La model card solo reporta una comparacion de precision frente al original en PyTorch (bf16, CPU) con `litert-lm-nightly` 0.21.0.dev20261213 en Linux x86-64, sobre cuatro textos de 32 tokens greedy:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de velocidad y fidelidad de la conversión:
 
-| Comprobacion | Fichero int8 |
-|---|---:|
-| Siguiente token identico dado el texto original hasta el momento | 126 / 128 |
-| Continuacion libre, tokens identicos en la misma posicion | 69 / 128 |
+| Metrica | Valor |
+|---|---|
+| Prefill, GPU Metal (litert-lm-nightly 0.21.0.dev20261213) | 666,93 tok/s |
+| Decode, GPU Metal (litert-lm-nightly 0.21.0.dev20261213) | 39,90 tok/s |
+| Prefill, GPU WebGPU (litert-lm 0.21.0) | 569,37 tok/s |
+| Decode, GPU WebGPU (litert-lm 0.21.0) | 35,04 tok/s |
+| Coincidencia de siguiente token, fichero GPU | 123 / 128 |
+| Coincidencia de siguiente token, fichero CPU | 126 / 128 |
+| Coincidencia de continuación libre, fichero GPU | 72 / 128 |
+| Coincidencia de continuación libre, fichero CPU | 69 / 128 |
 
-La card advierte que cuatro textos cortos son una muestra pequena y que no se ejecuto ningun benchmark de calidad. En continuacion libre, un token distinto puede cambiar todo el texto posterior: la funcion de Python coincidio en los 32 tokens, mientras que el relato se desvio del original tras 12 tokens.
+Las cifras de velocidad se midieron en un Apple M4 Max (128 GB, macOS 27.0) con un prompt de 1.024 tokens y 256 tokens generados, mediana de 3 procesos, el 2026-12-20. Las métricas de fidelidad comparan contra el modelo original en PyTorch bf16 sobre CPU, con cuatro prefijos de texto y 32 tokens greedy cada uno.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica, la ejecucion es en CPU; el ejemplo en Linux x86-64 consumio hasta 27,3 GB de memoria contando las partes del fichero leidas.
-- GPU: no soportada en esta version; en el Mac M4 Max la creacion del Engine en GPU falla con error.
-- Consumer GPU: no aplica (no hay soporte GPU en esta release).
-- Telefonos: no probado; el fichero ocupa 26,24 GB.
-- Despliegue: `litert-lm-nightly` 0.21.0.dev20261213 (con Python 3.11 o superior), backend `lm.Backend.CPU(thread_count=4)` en el ejemplo; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Cache: la primera ejecucion escribe una cache de 1,17 GB junto al fichero.
-- Latencia y throughput: no disponibles; la card indica que la velocidad aun se esta ajustando.
-- Nota de compatibilidad: con `litert-lm` 0.20.1 el fichero carga y genera texto, pero la salida difiere de la nightly en ambos prompts probados; la precision reportada solo se verifico con la nightly.
+- VRAM/memoria para inferencia: 19,8-20,2 GB de pico con el fichero GPU int4 en Apple M4 Max; hasta 27,3 GB de memoria en Linux x86-64 con el fichero CPU int8, más una caché de 1,17 GB escrita en el primer arranque.
+- GPU recomendadas: Apple Silicon con Metal (probado en M4 Max de 128 GB); WebGPU también funciona con litert-lm 0.21.0. No hay datos de GPUs NVIDIA o AMD.
+- Cabe en GPU de consumo: el fichero GPU de 19,91 GB requiere al menos ~20 GB de memoria unificada o VRAM, por lo que encaja en Mac con 32 GB o más; en GPUs dedicadas de consumo no hay pruebas publicadas.
+- Opciones de despliegue: LiteRT-LM (litert-lm-nightly 0.21.0.dev20261213 para ambos ficheros, o litert-lm 0.21.0 solo para el fichero GPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 569-667 tok/s y decode de 35-40 tok/s en M4 Max según backend (Metal o WebGPU).
+- El fichero CPU no funciona con backend GPU (falla al crear el Engine en macOS).
+- No probado en teléfonos: los ficheros de 19,91 GB y 26,24 GB lo hacen inviable en dispositivos móviles actuales.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con alternativas concretas: la informacion proporcionada no incluye parametros, contexto ni benchmarks de modelos comparables. Como referencia interna, la card menciona dos variantes relacionadas:
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Base-LiteRT-LM (este) | no disponible (MoE) | 2.048 (CPU) / 4.096 (GPU) | apache-2.0 | .litertlm | Hugging Face, 28 descargas |
+| thinkingmachines/Inkling-2-Mini-Base (original) | no disponible (MoE) | hasta 512K en entrenamiento | no disponible en la informacion | PyTorch bf16 | Hugging Face |
+| litert-community/Inkling-2-Mini (chat) | no disponible (MoE) | no disponible | no disponible en la informacion | .litertlm | Hugging Face |
 
-| Modelo | Relacion | Contexto | Formato | Licencia |
-|---|---|---|---|---|
-| Inkling-2-Mini-Base-LiteRT-LM (este) | Conversion int8 del base | 2.048 tokens | `.litertlm` | Apache 2.0 |
-| thinkingmachines/Inkling-2-Mini-Base | Modelo original | hasta 512K en entrenamiento | no disponible | Apache 2.0 |
-| litert-community/Inkling-2-Mini | Version de chat para LiteRT-LM | no disponible | no disponible | no disponible |
+La comparativa se limita a las variantes del mismo modelo base, ya que no hay datos de parámetros ni de benchmarks de alternativas de la misma categoría en la información proporcionada. La diferencia clave entre este modelo y la variante de chat es que esta última tiene post-entrenamiento conversacional y responde como asistente, mientras que la presente solo continúa texto.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin postentrenamiento de seguridad: continua texto danino en lugar de rechazarlo; el autor original no recomienda usarlo directamente en produccion ni en aplicaciones de cara al usuario.
-- Riesgo de alucinacion: no se han publicado evaluaciones de calidad; la comparacion con el original se limita a cuatro textos de 32 tokens.
-- Contexto limitado a 2.048 tokens compartidos entre prompt y continuacion; un prompt mas largo termina con error `RESOURCE_EXHAUSTED` y obliga a crear un nuevo Engine.
-- Estado persistente: el modelo mantiene estado en ejecucion para sus convoluciones cortas; la card recomienda crear un Engine por texto para evitar contaminacion entre conversaciones (issue LiteRT-LM#3165).
-- Sin soporte GPU en esta release; solo CPU.
-- No probado en telefonos por el tamano del fichero (26,24 GB).
-- La version `litert-lm` 0.20.1 produce salidas distintas de la nightly; usar la nightly 0.21.0.dev20261213.
-- Licencia Apache 2.0, pero sujeta a la Model Acceptable Use Policy del autor original, que cubre tambien versiones modificadas como esta.
-- Idiomas soportados no disponibles; el tokenizador es el original.
-- Solo texto: no procesa imagenes, a diferencia del modelo original.
+- Modelo base sin post-entrenamiento de seguridad: continúa texto dañino en lugar de rechazarlo; la model card original no recomienda su uso directo en producción ni en aplicaciones orientadas al usuario.
+- Contexto efectivo muy reducido frente al original: 2.048 tokens compartidos entre prompt y continuación en CPU, 4.096 en GPU, frente a los 512K de entrenamiento. Un prompt más largo provoca un error RESOURCE_EXHAUSTED.
+- Estado recurrente entre pasos: las convoluciones cortas mantienen estado, por lo que conviene crear un Engine nuevo por cada texto; hay un precedente de contaminación entre conversaciones en LiteRT-LM#3165.
+- Incompatibilidad con litert-lm 0.20.1: el fichero GPU no se probó en esa versión; el fichero CPU carga pero produce texto distinto al de la nightly.
+- El fichero CPU falla al crear el Engine con backend GPU en macOS.
+- Riesgo de alucinación: no evaluado; al ser un modelo base, la fidelidad factual depende del prompt y no hay mecanismo de verificación.
+- Idiomas soportados no documentados.
+- Licencia apache-2.0: permite uso comercial, pero la ausencia de post-entrenamiento de seguridad traslada la responsabilidad de filtrado al desarrollador.
+- Aviso de stderr: el fichero GPU emite unas 500 advertencias "Failed to get buffer requirements for tensor" durante la ejecución, aunque termina con código 0.
+- Solo se probó en un Apple M4 Max (macOS 27.0) y en Linux x86-64; no hay validación en otras plataformas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mlboydaisuke/Inkling-2-Mini-Base-LiteRT-LM
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
-- Version de chat: https://huggingface.co/litert-community/Inkling-2-Mini
-- LiteRT-LM (GitHub): https://github.com/google-ai-edge/LiteRT-LM
-- LiteRT Torch (GitHub): https://github.com/google-ai-edge/litert-torch
+- Variante de chat: https://huggingface.co/litert-community/Inkling-2-Mini
+- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
 - Issue LiteRT-LM#3165: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
-- Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
-- Licencia: https://huggingface.co/mlboydaisuke/Inkling-2-Mini-Base-LiteRT-LM/blob/main/LICENSE
-- Fichero de pesos: https://huggingface.co/mlboydaisuke/Inkling-2-Mini-Base-LiteRT-LM/blob/main/Inkling-2-Mini-Base_int8.litertlm

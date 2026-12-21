@@ -2,91 +2,85 @@
 
 ## Resumen
 
-Kushtrim/cohere-transcribe-2.0-nano-albanian es un ajuste fino (fine-tune) del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-2.0-nano, especializado en transcripcion de audio en albanes (codigo de idioma `sq`). Lo publica el usuario Kushtrim en Hugging Face bajo licencia Apache 2.0, con acceso restringido que exige aceptar las condiciones del repositorio. El modelo resuelve el problema de la baja cobertura del albanes en sistemas ASR genericos, ofreciendo una variante dedicada para un idioma con pocos recursos dentro del ecosistema de modelos abiertos.
+Kushtrim/cohere-transcribe-2.0-nano-albanian es un ajuste fino (finetune) del modelo CohereLabs/cohere-transcribe-2.0-nano, orientado a reconocimiento automatico del habla (ASR) en albanes (codigo de idioma `sq`). Lo publica el usuario Kushtrim en Hugging Face y se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) que exige aceptar las condiciones del repositorio antes de la descarga.
 
-Tecnicamente es un modelo de ~456 millones de parametros (~456 M) empaquetado en safetensors con un tamano de repositorio de 2,8 GB, lo que sugiere pesos en precision alta (probablemente fp32 o bf16 con posibles copias adicionales). Usa la arquitectura y el pipeline `cohere_asr_v2` integrados en la libreria transformers, por lo que se puede cargar con el ecosistema estandar de Hugging Face. La relevancia actual radica en que amplia la accesibilidad del ASR a un idioma europeo con relativamente poca representacion en corpus abiertos.
+El modelo emplea la arquitectura `cohere_asr_v2` (familia de modelos ASR de Cohere Labs) con aproximadamente 456 millones de parametros en pesos, un tamano de repositorio de 0,9 GB y pesos en formato safetensors, compatible con la libreria `transformers` y con la API de inferencia de Hugging Face (`endpoints_compatible`). Su relevancia radica en ofrecer una variante especializada en albanes de un modelo base generico, lo que permite transcripcion de audio en un idioma con relativamente pocos recursos publicados en la comunidad open source.
 
-El modelo esta pensado para desarrolladores que necesiten transcribir audio en albanes dentro de aplicaciones de subtitulado, analisis de llamadas o indexacion de contenido hablado, y que quieran una base ligera (menos de 500 M de parametros) desplegable en hardware modesto. Al ser un fine-tune de un modelo "nano", el equilibrio entre coste computacional y calidad en albanes es su principal propuesta de valor.
+No se dispone de informacion sobre datos de entrenamiento, hiperparametros del ajuste fino, benchmarks ni requisitos de hardware especificos en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cohere ASR v2 (pipeline `cohere_asr_v2` en transformers); arquitectura interna exacta no disponible |
-| Parametros totales | 455.985.527 (~456 M) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Arquitectura | cohere_asr_v2 (modelo de reconocimiento automatico del habla) |
+| Parametros totales | 455.985.527 (aproximadamente 456 M) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo en safetensors; cuantizaciones GGUF/ONNX no confirmadas) |
-| Idiomas soportados | Albanes (`sq`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | albanes (`sq`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 | Modelo base | CohereLabs/cohere-transcribe-2.0-nano |
-| Tamano del repositorio | 2,8 GB |
-| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
-| Descargas / likes | 5 / 0 |
+| Tamano del repositorio | 0,9 GB |
+| Libreria | transformers |
+| Pipeline | automatic-speech-recognition |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint CohereLabs/cohere-transcribe-2.0-nano, un modelo ASR de la familia "nano" de Cohere Labs orientado a transcripcion. La informacion disponible no detalla la arquitectura interna (si es un encoder-decoder tipo Whisper, un transformer con atencion lineal u otra variante), ni el numero de tokens de audio utilizados en el entrenamiento, ni la composicion del dataset de ajuste fino. Tampoco se documenta si se aplicaron tecnicas de RLHF, DPO o decodificacion especulativa.
+El modelo es un ajuste fino del modelo base CohereLabs/cohere-transcribe-2.0-nano, que pertenece a la arquitectura `cohere_asr_v2` identificada en los metadatos del Hub. Se trata de un modelo especializado en reconocimiento automatico del habla, disenado para convertir audio en texto, y en esta variante se ha adaptado al albanes (`sq`).
 
-Lo unico verificable es que el fine-tune esta especializado en albanes y que se distribuye en formato transformers con safetensors, lo que permite cargarlo mediante `AutoModel`/`AutoProcessor` (o la clase especifica del pipeline `cohere_asr_v2`). Cualquier detalle sobre datos de entrenamiento, regimen de learning rate o congelacion de capas debe considerarse no disponible.
+La informacion disponible no detalla el numero de tokens de audio utilizados, la composicion del dataset de ajuste fino, ni si se aplicaron tecnicas de alineacion o regularizacion. Tampoco se especifican innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Todos estos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en albanes: transcripcion de audio a texto en el idioma `sq`.
-- Integracion con el pipeline `automatic-speech-recognition` de transformers.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible` en los tags).
-- Capacidad multilingue: limitada al albanes segun la metadata del modelo (no se documenta transferencia a otros idiomas).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, vision, audio generativo): no disponibles.
+- Reconocimiento automatico del habla (ASR) en albanes: transcripcion de audio a texto.
+- Compatibilidad con la libreria `transformers` mediante el pipeline `automatic-speech-recognition`.
+- Compatibilidad con la API de inferencia de Hugging Face (`endpoints_compatible`).
+- Soporte de un unico idioma declarado: albanes (`sq`).
+- No se documentan capacidades de traduccion, diarizacion de hablantes, puntuacion automatica, marcas de tiempo ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Subtitulado de video en albanes: el modelo transcribe pistas de audio y genera subtitulos SRT/VTT para contenido audiovisual albanes, aprovechando su especializacion en `sq` frente a modelos ASR genericos.
-- Indexacion de archivos de audio y podcasts: convertir horas de audio albanes en texto buscable para motores de busqueda internos, con un coste computacional bajo al tratarse de un modelo de ~456 M de parametros.
-- Analisis de llamadas de atencion al cliente: transcripcion de grabaciones de call centers en Albania o Kosovo para extraer metricas de calidad y sentimiento aguas abajo.
-- Accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en contenido hablado en albanes.
-- Investigacion linguistica y creacion de corpus: generacion de transcripciones a gran escala para estudios del albanes hablado, dado el escaso soporte de este idioma en ASR abierto.
-- Prototipado rapido en entornos con GPU modestas: al ser un modelo "nano", permite iterar en una sola GPU consumer sin necesidad de infraestructura de gran escala.
-- Preprocesamiento para pipelines de NLP en albanes: transcripcion previa a tareas de traduccion, resumen o clasificacion de documentos hablados.
+- Transcripcion de reuniones y entrevistas en albanes: el modelo convierte grabaciones de audio en texto plano para su posterior analisis o archivado, aprovechando su especializacion linguistica frente a modelos multilingues genericos.
+- Subtitulado de contenido audiovisual en albanes: integracion en pipelines de postproduccion para generar subtitulos automaticos de videos, podcasts o programas de television en albanes.
+- Atencion al cliente por voz: transcripcion de llamadas en centros de contacto albaneses para alimentar sistemas de analisis de calidad, busqueda en grabaciones o generacion de resumenes posteriores.
+- Accesibilidad y documentacion clinica o legal: dictado de notas en entornos donde el albanes es el idioma de trabajo, reduciendo el tiempo de transcripcion manual.
+- Investigacion linguistica y creacion de corpus: generacion de transcripciones a gran escala de audio en albanes para construir datasets de investigacion o entrenar otros modelos.
+- Integracion en aplicaciones moviles o web de dictado: despliegue del modelo como servicio de transcripcion en tiempo casi real para aplicaciones que requieran entrada de voz en albanes.
+- Analisis de medios y monitorizacion: transcripcion de emisiones de radio o television en albanes para indexacion, busqueda y seguimiento de temas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No se dispone de metricas WER/CER en conjuntos como Common Voice albanes, FLEURS u otros, ni comparaciones numericas con el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~456 M de parametros, en fp32 se requieren aproximadamente 1,8 GB solo para pesos; en bf16/fp16, unos 0,9 GB. Sumando activaciones y buffers de audio, un despliegue tipico cabe en 2-4 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3050, RTX 4060, T4). Para lotes grandes o alta concurrencia, A10G, L4 o A100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1650 en adelante, con margen).
-- Opciones de despliegue: transformers (pipeline `automatic-speech-recognition`), Hugging Face Inference Endpoints (tag `endpoints_compatible`). Compatibilidad con vLLM, llama.cpp, Ollama o TGI no confirmada para este pipeline ASR.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa basada en el tamano de pesos (aproximadamente 456 M de parametros, 0,9 GB en safetensors), la inferencia en precision completa requeriria del orden de 1,8 a 2 GB de VRAM, y en cuantizacion de 8 bits o 4 bits podria reducirse por debajo de 1 GB; estos valores son estimaciones generales y no datos confirmados del modelo.
+- GPU recomendadas: no disponible. Por tamano, el modelo es compatible con GPUs consumer de gama media y alta (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y con GPUs de datacenter (A100, H100), pero no se han publicado requisitos oficiales.
+- Cabida en GPU consumer: previsiblemente si, dado el tamano de 456 M de parametros, aunque no hay confirmacion oficial en la informacion disponible.
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`) y la API de inferencia de Hugging Face (`endpoints_compatible`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kushtrim/cohere-transcribe-2.0-nano-albanian | ~456 M | no disponible | Albanes | Apache 2.0 | Gated |
-| CohereLabs/cohere-transcribe-2.0-nano (base) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Whisper small (referencia ASR abierta) | 244 M | 30 s de audio | Multilingue | MIT | Abierto |
-| Whisper medium (referencia ASR abierta) | 769 M | 30 s de audio | Multilingue | MIT | Abierto |
+| Kushtrim/cohere-transcribe-2.0-nano-albanian | ~456 M | no disponible | albanes (`sq`) | Apache 2.0 | gated en Hugging Face |
+| CohereLabs/cohere-transcribe-2.0-nano (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos ASR en albanes | no disponible | no disponible | albanes | no disponible | no disponible |
 
-La comparativa con Whisper se ofrece como referencia de categoria ASR abierta; no se dispone de datos de rendimiento comparativo (WER) entre este fine-tune y dichos modelos. Cualquier afirmacion de superioridad en albanes requeriria evaluacion empirica no publicada.
+La comparativa se limita al modelo base del que deriva, ya que no se dispone de datos de otros modelos ASR especializados en albanes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar.
-- Idiomas: solo se declara albanes (`sq`); el comportamiento en otros idiomas no esta documentado y probablemente degrade.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad (WER/CER) ni validacion en dominios concretos.
-- Riesgo de alucinacion en ASR: como todo modelo de transcripcion, puede inventar texto en segmentos con ruido, silencios o audio de baja calidad.
-- Sesgos: no documentados; los fine-tunes ASR suelen heredar sesgos del corpus de entrenamiento (acentos, genero, dialectos), y el albanes tiene variantes (geg y tosk) que pueden no estar equilibradas.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un fine-tune conviene revisar las condiciones del modelo base CohereLabs/cohere-transcribe-2.0-nano y del acceso gated.
-- Madurez: 5 descargas y 0 likes indican un modelo muy reciente y sin validacion comunitaria; no recomendable como dependencia critica de produccion sin evaluacion propia.
-- Detalles de entrenamiento no disponibles: imposibilita reproducir el ajuste o auditar la composicion del dataset.
+- Sesgos conocidos: no disponible. Al estar ajustado solo en albanes, su comportamiento fuera de ese idioma no esta documentado y probablemente sea deficiente.
+- Riesgo de alucinacion: no disponible; como todo modelo ASR, puede producir transcripciones incorrectas en audio ruidoso o con acentos no representados en los datos de ajuste.
+- Limitaciones de contexto o idioma: el unico idioma declarado es el albanes (`sq`); no se documenta soporte multilingue ni longitud maxima de audio procesable.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio es restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de la descarga.
+- Caveats para produccion: no se han publicado benchmarks, datos de entrenamiento ni requisitos de hardware; la valoracion de calidad en produccion requiere evaluacion propia con datos representativos. El modelo tiene solo 15 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Kushtrim/cohere-transcribe-2.0-nano-albanian
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Documentacion de pipelines ASR de transformers: https://huggingface.co/docs/transformers/tasks/asr

@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Kimi-Linear-48B-A3B-Instruct-Cleaved-50pct es una versión podada del modelo Kimi-Linear-48B-A3B-Instruct de Moonshot AI, publicada por el usuario Atlas3D en Hugging Face. La poda elimina el 50 % de los expertos enrutados de las 26 capas MoE, reduciendo el número de expertos de 256 a 128 por capa según un ranking de energía orientado a Code+Math. El resultado es un checkpoint de 25.559.799.424 parámetros reales (frente a los 48B nominales del modelo base) que ocupa 47,61 GiB en BF16, aproximadamente la mitad del tamaño original de 91,50 GiB.
+`Atlas3D/Kimi-Linear-48B-A3B-Instruct-Cleaved-50pct` es una version podada fisicamente del modelo `moonshotai/Kimi-Linear-48B-A3B-Instruct` de Moonshot AI, publicada por Atlas 3D bajo licencia MIT heredada. El autor ha recortado el numero de expertos enrutados de 256 a 128 en las 26 capas MoE del modelo, manteniendo intactas las capas densas, las 20 capas de Kimi Delta Attention (KDA), las 7 capas NoPE-MLA, los embeddings, el LM head y el experto compartido. El resultado es un checkpoint en BF16 de 25.559.799.424 parametros (unos 47,61 GiB en 20 shards safetensors) que reduce el almacenamiento un 47,97 % respecto al modelo base.
 
-El modelo mantiene la arquitectura Kimi Linear con atención lineal KDA (Kimi Delta Attention) y mezcla de expertos, y conserva el tokenizador, el código de modelado y la plantilla de chat del modelo base sin modificaciones. Está pensado para generación de texto conversacional y tareas de código y matemáticas en inglés y chino, con una longitud máxima de contexto declarada de 1.048.576 tokens.
+La motivacion declarada es especializar el modelo en tareas de codigo y matematicas mediante una seleccion de expertos guiada por "energia" en esos dominios (`strategy: low_total_cm`), sin dequantizacion ni fine-tuning posterior. El modelo conserva la arquitectura hibrida de Kimi Linear (KDA + NoPE-MLA) con 27 capas, `hidden_size = 2304`, `num_experts_per_token = 8`, `num_shared_experts = 1` y un contexto maximo declarado de 1.048.576 tokens.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de poda estructurada de MoE aplicada a un modelo de gran tamaño; por otro, el propio autor es explícito sobre las lagunas de validación, ya que la equivalencia física frente al enmascaramiento solo se registra para la capa MoE 13 sobre 16 tokens de sonda, y no hay benchmarks externos de código, matemáticas ni contexto largo publicados en el repositorio.
+Es relevante porque demuestra una tecnica de compresion estructural (poda fisica de expertos MoE) que permite desplegar un modelo de esta familia en GPUs de 64-96 GB en lugar de requerir 96 GB o mas, aunque el propio autor advierte de que la mayoria de las validaciones son proxies y que el rendimiento en prosa general degrada notablemente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Kimi Linear: transformer con atención lineal KDA (Kimi Delta Attention) y capas MoE (26 capas MoE, 27 capas totales) |
-| Parametros totales | 25.559.799.424 (según safetensors); el modelo base nominal es 48B-A3B |
-| Parametros activos | 3B (A3B, heredado del modelo base; no reverificado tras la poda en la información disponible) |
-| Longitud de contexto | 1.048.576 tokens (model_max_length) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos BF16) |
-| Idiomas soportados | en, zh |
-| Licencia | MIT (declarada en metadatos de la model card; no hay fichero LICENSE independiente en el repo) |
-| Formato de pesos | safetensors (20 shards, 51.121.135.024 bytes, índice de 10.509 tensores) |
+| Arquitectura | KimiLinearForCausalLM (hibrida: 20 capas KDA + 7 capas NoPE-MLA; 1 capa densa + 26 capas MoE) |
+| Parametros totales | 25.559.799.424 (segun metadatos del Hub) |
+| Parametros activos | No disponible (el nombre "A3B" sugiere ~3B activos en el modelo base, pero no se confirma en la informacion proporcionada) |
+| Longitud de contexto | 1.048.576 tokens (declarado, no verificado) |
+| Tipos de cuantizacion | BF16 nativo; no se aplica cuantizacion en el checkpoint |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | MIT (declarada en frontmatter YAML; no hay archivo LICENSE independiente en el repo) |
+| Formato de pesos | safetensors (20 shards, 51.121.135.024 bytes / 47,61 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kimi-Linear-48B-A3B-Instruct emplea una arquitectura híbrida que combina atención lineal KDA con capas de mezcla de expertos. La versión podada conserva esa estructura pero reduce los expertos enrutados de 256 a 128 por capa en las 26 capas MoE, seleccionados mediante un ranking de energía orientado a Code+Math. El `config.json` difiere del upstream (revisión `e1df551a447157d4658b573f9a695d57658590e9`) únicamente en el campo `num_experts`, según la propia model card. Los ficheros de código, tokenizador y plantilla de chat son byte-idénticos al modelo original.
+El modelo base `Kimi-Linear-48B-A3B-Instruct` emplea una arquitectura hibrida que combina capas de Kimi Delta Attention (KDA) con capas NoPE-MLA (Multi-head Latent Attention sin positional encoding). En concreto, el checkpoint contiene 27 capas: 20 KDA y 7 NoPE-MLA, con una capa densa (L0) y 26 capas MoE (L1 a L26). Cada capa MoE usa 128 expertos enrutados tras la poda, 8 expertos activos por token y 1 experto compartido. El vocabulario es de 163.840 tokens y el modelo se distribuye en `bfloat16` nativo.
 
-No se documenta en la información disponible el proceso de entrenamiento original (número de tokens, composición del dataset, RLHF/DPO) más allá de lo que corresponde al modelo base de Moonshot AI. La poda no incluye reentrenamiento ni destilación: es un corte físico de pesos guiado por un manifiesto (`cleave_manifest.json`) que registra 128 índices de experto únicos y ascendentes en el rango 0..255 para cada capa. La validación de equivalencia física frente a `mask_router` solo se registra para la capa MoE 13 sobre 16 tokens de sonda, con 16/16 coincidencias exactas de conjunto top-k y diferencia residual máxima absoluta en fp32 de 0.0.
+La derivacion de este checkpoint se realizo mediante una poda fisica ("cleave") de los pesos de los expertos enrutados (`w1`, `w2`, `w3`) y de las filas y biases del router, seleccionando los indices a conservar por capa segun un ranking de "energia" en codigo y matematicas (`keep_indices_by_layer` en `cleave_manifest.json`). No hubo dequantizacion ni fine-tuning posterior: `config.json` difiere del modelo base unicamente en `"num_experts": 128`. Se eliminaron 3.328 expertos y 9.984 tensores, conservando 10.509 tensores. El modelo base procede de la revision `e1df551a447157d4658b573f9a695d57658590e9`.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada del modelo base Instruct.
-- Razonamiento y generación de código, con especialización declarada hacia Code+Math tras la poda.
-- Matemáticas: el ranking de expertos se orientó explícitamente a energía Code+Math.
-- Capacidades multilingües limitadas a inglés (en) y chino (zh).
-- Soporte de contexto largo declarado hasta 1.048.576 tokens (sin evaluaciones publicadas).
-- Compatibilidad con `transformers` mediante código remoto (`trust_remote_code=True`) y dependencia de `fla-core`.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto conversacional en ingles y chino.
+- Enrutamiento MoE con 128 expertos, 8 activos por token y 1 experto compartido.
+- Capacidad de codigo y matematicas como dominio objetivo de la poda (segun los proxies reportados por el autor).
+- Soporte de contexto largo declarado (1.048.576 tokens), aunque no verificado en este checkpoint.
+- Compatibilidad con el ecosistema `transformers >= 4.56.0` y `fla-core`, con `trust_remote_code=True`.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de código en pipelines internos: el checkpoint conserva la especialización Code+Math del ranking de poda y puede integrarse con `transformers` para autocompletado o generación de funciones en inglés y chino, con la ventaja de ocupar la mitad de VRAM que el modelo base.
-- Asistentes conversacionales de dominio técnico: al mantener la plantilla de chat y el tokenizador originales, se puede desplegar como chatbot multi-turno para consultas de programación o matemáticas, aceptando la degradación documentada en prosa general.
-- Prototipado en una sola GPU de 64 GB: el checkpoint BF16 de 47,61 GiB está pensado para cargar en una GPU única de 64 GB, lo que permite experimentar con un MoE de gran contexto sin infraestructura multi-GPU.
-- Investigación sobre poda de MoE: sirve como caso de estudio reproducible de poda estructurada al 50 % con manifiesto de índices y sumas SHA-256, útil para comparar técnicas de selección de expertos.
-- Evaluación de contexto largo en inglés y chino: con 1.048.576 tokens de ventana declarada, se puede usar para probar recuperación de información en documentos extensos, siempre que se validen antes las capacidades reales.
-- Despliegue con cuantización posterior: al publicarse solo en BF16, encaja en flujos donde el equipo aplica sus propias cuantizaciones (GPTQ, AWQ, GGUF) para reducir aún más los requisitos de memoria antes de servir el modelo.
+- Evaluacion de tecnicas de poda MoE: este checkpoint sirve como banco de pruebas para medir el impacto de reducir a la mitad los expertos enrutados sobre la calidad de generacion, comparando con el modelo base.
+- Despliegue en GPUs de 64-96 GB: al reducir el peso BF16 a 47,61 GiB, permite cargar el modelo en una unica GPU de 64 GB (A100 80GB, H100 80GB, RTX 6000 Ada 48GB no alcanza) donde el modelo base de 91,50 GiB no cabria.
+- Generacion de codigo en pipelines internos: el autor reporta especializacion en Code+Math (0,07915 KLD en held-out Code+Math), lo que lo hace candidato para autocompletado y generacion de fragmentos de codigo en entornos controlados.
+- Investigacion sobre especializacion de expertos: permite analizar si la seleccion de expertos por dominio (Code+Math) preserva capacidades sin fine-tuning adicional.
+- Experimentos de inferencia con `transformers` y `fla-core`: util para validar la integracion de KDA y NoPE-MLA en entornos de investigacion.
+- Comparativas de eficiencia memoria/calidad: util para estudiar el trade-off entre reduccion de VRAM y degradacion en tareas de proposito general (prosa).
+- No se recomienda para atencion al cliente, agentes multi-turno, ni produccion en chino o contexto largo, dado que esas capacidades estan explicitamente sin medir.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son métricas proxy medidas con `mask_router` sobre el checkpoint base, no sobre los pesos físicos podados de forma exhaustiva:
+Datos reportados por el autor (medidos como proxies con `mask_router` sobre el checkpoint base, no con inferencia end-to-end de 27 capas):
 
-| Metrica | Resultado | Nota |
+| Metrica | Valor reportado | Notas |
 |---|---|---|
-| KLD Code+Math | 0.07915 | Medido con mask_router sobre el base |
-| KLD Prose | 1.61568 | Degradación sustancial en prosa |
-| Precisión next-token | 0.5645 (vs 0.5706 del base) | Sobre sondas |
-| MICRO_EVAL_24 Code+Math | 12/12 | Sobre sondas |
-| MICRO_EVAL_24 Prose | 7/12 | Degradación en prosa |
-| Reducción de almacenamiento | -47.97 % | 47.61 GiB vs 91.50 GiB |
+| KLD Code+Math (held-out) | 0,07915 | Proxy via `mask_router` |
+| KLD Prose (held-out) | 1,61568 | Degradacion notable en prosa |
+| Next-token accuracy | 0,5645 (vs 0,5706 del base) | Proxy |
+| MICRO_EVAL_24 Code+Math | 12/12 | Proxy |
+| MICRO_EVAL_24 Prose | 7/12 | Degradacion en prosa |
+| Paridad de recarga de shards | 16/16 top-k exacto, 0,0 diff max abs FP32 | Solo capa MoE 13, 16 tokens de prueba |
 
-No se han publicado resultados de benchmarks externos (HumanEval, MBPP, SWE-bench, MATH, evaluaciones de contexto largo, multilingües o de seguridad) en la información disponible.
+No se han publicado resultados de benchmarks externos (HumanEval, MBPP, SWE-bench, MATH) en la informacion disponible. El autor declara explicitamente `certifies_zero_unknowns: false`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: 47,61 GiB solo de pesos, más activaciones, estado recurrente KDA y caché KV MLA; el autor no publica el pico medido bajo carga.
-- GPU recomendadas: una GPU única de 64 GB es el objetivo declarado de carga (sin verificar); GPUs de 80 GB (A100, H100) dan margen adicional para contexto largo.
-- No se garantiza que quepa en GPUs de consumo (RTX 4090 de 24 GB) en BF16; requeriría cuantización posterior no publicada.
-- Opciones de despliegue: `transformers >= 4.56.0` con `trust_remote_code=True` y `fla-core`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; el autor declara explícitamente que no están medidos.
+- Almacenamiento en disco: >= 48 GiB (51,13 GB) para los 20 shards BF16 y 14 archivos de metadatos, tokenizer, codigo y documentacion.
+- VRAM para inferencia: el peso BF16 ocupa 47,61 GiB; el pico de VRAM en carga (activaciones, estado recurrente KDA, KV cache MLA) no esta medido.
+- GPU recomendadas: una unica GPU de 64-96 GB (A100 80GB, H100 80GB, H200, RTX 6000 Ada 48GB queda justa y no se garantiza). El modelo base requeria >= 96 GB con margen KV ajustado.
+- No cabe en GPUs consumer (RTX 4090 24GB, RTX 3090 24GB) en BF16; no se proporcionan versiones cuantizadas.
+- Opciones de despliegue: `transformers >= 4.56.0` con `fla-core` y `trust_remote_code=True`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Kimi-Linear-48B-A3B-Instruct-Cleaved-50pct | 25,56B (3B activos) | 1.048.576 | MIT | Poda al 50 % de expertos, sin benchmarks externos |
-| moonshotai/Kimi-Linear-48B-A3B-Instruct | 48B (3B activos) | 1.048.576 | MIT | Modelo base sin podar, 91,50 GiB en BF16 |
-| Alternativas de tamaño similar | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `Atlas3D/Kimi-Linear-48B-A3B-Instruct-Cleaved-50pct` | 25,56B (128 expertos) | 1.048.576 (declarado) | MIT | Hugging Face | Podado, BF16, 47,61 GiB |
+| `moonshotai/Kimi-Linear-48B-A3B-Instruct` | No disponible en la informacion (modelo base, 256 expertos) | 1.048.576 (declarado) | MIT | Hugging Face | Modelo base, 91,50 GiB en BF16 |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No se proporcionan alternativas en la informacion |
 
 ## Limitaciones y advertencias
 
-- La equivalencia entre pesos físicos podados y `mask_router` solo está registrada para la capa MoE 13 sobre 16 tokens; las capas 1..12 y 14..26, las pasadas completas de 27 capas y la generación multi-token no están verificadas.
-- Degradación sustancial en prosa general: KLD de 1.61568 y 7/12 en MICRO_EVAL_24 Prose, según las sondas del autor.
-- No hay benchmarks externos de código, matemáticas, contexto largo, conversación multi-turno, chino ni seguridad; las capacidades en esos ejes están sin medir.
-- El autor declara `certifies_zero_unknowns: false`: no se certifica la ausencia de regresiones no medidas ni fallos de seguridad.
-- Los datos de KLD, precisión next-token y MICRO_EVAL_24 dependen de suites externas y ficheros de ranking no incluidos en el repositorio, por lo que no son reproducibles solo con el checkpoint.
-- Requiere código remoto (`trust_remote_code=True`) y la dependencia `fla-core`; `modeling_kimi.py` lanza `ImportError` si `fla` no está disponible.
-- No hay fichero LICENSE independiente; la licencia MIT se declara solo en metadatos y texto de atribución.
-- El pico de VRAM, la latencia y la compatibilidad futura con frameworks no están medidos; la carga en GPU de 64 GB está sin verificar.
-- Riesgo de alucinación y sesgos del modelo base no evaluado tras la poda.
+- La mayoria de las metricas (KLD, next-token accuracy, MICRO_EVAL_24) son proxies medidos con `mask_router` sobre el checkpoint base, no inferencia end-to-end de las 27 capas fisicas.
+- La paridad de recarga de shards solo se ha verificado en la capa MoE 13 con 16 tokens de prueba; las capas 1-12 y 14-26 no estan verificadas.
+- La degradacion en prosa general es significativa (KLD 1,61568; 7/12 en MICRO_EVAL_24 Prose) y no hay fine-tuning posterior que la compense.
+- No se han medido benchmarks externos (HumanEval, MBPP, SWE-bench, MATH), ni el comportamiento en chino, multi-turno, contexto de 1.048.576 tokens o seguridad.
+- El pico de VRAM en carga, el throughput de decodificacion y los limites de OOM en GPUs de 64-96 GB no estan medidos.
+- El archivo de ranking de energia de expertos (`atlas_sha256: b8e6583e...`), los splits KLD held-out y los prompts/grader de MICRO_EVAL_24 no estan incluidos en el repositorio.
+- No hay archivo LICENSE independiente en el repo; la licencia MIT solo se declara en el frontmatter YAML y en el texto de atribucion.
+- El autor declara `certifies_zero_unknowns: false`, lo que implica que no garantiza la ausencia de problemas no documentados.
+- No se documenta soporte de tool calling, agentes ni capacidades multimodales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Atlas3D/Kimi-Linear-48B-A3B-Instruct-Cleaved-50pct
+- Hugging Face: https://huggingface.co/Atlas3D/Kimi-Linear-48B-A3B-Instruct-Cleaved-50pct
 - Modelo base: https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct
-- Paper referenciado en los tags (arXiv:2510.26692): https://arxiv.org/abs/2510.26692
+- Paper (arXiv referenciado en tags): arxiv:2510.26692

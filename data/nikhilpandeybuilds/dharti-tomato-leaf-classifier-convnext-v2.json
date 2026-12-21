@@ -5,7 +5,7 @@
   "author": "NikhilPandeyBuilds",
   "url": "https://huggingface.co/NikhilPandeyBuilds/dharti-tomato-leaf-classifier-convnext-v2",
   "created_at": "2026-12-19T16:25:37.000Z",
-  "updated_at": "2026-12-19T16:25:41.000Z",
+  "updated_at": "2026-12-20T14:51:53.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "transformers",
+    "onnx",
     "safetensors",
     "convnext",
     "image-classification",
@@ -21,15 +22,16 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": 27827818,
   "parameters_human": "27.8M",
-  "storage_bytes": 111332552,
-  "storage_human": "111 MB",
+  "storage_bytes": 222729615,
+  "storage_human": "223 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

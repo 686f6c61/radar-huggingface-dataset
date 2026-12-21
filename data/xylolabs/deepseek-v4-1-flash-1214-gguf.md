@@ -2,118 +2,117 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-GGUF es la cuantización en formato GGUF del modelo multimodal DeepSeek-V4.1-Flash-1214, desarrollado originalmente por DeepSeek AI y empaquetada por Xylolabs para su uso con llama.cpp. El modelo base es una versión mejorada de la familia DeepSeek-V4.1-Flash, orientada a tareas de razonamiento, agentes autónomos, uso de herramientas y comprensión de imagen y texto. Con 748.494.643.824 parámetros totales (aproximadamente 748,5 mil millones), se posiciona como un modelo de gran escala capaz de competir con alternativas propietarias en benchmarks de agentes y resolución de problemas complejos.
+DeepSeek-V4.1-Flash-1214-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo DeepSeek-V4.1-Flash-1214, publicada por Xylolabs bajo licencia MIT. El modelo original lo desarrolla DeepSeek y es una version mejorada de las iteraciones anteriores DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017, orientada a tareas de razonamiento, agentes y codigo, con capacidad multimodal de entrada (image-text-to-text).
 
-La relevancia de esta ficha radica en que Xylolabs proporciona un conjunto completo de cuantizaciones GGUF con sidecars para proyección multimodal (`mmproj`), borrador de decodificación especulativa DSpark e `imatrix`, lo que permite desplegar un modelo de casi 750 mil millones de parámetros en configuraciones de hardware que van desde un único servidor con 256 GB de RAM y una GPU B200 hasta clústeres de 4x H100 o 2x B200. El repositorio ocupa 1.860,9 GB e incluye múltiples variantes de cuantización con distintos niveles de fidelidad (medida en KL divergence) y requisitos de memoria.
+La relevancia de esta publicacion reside en que permite ejecutar en llama.cpp un modelo de aproximadamente 748.500 millones de parametros mediante cuantizaciones agresivas (desde 223,62 GB hasta 466,90 GB) y tecnicas de descarga perezosa de la parte Engram en RAM del host, lo que reduce los requisitos de VRAM en configuraciones con varias GPU. Incluye sidecars `mmproj` para vision, un draft `dspark` para decodificacion especulativa y una matriz `imatrix` para cuantizacion guiada por importancia.
 
-El modelo se distribuye bajo licencia MIT, lo que facilita su uso comercial y su integración en productos y servicios, siempre que se respeten las atribuciones correspondientes.
+La ficha describe la cuantizacion GGUF y el modelo base siempre que la informacion proporcionada lo permite. No se dispone de datos sobre idiomas soportados, contexto nativo del modelo original ni detalles de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; cuantización GGUF para llama.cpp) |
-| Parametros totales | 748.494.643.824 (≈748,5 mil millones) |
+| Arquitectura | no disponible (el nombre del shard "Engram" y el uso de `mmproj` indican arquitectura multimodal con componente de vision, pero no se detalla) |
+| Parametros totales | 748.494.643.824 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 32768`) |
-| Tipos de cuantizacion | GGUF en múltiples variantes: 256GB, 2xH200-1xB300, 4xH100, 2xB200, MXFP4_MOE, 512GB; sidecars mmproj BF16/Q8_0, DSpark Q8_0, imatrix |
+| Longitud de contexto | no disponible de forma oficial; el ejemplo de ejecucion usa `-c 32768` |
+| Tipos de cuantizacion | GGUF en tamanos 256GB, 2xH200-1xB300, 4xH100, 2xB200, MXFP4_MOE y 512GB (de 223,62 GB a 466,90 GB); sidecars BF16 y Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (shards de hasta 10 partes), safetensors en el modelo base |
+| Formato de pesos | GGUF (shards multiples, hasta 10 ficheros), con `mmproj` y `dspark` como sidecars |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Los metadatos indican que se trata de un modelo multimodal de tipo image-text-to-text con pipeline conversacional, y la nomenclatura de las cuantizaciones (MXFP4_MOE) sugiere que el modelo base emplea una arquitectura de mezcla de expertos (MoE) con pesos en formato MXFP4 nativo. El repositorio de Xylolabs incluye un componente denominado Engram (shard 10) que se carga en RAM del host mediante `--lazy-mode on`, mientras que el tronco principal (shards 1-9) se ubica en VRAM. También se incluye un borrador DSpark para decodificación especulativa (`--spec-type draft-dspark`), lo que indica soporte para aceleración mediante draft models.
+No se proporciona informacion detallada sobre la arquitectura interna del modelo base en la documentacion disponible. La model card de la cuantizacion menciona que el modelo base es `deepseek-ai/DeepSeek-V4.1-Flash-1214` (commit `8108c1f477ea`) y que la cuantizacion se ha realizado con `imatrix` para guiar la asignacion de bits. El modelo tiene un componente multimodal de vision (`mmproj`) y un componente denominado "Engram" en el shard 10 que puede descargarse de forma perezosa a la RAM del host mediante `--lazy-mode on`, mientras el tronco (shards 1-9) se carga en VRAM.
 
-No se han proporcionado datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del modelo base menciona que esta versión (1214) aborda sistemáticamente limitaciones de versiones anteriores (DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017) y que su rendimiento global es comparable al de modelos open source varias veces más grandes, aunque por detrás de los principales modelos propietarios.
+La cuantizacion incluye un draft `dspark` (Q8_0, 7,91 GB) para decodificacion especulativa con `--spec-type draft-dspark`. No hay informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en formato chat.
-- Comprensión de imagen y texto (pipeline `image-text-to-text`), con soporte multimodal mediante el sidecar `mmproj`.
-- Razonamiento avanzado y resolución de problemas complejos, evidenciado por resultados en benchmarks como THU-ResearchMath (65,7) y Terminal-Bench Science 0.1 (46,5).
-- Capacidades de agente autónomo y uso de herramientas, con resultados destacados en OSWorld V2.1 (83,3) y Terminal-Bench 4.1 (61,1).
-- Razonamiento multi-paso y ejecución de tareas de ingeniería de software, con puntuación en SWE-sweep (13,1).
-- Decodificación especulativa mediante borrador DSpark para acelerar la inferencia.
-- Soporte de plantillas Jinja (`--jinja`) para formateo de conversaciones.
-- Capacidades multilingües: no disponible (no se especifican idiomas en la documentación).
+- Generacion de texto y conversacion multi-turno (pipeline `conversational`).
+- Entrada multimodal de imagen y texto (`image-text-to-text`) mediante el sidecar `mmproj`.
+- Razonamiento y resolucion de tareas de agentes y terminal, segun los benchmarks reportados por el autor (Terminal-Bench 4.1 y Terminal-Bench Science 0.1).
+- Decodificacion especulativa mediante el draft `dspark` para acelerar la generacion.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Agentes autónomos de automatización de escritorio: el modelo obtiene 83,3 en OSWorld V2.1, lo que lo hace adecuado para controlar aplicaciones y ejecutar flujos de trabajo en entornos gráficos simulados o reales, interpretando capturas de pantalla y decidiendo acciones.
-- Ingeniería de software asistida: con 61,1 en Terminal-Bench 4.1 y 13,1 en SWE-sweep, puede integrarse en pipelines de desarrollo para resolver tareas de terminal, depurar código y ejecutar comandos en entornos controlados.
-- Investigación matemática y científica: la puntuación de 65,7 en THU-ResearchMath y 46,5 en Terminal-Bench Science 0.1 lo hacen útil para asistir en derivaciones, verificación de hipótesis y resolución de problemas científicos con herramientas externas.
-- Asistentes multimodales de atención al cliente: al soportar image-text-to-text, puede analizar capturas, documentos escaneados o imágenes enviadas por usuarios y responder en conversaciones multi-turno con contexto de hasta 32.768 tokens (según el ejemplo de ejecución).
-- Despliegue en servidores con memoria limitada: las variantes de cuantización de 223,62 GB (256GB) y 255,19 GB (2xH200-1xB300) permiten ejecutar el modelo en un único servidor con 256 GB de RAM y una GPU B200 en modo lazy, o en 2x H200 + 1x B300, respectivamente, facilitando su adopción en infraestructuras sin clústeres masivos.
-- Evaluación y benchmarking de modelos: la disponibilidad de múltiples cuantizaciones con métricas de KL divergence (desde 0,220450 en 256GB hasta 0,004906 en 512GB) permite a investigadores estudiar el impacto de la cuantización en la fidelidad del modelo y seleccionar el equilibrio adecuado entre precisión y recursos.
-- Procesamiento de documentos con imágenes en producción: la combinación de `mmproj` BF16 o Q8_0 con el modelo principal permite extraer información de facturas, formularios o gráficos y generar resúmenes estructurados mediante llama-server.
+- Ejecucion local de un modelo de gran escala en llama.cpp: la cuantizacion de 256 GB (223,62 GB en disco, tronco de 159,1 GB) permite cargar el tronco en una GPU B200 y descargar Engram a RAM del host con `--lazy-mode on`, habilitando inferencia de un modelo de ~748B parametros en un unico nodo con 256 GB de RAM.
+- Despliegue en clusters multi-GPU: las variantes 4xH100, 2xB200 y 512GB estan disenadas para configuraciones de 4 a 8 GPU, con precision creciente (KL medio de 0,101535 a 0,004906) y hasta 7/7 en la comprobacion de respuestas.
+- Asistentes conversacionales con entrada de imagen: el pipeline `image-text-to-text` y el sidecar `mmproj` (Q8_0 de 0,52 GB o BF16 de 0,97 GB) permiten procesar imagenes junto con texto en un servidor `llama-server` con `--jinja`.
+- Agentes de terminal y automatizacion de tareas: los resultados reportados en Terminal-Bench 4.1 (61,1) y Terminal-Bench Science 0.1 (46,5) lo hacen adecuado para agentes que ejecutan comandos y resuelven tareas de ciencia y desarrollo.
+- Servicio de inferencia de baja latencia: la decodificacion especulativa con `dspark` reduce el coste por token en entornos con VRAM suficiente para el draft y el tronco.
+- Evaluacion comparativa de cuantizaciones: la matriz de precision (KL medio y comprobacion de respuestas por tamano) permite elegir el compromiso entre memoria y fidelidad para un presupuesto de hardware concreto.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base DeepSeek-V4.1-Flash-1214 frente a alternativas (según la model card del modelo base):
+Resultados de benchmarks del modelo base reportados en la model card (comparativa con modelos similares):
 
 | Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
 |---|---:|---:|---:|---:|---:|---:|
 | Terminal-Bench 4.1 | 61,1 | 39,2 | 56,6 | 68,2 | 61,5 | 66,4 |
-| Terminal-Bench Science 0.1 | 46,5 | 11,3 | 42,9 | 38,1 | 67,1 | 63,3 |
-| SWE-sweep | 13,1 | 4,9 | 3,9 | 2,9 | 11,6 | 10,1 |
-| OSWorld V2.1 | 83,3 | 74,9 | 80,0 | 79,6 | 75,5 | 87,2 |
-| THU-ResearchMath | 65,7 | 42,0 | no disponible | no disponible | no disponible | no disponible |
+| Terminal-Bench Science 0.1 | 46,5 | 11,3 | 42,9 | 38,1 | 67,1 | no disponible |
 
-Métricas de fidelidad de las cuantizaciones GGUF (medidas en NVIDIA H200 frente a BF16 dense y MXFP4 nativo):
+Metricas de fidelidad de las cuantizaciones GGUF (medidas en NVIDIA H200 con `-ngl 99` frente a BF16 dense y MXFP4 nativo):
 
-| Cuantización | Tamaño | Trunk | Hardware objetivo | Mean KL | Answer check |
+| Cuantizacion | Tamano | Tronco | Hardware objetivo | KL medio | Answer check |
 |---|---:|---:|---|---:|---:|
-| 256GB* | 223,62 GB | 159,1 GB | 256 GB RAM; 1x B200 (lazy) | 0,220450 | 6/7 |
-| 2xH200-1xB300* | 255,19 GB | 190,7 GB | 2x H200, 1x B300; 3x H100 (lazy) | 0,154530 | 7/7 |
-| 4xH100* | 285,10 GB | 200,6 GB | 4x H100; 3x H100 (lazy) | 0,101535 | 7/7 |
-| 2xB200* | 335,17 GB | 250,7 GB | 2x B200; 2x H200, 1x B300 (lazy) | 0,057629 | 7/7 |
+| 256GB | 223,62 GB | 159,1 GB | 256 GB RAM; 1x B200 (lazy) | 0,220450 | 6/7 |
+| 2xH200-1xB300 | 255,19 GB | 190,7 GB | 2x H200, 1x B300; 3x H100 (lazy) | 0,154530 | 7/7 |
+| 4xH100 | 285,10 GB | 200,6 GB | 4x H100; 3x H100 (lazy) | 0,101535 | 7/7 |
+| 2xB200 | 335,17 GB | 250,7 GB | 2x B200; 2x H200, 1x B300 (lazy) | 0,057629 | 7/7 |
 | MXFP4_MOE | 432,94 GB | 297,8 GB | 4x H100, 2x B200 (lazy); 512 GB | 0,007374 | 7/7 |
 | 512GB | 466,90 GB | 305,6 GB | 512 GB RAM; 4x+ H200, 2x+ B300, 8x H100, 4x+ B200 | 0,004906 | 7/7 |
 
-*Por debajo de 4,5 bpw; para configuraciones con memoria limitada. `lazy` = `--lazy-mode on` (Engram en RAM del host).*
+Las variantes marcadas con asterisco en la model card estan por debajo de 4,5 bpw y estan pensadas para configuraciones con memoria limitada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 159,1 GB (trunk de la cuantización 256GB) y 305,6 GB (trunk de la cuantización 512GB). El tamaño total en disco de cada cuantización oscila entre 223,62 GB y 466,90 GB.
-- GPU recomendadas: NVIDIA H200, B200, B300, H100. La cuantización 256GB está pensada para 1x B200 con 256 GB de RAM del host (modo lazy); la 2xH200-1xB300 para 2x H200 + 1x B300 o 3x H100 en modo lazy; la 4xH100 para 4x H100; la 2xB200 para 2x B200; la MXFP4_MOE para 4x H100 o 2x B200; la 512GB para 4x+ H200, 2x+ B300, 8x H100 o 4x+ B200.
-- No cabe en GPU de consumo (RTX 4090, etc.): el modelo requiere al menos 159,1 GB de VRAM para el tronco, muy por encima de los 24 GB de una RTX 4090.
-- Opciones de despliegue: llama.cpp (llama-server) con las opciones `--load-mode mmap --lazy-mode on`, `-ngl 99`, `-fa on`, `--jinja`, `-c 32768`, `--spec-type draft-dspark` y `-md` para el draft DSpark. También existen formatos alternativos del mismo autor: NVFP4, MLX-4bit, MLX-3bit y Basalt.
-- Latencia y throughput: no disponible (la model card menciona velocidades medidas en NVIDIA H200 en BENCHMARKS.md, pero no se incluyen en la información proporcionada).
+- VRAM estimada: entre 159,1 GB (variante 256GB, tronco en VRAM y Engram en RAM) y 305,6 GB (variante 512GB) solo para el tronco; el tamano total en disco oscila entre 223,62 GB y 466,90 GB.
+- GPU recomendadas: NVIDIA H200, B200, B300 y H100 en configuraciones de 1 a 8 unidades segun la variante. La variante 256GB puede ejecutarse con 1x B200 y 256 GB de RAM del host en modo lazy.
+- GPU de consumo: no cabe en GPU de consumo (RTX 4090 o similares) por el tamano del tronco.
+- Opciones de despliegue: `llama-server` de llama.cpp con `-ngl 99 -fa on --load-mode mmap --lazy-mode on --jinja`; sidecars `mmproj` para vision y `dspark` para decodificacion especulativa. Formatos alternativos publicados por el mismo autor: NVFP4, MLX-4bit, MLX-3bit y Basalt.
+- Latencia y throughput: no disponible en la informacion proporcionada; la model card remite a `BENCHMARKS.md` para velocidades en NVIDIA H200.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento destacado |
+| Modelo | Parametros | Contexto | Rendimiento (Terminal-Bench 4.1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-GGUF (este) | ≈748,5 mil millones | no disponible (ejemplo con 32.768) | MIT | GGUF, NVFP4, MLX-4bit/3bit, Basalt | Terminal-Bench 4.1: 61,1; OSWorld V2.1: 83,3 |
-| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | no disponible | Hugging Face (DeepSeek AI) | Terminal-Bench 4.1: 39,2; OSWorld V2.1: 74,9 |
-| Minimax M4 | no disponible | no disponible | no disponible | no disponible | Terminal-Bench 4.1: 56,6; OSWorld V2.1: 80,0 |
-| Kimi K3.1 Pro | no disponible | no disponible | no disponible | no disponible | Terminal-Bench 4.1: 68,2; OSWorld V2.1: 79,6 |
-| GPT 6.2 Sol (propietario) | no disponible | no disponible | propietaria | API | Terminal-Bench 4.1: 61,5; OSWorld V2.1: 75,5 |
-| Claude Opus 5.5 (propietario) | no disponible | no disponible | propietaria | API | Terminal-Bench 4.1: 66,4; OSWorld V2.1: 87,2 |
+| DeepSeek-V4.1-Flash-1214 (base) | ~748B | no disponible | 61,1 | MIT | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | 39,2 | no disponible | Hugging Face (deepseek-ai) |
+| Minimax M4 | no disponible | no disponible | 56,6 | no disponible | no disponible |
+| Kimi K3.1 Pro | no disponible | no disponible | 68,2 | no disponible | no disponible |
+| GPT 6.2 Sol | no disponible | no disponible | 61,5 | propietaria | API |
+| Claude Opus 5.5 | no disponible | no disponible | 66,4 | propietaria | API |
+
+La comparativa se limita a los datos de benchmarks publicados en la model card; no se dispone de parametros, contexto ni licencia de los modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al ser un modelo entrenado con datos web a gran escala, es previsible que herede sesgos de dichos datos.
-- Riesgo de alucinación: no se proporcionan tasas de alucinación; como todo modelo generativo de gran escala, puede producir contenido plausible pero incorrecto, especialmente en dominios especializados.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada en la información disponible (el ejemplo de ejecución usa 32.768 tokens); los idiomas soportados no están especificados.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución. Es necesario conservar el aviso de copyright (Jiyong Youn / hletrd y Xylolabs Inc. para la cuantización; DeepSeek AI para el modelo base).
-- Caveats para producción: el modelo requiere hardware de gama alta (mínimo 256 GB de RAM del host más una B200, o configuraciones multi-GPU H100/H200/B200/B300); no es viable en GPUs de consumo. Las cuantizaciones por debajo de 4,5 bpw (256GB, 2xH200-1xB300, 4xH100, 2xB200) presentan una divergencia KL mayor (hasta 0,220450) y un answer check de 6/7 en el caso de 256GB, por lo que conviene validar la precisión en la tarea concreta antes de desplegarlas en producción. El modo lazy requiere gestionar correctamente la memoria del host y el streaming de Engram desde RAM.
-- El repositorio ocupa 1.860,9 GB, lo que implica requisitos significativos de almacenamiento y ancho de banda para la descarga y el despliegue.
+- La cuantizacion introduce perdida de fidelidad medible: el KL medio pasa de 0,004906 en la variante 512GB a 0,220450 en la variante 256GB, y la comprobacion de respuestas baja a 6/7 en esta ultima.
+- Las variantes por debajo de 4,5 bpw estan indicadas para configuraciones con memoria limitada y no para maxima precision.
+- El modelo base reconoce en su propia model card que sigue por detras de los modelos propietarios lideres.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos.
+- El requisito de hardware es muy elevado: incluso la variante mas pequena necesita 256 GB de RAM del host y una GPU B200, o configuraciones multi-GPU equivalentes.
+- La licencia MIT se aplica a la cuantizacion; no se detallan restricciones adicionales del modelo base en la informacion disponible.
+- El uso de `--lazy-mode on` implica descarga de pesos desde RAM del host, lo que puede afectar a la latencia si el ancho de banda host-dispositivo es limitado.
 
 ## Enlaces
 
-- Hugging Face (cuantización GGUF): https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Versión anterior DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Versión anterior DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Cuantización NVFP4: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-NVFP4
-- Cuantización MLX-4bit: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-4bit
-- Cuantización MLX-3bit: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-3bit
-- Cuantización Basalt: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Basalt
-- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Página de DeepSeek: https://www.deepseek.com/
+- Version anterior: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Version inicial: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Cuantizacion NVFP4: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-NVFP4
+- Cuantizacion MLX-4bit: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-4bit
+- Cuantizacion MLX-3bit: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-3bit
+- Cuantizacion Basalt: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Basalt
+- Web de DeepSeek: https://www.deepseek.com/
 - Chat de DeepSeek: https://chat.deepseek.com/
-- Perfil de DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
-- Twitter de DeepSeek AI: https://twitter.com/deepseek_ai
-- Documentación de benchmarks (BENCHMARKS.md) y CSV de precisión: referenciados en la model card del repositorio GGUF.
+- Organizacion en Hugging Face: https://huggingface.co/deepseek-ai
+- Twitter de DeepSeek: https://twitter.com/deepseek_ai

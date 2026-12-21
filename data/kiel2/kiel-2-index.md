@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Kiel-2-Index es un modelo de embeddings densos para recuperacion y similitud semantica, publicado en Hugging Face por el usuario kiel2. Se presenta como un fine-tuning de BAAI/bge-large-en-v1.5, un backbone BERT de tipo encoder, y se distribuye con la libreria sentence-transformers. Su proposito es mapear frases y parrafos a un espacio vectorial denso de 1024 dimensiones, optimizado para tareas de recuperacion empresarial y similitud semantica entre dominios.
+Kiel-2-Index es un modelo de embeddings densos para recuperación de información y similitud semántica, publicado por el usuario kiel2 en Hugging Face. Se trata de un fine-tuning de BAAI/bge-large-en-v1.5, un transformer BERT de 335.141.888 parámetros que proyecta frases y párrafos en un espacio vectorial de 1024 dimensiones, optimizado para tareas de retrieval empresarial y de dominio general.
 
-El modelo cuenta con 335.141.888 parametros y una longitud maxima de secuencia de 512 tokens. La arquitectura declarada en la model card es un pipeline SentenceTransformer compuesto por un BertModel para extraccion de caracteristicas, una capa de pooling en modo CLS y una normalizacion final, con similitud coseno como funcion de comparacion. El repositorio ocupa 2,7 GB y se actualizo por ultima vez en diciembre de 2026.
+El modelo se distribuye como pipeline de sentence-transformers con arquitectura BertModel, pooling CLS y normalización L2, con una longitud máxima de secuencia de 512 tokens y función de similitud coseno. Está etiquetado como "kiel-branded" y compatible con text-embeddings-inference y endpoints, lo que facilita su despliegue en infraestructura de búsqueda vectorial.
 
-Su relevancia es limitada en el ecosistema actual: acumula 8 descargas y 0 likes, no declara licencia ni idiomas soportados, y la model card no aporta informacion sobre datos de entrenamiento ni resultados de evaluacion. Debe tratarse como un modelo experimental o de nicho, no como una alternativa consolidada a los embedders de referencia.
+Su relevancia radica en ofrecer un encoder de recuperación de alto rendimiento con licencia Apache 2.0 y pesos en safetensors, reutilizable en pipelines RAG, búsqueda semántica y clustering. No obstante, la información pública disponible es escasa: no hay datos de benchmarks ni de composición del entrenamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer) dentro de pipeline SentenceTransformer: BertModel + Pooling CLS + Normalize |
-| Parametros totales | 335.141.888 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer BERT (BertModel) con pooling CLS y normalización |
+| Parámetros totales | 335.141.888 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (el modelo base es en ingles) |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors |
-| Dimension de salida | 1024 |
-| Funcion de similitud | Similitud coseno |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponibles (modelo base en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Dimensión de salida | 1024 |
+| Función de similitud | Coseno |
+| Librería | sentence-transformers |
 | Modelo base | BAAI/bge-large-en-v1.5 |
-| Libreria | sentence-transformers |
-| Tamano del repositorio | 2,7 GB |
+| Tamaño del repositorio | 2,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de un encoder BERT clasico adaptado a generacion de embeddings. El pipeline declarado en la model card consta de tres modulos: un Transformer con tarea de feature-extraction sobre BertModel que devuelve last_hidden_state, una capa de Pooling con dimension de embedding 1024 en modo CLS (include_prompt activado) y una capa Normalize. El resultado es un vector normalizado de 1024 dimensiones por texto de entrada, comparable mediante producto escalar o similitud coseno.
+Kiel-2-Index sigue la arquitectura clásica de Sentence-BERT: un backbone BertModel que extrae el last_hidden_state, seguido de una capa de pooling en modo CLS con prompt incluido y una capa de normalización. El resultado es un vector denso de 1024 dimensiones por texto de entrada, comparable mediante similitud coseno.
 
-El modelo es un fine-tuning de BAAI/bge-large-en-v1.5, segun los metadatos del Hub. No se ha publicado informacion sobre el corpus de entrenamiento, el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas de aprendizaje contrastivo, RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La unica referencia metodologica es la cita a Sentence-BERT (Reimers y Gurevych, EMNLP 2019, arXiv:1908.10084).
+El modelo parte de BAAI/bge-large-en-v1.5, un encoder en inglés de la familia BGE (BAAI General Embedding) entrenado con objetivos de recuperación contrastiva. No se ha publicado información sobre el conjunto de datos de fine-tuning, el número de tokens de entrenamiento, la composición del corpus ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de la configuración estándar de sentence-transformers.
 
 ## Capacidades
 
-- Generacion de embeddings densos de 1024 dimensiones para frases y parrafos de hasta 512 tokens.
-- Similitud semantica entre textos mediante similitud coseno.
-- Recuperacion de informacion (retrieval) y busqueda semantica sobre corpus de documentos.
-- Extraccion de caracteristicas (feature-extraction) a nivel de secuencia.
-- Compatibilidad con la libreria sentence-transformers y con text-embeddings-inference.
-- Compatibilidad con endpoints de Hugging Face (etiqueta endpoints_compatible).
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio ni tool calling: es exclusivamente un modelo de embeddings.
-- No se documenta soporte multilingue; el modelo base es en ingles.
+- Generación de embeddings densos de 1024 dimensiones para frases y párrafos de hasta 512 tokens.
+- Similitud semántica y recuperación de información (retrieval) mediante similitud coseno.
+- Extracción de características (feature-extraction) a nivel de secuencia.
+- Soporte de integración con sentence-transformers, text-embeddings-inference y endpoints compatibles.
+- Capacidades multilingües: no disponibles; el modelo base es en inglés.
+- No dispone de generación de texto, tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Busqueda semantica en bases documentales: el modelo indexa documentos como vectores de 1024 dimensiones y permite recuperar los mas similares a una consulta mediante similitud coseno, adecuado para corpus en ingles de hasta 512 tokens por fragmento.
-- Sistemas de preguntas y respuestas extractivas (RAG): genera embeddings de los fragmentos de un corpus para alimentar un recuperador denso que selecciona contexto relevante antes de pasarlo a un modelo generativo.
-- Deduplicacion y agrupacion de documentos: permite detectar textos casi identicos o agrupar documentos por tematica comparando sus embeddings, util en limpieza de datasets y gestion documental.
-- Clasificacion de texto por similitud a prototipos: se calculan embeddings de frases etiquetadas y se asigna a cada nuevo texto la clase cuyo prototipo tenga mayor similitud coseno, sin necesidad de reentrenar un clasificador.
-- Sistemas de recomendacion basados en contenido: se vectorizan descripciones de articulos o contenidos y se recomiendan los mas proximos al perfil del usuario.
-- Filtrado de spam o moderacion por similitud: comparar mensajes entrantes con un conjunto de ejemplos etiquetados de spam o contenido no deseado para priorizar revision.
-- Evaluacion de similitud entre pares de frases: util en tareas de parafraseo, deteccion de duplicados en bases de conocimiento o validacion de traducciones en ingles.
+- Búsqueda semántica en bases de conocimiento: el modelo indexa documentos y consultas en un espacio de 1024 dimensiones, permitiendo recuperar los fragmentos más relevantes por similitud coseno en corpus de hasta 512 tokens por pasaje.
+- Pipelines RAG (retrieval-augmented generation): actúa como recuperador denso que alimenta a un LLM generativo con los pasajes más cercanos a la consulta del usuario, gracias a su compatibilidad con text-embeddings-inference.
+- Deduplicación y clustering de documentos: al normalizar los embeddings, se pueden agrupar noticias, tickets o registros similares mediante umbrales de coseno, útil en limpieza de corpus.
+- Sistemas de recomendación basados en contenido: compara descripciones de productos o artículos con el perfil del usuario para sugerir elementos afines.
+- Moderación y clasificación de similitud: detecta mensajes duplicados o casi duplicados en foros y sistemas de soporte, como ilustra el widget de la model card con pares de frases periodísticas.
+- Motor de búsqueda interna empresarial: indexa documentación corporativa en inglés y responde consultas en lenguaje natural recuperando los pasajes más similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MTEB, BEIR, MMLU ni de ninguna otra evaluacion, y tampoco se aportan comparaciones con el modelo base BAAI/bge-large-en-v1.5.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1,3 GB solo para pesos (335M parametros x 4 bytes), mas memoria para activaciones; en la practica, entre 2 y 3 GB para lotes pequenos con secuencias de 512 tokens.
-- En fp16/bf16: aproximadamente 0,7 GB de pesos, con un total practico de 1,5 a 2 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, A10, A100 o H100 pueden ejecutarlo sin problemas, aunque el modelo esta sobredimensionado para GPUs de gama alta.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 4 GB o mas de VRAM, e incluso en CPU para cargas por lotes pequenas.
-- Opciones de despliegue: sentence-transformers (libreria nativa), text-embeddings-inference (etiqueta presente en el Hub), endpoints de Hugging Face; no se documenta soporte de GGUF ni de llama.cpp/Ollama, al no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,3 GB solo para pesos (335 M de parámetros), más overhead de activaciones y batch; en FP16/BF16 se reduce a unos 0,7 GB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para batches pequeños; A100, H100 o RTX 4090 para alto throughput.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares con 6-8 GB o más.
+- Opciones de despliegue: sentence-transformers, text-embeddings-inference (TEI), endpoints de Hugging Face; no se documenta soporte explícito de llama.cpp, Ollama ni vLLM en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de salida | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Dimensión | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kiel-2-Index | 335M | 512 tokens | 1024 | No disponible | Hugging Face (kiel2/Kiel-2-Index) |
-| BAAI/bge-large-en-v1.5 | 335M | 512 tokens | 1024 | MIT (segun el modelo base) | Hugging Face (BAAI/bge-large-en-v1.5) |
-| BAAI/bge-base-en-v1.5 | 109M | 512 tokens | 768 | MIT (segun el modelo base) | Hugging Face (BAAI/bge-base-en-v1.5) |
-| intfloat/e5-large-v2 | 335M | 512 tokens | 1024 | MIT (segun el modelo base) | Hugging Face (intfloat/e5-large-v2) |
+| Kiel-2-Index | 335 M | 512 tokens | 1024 | Apache 2.0 | Fine-tuning de bge-large-en-v1.5 |
+| BAAI/bge-large-en-v1.5 | 335 M | 512 tokens | 1024 | MIT (según el modelo base) | Modelo base original, ampliamente evaluado |
+| BAAI/bge-base-en-v1.5 | 109 M | 512 tokens | 768 | MIT (según el modelo base) | Versión más ligera de la familia BGE |
+| intfloat/e5-large-v2 | 335 M | 512 tokens | 1024 | MIT | Embedder alternativo en inglés con buen rendimiento en MTEB |
 
-Kiel-2-Index comparte arquitectura, tamano y dimension de salida con su modelo base BAAI/bge-large-en-v1.5, del que es un fine-tuning. No se han publicado metricas que permitan afirmar que mejore al modelo base; la ausencia de licencia declarada y de evaluaciones publicas lo situa en desventaja frente a alternativas consolidadas como bge-large-en-v1.5 o e5-large-v2, que cuentan con licencias permisivas y resultados publicados en MTEB.
+La comparativa se basa en datos públicos de los modelos citados; no hay benchmarks publicados de Kiel-2-Index que permitan cuantificar su mejora o degradación frente al modelo base.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede verificar si el uso comercial esta permitido; en produccion habria que contactar con el autor o asumir el riesgo legal.
-- Idiomas no declarados: el modelo base es en ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Ventana de contexto limitada a 512 tokens: los documentos largos deben fragmentarse, lo que puede perder contexto entre fragmentos.
-- Riesgo de alucinacion no aplica directamente al ser un modelo de embeddings, pero si puede producir similitudes erroneas en dominios muy alejados del corpus de entrenamiento del modelo base.
-- Sesgos: al derivar de BAAI/bge-large-en-v1.5, hereda los sesgos de los datos de entrenamiento de dicho modelo, no documentados en esta ficha.
-- Sin resultados de benchmarks publicados: no hay evidencia objetiva de que el fine-tuning mejore al modelo base; conviene evaluarlo en el dominio concreto antes de adoptarlo.
-- Popularidad minima (8 descargas, 0 likes): no hay comunidad ni soporte que permita validar su calidad o resolver problemas.
-- Model card con afirmaciones de marketing ("flagship, high-performance") sin datos que las respalden; no debe tomarse como indicador de rendimiento.
-- No es un modelo generativo: no puede usarse para chat, generacion de codigo ni razonamiento; solo para embeddings y similitud.
+- No se han publicado benchmarks ni evaluación independiente; el rendimiento real frente a bge-large-en-v1.5 es desconocido.
+- El modelo base es en inglés, por lo que el soporte multilingüe es limitado o inexistente.
+- Longitud máxima de 512 tokens: los documentos más largos deben fragmentarse antes de la indexación.
+- Riesgo de alucinación no aplica directamente (no genera texto), pero sí de recuperación irrelevante en dominios muy alejados del corpus de entrenamiento.
+- Sesgos conocidos: no disponibles; hereda los sesgos del corpus de entrenamiento del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base BAAI/bge-large-en-v1.5.
+- El modelo tiene 34 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validación comunitaria; no se recomienda para producción sin evaluación propia.
+- No se documentan tipos de cuantización ni formatos alternativos a safetensors.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kiel2/Kiel-2-Index
 - Modelo base: https://huggingface.co/BAAI/bge-large-en-v1.5
-- Documentacion de Sentence Transformers: https://sbert.net
-- Repositorio de Sentence Transformers: https://github.com/huggingface/sentence-transformers
-- Paper Sentence-BERT: https://arxiv.org/abs/1908.10084
+- Documentación de Sentence Transformers: https://sbert.net
+- Repositorio Sentence Transformers: https://github.com/huggingface/sentence-transformers
+- Paper Sentence-BERT (arXiv:1908.10084): https://arxiv.org/abs/1908.10084

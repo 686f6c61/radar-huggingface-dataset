@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Inkling-2-Mini es un modelo publicado en Hugging Face por el usuario RyanLarson bajo licencia MIT. La informacion disponible es extremadamente limitada: la model card asociada unicamente declara la licencia, sin descripcion, sin detalles de arquitectura, sin datos de entrenamiento ni especificaciones tecnicas. El repositorio ocupa 49,6 GB, lo que sugiere pesos de gran tamano (probablemente en precision alta como fp16 o bf16), aunque no es posible determinar el numero de parametros a partir de ese dato de forma fiable.
+Inkling-2-Mini es un modelo publicado en Hugging Face por el usuario RyanLarson bajo licencia MIT. La informacion disponible se limita a la model card, que documenta exclusivamente el procedimiento para reensamblar un archivo de pesos `safetensors` dividido en 24 partes de hasta 2 GiB cada una, con un tamano total esperado de 49 575 338 413 bytes (aproximadamente 46,17 GiB).
 
-No se dispone de informacion sobre la arquitectura, el contexto maximo, los idiomas soportados ni las capacidades del modelo. Tampoco hay pipeline declarado en la plataforma, cero descargas y cero likes en el momento de la consulta, lo que indica que se trata de un modelo sin adopcion ni validacion por parte de la comunidad.
+No se proporciona informacion sobre la arquitectura, el numero de parametros, la longitud de contexto, los datos de entrenamiento ni las capacidades del modelo. El repositorio ocupa 99,2 GB, lo que sugiere que puede contener artefactos adicionales no descritos en la model card, pero su contenido no esta detallado.
 
-Por tanto, esta ficha se limita a documentar los pocos datos verificables y a marcar explicitamente como "no disponible" todo aquello que la informacion proporcionada no cubre. Cualquier evaluacion de idoneidad para produccion requeriria acceso directo a los pesos y a documentacion adicional del autor.
+La relevancia actual de esta ficha es limitada: se trata de un modelo sin documentacion tecnica publicada, sin descargas ni likes en el momento de la consulta, y con un pipeline no disponible. Cualquier evaluacion rigurosa requeriria inspeccionar directamente los pesos reensamblados.
 
 ## Especificaciones tecnicas
 
@@ -19,34 +19,35 @@ Por tanto, esta ficha se limita a documentar los pocos datos verificables y a ma
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repo ocupa 49,6 GB, lo que sugiere pesos en alta precision) |
+| Formato de pesos | safetensors (dividido en 24 partes) |
+
+Datos adicionales del repositorio: ID `RyanLarson/Inkling-2-Mini`, tamano del repo 99,2 GB, creado el 2026-11-28, actualizado el 2026-12-12, 0 descargas y 0 likes.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+No disponible. La model card no describe la arquitectura (transformer, MoE, SSM u otra), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-El unico dato estructural inferible es el tamano del repositorio (49,6 GB), que es consistente con pesos de un modelo de escala media-grande en fp16/bf16, pero sin confirmacion por parte del autor no es posible derivar el numero de parametros con rigor.
+El unico detalle tecnico documentado es el empaquetado de los pesos: el archivo `Inkling-2-Mini.safetensors` (~46,17 GiB) se divide en 24 partes (`part001` a `part023` de 2 GiB cada una y `part024` de 183 214 509 bytes, aproximadamente 175 MiB) para facilitar la subida a Hugging Face. El tamano reensamblado esperado es de 49 575 338 413 bytes. La model card incluye comandos de reensamblado para Linux/macOS/Git Bash (`cat`), Windows PowerShell y Python, asi como instrucciones de verificacion por tamano y SHA-256 opcional.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad especifica en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- No se documentan capacidades especificas en la informacion disponible.
+- No hay indicacion de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No hay indicacion de soporte de tool calling ni function calling.
+- No hay indicacion de soporte de agentes o razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues.
+- No hay indicacion de modos especiales (thinking mode, vision, audio).
 
 ## Casos de uso
 
-Dado que no se han documentado las capacidades del modelo, no es posible recomendar casos de uso concretos con garantias. A continuacion se indican escenarios que requeririan validacion previa con los pesos reales:
+Dado que no se dispone de informacion sobre el comportamiento del modelo, los casos de uso solo pueden formularse como escenarios hipoteticos que requieren validacion previa:
 
-- Evaluacion experimental en laboratorio: uso como base para experimentos internos de ajuste fino, solo tras verificar el comportamiento real del modelo con prompts de prueba.
-- Pruebas de inferencia local: si los 49,6 GB de pesos corresponden a un modelo en fp16, podria desplegarse en GPUs con suficiente VRAM para tareas de generacion de texto, previa verificacion de la tokenizer y los ficheros de configuracion.
-- Prototipado de pipelines de NLP: uso como componente de pruebas en entornos de desarrollo, nunca en produccion sin una evaluacion formal.
-- Investigacion sobre modelos poco documentados: analisis de los pesos para determinar arquitectura y comportamiento real.
-- Benchmarking comparativo interno: inclusion en evaluaciones propias junto a modelos conocidos para medir calidad relativa.
-- Fine-tuning supervisado: si la arquitectura resulta ser un transformer estandar, podria servir como base para ajuste con datos propios, sujeto a la licencia MIT.
-
-En todos los casos, la ausencia de documentacion obliga a realizar una validacion tecnica completa antes de cualquier uso.
+- Reensamblado y verificacion de integridad de pesos: el unico flujo documentado es la union de las 24 partes del archivo `safetensors` y la comprobacion del tamano esperado (49 575 338 413 bytes) o del hash SHA-256. Aplicable a cualquier pipeline de distribucion de modelos grandes fragmentados.
+- Evaluacion interna de modelos no documentados: tras reensamblar los pesos, un equipo podria cargarlos con `transformers` o `safetensors` para inspeccionar el configuracion (`config.json`) y determinar arquitectura y parametros antes de decidir su uso.
+- Distribucion de modelos en entornos con limites de tamano de archivo: el patron de particionado en bloques de 2 GiB es reutilizable para subir modelos a plataformas con restricciones por archivo.
+- Integracion en pipelines de MLOps con verificacion criptografica: el uso de SHA-256 permite auditar la integridad del artefacto en entornos de produccion.
+- Cualquier caso de uso de inferencia (atencion al cliente, generacion de codigo, RAG, agentes) no puede justificarse con la informacion disponible y requeriria evaluacion empirica previa.
+- Uso comercial: la licencia MIT permite uso comercial, pero la ausencia de documentacion sobre sesgos, rendimiento y requisitos de hardware impide recomendarlo para produccion sin una evaluacion propia.
 
 ## Benchmarks y rendimiento
 
@@ -54,15 +55,15 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. El tamano del repo (49,6 GB) sugiere que los pesos en fp16/bf16 requeririan del orden de 50 GB de VRAM solo para los pesos, mas memoria para el contexto y el runtime.
-- GPU recomendadas: no disponible. Por el tamano del repo, GPUs consumer de 24 GB (RTX 4090) probablemente no serian suficientes en precision completa; harian falta A100 80 GB, H100 o configuraciones multi-GPU, salvo que existan versiones cuantizadas no documentadas.
-- Cabe en consumer GPU: no confirmado; probablemente no en precision nativa.
-- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. Como referencia basada unicamente en el tamano de los pesos en precision de almacenamiento (aproximadamente 46,17 GiB), la carga completa en memoria requeriria al menos ~50 GB de VRAM o memoria unificada, pero se desconoce el tipo de dato (fp16, bf16, fp32) y si existe version cuantizada.
+- GPU recomendadas: no disponible. Por tamano de pesos, GPUs con 80 GB (A100, H100) podrian alojar el modelo en precision de almacenamiento; no hay confirmacion del autor.
+- Cabe en GPU de consumo: no disponible. No cabe en GPUs de 24 GB (RTX 4090) sin cuantizacion, y no se documentan cuantizaciones (GGUF, AWQ, GPTQ).
+- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp, Ollama, TGI ni otros frameworks.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, el contexto y el rendimiento del modelo. Cualquier comparacion con alternativas de la misma categoria requeriria primero identificar la arquitectura y el tamano reales a partir de los pesos publicados.
+No disponible. No se dispone de informacion sobre la arquitectura, el tamano en parametros ni las capacidades del modelo, por lo que no es posible identificar alternativas comparables de forma rigurosa.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
@@ -71,16 +72,16 @@ No es posible establecer una comparativa fiable porque se desconocen los paramet
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, entrenamiento ni capacidades.
-- Cero descargas y cero likes: el modelo no ha sido validado por la comunidad.
-- Riesgo elevado de comportamiento impredecible al no existir documentacion sobre alineacion, sesgos o datos de entrenamiento.
-- Riesgo de alucinacion: no evaluado; sin datos de entrenamiento ni benchmarks no puede estimarse.
-- Idiomas soportados desconocidos: no puede garantizarse un rendimiento adecuado en castellano ni en ningun otro idioma.
-- Licencia MIT: permite uso comercial y modificacion, pero la licencia por si sola no garantiza que el modelo sea apto para produccion.
-- El tamano del repositorio (49,6 GB) implica requisitos de hardware considerables y dificulta el despliegue en entornos con recursos limitados.
-- No debe utilizarse en produccion sin una evaluacion tecnica completa previa.
+- Ausencia total de documentacion tecnica: no se especifican arquitectura, parametros, contexto, idiomas ni datos de entrenamiento.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no evaluado; no hay benchmarks ni evaluaciones publicadas.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion con atribucion, pero el autor no ofrece garantias sobre el comportamiento del modelo.
+- Caveat de produccion: el repositorio ocupa 99,2 GB mientras que los pesos reensamblados suman ~46,17 GiB, lo que indica artefactos adicionales no documentados en la model card; conviene inspeccionar el repositorio antes de descargarlo.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- El pipeline no esta definido en los metadatos de Hugging Face, lo que impide inferir la tarea soportada.
+- La fecha de creacion (2026-11-28) y actualizacion (2026-12-12) son posteriores a la fecha habitual de publicacion de fichas tecnicas; conviene verificar la procedencia del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RyanLarson/Inkling-2-Mini
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

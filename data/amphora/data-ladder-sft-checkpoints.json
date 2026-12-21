@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Introduction to Deep Learning - GeeksforGeeks",
-      "url": "https://www.geeksforgeeks.org/deep-learning/introduction-deep-learning/",
-      "snippet": "May 2, 2026 · Deep Learning is transforming the way machines understand, learn and interact with complex data. Deep learning …"
-    },
-    {
-      "title": "Learn Intro to Deep Learning Tutorials | Kaggle",
-      "url": "https://www.kaggle.com/Learn/intro-to-Deep-Learning",
-      "snippet": "Use TensorFlow and Keras to build and train neural networks for structured data."
-    }
-  ]
+  "sources": []
 }

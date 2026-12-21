@@ -2,109 +2,99 @@
 
 ## Resumen
 
-LTX-2.5-22B-WarpBit-H4 es una versión cuantizada del modelo LTX-2.5, un transformer de difusión (DiT) de 22.000 millones de parámetros que genera audio y vídeo de forma conjunta a partir de texto. La cuantización la ha desarrollado Jugan1996 (Lishu Technologies) mediante su runtime WarpBit v0.6, aplicando un esquema propio denominado H4-Chirp que reduce los pesos de 39,13 GiB en BF16 a 10,74 GiB, un factor de compresión de 3,64 veces.
+LTX-2.5-22B-WarpBit-H4 es una cuantizacion de 4 bits del modelo LTX-2.5 de 22B parametros, un transformer de difusion (DiT) conjunto de audio y video desarrollado por Lightricks. La version cuantizada la publica el usuario Jugan1996 (Lishu Technologies) usando su runtime WarpBit v0.6, y reduce el checkpoint BF16 original de 39,13 GiB a 10,742 GiB (factor de reduccion de 3,64x) mediante cuantizacion data-free, sin calibracion ni destilacion.
 
-La innovación principal es que la cuantización es completamente data-free: no requiere calibración con datos ni destilación, lo que permite comprimir el modelo sin acceso al dataset original ni a GPU de gran capacidad. El resultado declara un RMSE ponderado del 10,108 % (aproximadamente 20 dB de SQNR) y cubre 1.442 capas lineales, es decir, el 97,77 % de los parámetros.
+El objetivo es claro: llevar un modelo insignia de generacion conjunta de audio y video de 22B a GPUs de consumo de 12-16 GB, con una perdida de calidad declarada de aproximadamente 20 dB SQNR (10,108% de RMSE ponderado). Segun las mediciones del autor, cabe residente en 9,769 GiB de VRAM y ejecuta una pasada de 768x512x49 fotogramas en menos de un segundo en una RTX 4090.
 
-El interés práctico es claro: un modelo de vídeo y audio de 22B queda al alcance de GPUs de consumo con 12-16 GB de VRAM (el autor verifica funcionamiento en una RTX 3060 de 12 GB). Está pensado para el ecosistema diffusers y para pipelines de text-to-video, con soporte de inglés y chino.
+Es relevante ahora porque demuestra que la cuantizacion agresiva (4,125 bits por peso efectivos) puede hacer viables modelos de difusion audiovisual de gran escala en hardware domestico, y porque el runtime WarpBit ofrece kernels para NVIDIA (sm_80-sm_120) y AMD ROCm/HIP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) conjunto de audio y vídeo |
-| Parametros totales | 21,00B (modelo base 22B; 20,54B cuantizados) |
+| Arquitectura | DiT (transformer de difusion) conjunto Audio+Video, LTX-2.5 |
+| Parametros totales | 22B (21,00B en lineales; 20,54B cuantizados, 97,77%) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | WarpBit H4-Chirp, 4,125 b/peso nominal (4,393 b/peso efectivo) |
-| Idiomas soportados | inglés (en), chino (zh) |
-| Licencia | other (LTX-2 Community License del modelo base; runtime WarpBit dual AGPL-3.0 / comercial) |
+| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
+| Tipos de cuantizacion | WarpBit v0.6 modo h4_chirp: 4,125 b/w nominal, 4,393 b/w efectivo total |
+| Idiomas soportados | en, zh |
+| Licencia | other (Lightricks LTX-2 Community License para pesos; runtime WarpBit AGPL-3.0 o comercial) |
 | Formato de pesos | safetensors (3 shards, 10,742 GiB) |
-| Tamano del repo | 4,9 GB (repo de Hugging Face) |
-| Modelo base | comfyicu/LTX-2.5 |
-| Pipeline | text-to-video |
-| Libreria | diffusers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LTX-2.5 es un transformer de difusión que genera simultáneamente pistas de audio y vídeo, con un total de 22B de parámetros en BF16 (39,13 GiB). La build WarpBit-H4 no reentrena el modelo: aplica una cuantización post-entrenamiento sobre 1.442 capas lineales, cubriendo 20,54B de los 21,00B de parámetros (97,77 %). El esquema H4-Chirp emplea 4,125 bits por peso en la representación nominal y 4,393 bits por peso en el cómputo efectivo total.
+El modelo base es LTX-2.5, un transformer de difusion (DiT) de 22B parametros que genera audio y video de forma conjunta a partir de texto o condiciones multimodales. La cuantizacion WarpBit H4-Chirp actua sobre 1.442 capas lineales (20,54B de los 21,00B parametros, 97,77% de cobertura) y se aplica con un esquema data-free: no requiere conjunto de calibracion ni proceso de destilacion, lo que permite cuantizar el checkpoint original sin acceso a datos de entrenamiento.
 
-La técnica de cuantización es data-free: cero calibración y cero destilación, según declara el autor. Esto significa que los pesos cuantizados se obtienen sin pasar datos de calibración por el modelo, lo que evita depender del dataset original y reduce el coste de producción de la build. El resultado declarado es un RMSE ponderado del 10,108 % (unos 20 dB de SQNR), que el autor califica de «near-lossless». No se detalla en la información disponible la composición del dataset de entrenamiento del modelo base ni si hubo RLHF o DPO.
+El runtime WarpBit v0.6 incluye kernels CUDA para arquitecturas NVIDIA Ampere, Ada, Hopper y Blackwell (sm_80 a sm_120), y una compilacion HIP de fuente unica para AMD ROCm (verificado en RX 7900 XTX/W7900D gfx1100 y RX 9070 XT gfx1201). La decodificacion emplea atencion SDPA o SageAttn segun configuracion, con acumulacion en BF16 o FP16.
 
 ## Capacidades
 
-- Generación conjunta de audio y vídeo a partir de prompts de texto (pipeline text-to-video).
-- Generación de vídeo con pista de audio sincronizada, al tratarse de un DiT conjunto audio+vídeo.
-- Soporte de prompts en inglés y chino.
-- Integración con el ecosistema diffusers.
-- Ejecución en GPUs de consumo de 12-16 GB gracias a la compresión 4,125 b/peso.
-- Compatibilidad con el runtime WarpBit v0.6 y sus kernels CUDA propios.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión general o modo de razonamiento extendido.
+- Generacion conjunta de audio y video (pipeline text-to-video con pista de audio sincronizada).
+- Generacion condicionada por texto en ingles y chino.
+- Resolucion y duracion configurables (benchmark del autor: 768x512, 49 fotogramas).
+- Inferencia en GPU de consumo mediante runtime WarpBit y libreria diffusers (clase LTX2VideoTransformer3DModel).
+- Compatibilidad con GPUs NVIDIA y AMD ROCm/HIP con el mismo checkpoint.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking: es un modelo generativo de medios, no un LLM.
 
 ## Casos de uso
 
-- Generación de clips de vídeo con audio para prototipado creativo: el modelo produce vídeo y audio de forma conjunta, lo que permite iterar sobre ideas de guion y sonido en una sola pasada sin encadenar modelos separados.
-- Creación de contenido para redes sociales en equipos con hardware limitado: al caber en una RTX 3060 de 12 GB, un estudio pequeño puede generar vídeo con audio sin depender de clústeres de GPU.
-- Previsualización de storyboards animados: convertir descripciones textuales en clips con sonido ambiente para validar escenas antes de la producción final.
-- Generación de material audiovisual para entornos educativos: producir explicaciones animadas con narración o ambiente sonoro a partir de texto, con coste de infraestructura reducido.
-- Investigación en cuantización de modelos generativos: la build sirve como referencia reproducible de cuantización data-free a 4,125 b/peso sobre un DiT de 22B, útil para comparar esquemas de compresión.
-- Despliegue en estaciones de trabajo con una sola GPU: el runtime WarpBit y los pesos en safetensors permiten montar un servicio de generación de vídeo en una máquina con 12-16 GB de VRAM.
-- Evaluación de la pérdida de calidad por cuantización: el RMSE declarado del 10,108 % permite a equipos de investigación medir el impacto en la calidad perceptual frente al modelo BF16 original.
+- Generacion de video publicitario de bajo coste: el modelo produce clips de 768x512 con audio en una RTX 4090 en menos de un segundo por pasada, lo que permite iterar sobre guiones y variaciones visuales en un flujo de trabajo local sin depender de APIs en la nube.
+- Prototipado de contenido audiovisual en estudios pequenos: con 10,7 GiB en disco y 9,8 GiB residentes, cabe en GPUs de 12 GB, de modo que un equipo de diseno puede generar borradores con audio sincronizado sin infraestructura dedicada.
+- Investigacion en difusion audiovisual: la cuantizacion data-free con RMSE ponderado de 10,108% sirve como referencia para estudiar el impacto de precision reducida en DiT de gran escala, comparando contra el checkpoint BF16 original.
+- Despliegue en hardware AMD: la compilacion HIP de fuente unica permite ejecutar el mismo checkpoint en RX 7900 XTX o RX 9070 XT, util en entornos donde no hay GPUs NVIDIA disponibles.
+- Generacion de clips para redes sociales en chino o ingles: el soporte de ambos idiomas permite crear piezas localizadas sin cambiar de modelo.
+- Integracion en pipelines de postproduccion: al cargar en diffusers (LTX2VideoTransformer3DModel) y con tiempos de carga de 4,95 s, el modelo se puede insertar en scripts automatizados que generen variantes de plano o inserts de audio.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye métricas de compresión y fidelidad de pesos, pero no benchmarks de calidad generativa (FVD, CLIP score, etc.) frente a otros modelos.
+Mediciones del autor en una NVIDIA RTX 4090 24 GB (sm_89, CUDA 12.6, PyTorch 2.6) con 768x512x49 fotogramas Audio+Video:
 
-| Metrica | Valor |
+| Metrica | Resultado |
 |---|---|
-| Tamano BF16 original | 39,13 GiB |
-| Tamano cuantizado | 10,742 GiB |
-| Factor de compresion | 3,64x |
-| Bits por peso (nominal / efectivo) | 4,125 / 4,393 |
-| RMSE ponderado | 10,108 % |
-| SQNR aproximado | ~20 dB |
-| Capas lineales cuantizadas | 1.442 (97,77 % de parametros) |
-| VRAM verificada | 12 GB (RTX 3060) |
+| Tiempo de carga / lineales intercambiadas | 4,95 s (1.346 lineales, 97,77% cuantizado, 10,108% RMSE) |
+| VRAM residente / pico (sin offload) | 9,769 GiB / 10,397 GiB |
+| Latencia BF16-Acc + SDPA | 0,905 s/pasada |
+| Full-Turbo (FP16-acc + SageAttn) | 1,059 s/pasada; coseno video 0,996451 / audio 0,999943 (0 NaN) |
+| SQNR ponderado | ~20 dB |
+| Reduccion de tamano | 3,64x (39,13 GiB a 10,742 GiB) |
 
-No se han publicado resultados de benchmarks de calidad de generación (FVD, CLIP, sincronización audio-vídeo) en la información disponible.
+No se han publicado resultados de benchmarks comparativos con otros modelos de generacion de video en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 12-16 GB según el autor; el modelo se ha verificado en una RTX 3060 de 12 GB.
-- GPU recomendadas: RTX 3060 12 GB (verificada), RTX 4070 Ti / 4080 / 4090, A100 y H100 para mayor throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más de VRAM.
-- Opciones de despliegue: runtime WarpBit v0.6 (repositorio GitHub con kernels CUDA propios) y diffusers; no se documenta soporte nativo de vLLM, llama.cpp, Ollama o TGI para este modelo.
-- Latencia y throughput: no se publican cifras de latencia por clip en la información disponible. El autor menciona para la variante T2.5 un tiempo de 4,32 s por pasada, pero no se traslada a esta build H4.
+- VRAM estimada: 9,769 GiB residente y 10,397 GiB pico sin offload para el modo H4-Chirp; la variante T2.5 del mismo autor ocupa 7,07 GiB en disco y 6,48 GiB residentes.
+- GPU recomendadas: RTX 4090 24 GB (medido), y por tamano cabe en GPUs de 12-16 GB de consumo; el autor indica compatibilidad con Ampere, Ada, Hopper y Blackwell (sm_80 a sm_120).
+- AMD: verificado en RX 7900 XTX / W7900D 48 GB (gfx1100) y RX 9070 XT (gfx1201) mediante ROCm/HIP.
+- Opciones de despliegue: runtime WarpBit (warpbit build o csrc/build_hip.sh) junto con diffusers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput: 0,905 s/pasada con BF16-Acc + SDPA y 1,059 s/pasada con FP16-acc + SageAttn en RTX 4090; el autor menciona 4,32 s/pasada para la variante T2.5 en una GPU de 8 GB (RTX 3060 en la imagen de benchmark referenciada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | Contexto / duracion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LTX-2.5-22B-WarpBit-H4 (esta ficha) | 21,00B (20,54B cuantizados) | 10,742 GiB | no disponible | LTX-2 Community License + WarpBit AGPL/comercial | Hugging Face, ModelScope |
-| LTX-2.5 (base, comfyicu) | 22B | 39,13 GiB BF16 | no disponible | LTX-2 Community License | Hugging Face |
-| LTX-2.5-22B-WarpBit-T2.5 | 22B | 7,07 GiB (6,48 GiB residente) | no disponible | LTX-2 Community License + WarpBit | Hugging Face |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LTX-2.5-22B-WarpBit-H4 | 22B (4,125 b/w) | 768x512x49f medido | other (LTX-2 Community + WarpBit AGPL/comercial) | Hugging Face, 10,742 GiB |
+| LTX-2.5-22B-WarpBit-T2.5 | 22B (cuantizacion mas agresiva) | no disponible | other | Hugging Face, 7,07 GiB en disco |
+| comfyicu/LTX-2.5 (BF16) | 22B | no disponible | other (LTX-2 Community) | Hugging Face, 39,13 GiB |
 
-La comparativa con modelos de terceros (por ejemplo, otros generadores de vídeo con audio) no está disponible en la información proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de generacion de video en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de fidelidad: el RMSE ponderado declarado es del 10,108 %, por lo que la calidad de generación puede diferir del modelo BF16 original.
-- Solo se soportan prompts en inglés y chino; no se documenta soporte de castellano.
-- No se publican benchmarks de calidad generativa (FVD, sincronización audio-vídeo), lo que impide cuantificar la degradación perceptual real frente al modelo base.
-- La licencia del modelo base es la LTX-2 Community License, con posibles restricciones para uso comercial; hay que revisarla antes de producción.
-- El runtime WarpBit está dual-licenciado bajo AGPL-3.0 y licencia comercial: el uso en productos propietarios requiere licencia comercial de Lishu Technologies.
-- Es una cuantización de terceros, no afiliada ni respaldada por Lightricks, según indica el propio autor.
-- Riesgo de alucinación visual y sonora inherente a los modelos generativos: pueden aparecer artefactos, incoherencias temporales o audio desincronizado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente de la build.
-- No se documentan sesgos específicos del modelo ni del proceso de cuantización en la información disponible.
+- La cuantizacion introduce una perdida medible: 10,108% de RMSE ponderado (~20 dB SQNR) frente al BF16 original; en produccion conviene validar la calidad visual y auditiva en el dominio concreto de uso.
+- El modelo solo soporta ingles y chino; no hay soporte documentado de otros idiomas.
+- La licencia de los pesos es la Lightricks LTX-2 Community License, con restricciones que deben revisarse antes de uso comercial; el runtime WarpBit es AGPL-3.0 o requiere licencia comercial (contacto: founder@lishudijun.com).
+- El proyecto es una cuantizacion independiente de terceros, no afiliada ni respaldada por Lightricks.
+- Las metricas de rendimiento publicadas corresponden a una unica GPU (RTX 4090) y a una resolucion concreta; el rendimiento en AMD ROCm se documenta como verificado a nivel de kernel y extremo a extremo, pero sin cifras de throughput por modelo en esta ficha.
+- Riesgo de alucinacion visual y artefactos propios de modelos de difusion, potencialmente amplificados por la precision reducida; no hay evaluacion cualitativa publicada en la informacion disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria amplia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jugan1996/LTX-2.5-22B-WarpBit-H4
 - Modelo base: https://huggingface.co/comfyicu/LTX-2.5
-- Variante T2.5 (8 GB): https://huggingface.co/Jugan1996/LTX-2.5-22B-WarpBit-T2.5
-- ModelScope (mirror): https://modelscope.cn/models/jugan96/LTX-2.5-22B-WarpBit-H4
-- GitHub WarpBit: https://github.com/Lishu-Technologies/WarpBit
-- Documentación de arquitectura WarpBit v0.6: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/ARCHITECTURE_V6.md
+- Variante T2.5: https://huggingface.co/Jugan1996/LTX-2.5-22B-WarpBit-T2.5
+- Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
 - Licencia comercial WarpBit: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
-- Licencia AGPL-3.0 del runtime: https://github.com/Lishu-Technologies/WarpBit/blob/main/LICENSE
+- Telemetria de verificacion RTX 4090: https://github.com/Lishu-Technologies/WarpBit/blob/main/results/v0.6/verify_24gb_h4_rtx4090.json
+- Documentacion de hardware: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/HARDWARE.md
+- Mirror en ModelScope: https://modelscope.cn/models/jugan96/LTX-2.5-22B-WarpBit-H4

@@ -2,101 +2,102 @@
 
 ## Resumen
 
-`Manish1806/spider-text-to-sql` es un ajuste fino supervisado (SFT) del modelo Qwen2.5-Coder-1.5B-Instruct orientado a la tarea de text-to-SQL sobre SQLite. Lo desarrolla el usuario Manish1806 y se distribuye como adaptador LoRA (PEFT) junto con un archivo GGUF cuantizado a Q4_K_M que fusiona base y adaptador. Resuelve el problema de traducir una pregunta en ingles y un esquema de base de datos (sentencias `CREATE TABLE`) a una unica consulta SQLite valida.
+`Manish1806/spider-text-to-sql` es un adaptador LoRA (PEFT) sobre el modelo base `Qwen/Qwen2.5-Coder-1.5B-Instruct`, especializado en la tarea de text-to-SQL sobre bases de datos SQLite. El autor, Manish1806, lo publica junto a una versión fusionada y cuantizada en GGUF Q4_K_M. El modelo recibe una pregunta en inglés y un esquema SQLite expresado como sentencias `CREATE TABLE`, y devuelve una única consulta SQL en un bloque de código `sql`.
 
-El modelo parte de una arquitectura transformer decoder-only de 1.500 millones de parametros (1.543.714.304 reales en safetensors) con una ventana de contexto heredada de Qwen2.5. El ajuste se realizo con QLoRA en 4 bits NF4 sobre el split de entrenamiento de Spider 1.0, con 6.514 preguntas y rango de LoRA 16 sobre los modulos de atencion y MLP. Su relevancia actual radica en que demuestra que un modelo pequeno puede superar en +10,5 puntos de exactitud de ejecucion (EX) a su base en Spider dev, alcanzando 74,1% EX en fp16 y 72,0% con la cuantizacion Q4_K_M ejecutable en CPU.
+La relevancia del modelo reside en su enfoque práctico: un ajuste supervisado (SFT) con QLoRA sobre el conjunto de entrenamiento de Spider 1.0 (6.514 preguntas tras retener unas 10 bases de datos para validación), con una mejora medida de +10,5 puntos de exactitud de ejecución (EX) sobre el modelo base en el split dev de Spider (1.034 preguntas): 74,1% frente a 63,5%. La versión cuantizada Q4_K_M alcanza 72,0% de EX con una latencia mediana de 5,30 s en CPU de portátil (Intel Core Ultra 5 125H), lo que permite ejecutar el modelo sin GPU.
 
-La distribucion incluye tanto los pesos del adaptador (73,9 MB) como el GGUF fusionado (986 MB), lo que facilita el despliegue en entornos sin GPU. La licencia es CC BY-SA 4.0 para los archivos del repositorio, mientras que el modelo base conserva su licencia Apache-2.0.
+El proyecto se distribuye con licencia CC BY-SA 4.0 para los ficheros del repositorio, mientras que el modelo base mantiene su licencia Apache 2.0. El tamaño del repositorio es de 1,1 GB e incluye tanto el adaptador (73,9 MB) como el GGUF Q4_K_M (986 MB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) con adaptador LoRA |
-| Parametros totales | 1.543.714.304 |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) con adaptador LoRA (PEFT) |
+| Parametros totales | 1,5B en el modelo base; adaptador LoRA de 73.911.112 bytes (r=16, alpha=32) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen2.5-Coder-1.5B-Instruct; no especificada en la model card) |
-| Tipos de cuantizacion | Q4_K_M (GGUF publicado); adaptador en fp16/bf16 segun base; base entrenada en 4-bit NF4 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | CC BY-SA 4.0 (archivos del repo); base Apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA) y GGUF (Q4_K_M fusionado) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | GGUF F16 y GGUF Q4_K_M; adaptador en safetensors (base en 4-bit NF4 durante entrenamiento) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | CC BY-SA 4.0 para los ficheros del repositorio; Apache 2.0 para el modelo base |
+| Formato de pesos | safetensors (adaptador PEFT) y GGUF (fichero fusionado Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2.5-Coder, con 1.500 millones de parametros y atencion causal estandar. Sobre el se aplica un adaptador LoRA de rango 16 y alpha 32, sin dropout, sobre los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento se realizo con QLoRA (base en 4 bits NF4) en una Colab T4, calculando la perdida unicamente sobre los tokens de la respuesta (la consulta SQL dorada). El formato de cada ejemplo incluye el prompt de sistema, el esquema en `CREATE TABLE` y la pregunta, con la consulta normalizada (sin punto y coma final).
+El modelo es un ajuste LoRA de `Qwen/Qwen2.5-Coder-1.5B-Instruct` (revisión `2e1fd397`), un transformer decoder-only de 1,5B parámetros. El entrenamiento se realizó con QLoRA sobre una GPU Colab T4: base cuantizada en 4-bit NF4, LoRA con r=16, alpha=32, dropout 0, aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`.
 
-Los datos provienen del split `train_spider` de Spider 1.0, excluyendo unas 10 bases de datos reservadas para validacion, resultando en 6.514 preguntas. Spider dev (1.034 preguntas) se uso exclusivamente para la evaluacion final. No se emplearon salidas de modelos API (Gemini, Groq u otros) en el entrenamiento. Se documento tambien un intento de GRPO con recompensa basada en ejecucion sobre este checkpoint, que aporto +0,5 EX (IC 95% -0,2 a 1,2; McNemar p = 0,54), sin significacion estadistica, y que no se publico. DPO no se utilizo.
+Los datos de entrenamiento provienen del split `train_spider` de Spider 1.0, excluyendo unas 10 bases de datos retenidas para validación, lo que deja 6.514 preguntas. Cada ejemplo sigue el formato de prompt de inferencia (mensaje de sistema con la instrucción de experto en SQLite, mensaje de usuario con el esquema y la pregunta) y la respuesta es la consulta gold normalizada (espacios normalizados, `;` final eliminado). La pérdida se calcula únicamente sobre los tokens de la respuesta. No se usaron salidas de modelos API (Gemini, Groq u otros) en el entrenamiento. El split dev de Spider se reservó exclusivamente para las métricas finales de test.
+
+Como experimento adicional se probó GRPO con recompensa basada en ejecución sobre el checkpoint SFT, pero la mejora de +0,5 EX no resultó estadísticamente significativa (McNemar p = 0,54). DPO no se utilizó: era solo un plan de respaldo si GRPO resultaba inviable.
 
 ## Capacidades
 
-- Generacion de consultas SQLite a partir de una pregunta en ingles y un esquema en `CREATE TABLE`.
-- Salida estructurada: devuelve la consulta dentro de un bloque de codigo `sql`.
-- Razonamiento sobre esquemas relacionales: identifica tablas, columnas y relaciones a partir de las sentencias DDL.
-- Soporte de conversacion multi-turno mediante plantilla de chat (formato system/user).
-- Capacidad base de generacion de codigo y texto heredada de Qwen2.5-Coder-1.5B-Instruct (no evaluada especificamente en esta ficha).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generación de consultas SQLite a partir de una pregunta en inglés y un esquema `CREATE TABLE`.
+- Salida estructurada en un bloque de código `sql` con una única consulta.
+- Razonamiento sobre esquemas de bases de datos relacionales (tablas, columnas, claves primarias).
+- Soporte de conversación multi-turno mediante plantilla de chat (formato system/user).
+- Capacidad de ejecución en CPU mediante llama.cpp / llama-cpp-python con el fichero GGUF Q4_K_M.
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente de consultas para analistas de negocio: el modelo traduce preguntas en lenguaje natural a SQLite contra un esquema dado, permitiendo a usuarios no tecnicos obtener datos sin escribir SQL. Adecuado por su entrenamiento especifico en Spider y su tamano reducido.
-- Integracion en herramientas de BI y notebooks: genera la consulta que luego se ejecuta contra la base de datos, con validacion previa por un humano o un comprobador de sintaxis.
-- Despliegue en local sin GPU: el GGUF Q4_K_M corre en CPU con 2,14 GiB de memoria pico y 5,3 s de latencia mediana, lo que permite usarlo en portatiles para consultas ad hoc.
-- Prototipado rapido de interfaces text-to-SQL: sirve como baseline para evaluar pipelines de generacion y ejecucion de SQL antes de escalar a modelos mayores.
-- Educacion y formacion en SQL: el modelo muestra como se construye una consulta a partir de un esquema, util en entornos docentes con ejemplos controlados.
-- Automatizacion de informes internos: dado un esquema fijo de SQLite, genera consultas recurrentes para extraer metricas y alimentar dashboards.
-- Evaluacion comparativa de metodos de ajuste: el repositorio documenta SFT y un intento de GRPO, por lo que sirve como referencia reproducible para estudiar tecnicas de alineacion en text-to-SQL.
+- Asistente de consultas para bases de datos SQLite en aplicaciones de escritorio o móviles: el modelo traduce preguntas en lenguaje natural a SQL ejecutable, y su versión Q4_K_M permite integrarlo en un portátil sin GPU con latencia mediana de 5,3 s por consulta.
+- Herramientas de análisis de datos para usuarios no técnicos: un analista de negocio formula preguntas sobre un esquema conocido y obtiene la consulta SQL lista para ejecutar, con un 72-74% de exactitud de ejecución en el benchmark Spider dev.
+- Generación de consultas en pipelines de BI o ETL: el modelo puede generar SQL para informes recurrentes a partir de esquemas fijos, reduciendo el trabajo manual de escritura de consultas.
+- Educación y formación en SQL: el modelo sirve como generador de ejemplos de consultas correctas a partir de preguntas y esquemas didácticos.
+- Prototipado de interfaces de lenguaje natural sobre bases de datos SQLite existentes: permite añadir una capa de consulta en lenguaje natural a aplicaciones con esquemas modestos.
+- Evaluación y benchmarking de text-to-SQL: el adaptador y el GGUF publicados, junto con las métricas de EX y EM, sirven como referencia reproducible para comparar técnicas de ajuste (SFT frente a GRPO).
 
 ## Benchmarks y rendimiento
 
-Resultados sobre Spider dev (1.034 preguntas), decodificacion greedy, EX = exactitud de ejecucion oficial single-database, EM = exact-set match oficial.
+Resultados en Spider dev (1.034 preguntas), decodificación greedy con el mismo prompt para todas las filas. EX = exactitud de ejecución oficial single-database; EM = exact-set match oficial.
 
 | Sistema | EX | IC 95% EX | EM |
 |---|---:|---|---:|
-| Base zero-shot (HF fp16) | 63,5 | 54,9–72,6 | 36,2 |
-| Adaptador (HF fp16) | 74,1 | 65,9–83,2 | 68,8 |
-| Fine-tune GGUF F16 | 74,0 | 65,6–83,2 | 68,7 |
-| Fine-tune GGUF Q4_K_M | 72,0 | 63,5–81,6 | 66,6 |
+| Modelo base, zero-shot (HF fp16) | 63,5 | 54,9–72,6 | 36,2 |
+| Este adaptador (HF fp16) | 74,1 | 65,9–83,2 | 68,8 |
+| Este fine-tune, GGUF F16 | 74,0 | 65,6–83,2 | 68,7 |
+| Este fine-tune, GGUF Q4_K_M | 72,0 | 63,5–81,6 | 66,6 |
 
-- SFT frente a base: +10,5 EX (IC 95% 6,9–14,7; McNemar p < 0,0001), significativo tras correccion de Holm.
-- Q4_K_M frente a F16: -1,9 EX (McNemar p = 0,017), no significativo tras correccion de Holm.
-- Q4_K_M en CPU (Intel Core Ultra 5 125H, 15,4 GiB RAM, sin GPU, llama-cpp-python 0.3.36): latencia mediana 5,30 s, p90 10,33 s, 17,9 tokens/s de decodificacion, memoria pico 2,14 GiB; las 1.034 salidas fueron SQL valido.
+- SFT frente a base: +10,5 EX (IC 95% 6,9–14,7; McNemar p < 0,0001), significativo tras corrección de Holm.
+- Q4_K_M frente a F16: −1,9 EX (McNemar p = 0,017), no significativo tras corrección de Holm.
+- Q4_K_M en CPU (Intel Core Ultra 5 125H, 15,4 GiB RAM, sin GPU, llama-cpp-python 0.3.36): latencia mediana 5,30 s, p90 10,33 s, decodificación mediana 17,9 tokens/s, memoria pico del proceso 2,14 GiB; las 1.034 salidas fueron SQL válido.
+- GRPO sobre el checkpoint SFT: +0,5 EX (IC 95% −0,2 a 1,2; McNemar p = 0,54), no significativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16: aproximadamente 3 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica 4–6 GB.
-- VRAM estimada con cuantizacion Q4_K_M: alrededor de 1 GB de pesos; el autor reporta 2,14 GiB de memoria pico en CPU.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090) para fp16; A100/H100 no son necesarias por el tamano del modelo.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 6 GB o mas; tambien en CPU sin GPU.
-- Opciones de despliegue: Transformers + PEFT (adaptador), llama.cpp / llama-cpp-python (GGUF), y potencialmente Ollama o vLLM para el modelo fusionado (no documentado por el autor).
-- Latencia y throughput: en CPU, 5,30 s mediana y 17,9 tokens/s con Q4_K_M; no se publican cifras en GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. El GGUF Q4_K_M ocupa 986 MB en disco y el pico de memoria en CPU medido es de 2,14 GiB.
+- GPU recomendadas: no se especifican; el autor reporta resultados en CPU (Intel Core Ultra 5 125H). El entrenamiento se realizó en una Colab T4.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo base (1,5B) y el fichero Q4_K_M de menos de 1 GB; no se detallan modelos concretos de GPU.
+- Opciones de despliegue: Transformers + PEFT (adaptador safetensors), llama.cpp / llama-cpp-python (GGUF Q4_K_M con su plantilla de chat integrada). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: en CPU con Q4_K_M, latencia mediana 5,30 s, p90 10,33 s, 17,9 tokens/s de decodificación mediana.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | EX en Spider dev | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Este modelo (SFT QLoRA) | 1,5B | No disponible | 74,1 (fp16) / 72,0 (Q4_K_M) | CC BY-SA 4.0 | Hugging Face (adaptador + GGUF) |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | No disponible | 63,5 | Apache-2.0 | Hugging Face |
-| Alternativas text-to-SQL de 1–2B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | EX Spider dev | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Base Qwen2.5-Coder-1.5B-Instruct (zero-shot) | 1,5B | No disponible | 63,5 | Apache 2.0 | Hugging Face |
+| Este adaptador (fp16) | 1,5B + LoRA | No disponible | 74,1 | CC BY-SA 4.0 | Hugging Face |
+| Este fine-tune (GGUF Q4_K_M) | 1,5B cuantizado | No disponible | 72,0 | CC BY-SA 4.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de resultados de otros modelos text-to-SQL comparables; la unica comparacion documentada es contra el modelo base.
+No se dispone de datos de otros modelos especializados en text-to-SQL en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en ingles y sobre SQLite; el rendimiento en otros dialectos (PostgreSQL, MySQL) o en otros idiomas no esta evaluado.
-- Especializado en Spider 1.0; puede degradarse en esquemas grandes, consultas anidadas complejas o dominios fuera de la distribucion de entrenamiento.
-- Riesgo de alucinacion: puede generar columnas o tablas inexistentes, o consultas sintacticamente validas pero semanticamente incorrectas; se recomienda validacion y ejecucion controlada.
-- La metrica EX reportada es single-database sobre las bases originales, no Test Suite accuracy; la comparacion con otros trabajos debe hacerse con cautela.
-- Licencia CC BY-SA 4.0 en los archivos del repositorio: impone atribucion y compartir igual, lo que puede condicionar el uso comercial; el modelo base es Apache-2.0.
-- El repositorio del proyecto enlazado (GitHub) estaba privado en el momento de la publicacion, por lo que los scripts de evaluacion y entrenamiento pueden no ser reproducibles de inmediato.
-- El adaptador requiere cargar el modelo base en la revision `2e1fd397` para reproducir resultados.
-- Sin datos publicados sobre sesgos especificos, comportamiento multi-turno prolongado ni robustez ante prompts adversarios.
+- El modelo solo está entrenado y evaluado en inglés y sobre esquemas SQLite; no se documenta soporte para otros dialectos SQL (PostgreSQL, MySQL, etc.) ni otros idiomas.
+- La exactitud de ejecución en Spider dev es del 72-74%, lo que implica que aproximadamente una de cada cuatro consultas generadas no se ejecuta correctamente o no responde a la pregunta.
+- La licencia CC BY-SA 4.0 de los ficheros del repositorio impone obligaciones de atribución y compartir-igual para usos derivados; el modelo base mantiene Apache 2.0.
+- El proyecto de código asociado (`Manish7685/Text-To-SQL`) figura como privado en la model card, por lo que los resultados detallados no son verificables públicamente en el momento de la consulta.
+- El adaptador requiere cargar el modelo base en la revisión exacta `2e1fd397` para reproducir los resultados; otras revisiones pueden alterar el comportamiento.
+- No se documentan sesgos conocidos ni tasas de alucinación específicas más allá de las métricas de exactitud reportadas.
+- El prompt debe seguir exactamente el formato de entrenamiento (mensaje de sistema con la instrucción de experto en SQLite y mensaje de usuario con esquema y pregunta); desviaciones del formato pueden degradar el rendimiento.
+- El modelo no incluye mecanismos de tool calling, agentes ni razonamiento multi-paso documentados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Manish1806/spider-text-to-sql
+- Repositorio del proyecto (privado en el momento de la consulta): https://github.com/Manish7685/Text-To-SQL
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Repositorio del proyecto (privado en la fecha de publicacion): https://github.com/Manish7685/text-to-sql
-- Paper Spider (referencia del dataset): https://arxiv.org/abs/1809.08887
-- Paper QLoRA: https://arxiv.org/abs/2305.14314
-- Paper DeepSeekMath (GRPO): https://arxiv.org/abs/2402.03300
-- Paper DPO: https://arxiv.org/abs/2305.18290
+- Paper Spider (arXiv:1809.08887): https://arxiv.org/abs/1809.08887
+- Paper QLoRA (arXiv:2305.14314): https://arxiv.org/abs/2305.14314
+- Paper DeepSeekMath / GRPO (arXiv:2402.03300): https://arxiv.org/abs/2402.03300
+- Paper DPO (arXiv:2305.18290): https://arxiv.org/abs/2305.18290

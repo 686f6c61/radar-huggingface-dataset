@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "Voice-ai-launcher/Voice-ai-helper",
+  "slug": "voice-ai-launcher-voice-ai-helper",
+  "author": "Voice-ai-launcher",
+  "url": "https://huggingface.co/Voice-ai-launcher/Voice-ai-helper",
+  "created_at": "2026-12-21T02:17:15.000Z",
+  "updated_at": "2026-12-21T02:17:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The Voice (2026) - TF1+",
+      "url": "https://www.tf1.fr/tf1/the-voice",
+      "snippet": "Depuis quinze ans, The Voice révolutionne la télévision musicale française et réunit toutes les générations autour de la découverte …"
+    },
+    {
+      "title": "Free Real Time Voice Changer for PC & Mac | Voicemod",
+      "url": "https://www.voicemod.net/",
+      "snippet": "Voicemod is the leading real-time AI voice changer and soundboard that boosts your voice with your squad, wherever you hang out."
+    },
+    {
+      "title": "The Voice (Émission) - Replay et vidéos en streaming | TF1+",
+      "url": "https://www.tf1.fr/tf1/the-voice/videos",
+      "snippet": "May 9, 2026 · Toutes les vidéos de « The Voice » (Émission) gratuitement en streaming sur TF1+"
+    },
+    {
+      "title": "Free AI Voice Changer & Voice Agent Platform - Voice.ai",
+      "url": "https://voice.ai/",
+      "snippet": "Create lifelike speech using AI voice agents, voice changer, and text to speech from Voice.ai. Thousands of voices with secure, …"
+    },
+    {
+      "title": "The Voice 2026 - TF1 Info",
+      "url": "https://www.tf1info.fr/actualite/the-voice-2026-14502/",
+      "snippet": "La candidate suisse Lady O a remporté la saison 15 de \"The Voice\" samedi soir sur TF1 et TF1+. Une septième victoire pour son …"
+    }
+  ]
+}

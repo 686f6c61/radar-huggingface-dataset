@@ -2,103 +2,108 @@
 
 ## Resumen
 
-OpenRamble Voice v5 (variante GGUF `v5.1`, candidato `soup-v5-v51final-5050`) es un modelo de reconocimiento automático de voz (ASR) offline para 25 idiomas, desarrollado por mikwiseman y afinado a partir de `moondream/parakeet-ultra` y `nvidia/parakeet-tdt-0.6b-v3`. Su aportación principal es la condicionalidad por hablante dentro del codificador (`TS-FastConformer`): el motor `ore` de OpenRamble puede seguir la voz inscrita por el usuario en entornos con ruido, solapamiento de voces y hablantes de fondo, sin conexión y en ordenador o móvil.
+OpenRamble Voice v5 es una familia de modelos de reconocimiento automático del habla (ASR) offline que cubre 25 idiomas europeos y que incorpora condicionamiento de hablante objetivo dentro del propio codificador (`TS-FastConformer`). Lo desarrolla WaiWai, LLC mediante ajuste fino sobre Parakeet Ultra de Moondream, a su vez una versión post-entrenada de NVIDIA Parakeet TDT 0.6B v3. La versión publicada en este repositorio es la cuantización GGUF de las releases Voice v5.2 (encoder FastConformer de 42 capas) y Voice v5.1 (32 capas, mantenida por compatibilidad).
 
-El modelo se distribuye únicamente en pesos GGUF, con dos cuantizaciones (`Q8_0` y `Q4_plus_heads`) y checksums SHA-256 publicados. El repositorio ocupa 1,4 GB y los metadatos del Hub indican 833.746.951 parámetros de pesos completos. La arquitectura base es un codificador FastConformer con decodificación TDT (Token-and-Duration Transducer) heredada de Parakeet, ampliada con tensores de condicionamiento de hablante.
+El problema que resuelve es el dictado en entornos con ruido de fondo y con varias personas hablando cerca: el codificador acepta opcionalmente un embedding de hablante de 256 floats y características de 80 ms calculadas localmente por WeSpeaker ResNet34-LM, de modo que la transcripción sigue la voz del usuario aunque haya conversaciones alrededor. Frente a enfoques que dependen de aislamiento de voz en el sistema operativo, esta condición se aplica dentro del modelo de reconocimiento.
 
-Es relevante ahora porque propone una alternativa abierta y local a funciones propietarias de aislamiento de voz (el autor cita Voice Isolation de Windows 11 Voice Access como precedente), y publica una evaluación sellada sobre 21.391 clips con intervalos de confianza bootstrap pareados frente a Cohere-2, TheStage, Whisper-v3-turbo, GigaAM-v4 y versiones anteriores del propio modelo.
+Con 833.746.951 parámetros de pesos completos y un repositorio de 3,3 GB, es un modelo pequeño orientado a ejecución local en CPU, macOS, Windows, Linux, iOS y Android. Su relevancia actual está en que ofrece ASR multilingüe sin conexión con una licencia permisiva (CC BY 4.0) y con resultados publicados que superan a Whisper-v3-turbo, TheStage, Cohere-2 y GigaAM-v4 en conjuntos sellados de salas concurridas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer) y condicionamiento de hablante en el codificador (`TS-FastConformer`) |
+| Arquitectura | FastConformer con condicionamiento de hablante objetivo (`TS-FastConformer`); encoder de 42 capas en v5.2 y 32 capas en v5.1 |
 | Parametros totales | 833.746.951 (metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `Q8_0` (894 MB) y `Q4_plus_heads` (489 MB) |
+| Tipos de cuantizacion | `Q8_0` y `Q4_plus_top8` (top 8 capas y cabezas en `Q8_0`); en v5.1, `Q8_0` y `Q4_plus_heads` |
 | Idiomas soportados | 25: bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, ru, sk, sl, es, sv, uk |
-| Licencia | CC-BY-4.0 |
+| Licencia | CC BY 4.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Parakeet Ultra (`moondream/parakeet-ultra`) y de Parakeet TDT 0.6B v3 (`nvidia/parakeet-tdt-0.6b-v3`). Sobre esa base, OpenRamble Voice v5 incorpora condicionamiento de hablante objetivo dentro del codificador, de modo que la transcripción puede sesgarse hacia el perfil de voz del usuario inscrito localmente. Los ficheros GGUF incluyen tensores de condicionamiento que consume el motor `ore`; para herramientas externas como `transcribe.cpp` que no entienden esos tensores, el autor remite a `openramble-voice-v4-gguf`.
+El modelo es un reconocedor de voz basado en FastConformer, una variante de Conformer con atención eficiente, en la que el codificador procesa características de audio de 80 ms y, de forma opcional, un embedding de hablante de 256 floats. Ese embedding lo calcula localmente WeSpeaker ResNet34-LM (`weight.bin`, CC BY 4.0), lo que permite activar o desactivar el perfilado de hablante (`Profile ON` / `Profile OFF`) sin cambiar de modelo. La arquitectura incluye tensores específicos de condicionamiento de hablante, por lo que las herramientas que esperan pesos GGUF de Parakeet sin esos tensores deben seguir usando `mikwiseman/openramble-voice-v4-gguf`.
 
-El autor indica que el repositorio solo distribuye pesos y que no se incluye ni redistribuye audio de entrenamiento (menciona explícitamente el audio de Golos). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La evaluación se realizó en una pasada sellada sobre 16 kHz WAV con `jiwer==4.0.0` y 2.000 remuestreos bootstrap pareados agrupados por hablante o grabación, sin clips de evaluación presentes en entrenamiento ni en la selección de checkpoints.
+El ajuste fino lo realizó WaiWai, LLC sobre Moondream Parakeet Ultra, que a su vez parte de NVIDIA Parakeet TDT 0.6B v3. La release v5.2 corresponde al candidato `c7_soup_85_15_v51`, con encoder de 42 capas y soporte de inicialización a cero. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Sí se indica que los clips de los conjuntos de evaluación sellados no aparecieron ni en entrenamiento ni en la selección de checkpoints.
 
 ## Capacidades
 
-- Reconocimiento automático de voz offline en 25 idiomas europeos, con etiquetas de idioma que cubren desde búlgaro y croata hasta ucraniano y sueco.
-- Condicionamiento por hablante objetivo (`Profile ON`) mediante perfil de voz local (`--owner-wav` más pesos de WeSpeaker `weight.bin`).
-- Funcionamiento en modo sin perfil (`Profile OFF`), equivalente a un ASR Parakeet estándar con los tensores extra presentes en el fichero.
-- Robustez declarada en solapamiento de voces, pausas largas y hablantes de fondo, medida en los conjuntos `CR-TalkOver`, `CR-Ramble-Pause`, `CR-Bystander`, `CR-Pause` y `RR-LibriCSS-Overlap`.
-- Ejecución en macOS, Windows, Linux, iOS y Android según la cuantización elegida.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Reconocimiento automático del habla offline en 25 idiomas europeos, incluidos inglés, ruso, alemán, francés, español, italiano, portugués, polaco, neerlandés y los bálticos, entre otros.
+- Condicionamiento de hablante objetivo (`TS-FastConformer`): el modelo puede seguir la voz del usuario cuando hay otras personas hablando cerca, mediante un embedding de 256 floats.
+- Modo de perfilado activable (`Profile ON`) y desactivable (`Profile OFF`), con comportamiento distinto en solapamiento de voces y ruido.
+- Reconocimiento en entornos con ruido de fondo (cafetería, pausas, sonidos ambientales) según los conjuntos de evaluación publicados.
+- Ejecución en CPU x86_64 con motor propio en C y Metal (`ore`), sin dependencia de GPU.
+- Decodificación con `beam width 4` y recompensa de token 0.0 en las mediciones publicadas.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio más allá del ASR.
 
 ## Casos de uso
 
-- Dictado personal en entornos ruidosos: con `Profile ON` y un perfil de voz inscrito, el modelo reduce drásticamente el error en conversaciones cruzadas (WER del 79,60 % al 13,42 % en `CR-TalkOver-EN`), lo que lo hace apto para dictar en oficinas abiertas o cafeterías.
-- Transcripción de reuniones con varias personas: en modo `Profile OFF` puede transcribir audio general; en modo `Profile ON` aísla la voz del propietario del dispositivo, útil para capturar solo las intervenciones propias.
-- Asistentes de voz en movilidad: la cuantización `Q4_plus_heads` (489 MB) está pensada para iOS y Android en dispositivos con poca RAM, con un RTF estable de 0,0570 en CPU de 4 hilos.
-- Subtitulado y actas offline en equipos de sobremesa: `Q8_0` (894 MB, RTF 0,0756 en CPU de 4 hilos) permite procesar audio localmente sin enviar datos a la nube, relevante por privacidad y cumplimiento.
-- Procesado por lotes de grabaciones multilingües: los 25 idiomas cubiertos permiten un único pipeline para archivos en inglés, alemán, francés, español, polaco, ucraniano, etc., sin cambiar de modelo.
-- Integración en aplicaciones de accesibilidad: el condicionamiento por hablante ayuda a usuarios con voz atípica o en entornos con ruido de fondo, y el motor `ore-cli` en C11 con Metal no requiere dependencias de terceros en tiempo de ejecución.
-- Evaluación comparativa de ASR: los conjuntos sintéticos y el protocolo de evaluación publicados sirven como referencia reproducible para comparar modelos abiertos en condiciones de solapamiento.
+- Dictado personal en escritorio: el usuario transcribe notas por voz en macOS, Windows o Linux con el archivo `Q8_0` y el motor `ore`, aprovechando el condicionamiento de hablante para que la transcripción ignore conversaciones cercanas.
+- Aplicaciones móviles de notas de voz: la cuantización `Q4_plus_top8` (735.786.948 bytes) está pensada para iOS y Android, con un tamaño reducido que permite empaquetarla en la app y ejecutar la inferencia sin conexión.
+- Transcripción de reuniones y rambles con pausas: los conjuntos `CR-Ramble-Pause-EN` y `CR-Ramble-Pause-RU` muestran WER de 5,67 % y 15,16 % con `Profile ON`, lo que la hace adecuada para grabaciones largas con intervenciones pausadas.
+- Subtitulado y transcripción multilingüe en producción: al cubrir 25 idiomas con un único modelo y licencia CC BY 4.0, se puede desplegar un pipeline de ASR común para contenido en inglés, ruso, alemán, francés o español sin modelos separados por idioma.
+- Sistemas de accesibilidad y control por voz: la inferencia local en CPU con RTF de 0,0935 a 6 hilos permite integrar dictado en herramientas de accesibilidad que deben funcionar sin red y con requisitos de privacidad estrictos.
+- Procesado por lotes en servidores sin GPU: con RTF inferior a 0,13 en 4 hilos x86_64, un servidor de CPU puede transcribir archivos WAV de 16 kHz en modo offline para archivado, cumplimiento normativo o análisis de llamadas.
+- Evaluación de calidad en entornos ruidosos: los conjuntos `CR-Cafe`, `CR-Bystander` y `CR-TalkOver` permiten usar el modelo como referencia en pruebas de robustez acústica frente a Whisper o TheStage.
 
 ## Benchmarks y rendimiento
 
-Resultados de la evaluación sellada `v5.1` (21.391 clips). En todas las filas, salvo `CR-Short-Quiet`, un número menor es mejor. Los rivales externos se ejecutan con `Profile OFF`. `Q4+H` significa `Q4_plus_heads`.
+Resultados publicados por el autor en conjuntos sellados de 16 kHz WAV, evaluados con `jiwer==4.0.0` y 2.000 remuestreos bootstrap agrupados por hablante o grabación. La tabla recoge una selección del Board 1 (`crowded-rooms-2026-12`, 12.491 clips abiertos más 2.000 clips locales de ESC-50). Las celdas en negrita del original marcan los conjuntos donde `v5.2 Q8_0` con `Profile ON` es estrictamente primero fuera del intervalo de confianza del 95 %.
 
-| Suite (clips, metrica) | v5.1 Q8 Profile OFF | v5.1 Q8 Profile ON | v5.1 Q4+H Profile OFF | v5.1 Q4+H Profile ON | Cohere-2 | TheStage | Whisper-v3-turbo | GigaAM-v4 | v4 Q8 | v3 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `CR-TalkOver-EN` (500, WER %) | 79,60 | 13,42 | 80,75 | 14,07 | 71,76 | 54,08 | 53,69 | N/A | 82,37 | 83,66 |
-| `CR-TalkOver-RU` (500, WER %) | 89,94 | 29,82 | 89,66 | 31,14 | 117,15 | 71,75 | 72,98 | 73,32 | 83,52 | 86,15 |
-| `CR-Ramble-Pause-EN` (500, WER %) | 36,32 | 5,91 | N/A | N/A | 17,84 | 24,16 | 17,71 | N/A | 25,42 | 22,79 |
-| `CR-Ramble-Pause-RU` (500, WER %) | 48,13 | 20,12 | N/A | N/A | 114,33 | 30,67 | 37,54 | 21,52 | 39,09 | 37,35 |
-| `CR-Bystander-EN` (500, wpm) | 154,39 | 22,58 | 154,27 | 27,48 | 154,11 | 153,95 | 154,41 | N/A | 153,62 | 152,91 |
-| `CR-Bystander-RU` (500, wpm) | 86,71 | 12,16 | 87,82 | 12,31 | 97,25 | 87,09 | 97,63 | 85,61 | 85,02 | 84,94 |
-| `CR-Pause-EN` (500, wpm) | 40,67 | 3,37 | 36,32 | 4,04 | 164,11 | 179,63 | 186,16 | N/A | 4,45 | 3,00 |
+| Conjunto (clips, metrica) | v5.2 Q8 OFF | v5.2 Q8 ON | v5.2 Q4+Top8 ON | v5.1 Q8 ON | Cohere-2 OFF | TheStage OFF | Whisper-v3-turbo OFF | GigaAM-v4 OFF | v4 Q8 OFF |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `CR-TalkOver-EN` (500, WER %) | 72,38 | 11,50 | 12,86 | 13,42 | 71,76 | 54,08 | 53,69 | N/A | 82,37 |
+| `CR-TalkOver-RU` (500, WER %) | 78,01 | 22,46 | 23,98 | 29,82 | 117,15 | 71,75 | 72,98 | 73,32 | 83,52 |
+| `CR-Ramble-Pause-EN` (500, WER %) | 8,87 | 5,67 | N/A | 5,91 | 17,84 | 24,16 | 17,71 | N/A | 25,42 |
+| `CR-Ramble-Pause-RU` (500, WER %) | 25,25 | 15,16 | N/A | 20,12 | 114,33 | 30,67 | 37,54 | 21,52 | 39,09 |
+| `CR-Bystander-EN` (500, wpm) | 153,81 | 24,24 | 25,96 | 22,58 | 154,11 | 153,95 | 154,41 | N/A | 153,62 |
+| `CR-Bystander-RU` (500, wpm) | 86,31 | 19,38 | 22,62 | 12,16 | 97,25 | 87,09 | 97,63 | 85,61 | 85,02 |
+| `CR-Pause-EN` (500, wpm) | 77,24 | 28,47 | 27,62 | 3,37 | 164,11 | 179,63 | 186,16 | N/A | 4,45 |
+| `CR-Pause-RU` (500, wpm) | 71,39 | 12,30 | 9,43 | 3,13 | 129,02 | 96,74 | 103,33 | 51,55 | 3,80 |
+| `CR-Cafe-EN` (500, WER %) | 11,71 | 11,45 | 12,18 | 11,81 | 7,64 | 12,83 | 36,37 | N/A | 14,10 |
+| `CR-Cafe-RU` (500, WER %) | 24,57 | 23,92 | 25,63 | 29,05 | 147,74 | 20,74 | 40,25 | 18,04 | 27,12 |
+| `CR-Short-Quiet` (1500, kept %) | 100,00 | 99,50 | N/A | 99,80 | 100,00 | 100,00 | 100,00 | N/A | 99,90 |
 
-El autor marca en negrita solo las celdas donde `v5.1 Q8_0` con `Profile ON` supera a todos los modelos abiertos comparados fuera del intervalo de confianza del 95 % pareado. En `CR-TalkOver-EN` la ventaja citada es de -40,28 pp frente a Whisper-v3-turbo; en `CR-TalkOver-RU`, -40,92 pp frente a Parakeet-v3 y -43,50 pp frente a GigaAM-v4; en `CR-Ramble-Pause-EN`, -11,80 pp frente a Whisper-v3-turbo; en `CR-Bystander-EN`, -130,32 wpm frente a v3; y en `CR-Bystander-RU`, -72,78 wpm frente a v3 y -73,45 wpm frente a GigaAM-v4. En `CR-Ramble-Pause-RU` el resultado queda a nivel de GigaAM-v4 (-1,40 pp, IC [-3,52, +0,58]). La tabla de benchmarks disponible está truncada a partir de `CR-Pause-EN`, por lo que no se dispone del resto de filas.
+Según el autor, `v5.2 Q8_0` con `Profile ON` obtiene la puntuación de error o fuga más baja estrictamente fuera del intervalo de confianza del 95 % en `CR-TalkOver-EN`, `CR-TalkOver-RU`, `CR-Ramble-Pause-EN`, `CR-Ramble-Pause-RU`, `CR-Bystander-EN` y `CR-Bystander-RU` frente a todos los modelos abiertos comparados, incluido el modelo solo para ruso GigaAM-v4.
+
+Rendimiento en tiempo real (RTF) en CPU x86_64 con 4 hilos: `v5.2 Q8_0` marca 0,1249 y `v5.2 Q4_plus_top8` marca 0,1069. Con 6 hilos: 0,0935 y 0,0837 respectivamente. La decodificación usada es beam width 4 con recompensa de token 0,0 y soporte de FastConformer de 42 capas con inicialización a cero.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: aproximadamente 894 MB para `Q8_0` y 489 MB para `Q4_plus_heads` en disco; el consumo en memoria se acerca al tamaño del fichero más el estado del perfil de voz (pesos de WeSpeaker `weight.bin`).
-- GPU recomendadas: no se especifican modelos concretos; el motor `ore` usa Metal en macOS y CPU en el resto de plataformas.
-- Cabe en GPU de consumo: no se documenta soporte CUDA; la ejecución de referencia es CPU (RTF estable de 0,0756 con `Q8_0` y 0,0570 con `Q4_plus_heads` en CPU de 4 hilos) y Metal en macOS.
-- Opciones de despliegue: `ore-cli` del repositorio `mikwiseman/openramble` (C11 y Metal, sin dependencias de terceros en tiempo de ejecución). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el autor remite a `openramble-voice-v4-gguf` para herramientas externas como `transcribe.cpp`.
-- Latencia y throughput: RTF de 0,0756 (`Q8_0`) y 0,0570 (`Q4_plus_heads`) en CPU de 4 hilos; no se publican cifras de latencia por clip ni throughput en GPU.
+- VRAM estimada: no aplica en el modo CPU documentado; el modelo está diseñado para ejecutarse en CPU con el motor `ore`. No se publican requisitos de VRAM para ejecución en GPU.
+- Tamaño en disco: `openramble-voice-v5.2-Q8_0.gguf` ocupa 1.165.703.108 bytes (aproximadamente 1,09 GiB); `openramble-voice-v5.2-Q4_plus_top8.gguf` ocupa 735.786.948 bytes (aproximadamente 0,69 GiB). La release v5.1 ocupa 894.238.180 bytes (`Q8_0`) y 489.487.844 bytes (`Q4_plus_heads`).
+- GPU recomendadas: no se especifican. El motor publicado (`ore`) usa C y Metal, por lo que en macOS puede aprovechar Metal; no hay datos publicados sobre CUDA, ROCm u otras GPU.
+- Cabe en hardware de consumo: sí. Con menos de 1,2 GB en disco y RTF por debajo de 0,13 en 4 hilos x86_64, es apto para portátiles, equipos de escritorio y dispositivos móviles (iOS y Android para la cuantización `Q4_plus_top8`).
+- Opciones de despliegue: motor `ore` de `mikwiseman/openramble` (C y Metal); los archivos también están replicados en GitHub Releases bajo la etiqueta `models-36073af6`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF de 0,1249 (4 hilos) y 0,0935 (6 hilos) para `Q8_0`; 0,1069 (4 hilos) y 0,0837 (6 hilos) para `Q4_plus_top8`. No se publican valores de latencia absoluta ni throughput en clips por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en solapamiento (`CR-TalkOver-EN`, WER %) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OpenRamble Voice v5.1 Q8 (`Profile ON`) | 833,7 M | No disponible | 13,42 | CC-BY-4.0 | GGUF en Hugging Face |
-| Whisper-v3-turbo | No disponible | No disponible | 53,69 | No disponible en la informacion | No disponible en la informacion |
-| TheStage | No disponible | No disponible | 54,08 | No disponible en la informacion | No disponible en la informacion |
-| Cohere-2 | No disponible | No disponible | 71,76 | No disponible en la informacion | No disponible en la informacion |
-| GigaAM-v4 (solo ruso) | No disponible | No disponible | N/A (en ruso: 73,32 en `CR-TalkOver-RU`) | No disponible en la informacion | No disponible en la informacion |
-
-La comparativa se limita a los datos publicados en la model card; no se dispone de parámetros, contexto ni licencias de los modelos rivales en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en conjuntos sellados |
+|---|---|---|---|---|---|---|
+| OpenRamble Voice v5.2 Q8_0 | ASR offline con condicionamiento de hablante | 833.746.951 | No disponible | CC BY 4.0 | GGUF en Hugging Face y GitHub Releases | Mejor en `CR-TalkOver-EN` (11,50 % WER), `CR-TalkOver-RU` (22,46 %), `CR-Ramble-Pause-EN` (5,67 %), `CR-Ramble-Pause-RU` (15,16 %), `CR-Bystander-EN` (24,24 wpm) y `CR-Bystander-RU` (19,38 wpm) |
+| Whisper-v3-turbo | ASR multilingüe | No disponible | No disponible | No disponible en la informacion | No disponible en la informacion | `CR-TalkOver-EN` 53,69 % WER; `CR-TalkOver-RU` 72,98 %; `CR-Ramble-Pause-EN` 17,71 %; `CR-Cafe-EN` 36,37 % |
+| TheStage | ASR | No disponible | No disponible | No disponible en la informacion | No disponible en la informacion | `CR-TalkOver-EN` 54,08 % WER; `CR-TalkOver-RU` 71,75 %; `CR-Cafe-RU` 20,74 % |
+| Cohere-2 | ASR | No disponible | No disponible | No disponible en la informacion | No disponible en la informacion | `CR-TalkOver-EN` 71,76 % WER; `CR-TalkOver-RU` 117,15 %; `CR-Cafe-EN` 7,64 % |
+| GigaAM-v4 | ASR solo para ruso | No disponible | No disponible | No disponible en la informacion | No disponible en la informacion | `CR-TalkOver-RU` 73,32 % WER; `CR-Cafe-RU` 18,04 %; `CR-Pause-RU` 51,55 wpm |
 
 ## Limitaciones y advertencias
 
-- El modo `Profile ON` requiere un perfil de voz inscrito (`--owner-wav`) y los pesos de WeSpeaker (`weight.bin`); sin ellos solo está disponible `Profile OFF`, con errores mucho mayores en solapamiento (79,60 % frente a 13,42 % en `CR-TalkOver-EN`).
-- En clips con cambio de hablante (`H-Switch`) el perfil de voz debe permanecer desactivado en producción, según advierte el autor.
-- Los tensores de condicionamiento de hablante no son compatibles con herramientas GGUF estándar como `transcribe.cpp`; para esos casos hay que usar `openramble-voice-v4-gguf`.
-- El repositorio solo contiene pesos: no se redistribuye audio de entrenamiento, lo que limita la reproducibilidad del entrenamiento.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; no se documentan restricciones adicionales.
-- No se dispone de datos sobre sesgos por idioma, tasas de alucinación, ni comportamiento fuera de los 25 idiomas listados.
-- El número de descargas y likes del repositorio es 0 en el momento de la consulta, lo que indica un modelo recién publicado y sin validación comunitaria amplia.
-- La tabla de benchmarks disponible está parcialmente truncada, por lo que faltan resultados de varias suites anunciadas en el texto.
+- El condicionamiento de hablante requiere un embedding de 256 floats generado por WeSpeaker ResNet34-LM (`weight.bin`, CC BY 4.0); sin ese componente el modelo funciona en modo `Profile OFF`, con degradación muy marcada en solapamiento de voces (por ejemplo, `CR-TalkOver-EN` pasa de 11,50 % a 72,38 % de WER).
+- Los resultados de `CR-Pause-EN` y `CR-Pause-RU` muestran que la release v5.1 y el modelo v4 obtienen valores de wpm mucho más bajos que v5.2 (3,37 frente a 28,47 en `CR-Pause-EN`); no se aclara en la información disponible si un valor más bajo es mejor en esa métrica, por lo que conviene interpretar esa fila con cautela.
+- Los conjuntos de evaluación son sellados y propios del autor; no hay resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a un modelo de ASR.
+- No se documentan sesgos por idioma, acento o género, ni tasas de alucinación en transcripciones.
+- La licencia CC BY 4.0 permite uso comercial con atribución, pero exige citar al autor y conservar el aviso de licencia; el componente WeSpeaker ResNet34-LM tiene su propia licencia CC BY 4.0.
+- Las herramientas que esperan pesos GGUF de Parakeet sin tensores de condicionamiento de hablante no son compatibles con v5 ni v5.2; para esos casos el autor remite a `mikwiseman/openramble-voice-v4-gguf`.
+- La ejecución documentada se limita al motor `ore` en C y Metal; no hay soporte publicado para llama.cpp, vLLM, Ollama ni TGI, lo que restringe la integración en pilas de despliegue habituales.
+- La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni el proceso de alineación o post-entrenamiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mikwiseman/openramble-voice-v5-gguf
-- Modelo base Parakeet Ultra: https://huggingface.co/moondream/parakeet-ultra
-- Modelo base Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Motor OpenRamble (`ore`): https://github.com/mikwiseman/openramble/tree/main/engine
-- Repositorio OpenRamble: https://github.com/mikwiseman/openramble
-- Espejo de pesos en GitHub Releases: https://github.com/mikwiseman/openramble/releases/tag/models-2e016d73
-- Versión sin tensores de condicionamiento de hablante: https://huggingface.co/mikwiseman/openramble-voice-v4-gguf
+- Motor y releases en GitHub: https://github.com/mikwiseman/openramble
+- Motor de inferencia (`ore`): https://github.com/mikwiseman/openramble/tree/main/engine
+- Release anterior sin condicionamiento de hablante: https://huggingface.co/mikwiseman/openramble-voice-v4-gguf
+- Modelo base: https://huggingface.co/moondream/parakeet-ultra
+- Modelo base original: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3

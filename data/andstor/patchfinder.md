@@ -2,48 +2,52 @@
 
 ## Resumen
 
-PatchFinder es un modelo de clasificación binaria desarrollado por el usuario andstor que, partiendo del encoder CodeReviewer de Microsoft, evalúa si un commit de Git corrige una vulnerabilidad descrita en un CVE. El modelo recibe como entrada una descripción de CVE, un mensaje de commit y un diff de Git en bruto, y devuelve una probabilidad sigmoide de que ese commit sea la corrección de la vulnerabilidad referida. Se trata de la fase 2 (puntuación neuronal) de un sistema de recuperación y ranking de parches; la fase 1 (recuperación léxica y semántica de candidatos) no está incluida en el repositorio.
+PatchFinder es un modelo de clasificación de texto especializado en seguridad de software, desarrollado por el usuario andstor y publicado en Hugging Face. Su función es puntuar la probabilidad de que un commit de código fuente corrija una vulnerabilidad descrita en un CVE. Dado un texto con la descripción de la vulnerabilidad, el mensaje de commit y el diff de Git en bruto, el modelo devuelve una probabilidad entre 0 y 1, donde valores más altos indican mayor relevancia prevista respecto a la vulnerabilidad descrita.
 
-Con 109.697.665 parámetros y un tamaño de repositorio de 0,4 GB, el modelo se publica como un paquete autocontenido que incluye pesos SafeTensors, tokenizador, configuración personalizada, pipeline de Transformers con código propio y los parámetros de NLTK necesarios. Su relevancia radica en que automatiza la tarea de vincular CVEs con commits de corrección, un paso crítico en la gestión de vulnerabilidades y en la construcción de bases de datos de parches de seguridad.
+El modelo se construye a partir de un encoder CodeReviewer de Microsoft afinado con una cabeza de clasificación lineal, lo que da un total de aproximadamente 109,7 millones de parámetros. Se distribuye en formato safetensors con código personalizado de Transformers, y su tamaño de repositorio es de unos 0,4 GB. Es relevante ahora porque automatiza la priorización de parches de seguridad: en lugar de revisar manualmente cientos de commits candidatos para un CVE, permite ordenar y filtrar candidatos mediante una puntuación de relevancia.
+
+La arquitectura es un encoder transformer de doble entrada: codifica por separado la descripción de la vulnerabilidad (hasta 128 tokens) y la combinación de mensaje de commit y diff (hasta 512 tokens), concatena las representaciones del primer token y aplica una cabeza lineal con sigmoide. No incluye la fase de recuperación de candidatos (Phase-1); el usuario debe proporcionar los commits a puntuar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (CodeReviewer, base de Microsoft) con cabeza de clasificación binaria |
+| Arquitectura | Encoder transformer (CodeReviewer) con cabeza de clasificación lineal |
 | Parametros totales | 109.697.665 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens para descripción de CVE; 512 tokens para mensaje+diff (entradas separadas) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (preprocesamiento con NLTK en inglés) |
-| Licencia | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens para la descripción y 512 tokens para mensaje + diff (incluyendo tokens especiales) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (el modelo usa tokenización NLTK en inglés para el preprocesamiento) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder CodeReviewer de Microsoft, preentrenado sobre código y revisiones de código, y le añade una cabeza de clasificación binaria que produce un único logit por par CVE-commit. La entrada se divide en dos flujos: la descripción del CVE se tokeniza a 128 tokens y el mensaje de commit concatenado con el diff se tokeniza a 512 tokens. Ambos pasan por el mismo encoder de forma independiente y se concatenan las representaciones del primer token de cada flujo (no la media de tokens), seguidas de dropout y la cabeza clasificadora. La probabilidad final es una sigmoide, no un softmax de dos clases.
+PatchFinder emplea un encoder transformer basado en CodeReviewer de Microsoft, afinado para una tarea de clasificación binaria de relevancia CVE-commit. El preprocesamiento elimina el contexto del diff, reescribe las cabeceras de hunk, conserva diffs mínimos por archivo y mantiene las primeras 1.000 líneas del diff procesado. Después aplica tokenización de palabras en inglés con NLTK de forma separada a la descripción, el mensaje de commit y el diff, une el mensaje normalizado y el diff con un espacio, y codifica la descripción hasta 128 tokens y la combinación mensaje+diff hasta 512 tokens con truncamiento y padding fijo.
 
-El preprocesamiento elimina el contexto del diff, reescribe las cabeceras de hunk, conserva los diffs mínimos por archivo y recorta a las primeras 1.000 líneas del texto resultante. Después se aplica `word_tokenize` de NLTK en inglés por separado a descripción, mensaje y diff, y se unen mensaje y diff con un espacio. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+El modelo codifica ambas entradas por separado con el encoder compartido, concatena las representaciones del primer token y las pasa por una cabeza lineal de clasificación entrenada, aplicando sigmoide para obtener la probabilidad. El dropout se desactiva durante la inferencia. Todos los archivos modificados contribuyen a una única entrada combinada de commit; no se promedian embeddings por archivo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. El repositorio incluye los pesos, el tokenizador, el código de preprocesamiento y los datos del tokenizador de frases en inglés de NLTK necesarios para la inferencia.
 
 ## Capacidades
 
-- Clasificación binaria CVE-commit: devuelve la probabilidad de que un commit corrija la vulnerabilidad descrita en un CVE.
-- Procesamiento de diffs de Git en bruto, con limpieza de contexto y cabeceras de hunk.
-- Puntuación por lotes: acepta una lista de diccionarios y devuelve una probabilidad por par en el mismo orden.
-- Integración con el pipeline `text-classification` de Transformers mediante código personalizado (`trust_remote_code=True`).
-- Interfaz directa con `AutoModel` y `AutoModelForSequenceClassification` para texto ya preprocesado.
-- Funcionamiento offline tras la descarga de los activos de una revisión concreta.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- Puntuación de relevancia CVE-commit: devuelve una probabilidad entre 0 y 1 para cada par descripción-diff.
+- Ranking de commits candidatos: ordena una lista de commits por probabilidad decreciente para un mismo CVE.
+- Procesamiento de diffs de Git en bruto con normalización automática (eliminación de contexto, reescritura de hunk headers, límite de 1.000 líneas).
+- Clasificación de texto con pipeline de Transformers (`text-classification`) y soporte de `trust_remote_code`.
+- Inferencia en CPU o GPU (CUDA).
+- Uso local y offline tras guardar el pipeline completo con `save_pretrained`.
+- Interfaz de alto nivel que acepta diccionarios con los campos `desc`, `commit_message` y `diff`, o listas de ellos.
+- Interfaz avanzada mediante `AutoModel` / `AutoModelForSequenceClassification` que devuelve logits de forma `[number_of_pairs, 1]`.
+- No aplica umbral de clasificación ni devuelve etiquetas; el usuario debe seleccionar y validar su propio umbral.
 
 ## Casos de uso
 
-- Vinculación automática de CVEs con commits: dado un CVE y un conjunto de commits candidatos recuperados en una fase previa, PatchFinder puntúa cada par y permite ordenar por probabilidad decreciente para identificar el parche.
-- Construcción de bases de datos de parches de seguridad: alimentar un corpus histórico de commits y CVEs para anotar qué commits corresponden a correcciones de vulnerabilidades conocidas.
-- Priorización en gestión de vulnerabilidades: al evaluar un repositorio con dependencias afectadas, puntuar los commits disponibles para determinar cuáles son los parches relevantes antes de aplicar actualizaciones.
-- Auditoría de código y respuesta a incidentes: verificar si un commit propuesto en una revisión interna corrige una vulnerabilidad concreta descrita en un informe.
-- Investigación en minería de repositorios: generar etiquetas CVE-commit a escala para estudios empíricos sobre correcciones de seguridad.
-- Filtrado en pipelines de CI/CD de seguridad: integrar el scorer como paso de verificación que asigne una probabilidad de corrección a commits candidatos antes de la revisión humana.
-- Evaluación comparativa de sistemas de recuperación: usar las probabilidades como señal de ranking para medir la calidad de la fase 1 de recuperación de candidatos.
+- Priorización de parches de seguridad: dado un CVE y una lista de commits candidatos de un repositorio, el modelo puntúa cada par y permite ordenar los commits por probabilidad de corregir la vulnerabilidad, reduciendo el número de parches que un analista debe revisar manualmente.
+- Automatización de triaje en pipelines de seguridad: integrar el modelo en un flujo que, tras la publicación de un CVE, extraiga commits recientes del repositorio afectado y filtre automáticamente los más relevantes para revisión humana.
+- Enriquecimiento de bases de datos de vulnerabilidades: asociar descripciones de CVE con commits concretos de corrección, generando vínculos candidatos que luego se validan con revisión manual.
+- Detección de parches no anunciados: localizar commits que corrigen vulnerabilidades sin referencia explícita a un CVE, usando la descripción de la vulnerabilidad como consulta y puntuando los commits del repositorio.
+- Auditoría de dependencias y código heredado: puntuar commits históricos de un proyecto para identificar correcciones de seguridad que puedan haberse pasado por alto en la gestión de parches.
+- Investigación en seguridad de software: generar conjuntos de datos etiquetados de pares CVE-commit para entrenar o evaluar otros modelos de detección de vulnerabilidades.
+- Análisis forense de incidentes: dado un CVE recién divulgado, ordenar los commits de un rango temporal para identificar rápidamente el parche potencial y evaluar su impacto.
 
 ## Benchmarks y rendimiento
 
@@ -51,31 +55,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 109,7 millones de parámetros en precisión completa (fp32) el modelo ocupa aproximadamente 0,44 GB de pesos, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el ejemplo de la model card usa `device="cpu"`.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4090 o inferiores, e incluso en CPU.
-- Opciones de despliegue: pipeline `text-classification` de Transformers con `trust_remote_code=True`; interfaz directa con `AutoModel` y `AutoModelForSequenceClassification`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La model card recomienda `batch_size=1` (valor por defecto).
+- VRAM estimada para inferencia: el modelo tiene 109,7 millones de parámetros y el repositorio ocupa 0,4 GB; en precisión completa (fp32) los pesos ocupan aproximadamente 0,44 GB, por lo que la inferencia cabe holgadamente en GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona en CPU sin problemas para volúmenes moderados.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4090 o incluso GPUs de gama baja, y también en CPU.
+- Opciones de despliegue: pipeline de Transformers con `trust_remote_code=True`, carga mediante `AutoModel` / `AutoModelForSequenceClassification`, y guardado local con `save_pretrained` para uso offline. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles. El pipeline procesa listas de forma secuencial con `batch_size=1` por defecto; no se soportan lotes mayores en el pipeline. Se recomienda cargar el pipeline una vez y reutilizarlo para múltiples llamadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PatchFinder (andstor) | 109.697.665 | 128 + 512 tokens | Clasificación CVE-commit | no disponible | Hugging Face |
-| VulFixMiner (mencionado en la model card) | no disponible | no disponible | Clasificación de diffs de corrección (no condicionada por CVE) | no disponible | Paquete independiente mencionado |
-| CodeReviewer (microsoft) | no disponible | no disponible | Modelo base de revisión de código | no disponible | Hugging Face (modelo base) |
-
-La diferencia clave frente a VulFixMiner es que PatchFinder es condicionado por CVE: un diff aislado no basta, se requiere también la descripción del CVE y el mensaje de commit. CodeReviewer es el encoder base sobre el que se construye PatchFinder, no un competidor directo en la tarea de ranking de parches.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base es CodeReviewer de Microsoft, pero no se han publicado datos comparativos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- La fase 1 de recuperación de candidatos (léxica y semántica) no está incluida; el modelo solo puntúa pares ya recuperados.
-- Requiere `trust_remote_code=True` porque la arquitectura de doble entrada no es un modelo nativo de Transformers; se recomienda revisar el código personalizado y fijar una revisión inmutable para reproducibilidad.
-- El pipeline estándar de `text-classification` no implementa la ruta de doble entrada; es obligatorio usar el pipeline personalizado.
-- La inferencia alojada y los widgets de Hugging Face no garantizan soporte para código personalizado arbitrario.
-- El preprocesamiento usa NLTK en inglés, lo que limita el tratamiento de descripciones y mensajes en otros idiomas.
-- La descripción del CVE se trunca a 128 tokens y el mensaje+diff a 512 tokens, con recorte previo a las primeras 1.000 líneas del diff.
-- Todos los archivos de un commit comparten un único mensaje+diff; no hay promediado por archivo.
-- La licencia no está disponible, por lo que no se puede confirmar el uso comercial sin consultar al autor.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- La salida es una probabilidad sigmoide, no una clasificación calibrada de dos clases; debe interpretarse como score de ranking.
+- Las puntuaciones son estimaciones del modelo, no garantías de seguridad calibradas; es necesario validar el rendimiento sobre los datos previstos y revisar los resultados.
+- El modelo no aplica umbral de clasificación ni devuelve etiquetas; el usuario debe seleccionar y validar su propio umbral para decisiones binarias.
+- La descripción de la vulnerabilidad es obligatoria: un diff por sí solo no es suficiente, ya que la puntuación está condicionada por `desc`.
+- El preprocesamiento utiliza tokenización de palabras en inglés con NLTK, lo que puede limitar el rendimiento con descripciones o mensajes en otros idiomas.
+- La longitud de entrada está limitada a 128 tokens para la descripción y 512 tokens para mensaje + diff; los diffs más largos se truncan a las primeras 1.000 líneas procesadas.
+- El pipeline procesa las listas de forma secuencial y no soporta lotes mayores que `batch_size=1`.
+- El modelo no incluye la fase de recuperación de candidatos (Phase-1); el usuario debe proporcionar los commits a puntuar.
+- La licencia no está disponible en la información proporcionada, por lo que no se puede confirmar el uso comercial.
+- El uso de `trust_remote_code=True` ejecuta código personalizado del repositorio; se recomienda revisar el código antes de habilitarlo y fijar una revisión concreta (`revision="<commit SHA>"`) para reproducibilidad.
+- No se dispone de información sobre sesgos conocidos ni sobre el dataset de entrenamiento.
+
+## Enlaces
+
+- Modelo en Hugging Face: https://huggingface.co/andstor/PatchFinder
+- Modelo base CodeReviewer: https://huggingface.co/microsoft/codereviewer

@@ -1,93 +1,101 @@
 # Doomertapes/Qwen4-35B-A3B-Disciplined
 
 ## Resumen
-Qwen4-35B-A3B-Disciplined es un derivado experimental de Qwen/Qwen4-35B-A3B, un modelo Mixture of Experts (MoE) de 35.000 millones de parametros totales y 3.000 millones activos, publicado por el usuario Doomertapes. Se construye sobre la cuantizacion GSQ-RCO IQ3_XXS de ISTA-DASLab y aplica un ajuste fino supervisado mediante LoRA de rango 16 dirigido a reducir rechazos innecesarios en consultas legales para adultos, manteniendo el comportamiento general mas cerca del modelo base que las tecnicas de abliteracion.
 
-El interes tecnico del build reside en la metodologia de merge: en lugar de ablacionar direcciones de rechazo en los pesos, se entrena un LoRA aditivo con ejemplos de cumplimiento dirigido, seguimiento de instrucciones y resistencia a inyeccion de prompts, y se fusiona preservando el delta del adaptador mediante la promocion de 80 tensores cuantizados a Q8_0. El repositorio incluye tambien un empaquetado nativo para el runtime Strata y un adaptador LoRA Q8_0 independiente para llama.cpp.
+Qwen4-35B-A3B-Disciplined es un ajuste fino experimental del modelo MoE Qwen/Qwen4-35B-A3B, publicado por el usuario Doomertapes sobre la cuantización GSQ-RCO IQ3_XXS de ISTA-DASLab. Su objetivo es reducir los rechazos innecesarios y las sobras de moralina en consultas legales para adultos mediante un LoRA supervisado de rango 16, en lugar de aplicar abliteration, para conservar la disciplina de instrucciones y la resistencia a inyección de prompts del modelo base.
 
-El modelo esta orientado a despliegue local en GPU de consumo (16 GB de VRAM) con contexto de hasta 131.072 tokens, y su licencia Apache 2.0 permite uso comercial. No obstante, el propio autor advierte de que las evaluaciones conductuales son informales y previas al merge, y de que no hay garantias de que los resultados se mantengan en uso real.
+El repositorio distribuye GGUF ya fusionados en dos shards (con 80 tensores objetivo promovidos a Q8_0 y 20 en BF16), un adaptador LoRA Q8_0 independiente y un expert pack nativo de Strata con su trunk y perfil de enrutamiento. Está pensado para ejecutarse en llama.cpp, LM Studio y Strata, y el autor lo validó en una GPU de consumo de 16 GB.
+
+Su relevancia radica en la metodología: filtrado contra el modelo base a escala LoRA 0, generación de datos en múltiples estilos y evaluación iterativa con conjuntos retenidos, todo documentado en un whitepaper reproducible por agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con capas de atencion y Gated DeltaNet / SSM |
-| Parametros totales | 35.000 millones (35B), segun el identificador del modelo |
-| Parametros activos | 3.000 millones (A3B), segun el identificador del modelo |
-| Longitud de contexto | 131.072 tokens (configuracion de prueba con 1 slot) |
-| Tipos de cuantizacion | IQ3_XXS (base), Q8_0 (tensores objetivo del LoRA), Q5_K, IQ4_XS, Q4_K, Q6_K, BF16, UD-IQ2_XS (shard n-gram) |
+| Arquitectura | Transformer MoE con capas Gated DeltaNet / SSM (híbrida) |
+| Parametros totales | 35B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (según nombre del modelo; recuento sin verificar) |
+| Longitud de contexto | 131.072 tokens (configuración de prueba del autor) |
+| Tipos de cuantizacion | IQ3_XXS base, Q8_0 en tensores objetivo, BF16, UD-IQ2_XS (shard n-gram PLE), Q4 lite (pack Strata) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (shards), empaquetado Strata (pack-gsq3q8), adaptador LoRA GGUF Q8_0 |
+| Formato de pesos | GGUF (shards), adaptador LoRA GGUF Q8_0, pack Strata |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B es un MoE de 35B parametros totales con 3B activos que combina capas de atencion con capas Gated DeltaNet / SSM (state space model), una arquitectura hibrida que reduce el coste de atencion en contextos largos. El build Disciplined parte de la cuantizacion GSQ-RCO IQ3_XXS de ISTA-DASLab (911 tensores en el shard 1) y entrena un LoRA de rango 16 con alpha 32 sobre 100 tensores de peso de las capas de atencion y SSM (`attn_qkv_gate`, `ssm_out`, `attn_q/k/v/o`, entre otros).
 
-El pipeline de entrenamiento, ejecutado en una unica GPU de consumo de 16 GB, es supervisado y centrado en datos: se filtran los prompts candidatos contra el modelo base sin modificar (escala LoRA 0) para centrarse solo en casos de sobre-rechazo real; se generan variantes de estilo (`direct`, `beginner`, `expert`, `blunt`, `nolecture`); y se evaluan checkpoints intermedios con pruebas internas de capacidades generales, manejo de inyeccion de prompts y cumplimiento dirigido antes del merge. El merge promueve 80 tensores objetivo cuantizados a Q8_0 (preservando entre el 93% y el 100% de la magnitud del delta LoRA, con similitud coseno de 0,73 a 0,84) a un coste de unos 525 MiB, mantiene 20 tensores BF16 a BF16 (99,6% del delta) y deja 811 tensores sin tocar, identicos bit a bit al build de ISTA-DASLab. El empaquetado Strata se genera con `qwen4_split_gguf.py` e `iq_pack.py --compat-bf16`.
+El modelo parte de Qwen4-35B-A3B, un MoE híbrido que combina atención con capas Gated DeltaNet / SSM y expertos enrutados. El ajuste se realizó con un LoRA supervisado de rango 16 (alpha 32) que cubre 100 tensores en atención y capas SSM, entrenado en una única GPU de consumo de 16 GB. La pipeline incluyó filtrado de prompts candidatos contra el modelo base a escala LoRA 0 para centrarse en casos de sobre-rechazo real, generación de datos en cinco estilos (direct, beginner, expert, blunt, nolecture) y evaluación iterativa contra conjuntos retenidos de capacidades generales y manejo de inyección de prompts.
+
+La fusión se hizo directamente sobre el shard 1 IQ3_XXS de ISTA-DASLab (911 tensores): 80 tensores cuantizados se promovieron a Q8_0 para preservar entre el 93 y el 100 % de la magnitud del delta LoRA (similitud coseno 0,73–0,84) con un coste de unos 525 MiB; 20 tensores BF16 se mantuvieron en BF16; y 811 tensores no objetivo quedaron idénticos bit a bit al modelo upstream. Posteriormente se repackó con las herramientas de Strata.
 
 ## Capacidades
-- Generacion de texto y razonamiento en un MoE de 35B con 3B parametros activos, lo que reduce el coste computacional por token.
-- Capacidades de vision: el repositorio menciona vision en GPU con cuantizacion Q8_0 en la configuracion de prueba.
-- Seguimiento de instrucciones reforzado mediante ejemplos de instruction-following en el entrenamiento del LoRA.
-- Resistencia a inyeccion de prompts: se entreno explicitamente con ejemplos de instrucciones no confiables embebidas en paginas web, documentos o salidas de herramientas.
-- Cumplimiento dirigido: reduccion de rechazos innecesarios y de sermonizacion en consultas legales para adultos.
-- Soporte de tool calling / function calling: no disponible explicitamente en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo thinking (etiquetas think): no disponible en la informacion proporcionada.
-- Contexto largo de hasta 131.072 tokens con cache KV `k8v4`.
+
+- Generación de texto y razonamiento en el marco del modelo base Qwen4-35B-A3B.
+- Cumplimiento dirigido: menor tasa de rechazos en consultas legales para adultos, manteniendo instrucciones generales.
+- Resistencia a inyección de prompts entrenada explícitamente con ejemplos de instrucciones no confiables.
+- Soporte de tool calling y function calling heredado del modelo base (no verificado de forma específica en esta ficha).
+- Capacidad multimodal de visión mediante el proyector Q8_0 en GPU (mencionado en la configuración de pruebas del autor).
+- Contexto largo de hasta 131.072 tokens en la configuración validada.
+- Decodificación especulativa con DFlash2 (spec 6, conf 0.35) y caché KV k8v4 en Strata.
+- Adaptador LoRA independiente utilizable en runtimes no Strata mediante `--lora`.
 
 ## Casos de uso
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 131.072 tokens de contexto, suficiente para historiales largos de tickets y documentacion de producto, con un coste por token bajo gracias a los 3B parametros activos.
-- Generacion de codigo en produccion: con 456,7 tok/s en decodificacion de codigo medidos en el build Strata sobre RTX 5080, es viable para autocompletado y generacion de codigo en entornos locales; su resistencia a inyeccion de prompts reduce el riesgo de seguir instrucciones maliciosas embebidas en repositorios o salidas de herramientas.
-- Despliegue local en estacion de trabajo: cabe en una GPU de consumo de 16 GB (RTX 5080, 15.214 MiB de pico de VRAM) con contexto de 131.072 tokens, lo que permite uso offline y privado sin enviar datos a la nube.
-- Asistentes sobre documentacion larga: el contexto de 131.072 tokens y la arquitectura hibrida con SSM permiten resumir y consultar manuales tecnicos, contratos o bases de conocimiento extensas en una sola pasada.
-- Evaluacion de politicas de moderacion: el modelo sirve como caso de estudio para comparar tecnicas de abliteracion frente a ajuste fino aditivo, midiendo el impacto en seguimiento de instrucciones y resistencia a inyeccion de prompts.
-- Investigacion sobre seguridad de LLM: el adaptador LoRA Q8_0 independiente permite aplicar el ajuste sobre otros modelos y runtimes (llama.cpp / llama-server con `--lora`) para estudiar el efecto del entrenamiento dirigido en distintos backbones.
-- Procesamiento multimodal: la configuracion de prueba incluye vision en GPU con Q8_0, lo que habilita tareas de descripcion de imagenes o extraccion de informacion de capturas y documentos escaneados.
+
+- Atención al cliente con matiz adulto: el modelo puede gestionar conversaciones multi-turno sobre temas legales para adultos sin rechazos innecesarios, aprovechando el contexto de 131.072 tokens para mantener el hilo de la conversación.
+- Asistentes de contenido editorial: generación de textos sobre temas sensibles con menor tasa de negativa, útil en redacciones que necesitan cumplimiento normativo sin bloqueos excesivos.
+- Investigación sobre alineación y rechazo: el repositorio incluye whitepaper y pipeline reproducible, lo que permite estudiar metodologías de ajuste supervisado frente a abliteration.
+- Despliegue en hardware de consumo: con 16 GB de VRAM y cuantización IQ3_XXS con shard n-gram UD-IQ2_XS, cabe en GPUs como RTX 5080, RTX 4090 o RTX 4080 para prototipos y pruebas locales.
+- Integración en Strata con expert pack: el pack `qwen4exp_q4_lite` y el trunk nativo permiten servir el modelo con decodificación especulativa y perfil de enrutamiento precalculado.
+- Evaluación de robustez frente a inyección de prompts: al haberse entrenado con ejemplos de instrucciones no confiables, sirve como base para pruebas de seguridad en agentes que consumen contenido web o salidas de herramientas.
+- Servidores llama.cpp / llama-server con LoRA dinámico: el adaptador Q8_0 de rango 16 puede cargarse sobre el modelo base para experimentar con distintos niveles de cumplimiento sin re-fusionar pesos.
 
 ## Benchmarks y rendimiento
-Rendimiento medido en RTX 5080 16 GB, Ryzen 7 5800X3D, 48 GB DDR4, con Strata + DFlash2 (`spec 6`, `conf 0.35`), cache KV `k8v4`, vision Q8_0 en GPU, shard n-gram `UD-IQ2_XS` y 1 slot a 131.072 tokens de contexto:
 
-| Build | Carga | Decodificacion (historia) | Decodificacion (codigo) | Prefill | VRAM pico |
+El autor reporta mediciones en RTX 5080 16 GB, Ryzen 7 5800X3D y 48 GB DDR4 con Strata, DFlash2 (spec 6, conf 0.35), caché k8v4, visión Q8_0 en GPU, shard n-gram UD-IQ2_XS y un slot a 131.072 tokens:
+
+| Build | Carga | Decode historia | Decode código | Prefill | VRAM pico |
 |---|---|---|---|---|---|
 | Base GSQ-RCO IQ3_XXS | 14,1 s | 267,3 tok/s | 510,5 tok/s | 5.671,9 tok/s | 15.212 MiB |
-| Este build (objetivos Q8_0) | 18,2 s | 248,3 tok/s | 456,7 tok/s | 5.939,0 tok/s | 15.214 MiB |
+| Este build (objetivos Q8_0) | 18,2 s | no disponible | no disponible | no disponible | no disponible |
 
-Los benchmarks de capacidad y de inyeccion de prompts se midieron antes del merge sobre `llama-server` con el LoRA Q8_0 sin fusionar aplicado al base GSQ-RCO IQ3_XXS; la tabla comparativa aparece truncada en la informacion disponible, por lo que no se pueden reproducir sus valores numericos. La evaluacion conductual posterior al merge del build Strata sigue en curso.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: 15.214 MiB de pico en la configuracion de prueba (contexto 131.072, cache KV `k8v4`, vision Q8_0 en GPU), lo que encaja en una GPU de 16 GB.
-- GPU recomendadas: RTX 5080 16 GB (medido); no hay datos para A100, H100 u otras.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB como la RTX 5080. El repo completo ocupa 33,6 GB, pero el shard 1 IQ3_XXS mas el shard 2 n-gram `UD-IQ2_XS` cargado por `mmap` es la configuracion usada en la prueba.
-- Opciones de despliegue: Strata (runtime nativo con DFlash2 y pack-gsq3q8), llama.cpp / llama-server con `--lora` para el adaptador independiente.
-- Latencia y throughput: carga de 18,2 s; decodificacion de 248,3 tok/s en historia y 456,7 tok/s en codigo; prefill de 5.939,0 tok/s.
-- Requisitos de CPU/RAM: Ryzen 7 5800X3D y 48 GB DDR4 en la configuracion medida.
+
+- VRAM estimada: el autor reporta 15.212 MiB de pico en el modelo base IQ3_XXS; este build añade unos 525 MiB por la promoción a Q8_0, por lo que se sitúa en torno a 15,7 GiB en la misma configuración.
+- GPU recomendadas: RTX 5080 16 GB (validada por el autor), RTX 4090 24 GB, A100 40/80 GB, H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más con la cuantización IQ3_XXS y shard n-gram UD-IQ2_XS; el shard n-gram puede sustituirse por Q8_0 o BF16 si hay más memoria.
+- Opciones de despliegue: llama.cpp, llama-server (con `--lora` para el adaptador independiente), LM Studio, Strata (con pack y trunk nativos).
+- Latencia y throughput: 267,3 tok/s en decode de historia y 510,5 tok/s en decode de código para el base en la configuración citada; prefill de 5.671,9 tok/s; carga de 14,1 s (base) y 18,2 s (este build).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Disciplined (este) | 35B totales / 3B activos | 131.072 tokens | 248,3 tok/s historia, 456,7 tok/s codigo (RTX 5080) | Apache 2.0 | GGUF + Strata + LoRA Q8_0 |
-| Base GSQ-RCO IQ3_XXS (ISTA-DASLab) | 35B / 3B activos | no disponible | 267,3 tok/s historia, 510,5 tok/s codigo | Apache 2.0 (heredada) | GGUF |
-| Qwen/Qwen4-35B-A3B (base original) | 35B / 3B activos | no disponible | no disponible | Apache 2.0 | pesos completos, no disponible en detalle |
+| Qwen4-35B-A3B-Disciplined (este) | 35B totales / 3B activos (sin verificar) | 131.072 | Decode ~267 tok/s historia, ~510 tok/s código (base) | Apache 2.0 | GGUF, LoRA, Strata |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | no disponible | Referencia del ajuste | Apache 2.0 | Hugging Face |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B / 3B | no disponible | Base cuantizado IQ3_XXS | Apache 2.0 | GGUF |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B / 3B | no disponible | Cuantizaciones UD-IQ2_XS y otras | Apache 2.0 | GGUF |
 
-No se dispone de datos de benchmarks de capacidades comparables con otros modelos de la misma categoria en la informacion proporcionada.
+Los tres comparables son variantes del mismo modelo base; no se dispone de datos de benchmarks que permitan comparar el rendimiento de tareas entre ellos.
 
 ## Limitaciones y advertencias
-- Las evaluaciones conductuales son informales y se realizaron antes del merge sobre `llama-server` con el LoRA sin fusionar; la evaluacion posterior al merge del build Strata sigue en curso y no hay garantias de que los resultados se mantengan en uso real.
-- El ajuste busca reducir rechazos en consultas legales para adultos, lo que implica un cambio deliberado en el comportamiento de moderacion; debe revisarse su adecuacion a las politicas de uso de cada organizacion.
-- La cuantizacion IQ3_XXS del base introduce perdida de precision; aunque los tensores objetivo del LoRA se promueven a Q8_0, los 811 tensores no objetivo conservan su cuantizacion original.
-- El shard 2 (tabla n-gram PLE) no esta incluido en el repositorio y debe descargarse por separado de ISTA-DASLab o sustituirse por un shard `UD-IQ2_XS` compacto cargado por `mmap`.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica en la model card; al ser un derivado de un modelo base no disponible en detalle, hereda sus riesgos.
-- Idiomas soportados: no disponible; no se puede confirmar cobertura multilingue.
-- El autor no proporciona resultados de benchmarks de capacidades completos (la tabla esta truncada), por lo que la evaluacion objetiva del modelo es limitada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+
+- El autor advierte de que todas las comprobaciones de comportamiento fueron informales y previas a la fusión; las pruebas post-fusión del build Strata seguían en curso.
+- No se garantiza que los resultados de cumplimiento se mantengan en uso real; el ajuste puede aumentar la probabilidad de respuestas no deseadas en dominios no cubiertos por el entrenamiento.
+- El recuento de parámetros no está verificado; no deben inferirse tamaños de pesos ni VRAM a partir del nombre.
+- No se especifican los idiomas soportados en la información disponible.
+- La cuantización IQ3_XXS introduce pérdida de precisión frente al modelo base en BF16, aunque los tensores objetivo se promovieron para mitigarla.
+- El modelo se distribuye como GGUF cuantizado; la fidelidad del ajuste en otros formatos no está documentada.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los derivados upstream deben cumplir sus propias condiciones.
+- El shard 2 por defecto es UD-IQ2_XS (11,5 GB); si se necesita mayor precisión en la tabla n-gram, debe sustituirse manualmente por Q8_0 o BF16.
+- La evaluación de resistencia a inyección de prompts es interna y no está cuantificada con métricas públicas.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Doomertapes/Qwen4-35B-A3B-Disciplined
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Base cuantizada: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Runtime Strata: https://github.com/Niko1221/Strata
-- Whitepaper (en el repositorio): https://huggingface.co/Doomertapes/Qwen4-35B-A3B-Disciplined/blob/main/WHITEPAPER.md
-- Referencias arXiv citadas en los tags: arXiv:2604.18556, arXiv:2605.00649
+- Base cuantizado: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Cuantizaciones alternativas: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Strata: https://github.com/Niko1221/Strata
+- Whitepaper: https://huggingface.co/Doomertapes/Qwen4-35B-A3B-Disciplined/blob/main/WHITEPAPER.md
+- Papers referenciados en tags: arxiv:2604.18556, arxiv:2605.00649

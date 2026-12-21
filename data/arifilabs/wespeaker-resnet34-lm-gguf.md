@@ -2,97 +2,99 @@
 
 ## Resumen
 
-WeSpeaker-ResNet34-LM-GGUF es la conversión a formato GGUF del modelo de reconocimiento e identificación de hablante `Wespeaker/wespeaker-voxceleb-resnet34-LM`, una red ResNet34-LM desarrollada por el proyecto WeSpeaker (WeNet) que produce embeddings de voz de 256 dimensiones. El modelo original está entrenado sobre VoxCeleb y se utiliza para tareas de speaker verification y speaker recognition: comparar la huella vocal de un audio con voces previamente registradas para determinar si pertenecen a la misma persona.
+WeSpeaker-ResNet34-LM-GGUF es una cuantización en formato GGUF del modelo de reconocimiento y verificación de hablante `Wespeaker/wespeaker-voxceleb-resnet34-LM`, desarrollado originalmente por WeNet/WeSpeaker y empaquetado por ArifiLabs para su uso con el runtime nativo en C++20 `llama-voice.cpp`. Se trata de una red ResNet34-LM orientada a la extracción de embeddings de hablante de 256 dimensiones, no de un modelo generativo de lenguaje: su función es producir una huella de voz (voiceprint) a partir de audio para identificar o verificar quién habla.
 
-La aportación de ArifiLabs consiste en un único fichero GGUF en precisión F16 de 12,7 MiB, ejecutable en CPU pura mediante su runtime nativo en C++20 `llama-voice.cpp`, sin requerir Python ni VRAM de GPU. Según la model card, el autor reporta 37,3x de tiempo real en CPU y un 0,00 % de EER con AUC de 1,0000 sobre un conjunto propio de 122 clips de campo lejano en interior, lo que lo sitúa como primera opción entre los siete modelos de hablante que probaron.
+El paquete ocupa 12,7 MiB en precisión F16 y está pensado para ejecutarse íntegramente en CPU (0 MiB de VRAM), lo que lo hace adecuado para sistemas embebidos, servidores domésticos y pipelines de audio en tiempo real sin acelerador gráfico. El autor reporta 37,3x de velocidad en tiempo real sobre CPU y lo sitúa como el primero de siete modelos de hablante evaluados en un conjunto de 122 clips reales de campo lejano, con 0,00 % de EER y AUC de 1,0000.
 
-Su relevancia práctica radica en que permite incorporar identificación de hablante y bloqueo de eco de TTS en aplicaciones de voz locales con huella de memoria mínima (12,7 MiB), algo poco habitual en modelos de speaker embedding, que suelen distribuirse como checkpoints PyTorch de mayor tamaño y con dependencias de Python.
+Su relevancia actual radica en que ofrece una alternativa ligera y sin dependencias de Python para tareas de identificación de hablante y bloqueo de eco en aplicaciones de voz locales, integrable junto a otros modelos de la colección de voz de ArifiLabs.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ResNet34-LM (red convolucional residual con embedding de hablante de 256 dimensiones) |
-| Parametros totales | 6.630.080 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de embedding de audio, no generativo) |
-| Tipos de cuantizacion | F16 (unico fichero publicado: `wespeaker-resnet34-f16.gguf`) |
-| Idiomas soportados | en (segun metadatos del Hub; el modelo opera sobre audio, no sobre texto) |
+| Arquitectura | ResNet34-LM (red convolucional para embeddings de hablante) |
+| Parámetros totales | 6.630.080 (metadatos del Hub) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de lenguaje) |
+| Tipos de cuantización | F16 (único archivo publicado) |
+| Idiomas soportados | inglés (según metadatos del Hub) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una ResNet34-LM de WeSpeaker, una red convolucional residual de 34 capas con una capa de pooling estadístico (LM, *logarithmic mean*) que agrega las activaciones a lo largo del eje temporal y produce un vector de embedding de 256 dimensiones por segmento de audio. Este embedding se emplea para calcular similitud coseno entre voces, que es la base de las tareas de verificación (¿son la misma persona?) e identificación (¿a cuál de los hablantes registrados corresponde?).
+El modelo subyacente es `wespeaker-voxceleb-resnet34-LM`, una red ResNet34 con capa de agregación estadística (LM, *logarithmic mean*) que produce embeddings de hablante de 256 dimensiones. Está diseñada para tareas de *speaker recognition* y *speaker verification*, no para generación de texto. El entrenamiento original procede del proyecto WeSpeaker/WeNet sobre datos de VoxCeleb, aunque la model card de esta cuantización no detalla el número de tokens, la composición exacta del dataset ni si se aplicaron etapas de ajuste fino adicionales.
 
-El modelo original se entrena sobre el corpus VoxCeleb, un conjunto de audio de habla espontánea extraído de vídeos, con el objetivo de minimizar la distancia intra-clase y maximizar la inter-clase en el espacio de embeddings. La model card no detalla el número de tokens, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un modelo de embedding). La conversión a GGUF la realiza el script `tools/convert_wespeaker_to_gguf.py` del repositorio `ArifiLabs/llama-voice.cpp`, que reimplementa la inferencia en C++20 (`src/models/speaker_id.cpp`). La model card menciona además mejoras a nivel de runtime: *Adaptive VoicePrints* con triple guarda, clustering automático de invitados y memoria por hablante, que son funcionalidades del servidor `llama-voice-server`, no del modelo en sí.
+La aportación de ArifiLabs consiste en la conversión a GGUF mediante `tools/convert_wespeaker_to_gguf.py` y la integración en el runtime C++20 `llama-voice.cpp` (módulo `src/models/speaker_id.cpp`), con soporte para *Adaptive VoicePrints* con triple guarda, agrupación automática de invitados y memoria por hablante. No se documentan innovaciones arquitectónicas sobre el modelo original; el valor añadido está en el empaquetado y el runtime.
 
 ## Capacidades
 
 - Extracción de embeddings de hablante de 256 dimensiones a partir de audio.
-- Verificación de hablante (1:1): comparar dos audios para decidir si pertenecen a la misma voz.
-- Identificación de hablante (1:N): asignar un audio a uno de los hablantes registrados (VoicePrints).
-- Bloqueo de eco de TTS: detectar si el audio entrante corresponde a la propia voz sintetizada del sistema.
-- Clustering automático de invitados y memoria por hablante (funcionalidad del runtime `llama-voice.cpp`, no del modelo).
-- Ejecución en CPU pura sin VRAM de GPU (0 MiB según la model card).
-- No es un modelo generativo: no produce texto, no soporta tool calling, ni razonamiento multi-paso, ni capacidades multilingües de texto.
+- Reconocimiento de hablante (identificación entre un conjunto de voces registradas).
+- Verificación de hablante (comprobación de si dos fragmentos pertenecen a la misma persona).
+- Generación de *voiceprints* y tarjetas de persona por hablante.
+- Bloqueo de eco propio (TTS self-echo) en aplicaciones de voz.
+- Agrupación automática de invitados (*auto-guest clustering*).
+- Ejecución en CPU pura sin VRAM (0 MiB) con runtime C++20.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Identificación de hablante en el hogar: el modelo permite registrar las voces de los miembros de una casa como VoicePrints y etiquetar cada fragmento de audio entrante con el hablante correspondiente, con 12,7 MiB de huella y sin GPU.
-- Bloqueo de eco de TTS en asistentes locales: al detectar que el audio captado por el micrófono coincide con la voz sintetizada por el propio sistema, se evita que el asistente se responda a sí mismo en bucles de conversación.
-- Atención al cliente con verificación de identidad por voz: en un flujo telefónico o de VoIP, el embedding del audio del cliente se compara contra el VoicePrint registrado para autenticar la llamada antes de dar acceso a información sensible.
-- Control de acceso físico o lógico: integrado en un pipeline de audio en tiempo real, el modelo puede verificar en CPU que la persona que habla es quien dice ser antes de desbloquear una puerta o una sesión.
-- Anonimización y etiquetado de grabaciones: en un pipeline de post-procesado de reuniones o entrevistas, los embeddings permiten agrupar segmentos por hablante y asignar etiquetas antes de transcribir o publicar el audio.
-- Detección de voces no registradas: en un sistema de vigilancia o monitorización de audio, el modelo puede marcar segmentos cuyo embedding no supera el umbral de similitud con ningún hablante conocido, para revisión posterior.
-- Integración con diarización: combinado con `Nemotron-3-Diarization-GGUF` (según la model card), permite construir líneas temporales de reuniones con varios hablantes solapados y etiquetas nominales por hablante.
+- Identificación de hablante en el hogar: el modelo genera voiceprints de los miembros de la familia y permite etiquetar quién habla en grabaciones o flujos de audio domésticos, ejecutándose en CPU sin GPU.
+- Verificación biométrica de voz en aplicaciones locales: se comparan embeddings de 256 dimensiones para confirmar la identidad del usuario antes de desbloquear funciones o acceder a datos.
+- Bloqueo de eco en asistentes de voz: el sistema detecta cuándo el audio entrante proviene del propio TTS y lo descarta, evitando bucles de retroalimentación.
+- Segmentación de reuniones con etiquetas de hablante: combinado con `Nemotron-3-Diarization-GGUF`, permite construir líneas temporales de reuniones con múltiples hablantes solapados y nombres asignados.
+- Transcripción con atribución de hablante: se integra en pipelines de ASR para anotar cada segmento transcrito con la identidad del hablante detectada.
+- Sistemas embebidos y edge computing: al ocupar 12,7 MiB y no requerir VRAM, es viable en dispositivos con recursos limitados para autenticación de voz offline.
+- Análisis forense o archivístico de audio: agrupar fragmentos de una colección por similitud de voz para localizar intervenciones de una misma persona.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes resultados sobre un conjunto propio de 122 clips de campo lejano en interior:
+El autor reporta los siguientes resultados en la model card, obtenidos sobre 122 clips reales de campo lejano:
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| EER | 0,00 % | 122 clips de campo lejano en interior |
-| AUC | 1,0000 | Mismo conjunto |
-| Posicion en comparativa | #1 de 7 modelos de hablante probados | Mismo conjunto |
-| Throughput | 37,3x RT | CPU pura, 0 MiB VRAM |
+| Métrica | Valor |
+|---|---|
+| EER (Equal Error Rate) | 0,00 % |
+| AUC | 1,0000 |
+| Posición en benchmark de 7 modelos | #1 |
+| Velocidad en CPU | 37,3x tiempo real |
+| VRAM en GPU | 0 MiB |
 
-No se han publicado resultados de benchmarks estandar (VoxCeleb EER, etc.) en la informacion disponible. Los datos anteriores provienen del autor y no han sido verificados de forma independiente.
+No se han publicado resultados de benchmarks estándar (VoxCeleb EER, MMLU, HumanEval u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 MiB (el fichero F16 ocupa 12,7 MiB y se ejecuta en CPU según la model card).
-- GPU recomendadas: no aplica; el modelo está pensado para ejecución en CPU. La model card no menciona aceleración por GPU.
-- Cabe en cualquier equipo: 12,7 MiB de disco y unos pocos MB de RAM en tiempo de ejecución.
-- Opciones de despliegue: `llama-voice-cli` y `llama-voice-server` del proyecto `ArifiLabs/llama-voice.cpp`. No se menciona soporte en vLLM, llama.cpp estándar, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 37,3x tiempo real en CPU pura según el autor.
+- VRAM estimada para inferencia: 0 MiB (ejecución íntegra en CPU).
+- GPU recomendadas: no requiere GPU; el runtime emplea CPU por defecto (`--speaker-id-cpu`).
+- Cabe en cualquier equipo consumer, incluidos dispositivos embebidos, gracias a su tamaño de 12,7 MiB en F16.
+- Opciones de despliegue: `llama-voice-cli` y `llama-voice-server` del proyecto `ArifiLabs/llama-voice.cpp`; no se mencionan vLLM, llama.cpp estándar, Ollama ni TGI.
+- Latencia y throughput: 37,3x tiempo real en CPU pura según el autor (no se especifica la CPU empleada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeSpeaker-ResNet34-LM-GGUF (este) | 6.630.080 | no aplica (embedding) | 0,00 % EER, AUC 1,0000 en 122 clips propios | Apache-2.0 | GGUF, 12,7 MiB |
-| Wespeaker/wespeaker-voxceleb-resnet34-LM | no disponible | no aplica (embedding) | no disponible en la informacion proporcionada | Apache-2.0 | Checkpoint PyTorch original |
-| Nemotron-3-Diarization-GGUF | no disponible | no aplica | no disponible | no disponible | GGUF (mencionado como complementario) |
+| WeSpeaker-ResNet34-LM-GGUF (este) | 6,63 M | no aplica | 0,00 % EER, AUC 1,0000 en 122 clips (autor) | Apache-2.0 | GGUF, 12,7 MiB |
+| Wespeaker/wespeaker-voxceleb-resnet34-LM | 6,63 M (original) | no aplica | no disponible en la información | Apache-2.0 | pesos originales en HF |
+| Nemotron-3-Diarization-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF (complementario, no sustituto) |
 
-La model card indica que el modelo quedó en primera posición entre siete modelos de hablante evaluados, pero no detalla cuáles son los otros seis ni sus resultados. No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas como ECAPA-TDNN o x-vector.
+No se dispone de datos suficientes para comparar con otros modelos de hablante de la misma categoría (por ejemplo, ECAPA-TDNN o x-vector) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El benchmark reportado (122 clips propios, EER 0,00 %) procede del propio autor y no ha sido validado de forma independiente; un EER de 0,00 % en un conjunto tan pequeño no es representativo de condiciones reales diversas.
-- Entrenado sobre VoxCeleb (audio en inglés y condiciones de grabación de vídeo); el rendimiento puede degradarse con acentos no representados, ruido severo, reverberación o canales telefónicos.
-- El modelo produce embeddings, no texto: no debe esperarse ninguna capacidad de generación, razonamiento o tool calling.
-- Los metadatos del Hub declaran únicamente el idioma `en`, aunque al operar sobre audio la noción de idioma es indirecta.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `Wespeaker/wespeaker-voxceleb-resnet34-LM` y del corpus VoxCeleb (uso no comercial en su licencia original).
-- Las funcionalidades de VoicePrints adaptativos, clustering de invitados y memoria por hablante pertenecen al runtime `llama-voice.cpp`, no al fichero GGUF; su comportamiento depende de la versión del servidor.
-- Solo se publica una cuantización F16; no hay versiones Q4, Q8 ni otras que permitan reducir aún más el tamaño.
-- El repositorio tiene 0 GB declarados en el Hub y 109 descargas en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- No es un modelo de lenguaje: no genera texto ni responde instrucciones; su único propósito es la extracción de embeddings de hablante.
+- El benchmark reportado (0,00 % EER, AUC 1,0000) procede de un conjunto propio de 122 clips y no de un benchmark estándar como VoxCeleb; debe interpretarse con cautela.
+- Los metadatos declaran únicamente inglés como idioma soportado, aunque la tarea es acústica y no lingüística.
+- Riesgo de degradación en condiciones de ruido, campo lejano extremo o solapamiento de voces; el autor recomienda combinarlo con un modelo de diarización para reuniones con varios hablantes.
+- La licencia de los pesos es Apache-2.0, pero el runtime, los conversores y la documentación de ArifiLabs se distribuyen bajo MITNC-1.0 (MIT con exclusión para Anthropic/Claude), lo que puede requerir revisión en equipos de cumplimiento corporativo.
+- No se documentan sesgos específicos ni tasas de alucinación (no aplica al no ser generativo).
+- El repositorio figura con tamaño 0.0 GB en los metadatos del Hub pese a contener un archivo de 12,7 MiB, lo que puede indicar un cálculo incompleto del tamaño.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArifiLabs/WeSpeaker-ResNet34-LM-GGUF
-- Modelo base: https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
+- Hugging Face: https://huggingface.co/ArifiLabs/WeSpeaker-ResNet34-LM-GGUF
+- Modelo original: https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
 - Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp
-- Colección de GGUFs de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product hub: https://arifilabs.com/llama-voice-cpp/
+- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
+- Colección de voz GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Product Hub: https://arifilabs.com/llama-voice-cpp/

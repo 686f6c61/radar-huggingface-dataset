@@ -2,107 +2,98 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-APEX-GGUF es una coleccion de cuantizaciones GGUF del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un transformer de tipo Mixture-of-Experts (MoE) con 95.192.439.439 parametros totales y aproximadamente 7B parametros activos por token (segun la nomenclatura A7B del identificador). La cuantizacion la firma mudler, autor del proyecto LocalAI, dentro del programa APEX (Adaptive Precision for EXpert Models), orientado a reducir el peso de modelos MoE grandes preservando la precision de los expertos enrutados.
+NemoChonk-Nano-95B-A7B-Preview-APEX-GGUF es una coleccion de cuantizaciones GGUF del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo de mezcla de expertos (MoE) de 95.192.439.439 parametros totales con aproximadamente 7.000 millones de parametros activos por token (denominacion A7B). El trabajo lo publica el equipo de LocalAI, liderado por mudler, dentro del proyecto APEX (Adaptive Precision for EXpert Models), que asigna precision de forma diferenciada segun el rol del tensor y su posicion en la red.
 
-El modelo resuelve el problema de desplegar un MoE de ~95B en hardware de consumo o en nodos con 48 GB de VRAM: el checkpoint oficial ya almacena los expertos enrutados en MXFP4, y APEX asigna precision por rol de tensor y posicion de capa, ofreciendo cuatro niveles (Quality, Balanced, Compact y Mini) que van de 52,88 GB a 39,51 GB. Es relevante ahora porque permite ejecutar un MoE de esta escala en un unico nodo con llama.cpp, aunque con restricciones importantes: contexto limitado a 2048 tokens, soporte unicamente en un pull request en borrador y ausencia total de benchmarks.
+La relevancia de esta ficha es practica: el checkpoint oficial ya almacena los expertos enrutados en MXFP4 (4 bits), por lo que las cuantizaciones de mayor calidad copian esos expertos bit a bit y solo recuantizan los pesos densos, mientras que las variantes Compact y Mini aplican una segunda cuantizacion sobre los expertos. El resultado son ficheros de entre 39,51 GB y 52,88 GB que permiten ejecutar un MoE de 95B en hardware de consumo o en estaciones de trabajo con memoria unificada, algo inviable con los pesos en BF16.
 
-Se trata de una preview no evaluada: los ficheros se construyeron y verificaron para cargar y producir texto coherente, pero no se ha ejecutado ninguna bateria de benchmarks.
+El repositorio incluye ademas un proyector de vision en BF16 (3,38 GB) y un modelo borrador de prediccion multi-token (5,11 GB) para decodificacion especulativa. Es una preview sin evaluar: no se han publicado benchmarks del modelo base ni de las cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer con atencion densa |
+| Arquitectura | Transformer de mezcla de expertos (MoE), segun los tags del repositorio; detalles internos no disponibles |
 | Parametros totales | 95.192.439.439 |
-| Parametros activos | ~7B (segun nomenclatura A7B del identificador) |
-| Longitud de contexto | 2048 tokens (atencion densa; atencion dispersa no implementada) |
-| Tipos de cuantizacion | MXFP4 (expertos copiados bit a bit en Quality/Balanced), Q3_K, IQ3_XXS, con matriz de importancia (imatrix) |
+| Parametros activos | Aproximadamente 7.000 millones (denominacion A7B del nombre del modelo) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de uso de llama-server emplea `-c 32768` y se verifico recuperacion de hechos en prompts de unos 28.000 tokens |
+| Tipos de cuantizacion | GGUF APEX en cuatro niveles (Quality, Balanced, Compact, Mini), con y sin importance matrix; expertos en MXFP4 (copiados o recuantizados a Q3_K / IQ3_XXS); pesos densos cuantizados |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (no Apache 2.0) |
-| Formato de pesos | GGUF (4 ficheros: I-Quality, I-Balanced, I-Compact, I-Mini) |
-
-Tabla de ficheros publicados:
-
-| Fichero | Tamano | Expertos | Uso previsto |
-|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-APEX-I-Quality.gguf | 52,88 GB | MXFP4, copiados | maxima calidad |
-| NemoChonk-Nano-95B-A7B-Preview-APEX-I-Balanced.gguf | 51,92 GB | MXFP4, copiados | pesos densos ligeramente menores |
-| NemoChonk-Nano-95B-A7B-Preview-APEX-I-Compact.gguf | 46,21 GB | MXFP4 en capas externas, Q3_K en capas medias | hardware de clase 48 GB, poco margen |
-| NemoChonk-Nano-95B-A7B-Preview-APEX-I-Mini.gguf | 39,51 GB | Q3_K en capas externas, IQ3_XXS en capas medias | el mas pequeno |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (no es Apache 2.0) |
+| Formato de pesos | GGUF (llama.cpp); ficheros separados de proyector de vision BF16 y borrador MTP |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Mistral AI con 95,19B parametros totales y unos 7B activos por token. El checkpoint oficial ya almacena los expertos enrutados en 4 bits MXFP4, que constituyen la mayor parte del modelo. APEX (Adaptive Precision for EXpert Models) asigna precision segun el rol del tensor y la posicion de la capa: el nivel superior copia los expertos MXFP4 bit a bit y solo cuantiza los pesos densos; los niveles inferiores recuantizan los expertos una segunda vez, acumulando error sobre la fuente de 4 bits.
+El modelo base es un MoE de 95B parametros totales con unos 7B activos por token, del que la model card no detalla numero de capas, dimension de atencion, numero de expertos ni funcion de enrutamiento. Lo que si se documenta es el esquema de almacenamiento: los expertos enrutados del checkpoint oficial ya estan guardados en MXFP4, es decir, en 4 bits, y constituyen la mayor parte del modelo. La cuantizacion APEX aprovecha esa estructura: los niveles Quality y Balanced copian los expertos MXFP4 bit a bit y solo cuantizan los pesos densos; Compact cuantiza los expertos de las capas externas en Q3_K y los intermedios en MXFP4; Mini pasa las capas externas a Q3_K y las intermedias a IQ3_XXS.
 
-El checkpoint almacena varios modulos densos en BF16 con escala de bloque FP8, y el runtime de referencia los sirve en FP8, por lo que la conversion aplica el mismo redondeo FP8. Esto requiere un parche local al conversor dentro del pull request de llama.cpp; sin el, el modelo produce ruido. Los ficheros con prefijo `I-` usan una matriz de importancia construida con datos de calibracion diversos: chat, codigo, razonamiento, tool-calling, trazas agenticas y Wikipedia. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+Las variantes con prefijo "I-" incorporan una importance matrix calculada sobre datos de calibracion diversos (chat, codigo, razonamiento, tool calling, trazas agenticas y Wikipedia). La matriz se calculo antes de un cambio final en la conversion de llama.cpp que modifico ligeramente algunos pesos densos, aunque los nombres y tamanos de tensor son identicos. No se indica en la documentacion disponible cuantos tokens de entrenamiento recibio el modelo base, ni si hubo RLHF, DPO o fases de ajuste por instrucciones.
 
 ## Capacidades
 
-- Generacion de texto en modo solo texto; no hay vision ni prediccion multi-token.
-- Razonamiento y generacion de codigo presumiblemente heredados del modelo base, aunque no verificados con benchmarks en esta cuantizacion.
-- Soporte de tool calling y trazas agenticas inferido del uso de datos de calibracion de ese tipo, no confirmado por evaluacion publicada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No incluye plantilla de chat en el GGUF: la tokenizacion de conversaciones debe hacerse con mistral-common.
-- Contexto efectivo limitado a 2048 tokens; no hay modo thinking documentado.
+- Generacion de texto conversacional: la model card confirma que los siete niveles responden de forma coherente a dos prompts de chat a traves de la plantilla integrada.
+- Capacidad multimodal (vision): mediante el proyector `mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf`, que identifico formas, colores y texto en dos imagenes de prueba simples.
+- Recuperacion de informacion en contexto largo: se encontraron tres hechos insertados en un prompt de aproximadamente 28.000 tokens; no se probaron contextos mayores.
+- Decodificacion especulativa: existe un borrador MTP (`mtp-NemoChonk-Nano-95B-A7B-Preview.gguf`) para el modo `--spec-type draft-mtp` de llama-server.
+- Tool calling y trazas agenticas: la importance matrix se calibro con datos de tool calling y trazas agenticas, lo que sugiere soporte en el modelo base, aunque la model card no detalla capacidades especificas de function calling.
+- Multilingue: no disponible, no se documentan idiomas soportados.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de ~95B en un nodo con 48 GB de VRAM: usando el fichero I-Compact (46,21 GB) con llama-server y `-ngl 99`, se puede servir generacion de texto en un unico equipo de clase workstation.
-- Servicio de chat de texto corto en LocalAI: el modelo se integra en el stack de LocalAI (mismo autor) como backend GGUF para endpoints compatibles con OpenAI, con conversaciones de hasta 2048 tokens.
-- Clasificacion y extraccion de informacion sobre documentos breves: la ventana de 2048 tokens permite procesar fragmentos de texto para tareas de etiquetado o resumen corto.
-- Prototipado de pipelines agenticos con tool calling: las trazas agenticas forman parte de los datos de calibracion de la imatrix, lo que sugiere comportamiento razonable en llamadas a herramientas, aunque sin garantia por falta de evaluacion.
-- Generacion de codigo asistida en entornos aislados: util como modelo de pruebas para validar el soporte MoE de llama.cpp en el pull request en borrador antes de adoptarlo en produccion.
-- Investigacion sobre cuantizacion adaptativa: los cuatro niveles con sus metricas de PPL y KLD sirven como caso de estudio reproducible para comparar estrategias de precision por rol de tensor en MoE.
-- Despliegue en DGX Spark o equipos con memoria unificada de 122 GB: el autor indica que su hardware local (NVIDIA DGX Spark, 122 GB de memoria unificada) es suficiente para MoE de clase 30-50B, y los ficheros Mini y Compact encajan con margen.
+- Despliegue local de un MoE de 95B en estacion de trabajo: con el nivel Mini (39,51 GB) o Compact (46,21 GB) el modelo cabe en GPUs de 48 GB o en sistemas de memoria unificada como el DGX Spark (122 GB) citado por el autor, permitiendo inferencia privada sin depender de API externa.
+- Servidor de chat autoalojado con llama-server: el ejemplo oficial arranca con `llama-server -m ... --jinja -ngl 99 -c 32768`, lo que permite exponer una API compatible con OpenAI para aplicaciones conversacionales internas.
+- Asistente multimodal ligero: cargando el proyector BF16 con `--mmproj` se obtiene descripcion de imagenes y lectura de texto en capturas, adecuado para tareas de extraccion visual sencilla en entornos con recursos limitados.
+- Analisis de documentos largos: la ventana de 32.768 tokens configurada en el ejemplo y la verificacion de recuperacion de hechos a 28.000 tokens lo hacen util para resumen y preguntas sobre contratos, informes o documentacion tecnica.
+- Investigacion sobre cuantizacion de MoE: los siete niveles con y sin importance matrix, junto con las metricas de perplejidad y KLD publicadas, sirven como banco de pruebas para estudiar el impacto de la cuantizacion en modelos de mezcla de expertos.
+- Evaluacion de decodificacion especulativa: el borrador MTP incluido permite medir ganancias o perdidas de throughput en distintos hardwares; en la comprobacion del autor el borrador resulto mas lento (72-87 tokens/s frente a 102 tokens/s sin el).
+- Prototipado de agentes con tool calling: al haberse calibrado con trazas agenticas y tool calling, es un candidato razonable para pipelines de agentes en local, siempre que se valide el comportamiento real antes de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha ejecutado ninguna evaluacion y que la comprobacion rapida no constituye una evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que es una preview sin evaluar y que las comprobaciones realizadas son pequenas y no constituyen una evaluacion. Si se publican metricas de cuantizacion (perplejidad y divergencia KL sobre 40 fragmentos de wikitext-2 a contexto 512, con error estandar de aproximadamente 0,15 en PPL):
 
-Unica metrica publicada: perplejidad y divergencia KL sobre 40 fragmentos de wikitext-2 a contexto 512, con referencia de expertos MXFP4 y pesos densos BF16.
-
-| Fichero | PPL | KLD media respecto a referencia |
-|---|---|---|
-| referencia (no publicada) | 6,08 | 0 |
-| I-Quality | 6,06 | 0,046 |
-| I-Balanced | 6,09 | 0,048 |
-| I-Compact | 6,24 | 0,070 |
-| I-Mini | 6,69 | 0,136 |
-
-El error estandar de cada valor de PPL es de aproximadamente 0,15.
+| Fichero | Tamano | Perplejidad | KLD media frente a referencia |
+|---|---|---|---|
+| Referencia (no publicada) | - | 6,09 | 0 |
+| I-Quality | 52,88 GB | 6,09 | 0,044 |
+| I-Balanced | 51,92 GB | 6,06 | 0,049 |
+| I-Compact | 46,21 GB | 6,21 | 0,068 |
+| I-Mini | 39,51 GB | 6,68 | 0,127 |
+| Quality | 52,88 GB | 6,07 | 0,045 |
+| Balanced | 51,92 GB | 6,09 | 0,049 |
+| Compact | 46,21 GB | 6,25 | 0,075 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 52,88 GB (I-Quality), 51,92 GB (I-Balanced), 46,21 GB (I-Compact) y 39,51 GB (I-Mini), sin contar la cache KV ni el contexto adicional.
-- GPU recomendadas: H100, H200 o Blackwell para los niveles superiores; para I-Compact el autor apunta a hardware de clase 48 GB con poco margen; NVIDIA DGX Spark (122 GB de memoria unificada) como equipo de referencia del autor.
-- GPU de consumo: I-Mini (39,51 GB) queda por encima de una RTX 4090 de 24 GB; no cabe en consumer GPU de una sola tarjeta sin descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp (unicamente el pull request ggml-org/llama.cpp#35028, compilado en `56489a569`; master no puede cargar estos ficheros), llama-server con `-c 2048 -ngl 99`. No hay soporte documentado en vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 39,51 GB (Mini) y 52,88 GB (Quality / I-Quality) solo para pesos, mas overhead de contexto KV; con contexto de 32.768 tokens y el proyector de vision hay que sumar varios GB adicionales.
+- GPU recomendadas: H100 (80 GB), H200 o Blackwell para los niveles mayores con contexto largo; A100 de 80 GB es suficiente para Quality con contexto moderado; el autor cita un DGX Spark con 122 GB de memoria unificada como su hardware local para MoEs de 30-50B.
+- GPU de consumo: los niveles Mini (39,51 GB) y Compact (46,21 GB) no caben en una RTX 4090 de 24 GB; requieren configuraciones multi-GPU, offload a RAM del sistema o GPUs de 48 GB como RTX A6000 o RTX 6000 Ada.
+- Opciones de despliegue: llama.cpp y llama-server (se requiere el commit `80ca635e1` o posterior, donde se fusiono el PR #35028), con soporte de `--jinja`, `-ngl 99`, `--mmproj` y `--spec-type draft-mtp`; al ser GGUF, es compatible con el ecosistema llama.cpp (Ollama, LocalAI, entre otros).
+- Latencia y throughput estimados: en la comprobacion del autor, el nivel I-Quality genero aproximadamente 102 tokens por segundo sin borrador y entre 72 y 87 tokens por segundo con el borrador MTP en la GPU empleada (modelo de GPU no especificado).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye resultados de benchmarks ni datos de modelos comparables de la misma categoria.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el unico punto de comparacion documentado es el propio checkpoint original mistralai/NemoChonk-Nano-95B-A7B-Preview, del que estas cuantizaciones derivan: mismo numero de parametros totales (95.192.439.439), mismos expertos MXFP4 en los niveles Quality y Balanced, y una reduccion de tamano de aproximadamente 40 GB (Mini) frente a los pesos completos del repositorio base. Cualquier comparacion con otros MoE de tamano similar (por ejemplo, familias de 70-100B con 6-8B activos) requeriria datos de evaluacion que no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 2048 tokens por atencion densa; la atencion dispersa no esta implementada.
-- Solo texto: sin vision ni prediccion multi-token.
-- El GGUF no incluye plantilla de chat; hay que tokenizar con mistral-common.
-- Soporte exclusivo en un pull request en borrador de llama.cpp; la rama master no carga estos ficheros.
-- Requiere un parche local al conversor para el redondeo FP8 de los modulos densos; sin el, la salida es ruido.
-- Preview no evaluada: no hay benchmarks, solo perplejidad y KLD sobre wikitext-2 a contexto 512.
-- Los niveles Compact y Mini recuantizan expertos que ya estaban en 4 bits, acumulando error; I-Mini presenta KLD de 0,136 frente a 0,046 de I-Quality.
-- Licencia Mistral 5 Ecosystem Open-Weight License, no Apache 2.0: los negocios de Model-as-a-Service y las organizaciones con mas de 1.000 millones de dolares de ingresos anuales necesitan un acuerdo separado con Mistral.
-- Riesgo de alucinacion no cuantificado por ausencia de evaluacion.
-- Sesgos conocidos e idiomas soportados: no disponibles.
-- El repositorio ocupa 243,4 GB en total, muy por encima del tamano de un unico fichero GGUF.
+- Preview sin evaluar: no existen benchmarks publicados del modelo base ni de las cuantizaciones; las pruebas realizadas (dos prompts de chat, recuperacion de hechos a 28.000 tokens, dos imagenes) son insuficientes para estimar calidad en produccion.
+- Riesgo de alucinacion: no cuantificado; al no haber evaluacion, no hay datos sobre tasas de error factual en tareas abiertas.
+- Perdida de precision en niveles bajos: Mini presenta la mayor divergencia (KLD 0,127) y perplejidad (6,68 frente a 6,09 de referencia), con degradacion esperable en tareas sensibles a precision; Compact tambien acumula error al recuantizar expertos ya en 4 bits.
+- Decodificacion especulativa contraproducente: el borrador MTP redujo el throughput en la prueba del autor (72-87 frente a 102 tokens/s), por lo que no debe activarse sin medir en el hardware objetivo.
+- Contexto no verificado mas alla de 28.000 tokens: la longitud de contexto oficial no esta documentada en la model card y no se probaron ventanas mayores.
+- Idiomas no documentados: no se especifica que idiomas soporta el modelo base, lo que impide asumir buen rendimiento en castellano sin prueba previa.
+- Restricciones de licencia: Mistral 5 Ecosystem Open-Weight License no es Apache 2.0; los negocios de Model-as-a-Service y las organizaciones con mas de 1.000 millones de dolares de ingresos anuales necesitan un acuerdo separado con Mistral.
+- Requisito de version de llama.cpp: los ficheros se convirtieron con el commit `80ca635e1` o posterior (PR #35028); versiones anteriores pueden no cargarlos correctamente.
+- Importance matrix desactualizada respecto a la conversion final: se calculo antes de un cambio en llama.cpp que altero ligeramente algunos pesos densos, aunque los tensores conservan nombres y tamanos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mudler/NemoChonk-Nano-95B-A7B-Preview-APEX-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mudler/NemoChonk-Nano-95B-A7B-Preview-APEX-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
 - Proyecto LocalAI: https://github.com/mudler/LocalAI
 - Proyecto APEX: https://github.com/localai-org/apex-quant
-- Pull request de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/35028
-- mistral-common: https://github.com/mistralai/mistral-common
+- Commit de llama.cpp usado en la conversion: https://github.com/ggml-org/llama.cpp/commit/80ca635e13fe0baadbb82861e5937b0400ce7ba2
+- Pull request de soporte en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/35028
+- Patreon del autor: https://www.patreon.com/cw/mudler
+- Buy Me a Coffee del autor: https://www.buymeacoffee.com/mudler
+- GitHub Sponsors del autor: https://github.com/sponsors/mudler

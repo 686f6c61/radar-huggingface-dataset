@@ -5,7 +5,7 @@
   "author": "Nanthasit",
   "url": "https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools",
   "created_at": "2026-07-04T22:27:20.000Z",
-  "updated_at": "2026-12-20T01:38:19.000Z",
+  "updated_at": "2026-12-21T04:40:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

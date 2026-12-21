@@ -2,110 +2,99 @@
 
 ## Resumen
 
-Qwen3.5-9B-AmaFloat es un reempaquetado sin perdida (lossless) de los pesos del modelo Qwen/Qwen3.5-9B, publicado por el usuario AmaLS367 bajo el paraguas del proyecto AmaFloat. No es un ajuste fino ni una cuantizacion: los pesos son identicos bit a bit al checkpoint original (775 de 775 tensores verificados), pero se almacenan en un formato propietario `.amaf` que comprime el byte alto de cada valor BF16 mediante codificacion Huffman canonica con longitud limitada, dejando el byte bajo en crudo. El resultado ocupa 12.938 GB en disco (67,0 % del BF16 original de 19.306 GB) y permite ejecutar el modelo completo en una GPU de 16 GB, algo imposible con los pesos BF16.
+Qwen3.5-9B-AmaFloat es un reempaquetado sin perdida del checkpoint Qwen/Qwen3.5-9B publicado por el usuario AmaLS367. No es un finetune ni una cuantizacion: los pesos se almacenan en un formato propietario llamado AmaFloat (extension `.amaf`) que codifica el byte alto de cada valor BF16 con Huffman canonico de longitud limitada y deja el byte bajo en bruto, logrando una reduccion del 33 % en disco (12,938 GB frente a 19,306 GB del `.safetensors` original) con reconstruccion bit a bit identica en los 775 tensores del checkpoint.
 
-El modelo base, Qwen3.5-9B, es un transformer de 9.000 millones de parametros de la familia Qwen3.5, con capas DeltaNet (atencion lineal hibrida) segun se deduce de las notas del autor sobre cabeceras agrupadas, torre de vision incluida en el checkpoint y decodificador de texto. La relevancia de este repositorio es fundamentalmente de infraestructura: demuestra que la compresion sin perdida de pesos BF16 puede reducir el uso de VRAM lo suficiente como para habilitar inferencia en hardware consumer de gama alta, manteniendo logits identicos a los del modelo original.
+La relevancia practica es que permite ejecutar el modelo completo en una GPU de 16 GB (Tesla T4 de Colab) donde el BF16 original no cabe: 12.104 MiB de VRAM totales frente a los ~17.400 MiB de pesos que exige el checkpoint estandar. El runtime AmaFloat decodifica en registros dentro del GEMV manteniendo el mismo orden de evaluacion FMA que el kernel BF16, y ofrece un modo `--hz` que mantiene los pesos codificados en VRAM durante toda la decodificacion.
 
-La licencia es Apache 2.0, heredada del modelo base. El runtime necesario es propio (Rust, CUDA sm_75+), y ni transformers ni vLLM pueden leer el formato `.amaf` directamente; para usar el modelo en esos frameworks hay que descomprimirlo a safetensors.
+El modelo base Qwen3.5-9B es un transformer de 9B parametros con capas DeltaNet (atencion lineal hibrida) y torre de vision, orientado a generacion de texto conversacional y multimodal. La ficha se centra en el formato y runtime de AmaFloat, ya que la model card no detalla la arquitectura interna del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas DeltaNet (atencion lineal hibrida), pesos BF16 reempaquetados en formato `.amaf` |
-| Parametros totales | 9.000 millones (aproximado, segun el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repositorio es una compresion sin perdida, no una cuantizacion |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.amaf` (formato propietario del runtime AmaFloat); safetensors tras descompresion |
-| Tamano en disco | 12.938 GB (67,0 % del BF16 original de 19.306 GB) |
-| Tamano del repo | 13,0 GB |
-| Biblioteca | `amafloat` (Rust + CUDA) |
-| Modelo base | Qwen/Qwen3.5-9B |
+| Arquitectura | Transformer hibrido con capas DeltaNet (segun caveats de la model card); arquitectura interna detallada no disponible |
+| Parametros totales | 9B (segun nombre del modelo base) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Sin cuantizacion: BF16 sin perdida con compresion Huffman del byte alto (formato `.amaf`) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | `.amaf` (formato propietario AmaFloat, 4 shards); convertible a `.safetensors` bit-exacto mediante `amafloat decompress` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni modifica el modelo: es un contenedor comprimido de los pesos de Qwen3.5-9B. La arquitectura subyacente es un transformer con capas DeltaNet, que segun las notas del autor usan cabeceras agrupadas (32 cabeceras de valor sobre 16 cabeceras de clave). El checkpoint incluye la torre de vision completa, aunque el megakernel del runtime solo carga el decodificador de texto. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada.
+El checkpoint es un reempaquetado sin perdida del modelo base Qwen/Qwen3.5-9B, sin entrenamiento adicional ni modificacion de pesos. El esquema de compresion explota la distribucion sesgada del byte alto de los valores BF16 en redes entrenadas (~2,6 bits de entropia): ese byte (signo, exponente y bit superior de mantisa) se codifica con un codigo Huffman canonico de longitud limitada con tabla de decodificacion LUT, mientras que el byte bajo (cola de mantisa, casi uniforme) se almacena en bruto en orden natural. La decodificacion ocurre en registros dentro del GEMV, respetando el mismo orden de evaluacion FMA que el kernel BF16 plano, lo que garantiza logits identicos a los del `.safetensors` original.
 
-La innovacion tecnica esta en el codec. Un valor BF16 se descompone en dos bytes: el alto (signo, exponente y bit superior de mantisa) tiene una entropia de aproximadamente 2,6 bits en redes entrenadas y se codifica con Huffman canonico con longitud limitada y decodificacion por tabla; el bajo (cola de mantisa) es casi uniforme y se almacena en crudo. La decodificacion se hace en registros dentro del GEMV, con el mismo orden de evaluacion FMA que el kernel BF16 estandar, lo que garantiza resultados identicos. El modo `--hz` mantiene los pesos codificados en VRAM y ejecuta el paso de decodificacion completo en un unico kernel CUDA persistente. No hay datos de calibracion ni error de cuantizacion.
+El runtime incluye un modo `--hz` que mantiene los pesos comprimidos en VRAM y ejecuta todo el paso de decodificacion de Qwen3.5 en un unico kernel CUDA persistente (megakernel). El comando `amafloat verify` decodifica los 775 tensores de los 4 shards y comprueba la reconstruccion byte a byte. Las capas DeltaNet usan cabeceras agrupadas (32 cabeceras de valor sobre 16 de clave); esta ruta del kernel se valido en Qwen3.5-4B (mismo agrupamiento, cabe en BF16) contra `transformers`: mismos top-5 tokens y perplejidad 6,4536 frente a 6,4487. Los shards `.amaf` contienen el checkpoint completo, incluida la torre de vision; el megakernel solo carga el decodificador de texto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen3.5-9B.
-- Razonamiento y matematicas: capacidades propias del modelo base, no documentadas en este repositorio.
-- Generacion de codigo: capacidad del modelo base, no verificada en este repositorio.
-- Vision: el checkpoint `.amaf` contiene la torre de vision completa; para usarla hay que descomprimir a safetensors y cargar en un runtime multimodal.
-- Tool calling y function calling: no documentado en la informacion disponible.
-- Modo thinking: no documentado; el modelo base Qwen3.5 podria incluirlo, pero no se confirma aqui.
-- Multilingue: no disponible.
-- Inferencia con logits identicos al modelo original: verificable mediante `amafloat verify` (775 tensores) y comparacion de logits entre `.amaf` y `.safetensors`.
+- Generacion de texto conversacional en modo chat (`--chat --prompt`).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen3.5-9B (capacidades especificas no detalladas en la model card).
+- Capacidad multimodal (torre de vision incluida en los shards `.amaf`), accesible solo tras descomprimir a `.safetensors` y usar un runtime que la soporte.
+- Reconstruccion bit-exacta del checkpoint original para uso en cualquier runtime compatible con `safetensors`.
+- Ejecucion en GPU NVIDIA con capacidad de computo `sm_75` o superior mediante el megakernel de AmaFloat.
+- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada (depende del modelo base).
 
 ## Casos de uso
 
-- Inferencia en GPU de 16 GB: el caso principal. Un T4 gratuito de Colab ejecuta el modelo completo en 12.104 MiB de VRAM a 15,2 tok/s, cuando los pesos BF16 no caben (unos 17.400 MiB solo de pesos GEMV).
-- Despliegue en estaciones de trabajo con RTX 30/40 de portatil: en GPUs limitadas por ancho de banda, el modo `--hz` es entre un 7 % y un 20 % mas rapido que BF16, segun el autor, lo que lo hace adecuado para asistentes locales de codigo o chat.
-- Prototipado e investigacion en entornos con recursos limitados: permite reproducir exactamente el comportamiento de Qwen3.5-9B sin disponer de A100 o H100.
-- Archivado y distribucion de checkpoints: la reduccion del 33 % en disco (19,306 GB a 12,938 GB) abarata el almacenamiento y la transferencia de pesos, con restauracion byte a byte mediante `amafloat decompress`.
-- Verificacion de integridad de checkpoints: `amafloat verify` decodifica los 775 tensores de los 4 shards y los compara con los bytes originales, util en pipelines de validacion de modelos.
-- Base para pipelines multimodales: tras descomprimir a safetensors, el checkpoint completo (incluida la torre de vision) se puede cargar en transformers u otros runtimes para tareas de vision-lenguaje.
-- Evaluacion comparativa de formatos de compresion: sirve como referencia para medir el impacto de la compresion sin perdida en latencia y perplexity (WikiText-2 PPL de 5,4372 con 1.023 tokens).
+- Inferencia en GPU de 16 GB: ejecutar Qwen3.5-9B completo en una Tesla T4 gratuita de Colab (12.104 MiB de VRAM totales) donde el BF16 estandar agota memoria (~17.400 MiB de pesos). A 15,2 tok/s en batch 1.
+- Prototipado y evaluacion en hardware limitado: investigadores sin acceso a A100/H100 pueden probar el modelo base en portatiles con RTX 30/40, donde `--hz` es entre un 7 % y un 20 % mas rapido que BF16 por ser memory-bound.
+- Distribucion de checkpoints con menor huella: reducir el tamano de descarga de 19,306 GB a 12,938 GB (67 %) sin perder un solo bit, util para pipelines de CI que cachean modelos.
+- Recuperacion del checkpoint original: usar `amafloat decompress` para restaurar los `.safetensors` byte a byte y alimentar vLLM, TGI o `transformers` con el modelo multimodal completo, incluida la torre de vision.
+- Servicio de chat conversacional en un unico kernel CUDA: el megakernel `--hz` ejecuta el paso de decodificacion completo en un kernel persistente, reduciendo el overhead de lanzamiento en entornos de baja concurrencia (batch 1).
+- Validacion de fidelidad numerica: usar `amafloat verify` sobre los 775 tensores como paso de control en pipelines que requieren garantia de reproducibilidad bit a bit frente al checkpoint publicado.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en una Tesla T4 de 16 GB (15.360 MiB), sm_75, Colab gratuito, driver 580.82 y CUDA 13.0:
+Datos medidos en Tesla T4 (16 GB, 15.360 MiB, sm_75, tier gratuito de Colab, driver 580.82, CUDA 13.0):
 
 | Metrica | BF16 `.safetensors` | AmaFloat `.amaf` + `--hz` |
 |---|---|---|
 | Tamano en disco | 19,306 GB | 12,938 GB (67,0 %) |
 | Pesos GEMV en VRAM | ~17.400 MiB | 11.681 MiB |
 | Ejecuta en T4 de 16 GB | No (out of memory) | Si, 12.104 MiB totales |
-| Decodificacion (400 tokens, batch 1) | no disponible | 15,2 tok/s (una ejecucion) |
-| Perplexity WikiText-2 (1.023 tokens) | no disponible | 5,4372 |
-| Carga (`.amaf` a GPU, 2 nucleos de CPU) | no disponible | ~151 s |
-| Pico de RAM del host | no disponible | ~7,5 GB |
+| Decodificacion (400 tokens, batch 1) | — | 15,2 tok/s (una ejecucion) |
+| Perplejidad WikiText-2 (`wiki.test.raw`, 1023 tokens) | — | 5,5244 |
+| Carga (`.amaf` a GPU, 2 nucleos CPU) | — | ~151 s |
+| Pico de RAM del host | — | ~7,5 GB (tensores decodificados uno a uno) |
 
-Validacion de precision: 775 de 775 tensores decodificados bit a bit identicos al original. En el camino del kernel con cabeceras agrupadas (probado en Qwen3.5-4B contra transformers): mismos 5 tokens principales y PPL de 5,6205 frente a 5,6339. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento relativo del modo `--hz` frente a BF16: ~10 % mas lento en T4 (poca computo por byte de ancho de banda); 7–20 % mas rapido en GPUs memory-bound como portatiles RTX 30/40. Validacion de fidelidad en Qwen3.5-4B frente a `transformers`: mismos top-5 tokens, perplejidad 6,4536 (AmaFloat) frente a 6,4487 (`transformers`).
 
 ## Requisitos de hardware
 
-- VRAM: 12.104 MiB para el modelo completo en modo `--hz` (11.681 MiB de pesos GEMV). Con BF16 se necesitan unos 17.400 MiB solo de pesos, mas activaciones.
-- GPU recomendadas: Tesla T4 (16 GB) verificada; cualquier NVIDIA con sm_75 o superior. En GPUs limitadas por ancho de banda (RTX 30/40 de portatil) el modo `--hz` rinde entre un 7 % y un 20 % mas que BF16; en la T4, un 10 % mas lento que BF16 cuando el modelo cabe.
-- GPU consumer: si, en tarjetas de 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090, RTX 5070 Ti y superiores).
-- Despliegue: exclusivamente mediante el runtime AmaFloat (`amafloat-run`), compilado con `cargo build --release`; requiere CUDA. No compatible con transformers, vLLM, llama.cpp, Ollama ni TGI sin descomprimir antes a safetensors.
-- Latencia y throughput: 15,2 tok/s en T4 con batch 1; carga de ~151 s desde disco con 2 nucleos de CPU y pico de RAM de ~7,5 GB.
-- Almacenamiento: 12,938 GB en disco para los 4 shards `.amaf`.
+- VRAM: 12.104 MiB totales en modo `--hz` con el megakernel (11.681 MiB de pesos GEMV); el BF16 estandar requiere ~17.400 MiB solo de pesos.
+- GPU recomendadas: Tesla T4 (16 GB) verificada; cualquier NVIDIA con `sm_75` o superior y al menos 16 GB de VRAM. En GPUs memory-bound (RTX 30/40 de portatil) el modo `--hz` rinde entre un 7 % y un 20 % mejor que BF16.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090) usando el runtime AmaFloat.
+- Opciones de despliegue: runtime AmaFloat (`amafloat-run`, compilado con Cargo/Rust, requiere CUDA); tras `amafloat decompress`, el `.safetensors` resultante es compatible con `transformers`, vLLM, TGI o llama.cpp segun el soporte del modelo base. `transformers` y vLLM no leen `.amaf` directamente.
+- Latencia y throughput: 15,2 tok/s en T4 (batch 1, 400 tokens); carga del `.amaf` a GPU ~151 s con 2 nucleos CPU; pico de RAM del host ~7,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / compresion | VRAM en 16 GB | Licencia | Runtime |
-|---|---|---|---|---|---|---|
-| Qwen3.5-9B-AmaFloat | ~9B | no disponible | `.amaf` sin perdida (67,0 % de BF16) | Si (12.104 MiB) | Apache 2.0 | AmaFloat (Rust/CUDA) |
-| Qwen/Qwen3.5-9B (BF16) | ~9B | no disponible | safetensors BF16 | No (~17.400 MiB de pesos) | Apache 2.0 | transformers, vLLM, etc. |
-| Qwen3.5-9B cuantizado a 8 bits | ~9B | no disponible | cuantizacion con perdida | Si, previsiblemente | Apache 2.0 | llama.cpp, vLLM, etc. |
-| Qwen3.5-9B cuantizado a 4 bits | ~9B | no disponible | cuantizacion con perdida | Si, con margen amplio | Apache 2.0 | llama.cpp, Ollama, etc. |
+| Modelo | Parametros | Formato | Tamano en disco | VRAM de pesos | Licencia |
+|---|---|---|---|---|---|
+| Qwen3.5-9B (BF16 original) | 9B | safetensors | 19,306 GB | ~17.400 MiB | Apache 2.0 |
+| Qwen3.5-9B-AmaFloat | 9B | `.amaf` (4 shards) | 12,938 GB | 11.681 MiB | Apache 2.0 |
+| Cuantizaciones GGUF/INT8 del modelo base | 9B | GGUF | no disponible | no disponible | Apache 2.0 |
 
-La comparativa con cuantizaciones de 8 y 4 bits es cualitativa: no se dispone de mediciones de VRAM ni de calidad para esas variantes en la informacion proporcionada. La ventaja diferencial de AmaFloat es la fidelidad bit a bit; su desventaja es la dependencia de un runtime propio y la ausencia de soporte en el ecosistema estandar.
+La comparativa con cuantizaciones de 8 bits o inferiores no se puede cerrar con datos de la informacion disponible: AmaFloat es sin perdida (bit-exacto) mientras que las cuantizaciones introducen error numerico, pero no se aportan cifras de tamano ni perplejidad de esas alternativas.
 
 ## Limitaciones y advertencias
 
-- transformers y vLLM no pueden leer `.amaf`; es necesario descomprimir a safetensors para usar el ecosistema habitual.
-- El megakernel requiere GPU NVIDIA con sm_75 o superior y decodifica con batch 1; no hay soporte documentado para batch mayor ni para CPU.
-- El modo `--hz` es mas lento que BF16 en GPUs con poco ancho de banda por computo, como la T4 (aproximadamente un 10 %).
-- El rendimiento se ha medido en una unica ejecucion (15,2 tok/s); no hay datos de varianza ni de throughput sostenido.
-- El camino del kernel con cabeceras agrupadas se valido en Qwen3.5-4B, no en el 9B; la equivalencia en el 9B se apoya en la verificacion bit a bit de pesos, no en una comparacion de logits publicada.
-- La carga inicial es lenta (~151 s) y consume ~7,5 GB de RAM del host.
-- Sesgos y riesgo de alucinacion: no documentados en este repositorio; son los heredados del modelo base Qwen3.5-9B y no se han evaluado aqui.
-- Idiomas soportados y longitud de contexto: no disponibles en la informacion proporcionada.
-- Licencia: Apache 2.0 para el codigo y los pesos, heredada del modelo base; el uso comercial esta permitido segun esa licencia, pero conviene revisar los terminos del modelo base.
-- Este repositorio no es un ajuste fino: cualquier comportamiento del modelo es el de Qwen3.5-9B original.
+- `transformers` y vLLM no pueden leer `.amaf`; es necesario usar el runtime AmaFloat o descomprimir a `.safetensors`.
+- El megakernel requiere GPU NVIDIA (`sm_75+`) y decodifica solo con batch 1; no esta pensado para servir alta concurrencia.
+- El megakernel carga unicamente el decodificador de texto; para usar la torre de vision hay que descomprimir los shards.
+- La validacion de fidelidad de las capas DeltaNet con cabeceras agrupadas se hizo en Qwen3.5-4B, no en el 9B; se asume el mismo comportamiento por compartir agrupamiento (32 cabeceras de valor sobre 16 de clave).
+- La carga inicial es lenta (~151 s en 2 nucleos CPU) y el pico de RAM del host (~7,5 GB) puede ser limitante en entornos pequenos.
+- Al ser un reempaquetado sin perdida, los sesgos, riesgos de alucinacion y limitaciones de contexto o idioma son exactamente los del modelo base Qwen3.5-9B, no detallados en la informacion proporcionada.
+- Licencia Apache 2.0 heredada del modelo base; los pesos permanecen bajo la licencia de Qwen/Qwen3.5-9B.
+- El rendimiento en T4 con `--hz` es ~10 % inferior al BF16 cuando el modelo cabe en BF16; la ventaja aparece en GPUs memory-bound o cuando el BF16 no cabe.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AmaLS367/Qwen3.5-9B-AmaFloat
+- Modelo en Hugging Face: https://huggingface.co/AmaLS367/Qwen3.5-9B-AmaFloat
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE
-- Codigo, runtime y benchmarks: https://github.com/AmaLS367/AmaFloat
+- Repositorio AmaFloat (codigo, runtime, benchmarks): https://github.com/AmaLS367/AmaFloat
 - Notebook de Colab: https://colab.research.google.com/github/AmaLS367/AmaFloat/blob/master/notebooks/amafloat_colab.ipynb
 - Benchmarks de todos los modelos: https://github.com/AmaLS367/AmaFloat/blob/master/docs/model-benchmarks.md

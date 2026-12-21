@@ -53,16 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rethinking On-Policy Distillation of Large Language Models II - arXiv",
-      "url": "https://arxiv.org/html/2609.04172v1",
-      "snippet": "Code:https://github.com/Thinking-Space/One-Shot-OPD. hebx24@mails.tsinghua ... GT-Llama-3.2-3B-Instruct-MATH (GT-Llama-3B-Math). OLMo-3-7B-Instruct-DPO"
-    },
-    {
-      "title": "How to Use AI in Mathematical Research - Taylor Dupuy",
-      "url": "https://tdupu.github.io/notes/Dupuy-AI-Guide-2026.pdf",
-      "snippet": "31.10.2026 ... By the. Mordell-Weil theorem, the group E(Q) is”, the small open model Llama 3.2 3B [Met24], run on a ... A model's hidden “thinking” is."
-    }
-  ]
+  "sources": []
 }

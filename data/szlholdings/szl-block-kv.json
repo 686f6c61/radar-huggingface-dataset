@@ -35,31 +35,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SZLHOLDINGS/szl-blocked · Hugging Face",
-      "url": "https://huggingface.co/SZLHOLDINGS/szl-blocked",
-      "snippet": "When a governed call is denied, the op never runs, and the chain records an honest BLOCKED receipt rather than a success. Its companion szl_euaiact derives an EU AI Act Annex IV-style draft technical-documentation skeleton from that provenance — an organizational aid, not compliance evidence, legal advice, or a declaration of conformity."
-    },
-    {
-      "title": "SZLHOLDINGS (SZL Holdings) - Hugging Face",
-      "url": "https://huggingface.co/SZLHOLDINGS/models",
-      "snippet": "Org profile for SZL Holdings on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "SZL Holdings · GitHub",
-      "url": "https://github.com/szl-holdings",
-      "snippet": "Governed AI infrastructure for inspectable decisions: source, runtime state, receipts, and proof boundaries. - SZL Holdings"
-    },
-    {
-      "title": "SZL Holdings Docs",
-      "url": "https://szl-holdings.github.io/docs-site/",
-      "snippet": "What is SZL? SZL Holdings builds governed-AI infrastructure: an anatomy of composable organs that turns a model from a thing that evaluates into an agent that acts under proof."
-    },
-    {
-      "title": "szl-holdings repositories · GitHub",
-      "url": "https://github.com/orgs/szl-holdings/repositories",
-      "snippet": "Governed AI infrastructure for inspectable decisions: source, runtime state, receipts, and proof boundaries. - SZL Holdings"
-    }
-  ]
+  "sources": []
 }

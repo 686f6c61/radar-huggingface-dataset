@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 52,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
       "value": 69.04
     }
   ],
-  "sources": [
-    {
-      "title": "NBC — Wikipédia",
-      "url": "https://fr.m.wikipedia.org/wiki/NBC",
-      "snippet": "La National Broadcasting Company (NBC) est un groupe audiovisuel américain, qui se bâtit autour du réseau hertzien NBC …"
-    }
-  ]
+  "sources": []
 }

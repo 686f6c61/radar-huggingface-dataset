@@ -2,96 +2,93 @@
 
 ## Resumen
 
-clef-2-Sushi-STQ-3bpw es una cuantizacion de pesos del modelo Cloudflare/clef-2 realizada por Xylolabs mediante su metodo Sushi STQ (trellis quantization) a 3 bits por peso (3bpw). El modelo base, clef-2, es un modelo de decision multimodal (pipeline image-text-to-text) de arquitectura MoE (tag `qwen4_moe`) desarrollado por Cloudflare, disenado para tareas de decision estructurada con cabezas de salida especificas (`joint_head`, `JointSchemaHead`).
+clef-2-Sushi-STQ-3bpw es una cuantización de tipo trellis STQ (Sushi STQ) a 3 bits por peso (3bpw) del modelo Cloudflare/clef-2, publicada por Xylolabs. Se distribuye como un checkpoint de inferencia image-text-to-text con arquitectura etiquetada como `qwen4_moe`, pensada para servir el modelo base con una huella de memoria sustancialmente menor: los pesos expertos ocupan 12,24 GB frente a los 56,98 GB del total de pesos del modelo, mientras que la torre de visión, el `joint_head.safetensors` y los shards n-gram PLE se mantienen en BF16 upstream.
 
-La relevancia de esta variante radica en la reduccion de huella de memoria: los pesos de las capas de expertos se comprimen a 12,24 GB frente a los 56,98 GB totales del modelo en BF16, manteniendo el vision tower, la cabeza conjunta (`joint_head.safetensors`, 218,4 MB) y los shards de n-gramas PLE en BF16 sin modificar. Segun la model card, la cuantizacion preserva una tasa de acuerdo del 100% (49/49) en preguntas de decision `choice`, `noul` y `score`, con un KL medio de 0,120941 y un Top-1 medio del 85,80%.
+La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal MoE de gran tamaño en GPUs con menos VRAM que la versión BF16, manteniendo una fidelidad medida alta: en la evaluación publicada por el autor, el acuerdo Top-1 medio es del 85,80 % y la divergencia KL media es de 0,120941 frente al BF16 upstream, con un 100 % de acuerdo (49/49) en las 49 preguntas de decisión evaluadas y una KL de decisión de 0,001135. El repositorio ocupa 18,8 GB e incluye el tokenizador y el procesador upstream.
 
-El modelo se distribuye bajo licencia Apache-2.0, la misma del modelo base, y esta orientado a despliegues donde el ahorro de VRAM y ancho de banda de memoria es critico sin sacrificar la fidelidad en las decisiones estructuradas.
+La licencia es Apache-2.0, heredada del modelo base, lo que facilita su uso comercial y su integración en pipelines de producción siempre que se respeten las condiciones de redistribución y el fichero NOTICE de modificaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (tag `qwen4_moe`), transformer con vision tower y cabeza de decision (`JointSchemaHead`) |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado; no se infiere del tamano de pesos) |
+| Arquitectura | MoE (etiqueta `qwen4_moe`), multimodal image-text-to-text; cuantización trellis STQ |
+| Parametros totales | no disponible (el autor advierte de que el recuento de parámetros no está verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | STQ trellis a 3 bits por peso (3bpw) en capas de expertos; BF16 en vision tower, `joint_head` y shards PLE n-grama |
+| Tipos de cuantizacion | STQ trellis a 3 bits por peso (3bpw) en capas de expertos; torre de visión, `joint_head` y shards n-gram PLE en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (con ficheros auxiliares `joint_head_config.json`, `joint_schema_model.py`, `mtp-0.safetensors`, `ngram-00010.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clef-2 emplea una arquitectura MoE (etiquetada como `qwen4_moe`) con un componente de vision (vision tower) y una cabeza de decision conjunta (`joint_head.safetensors`, 218,4 MB en BF16) que implementa un `JointSchemaHead` para emitir decisiones estructuradas sobre esquemas (`choice`, `noul`, `score`). Incluye ademas shards de n-gramas PLE (`ngram-00000` a `ngram-00010`) y un modulo `mtp-0.safetensors`.
+El modelo base Cloudflare/clef-2 se describe en las etiquetas del repositorio como un modelo de decisión (`decision-model`) con arquitectura `qwen4_moe`, es decir, un transformer con mezcla de expertos y capacidad multimodal (pipeline `image-text-to-text`). La cuantización Sushi STQ aplica un esquema trellis de 3 bits por peso sobre las capas de expertos, que son las que concentran la mayor parte de los parámetros; el resto de componentes sensibles a la precisión (torre de visión, cabeza conjunta `joint_head` y shards n-gram PLE) se conservan en BF16 upstream para limitar la degradación.
 
-Esta variante aplica cuantizacion trellis STQ a 3bpw exclusivamente a las capas de expertos, que pasan de 56,98 GB totales a 12,24 GB. El resto de componentes (vision tower, `joint_head`, n-gramas PLE y tokenizer/processor) se mantiene en BF16 upstream. La evaluacion se realizo en NVIDIA H200 con decodificacion trellis STQ exacta en PyTorch, comparando contra el BF16 upstream sobre WikiText-2, chat y texto reservado, y sobre 20 registros de decision deterministas de Clef-2. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si hubo etapas de RLHF o DPO. La innovación técnica destacable de esta publicación es el propio esquema de cuantización STQ trellis con decodificación exacta, evaluado en NVIDIA H200 con PyTorch frente al BF16 upstream sobre WikiText-2, chat y texto reservado, además de 20 registros de decisión deterministas de Clef-2 (49 preguntas de tipo `choice`, `noul` y `score`) usando el `JointSchemaHead` BF16 sin modificar. El repositorio incluye `mtp-0.safetensors`, lo que sugiere soporte de predicción multi-token, aunque no se detallan sus características.
 
 ## Capacidades
 
-- Generacion de texto y procesamiento multimodal de imagen y texto (`image-text-to-text`).
-- Emision de decisiones estructuradas mediante `JointSchemaHead` en tres tipos de pregunta: `choice`, `noul` y `score`.
-- Razonamiento sobre esquemas de decision con salida verificable y determinista.
-- Capacidad de vision integrada mediante el vision tower en BF16.
-- Soporte de contexto extendido mediante shards de n-gramas PLE (PLE n-gram shards).
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Generación de texto y razonamiento multimodal image-text-to-text, según el pipeline declarado.
+- Toma de decisiones estructuradas mediante `JointSchemaHead` y `joint_schema_model.py`, con preguntas de tipo `choice`, `noul` y `score`.
+- Soporte de predicción multi-token mediante el fichero `mtp-0.safetensors`.
+- Soporte de shards n-gram PLE (`ngram-00000` a `ngram-00010`) para el componente de embeddings posicionales léxicos del modelo base.
+- Capacidades multilingües: no disponible.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Clasificacion y enrutamiento de decisiones estructuradas: el modelo emite respuestas `choice`, `noul` o `score` sobre un esquema definido, adecuado para pipelines de triaje donde se requiere salida determinista y verificable (100% de acuerdo con el BF16 upstream en las 49 preguntas evaluadas).
-- Moderacion de contenido multimodal: al combinar vision tower y cabeza de decision, puede evaluar imagenes y texto conjuntamente y emitir una decision categorica sobre politicas de contenido.
-- Extraccion de campos estructurados en documentos: el `JointSchemaHead` permite puntuar o seleccionar entre opciones predefinidas en tareas de extraccion de informacion.
-- Despliegue en entornos con VRAM limitada: la reduccion de 56,98 GB a 12,24 GB en capas de expertos permite servir el modelo en GPUs donde la version BF16 no cabria, manteniendo la fidelidad de decision.
-- Evaluacion de calidad de respuestas: el modo `score` del `JointSchemaHead` sirve para puntuar candidatos generados por otros modelos en pipelines de ranking o RLHF.
-- Sistemas de decision en produccion con requisitos de reproducibilidad: la evaluacion determinista sobre 20 registros y 49 preguntas, con KL de decision de 0,001135, respalda su uso en flujos auditables.
-- Investigacion en cuantizacion: como referencia reproducible de cuantizacion trellis 3bpw con metricas KL y Top-1 publicadas frente al BF16 upstream.
+- Inferencia multimodal en GPUs de gama alta con VRAM limitada: al reducir los pesos expertos a 12,24 GB en STQ 3bpw, el modelo puede servirse en una única GPU donde la versión BF16 de 56,98 GB de pesos totales no cabría, manteniendo un 85,80 % de acuerdo Top-1 con el original.
+- Sistemas de decisión estructurada: el `JointSchemaHead` en BF16 y el acuerdo del 100 % en las 49 preguntas de decisión evaluadas lo hacen adecuado para clasificación con opciones (`choice`), puntuación (`score`) y respuestas de abstención (`noul`) en pipelines de enrutamiento o moderación.
+- Evaluación comparativa de cuantizaciones: el repositorio publica métricas KL y Top-1 por split en `BENCHMARKS.md`, útil para investigadores que quieran reproducir el impacto de la cuantización trellis 3bpw frente a BF16.
+- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite extraer información de capturas, formularios o páginas escaneadas combinando la torre de visión en BF16 con el backbone MoE cuantizado.
+- Despliegue en entornos con presupuesto de memoria ajustado: el repo de 18,8 GB (frente a los 56,98 GB de pesos totales del modelo) reduce los requisitos de almacenamiento y transferencia en clústeres de inferencia.
+- Investigación sobre cuantización trellis: el código y los ficheros de configuración incluidos (`joint_schema_model.py`, `joint_head_config.json`) permiten estudiar la interacción entre cuantización de expertos y cabezas de decisión en BF16.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en NVIDIA H200 (PyTorch, decodificacion trellis STQ exacta) contra el BF16 upstream sobre WikiText-2, chat y texto reservado, y sobre 20 registros de decision deterministas de Clef-2 (49 preguntas `choice`, `noul` y `score`) con el `JointSchemaHead` BF16 sin modificar:
+Datos publicados por el autor en la model card, medidos en NVIDIA H200 (PyTorch, decodificación STQ trellis exacta) frente al BF16 upstream:
 
-| Variante | Capas de expertos | Pesos totales | Mean KL | Mean Top-1 | Decision agree (49 Q) | Decision KL |
+| Variante | Capas de expertos | Pesos totales | KL media | Top-1 medio | Acuerdo de decisión (49 Q) | KL de decisión |
 |---|---:|---:|---:|---:|---:|---:|
-| Sushi-STQ-3bpw | 12,24 GB | 56,98 GB | 0,120941 | 85,80% | 49/49 (100,00%) | 0,001135 |
+| Sushi-STQ-3bpw | 12,24 GB | 56,98 GB | 0,120941 | 85,80 % | 49/49 (100,00 %) | 0,001135 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+Las métricas se calcularon sobre WikiText-2, chat y texto reservado, y sobre 20 registros de decisión deterministas de Clef-2 con el `JointSchemaHead` BF16 sin modificar. Las métricas por split están en `BENCHMARKS.md` del repositorio. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; las capas de expertos cuantizadas ocupan 12,24 GB y los pesos totales del modelo base ascienden a 56,98 GB, por lo que la huella real depende de los componentes BF16 retenidos (vision tower, `joint_head`, n-gramas PLE).
-- GPU recomendadas: la evaluacion se realizo en NVIDIA H200; no se especifican otras GPU recomendadas.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI; la model card describe ejecucion en PyTorch con decodificacion trellis STQ exacta.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: los pesos expertos cuantizados ocupan 12,24 GB y el total de pesos del modelo es de 56,98 GB; el repo completo ocupa 18,8 GB. La VRAM real de inferencia no está disponible en la información proporcionada.
+- GPU recomendadas: la evaluación del autor se realizó en NVIDIA H200; no se especifican otras GPU validadas.
+- Cabe en GPU consumer: no disponible; no hay datos que confirmen compatibilidad con RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama, TGI) en la información disponible; la decodificación STQ trellis exacta se ejecutó con PyTorch.
+- Latencia y throughput: no disponibles.
+- Requisito adicional: los shards n-gram `ngram-00000` a `ngram-00009` no están incluidos en el repo y deben descargarse de Cloudflare/clef-2 (revisión `0fe0dd34811ce7402715d7f37ea48ae3147394df`), renombrarse y verificarse con `ngram-upstream.sha256`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clef-2-Sushi-STQ-3bpw (esta variante) | no disponible (expertos 12,24 GB; total 56,98 GB) | no disponible | Mean KL 0,120941; Top-1 85,80%; decision agree 100% | Apache-2.0 | Hugging Face, 58 descargas |
-| Cloudflare/clef-2 (BF16 upstream) | no disponible | no disponible | Referencia BF16 | Apache-2.0 | Hugging Face |
-| Otras variantes cuantizadas de clef-2 | no disponible | no disponible | no disponible | Apache-2.0 (segun base) | no disponible |
+| clef-2-Sushi-STQ-3bpw | no disponible (pesos expertos 12,24 GB; total 56,98 GB) | no disponible | Top-1 medio 85,80 % frente a BF16 upstream; KL media 0,120941 | Apache-2.0 | Hugging Face (Xylolabs) |
+| Cloudflare/clef-2 (BF16 upstream) | no disponible (56,98 GB de pesos) | no disponible | Referencia de comparación | Apache-2.0 | Hugging Face (Cloudflare) |
+| Otras cuantizaciones STQ de clef-2 | no disponible | no disponible | La model card incluye gráficas de KL y Top-1 por tamaño de cuantización | Apache-2.0 (heredada) | Hugging Face (Xylolabs) |
 
-No se dispone de informacion sobre modelos comparables de otros autores en la informacion proporcionada.
+No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado; no debe inferirse el tamano del modelo a partir del tamano de pesos ni del tamano del repo (18,8 GB).
-- Los shards de n-gramas `ngram-00000` a `ngram-00009` no estan incluidos en este repositorio: deben descargarse del upstream Cloudflare/clef-2 en la revision `0fe0dd34811ce7402715d7f37ea48ae3147394df`, renombrarse y verificarse con `ngram-upstream.sha256` antes de usar el modelo.
-- La cuantizacion a 3bpw introduce degradacion medible: Mean KL de 0,120941 y Mean Top-1 del 85,80% frente al BF16 upstream.
-- El rendimiento se midio en NVIDIA H200 con decodificacion trellis STQ exacta en PyTorch; el comportamiento en otros backends o GPU no esta documentado.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingue.
-- Longitud de contexto no disponible: no se puede planificar el uso en conversaciones o documentos largos sin verificacion previa.
-- Riesgo de alucinacion y sesgos conocidos: no documentados en la informacion disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial; el archivo `NOTICE` documenta las modificaciones respecto al modelo base.
-- El modelo esta orientado a decisiones estructuradas (`choice`, `noul`, `score`); su uso como generador de texto libre no esta validado en la informacion disponible.
+- La cuantización a 3bpw introduce degradación medible: KL media de 0,120941 y acuerdo Top-1 del 85,80 % frente al BF16 upstream, por lo que no es equivalente al modelo original en tareas sensibles a la precisión.
+- El recuento de parámetros no está verificado por el autor; no deben inferirse tamaño de pesos ni VRAM a partir de él.
+- Los shards n-gram `ngram-00000` a `ngram-00009` no están incluidos en el repositorio y deben descargarse por separado desde Cloudflare/clef-2, renombrarse y verificarse con el fichero `ngram-upstream.sha256`; sin ellos el modelo no es funcional.
+- No se documentan idiomas soportados, longitud de contexto ni sesgos conocidos.
+- No se han publicado datos de despliegue en servidores de inferencia estándar ni de latencia o throughput.
+- Riesgo de alucinación: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben conservarse el fichero LICENSE y el NOTICE de modificaciones incluidos en el repositorio.
+- La evaluación se realizó únicamente en NVIDIA H200 con PyTorch; el comportamiento en otras GPU o backends no está validado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/clef-2-Sushi-STQ-3bpw
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/clef-2-Sushi-STQ-3bpw
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (metricas por split): referenciado en la model card del repositorio de Hugging Face
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/clef-2-sushi-stq-3bpw/
+- Repositorio Sushi: https://github.com/beamivalice/sushi
+- Repositorio tensix-bfp-gptq (assets de Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`shameez/thestage-whisper-large-v3-turbo-ov` es una conversión no oficial a OpenVINO IR en precisión FP16 del modelo de reconocimiento automático del habla `TheStageAI/thewhisper-large-v3-turbo`, un ajuste fino de Whisper large-v3-turbo de OpenAI realizado por TheStage AI. El repositorio lo mantiene el usuario `shameez` y está pensado como artefacto de inferencia local para la aplicación de escritorio Scrybe (Windows), que ejecuta el modelo en GPU o CPU mediante OpenVINO sin enviar audio a servidores externos.
+TheStage Whisper large-v3-turbo OpenVINO IR (FP16) es una conversion no oficial del modelo de reconocimiento automatico del habla TheStageAI/thewhisper-large-v3-turbo, un fine-tune de TheStage AI sobre el Whisper large-v3-turbo de OpenAI, a formato OpenVINO Intermediate Representation con pesos en FP16. El modelo resuelve la tarea de transcripcion y traduccion de audio a texto y su relevancia radica en que permite ejecutar un modelo de la familia Whisper large en hardware Intel (CPU y GPU integrada) sin necesidad de GPU dedicada, gracias a la optimizacion de OpenVINO.
 
-El interés práctico del paquete es que ofrece un formato listo para producción en hardware Intel y CPU de escritorio: encoder y decoder separados en OpenVINO IR, decoder con estado (stateful), tokenizador y detokenizador también convertidos a OpenVINO, y configuración compatible con `WhisperPipeline` de OpenVINO GenAI. El repositorio ocupa 1,6 GB y declara soporte para 39 idiomas, con licencia CC BY 4.0.
+El repositorio lo mantiene el usuario shameez y no esta afiliado ni respaldado por TheStage AI ni por OpenAI. La conversion se realizo con optimum-intel 1.27.0 y OpenVINO 2026.0.0, e incluye el encoder, un decoder con estado (stateful), tokenizer y detokenizer en formato OpenVINO, ademas de los ficheros de configuracion de Hugging Face. El tamano total del repositorio es de 1,6 GB, con pesos FP16 sin cuantizacion adicional, poda ni reentrenamiento.
 
-Conviene subrayar que no es una versión oficial de TheStage AI ni de OpenAI: los archivos han sido modificados respecto al checkpoint original (conversión de formato y edición de `suppress_tokens`), y el autor lo advierte explícitamente.
+Soporta 39 idiomas, entre ellos espanol, ingles, frances, aleman, arabe, chino, japones, hindi y vietnamita, y se distribuye bajo licencia CC-BY-4.0. Es una opcion practica para desplegar transcripcion de audio de alta calidad en entornos con CPU Intel o GPU integrada, sin depender de CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), decoder con estado en la conversion OpenVINO |
-| Parametros totales | No disponible en la informacion proporcionada (el repo pesa 1,6 GB en FP16; el encoder en FP16 ocupa 1.273.938.026 bytes y el decoder 343.818.396 bytes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper, segun la arquitectura base) |
-| Tipos de cuantizacion | FP16 (pesos en OpenVINO IR); no se aplico cuantizacion, poda ni reentrenamiento |
-| Idiomas soportados | 39: en, ar, bg, bn, cs, da, de, el, es, et, fa, fi, fr, hi, hr, hu, id, it, ja, ko, lt, lv, ms, mt, nl, no, pl, pt, ro, ru, sk, sl, sv, th, tl, tr, uk, vi, zh |
-| Licencia | CC BY 4.0 (checkpoint base de OpenAI Whisper large-v3-turbo: MIT) |
-| Formato de pesos | OpenVINO IR (`openvino_encoder_model.xml/.bin`, `openvino_decoder_model.xml/.bin`) mas tokenizador/detokenizador OpenVINO y ficheros de configuracion de Hugging Face |
+| Arquitectura | Whisper (encoder-decoder transformer con decoder stateful) |
+| Parametros totales | no disponible (pesos FP16: ~1,27 GB encoder + ~344 MB decoder) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (Whisper large-v3-turbo: ventana de audio de 30 s por segmento) |
+| Tipos de cuantizacion | FP16 (sin cuantizacion adicional en esta conversion) |
+| Idiomas soportados | 39 idiomas: en, ar, bg, bn, cs, da, de, el, es, et, fa, fi, fr, hi, hr, hu, id, it, ja, ko, lt, lv, ms, mt, nl, no, pl, pt, ro, ru, sk, sl, sv, th, tl, tr, uk, vi, zh |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | OpenVINO IR (`.xml` + `.bin`), tokenizer y detokenizer OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper large-v3-turbo, la variante reducida de Whisper large-v3 de OpenAI: un transformer encoder-decoder para reconocimiento automático del habla que procesa espectrogramas Mel de 30 segundos y genera transcripciones token a token. La variante turbo recorta el numero de capas del decoder respecto a large-v3, lo que reduce el coste de inferencia manteniendo el encoder completo. El ajuste fino lo realizo TheStage AI sobre el checkpoint de OpenAI; la model card del repositorio no detalla el dataset, el numero de tokens de entrenamiento ni si hubo etapas de RLHF o DPO, por lo que esos datos no estan disponibles.
+El modelo subyacente es Whisper large-v3-turbo, la variante turbo de la familia Whisper de OpenAI, que reduce el numero de capas del decoder respecto a large-v3 para acelerar la inferencia manteniendo la calidad de transcripcion. Sobre esa base, TheStage AI aplico un fine-tune cuyo detalle de datos de entrenamiento, numero de tokens y tecnicas de alineamiento (RLHF/DPO) no se especifica en la informacion disponible. La arquitectura es un transformer encoder-decoder con atencion estandar, sin innovaciones de atencion lineal ni decodificacion especulativa documentadas.
 
-La innovacion tecnica de este repositorio no esta en el entrenamiento, sino en el empaquetado: la conversion se hizo con `optimum-cli export openvino --task automatic-speech-recognition-with-past --weight-format fp16` usando optimum-intel 1.27.0, optimum 2.1.0, transformers 4.55.4, torch 2.8.0+cpu, OpenVINO 2026.0.0 y openvino-tokenizers 2026.0.0.0 sobre Python 3.12, cargando el checkpoint sin codigo remoto. El decoder resultante es stateful, lo que evita recalcular el historial de atencion en cada paso de decodificacion. Ademas, se edito `generation_config.json` para sustituir la lista vacia de `suppress_tokens` por la lista de 88 entradas de OpenAI Whisper large-v3-turbo, mapeada por texto de token (no por indice) porque TheStage AI reasigno 582 piezas del vocabulario; se verifico que ninguno de los 88 tokens coincide con piezas reasignadas. No se incluyeron los ficheros del SDK de pago de TheStage AI (`free/`, `subscription/`, `models/`) ni el `model.safetensors` original.
+La conversion a OpenVINO se realizo con el comando `optimum-cli export openvino --task automatic-speech-recognition-with-past --weight-format fp16`, usando optimum-intel 1.27.0, transformers 4.55.4, torch 2.8.0+cpu y OpenVINO 2026.0.0. El decoder se exporta como grafo stateful, lo que permite reutilizar el estado de atencion entre pasos de decodificacion. La unica modificacion funcional respecto al modelo fuente es la restauracion de la lista `suppress_tokens` de 88 identificadores procedente de `openai/whisper-large-v3-turbo`, que el fichero original de TheStage AI traia vacia; esta lista bloquea simbolos y comillas sueltas durante la decodificacion.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en 39 idiomas, incluidos espanol, ingles, aleman, frances, italiano, portugues, ruso, chino, japones, coreano, arabe, hindi y turco.
-- Transcripcion de audio de hasta 30 segundos por ventana, con encadenamiento de ventanas para audio mas largo mediante la pipeline estandar de Whisper.
-- Deteccion de idioma y transcripcion multilingue dentro de la misma arquitectura Whisper.
-- Inferencia local en GPU o CPU mediante OpenVINO, sin dependencia de servicios en la nube.
-- Compatibilidad con `WhisperPipeline` de OpenVINO GenAI (verificado con OpenVINO GenAI 2026.5.1) y con el motor propio de Scrybe (OpenVINO 2026.4.1 antes de la edicion de `suppress_tokens`).
-- No se declaran capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento: es un modelo exclusivamente ASR.
+- Reconocimiento automatico del habla (ASR) en 39 idiomas, con deteccion automatica de idioma si no se especifica.
+- Transcripcion con marcas de tiempo a nivel de segmento (`return_timestamps=True`).
+- Traduccion de audio a texto en ingles (tarea `translate` de Whisper).
+- Entrada de audio mono a 16 kHz en rango [-1, 1], cargada con librosa u otra libreria equivalente.
+- Ejecucion en CPU y GPU Intel mediante OpenVINO GenAI `WhisperPipeline`.
+- Aplicacion automatica de `suppress_tokens` desde `generation_config.json` para evitar simbolos espurios en la salida.
+- No dispone de tool calling, modo thinking, vision ni capacidades de agente; es un modelo exclusivamente de audio a texto.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz en escritorio: la aplicacion Scrybe descarga el repositorio a un commit fijo, verifica tamano y SHA-256 de cada fichero y ejecuta el modelo en local, de modo que el audio no sale del equipo. Es el caso de uso para el que se creo el paquete.
-- Subtitulado y transcripcion de contenido audiovisual en multiples idiomas: con 39 idiomas soportados y deteccion de idioma integrada, se puede procesar material en espanol, ingles, frances o aleman con el mismo binario.
-- Dictado por voz en aplicaciones ofimaticas: el modelo se integra como backend de ASR en un cliente de escritorio y transcribe en tiempo casi real en GPU Intel o CPU moderna.
-- Indexacion y busqueda de archivos de audio: transcripcion por lotes de grabaciones archivadas para generar texto buscable, aprovechando la ejecucion local y la ausencia de coste por minuto.
-- Accesibilidad: generacion de subtitulos en directo o diferidos para personas con discapacidad auditiva en entornos sin conexion a internet.
-- Cumplimiento y privacidad en sectores regulados: transcripcion de llamadas o consultas en sanidad, legal o banca donde no se permite enviar audio a terceros; el procesamiento local con OpenVINO encaja con requisitos de residencia de datos.
-- Prototipado rapido de pipelines ASR con OpenVINO GenAI: al seguir el layout estandar de Optimum Intel, se carga directamente con `WhisperPipeline` sin reescribir el codigo de integracion.
+- Transcripcion de reuniones y llamadas: el modelo procesa audio mono a 16 kHz y devuelve texto con marcas de tiempo por segmento, lo que permite generar actas o subtitulos sincronizados en entornos corporativos con CPU Intel.
+- Subtitulado de video en multiples idiomas: con 39 idiomas soportados y salida con timestamps, se puede integrar en pipelines de postproduccion para generar ficheros de subtitulos en espanol, ingles, frances, aleman, etc.
+- Atencion al cliente con analitica de voz: transcripcion de grabaciones de call center para alimentar sistemas de busqueda, categorizacion o analisis de sentimiento, ejecutandose en servidores sin GPU dedicada.
+- Despliegue en edge y dispositivos Intel: al estar en formato OpenVINO IR, puede ejecutarse en mini-PC, portatiles o equipos industriales con CPU Intel o GPU integrada, sin CUDA.
+- Traduccion de contenido audiovisual al ingles: la tarea `translate` de Whisper permite convertir audio en otros idiomas a texto en ingles, util para indexacion o documentacion interna.
+- Generacion de transcripciones accesibles: conversion de podcasts, clases o entrevistas a texto con marcas de tiempo para cumplir requisitos de accesibilidad.
+- Prototipado rapido con OpenVINO GenAI: la API `WhisperPipeline` permite integrar el modelo en pocas lineas de Python, adecuado para pruebas de concepto y demos en entornos Intel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de WER, comparativas con Whisper large-v3-turbo original ni datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en FP16 suman aproximadamente 1,62 GB (encoder 1.274 MB + decoder 344 MB); con buffers de activacion y el tokenizador, el pico de memoria en GPU ronda los 2-3 GB, aunque no se publica una cifra oficial.
-- GPU recomendadas: GPU integradas o dedicadas de Intel con soporte OpenVINO (iGPU Iris Xe, Arc A-series, Arc B-series) y GPUs NVIDIA mediante el plugin CUDA de OpenVINO; el modelo tambien corre en CPU.
-- Cabe en GPU de consumo: si, por el tamano del checkpoint en FP16 es viable en GPUs de consumo con 4 GB o mas de VRAM; no se especifican modelos concretos en la documentacion.
-- Opciones de despliegue: OpenVINO GenAI (`WhisperPipeline`), motor propio de Scrybe, y cualquier runtime que cargue OpenVINO IR; no se distribuye en GGUF ni safetensors, por lo que llama.cpp u Ollama no son aplicables directamente a estos ficheros.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada: los pesos FP16 suman aproximadamente 1,62 GB (1,27 GB encoder + 344 MB decoder), mas el overhead de runtime de OpenVINO y el buffer de audio; se recomienda al menos 2-3 GB de RAM libre en CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU Intel y en GPU integrada Intel (segun la model card, `WhisperPipeline` acepta `"CPU"` o `"GPU"`). No se documenta soporte para A100, H100 ni RTX 4090, al estar orientado a OpenVINO.
+- Cabe en consumer GPU: si, en GPU integrada Intel; no se menciona compatibilidad con GPUs NVIDIA en esta conversion.
+- Opciones de despliegue: OpenVINO GenAI `WhisperPipeline` (probado con OpenVINO GenAI 2026.5.1), OpenVINO runtime directo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| shameez/thestage-whisper-large-v3-turbo-ov | No disponible (1,6 GB en FP16) | Ventanas de 30 s | 39 | CC BY 4.0 | OpenVINO IR |
-| TheStageAI/thewhisper-large-v3-turbo (base) | No disponible | Ventanas de 30 s | 39 | CC BY 4.0 | safetensors (Transformers) |
-| openai/whisper-large-v3-turbo | 809 M (dato de la arquitectura original) | Ventanas de 30 s | ~99 | MIT | safetensors |
-| openai/whisper-large-v3 | 1.550 M (dato de la arquitectura original) | Ventanas de 30 s | ~99 | MIT | safetensors |
+| TheStage Whisper large-v3-turbo OV (este) | no disponible (~1,6 GB FP16) | 30 s por segmento | 39 | CC-BY-4.0 | OpenVINO IR |
+| openai/whisper-large-v3-turbo | 809 M (turbo) | 30 s por segmento | 99 | MIT | safetensors |
+| TheStageAI/thewhisper-large-v3-turbo | no disponible | 30 s por segmento | 39 | CC-BY-4.0 | safetensors |
+| openai/whisper-large-v3 | 1.550 M | 30 s por segmento | 99 | MIT | safetensors |
 
-La comparativa se limita a los datos disponibles: el paquete de `shameez` es funcionalmente equivalente al checkpoint de TheStage AI, pero en formato OpenVINO FP16 y con la lista de `suppress_tokens` restaurada desde OpenAI. Frente a `openai/whisper-large-v3-turbo`, el ajuste fino de TheStage AI puede alterar el comportamiento en determinados idiomas o dominios, pero no se han publicado metricas que permitan cuantificar la diferencia.
+La diferencia principal frente a los modelos originales es el formato: esta conversion esta optimizada para OpenVINO y hardware Intel, mientras que los checkpoints de OpenAI y TheStage AI se distribuyen en safetensors para PyTorch/CUDA. El numero de idiomas de esta conversion (39) es inferior al de Whisper large-v3-turbo original (99), segun los metadatos del repositorio.
 
 ## Limitaciones y advertencias
 
-- Conversion no oficial: no esta afiliada ni respaldada por TheStage AI ni por OpenAI, y ninguno de los dos ha revisado los ficheros.
-- Los archivos han sido modificados respecto al checkpoint original: conversion a OpenVINO IR FP16 y edicion de `generation_config.json` (`suppress_tokens`). Cualquier diferencia de comportamiento frente al modelo base debe atribuirse a estos cambios o al ajuste fino de TheStage AI.
-- No se han publicado benchmarks; no hay evidencia cuantitativa de calidad (WER) frente a Whisper large-v3-turbo original.
-- Riesgo de alucinacion propio de Whisper en audio con ruido, silencios largos o musica, mitigado parcialmente por la lista de `suppress_tokens` restaurada, pero no eliminado.
-- Sesgos de idioma y dominio heredados del checkpoint base y del ajuste fino de TheStage AI; no se documenta la composicion del dataset de ajuste.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; el componente base de OpenAI es MIT, por lo que deben conservarse ambas atribuciones.
-- El paquete no incluye los ficheros del SDK de pago de TheStage AI; funciones asociadas a ese SDK no estan disponibles aqui.
-- Dependencia de versiones concretas de OpenVINO y OpenVINO GenAI para el correcto funcionamiento del decoder stateful y del tokenizador convertido.
-- No es un modelo de proposito general: no genera texto libre, no hace tool calling ni razonamiento; solo transcribe audio.
+- Conversion no oficial: no esta afiliada ni respaldada por TheStage AI ni por OpenAI; el mantenimiento depende de un unico autor.
+- Solo FP16: no se ofrece cuantizacion INT8/INT4 en este repositorio, por lo que el tamano en disco y en memoria es mayor que en variantes cuantizadas.
+- Sin benchmarks publicados: no hay datos de WER ni comparativas de rendimiento en la informacion disponible.
+- Dependencia de OpenVINO: no es directamente usable con PyTorch, vLLM, llama.cpp ni Ollama; requiere OpenVINO y OpenVINO GenAI.
+- Cobertura de idiomas reducida a 39 frente a los 99 del Whisper original; puede afectar a idiomas minoritarios.
+- Riesgo de alucinacion inherente a Whisper en audio con ruido, silencios largos o musica; la lista `suppress_tokens` mitiga simbolos espurios pero no elimina el riesgo.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion; es necesario citar autor y licencia.
+- El decoder es stateful y depende de `generation_config.json`; modificar ese fichero puede alterar el comportamiento de supresion de tokens.
+- No se documentan sesgos especificos del fine-tune de TheStage AI ni del proceso de entrenamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/shameez/thestage-whisper-large-v3-turbo-ov
-- Checkpoint base: https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo
-- Perfil del autor del checkpoint base: https://huggingface.co/TheStageAI
-- Whisper large-v3-turbo de OpenAI: https://huggingface.co/openai/whisper-large-v3-turbo
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Repositorio Hugging Face: https://huggingface.co/shameez/thestage-whisper-large-v3-turbo-ov
+- Modelo base: https://huggingface.co/TheStageAI/thewhisper-large-v3-turbo
+- Whisper large-v3-turbo de OpenAI (referencia de `suppress_tokens`): https://huggingface.co/openai/whisper-large-v3-turbo
+- OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai
+- Optimum Intel: https://github.com/huggingface/optimum-intel

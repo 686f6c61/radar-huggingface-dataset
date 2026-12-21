@@ -5,7 +5,7 @@
   "author": "Hooshaai",
   "url": "https://huggingface.co/Hooshaai/svd-linear-attention-roberta-cachenotes",
   "created_at": "2026-09-07T21:42:03.000Z",
-  "updated_at": "2026-09-19T22:13:54.000Z",
+  "updated_at": "2026-12-19T22:31:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -19,24 +19,26 @@
     "model-compression",
     "linear-attention",
     "efficient-transformers",
-    "distilbert",
+    "roberta",
     "pytorch",
     "text-classification",
     "en",
     "dataset:glue",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
     "license:mit",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 13138822,
   "storage_human": "13 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "FacebookAI/roberta-base",
   "formats": [],
   "is_conversational": false,
   "gated": false,
@@ -47,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Tumblr",
-      "url": "https://www.tumblr.com/",
-      "snippet": "Tumblr is the place you go to be yourself on the internet. No performance, no perfection. Just you, and the people who get it."
-    },
-    {
-      "title": "Hoosaha AI - GitHub",
-      "url": "https://github.com/Hooshaai",
-      "snippet": "AI works. Hoosaha AI has 2 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "Inscription - Connexion - Tumblr",
-      "url": "https://www.tumblr.com/login?language=fr_FR",
-      "snippet": "Tumblr est l'endroit où vous pouvez être vous-même sur les Internets. Pas de performance ni de perfection. Simplement vous, et des …"
-    },
-    {
-      "title": "Scaling Transformers: How Linear Attention is Reshaping Cross-Task AI",
-      "url": "https://hooshaai.substack.com/p/scaling-transformers-how-linear-attention",
-      "snippet": "The solution gaining serious traction in the research community is Linear Attention. By mathematically decomposing the softmax operation and substituting carefully engineered kernel feature maps, newer architectures achieve O (N) complexity — retaining the expressivity of a standard Transformer at a fraction of the cost."
-    },
-    {
-      "title": "Tumblr",
-      "url": "https://go.tumblr.com/",
-      "snippet": "Tumblr is a place to express yourself, discover yourself, and bond over the stuff you love. It's where your interests connect you with …"
-    }
-  ]
+  "sources": []
 }

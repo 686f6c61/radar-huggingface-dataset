@@ -2,105 +2,115 @@
 
 ## Resumen
 
-`loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom` es un paquete de despliegue en formato Loom (`.loom` programs y una tarjeta `model.json`) generado a partir del checkpoint GGUF `bartowski/microsoft_Phi-4-mini-instruct-GGUF` (`microsoft_Phi-4-mini-instruct-Q4_K_M.gguf`), es decir, el modelo Phi-4-mini-instruct de Microsoft en cuantizacion Q4_K_M. Lo publica el usuario `loom-draft` mediante la herramienta `loom-port`, que traduce el GGUF sin modificarlo a programas Loom ejecutables sobre el runtime ROCm/hrx-system.
+`loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom` es un paquete de inferencia para el runtime Loom (entorno de ejecucion de modelos sobre ROCm/hrx-system, orientado a GPUs AMD Strix Halo) que empaqueta el checkpoint GGUF `microsoft_Phi-4-mini-instruct-Q4_K_M.gguf` de bartowski en formato `.loom` (programas compilados y una tarjeta `model.json`). No es un modelo nuevo ni un fine-tuning: el autor (loom-draft) genera el paquete con la herramienta `loom-port` a partir del GGUF sin modificar.
 
-El interes de este repositorio no reside en el modelo base, sino en el empaquetado: permite servir Phi-4-mini-instruct sobre GPU AMD (en concreto Strix Halo, gfx1151) con una API compatible con OpenAI (`/v1/chat/completions`), usando `loom-serve` o Lemonade en lugar de llama.cpp. El repositorio tiene 0 descargas y 0 likes, un tamano de 0.0 GB y fue creado el 17 de diciembre de 2026.
+El modelo subyacente es Phi-4-mini-instruct de Microsoft, un transformer decoder-only de 3.800 millones de parametros disenado para instrucciones, razonamiento y codigo en contexto largo. El paquete Loom expone el modelo mediante una API compatible con OpenAI (`/v1/chat/completions`), con 40.960 tokens de contexto por peticion y 4.096 tokens maximos de salida, y publica mediciones de rendimiento frente a llama.cpp ROCm sobre AMD Strix Halo.
 
-Se trata de un draft runtime: la model card advierte de que los programas provienen de un commit concreto de `loom-port` (`c78994a957`) y que las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlos, por lo que hay que compilar `loom-serve` desde ese mismo commit.
+Su relevancia es de nicho: sirve para desplegar Phi-4-mini en GPUs AMD Strix Halo con el runtime Loom, pero es un draft runtime (loom-port `85a695125d`), no soportado aun por hrx-loom 0.3.0 ni por Lemonade, y sin evidencias de validacion de correctitud (kernel_tests, golden, compare y kl marcados como "no evidence").
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo base Phi-4-mini-instruct de Microsoft) |
-| Parametros totales | no disponible en la informacion proporcionada |
-| Parametros activos | no disponible en la informacion proporcionada |
-| Longitud de contexto | 40.960 tokens por peticion (segun la model card del paquete Loom) |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer decoder-only (modelo base Phi-4-mini-instruct); el paquete es un runtime .loom sobre GGUF |
+| Parametros totales | 3,8 B (Phi-4-mini-instruct; dato no explicitado en la ficha) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 40.960 tokens por peticion (preset Loom) |
+| Tipos de cuantizacion | Q4_K_M (GGUF); el paquete incluye solo esa cuantizacion |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint base) empaquetado como programas `.loom` y `weights.loom` |
-| Tamano del repo | 0.0 GB (segun metadatos de Hugging Face) |
-| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| Modelo base | `bartowski/microsoft_Phi-4-mini-instruct-GGUF` @ `7ff82c2` |
-| Generador | `loom-port` commit `c78994a957`, contra ROCm/hrx-system `4804a0259e` |
-| Esquema de tarjeta | `loom-card/3` |
+| Formato de pesos | GGUF (`microsoft_Phi-4-mini-instruct-Q4_K_M.gguf`) empaquetado como programas `.loom` + `model.json` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base ni su proceso de entrenamiento (numero de tokens, composicion del dataset, RLHF/DPO, etc.). Lo unico documentado es que el paquete Loom contiene los programas generados (`program/*.loom`, `weights.loom`), el tokenizador (`tokenizer.json`), la configuracion (`llm_config.json`) y los ficheros de medicion (`info.json`, `REPORT.md`), generados por `loom-port` sin intervencion de un LLM en el bucle.
+El modelo subyacente, Phi-4-mini-instruct de Microsoft, es un transformer decoder-only de 3,8 B de parametros entrenado para seguir instrucciones, con soporte de razonamiento y generacion de codigo. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; esos datos no estan en la ficha proporcionada.
 
-La innovacion tecnica del paquete es el propio runtime Loom: traduce el GGUF a programas ejecutables sobre el stack ROCm/hrx-system para GPUs AMD, con soporte de API estilo OpenAI. La model card documenta un conjunto de puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `sampling`, `logits`, `decision`) disenadas para verificar que la salida coincide con la referencia de llama.cpp sobre el mismo GGUF, pero para este paquete todas aparecen como "not yet re-measured" en Strix Halo.
+El paquete Loom no modifica el checkpoint: `loom-port` (commit `85a695125d`) genera los programas `.loom` a partir del GGUF Q4_K_M de bartowski, compilados contra ROCm/hrx-system (`cffb8e5e85`) con backports del runtime. La innovacion tecnica no esta en el modelo sino en el runtime: ejecucion nativa sobre AMD Strix Halo con espera activa de completions GPU (`completion_spin_ns=4294967295`) y pool de memoria fijo (`--pool_backing=fixed`), lo que mejora el rendimiento en contextos largos frente a llama.cpp ROCm (hasta +89 % en decode a 32k). No hay decodificacion especulativa (no existe cabeza MTP en el GGUF ni drafter publicado para este modelo).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de hasta 40.960 tokens por peticion.
-- Maximo de 4.096 tokens de salida por defecto (preset `max_tokens`).
-- Tool calling / function calling: estado "not determined" en la model card.
-- Razonamiento / thinking: no aplicable segun la model card del paquete.
-- Razonamiento con esfuerzo variable (reasoning effort): no aplicable.
-- Decodificacion especulativa: no aplicable.
-- Entrada de imagen: no aplicable.
-- Entrada/salida de audio: no aplicable.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "not determined".
+- Generacion de texto e instrucciones en ingles (idiomas soportados no detallados en la ficha).
+- Razonamiento y matematicas: capacidades propias de Phi-4-mini-instruct.
+- Generacion de codigo: capacidades propias de Phi-4-mini-instruct.
+- Tool calling / function calling: estado "not determined" en la ficha del paquete Loom.
+- Modo de razonamiento / thinking: no aplicable segun la ficha (no se declara soporte de etiquetas think).
+- Vision: no aplicable.
+- Audio: no aplicable.
+- API compatible con OpenAI: `/v1/chat/completions`.
 - Concurrencia: 1 peticion concurrente.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Salida maxima: 4.096 tokens (preset `max_tokens`).
+- Contexto: 40.960 tokens por peticion.
+- Decodificacion especulativa: no aplicable.
 
 ## Casos de uso
 
-- Servicio local de chat sobre GPU AMD: el paquete se sirve con `loom-serve --device=amdgpu://...` o con Lemonade (`lemonade pull loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom`), exponiendo un endpoint compatible con OpenAI en `127.0.0.1:8080` para integrarlo en aplicaciones existentes sin cambiar el cliente.
-- Evaluacion de runtimes alternativos a llama.cpp en hardware AMD: las puertas de correccion (`golden`, `compare`, `kl`, `agent`, `sampling`) permiten comparar token a token la salida de Loom frente a la referencia de llama.cpp sobre el mismo GGUF Q4_K_M.
-- Prototipado de asistentes conversacionales en Strix Halo: con 40.960 tokens de contexto por peticion, el modelo puede mantener conversaciones largas y procesar documentos de hasta 1k-32k tokens, segun los rangos usados en las pruebas de correccion.
-- Procesamiento de documentos extensos en local: el contexto de 40.960 tokens permite resumir o extraer informacion de documentos tecnicos sin salir del equipo, siempre que el flujo de trabajo se ajuste a 1 peticion concurrente.
-- Integracion en pipelines de desarrollo con API OpenAI-compatible: al exponer `/v1/chat/completions`, puede conectarse a clientes y orquestadores que ya hablan ese protocolo, aunque el soporte de tool calling aun no esta determinado.
-- Banco de pruebas para desarrolladores de Loom: el paquete sirve como caso de referencia del generador `loom-port` y del esquema `loom-card/3`, con `info.json` y `REPORT.md` documentando versiones, comandos y mediciones.
+- Despliegue local en AMD Strix Halo: ejecutar Phi-4-mini-instruct Q4_K_M en GPUs AMD Strix Halo mediante `loom-serve` o Lemonade, aprovechando el rendimiento superior en contextos largos (27,0 tok/s de decode a 32k frente a llama.cpp ROCm).
+- Asistente de chat con API OpenAI: exponer el modelo en `http://127.0.0.1:8080/v1/chat/completions` para integrarlo en aplicaciones existentes que ya consumen la API de OpenAI sin cambios de codigo.
+- Procesamiento de documentos largos: con 40.960 tokens de contexto, resumir o extraer informacion de documentos de hasta ~32k tokens, donde el paquete Loom muestra su mayor ventaja de rendimiento (+89 % en decode a 32k frente a llama.cpp).
+- Generacion de codigo asistida en local: usar Phi-4-mini-instruct para autocompletado y explicacion de codigo en un entorno de desarrollo sobre hardware AMD, sin depender de servicios en la nube.
+- Evaluacion de rendimiento de runtimes: comparar Loom frente a llama.cpp ROCm con el mismo GGUF y las mismas prompts, usando las metricas publicadas (decode, prefill, 4 streams) como referencia.
+- Prototipado de agentes de un solo hilo: con 1 peticion concurrente y 4.096 tokens de salida, es adecuado para flujos secuenciales de pregunta-respuesta o pipelines de un solo paso, no para cargas concurrentes.
+- Educacion y experimentacion: probar el ecosistema Loom (loom-port, loom-serve) en un entorno controlado con un modelo pequeno de 3,8 B y cuantizacion Q4_K_M.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que los resultados para Strix Halo (gfx1151) "are not yet re-measured" y que todas las puertas de correccion aparecen sin medicion registrada. Tampoco se incluyen datos de latencia ni throughput.
+Rendimiento medido en AMD DevLab Dispatch Strix Halo (85 W), comparado con llama.cpp ROCm `llamacpp-rocm/b1412` con el mismo GGUF y las mismas prompts (mediana de 6 sesiones):
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 72,0 | -4 % |
+| Decode tok/s, contexto 2k | 65,7 | +8 % |
+| Decode tok/s, contexto 32k | 27,0 | +89 % |
+| Prefill tok/s, documento 1k | 2533,3 | +6 % |
+| Prefill tok/s, documento 2k | 2498,1 | +8 % |
+| Prefill tok/s, documento 8k | 1947,3 | +0 % |
+| Prefill tok/s, documento 16k | 1468,3 | -7 % |
+| Prefill tok/s, documento 32k | 976,4 | -12 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa | no aplicable | no aplicable |
+
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K) en la informacion disponible. Las puertas de correctitud (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "no evidence".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada (el checkpoint es Q4_K_M, pero no se indica el tamano en bytes ni el pico de memoria del runtime).
-- GPU objetivo documentada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), via `--device=amdgpu://`.
-- Compatibilidad con GPU consumer NVIDIA: no disponible; el paquete esta generado contra ROCm/hrx-system y no se menciona soporte CUDA.
-- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`, aunque la model card advierte de que hay que compilarlo desde el commit `c78994a957` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`) y Lemonade (`lemonade pull`).
-- Descarga de artefactos: `loom-fetch huggingface:loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom:chat --output=Phi-4-mini-instruct`.
-- Ajustes de ejecucion relevantes: `completion_spin_ns=4294967295` activa espera activa de finalizacion en GPU (consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` reserva el pool de memoria por adelantado; la model card indica que las mediciones de rendimiento de la tarjeta usan esa configuracion, aunque para este paquete no hay mediciones registradas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada; con 3,8 B de parametros en Q4_K_M el peso ronda los 2,3 GB, pero la ficha no lo confirma.
+- GPU objetivo: AMD Strix Halo (las mediciones se realizaron en AMD DevLab Dispatch Strix Halo, runner X2-LA03-S03-D06, Linux).
+- GPU consumer: no disponible; el paquete esta orientado a AMD Strix Halo y no se documenta compatibilidad con NVIDIA ni con GPU consumer convencionales.
+- Despliegue: `loom-serve` (hrx-loom 0.3.0 o build desde loom-port `85a695125d`), Lemonade (`lemonade pull loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom`).
+- Latencia y throughput: 72,0 tok/s de decode en prompt corto, 65,7 tok/s a 2k, 27,0 tok/s a 32k; prefill de 2533,3 tok/s en 1k y 976,4 tok/s en 32k.
+- Concurrencia: 1 peticion concurrente; el rendimiento de 4 streams no se midio.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom` | no disponible | 40.960 tokens | sin mediciones registradas | MIT | paquete Loom para AMD (draft runtime) |
-| `bartowski/microsoft_Phi-4-mini-instruct-GGUF` (modelo base) | no disponible | no disponible | referencia usada por las puertas de correccion | MIT (heredada) | GGUF publico en Hugging Face |
-| `microsoft/Phi-4-mini-instruct` (modelo original) | no disponible | no disponible | no disponible | MIT | pesos originales de Microsoft |
-| llama.cpp como runtime alternativo | no aplica | no disponible | referencia de comparacion en la model card | MIT | ampliamente disponible |
+| Phi-4-mini-instruct (GGUF de bartowski, Q4_K_M) | 3,8 B | 40.960 tokens (preset Loom) | Referencia de calidad: no disponible | MIT | Hugging Face (bartowski/microsoft_Phi-4-mini-instruct-GGUF) |
+| Este paquete Loom | 3,8 B | 40.960 tokens | Decode 72,0 tok/s (corto), 27,0 tok/s (32k); prefill 2533,3 tok/s (1k) | MIT | Hugging Face (loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom) |
+| llama.cpp ROCm b1412 sobre el mismo GGUF | 3,8 B | Configurado a 65.536 en el benchmark | Inferior en decode a 2k (-8 %) y 32k (-89 %); superior en prefill a 16k y 32k | MIT (modelo) | Disponible como runtime |
 
-Los datos de parametros y benchmarks de los modelos comparables no aparecen en la informacion proporcionada; la unica comparacion documentada es cualitativa, mediante las puertas de correccion frente a llama.cpp.
+No se dispone de datos de comparacion con otros modelos de 3-4 B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Draft runtime: la model card advierte de que las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia; es necesario compilar `loom-serve` desde el commit `c78994a957` de `loom-port`.
-- Sin evidencia de correccion registrada: todas las puertas (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) aparecen como "not yet re-measured" en Strix Halo; una puerta sin ejecucion registrada no aporta evidencia.
-- Rendimiento sin medir: no hay mediciones de rendimiento frente a llama.cpp para este paquete.
-- Concurrencia limitada a 1 peticion concurrente, lo que restringe su uso en servicios con carga paralela.
-- Tool calling y muestreo sin determinar ("not determined"), lo que impide garantizar flujos de agentes o control fino de la generacion.
-- Sin soporte de razonamiento/thinking, decodificacion especulativa, vision ni audio segun la model card.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base y del checkpoint GGUF de origen.
-- Sesgos y riesgo de alucinacion del modelo base: no documentados en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingue.
-- Repositorio sin traccion (0 descargas, 0 likes) y creado recientemente, por lo que no hay historial de uso en produccion.
+- Draft runtime: los programas se generaron con loom-port `85a695125d` y no los sirven hrx-loom 0.3.0 ni Lemonade; es necesario compilar `loom-serve` desde ese commit para usarlos.
+- Sin evidencias de correctitud: `kernel_tests`, `golden`, `compare` y `kl` figuran como "no evidence"; no hay validacion frente a la referencia de llama.cpp.
+- Tool calling no determinado: la ficha marca "not determined", por lo que no debe asumirse soporte de function calling.
+- Concurrencia limitada a 1 peticion; no apto para cargas con multiples usuarios simultaneos.
+- Maximo de 4.096 tokens de salida por peticion.
+- Idiomas soportados no disponibles en la ficha; no confirmar uso multilingue sin verificar el modelo base.
+- Licencia MIT del paquete; el modelo base Phi-4-mini-instruct es de Microsoft (verificar terminos del modelo base para uso comercial).
+- Riesgo de alucinacion inherente a modelos de 3,8 B; no hay evaluaciones de calidad publicadas en la ficha.
+- Rendimiento inferior a llama.cpp en prefill de contextos muy largos (16k y 32k: -7 % y -12 %).
+- Tamano del repo 0.0 GB segun la ficha de Hugging Face, dato que no refleja el contenido real del paquete.
+- Solo se incluye la cuantizacion Q4_K_M; no hay otras cuantizaciones en el paquete.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom
-- Checkpoint base GGUF: https://huggingface.co/bartowski/microsoft_Phi-4-mini-instruct-GGUF
-- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
-- Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Hugging Face: https://huggingface.co/loom-draft/bartowski-microsoft_Phi-4-mini-instruct-loom
+- Modelo base GGUF: https://huggingface.co/bartowski/microsoft_Phi-4-mini-instruct-GGUF
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Herramienta loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade (servidor): https://lemonade-server.ai/docs/guide/install/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de benchmark (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50532240889

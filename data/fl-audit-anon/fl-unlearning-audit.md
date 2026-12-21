@@ -2,85 +2,77 @@
 
 ## Resumen
 
-`fl-audit-anon/fl-unlearning-audit` no es un modelo generativo al uso, sino un archivo de reproducibilidad (code and run records) asociado al manuscrito *Auditing Federated Unlearning in Medical Imaging: Known-Answer Controls for Membership Evidence and a Parameter-Space Diagnostic*. El repositorio contiene el codigo, los registros de ejecucion, las tablas, las figuras y los pesos necesarios para reproducir todos los numeros del articulo, centrado en auditar tecnicas de *federated unlearning* (olvido federado) en imagen medica.
+`fl-audit-anon/fl-unlearning-audit` no es un modelo generativo al uso, sino un archivo de investigacion reproducible que acompana al manuscrito *Auditing Federated Unlearning in Medical Imaging: Known-Answer Controls for Membership Evidence and a Parameter-Space Diagnostic*. Contiene el codigo, los registros de ejecucion y los pesos de los experimentos realizados sobre un modelo ViT-B/16 con adaptadores LoRA entrenado de forma federada (FedAvg) para clasificacion de imagenes medicas.
 
-El objeto de estudio tecnico es un ViT-B/16 (`vit_base_patch16_224` de `timm`) adaptado con LoRA y entrenado de forma federada mediante FedAvg sobre seis conjuntos de datos medicos (PathMNIST, DermaMNIST, BloodMNIST, OrganAMNIST, CAMELYON17-WILDS e ISIC 2019). El repositorio aporta 18 federaciones auditadas (seis datasets, tres semillas), barridos de sensibilidad del presupuesto de reparacion, controles conocidos (known-answer) y diagnosticos en el espacio de parametros.
+El archivo permite reproducir todas las tablas y figuras del articulo, asi como auditar procedimientos de *machine unlearning* federado: verificacion de evidencia de pertenencia mediante ataques de *membership inference*, diagnosticos en el espacio de parametros, controles de respuesta conocida y comparativas frente a referencias emparejadas. Los experimentos cubren seis conjuntos de datos (PathMNIST, DermaMNIST, BloodMNIST, OrganAMNIST, CAMELYON17-WILDS e ISIC 2019) y 18 federaciones auditadas con tres semillas.
 
-Es relevante para investigadores en privacidad diferencial, *machine unlearning* y aprendizaje federado aplicado a salud, porque proporciona artefactos reproducibles (registros JSON, cache de puntuaciones por muestra, actualizaciones por ronda) para verificar afirmaciones de borrado y medir la evidencia de pertenencia mediante ataques de inferencia de membresia. No es un modelo para desplegar en produccion ni para inferencia general.
+Es relevante ahora porque la eliminacion de datos en modelos entrenados de forma federada es un requisito regulatorio creciente (por ejemplo, derecho al olvido en datos clinicos), y este repositorio aporta un marco metodologico con controles positivos y negativos para evaluar si un procedimiento de *unlearning* elimina de verdad la influencia de un cliente retirado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer ViT-B/16 (`vit_base_patch16_224`) con adaptadores LoRA, entrenamiento federado FedAvg |
-| Parametros totales | no disponible (el backbone ViT-B/16 ronda los 86 M, pero el repositorio no lo declara) |
+| Arquitectura | ViT-B/16 (`vit_base_patch16_224` de `timm`) con adaptadores LoRA, entrenado con FedAvg |
+| Parametros totales | no disponible (el repositorio incluye pesos de ViT-B/16 con LoRA, pero no se declara el recuento) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
+| Longitud de contexto | no aplica (modelo de vision, imagenes de 224x224) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision; sin capacidades linguisticas declaradas) |
-| Licencia | no disponible (existe un fichero `LICENSE` en el repo sin contenido declarado en la informacion) |
-| Formato de pesos | checkpoints PyTorch (`.pt`), distribuidos en `mediforget_weights_core.zip` y `mediforget_weights_rounds.zip` |
+| Idiomas soportados | no disponible (modelo de vision; no procesa texto) |
+| Licencia | MIT |
+| Formato de pesos | archivos `.pt` empaquetados en ZIP (`mediforget_weights_core.zip`, `mediforget_weights_rounds.zip`, `mediforget_weights_check.zip`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura base es un ViT-B/16 preentrenado descargado por `timm` desde el Hub, al que se inyectan adaptadores LoRA (`fedmed_core/`). El entrenamiento es federado con FedAvg (`mediforget/train.py`), particionando cada dataset entre clientes: en ISIC 2019 los tres clientes corresponden a las colecciones de origen `bcn`, `ham10000` y `msk`, segun `data/clinical/isic2019/institution_mapping.json`. Se realizan 18 federaciones auditadas (seis datasets × tres semillas) y se generan checkpoints por ronda.
+El modelo base es un Vision Transformer ViT-B/16 preentrenado (`vit_base_patch16_224`, descargado via `timm` desde Hugging Face Hub) al que se inyectan adaptadores LoRA. El entrenamiento es federado con agregacion FedAvg: cada cliente entrena localmente sus adaptadores y el servidor agrega las actualizaciones por ronda. Los clientes se definen segun la procedencia de los datos; en ISIC 2019, por ejemplo, las tres colecciones de origen (`bcn`, `ham10000`, `msk`) actuan como tres clientes distintos.
 
-El repositorio implementa un pipeline completo de *unlearning* y auditoria: procedimientos de olvido y etapa de reparacion (`unlearning/`), un registro por cliente `C_k` (`contribution/tracing.py`), evaluacion de inferencia de membresia y medidas en el espacio de parametros (`verification/evaluator.py`), y scripts de auditoria (`audit/`) que incluyen controles conocidos, linea base FedEraser con calibracion, referencias emparejadas, control positivo de los ataques y una regla de borrado proyectivo. Tambien hay un barrido de sensibilidad (`scripts/run_sensitivity_grid.py`) sobre presupuesto de reparacion y ratio de borrado. El codigo se ejecuto con Python 3.13 sobre una NVIDIA RTX 5000 Ada. No se detalla en la informacion el volumen de tokens ni la composicion exacta de los datasets mas alla de los seis conjuntos citados.
+Sobre esa base federada se implementan y auditan varios procedimientos: retraining completo, *unlearning* por eliminacion de adaptadores, MediForget, FedEraser (reentrenamiento repetido con actualizaciones por ronda y calibracion posterior) y una regla de borrado proyectivo. El repositorio incluye ademas una etapa de *repair* con barrido de presupuesto (1 y 5) y de ratio de borrado. La evaluacion combina ataques de *membership inference* (incluido LiRA), medidas en el espacio de parametros, referencias emparejadas reentrenadas desde el modelo inicial del original y federaciones de respuesta conocida como controles positivos. Todo el codigo se ejecuto con Python 3.13 sobre una unica GPU NVIDIA RTX 5000 Ada.
 
 ## Capacidades
 
-- Clasificacion de imagenes medicas mediante ViT-B/16 con LoRA (no es un modelo generativo ni conversacional).
-- Entrenamiento federado reproducible con FedAvg y registro por cliente.
-- Procedimientos de *machine unlearning* y etapa de reparacion posteriores al olvido.
-- Auditoria de privacidad: ataques de inferencia de membresia (incluida la base y variantes tipo LiRA) y control positivo de los ataques.
-- Diagnostico en el espacio de parametros para medir la evidencia de borrado.
-- Controles conocidos (known-answer) sobre DermaMNIST e ISIC 2019 para validar la metodologia.
-- Reproduccion completa de tablas, figuras y manuscrito a partir de registros almacenados, sin GPU ni pesos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- Clasificacion de imagenes medicas en seis conjuntos: PathMNIST, DermaMNIST, BloodMNIST, OrganAMNIST, CAMELYON17-WILDS e ISIC 2019.
+- Entrenamiento federado reproducible con FedAvg y registro por cliente (`contribution/tracing.py`).
+- Procedimientos de *machine unlearning* federado: eliminacion de adaptadores, MediForget, FedEraser y borrado proyectivo.
+- Auditoria de privacidad mediante *membership inference* (ataque base y LiRA) con caches de probabilidades por muestra.
+- Diagnosticos en el espacio de parametros y controles de respuesta conocida (federaciones DermaMNIST e ISIC 2019).
+- Generacion automatica de tablas y figuras del manuscrito a partir de los registros almacenados, sin intervencion manual.
+- No dispone de generacion de texto, tool calling, capacidades de agente ni soporte multilingue.
 
 ## Casos de uso
 
-- Reproduccion de resultados de investigacion: ejecutar los scripts de `mediforget/audit/` para regenerar tablas y figuras del manuscrito sin GPU, util para revisores y replicaciones.
-- Auditoria de privacidad en modelos medicos federados: usar `verification/evaluator.py` para medir la evidencia de pertenencia de muestras concretas y cuantificar el exito de un ataque de inferencia de membresia.
-- Validacion de tecnicas de unlearning: comparar el modelo original, el olvidado y el reparado con las referencias emparejadas para verificar que el borrado elimina la influencia del cliente retirado.
-- Investigacion en aprendizaje federado sanitario: reutilizar `fedlib/` y `mediforget/train.py` para reproducir particiones por institucion (por ejemplo, las tres colecciones de ISIC 2019) y estudiar el efecto de la heterogeneidad entre clientes.
-- Desarrollo de metodologias de control known-answer: emplear `runs_known/` y `runs_known_c30/` como plantilla para disenar federaciones con respuesta conocida y calibrar detectores de fuga.
-- Estudio de compromisos privacidad-utilidad: usar el barrido de sensibilidad (`run_sensitivity_grid.py`) para analizar como varia la utilidad del modelo segun el presupuesto de reparacion y el ratio de borrado.
-- Formacion y docencia: servir de ejemplo ejecutable de un pipeline completo de unlearning federado con evaluacion de membresia, adecuado para cursos de privacidad en ML.
+- Reproduccion de resultados de investigacion: ejecutar los scripts de `mediforget/audit/` sobre los registros almacenados regenera todas las tablas y figuras del manuscrito sin GPU ni datos, lo que permite verificar cada numero publicado.
+- Auditoria de privacidad en modelos clinicos federados: usar los ataques de *membership inference* y las caches de probabilidades para medir cuanto recuerda un modelo de un cliente retirado antes y despues del *unlearning*.
+- Validacion de procedimientos de borrado antes de produccion: comparar retraining completo, eliminacion de adaptadores, MediForget y FedEraser con referencias emparejadas para decidir que metodo cumple los requisitos de eliminacion de datos.
+- Diseno de controles positivos: las federaciones de respuesta conocida (DermaMNIST e ISIC 2019) sirven de plantilla para calibrar la sensibilidad de un ataque de pertenencia en un despliegue propio.
+- Investigacion en aprendizaje federado con LoRA: reutilizar `fedlib/` y `fedmed_core/` como base para experimentos de FedAvg con adaptadores de bajo rango en imagenes medicas.
+- Formacion y revision metodologica: el codigo y los registros documentados permiten auditar el flujo completo (trazabilidad por cliente, retraining, unlearning, repair y evaluacion) en un contexto academico o de revision regulatoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio genera tablas y figuras del manuscrito, pero los valores numericos concretos no se incluyen en la model card proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la estructura de los registros y los scripts que generan las tablas del manuscrito, pero no incluye cifras de rendimiento, exactitud ni metricas de ataque en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- Entrenamiento y evaluacion: una NVIDIA RTX 5000 Ada fue suficiente para ejecutar todo el pipeline, segun la model card.
-- Reproduccion de tablas y figuras (paso A): no requiere GPU, ni pesos, ni datasets; solo Python 3.13 y las dependencias de `requirements.txt`.
-- Pesos: el repositorio ocupa 5,0 GB; el codigo solo son 36 MB, por lo que conviene descargar con `--exclude "*.zip"` si solo se necesita el codigo.
-- Inferencia sobre ViT-B/16 con LoRA: cabe en GPUs de consumo (por ejemplo, RTX 4090 o inferiores), aunque la informacion no aporta cifras de VRAM ni de latencia.
-- Despliegue: no se documentan opciones tipo vLLM, llama.cpp, Ollama o TGI; el codigo es PyTorch con `timm` y `wilds`/`medmnist`.
+- Entorno de referencia: Python 3.13 sobre una unica GPU NVIDIA RTX 5000 Ada (48 GB de VRAM).
+- Parte A (tablas, figuras y manuscrito desde registros): no requiere GPU, ni pesos, ni conjuntos de datos; solo el archivo `mediforget_code.zip` (16 MB).
+- Pesos: `mediforget_weights_core.zip` (1,4 GB), `mediforget_weights_rounds.zip` (3,5 GB) y `mediforget_weights_check.zip` (39 MB); el repositorio completo ocupa 5,0 GB.
+- VRAM estimada para inferencia con ViT-B/16 en 224x224: no disponible de forma explicita; el modelo base ronda los 86 M de parametros, por lo que cabe en GPU de consumo, aunque no se documenta una estimacion en el repositorio.
+- Opciones de despliegue: scripts Python propios (`train.py`, `verification/evaluator.py`, `scripts/run_sensitivity_grid.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
+- Dependencias externas: `pdflatex` y `bibtex` para compilar el manuscrito; descarga de pesos preentrenados de `timm` desde Hugging Face Hub en el primer uso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| fl-unlearning-audit (este) | Repositorio de auditoria + ViT-B/16 con LoRA | no disponible | no aplica | no disponible | Hugging Face, 5,0 GB |
-| FedEraser (linea base incluida) | Metodo de unlearning federado | depende del backbone | no aplica | no disponible | Implementado en `audit/runs_federaser/` |
-| ViT-B/16 original (`timm`) | Vision Transformer | ~86 M | no aplica | Apache 2.0 (segun `timm`) | Hub de Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No disponible. El repositorio no es un modelo de proposito general y no se han identificado en la informacion proporcionada alternativas comparables de *machine unlearning* federado en imagenes medicas con las que contrastar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de proposito general: no genera texto, no razona y no soporta conversacion ni tool calling; su uso previsto es la investigacion en unlearning federado.
-- La licencia no esta declarada en la informacion; antes de cualquier uso comercial o redistribucion debe revisarse el fichero `LICENSE` del repositorio.
-- Los datasets no se incluyen; es necesario descargar MedMNIST v2, CAMELYON17-WILDS e ISIC 2019 por separado y respetar sus condiciones de uso.
-- El autor figura como anonimo (`fl-audit-anon`), lo que dificulta la trazabilidad y la atribucion del trabajo.
-- El repositorio no declara resultados de benchmarks ni metricas de rendimiento en la model card; cualquier cifra debe extraerse ejecutando los scripts.
-- Al tratarse de datos medicos, los modelos entrenados pueden incorporar sesgos de las poblaciones de origen (`bcn`, `ham10000`, `msk` en ISIC 2019) y no deben usarse para diagnostico clinico.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero los diagnosticos de privacidad pueden dar falsos positivos o negativos segun el ataque y el tamano de muestra; el repositorio incluye controles positivos precisamente para mitigar este riesgo.
-- La reproducibilidad depende de versiones concretas de Python 3.13, `timm`, `wilds` y `medmnist`; cambios en estas dependencias pueden alterar los resultados.
+- No es un modelo listo para inferencia generica: es un archivo de investigacion con codigo, registros y pesos de experimentos; no incluye pipeline de produccion ni model card de uso.
+- Los conjuntos de datos no se distribuyen: MedMNIST v2, CAMELYON17-WILDS e ISIC 2019 deben descargarse por separado, y el acceso a ISIC 2019 puede requerir registro en el challenge.
+- Los resultados dependen de los registros almacenados y de las semillas fijadas (tres semillas por federacion); no se documenta generalizacion fuera de los seis conjuntos evaluados.
+- Al tratarse de un trabajo anonimo (`fl-audit-anon`), el estado de revision del manuscrito y la version definitiva de los resultados no se indican en la model card.
+- Licencia MIT: permite uso comercial y modificacion, pero la responsabilidad sobre el uso clinico de los modelos derivados recae en el usuario; no se documentan garantias ni validacion clinica.
+- Los pesos se empaquetan en archivos ZIP de varios GB y se descomprimen en las carpetas de ejecucion; hay que gestionar espacio en disco y rutas correctamente.
+- El repositorio no declara sesgos, tasas de alucinacion ni limitaciones de idioma porque el modelo no procesa texto; no hay documentacion de sesgos en los conjuntos de imagenes medicas.
 
 ## Enlaces
 
@@ -88,4 +80,4 @@ No se dispone de datos de rendimiento comparativo entre estos modelos en la info
 - MedMNIST v2: https://medmnist.com
 - CAMELYON17-WILDS: https://wilds.stanford.edu
 - ISIC 2019 Challenge: https://challenge.isic-archive.com/landing/2019/
-- `timm` (backbone ViT-B/16): https://github.com/huggingface/pytorch-image-models
+- Manuscrito y estilo TMLR: incluidos en `mediforget/audit/tmlr/` del archivo `mediforget_code.zip` (no se proporciona URL externa)

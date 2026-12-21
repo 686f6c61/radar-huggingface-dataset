@@ -2,98 +2,84 @@
 
 ## Resumen
 
-`Neurobrix/mochi-1-preview-nbx` es un contenedor `.nbx` del modelo de generación de vídeo texto-a-vídeo **Mochi 1 Preview**, desarrollado originalmente por Genmo y empaquetado por NeuroBrix para su ejecución en el motor de inferencia homónimo. No se trata de un modelo nuevo ni de un fine-tuning: el contenedor incluye el grafo de computación, los pesos, las conexiones entre componentes y los valores por defecto de ejecución del modelo original, de modo que el motor puede planificar el reparto de cómputo entre GPUs, memoria y host sin intervención manual.
+Neurobrix/mochi-1-preview-nbx es una conversión y reempaquetado del modelo de generación de vídeo a partir de texto Mochi 1 Preview, originalmente desarrollado por Genmo. El repositorio, publicado por Neurobrix, adapta los pesos del modelo base para su ejecución en inferencia local mediante la librería propietaria `neurobrix`, con núcleos optimizados en Triton. Se trata, por tanto, de un fine-tune/derivado del modelo original, no de un modelo entrenado desde cero.
 
-La relevancia de este empaquetado radica en la portabilidad: el mismo contenedor puede ejecutarse en GPUs NVIDIA, GPUs de Apple vía Metal y CPU, con dos motores intercambiables (PyTorch o Triton mediante los kernels `nbxtensor`). El contenedor ocupa 41,0 GB y se distribuye bajo la misma licencia Apache 2.0 que el modelo original.
+Mochi 1 Preview es un modelo de difusión para text-to-video que genera clips de alta fidelidad visual y movimiento coherente a partir de una descripción textual. La versión `nbx` mantiene la arquitectura del original pero cambia el formato de empaquetado y el runtime de ejecución, orientándose a despliegues en hardware local en lugar de infraestructura en la nube.
 
-La información pública disponible sobre este artefacto es escasa: cero descargas y cero likes en el momento de la consulta, y la model card no detalla arquitectura, número de parámetros, contexto ni datos de entrenamiento. Todo lo que sigue se limita a lo que aparece en la información proporcionada y en la documentación del contenedor; los datos no disponibles se indican explícitamente.
+Su relevancia radica en que ofrece una vía para ejecutar un modelo de vídeo de gran tamaño (el repositorio ocupa 143,1 GB) fuera de servicios gestionados, aunque con acceso restringido (gated) y dependencia de una librería específica. La información pública disponible sobre esta conversión concreta es limitada: no se detallan parámetros, contexto ni benchmarks propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de generación de vídeo texto-a-vídeo; detalles no publicados en la información disponible) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Difusion (text-to-video), derivada de genmo/mochi-1-preview; detalles internos no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (modelo de difusion, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (prompts en texto; el repositorio no declara idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | contenedor `.nbx` (41,0 GB); pesos del modelo original empaquetados en su interior |
-| Modelo base | `genmo/mochi-1-preview` |
-| Pipeline | text-to-video |
-| Tamano del contenedor | 41,0 GB |
-| SHA-256 | `ebe3e28e73db0305b7e0bce52407287d01fd97e75371edcecfee2faa1cdcbbcc` |
-| Libreria | `neurobrix` |
-| Motores de ejecución | PyTorch o Triton (`nbxtensor`) |
-| Hardware soportado | GPUs NVIDIA, GPUs Apple (Metal), CPU |
+| Formato de pesos | Formato propio de la libreria `neurobrix` (no se especifica safetensors/GGUF); tamano del repo 143,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado en la información disponible detalles sobre la arquitectura interna del modelo (tipo de transformer, mecanismo de atención, número de parámetros o diseño del codificador de texto). La model card del contenedor remite explícitamente a la model card original de Genmo para cualquier dato sobre entrenamiento, uso previsto y limitaciones, y declara que esos términos se aplican sin cambios.
+El modelo base, genmo/mochi-1-preview, es un modelo de difusion generativa para texto-a-video. La ficha del repositorio no documenta el número de parámetros, la composición del dataset de entrenamiento, el número de tokens o frames vistos, ni si se aplicaron etapas de ajuste como RLHF o DPO. Tampoco se describe la innovación técnica concreta del pipeline de difusión en esta conversión.
 
-Lo que sí documenta el contenedor es su capa de ejecución: NeuroBrix incluye el grafo de computación completo del modelo, la disposición de los pesos, la topología de conexión entre componentes y los valores por defecto del runtime. El motor planifica la colocación de cada parte del modelo («one GPU, several, streamed, or on the host») en función de las GPUs y la memoria detectadas, y ofrece dos backends: el motor PyTorch convencional y un motor Triton que no requiere PyTorch y utiliza kernels `nbxtensor` certificados por clase de GPU.
+La aportación específica de Neurobrix/mochi-1-preview-nbx es de ingeniería de despliegue: reempaqueta los pesos del modelo base y los integra con la librería `neurobrix`, que según las etiquetas emplea Triton para kernels de inferencia local. No hay evidencia en la información proporcionada de que se haya realizado un reentrenamiento o fine-tune adicional más allá del reempaquetado; la etiqueta `base_model:finetune` sugiere una adaptación, pero no se detalla su alcance.
 
 ## Capacidades
 
-- Generación de vídeo a partir de prompts de texto (pipeline `text-to-video`).
-- Ejecución local en hardware propio, sin dependencia de servicios en la nube.
-- Planificación automática de recursos: reparto entre una GPU, varias GPUs, modo *streamed* o ejecución en host.
-- Compatibilidad multiplataforma: GPUs NVIDIA, GPUs Apple con Metal y CPU.
-- Doble motor de inferencia: PyTorch o Triton sin PyTorch.
-- Importación y ejecución mediante CLI (`neurobrix import`, `neurobrix run`).
-- Capacidades de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponibles (el artefacto es un modelo de generación de vídeo; no se documentan otras capacidades).
+- Generación de vídeo a partir de texto (pipeline `text-to-video`).
+- Producción de clips con coherencia temporal y de movimiento, heredada del modelo base Mochi 1 Preview.
+- Ejecución en inferencia local mediante la librería `neurobrix` y kernels Triton.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento (etiquetas think), al no ser un modelo de lenguaje conversacional.
+- Capacidades multilingües: no disponibles; no se declara soporte de idiomas.
+- No se documentan capacidades de visión, audio ni otras modalidades distintas de texto-a-vídeo.
 
 ## Casos de uso
 
-- **Generación de clips para prototipado creativo**: un equipo de diseño puede lanzar `neurobrix run --model genmo/mochi-1-preview --prompt "..." --output clip.mp4` para obtener un vídeo a partir de una descripción textual y validar conceptos antes de invertir en producción.
-- **Iteración local sin coste por API**: al ejecutarse en hardware propio (NVIDIA, Apple Metal o CPU), permite repetir generaciones sin depender de cuotas ni de conectividad, útil en fases de exploración con muchas variantes de prompt.
-- **Despliegue en estaciones de trabajo con una sola GPU**: la planificación automática del motor permite ejecutar el modelo en un único dispositivo, lo que encaja en equipos de investigación con una GPU dedicada.
-- **Reparto multi-GPU en servidores compartidos**: en entornos con varias GPUs, el motor distribuye las distintas partes del modelo, aprovechando recursos agregados que un único dispositivo no cubriría.
-- **Ejecución en portátiles Apple**: la ruta Metal permite generar vídeo en equipos Mac sin GPU NVIDIA, ampliando el parque de máquinas capaces de ejecutar el modelo.
-- **Pipelines automatizados de generación de vídeo**: la interfaz de línea de comandos con `--prompt` y `--output` facilita integrar la generación en scripts y flujos por lotes.
-- **Evaluación comparativa de motores**: al ofrecer backend PyTorch y backend Triton, sirve para medir diferencias de rendimiento entre ambos sobre el mismo modelo y hardware.
+- Generación de clips publicitarios cortos: el modelo produce vídeo a partir de descripciones textuales, adecuado para prototipado rápido de piezas de marketing antes de una producción final.
+- Creación de material para redes sociales: permite generar secuencias breves de vídeo de forma local, evitando el envío de prompts a servicios en la nube cuando hay requisitos de privacidad.
+- Previsualización de storyboards: los equipos de cine o animación pueden convertir descripciones de escenas en clips de referencia para validar encuadres y movimiento.
+- Prototipado en investigación de vídeo generativo: al ejecutarse localmente con Triton, sirve como banco de pruebas para estudiar latencia y calidad en hardware propio.
+- Generación de fondos y b-roll para vídeo corporativo: clips de apoyo sin necesidad de rodaje, integrables en flujos de edición.
+- Evaluación de infraestructura de inferencia local: el reempaquetado `nbx` permite medir rendimiento de modelos de difusión de vídeo en GPUs propias frente a alternativas gestionadas.
+- Experimentación con prompts y control de estilo en entornos aislados: útil cuando la organización no puede usar APIs externas por políticas de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del contenedor no incluye métricas de calidad de vídeo, latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. El contenedor ocupa 41,0 GB en disco, pero la model card no especifica la VRAM necesaria para inferencia ni el desglose por componentes.
-- **GPUs recomendadas**: no disponible. La documentación solo indica compatibilidad genérica con GPUs NVIDIA, GPUs Apple (Metal) y CPU.
-- **¿Cabe en GPU de consumo?**: no disponible. No se indica si el modelo cabe en tarjetas como RTX 4090 u otras; el motor contempla modos *streamed* y ejecución en host que podrían aliviar la presión de VRAM, pero no se cuantifica.
-- **Opciones de despliegue**: motor NeuroBrix con backend PyTorch o backend Triton (`nbxtensor`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este contenedor.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio (143,1 GB) indica que los pesos completos requieren almacenamiento muy superior al de una GPU de consumo típica.
+- GPU recomendadas: no disponible; no se especifican modelos concretos (A100, H100, RTX 4090 u otros).
+- Viabilidad en GPU de consumo: no confirmada; por el tamaño del repositorio, es improbable que quepa en GPUs de consumo sin cuantización o descarga selectiva, pero no hay datos que lo confirmen.
+- Opciones de despliegue: librería `neurobrix` con kernels Triton (según etiquetas). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son runtimes habituales para modelos de difusión de vídeo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Neurobrix/mochi-1-preview-nbx` | no disponible | no disponible | Apache 2.0 | contenedor `.nbx` | Empaquetado de Mochi 1 Preview para el motor NeuroBrix |
-| `genmo/mochi-1-preview` | no disponible | no disponible | Apache 2.0 | pesos originales del modelo | Modelo original de Genmo; misma licencia y mismas limitaciones |
-| Otras alternativas texto-a-vídeo | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la información proporcionada |
+| Neurobrix/mochi-1-preview-nbx | Text-to-video (difusion) | No disponible | No aplica | Apache 2.0 | Gated en Hugging Face |
+| genmo/mochi-1-preview | Text-to-video (difusion) | No disponible | No aplica | No disponible en esta ficha | Modelo base original |
+| Otras alternativas text-to-video | Text-to-video | No disponible | No aplica | No disponible | No disponible |
 
-La única comparación documentada es con el modelo base: se trata del mismo modelo y la misma licencia, con la diferencia de que el contenedor añade el grafo, la topología y los valores por defecto necesarios para ejecutarlo en NeuroBrix.
+No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas concretas como otros modelos de vídeo generativo; la comparación se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- **Datos técnicos incompletos**: la model card no publica arquitectura, parámetros, contexto, cuantizaciones ni idiomas; cualquier evaluación de idoneidad requiere consultar la model card original de Genmo.
-- **Sesgos**: no documentados en la información disponible; se remite a la model card original.
-- **Riesgo de alucinación**: no cuantificado para este artefacto; aplican las limitaciones del modelo original.
-- **Idiomas**: no disponibles; no se especifica qué lenguas acepta el codificador de texto.
-- **Licencia**: Apache 2.0, la misma del modelo original, sin restricciones adicionales documentadas por el empaquetador. Cualquier condición de uso previsto debe verificarse en la model card de Genmo.
-- **Madurez del artefacto**: cero descargas y cero likes en el momento de la consulta; es un empaquetado reciente (creado y actualizado el 2026-11-13) sin validación comunitaria documentada.
-- **Dependencia del motor**: el contenedor solo es utilizable a través de NeuroBrix; no se documenta exportación a otros formatos como GGUF o safetensors sueltos.
-- **Integridad**: conviene verificar el SHA-256 (`ebe3e28e...cdcbbcc`) tras la descarga, dado que el contenedor es un artefacto binario de 41,0 GB.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que condiciona su uso en producción y en automatizaciones.
+- Dependencia de la librería `neurobrix`: el formato de pesos es propio y no se garantiza compatibilidad con runtimes estándar de difusión (Diffusers, ComfyUI, etc.), lo que puede dificultar la integración.
+- Tamaño del repositorio de 143,1 GB: implica requisitos de almacenamiento y ancho de banda considerables, y probablemente VRAM elevada o estrategias de offloading no documentadas.
+- Riesgo de alucinación visual y artefactos: como todo modelo de difusión de vídeo, puede generar incoherencias temporales, anatomías incorrectas o movimientos irreales; no hay métricas publicadas para esta versión.
+- Sesgos: no documentados en la información disponible; los modelos de difusión heredan sesgos de sus datasets de entrenamiento, pero no se detallan aquí.
+- Idiomas: no se declara soporte multilingüe; el comportamiento con prompts en castellano no está verificado.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse que las condiciones del acceso gated y las del modelo base no impongan restricciones adicionales.
+- Sin benchmarks ni documentación técnica detallada: la evaluación en producción requiere pruebas propias de calidad, latencia y estabilidad.
 
 ## Enlaces
 
-- Hugging Face del contenedor: https://huggingface.co/Neurobrix/mochi-1-preview-nbx
-- Modelo original: https://huggingface.co/genmo/mochi-1-preview
-- Descarga del contenedor: https://neurobrix.org/models/genmo/mochi-1-preview
-- Repositorio GitHub de NeuroBrix: https://github.com/NeuroBrix
-- Kernels `nbxtensor`: https://github.com/NeuroBrix/nbxtensor
-- Hub de NeuroBrix: https://neurobrix.org
-- Documentación: https://docs.neurobrix.org
-- Canal de YouTube: https://www.youtube.com/@NeuroBrix
+- Hugging Face: https://huggingface.co/Neurobrix/mochi-1-preview-nbx
+- Modelo base: https://huggingface.co/genmo/mochi-1-preview

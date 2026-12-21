@@ -2,50 +2,53 @@
 
 ## Resumen
 
-KazQAD-only XLM-R reranker es un modelo cross-encoder basado en XLM-R-base (278 millones de parametros) desarrollado por searchivarius-tech para la reordenacion de pasajes en kazajo. Recibe pares consulta-pasaje y devuelve una puntuacion escalar por par, de modo que puntuaciones mas altas indican mayor relevancia. Se entrenó exclusivamente con datos del corpus KazQAD (preguntas y respuestas de dominio abierto en kazajo), a diferencia del reranker descrito en el articulo original de KazQAD, que incluia una etapa intermedia de entrenamiento con MS MARCO en ingles.
+El modelo `kazqad-only-xlmr-reranker`, publicado por el usuario `searchivarius-tech`, es un cross-encoder basado en `FacebookAI/xlm-roberta-base` especializado en la reordenacion (reranking) de pasajes para busqueda en kazajo. Recibe pares consulta-pasaje y devuelve una puntuacion de relevancia por par, que se usa para reordenar los resultados de un recuperador inicial (por ejemplo, BM25). Con 278 millones de parametros, es un modelo de reranking de tamano medio, adecuado para una segunda etapa de un pipeline de recuperacion de informacion.
 
-El modelo se exporto con FlexNeuCORE y se entrenó con FlexNeuART, e incluye codigo personalizado (`trust_remote_code=True`). Su relevancia practica radica en que cubre una tarea de recuperacion de informacion en un idioma de bajos recursos como el kazajo, donde existen muy pocos rerankers especificos. El contexto de uso tipico es una segunda fase de ranking sobre candidatos recuperados con BM25.
+Su relevancia radica en que cubre un idioma con pocos recursos como el kazajo y se ha entrenado exclusivamente con datos de KazQAD (Kazakh Open-Domain Question Answering Dataset), a diferencia del reranker descrito en el articulo original de KazQAD, que incluia una etapa intermedia de entrenamiento con MS MARCO en ingles. El modelo se entreno con FlexNeuART y se exporto con FlexNeuCORE, e incluye un wrapper de codigo personalizado que obliga a cargarlo con `trust_remote_code=True`.
+
+La ficha se basa unicamente en los metadatos y la model card publicados en Hugging Face; no se dispone de resultados de benchmarks ni de informacion sobre licencia o cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder cross-encoder (XLM-RoBERTa-base) |
+| Arquitectura | Cross-encoder basado en transformer (XLM-RoBERTa base) para clasificacion de pares consulta-pasaje |
 | Parametros totales | 278.044.417 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (XLM-R-base admite hasta 512 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | kazajo (kk) |
-| Licencia | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de XLM-RoBERTa base; no se especifica en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Kazajo (kk) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Funcion | text-classification / reranker (cross-encoder) |
 | Modelo base | FacebookAI/xlm-roberta-base |
-| Libreria | transformers (con codigo personalizado de FlexNeuCORE) |
-| Tamano del repositorio | 1,1 GB |
+| Tarea | Text classification / reranking (cross-encoder) |
+| Tamano del repositorio | 1.1 GB |
+| Requiere codigo remoto | Si (`trust_remote_code=True`) |
+| Dependencia adicional | `flexneucore==0.1.0` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder construido sobre el backbone XLM-RoBERTa-base. La consulta y el pasaje se codifican conjuntamente como una unica secuencia, y la cabeza de clasificacion produce una puntuacion de relevancia. El export incluye un wrapper de FlexNeuCORE, por lo que la carga requiere `trust_remote_code=True`. Cada par consulta-pasaje recibe una puntuacion bruta y las puntuaciones mas altas se ordenan primero.
+El modelo es un cross-encoder: un transformer XLM-RoBERTa base (278 millones de parametros) al que se anade una cabeza de clasificacion que produce una puntuacion escalar por cada par consulta-pasaje. A diferencia de un bi-encoder, la consulta y el pasaje se procesan conjuntamente, lo que permite modelar interacciones termino a termino entre ambos y suele mejorar la precision en la etapa de reranking.
 
-El entrenamiento se realizo integramente con datos de KazQAD, partiendo del backbone preentrenado XLM-R-base. El conjunto de entrenamiento combina dos exportaciones generadas a partir de la misma ejecucion de candidatos BM25-mix + Model 1: por un lado, los juicios de relevancia originales (QRELs) a nivel de pasaje distribuidos con KazQAD; por otro, QRELs basados en respuestas, donde FlexNeuART marca un pasaje como relevante si contiene alguna de las respuestas cortas anotadas para la pregunta, mediante busqueda de subcadena insensible a mayusculas. Estos ultimos proporcionan etiquetas positivas debiles. La exportacion mixta emplea la ejecucion de candidatos de desarrollo de la exportacion original. No se indica en la informacion disponible si hubo RLHF, DPO u otras etapas de alineacion, ni el numero exacto de tokens de entrenamiento.
+El entrenamiento se realizo integramente con datos de KazQAD, partiendo del backbone preentrenado XLM-R-base. El conjunto de entrenamiento combina dos exportaciones generadas a partir de la misma ejecucion de candidatos BM25-mix + Model 1: por un lado, los juicios de relevancia originales (QRELs) a nivel de pasaje distribuidos con KazQAD; por otro, QRELs derivados de respuestas, en los que FlexNeuART marca un pasaje como relevante si contiene alguna de las respuestas cortas anotadas para la pregunta, mediante busqueda de subcadena insensible a mayusculas. Estos ultimos proporcionan etiquetas positivas debiles. La exportacion mixta utiliza la ejecucion de candidatos de desarrollo de la exportacion con QRELs originales. El modelo se entreno con FlexNeuART y se exporto con FlexNeuCORE, que aporta el wrapper de codigo personalizado necesario para la inferencia.
 
 ## Capacidades
 
-- Reordenacion de pasajes (reranking) para pares consulta-pasaje en kazajo.
-- Puntuacion de relevancia escalar por par, apta para ordenar listas de candidatos.
-- Integracion en pipelines de recuperacion de informacion en dos fases (recuperacion con BM25 o similar y reranking posterior).
-- Manejo de texto en kazajo (idioma principal y unico declarado).
-- Soporte de inferencia por lotes mediante tokenizacion con padding y truncation.
-- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Reranking de pasajes para busqueda en kazajo: puntua pares consulta-pasaje y devuelve una puntuacion cruda por par (a mayor puntuacion, mayor relevancia).
+- Clasificacion de relevancia binaria o continua a nivel de pasaje en el contexto de una consulta.
+- Integracion como segunda etapa de un pipeline de recuperacion de informacion (por ejemplo, tras BM25 o un retriever neuronal).
+- Procesamiento de lotes de pares mediante el tokenizador de Transformers con padding y truncation.
+- Soporte de inferencia con `torch.inference_mode()` segun el ejemplo de la model card.
+- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio; el modelo es exclusivamente discriminativo.
 
 ## Casos de uso
 
-- Busqueda documental en kazajo: reordenar los N mejores pasajes recuperados por un motor BM25 para mejorar la precision en la parte superior de la lista, aprovechando que el modelo fue entrenado sobre candidatos de ese mismo tipo.
-- Sistemas de preguntas y respuestas abiertas: seleccionar el pasaje que contiene la respuesta corta anotada, gracias al entrenamiento con QRELs basados en respuestas.
-- Recuperacion aumentada por generacion (RAG) en kazajo: filtrar y ordenar fragmentos antes de pasarlos a un modelo generador, reduciendo el ruido en el contexto.
-- Evaluacion de baselines de IR: servir como referencia reproducible en experimentos sobre KazQAD, ya que el dataset de entrenamiento esta publicado.
-- Clasificacion de relevancia en corpus kazajos: asignar una puntuacion de relevancia a pares consulta-documento en tareas de anotacion asistida.
-- Investigacion en idiomas de bajos recursos: estudiar el efecto de entrenar solo con datos del idioma objetivo frente a incluir etapas intermedias en ingles como MS MARCO.
+- Busqueda web en kazajo: tras una recuperacion inicial con BM25 o un retriever denso, el modelo reordena los pasajes candidatos para colocar arriba los mas relevantes a la consulta, mejorando la precision en la primera pagina de resultados.
+- Sistemas de pregunta-respuesta abierta en kazajo: dado un conjunto de pasajes recuperados para una pregunta, el reranker selecciona los pasajes que probablemente contienen la respuesta antes de pasarlos a un modulo de extraccion o generacion.
+- Asistentes conversacionales en kazajo con base documental (RAG): el modelo puede actuar como filtro de relevancia sobre los fragmentos recuperados antes de construir el contexto que se envia al modelo generador, reduciendo ruido y alucinaciones.
+- Busqueda interna en organizaciones de habla kazaja: reordenar resultados de un indice documental corporativo (normativas, manuales, articulos) para consultas en kazajo, aprovechando que el modelo se entreno con datos de dominio abierto de KazQAD.
+- Evaluacion y experimentacion en recuperacion de informacion multilingue: servir como baseline de reranking especifico para kazajo en estudios comparativos frente a rerankers multilingues genericos.
+- Filtrado de candidatos en pipelines de anotacion: priorizar pasajes para revision humana en tareas de construccion de datasets de QA en kazajo, usando las puntuaciones del modelo como criterio de ordenacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 1,1 GB solo de pesos, mas activaciones; en la practica se recomienda al menos 4-6 GB para lotes pequenos.
-- En fp16/bf16: alrededor de 0,6 GB de pesos, con margen para activaciones; cabe en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para lotes pequenos; A100, H100 o RTX 4090 para mayor throughput en lotes grandes.
-- Cabe en GPU de consumo (por ejemplo, RTX 3060, RTX 4070, RTX 4090) y tambien en CPU para volumenes moderados.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y el paquete `flexneucore==0.1.0`; no se documentan integraciones con vLLM, TGI, llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 278 millones de parametros en precision completa (fp32) se situaria en torno a 1,1 GB solo de pesos, mas el overhead de activaciones y el tokenizador; en fp16/bf16 aproximadamente la mitad.
+- GPU recomendadas: no se especifican en la model card; por tamano, el modelo es compatible con GPU de consumo modernas, aunque no hay datos oficiales.
+- Cabe en GPU de consumo: previsiblemente si, dado que el modelo tiene 278 millones de parametros, aunque no se confirma en la documentacion.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` y `flexneucore==0.1.0`; el modelo se exporto con FlexNeuCORE para su uso en el servidor de ranking de FlexNeuART. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KazQAD-only XLM-R reranker | 278 M | no disponible (XLM-R-base hasta 512) | kazajo | no disponible | Hugging Face |
-| Reranker de KazQAD con etapa MS MARCO | no disponible | no disponible | kazajo | no disponible | descrito en el articulo de KazQAD |
-| XLM-RoBERTa-base (backbone) | 278 M | 512 tokens | multilingue | MIT (segun el modelo base) | Hugging Face |
+No se dispone de datos de rendimiento del modelo ni de comparativas publicadas en la informacion proporcionada. Como referencia estructural, el modelo se apoya en el mismo backbone que otros cross-encoders basados en XLM-RoBERTa (278 millones de parametros), pero no se han encontrado resultados comparativos especificos para kazajo en la documentacion disponible.
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kazqad-only-xlmr-reranker | 278.044.417 | No disponible | No disponible | No disponible | Hugging Face (44 descargas) |
+| Reranker de KazQAD con etapa MS MARCO (descrito en el articulo) | No disponible | No disponible | No disponible | No disponible | No disponible como checkpoint en la informacion |
+| Otros cross-encoders XLM-R base | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con datos de KazQAD; su generalizacion a otros dominios o corpus en kazajo no esta documentada.
-- Uso de etiquetas positivas debiles (coincidencia de subcadena de respuestas cortas), lo que puede introducir ruido en el entrenamiento.
-- Requiere `trust_remote_code=True` y la instalacion de `flexneucore==0.1.0`, lo que implica ejecutar codigo personalizado del autor.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Riesgo de alucinacion no aplica en sentido generativo (es un clasificador de relevancia), pero si puede producir puntuaciones erroneas en pares fuera de distribucion.
-- Idioma limitado al kazajo declarado; el comportamiento en otros idiomas no esta documentado.
-- Longitud de contexto no declarada explicitamente en la model card; se asume la del backbone XLM-R-base (512 tokens).
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
+- Sesgos conocidos: no se documentan; al entrenarse solo con KazQAD, el modelo puede estar sesgado hacia el dominio y el estilo de ese corpus.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero las puntuaciones pueden ser poco fiables fuera de la distribucion de KazQAD.
+- Limitaciones de contexto o idioma: el modelo esta orientado exclusivamente al kazajo (etiqueta `kk`); no se garantiza su comportamiento en otros idiomas. La longitud de contexto no se especifica en la model card.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede confirmar el uso comercial sin consultar al autor.
+- El modelo requiere `trust_remote_code=True` y la instalacion de `flexneucore==0.1.0`, lo que implica ejecutar codigo personalizado del autor y anade una dependencia externa al entorno de despliegue.
+- El entrenamiento utiliza etiquetas positivas debiles derivadas de coincidencia de subcadenas con respuestas cortas, lo que puede introducir ruido en las puntuaciones.
+- No se han publicado resultados de benchmarks ni datos de latencia, por lo que la evaluacion en produccion requiere pruebas propias.
+- El numero de descargas (44) y de likes (0) es bajo, lo que sugiere poca validacion comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/searchivarius-tech/kazqad-only-xlmr-reranker
 - Dataset de entrenamiento: https://huggingface.co/datasets/searchivarius-tech/kazqad-ir-baselines-data
 - Repositorio FlexNeuART: https://github.com/searchivarius-tech/FlexNeuART
-- Articulo KazQAD (LREC-COLING 2024): https://aclanthology.org/2024.lrec-main.843/
-- Articulo FlexNeuART (NLPOSS 2020): https://aclanthology.org/2020.nlposs-1.6/
+- Repositorio FlexNeuCORE: https://github.com/searchivarius-tech/FlexNeuCORE
+- Articulo de KazQAD (LREC-COLING 2024): https://aclanthology.org/2024.lrec-main.843/
+- Articulo de FlexNeuART (NLP-OSS 2020): https://aclanthology.org/2020.nlposs-1.6/
+- Articulo de TREC 2019 Deep Learning Track: https://arxiv.org/abs/2003.07820
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base

@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kecil TTS — lightweight Malay text-to-speech",
-      "url": "http://go/v1/AbeRemb_RjHYaySGCAGenx5oXdY8KfbwB82PEAT-gWmTH5ilxEANBVAycUJcQn9Zw6vS_9ORla6rOJUtDKNRrNImXsqsClIvX74OuRJ4b3kX1lVeuy1ZtmglyqTs6h1N00FkYKF7rOTzK22Ba0sRl0dJLAeBD83Da_ITCkLNeN0kC866Bkn5yFvRKOVl1gZvyrl0Pj3LIy1gAw",
-      "snippet": "…} from '@suarify/kecil-tts'; for await (const pcm of stream('Assalamualaikum, ini ujian.', { voice: 'firdaus' })) { playChunk(pcm, SAMPLE_RATE); }"
-    }
-  ]
+  "sources": []
 }

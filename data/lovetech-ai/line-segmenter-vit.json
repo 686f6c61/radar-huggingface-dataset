@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/line-segmenter-vit",
+  "slug": "lovetech-ai-line-segmenter-vit",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/line-segmenter-vit",
+  "created_at": "2026-12-21T02:21:15.000Z",
+  "updated_at": "2026-12-21T02:56:12.000Z",
+  "license": "dinov3-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-segmentation",
+  "library": "timm",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "timm",
+    "vision",
+    "dinov3",
+    "vit",
+    "document-ai",
+    "line-segmentation",
+    "ocr",
+    "historical-documents",
+    "typography",
+    "blackletter",
+    "fraktur",
+    "diacritics",
+    "teacher-model",
+    "lovetech-ai",
+    "image-segmentation",
+    "multilingual",
+    "base_model:lovetech-ai/historical-print-encoder",
+    "base_model:finetune:lovetech-ai/historical-print-encoder",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3714027458,
+  "storage_human": "3.7 GB",
+  "context_length": null,
+  "base_model": "lovetech-ai/historical-print-encoder, timm/vit_large_patch16_dinov3.lvd1689m",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Ens-Super (3x ViT-L) Pooled Clean-Line Rate",
+      "value": 93.53
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Ens-Super (3x ViT-L) Work-Macro Clean-Line Rate",
+      "value": 89.9
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Ens-Super (3x ViT-L) Strict Pixel-Exact Line Rate",
+      "value": 87.84
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Ens-Super-Hybrid (50% Ens-Super + 50% W4) Pooled Clean-Line Rate",
+      "value": 93.69
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Ens-Super-Hybrid (50% Ens-Super + 50% W4) Work-Macro Clean-Line Rate",
+      "value": 90
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Ens-Super-Hybrid (50% Ens-Super + 50% W4) Strict Pixel-Exact Line Rate",
+      "value": 87.9
+    },
+    {
+      "task": "Exact-GT Out-of-Distribution Synthetic Historical Print",
+      "dataset": "synth_hist_bench_v1 (240 Columns, 5,649 Lines, 2,094 Touching Glyphs, 183 Fonts)",
+      "metric": "Ens-Super (3x ViT-L) Clean-Line Rate",
+      "value": 95.95
+    },
+    {
+      "task": "Exact-GT Out-of-Distribution Synthetic Historical Print",
+      "dataset": "synth_hist_bench_v1 (240 Columns, 5,649 Lines, 2,094 Touching Glyphs, 183 Fonts)",
+      "metric": "Ens-Super-Hybrid Work-Macro Clean-Line Rate",
+      "value": 96.4
+    }
+  ],
+  "sources": []
+}

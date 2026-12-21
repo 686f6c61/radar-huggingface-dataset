@@ -2,109 +2,107 @@
 
 ## Resumen
 
-Ideogram 4.6 Turbo Shrink es una colección de LoRAs de reducción extrema de tamaño (entre 382 KB y 5,7 MB) diseñada para acelerar la inferencia del modelo de texto a imagen Ideogram 4.6 (base de 9,3B parámetros, variante "Zero-Shift") dentro de ComfyUI. El autor, MATLOWAI, aplica una metodología propia llamada "Turbo Shrink" combinada con "DeTangle" para destilar el comportamiento de una generación nativa de 12 segundos en pasos de 2, 4 o 5 segundos, manteniendo la fidelidad visual respecto al modelo profesor.
+`MATLOWAI/ideogram-4.6-turbo-shrink` es una colección de adaptadores LoRA de muy bajo rango (del orden de cientos de kilobytes) publicada por MATLOWAI para el modelo base Ideogram 4.6, un modelo de texto-a-imagen de aproximadamente 9.3B parámetros con arquitectura de tipo DiT (Diffusion Transformer) y "Zero-Shift". El paquete no entrenó un modelo nuevo: destila y comprime el comportamiento de un profesor de 12 pasos en adaptadores Rank-1 de tamaño sub-megabyte, de modo que el modelo pueda generar imágenes coherentes en 2, 3, 4 o 5 pasos con una fracción mínima del coste de almacenamiento y de cómputo.
 
-El interés técnico radica en la compresión: el LoRA principal ocupa 819,6 KB, lo que supone un factor de reducción de 1.033× respecto a los 846,8 MB del modelo completo, y consigue 12 de 12 renders sin artefactos de clonación en 1,59 segundos. Los archivos son LoRAs estándar en formato Kohya (safetensors, FP32/BF16), sin nodos personalizados de ComfyUI, por lo que funcionan como adaptadores convencionales sobre el modelo base Ideogram 4.6.
+La propuesta técnica se apoya en tres ideas: seleccionar capas SwiGLU (`w1`/`w3`) en lugar de las capas de modulación AdaLN, que según el autor provocan clonación de sujetos por ganancia de RMSNorm; aplicar los adaptadores solo en el paso 1 de un proceso "graft" de 5 pasos; y usar "Zero-Hook DeTangle Basins", LoRA estándar en FP32 que no requieren nodos personalizados de ComfyUI. El resultado declarado son renderizados sin duplicados y corrección de errores de texto en la imagen en tiempos de 0.76 s a 6.36 s según la receta.
 
-La relevancia actual es de nicho: se trata de un experimento de investigación sobre destilación de pasos y poda selectiva de capas (rank-1 SwiGLU, AdaLN, cuencas de profundidad ortogonal 2D) publicado el 14 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta.
+Es relevante ahora porque demuestra que el ajuste fino de modelos de difusión grandes puede empaquetarse en menos de 1 MB sin perder fidelidad frente al profesor, algo útil para despliegues en ComfyUI con VRAM y disco limitados. La licencia es heredada del modelo base y del adaptador original, por lo que el uso comercial depende de las condiciones de Ideogram 4.6, no de este repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base Ideogram 4.6 de 9,3B parámetros (DiT, "Zero-Shift") |
-| Parámetros totales | No disponible (adaptadores de rango 1 sobre capas seleccionadas; el modelo base tiene 9,3B) |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (modelo texto a imagen; no aplica ventana de contexto) |
-| Tipos de cuantización | LoRAs en BF16 y FP32 (Kohya); el modelo base admite las cuantizaciones propias de ComfyUI |
-| Idiomas soportados | No disponibles (el prompt se procesa en el espacio latente del modelo base) |
-| Licencia | other — hereda las licencias del modelo base y del adaptador upstream |
-| Formato de pesos | safetensors (LoRA Kohya) |
-| Tamaño del repo | 0,1 GB |
-| Pipeline | text-to-image |
-| Tamaño de los adaptadores | Desde 382,6 KB (B24–33 AdaLN, 2.213× más pequeño) hasta 5,69 MB (B26–33 AdaLN, 2 pasos) |
+| Arquitectura | Adaptadores LoRA Rank-1 sobre modelo base de difusión texto-a-imagen tipo DiT (Ideogram 4.6, ~9.3B parámetros según la model card) |
+| Parametros totales | No es un modelo completo: los adaptadores van de ~383 KB a ~5.69 MB; el modelo base ronda los 9.3B |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (modelo texto-a-imagen, no de lenguaje) |
+| Tipos de cuantizacion | Pesos LoRA en BF16 y FP32; no se documentan cuantizaciones GGUF/INT8 |
+| Idiomas soportados | No disponibles (la generación de texto en imagen se muestra en inglés) |
+| Licencia | `other` — `inherits-upstream-base-and-adapter-license` (hereda la licencia del modelo base y del adaptador upstream) |
+| Formato de pesos | `safetensors` (LoRA) |
+| Tamaño del repositorio | 0.1 GB |
+| Pipeline | `text-to-image` |
+| Descargas / likes | 0 descargas, 4 likes |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores se construyen sobre el DiT de Ideogram 4.6 (9,3B parámetros, variante "Zero-Shift"). El autor selecciona capas concretas mediante ranking por norma de pesos (weight-norm MI) y entrena LoRAs de rango 1 en bloques específicos: el archivo principal `B22–33 w1+w3` aplica 24 capas SwiGLU de rango 1 y elimina por completo la modulación AdaLN; el archivo `B24–33 AdaLN` (382,6 KB) confina 10 capas AdaLN de rango 1 estrictamente al paso 1 de un injerto nativo de 5 segundos.
+El repositorio contiene LoRA de rango 1 aplicados sobre las capas SwiGLU (`w1` y `w3`) de los bloques 22 a 33 del DiT de Ideogram 4.6, con exclusión explícita de las capas `adaln_modulation`. Según la model card, el análisis de norma de pesos mostró que `adaln_modulation` tiene una importancia 4×–20× mayor que SwiGLU, pero aplicar AdaLN de forma desequilibrada provoca clonación por ganancia de RMSNorm; de ahí la decisión de eliminarla del adaptador principal. La variante "Sub-400 KB Step-1 Graft" aplica 10 capas Rank-1 de AdaLN puro (bloques 24–33) únicamente durante el paso 1 de una receta de 5 pasos, eliminando duplicados.
 
-La innovación técnica declarada incluye tres líneas: "Turbo Shrink" (destilación de pasos que reduce la generación nativa de 12 s a 2, 4 o 5 s), "Zero-Hook Basins" (cuencas de LoRA en FP32 sin nodos personalizados, con silenciamiento tardío vía SNR hasta 80,4×) y "DeTangle" (cuencas de profundidad ortogonal 2D que escalan a 16:9 y 2K). El autor reporta que eliminar AdaLN evita la clonación de ganancia RMSNorm que provoca el LoRA "TurboTime" y corrige el error tipográfico "OPEE 1244H" del modelo nativo de 4 s a "OPEN 24H / FLAT WHITE $4.50". No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El entrenamiento no se describe en detalle (no se indica número de tokens, composición del dataset ni uso de RLHF/DPO). Lo que se documenta es el proceso de destilación: se compara cada adaptador frente a un "profesor" de 12 pasos usando métricas como DINO, CLIP, `lap` (sharpness) y `vsTea`, y se seleccionan las combinaciones de bloques y pasos con mejor compromiso velocidad/fidelidad. Las variantes "Zero-Hook DeTangle Basins" son LoRA Kohya en FP32 con silenciamiento de pasos tardíos (`SNR -> 80.4×`) que no requieren nodos personalizados en ComfyUI. También se documenta compatibilidad con apilado de estilos (Realism LoKr, Vintage R32) sin dilución aparente.
 
 ## Capacidades
 
-- Generación de imágenes texto a imagen acelerada: 2 pasos (0,76 s), 4 pasos (1,59 s) y 5 pasos (1,92 s) frente a los 12 s nativos.
-- Destilación de pasos con fidelidad al profesor: el adaptador de 4 s obtiene `vsTea 14,53` y el de 5 s `vsTea 10,24`, siendo el más cercano al profesor de 12 s.
-- Eliminación de artefactos de clonación: 12 de 12 renders sin duplicados de "beach-clone" en el adaptador principal.
-- Corrección de tipografía: el adaptador principal corrige el error "OPEE 1244H" del modelo nativo de 4 s.
-- Compatibilidad con ComfyUI como LoRA estándar Kohya, sin nodos personalizados.
-- Coexistencia con estilos: el autor reporta que se apila con Realism LoKr y Vintage R32 sin dilución de estilo.
-- Escalado espacial: los "Zero-Hook DeTangle Basins" escalan a 16:9 y 2K (6,36 s).
-- Guiado acústico y de vídeo en otros modelos de la colección (no aplica a este repo, que es solo imagen).
+- Generación de imágenes texto-a-imagen en 2, 3, 4 y 5 pasos según la receta elegida, con el modelo base Ideogram 4.6.
+- Aceleración de inferencia: el adaptador de 800.4 KiB declara 12/12 renderizados "spotless" en 1.59 s (2.97× más rápido que el nativo de 12 pasos).
+- Corrección de errores de texto renderizado en imagen (la model card cita la corrección del typo `OPEE 1244H` a `OPEN 24H / FLAT WHITE $4.50`).
+- Eliminación de artefactos de clonación de sujetos ("beach-clone bug") mediante el diseño sin AdaLN o con AdaLN confinada al paso 1.
+- Compatibilidad con resoluciones 16:9 y 2K (receta documentada con 6.36 s).
+- Apilado con otros LoRA de estilo (Realism LoKr, Vintage R32) sin dilución declarada.
+- Integración nativa en ComfyUI sin nodos personalizados en las variantes "Zero-Hook".
+- No se documentan capacidades de tool calling, agentes, visión ni audio: es un adaptador de generación de imagen.
 
 ## Casos de uso
 
-- Generación rápida de imágenes en ComfyUI: aplicar el LoRA de 819,6 KB sobre Ideogram 4.6 para obtener renders en 1,59 s con 4 pasos, útil en flujos de trabajo iterativos donde la latencia del modelo nativo de 12 s ralentiza la exploración de prompts.
-- Prototipado de carteles y tipografía: el adaptador corrige errores tipográficos conocidos del modelo base (por ejemplo, "OPEE 1244H" pasa a "OPEN 24H / FLAT WHITE $4.50"), lo que lo hace adecuado para pruebas de diseño con texto renderizado.
-- Evaluación de investigación en destilación de pasos: los archivos de 382,6 KB a 5,69 MB sirven como referencia reproducible para estudiar poda de capas (rank-1 SwiGLU frente a AdaLN) y cuencas de LoRA sin hooks.
-- Despliegue con restricciones de almacenamiento: el tamaño sub-1 MB permite distribuir adaptadores en entornos con cuota de disco reducida o versionarlos en repositorios ligeros, manteniendo el modelo base compartido.
-- Producción de variaciones de estilo: apilar el LoRA con Realism LoKr o Vintage R32 según el autor no diluye el estilo, lo que permite mantener una estética consistente en lotes de imágenes.
-- Renderizado a 16:9 y 2K: las cuencas DeTangle escalan a resoluciones altas (6,36 s a 2K), útil para fondos de escritorio o material editorial de alta resolución.
-- Integración en pipelines de CI/CD de arte generativo: al ser un LoRA safetensors estándar sin nodos personalizados, puede cargarse mediante scripts de ComfyUI o difusión programática para pruebas de regresión visual.
+- **Generación rápida en ComfyUI con VRAM limitada**: cargar el LoRA de 800.4 KiB sobre Ideogram 4.6 y generar en 2 pasos (0.76 s en la receta Exp 64) reduce el tiempo por imagen frente a los 12 pasos nativos, útil en flujos interactivos o de previsualización.
+- **Renderizado de carteles con texto**: la corrección del typo `OPEE` a `OPEN 24H / FLAT WHITE $4.50` indica que el adaptador mejora la fidelidad del texto renderizado, aplicable a cartelería, packaging y mockups con copy en inglés.
+- **Producción por lotes con coste de almacenamiento mínimo**: empaquetar el adaptador en menos de 1 MB permite distribuirlo dentro de imágenes Docker o repositorios de CI sin inflar el artefacto, manteniendo el modelo base en un volumen compartido.
+- **Iteración de estilo sobre un modelo base fijo**: al ser LoRA y no un modelo completo, se puede apilar con LoRA de estilo (Realism LoKr, Vintage R32) para explorar variaciones sin reentrenar el base.
+- **Prototipado de alta resolución (16:9 y 2K)**: la receta Zero-Hook escala a 2K en 6.36 s, adecuada para fondos de escritorio, banners y assets de marketing que requieren resolución superior a 1K.
+- **Investigación en destilación de modelos de difusión**: el repositorio documenta métricas (`vsTea`, DINO, CLIP, `lap`) y comparativas entre variantes, útil como referencia para estudiar compresión de LoRA en DiT.
+- **Generación de imágenes sin nodos personalizados**: las variantes "Zero-Hook" funcionan con LoRA Kohya estándar en FP32, lo que simplifica el despliegue en entornos ComfyUI gestionados donde no se permiten extensiones.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas internas del autor, no benchmarks estándar (MMLU, HumanEval, GSM8K no aplican a un modelo texto a imagen):
+Los datos de la model card son métricas internas del autor, no benchmarks públicos estandarizados. Se recogen tal cual:
 
-| Métrica | Adaptador principal (819,6 KB, 4 s) | Adaptador 5 s Graft (382,6 KB) | Nativo 12 s (referencia) |
+| Variante | Tamaño | Tiempo | Métrica declarada |
 |---|---|---|---|
-| Tiempo de generación | 1,59 s | 1,92 s | 12 s |
-| Renders sin artefactos | 12/12 | 12/12 | no disponible |
-| Distancia al profesor (`vsTea`) | 14,53 | 10,24 | 0 (referencia) |
-| CLIP score | no disponible | 29,20 | 28,97 |
-| Nitidez (`lap`) | no disponible | 17,44 | 17,47 |
-| Factor de compresión | 1.033× | 2.213× | 1× (846,8 MB) |
+| Sub-1 MB `B22–33 w1+w3` R1 | 800.4 KiB (819.6 KB) | 1.59 s (4 s) | 12/12 spotless; `vsTea` 14.53 (4 s), 10.24 (5 s Graft); 1,033× menor que 846.8 MB |
+| Sub-400 KB Step-1 Graft `B24–33 AdaLN` | 382.6 KB | 1.92 s (5 s Graft) | 12/12 spotless; CLIP 29.20 vs 28.97 del nativo 12 s; `lap` 17.44 vs 17.47 |
+| Zero-Hook 397 KiB DeTangle Basins | 397 KiB | 6.36 s (2K) | 0/8 duplicados; SNR 80.4× |
+| 2D Orthogonal Depth Basins + 5 s Graft | no disponible | 2.30 s | DINO 12.28 en 20-OOD; LumD +18% |
+| 2-Step single-file (`B26–33 AdaLN`, Exp 64/66C) | 5.69 MB | 0.76 s | "single-file 2-step winner" |
 
-Otros datos reportados: el adaptador de 2 pasos (5,69 MB, `B26–33 AdaLN`) alcanza 0,76 s; el "5s Graft + 2D Spatial" obtiene DINO 12,28 y LumD +18% en 2,30 s sobre 20 prompts OOD; los "Zero-Hook 397 KB DeTangle Basins" logran 0/8 duplicados de playa.
+No se han publicado resultados de benchmarks públicos (MMLU, FID, CLIP score estándar) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Ideogram 4.6 de 9,3B parámetros, no del LoRA (que ocupa menos de 6 MB).
-- GPU recomendadas: no disponibles; el autor no especifica GPU de referencia para los tiempos reportados.
-- Compatibilidad con GPU de consumo: no disponible; el modelo base de 9,3B suele requerir GPUs de gama alta o cuantización, pero no se confirma en la información.
-- Opciones de despliegue: ComfyUI (uso declarado por el autor); al ser LoRA safetensors Kohya, es compatible con cargadores LoRA estándar de ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo texto a imagen).
-- Latencia y throughput: 0,76 s (2 pasos), 1,59 s (4 pasos) y 1,92 s (5 pasos) según el autor; throughput no disponible.
+- **VRAM**: no disponible de forma explícita; depende del modelo base Ideogram 4.6 (~9.3B parámetros), que en BF16 requiere del orden de 18–20 GB solo para pesos, más activaciones y VAE. Los adaptadores LoRA añaden menos de 6 MB.
+- **GPU recomendadas**: no disponibles. Por el tamaño del base, se esperan GPU de 24 GB o superiores (RTX 4090, A100 40/80 GB, H100) para BF16; no se documenta soporte en GPU de consumo de 8–12 GB.
+- **Cabe en consumer GPU**: probablemente en RTX 4090 (24 GB) con el base en BF16; no se documenta en tarjetas de 16 GB o menos.
+- **Opciones de despliegue**: ComfyUI (flujo principal documentado, con o sin nodos personalizados según variante). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión.
+- **Latencia y throughput**: 0.76 s (2 pasos), 1.59 s (4 pasos), 1.92 s (5 pasos Graft) y 6.36 s (2K) según las recetas del autor; no se especifica hardware de medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Contexto / pasos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ideogram 4.6 Turbo Shrink (este repo) | LoRA sobre base 9,3B | no aplica | 1,59 s (4 s), 12/12 sin artefactos, `vsTea` 14,53 | other (hereda upstream) | Hugging Face, 0 descargas |
-| Ideogram 4.6 nativo (12 s) | 9,3B | no aplica | 12 s, referencia del profesor | upstream | modelo base |
-| TurboTime (mencionado por el autor) | LoRA | no aplica | presenta clonación "headless beach-clone" según el autor | no disponible | no disponible |
-| MiniMax-H3 Turbo Shrink (misma colección) | LoRA sobre base 22B vídeo+imagen | no aplica | 55–58 s fast, 70 s HD | other | Hugging Face |
-| MOSS-Image Turbo Shrink (misma colección) | LoRA sobre base 5B DiT | no aplica | 0,98 s, 82% del profesor DINO | other | Hugging Face |
+| Ideogram 4.6 Turbo Shrink (este repo) | LoRA sobre DiT 9.3B | 383 KB – 5.69 MB | 2–5 pasos | Heredada del base y adaptador | Hugging Face, ComfyUI |
+| Ideogram 4.6 base (referencia) | DiT texto-a-imagen | ~9.3B | 12 pasos nativos | Comercial (Ideogram) | API / pesos según proveedor |
+| MiniMax-H3 Turbo Shrink | LoRA sobre vídeo+imagen 22B | 463 KB – 21.4 MB | 12–70 s, 12–24 fps | Heredada | Hugging Face, ComfyUI |
+| FLUX.2-Klein Turbo Shrink | LoRA sobre 9B | 481 KB | 2K | Heredada | Hugging Face, ComfyUI |
+| Qwen-Image 2.1 Turbo Shrink | LoRA sobre 32 bloques | 385 KB | 1K–2K | Heredada | Hugging Face, ComfyUI |
 
-No se dispone de comparativas con modelos de texto a imagen de referencia (Stable Diffusion, FLUX, etc.) en la información proporcionada.
+La comparativa directa con modelos de la misma categoría (LoRA de destilación sub-megabyte sobre DiT) se limita a otras publicaciones del mismo autor; no se han encontrado terceros comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" que hereda las condiciones del modelo base Ideogram 4.6 y del adaptador upstream; no se detallan los términos exactos, por lo que el uso comercial requiere verificar las licencias de Ideogram 4.6 y del adaptador original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente de la comunidad.
-- Los benchmarks son métricas internas del autor (DINO, CLIP, `vsTea`, `lap`) sin protocolo estándar ni comparación con líneas base publicadas.
-- Los tiempos de generación (0,76 s a 1,92 s) no especifican la GPU utilizada, por lo que no son reproducibles sin ese dato.
-- La reducción de pasos a 2, 4 o 5 puede degradar la fidelidad en prompts fuera de distribución; el autor reporta métricas OOD limitadas a 20 prompts.
-- El adaptador principal elimina AdaLN por completo; otros flujos que dependan de esa modulación podrían comportarse de forma distinta.
-- El modelo base es texto a imagen: no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües en el sentido de un LLM.
-- No se documentan sesgos conocidos del modelo base ni del adaptador en la información disponible.
-- El tamaño del repo (0,1 GB) incluye 12 archivos verificados; el archivo principal es de 800,4 KiB, pero el LoRA de 2 pasos llega a 5,69 MB.
+- **Licencia**: `other` con herencia del modelo base y del adaptador upstream. El uso comercial depende de las condiciones de Ideogram 4.6 y del adaptador original; hay que revisarlas antes de producción.
+- **Dependencia del modelo base**: los LoRA no son autónomos; requieren Ideogram 4.6 cargado y con la arquitectura exacta (bloques 22–33, SwiGLU `w1`/`w3`, AdaLN en bloque 24–33 para la variante Graft).
+- **Métricas no auditadas**: todos los números (DINO, CLIP, `vsTea`, `lap`, tiempos) provienen del autor y no de benchmarks públicos; no hay evaluación independiente.
+- **Idioma**: no se documentan idiomas soportados; los ejemplos de texto en imagen son en inglés. El comportamiento con texto en castellano no está verificado.
+- **Riesgo de alucinación visual y artefactos**: aunque el autor reporta 12/12 renderizados "spotless", la clonación de sujetos y los errores de texto son fallos conocidos en el ecosistema de destilación de pasos; conviene validar en el dominio de uso.
+- **Repositorio joven**: creado el 2026-12-14, con 0 descargas y 4 likes en el momento de la consulta; sin historial de mantenimiento ni issues.
+- **Sin cuantizaciones alternativas**: solo se ofrecen BF16 y FP32; no hay GGUF ni versiones para hardware de gama baja.
+- **Trazabilidad de la receta**: las recetas ComfyUI dependen de combinaciones concretas de bloques y pasos; usar un LoRA con el número de pasos equivocado puede degradar la calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MATLOWAI/ideogram-4.6-turbo-shrink
-- Space interactivo Turbo Shrink (pruebas A/B): https://huggingface.co/spaces/MATLOWAI/turbo-shrink
-- Metodología completa: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
+- Hugging Face: https://huggingface.co/MATLOWAI/ideogram-4.6-turbo-shrink
+- Space interactivo Turbo Shrink: https://huggingface.co/spaces/MATLOWAI/turbo-shrink
+- Metodología: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
 - ComfyUI-Dials: https://github.com/matlowai/ComfyUI-Dials
-- Código de investigación DeTangle: https://github.com/matlowai/DeTangle
+- DeTangle Research Code: https://github.com/matlowai/DeTangle
 - MiniMax-H3 Turbo Shrink: https://huggingface.co/MATLOWAI/minimax-h3-turbo-shrink
 - MOSS-Image Turbo Shrink: https://huggingface.co/MATLOWAI/moss-image-turbo-shrink
 - Krea 2 Turbo Shrink: https://huggingface.co/MATLOWAI/krea-2-turbo-shrink

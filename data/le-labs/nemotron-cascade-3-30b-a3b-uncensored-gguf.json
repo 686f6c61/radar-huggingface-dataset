@@ -5,7 +5,7 @@
   "author": "Le-Labs",
   "url": "https://huggingface.co/Le-Labs/Nemotron-Cascade-3-30B-A3B-Uncensored-GGUF",
   "created_at": "2026-12-20T20:09:33.000Z",
-  "updated_at": "2026-12-20T20:16:33.000Z",
+  "updated_at": "2026-12-21T00:05:30.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,6 +24,7 @@
     "license:other",
     "endpoints_compatible",
     "region:us",
+    "imatrix",
     "conversational"
   ],
   "likes": 0,
@@ -31,8 +32,8 @@
   "trending_score": 0,
   "parameters": 31577940288,
   "parameters_human": "31.58B",
-  "storage_bytes": 33588476243,
-  "storage_human": "33.6 GB",
+  "storage_bytes": 58214219347,
+  "storage_human": "58.2 GB",
   "context_length": 1048576,
   "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
   "formats": [

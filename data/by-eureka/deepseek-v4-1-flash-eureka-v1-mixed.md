@@ -2,54 +2,52 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-Eureka-v1-Mixed es un ajuste fino (fine-tune) del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por el usuario By-Eureka en Hugging Face bajo licencia MIT. El repositorio, de 400 GB de tamaño, se presenta como una variante de precisión mixta de los pesos de texto del modelo base, aunque en el momento de la consulta la model card indica que los pesos todavía se están subiendo y no están disponibles ni el índice de pesos ni las sumas de comprobación.
+DeepSeek-V4.1-Flash-Eureka-v1-Mixed es un ajuste fino (fine-tune) de solo texto del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario By-Eureka. El modelo está especializado en demostración de teoremas con Lean 4, según las etiquetas declaradas en su model card (lean4, theorem-proving), y se distribuye empaquetado específicamente para su despliegue con vLLM.
 
-La relevancia de esta ficha es limitada por la escasez de información publicada: no hay descripción del proceso de ajuste, del dataset utilizado, de la arquitectura concreta ni de los idiomas soportados. El modelo base pertenece a la familia DeepSeek V4.1 Flash, pero los datos específicos de ese modelo base no están incluidos en la información proporcionada, por lo que cualquier dato técnico distinto de la licencia, el tamaño del repositorio y el modelo base debe tratarse como no disponible.
+El repositorio contiene pesos en formato safetensors con cuantización mixta a 8 bits: expertos enrutados en MXFP4, capas lineales y tablas Engram en FP8, y cabeza de salida en BF16. El autor advierte de que la cuantización puede borrar actualizaciones pequeñas procedentes del entrenamiento, y que esta variante no incluye cabezas de visión ni de decodificación especulativa (draft heads).
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 17 de diciembre de 2026, lo que sugiere una publicación reciente y sin validación comunitaria.
+La relevancia de esta ficha es limitada pero concreta: se trata de un modelo muy reciente (creado en diciembre de 2026), con apenas 25 descargas y sin métricas publicadas, orientado a un nicho muy específico (prueba formal de teoremas) y con un tamaño de repositorio de 501,4 GB que condiciona fuertemente su despliegue. La licencia MIT facilita su uso comercial, pero la ausencia de benchmarks y de documentación detallada obliga a evaluarlo empíricamente antes de adoptarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | deepseek_v41 (transformer, presumiblemente MoE por la mención a "expertos enrutados") |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card menciona "mixed-precision text weights", sin detallar esquemas) |
+| Tipos de cuantizacion | Mixta: MXFP4 (expertos enrutados), FP8 (capas lineales y tablas Engram), BF16 (cabeza de salida); etiquetada como 8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (pesos en proceso de subida; no hay índice ni checksums publicados) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card proporcionada. El nombre del repositorio indica que se trata de un ajuste fino del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1214`, y la etiqueta `base_model:finetune` confirma esa relación, pero no se detalla si el ajuste se realizó mediante SFT, RLHF, DPO u otra técnica, ni se especifica el número de tokens de entrenamiento, la composición del dataset o cualquier innovación técnica.
+La información disponible indica que el modelo deriva de deepseek-ai/DeepSeek-V4.1-Flash-1214 mediante un ajuste fino de solo texto orientado a Lean 4 y demostración de teoremas. La arquitectura declarada en las etiquetas es deepseek_v41, y la presencia de "expertos enrutados" (routed experts) en la descripción de la cuantización confirma que se trata de una arquitectura de mezcla de expertos (MoE). No se dispone de datos sobre el número de parámetros totales o activos, el número de tokens de entrenamiento, la composición del dataset de ajuste fino ni si se emplearon técnicas de RLHF o DPO.
 
-La única indicación técnica explícita es que se están subiendo "mixed-precision text weights" (pesos de texto en precisión mixta), lo que sugiere que el ajuste o la conversión implica una mezcla de precisiones numéricas en los pesos. Sin embargo, no se especifica qué capas usan qué precisión, ni si el modelo conserva componentes multimodales del base. Tampoco hay información sobre decodificación especulativa, atención lineal u otras optimizaciones.
+La innovación técnica destacable de esta variante es el esquema de cuantización mixta diseñado para vLLM: los expertos enrutados se almacenan en MXFP4, las capas lineales y las tablas Engram en FP8, y la cabeza de salida se mantiene en BF16. El autor señala explícitamente que la cuantización puede eliminar actualizaciones pequeñas introducidas durante el entrenamiento, lo que sugiere que el ajuste fino fue ligero y que la precisión numérica es un factor crítico para preservar la especialización en Lean 4. Tampoco se incluyen cabezas de visión ni cabezas draft para decodificación especulativa.
 
 ## Capacidades
 
-No se han documentado capacidades específicas en la información proporcionada. A partir del nombre del modelo base (DeepSeek-V4.1-Flash) se podría inferir que se trata de un modelo de lenguaje de la familia DeepSeek, pero no hay confirmación en la model card de las siguientes capacidades:
-
-- Generación de texto y razonamiento: no disponible
-- Generación de código y matemáticas: no disponible
-- Soporte de tool calling / function calling: no disponible
-- Soporte de agentes y razonamiento multi-paso: no disponible
-- Capacidades multilingües: no disponible
-- Modo de pensamiento (thinking mode), visión o audio: no disponible
-
-La model card únicamente contiene el aviso de subida de pesos y los metadatos de licencia y modelo base.
+- Generación de texto en el dominio del ajuste fino: demostración de teoremas y razonamiento formal en Lean 4.
+- Razonamiento matemático y simbólico orientado a prueba formal, según las etiquetas lean4 y theorem-proving.
+- Compatibilidad con vLLM para inferencia de alto rendimiento, ya que el repositorio está empaquetado específicamente para ese motor.
+- Capacidades multilingües: no disponibles (no se declaran idiomas).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión: ausentes explícitamente ("No vision").
+- Decodificación especulativa: ausente explícitamente ("No draft heads").
+- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-Dado que no se han publicado capacidades, benchmarks ni documentación de uso, no es posible recomendar casos de uso concretos con base en la información disponible. Cualquier aplicación práctica requeriría primero verificar que los pesos estén completos y que el modelo funcione según lo esperado. A modo de advertencia, los siguientes escenarios no pueden confirmarse:
-
-- Atención al cliente automatizada: no disponible, se desconoce la longitud de contexto y el soporte multilingüe.
-- Generación de código en producción: no disponible, no hay datos sobre tool calling ni calidad de código.
-- Razonamiento matemático: no disponible, sin benchmarks publicados.
-- Procesamiento de documentos largos: no disponible, sin longitud de contexto declarada.
-- Agentes autónomos: no disponible, sin información sobre multi-step reasoning.
-- Despliegue en producción: no disponible, los pesos aún no están publicados completos.
+- Demostración automática de teoremas en Lean 4: el modelo está ajustado específicamente para generar pruebas formales verificables por el comprobador de Lean, lo que permite integrarlo en pipelines de verificación formal de software o matemáticas.
+- Asistencia a matemáticos en formalización: dado un enunciado informal, el modelo puede proponer una formalización y una prueba en Lean 4 que el investigador revisa y refina dentro de su entorno de desarrollo.
+- Verificación de corrección de código crítico: en proyectos con requisitos de seguridad, el modelo puede generar especificaciones formales y pruebas de propiedades en Lean 4 para funciones críticas, complementando tests tradicionales.
+- Generación de lemas auxiliares en bibliotecas formales: el modelo puede proponer lemas intermedios y sus pruebas para contribuir a proyectos como Mathlib, acelerando la construcción de bibliotecas verificadas.
+- Evaluación comparativa de modelos de prueba formal: al estar empaquetado para vLLM, sirve como candidato en bancos de prueba internos de theorem proving frente a otros modelos ajustados para Lean 4.
+- Investigación sobre cuantización de modelos MoE especializados: el esquema mixto MXFP4/FP8/BF16 documentado por el autor lo convierte en un caso de estudio útil para medir el impacto de la cuantización en tareas de razonamiento formal.
+- Despliegue en entornos con licencia permisiva: la licencia MIT permite integrarlo en productos comerciales de verificación formal sin las restricciones de licencias más restrictivas.
 
 ## Benchmarks y rendimiento
 
@@ -57,29 +55,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 400 GB, lo que sugiere pesos de gran tamaño, pero sin conocer el número de parámetros ni el formato exacto no se puede estimar la VRAM necesaria.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible; el tamaño del repositorio (400 GB) hace improbable que quepa en una GPU de consumo sin cuantización agresiva, pero no hay datos para confirmarlo.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se especifica el formato de pesos ni si existe versión GGUF.
-- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 501,4 GB, lo que da una cota inferior del almacenamiento necesario para descargar los pesos completos en el esquema de cuantización mixta publicado.
+- VRAM estimada para inferencia: no disponible de forma fiable; el recuento de parámetros no está verificado y el autor advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir de él. Como referencia orientativa, cargar 501,4 GB de pesos requiere del orden de 500 GB de VRAM o memoria agregada, lo que excluye GPUs consumer individuales.
+- GPUs recomendadas: no disponibles en la información proporcionada; por el volumen de pesos, el despliegue requeriría configuraciones multi-GPU de gama数据中心 (A100, H100 o similares) o descarga en CPU/RAM.
+- Cabe en GPU consumer: no, dado el tamaño del repositorio (501,4 GB).
+- Opciones de despliegue: vLLM es el motor para el que está empaquetado el modelo (etiqueta vllm y mención explícita en la model card). Otras opciones (llama.cpp, Ollama, TGI) no están documentadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento ni especificaciones del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` que permitan una comparación rigurosa con alternativas de la misma categoría.
+No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la información proporcionada. La siguiente tabla recoge únicamente los datos disponibles del modelo y marca como "no disponible" los campos de comparación:
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-Eureka-v1-Mixed | no disponible | no disponible | MIT | Hugging Face, 25 descargas |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Pesos incompletos: la model card indica explícitamente que los pesos de precisión mixta se están subiendo y que hay que esperar el índice de pesos y las sumas de comprobación. El modelo no es utilizable hasta que la subida finalice.
-- Sin documentación de entrenamiento: no se describe el dataset, el método de ajuste ni los hiperparámetros, lo que impide evaluar sesgos introducidos por el fine-tune.
-- Sin benchmarks: no hay evidencia publicada de rendimiento, calidad o robustez.
-- Sin información de idiomas: no se puede confirmar el soporte multilingüe ni el rendimiento en castellano.
-- Sin información de contexto: se desconoce la ventana de contexto máxima.
-- Licencia MIT: permite uso comercial, modificación y redistribución, pero el modelo base podría tener condiciones adicionales que no se detallan en la información proporcionada; conviene verificar la licencia del modelo base antes de un uso comercial.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni documentación no es posible estimar la tasa de alucinación.
-- Repositorio sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido probado por la comunidad.
-- Tamaño del repositorio (400 GB): implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
+- La cuantización mixta (MXFP4/FP8/BF16) puede borrar actualizaciones pequeñas del ajuste fino, según advierte el propio autor; el rendimiento en Lean 4 puede degradarse respecto al fine-tune original sin cuantizar.
+- No incluye cabezas de visión ni draft heads, por lo que no admite entrada multimodal ni decodificación especulativa.
+- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de la calidad de las pruebas generadas.
+- El modelo es un ajuste fino de nicho: fuera del dominio de Lean 4 y prueba formal, su comportamiento no está documentado y no se garantiza que conserve las capacidades generales del modelo base.
+- No se declaran idiomas soportados; se desconoce el rendimiento multilingüe.
+- No hay información sobre sesgos, tasas de alucinación ni restricciones de uso más allá de la licencia MIT.
+- El tamaño del repositorio (501,4 GB) y la ausencia de recuento verificado de parámetros dificultan la planificación de recursos; no debe inferirse VRAM a partir del recuento de parámetros.
+- El modelo es muy reciente (diciembre de 2026) y tiene un historial mínimo (25 descargas, 0 likes), lo que reduce la confianza en su madurez para producción.
+- La licencia MIT permite uso comercial, pero el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 puede tener condiciones propias que conviene verificar antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/By-Eureka/DeepSeek-V4.1-Flash-Eureka-v1-Mixed
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Fine-tune original de solo texto: https://huggingface.co/By-Eureka/DeepSeek-V4.1-Flash-Eureka-v1
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en la model card; no se proporciona URL directa en la información disponible)

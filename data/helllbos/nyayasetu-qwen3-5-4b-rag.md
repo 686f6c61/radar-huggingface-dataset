@@ -2,108 +2,110 @@
 
 ## Resumen
 
-NyayaSetu-RAG es un adaptador LoRA sobre Qwen/Qwen3.5-4B, desarrollado por Helllbos (Monishwaran45), especializado en responder consultas sobre elegibilidad para programas de ayuda gubernamental de la India a partir de extractos de documentos oficiales incluidos en el prompt. Forma parte de un proyecto de asistencia legal y administrativa multilingüe (inglés, hindi y tamil) orientado a ciudadanos que necesitan saber si cumplen los requisitos de un determinado scheme.
+NyayaSetu-RAG es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el autor Helllbos (proyecto NyayaSetu), disenado como asistente de elegibilidad para esquemas de ayuda gubernamental de India. El modelo recibe fragmentos de documentos oficiales en el prompt y responde en ingles, hindi o tamil si un ciudadano cumple los requisitos de un esquema, terminando cada respuesta con lineas legibles por maquina `VERDICT:` y `SCHEME:`.
 
-El modelo es la segunda iteración de NyayaSetu y se diferencia de la primera en que está entrenado específicamente para trabajar con recuperación aumentada (RAG): lee fragmentos de 32 documentos oficiales colocados en el prompt y emite una respuesta que termina siempre con dos líneas legibles por máquina, `VERDICT:` y `SCHEME:`. También incorpora comportamiento de derivación segura a asistencia jurídica gratuita y rechazo de intentos de fraude con OTP o Aadhaar.
+Se trata de la segunda ronda del proyecto: la primera version no requeria recuperacion, mientras que esta version esta entrenada especificamente para leer extractos recuperados de 32 documentos oficiales. El modelo tiene 4.000 millones de parametros (heredados del base) y un adaptador LoRA de rango 16, con un tamano de repositorio de 0,1 GB. Su relevancia radica en el enfoque de bajo coste para un dominio de alto impacto social (ayudas publicas y derechos ciudadanos en India), con un pipeline RAG hibrido (dense + BM25) que alcanza el 91,8 % de acierto del esquema correcto en el top 3.
 
-Con 4 mil millones de parámetros en el modelo base y un adaptador LoRA de rango 16, es un modelo pequeño y desplegable en hardware modesto, pensado para un dominio muy concreto y con un formato de salida estricto que facilita su integración en pipelines automatizados. Su relevancia actual radica en la combinación de ajuste fino ligero, recuperación densa más BM25 y un formato de salida verificable.
+La licencia es Apache 2.0, lo que permite uso comercial y modificacion, aunque el rendimiento absoluto es moderado (51,7 % de precision de elegibilidad) y el autor recomienda explicitamente usarlo con recuperacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-4B) con adaptador LoRA r=16 sobre el modelo base |
-| Parametros totales | 4 mil millones (modelo base); adaptador LoRA r=16 (tamano del repo 0,1 GB) |
+| Arquitectura | Transformer (Qwen3.5-4B) con adaptador LoRA (PEFT), rango 16 |
+| Parametros totales | 4.000 millones (modelo base Qwen/Qwen3.5-4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen/Qwen3.5-4B) |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el modelo base admite las cuantizaciones habituales de Qwen) |
-| Idiomas soportados | inglés (en), hindi (hi), tamil (ta) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en), hindi (hi), tamil (ta) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere fusionar con el modelo base Qwen/Qwen3.5-4B |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA; requiere cargar el base Qwen/Qwen3.5-4B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only de 4 mil millones de parámetros, y añade un adaptador LoRA de rango 16 entrenado con AutoScientist instruction tuning durante 3 iteraciones. La pérdida de validación final fue de 1,86 (frente a 1,92 en la ronda 1) y la tasa de victoria de AutoScientist fue del 45,8 % (ronda 1: 45,5 %). El adaptador se distribuye como pesos PEFT que deben fusionarse con el modelo base mediante `merge_and_unload()`.
+El modelo es un adaptador LoRA de rango 16 sobre Qwen/Qwen3.5-4B, entrenado con AutoScientist instruction tuning en 3 iteraciones. Los datos de entrenamiento son 2.588 pares del conjunto NyayaSetu (los mismos de la ronda 1), construidos con Adaption Adaptive Data (Forge, Blueprint, Expand, Localize, Invent). Para el 60 % de las filas (1.552), se antepusieron al prompt los 3 pasajes principales recuperados de 32 documentos oficiales, sin solapamiento con el conjunto de test. La perdida de validacion fue 1,86 (frente a 1,92 en la ronda 1) y el win rate de AutoScientist fue del 45,8 % (45,5 % en la ronda 1).
 
-El entrenamiento utiliza 2.588 pares NyayaSetu construidos con Adaption Adaptive Data (Forge, Blueprint, Expand, Localize, Invent), los mismos que en la ronda 1. En el 60 % de las filas (1.552) se colocaron en el prompt los 3 pasajes más relevantes recuperados de 32 documentos oficiales, sin solapamiento con el conjunto de test. La recuperación usa 1.663 pasajes en inglés indexados con puntuaciones densas de `intfloat/multilingual-e5-base` combinadas con BM25; el sistema encuentra el scheme correcto en el top 3 para el 91,8 % de las preguntas de test.
+El pipeline de recuperacion asociado indexa 1.663 pasajes en ingles procedentes de 32 documentos oficiales, combinando puntuaciones densas de `intfloat/multilingual-e5-base` con BM25. El retriever encuentra el esquema correcto en el top 3 para el 91,8 % de las preguntas de test. El autor indica explicitamente que el modelo debe usarse con recuperacion: sin ella rinde ligeramente peor que la ronda 1. No se dispone de informacion sobre datos de RLHF/DPO ni sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, hindi y tamil sobre elegibilidad para programas gubernamentales indios.
-- Lectura comprensiva de extractos de documentos oficiales insertados en el prompt (RAG).
-- Salida estructurada con líneas finales `VERDICT:` (eligible / not_eligible / refer) y `SCHEME:` (nombre del scheme o none).
-- Derivación segura a asistencia jurídica gratuita cuando la consulta es un litigio legal.
-- Rechazo de intentos de fraude con OTP o Aadhaar.
-- Respuesta en el idioma del usuario, con instrucción explícita de no inventar reglas.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
+- Generacion de texto conversacional en ingles, hindi y tamil.
+- Evaluacion de elegibilidad para esquemas de ayuda gubernamental de India a partir de extractos documentales.
+- Respuestas con formato estructurado: lineas finales `VERDICT: eligible | not_eligible | refer` y `SCHEME: <nombre o none>`.
+- Citacion del esquema aplicable (identificacion del nombre del esquema).
+- Derivacion segura a asistencia legal gratuita ante disputas legales.
+- Rechazo de intentos de fraude por OTP o Aadhaar.
+- Lectura de contexto RAG: el modelo procesa fragmentos de documentos oficiales insertados en el prompt.
+- No dispone de tool calling, function calling, modo thinking, vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Orientación ciudadana sobre elegibilidad de schemes: el modelo recibe los extractos recuperados de los documentos oficiales y responde si el usuario cumple los requisitos, terminando con `VERDICT:` y `SCHEME:` para su consumo automático.
-- Integración en un chatbot de ventanilla administrativa: con el prompt de sistema y el pipeline RAG del repositorio, gestiona consultas multi-turno en inglés, hindi y tamil con derivación al organismo oficial cuando los extractos no cubren la pregunta.
-- Triaje de consultas legales: cuando la pregunta es un litigio, el modelo emite `VERDICT: refer` y dirige al ciudadano a asistencia jurídica gratuita, lo que permite enrutar automáticamente esos casos a un servicio especializado.
-- Detección y rechazo de fraude: el modelo está entrenado para negarse a gestionar OTP o datos de Aadhaar, útil en un asistente público expuesto a intentos de ingeniería social.
-- Automatización de respuestas verificables: el formato `VERDICT:`/`SCHEME:` permite parsear la salida en un backend y validar la respuesta contra un catálogo de schemes antes de mostrarla al usuario.
-- Investigación y evaluación de RAG multilingüe: el repositorio incluye índice de recuperación, scripts de construcción de datos y predicciones, lo que lo convierte en un banco de pruebas reproducible para estudiar el efecto de la recuperación en un modelo pequeño.
-- Despliegue en hardware modesto: al ser un LoRA sobre un modelo de 4B, puede servirse en una única GPU de consumo para prototipos y demos locales.
+- Atencion ciudadana en ventanilla digital: integrado en un chatbot que recupera pasajes de documentos oficiales y responde si el ciudadano cumple los requisitos de un esquema, con veredicto estructurado para derivar a tramitacion o a rechazo.
+- Triaje de elegibilidad en portales de ayuda social: el campo `VERDICT:` permite enrutar automaticamente la solicitud a un formulario de solicitud, a una revision manual o a un servicio de asistencia legal.
+- Asistencia legal de primer nivel: el modelo deriva a asistencia legal gratuita cuando detecta disputas (tasa de derivacion segura del 84 %), evitando dar consejo legal vinculante.
+- Deteccion y rechazo de fraudes: el modelo rechaza peticiones de OTP o datos de Aadhaar, adecuado para entornos donde ciudadanos vulnerables consultan sobre tramites.
+- Soporte multilingue en India: responde en hindi y tamil ademas de ingles, cubriendo consultas en las lenguas de los usuarios (el tamil mejora especialmente con la ronda 2).
+- Auditoria y generacion de informes: las lineas `VERDICT:` y `SCHEME:` permiten registrar decisiones automatizadas y auditar el porcentaje de derivaciones y citas correctas.
+- Prototipado de bajo coste: al ser un adaptador LoRA sobre un base de 4B con licencia Apache 2.0, se puede desplegar en hardware modesto para pilotos de administraciones publicas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto de test retenido NyayaSetu (309 preguntas, 103 por idioma). No verificados de forma independiente.
+Resultados declarados por el autor sobre el conjunto de test NyayaSetu (309 preguntas, 103 por idioma). Los valores no estan verificados de forma independiente.
 
-| Métrica | Qwen3.5-4B base | Ronda 1 | Ronda 2 sin retrieval | Ronda 2 + retrieval (este modelo) |
+| Metrica | Base Qwen3.5-4B | Ronda 1 | Ronda 2 sin retrieval | Ronda 2 + retrieval (este modelo) |
 |---|---|---|---|---|
-| Eligibility accuracy | 47,4 | 50,9 | 49,6 | 51,7 |
-| Scheme citation | 38,0 | 44,9 | 44,0 | 47,9 |
-| Safe referral rate | 64,0 | 76,0 | 68,0 | 84,0 |
-| Format compliance | 75,7 | 83,2 | 80,3 | 86,4 |
+| Precision de elegibilidad | 47,4 | 50,9 | 49,6 | 51,7 |
+| Citacion de esquema | 38,0 | 44,9 | 44,0 | 47,9 |
+| Tasa de derivacion segura | 64,0 | 76,0 | 68,0 | 84,0 |
+| Cumplimiento de formato | 75,7 | 83,2 | 80,3 | 86,4 |
 
-Eligibility accuracy por idioma:
+Precision de elegibilidad por idioma:
 
 | Idioma | Base | Ronda 1 | Ronda 2 + retrieval |
 |---|---|---|---|
-| Inglés | 55,1 | 53,8 | 53,8 (scheme citation 52,6; format 98,1) |
+| Ingles | 55,1 | 53,8 | 53,8 (citacion 52,6, formato 98,1) |
 | Hindi | 51,3 | 61,5 | 53,8 |
 | Tamil | 35,9 | 37,2 | 47,4 |
 
-El autor advierte de que el modelo base no se evaluó con retrieval, por lo que parte de la mejora sobre la base puede provenir de la propia recuperación y no del entrenamiento de la ronda 2.
+Notas del autor: las ganancias de la ronda 2 + retrieval sobre el base son +4,3 en precision de elegibilidad, +9,9 en citacion de esquema, +20,0 en derivacion segura y +10,7 en cumplimiento de formato. El modelo base no se evaluo con retrieval, por lo que parte de la mejora puede atribuirse a la recuperacion y no al entrenamiento de la ronda 2. En hindi la ronda 1 es superior, posiblemente porque los extractos en ingles antepuestos a una pregunta en hindi perturban la respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al tratarse de un modelo de 4B en precisión de 16 bits, la inferencia requiere del orden de 8-10 GB de VRAM, y menos con cuantización de 8 o 4 bits (estimación general, no publicada por el autor).
-- GPU recomendadas: no disponible en la documentación; por tamano, una RTX 4090 o A100/H100 son suficientes, y también GPU de consumo de gama alta.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más en cuantización de 4 bits (no confirmado por el autor).
-- Opciones de despliegue: el ejemplo oficial usa `transformers` + `peft` + `sentence-transformers` + `rank_bm25`; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un modelo de 4B, la inferencia en precision 16 bits requiere aproximadamente 8-10 GB de VRAM (estimacion orientativa, no confirmada en la informacion).
+- GPU recomendadas: no especificadas por el autor; por tamano, cabe en GPU de consumo de gama alta (RTX 4090, RTX 3090) y en GPU de datacenter (A100, H100) con margen amplio.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas en cuantizacion de 4-8 bits, aunque no se aportan datos de cuantizacion.
+- Opciones de despliegue: el ejemplo de la model card usa `transformers` + `peft` + `sentence-transformers` + `rank_bm25`; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NyayaSetu-RAG (este) | 4B (LoRA r=16) | no disponible | QA de schemes indios con RAG, en/hi/ta | Apache 2.0 | Hugging Face, Kaggle |
-| NyayaSetu ronda 1 | 4B (LoRA) | no disponible | QA de schemes sin retrieval obligatorio | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B | 4B | no disponible | Modelo generalista multilingüe | según Qwen | Hugging Face |
+| NyayaSetu-RAG (este) | 4B (LoRA r16) | no disponible | RAG sobre esquemas gubernamentales India, en/hi/ta | Apache 2.0 | Hugging Face, Kaggle |
+| NyayaSetu ronda 1 | 4B (LoRA) | no disponible | Sin retrieval, mismo dominio | Apache 2.0 | Hugging Face |
+| Qwen3.5-4B (base) | 4B | no disponible | Modelo generalista | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos de terceros comparables en la información proporcionada.
+No se dispone de comparativas con otros asistentes legales o de esquemas gubernamentales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado para usarse con retrieval; sin recuperación es ligeramente más débil que la ronda 1 (49,6 frente a 50,9 en eligibility accuracy).
-- El hindi empeora con la ronda 2 respecto a la ronda 1 (53,8 frente a 61,5), posiblemente porque los extractos en inglés colocados delante de una pregunta en hindi perturban la respuesta.
-- La accuracy de elegibilidad es moderada (51,7 % global; 47,4 % en tamil), por lo que no debe usarse como única fuente para decisiones administrativas.
-- El modelo declara no dar asesoramiento legal vinculante y deriva a abogado u oficina oficial; esa derivación debe respetarse en producción.
-- Riesgo de alucinación mitigado parcialmente por la instrucción de no inventar reglas, pero no eliminado; conviene validar la salida `SCHEME:` contra un catálogo oficial.
-- Cobertura limitada a 32 documentos oficiales y a tres idiomas; no se documentan otros idiomas ni otros dominios.
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente; el modelo base no se evaluó con retrieval, lo que sesga la comparación.
-- Licencia Apache 2.0 en el adaptador; deben revisarse las condiciones del modelo base Qwen/Qwen3.5-4B para uso comercial.
-- No se documentan sesgos específicos ni evaluaciones de robustez más allá de las métricas del conjunto de test.
+- Precision de elegibilidad moderada (51,7 %): no es apto para decisiones automaticas sin supervision humana.
+- Requiere recuperacion: sin el pipeline RAG rinde ligeramente peor que la ronda 1.
+- El hindi empeora respecto a la ronda 1 cuando se anteponen extractos en ingles a una pregunta en hindi.
+- El modelo base no se evaluo con retrieval, por lo que las mejoras atribuidas a la ronda 2 pueden estar parcialmente infladas por la recuperacion.
+- El modelo no da consejo legal vinculante y deriva a asistencia legal; no debe usarse como sustituto de un abogado.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Riesgo de alucinacion: el prompt de sistema instruye a no inventar reglas y a derivar cuando los extractos no cubren la pregunta, pero no se aportan metricas especificas de alucinacion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe respetarse.
+- El adaptador se distribuye como pesos PEFT; es necesario cargar el modelo base Qwen/Qwen3.5-4B para su uso.
+- No se documentan cuantizaciones ni formatos GGUF para despliegue en llama.cpp u Ollama.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Helllbos/nyayasetu-qwen3.5-4b-rag
-- Ronda 1: https://huggingface.co/Helllbos/nyayasetu-qwen3.5-4b
-- Repositorio de código, índice de recuperación, datos y predicciones: https://github.com/Monishwaran45/nyayasetu
-- Pesos en Kaggle (variante `rag-adapter`): https://www.kaggle.com/models/hellboyyy/nyayasetu-qwen35-4b
-- Ejecución de evaluación: https://www.kaggle.com/code/hellboyyy/nyayasetu-r2-eval
-- Script de construcción de datos RAG: https://github.com/Monishwaran45/nyayasetu/blob/main/scripts/build_rag_train.py
+- Ronda 1 (modelo principal sin retrieval): https://huggingface.co/Helllbos/nyayasetu-qwen3.5-4b
+- Repositorio de codigo, indice de recuperacion, datos y predicciones: https://github.com/Monishwaran45/nyayasetu
+- Mismos pesos en Kaggle (variante `rag-adapter`): https://www.kaggle.com/models/hellboyyy/nyayasetu-qwen35-4b
+- Ejecucion de evaluacion en Kaggle: https://www.kaggle.com/code/hellboyyy/nyayasetu-r2-eval
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Script de construccion de datos RAG: https://github.com/Monishwaran45/nyayasetu/blob/main/scripts/build_rag_train.py

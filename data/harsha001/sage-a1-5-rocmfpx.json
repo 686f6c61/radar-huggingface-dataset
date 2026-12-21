@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/Sage-A1.5-ROCmFPX",
   "created_at": "2026-10-22T18:31:19.000Z",
-  "updated_at": "2026-12-16T18:01:21.000Z",
+  "updated_at": "2026-12-20T11:12:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 6427,
+  "downloads_30d": 6254,
   "trending_score": 0,
   "parameters": 35505251456,
   "parameters_human": "35.51B",

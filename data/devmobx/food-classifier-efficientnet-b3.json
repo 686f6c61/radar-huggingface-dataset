@@ -42,19 +42,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "Food-101",
-      "metric": "Accuracy",
-      "value": 0.778
-    },
-    {
-      "task": null,
-      "dataset": "Food-101",
-      "metric": "Error Rate",
-      "value": 0.222
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

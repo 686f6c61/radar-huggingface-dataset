@@ -2,87 +2,85 @@
 
 ## Resumen
 
-LFM3-Omni-2B-Abliterated-Arete-NVFP4 es una variante afinada y cuantizada del modelo multimodal LiquidAI/LFM3-Omni-2B, publicada por el usuario balllvin en Hugging Face. El modelo parte de la arquitectura LFM3 Omni de Liquid AI, un modelo any-to-any (texto, imagen y otras modalidades de entrada) de aproximadamente 2.166 millones de parametros, y le aplica dos transformaciones: un proceso de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) y un ajuste fino con el dataset NousResearch/arete-data-pairs. El resultado se distribuye cuantizado en NVFP4, un formato de 4 bits de NVIDIA basado en ModelOpt.
+LFM3-Omni-2B-Abliterated-Arete-NVFP4 es una variante cuantizada a 4 bits en formato NVFP4 del modelo multimodal LFM3-Omni-2B de LiquidAI, publicada por el usuario balllvin. Se trata de un modelo any-to-any (image-text-to-text) que combina la arquitectura LFM3 Omni con dos modificaciones aplicadas por la comunidad: un proceso de abliteration (eliminación de direcciones de rechazo en el espacio de activaciones) y un ajuste fino con el dataset NousResearch/arete-data-pairs. El resultado es un modelo de 2B parámetros orientado a entrada de imagen y texto con salida de texto, con menor tendencia al rechazo que la versión base.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un ejemplo de la practica creciente de publicar derivados abliterated de modelos open weight, orientados a reducir las negativas del modelo ante peticiones que el alineamiento original bloquea. Por otro, muestra la adopcion de NVFP4 como formato de cuantizacion de 4 bits para despliegue eficiente en hardware NVIDIA reciente, con un repositorio de solo 2,9 GB para un modelo multimodal de 2B.
+El modelo parte de LiquidAI/LFM3-Omni-2B y de una variante previa del mismo autor, balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4. La cuantización NVFP4 (4 bits, formato de punto flotante de precisión reducida de NVIDIA, generado con ModelOpt) reduce el tamaño de los pesos a aproximadamente 2.9 GB en el repositorio, lo que facilita su despliegue en GPUs con soporte para FP4. El acceso está restringido (gated) en Hugging Face y requiere aceptar las condiciones de la licencia LFM1.0.
 
-Conviene subrayar que se trata de un modelo derivado de terceros, no oficial de Liquid AI, con licencia heredada lfm1.0 y acceso restringido (gated) en Hugging Face. No se dispone de model card publica con detalles de entrenamiento, benchmarks ni evaluacion de seguridad en la informacion proporcionada.
+Su relevancia radica en que permite ejecutar un modelo omni (visión y texto) de 2B parámetros en hardware de consumo con cuantización de 4 bits, ofreciendo una alternativa sin filtros de rechazo para aplicaciones de investigación y prototipado. No obstante, al ser una modificación comunitaria no oficial, su estabilidad y calidad deben validarse antes de usarla en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal LFM3 Omni (any-to-any, family lfm3_omni) |
-| Parametros totales | 2.166.928.384 |
+| Arquitectura | LFM3 Omni (modelo multimodal any-to-any de LiquidAI; detalles internos no disponibles) |
+| Parametros totales | 2B (según el nombre del modelo; recuento sin verificar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits, ModelOpt); el autor etiqueta tambien 8-bit |
-| Idiomas soportados | en (ingles) |
-| Licencia | lfm1.0 (heredada del modelo base LiquidAI/LFM3-Omni-2B) |
-| Formato de pesos | safetensors (con custom_code, requiere transformers) |
+| Tipos de cuantizacion | NVFP4 (4 bits, punto flotante de precisión reducida), generada con ModelOpt |
+| Idiomas soportados | inglés (en) |
+| Licencia | LFM1.0 (license:other) |
+| Formato de pesos | safetensors (cuantización NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura LFM3 Omni de Liquid AI, disenada para entrada y salida multimodal (pipeline any-to-any, tarea image-text-to-text). No se dispone de informacion detallada sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni composicion exacta del encoder multimodal en la informacion proporcionada. El repositorio incluye codigo personalizado (custom_code), lo que implica que la carga requiere confiar en la implementacion remota del autor o del modelo base.
+El modelo se basa en LFM3-Omni-2B de LiquidAI, una arquitectura multimodal any-to-any que acepta imagen y texto como entrada y produce texto como salida. Los detalles específicos de la arquitectura interna (tipo de transformer, mecanismos de atención, encoder visual) no están disponibles en la información proporcionada. El modelo original de LiquidAI está diseñado para tareas de visión-lenguaje con un tamaño compacto de 2B parámetros.
 
-Sobre el entrenamiento, la informacion disponible indica dos intervenciones: un proceso de abliteration, que consiste en identificar y restar direcciones de activacion asociadas a comportamientos de rechazo, y un ajuste fino posterior con el dataset NousResearch/arete-data-pairs. Tambien figura como modelo base balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4, lo que sugiere una cadena de derivaciones sobre la familia LFM3. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en la etapa original. La cuantizacion a NVFP4 se realizo presumiblemente con NVIDIA ModelOpt, segun las etiquetas del repositorio.
+Sobre esta base, el autor aplicó dos procesos comunitarios: primero, una abliteration para eliminar las direcciones de activación asociadas al rechazo de solicitudes, y segundo, un ajuste fino con el dataset NousResearch/arete-data-pairs. La cuantización final a NVFP4 se realizó con ModelOpt de NVIDIA, un formato de 4 bits en punto flotante diseñado para aprovechar las unidades tensor de las GPUs Blackwell y Ada de NVIDIA. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles.
-- Procesamiento de imagen y texto combinados (image-text-to-text), con pipeline any-to-any.
-- Capacidades multimodales heredadas del modelo base LFM3 Omni; el alcance exacto (audio, video) no esta detallado en la informacion disponible.
-- Comportamiento abliterated: se espera una reduccion de las negativas ante peticiones que el modelo base rechazaria, aunque no hay evaluacion publicada que lo cuantifique.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto a partir de entradas de imagen y texto (image-text-to-text, pipeline any-to-any).
+- Comprensión de imágenes y razonamiento visual básico, heredado del modelo base LFM3-Omni-2B.
+- Generación de texto en inglés.
+- Comportamiento con menor tendencia al rechazo gracias a la abliteration aplicada.
+- Ajuste específico con el dataset Arete, orientado a pares de instrucción-respuesta.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes, modo de razonamiento extendido ni capacidades de audio.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration: el modelo sirve como objeto de estudio para medir como cambia la tasa de rechazo y la calidad de respuesta tras eliminar direcciones de activacion, comparandolo con el LFM3-Omni-2B original en un conjunto fijo de prompts.
-- Prototipado multimodal en local: con 2,9 GB de pesos en NVFP4, permite experimentar con entrada imagen-texto en una unica GPU consumer moderna, util para demos y pruebas de concepto sin infraestructura cloud.
-- Evaluacion de cuantizacion NVFP4: permite comparar la degradacion de calidad frente al modelo en precision completa en tareas de descripcion de imagenes y respuesta visual a preguntas, midiendo la perdida introducida por los 4 bits.
-- Generacion de descripciones y etiquetado de imagenes: el pipeline image-text-to-text puede emplearse para anotar lotes de imagenes en ingles dentro de pipelines de datos, siempre que la licencia y el acceso lo permitan.
-- Asistente conversacional sin filtros para entornos controlados: en escenarios de investigacion donde se necesita estudiar respuestas del modelo sin rechazos, el ajuste abliterated reduce la friccion, con las advertencias de seguridad correspondientes.
-- Base para nuevos ajustes finos: al ser un checkpoint cuantizado y ligero, puede servir como punto de partida para experimentos de adaptacion con LoRA en tareas especificas en ingles, aunque la cuantizacion NVFP4 complica el entrenamiento directo.
+- Prototipado de asistentes visuales en investigación: el modelo acepta imagen y texto y devuelve texto, por lo que puede usarse para describir imágenes, responder preguntas sobre capturas de pantalla o extraer información de diagramas en entornos de experimentación con hardware de consumo.
+- Evaluación de técnicas de abliteration: investigadores que estudian la eliminación de direcciones de rechazo pueden usar esta variante como caso de estudio comparándola con la versión base de LiquidAI para medir el impacto en la calidad y en la tasa de rechazo.
+- Despliegue en GPUs con soporte FP4: al estar cuantizado en NVFP4, el modelo puede ejecutarse en tarjetas NVIDIA Ada o Blackwell con menor huella de memoria que la versión en precisión completa, adecuado para entornos de desarrollo con VRAM limitada.
+- Generación de descripciones de imágenes en pipelines de datos: puede integrarse en flujos de etiquetado automático de imágenes para construir datasets, siempre que la licencia LFM1.0 lo permita en el contexto de uso.
+- Experimentos de ajuste fino posterior: al ser un modelo de 2B parámetros en 4 bits, sirve como punto de partida para LoRA o adaptadores en tareas específicas de visión-lenguaje en entornos académicos.
+- Benchmarking comparativo de cuantizaciones: permite comparar el rendimiento de NVFP4 frente a otras cuantizaciones (GGUF, AWQ, GPTQ) del mismo modelo base en tareas multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 2,9 GB en NVFP4; se necesita ademas memoria para el encoder multimodal, el KV cache y overhead del runtime, por lo que conviene prever un margen adicional sobre esos 2,9 GB.
-- GPU recomendadas: hardware NVIDIA con soporte de FP4, es decir, generaciones Blackwell (B200, RTX 50xx) para aprovechar el formato de forma nativa; en GPU Ampere o Ada (A100, H100, RTX 4090) la cuantizacion puede requerir de-cuantizacion o kernels alternativos y perder parte de la ventaja.
-- Cabe en GPU consumer: si, en principio, en tarjetas con al menos 8 GB de VRAM, aunque el rendimiento optimo depende del soporte NVFP4 del hardware.
-- Opciones de despliegue: transformers con custom_code (via requerida por el repositorio); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 2.9 GB en pesos NVFP4; se estima un uso de VRAM de entre 3 y 4 GB para los pesos, más el overhead de activaciones y del encoder visual (estimación orientativa, no confirmada).
+- GPU recomendadas: tarjetas NVIDIA con soporte nativo para FP4 (arquitecturas Ada y Blackwell, como RTX 4090, RTX 5090, L40S, H100). El soporte de NVFP4 en GPUs anteriores (Ampere, Turing) puede requerir de-cuantización o kernels específicos.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090, RTX 5090 y GPUs con 8 GB o más de VRAM, siempre que el runtime soporte NVFP4.
+- Opciones de despliegue: transformers (librería declarada en el repositorio, con custom_code), potencialmente vLLM o TGI si añaden soporte NVFP4; llama.cpp y Ollama no soportan NVFP4 de forma nativa.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B-Abliterated-Arete-NVFP4 | 2,17B | no disponible | any-to-any | lfm1.0 | Gated en HF |
-| LiquidAI/LFM3-Omni-2B (base) | ~2B | no disponible | any-to-any | lfm1.0 | HF (oficial) |
-| balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4 | ~1,7B | no disponible | no disponible | no disponible | HF (derivado) |
+| LFM3-Omni-2B-Abliterated-Arete-NVFP4 | 2B | no disponible | imagen-texto a texto | LFM1.0 | gated en Hugging Face |
+| LiquidAI/LFM3-Omni-2B (base) | 2B | no disponible | imagen-texto a texto | LFM1.0 | Hugging Face (oficial) |
+| balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4 | 1.7B | no disponible | texto | LFM1.0 | gated en Hugging Face |
 
-La comparacion con alternativas de otros fabricantes (por ejemplo, modelos multimodales pequenos de Qwen, Gemma o SmolVLM) no esta disponible en la informacion proporcionada, ya que no se aportan datos de rendimiento que permitan una comparacion rigurosa.
+La variante base de LiquidAI es la referencia oficial y carece de abliteration ni ajuste con Arete. La variante de 1.7B del mismo autor es solo de texto y sirve como antecedente del proceso aplicado. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado no oficial: no ha sido validado por Liquid AI y puede presentar comportamientos distintos al LFM3-Omni-2B original.
-- Abliteration sin evaluacion publica: no hay datos que midan la perdida de capacidades, el aumento de respuestas nocivas ni la tasa de rechazo resultante; el proceso puede degradar la coherencia y la utilidad en tareas sensibles.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje de este tamano, agravado por el ajuste fino y la cuantizacion a 4 bits, sin benchmarks que lo cuantifiquen.
-- Solo ingles: la etiqueta de idioma declara unicamente en, por lo que el rendimiento en castellano no esta garantizado.
-- Licencia lfm1.0: es una licencia propia de Liquid AI con posibles restricciones de uso comercial; debe revisarse antes de cualquier despliegue en produccion. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Cuantizacion NVFP4: puede introducir degradacion de calidad frente al modelo en precision completa, especialmente en tareas multimodales finas; no hay evaluacion comparativa publicada.
-- Custom code: la carga del modelo requiere ejecutar codigo remoto del repositorio, lo que implica un riesgo de seguridad y de cadena de suministro.
-- Uso responsable: al tratarse de un modelo abliterated, no es adecuado para aplicaciones orientadas al publico sin capas adicionales de moderacion.
+- Modelo comunitario no oficial: no está validado por LiquidAI; la abliteration y el ajuste con Arete pueden degradar la calidad, la coherencia y la seguridad del modelo base.
+- La abliteration elimina mecanismos de rechazo, lo que aumenta el riesgo de generar contenido inapropiado o dañino; no es adecuado para aplicaciones orientadas al público sin filtros adicionales.
+- Riesgo de alucinación inherente a modelos de 2B parámetros, especialmente en tareas visuales complejas.
+- Soporte exclusivo de inglés; no se garantiza un rendimiento correcto en castellano u otros idiomas.
+- Licencia LFM1.0 con restricciones: es necesario revisar los términos para uso comercial; el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- La cuantización NVFP4 puede introducir pérdida de precisión frente a la versión en BF16/FP16 del modelo base.
+- El soporte de NVFP4 depende del runtime y de la GPU; en hardware sin soporte nativo el rendimiento puede degradarse o requerir conversión.
+- No se dispone de información sobre la longitud de contexto, lo que limita la planificación de casos de uso con entradas largas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/balllvin/LFM3-Omni-2B-Abliterated-Arete-NVFP4
+- Hugging Face: https://huggingface.co/balllvin/LFM3-Omni-2B-Abliterated-Arete-NVFP4
 - Modelo base oficial: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Modelo base derivado: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4
-- Dataset de ajuste fino: https://huggingface.co/datasets/NousResearch/arete-data-pairs
+- Variante previa del autor: https://huggingface.co/balllvin/LFM3-1.7B-Abliterated-Arete-NVFP4
+- Dataset de ajuste: https://huggingface.co/datasets/NousResearch/arete-data-pairs

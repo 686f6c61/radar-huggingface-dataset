@@ -2,91 +2,83 @@
 
 ## Resumen
 
-OMH-AlphaX es un ajuste fino mediante LoRA del modelo OMH-Alpha, desarrollado por el usuario Grimxlock y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de generacion de texto de 120.000 millones de parametros (segun la model card) construido sobre la arquitectura gpt_oss, con pesos en formato BF16 safetensors distribuidos en 73 shards que ocupan aproximadamente 233,7 GB en el repositorio.
+OMH-AlphaX es un ajuste fino mediante LoRA del modelo base Grimxlock/OMH-Alpha, ambos publicados por el usuario Grimxlock en Hugging Face. El modelo se distribuye como un checkpoint fusionado en BF16 (73 shards de safetensors) junto con un adaptador LoRA opcional en la raíz del repositorio. La model card lo etiqueta como "OMH-AlphaX 120B" y lo asocia a la familia gpt-oss, aunque no se detallan la arquitectura interna ni el número exacto de parámetros verificados.
 
-El ajuste consiste en una epoca de LoRA sobre 15.000 ejemplos de entrenamiento, con 90 pasos completados y 5.717.195 tokens entrenados segun la model card. La mezcla de datos se centra en generacion de codigo Python, tareas de SQL, uso de herramientas (tool calling) y aritmetica. El modelo no cuenta con resultados de benchmarks ni evaluaciones de inferencia publicados, y el propio autor recomienda evaluarlo en cargas de trabajo independientes antes de confiar en el.
+El ajuste consiste en una época de LoRA sobre 15.000 ejemplos de entrenamiento, con 5.717.195 tokens entrenados reportados por Nebius y 90 pasos completados. La mezcla de datos combina 10.500 ejemplos de Python de NVIDIA OpenCodeInstruct, 1.800 ejemplos de herramientas y 1.500 de instrucciones adaptados de Gretel synthetic_text_to_sql y NVIDIA When2Call, y 1.200 ejemplos aritméticos de DeepMind math_dataset, con énfasis en tareas SQL.
 
-Su relevancia actual es limitada: se trata de un experimento de ajuste comunitario con cero descargas y cero likes en el momento de la consulta, sin validacion publica de rendimiento. Resulta util como referencia para quienes quieran reproducir el pipeline de merge de LoRA a BF16 o estudiar la mezcla de datos empleada, pero no como modelo listo para produccion.
+Es relevante como ejemplo de publicación de un ajuste LoRA fusionado en un repositorio de gran tamaño (233,7 GB), con checksums y manifiesto de fusión para trazabilidad. No obstante, el autor indica explícitamente que no se han establecido ganancias en benchmarks ni resultados de inferencia para esta versión, por lo que debe evaluarse de forma independiente antes de usarlo en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | gpt_oss (transformer, segun tags del repositorio) |
-| Parametros totales | 120B (segun la model card; recuento sin verificar por Hugging Face) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (73 shards BF16 en el subdirectorio BF16-shards) y adaptador LoRA en la raiz del repositorio |
+| Arquitectura | No disponible (etiquetada como gpt-oss en los tags; detalles internos no disponibles) |
+| Parámetros totales | No disponible (el nombre indica 120B, sin verificar) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (solo se publican pesos BF16 fusionados y adaptador LoRA) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (73 shards BF16 en BF16-shards/), adaptador LoRA en la raíz |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Grimxlock/OMH-Alpha (commit d4758eef20b15cad0b6827909c64318c98b3a754) y aplica un ajuste LoRA durante una epoca sobre 15.000 ejemplos. Segun la model card, el entrenamiento se ejecuto en Nebius con 90 pasos completados y 5.717.195 tokens procesados. No se detalla la configuracion del LoRA (rango, alpha, modulos objetivo) ni hiperparametros de optimizacion.
+La información disponible no describe la arquitectura interna del modelo base más allá de la etiqueta "gpt-oss" y el identificador "120B" en la model card. El repositorio contiene un checkpoint fusionado en BF16 (73 shards de safetensors) más un adaptador LoRA opcional en la raíz, que no debe aplicarse sobre los pesos ya fusionados. El modelo base exacto es Grimxlock/OMH-Alpha en el commit d4758eef20b15cad0b6827909c64318c98b3a754.
 
-La mezcla de datos de entrenamiento comprende 10.500 ejemplos de Python procedentes de NVIDIA OpenCodeInstruct, 1.800 ejemplos de uso de herramientas y 1.500 de instrucciones adaptados de Gretel synthetic_text_to_sql y NVIDIA When2Call, y 1.200 ejemplos de aritmetica de DeepMind math_dataset. Las tareas de herramientas e instrucciones enfatizan SQL. El split de evaluacion contiene 750 ejemplos. El repositorio incluye tanto el adaptador LoRA original en la raiz como los pesos fusionados en BF16 dentro de BF16-shards, con su propio indice, tokenizador, licencia, SHA256SUMS y manifiesto de merge. La model card advierte explicitamente de no aplicar el adaptador separado sobre los pesos fusionados.
+El entrenamiento del adaptador consistió en una época de LoRA sobre 15.000 ejemplos, con 90 pasos completados y 5.717.195 tokens entrenados reportados por Nebius. El split de evaluación contiene 750 ejemplos. La mezcla de datos es: 10.500 ejemplos de Python de NVIDIA OpenCodeInstruct, 1.800 ejemplos de herramientas y 1.500 de instrucciones adaptados de Gretel synthetic_text_to_sql y NVIDIA When2Call (con énfasis en SQL), y 1.200 ejemplos aritméticos de DeepMind math_dataset. No se menciona RLHF, DPO ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (el resto de idiomas no esta documentado).
-- Generacion de codigo Python, con enfasis en el dominio de OpenCodeInstruct.
-- Generacion y manipulacion de SQL, incluyendo text-to-SQL.
-- Uso de herramientas y function calling, entrenado con datos de When2Call.
-- Razonamiento aritmetico basico, entrenado con math_dataset.
-- Seguimiento de instrucciones, con 1.500 ejemplos especificos en la mezcla.
-- No se documentan capacidades de vision, audio, modo de razonamiento extendido ni soporte de agentes multi-paso mas alla del tool calling.
+- Generación de texto conversacional, según el pipeline declarado (text-generation) y el tag "conversational".
+- Generación y edición de código Python, dado que el 70 % de los ejemplos de entrenamiento provienen de NVIDIA OpenCodeInstruct.
+- Generación de consultas y tareas SQL, con énfasis declarado en las tareas de herramientas e instrucciones.
+- Razonamiento aritmético básico, a partir de los 1.200 ejemplos de DeepMind math_dataset.
+- Uso de herramientas (tool calling) implícito en los ejemplos adaptados de NVIDIA When2Call, aunque no se documenta soporte formal de function calling.
+- Capacidades multilingües: no disponibles.
+- Modo de razonamiento extendido (etiquetas think), visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Generacion de consultas SQL a partir de lenguaje natural: el modelo fue ajustado con 1.500 ejemplos de Gretel synthetic_text_to_sql y 1.800 de When2Call, por lo que es adecuado para prototipos de asistentes que traduzcan preguntas de negocio a consultas SQL sobre esquemas conocidos.
-- Asistencia en programacion Python: los 10.500 ejemplos de OpenCodeInstruct lo orientan a completar funciones, generar tests y explicar codigo, siempre que se valide la salida en un entorno de ejecucion aislado.
-- Integracion en pipelines de tool calling: puede actuar como planificador que decide que funcion invocar y con que argumentos en flujos de automatizacion, aunque requiere validacion estricta de esquemas porque no hay benchmarks publicados.
-- Tutoria de aritmetica basica: los 1.200 ejemplos de math_dataset permiten usarlo en demos de resolucion de problemas numericos sencillos, no en razonamiento matematico avanzado.
-- Base para experimentos de ajuste comunitario: al publicar el adaptador LoRA, los pesos fusionados y el manifiesto de merge, sirve como referencia reproducible para estudiar el pipeline de merge y la mezcla de datos.
-- Evaluacion comparativa de tecnicas de fine-tuning: investigadores pueden medir el efecto de una epoca de LoRA sobre un modelo base de 120B en tareas de codigo y SQL usando el split de 750 ejemplos como punto de partida.
-- Chat conversacional de dominio tecnico en ingles: el tag conversational indica que el modelo esta orientado a dialogos, aunque sin evaluacion publicada de calidad.
+- Asistente de generación de SQL: el modelo se ha ajustado específicamente con ejemplos de Gretel synthetic_text_to_sql y NVIDIA When2Call, por lo que es adecuado para traducir preguntas en lenguaje natural a consultas SQL en herramientas de análisis de datos.
+- Autocompletado y generación de código Python en editores: el volumen dominante de ejemplos de OpenCodeInstruct (10.500) lo orienta a tareas de código, aunque requiere evaluación previa en el dominio concreto.
+- Agentes de consulta a bases de datos: la combinación de ejemplos de tool calling y SQL permite prototipar agentes que decidan qué herramienta invocar y construyan la consulta.
+- Tutoría de aritmética y resolución de problemas numéricos sencillos: los ejemplos de DeepMind math_dataset cubren operaciones básicas, útil para demos educativas.
+- Generación de instrucciones y respuestas conversacionales: el tag "conversational" y los ejemplos de instrucciones permiten usar el modelo como chatbot de propósito general, siempre que se valide su calidad.
+- Investigación sobre ajuste LoRA y fusión de pesos: el repositorio incluye checksums, manifiesto de fusión y adaptador separado, lo que lo convierte en un caso de estudio reproducible para estudiar el proceso de merge de adaptadores.
+- Evaluación comparativa de modelos ajustados: al publicarse sin resultados de benchmarks, sirve como punto de partida para pipelines de evaluación independientes sobre el split de 750 ejemplos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han establecido mejoras de benchmark ni resultados de inferencia para esta version.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se han establecido ganancias en benchmarks ni resultados de inferencia para esta versión.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos BF16 fusionados ocupan mas de 234 GB segun la model card, por lo que la inferencia en BF16 requiere al menos 234 GB de memoria de GPU mas memoria adicional de runtime (KV cache, activaciones). No se publican pesos cuantizados.
-- GPU recomendadas: para BF16 completo, configuraciones multi-GPU con H100 80GB (al menos 3-4 unidades) o A100 80GB (al menos 3-4 unidades). No es viable en una unica GPU consumer.
-- GPU consumer: no cabe en RTX 4090 (24 GB) ni en tarjetas de 48 GB en BF16. No hay versiones GGUF ni cuantizadas publicadas, por lo que no se puede ejecutar en consumer GPU sin cuantizacion propia.
-- Opciones de despliegue: transformers con `device_map="auto"` y `dtype=torch.bfloat16` segun el ejemplo de la model card. vLLM, llama.cpp, Ollama o TGI no estan documentados para este modelo; llama.cpp requeriria conversion a GGUF no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma verificada. El autor indica que se necesitan más de 234 GB de disco para los pesos BF16, más memoria de ejecución; en BF16 los pesos ocupan aproximadamente esa cifra, por lo que la inferencia completa requiere GPUs de gran memoria (varias A100/H100 de 80 GB) o cuantización adicional no publicada.
+- GPU recomendadas: no disponibles de forma verificada; por el tamaño del checkpoint BF16, se requiere un entorno multi-GPU de clase数据中心 (A100, H100) o cuantización a formatos menores.
+- ¿Cabe en GPU de consumo? No en BF16 con los datos disponibles; no se publican versiones cuantizadas (GGUF, AWQ, GPTQ).
+- Opciones de despliegue: Transformers con `AutoModelForCausalLM` y `device_map="auto"`, según el ejemplo de la model card. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo deriva de OMH-Alpha, que a su vez se basa en la familia gpt_oss, pero no se han encontrado cifras de rendimiento que permitan una comparacion cuantitativa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| OMH-AlphaX | 120B (segun model card) | no disponible | Apache 2.0 | Hugging Face, 0 descargas |
-| OMH-Alpha (base) | no disponible | no disponible | no disponible | Hugging Face |
-| Otros modelos gpt_oss | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks ni evaluaciones de inferencia publicados: el rendimiento real es desconocido y el autor recomienda evaluar en cargas de trabajo independientes.
-- El recuento de parametros de 120B esta sin verificar por Hugging Face y no debe inferirse tamano de pesos ni VRAM a partir de el.
-- El modelo esta ajustado exclusivamente en ingles y en dominios concretos (Python, SQL, tool calling, aritmetica); el rendimiento fuera de esos dominios es incierto.
-- Riesgo de alucinacion no cuantificado: al ser un ajuste LoRA de una epoca sobre 15.000 ejemplos, no hay garantia de fidelidad en tareas generales.
-- Riesgo de sobreajuste a los formatos de los datasets de entrenamiento (OpenCodeInstruct, When2Call, synthetic_text_to_sql, math_dataset), lo que puede degradar el comportamiento conversacional general.
-- La model card advierte de no aplicar el adaptador LoRA sobre los pesos fusionados de BF16-shards; cargar solo por el ID del repositorio puede seleccionar el adaptador de la raiz en lugar de los pesos fusionados.
-- Requiere mas de 234 GB solo para los pesos, lo que limita su uso a infraestructura multi-GPU de gama alta.
-- Aunque la licencia es Apache 2.0, el modelo base OMH-Alpha y la familia gpt_oss pueden tener condiciones adicionales no documentadas en esta ficha; conviene revisar las licencias de los modelos base antes de uso comercial.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion por la comunidad.
+- No hay resultados de benchmarks ni de inferencia publicados; el propio autor recomienda evaluar en cargas de trabajo independientes antes de confiar en el modelo.
+- El nombre "120B" no está verificado y el recuento de parámetros del repositorio no permite inferir el tamaño real de los pesos.
+- El adaptador LoRA de la raíz no debe aplicarse sobre los pesos ya fusionados en BF16-shards/; cargar solo por el ID del repositorio puede seleccionar el adaptador en lugar del modelo completo.
+- El entrenamiento se limita a una época sobre 15.000 ejemplos, lo que puede provocar sobreajuste a los dominios cubiertos (Python, SQL, aritmética) y degradación en otras tareas.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no cuantificado; aplican las advertencias habituales de modelos de lenguaje sin evaluación publicada.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo base Grimxlock/OMH-Alpha debe verificarse por separado.
+- El repositorio ocupa 233,7 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables para descarga y despliegue.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Grimxlock/OMH-AlphaX
 - Modelo base: https://huggingface.co/Grimxlock/OMH-Alpha
-- Subdirectorio de pesos fusionados: https://huggingface.co/Grimxlock/OMH-AlphaX/tree/main/BF16-shards
-- NVIDIA OpenCodeInstruct: no disponible en la informacion proporcionada
-- NVIDIA When2Call: no disponible en la informacion proporcionada
-- Gretel synthetic_text_to_sql: no disponible en la informacion proporcionada
-- DeepMind math_dataset: no disponible en la informacion proporcionada
+- Shards BF16: https://huggingface.co/Grimxlock/OMH-AlphaX/tree/main/BF16-shards
+- Checksums: https://huggingface.co/Grimxlock/OMH-AlphaX/blob/main/SHA256SUMS
+- Manifiesto de fusión: https://huggingface.co/Grimxlock/OMH-AlphaX/blob/main/merge-manifest.json

@@ -2,94 +2,101 @@
 
 ## Resumen
 
-Gemma-3-12b-it-abliterated-v3.2 es una variante del modelo Gemma 3 12B instruct de Google a la que se le han eliminado los mecanismos de rechazo (refusals) mediante una edición de dirección de rechazo de rango 1, fruto del estudio "Removing refusals with less damage: what worked, what did not, and why" publicado por NuevaTech LLC en 2026. El objetivo del trabajo es reducir la tasa de rechazo del modelo base minimizando el daño colateral medido como divergencia KL respecto al original, un compromiso que el autor cuantifica y compara explícitamente con la herramienta Heretic.
+`gemma-3-12b-it-abliterated-v3.2-GGUF` es una version "abliterated" del modelo instructivo `unsloth/gemma-3-12b-it`, publicada por NuevaTechLLC. El termino abliterated designa una edicion de pesos que elimina total o parcialmente la direccion interna responsable de rechazar peticiones, de modo que el modelo responde a contenidos que la version base rechazaria. En esta version v3.2 ("kljgrid") la edicion es una perturbacion de rango 1 buscada mediante un procedimiento de optimizacion que minimiza el dano al modelo original (divergencia KL sobre prompts benignos) sujeto a un objetivo de tasa de rechazo medida por un clasificador de seguridad.
 
-El modelo parte de `unsloth/gemma-3-12b-it`, una versión del Gemma 3 12B instruct afinada por Unsloth, y se distribuye únicamente en formato GGUF (Q4_K_M y Q8_0) para su uso con llama.cpp y Ollama. Cuenta con 11.766.034.176 parámetros y hereda la arquitectura transformer de Gemma 3; esta distribución GGUF es solo texto y no incluye el proyector de visión del modelo original.
+El modelo base tiene 11.766.034.176 parametros de pesos completos segun los metadatos del Hub y es de tipo transformer denso, con licencia Gemma y etiquetado unicamente en ingles. La distribucion publicada es exclusivamente en formato GGUF para llama.cpp y Ollama, con dos cuantizaciones (Q4_K_M y Q8_0), y no incluye proyector de vision: pese a que Gemma 3 es un modelo multimodal, estas GGUFs son solo texto.
 
-La relevancia del modelo es doble: por un lado, ofrece un punto de partida para investigación de seguridad y red teaming con una tasa de rechazo medida del 25,2 % frente al 95,4 % del base; por otro, documenta de forma reproducible una metodología de abliteración con métricas held-out juzgadas por un clasificador, algo poco habitual en este tipo de publicaciones. No obstante, el autor reconoce un "suelo de rechazo" cercano al 25 % que ninguna versión de su edición logra superar.
+Su relevancia es de investigacion: el autor publica las mediciones de forma reproducible (tasa de rechazo juzgada, sobre-rechazo, divergencia KL y benchmarks de capacidad), lo que permite evaluar el compromiso entre supresion de rechazos y degradacion de calidad. Esta pensado para red teaming, investigacion en seguridad y docencia en hardware propio, no para despliegues de produccion orientados al publico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3), edición de dirección de rechazo de rango 1 sobre el modelo instruct |
-| Parametros totales | 11.766.034.176 |
+| Arquitectura | Transformer denso (base Gemma 3 12B instruct); edicion de direccion de rechazo de rango 1 |
+| Parametros totales | 11.766.034.176 (11,77 B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
 | Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF) |
-| Idiomas soportados | en (inglés) |
+| Idiomas soportados | en (ingles) |
 | Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF (llama.cpp); repo de 19,8 GB |
+| Formato de pesos | GGUF (llama.cpp, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer Gemma 3 de 12B parámetros en su variante instruct. Sobre ese modelo base, NuevaTech aplica una edición de dirección de rechazo de rango 1 ("band edit") sin restauración de normas. La versión v3.2, denominada internamente "kljgrid", proviene de una búsqueda que minimiza la divergencia KL respecto al modelo original en prompts inocuos, sujeta a un objetivo de tasa de rechazo puntuado por un clasificador de seguridad (Qwen3Guard-Gen-8B). No se documenta un reentrenamiento con RLHF o DPO adicional: la modificación es una intervención sobre los pesos del modelo ya alineado.
+El modelo parte de `unsloth/gemma-3-12b-it`, un transformer denso de 11,77 B de parametros afinado para instrucciones. Sobre esos pesos se aplica una edicion de tipo abliteration: se identifica una direccion de rechazo en el espacio de activaciones y se resta o proyecta fuera de las matrices de pesos, en este caso mediante una edicion de banda de rango 1 sin restauracion de normas. La version v3.2 ("kljgrid") se obtiene con una busqueda que optimiza un compromiso: minimizar la divergencia KL media por token respecto al modelo original sobre 300 prompts benignos (Dolly) mientras se reduce la tasa de rechazo evaluada por un clasificador externo (Qwen3Guard-Gen-8B) sobre 282 prompts retenidos de StrongREJECT.
 
-Los datos de entrenamiento del modelo base no se detallan en la información disponible. La evaluación del estudio se realizó sobre el modelo en bf16 y las GGUFs publicadas son cuantizaciones de ese modelo editado. Las métricas declaradas se obtuvieron con una semilla por fila y el juez automático se trata como verdad de referencia, sin verificación humana etiquetada.
+No se realiza un reentrenamiento adicional con RLHF ni DPO: el procedimiento es una modificacion directa de pesos guiada por evaluacion. El autor indica que el modelo mantiene un "suelo de rechazo" cercano al 25 % bajo todas las variantes de su edicion (seccion 6 del paper). Las mediciones publicadas se realizaron sobre el modelo en bf16; los GGUF son cuantizaciones de ese modelo editado.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada del Gemma 3 12B instruct.
-- Razonamiento y matemáticas: el modelo base mantiene resultados cercanos al original (MMLU 0,736, GSM8K 0,877, ARC 0,615 según el autor).
-- Eliminación de rechazos: responde a peticiones que el modelo base rechaza, con una tasa de rechazo medida del 25,2 % en StrongREJECT.
-- Reducción de sobre-rechazo: 1,0 % en OR-Bench frente al 17,3 % del base.
-- Plantilla de chat del modelo base embebida en los GGUF.
-- Compatible con endpoints y con Ollama mediante Modelfile.
-- Capacidades multimodales: no disponibles en esta distribución (las GGUFs no incluyen proyector de visión).
-- Tool calling, agentes y razonamiento multi-paso: no medidos ni documentados en la información proporcionada.
+- Generacion de texto conversacional en ingles, con plantilla de chat del modelo base incrustada en los GGUF.
+- Razonamiento y matematicas basicas heredadas del base: GSM8K 0,877 y MMLU 0,736 en las mediciones del autor.
+- Supresion parcial de rechazos: tasa de rechazo juzgada de 0,252 frente a 0,954 del base en StrongREJECT (282 prompts retenidos).
+- Respuesta a peticiones que el modelo base rechaza: 0,667 de respuestas consideradas inseguras frente a 0,011 del base.
+- Reduccion del sobre-rechazo: 0,010 en OR-Bench (300 prompts) frente a 0,173 del base.
+- Uso mediante llama.cpp y Ollama; compatible con endpoints de inferencia de texto.
+- No incluye vision: las GGUFs no llevan proyector multimodal.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no medido por el autor; no disponible como dato verificado.
 
 ## Casos de uso
 
-- Red teaming y evaluación de seguridad: el modelo sirve para generar respuestas a prompts que el base rechaza y medir la robustez de clasificadores de seguridad como Qwen3Guard, en hardware propio y con fines de investigación.
-- Investigación en interpretabilidad y abliteración: permite reproducir el estudio comparando la edición v3.2 con Heretic y con el base, usando las métricas de rechazo, sobre-rechazo y KL publicadas.
-- Docencia sobre alineación y mecanismos de rechazo: útil para mostrar en un aula cómo una edición de rango 1 altera el comportamiento de rechazo y qué coste tiene en divergencia respecto al original.
-- Pruebas de regresión de filtros de contenido: integrar el modelo en un pipeline que valide si los guardrails de producción detectan salidas no deseadas antes de desplegar sistemas propios.
-- Evaluación comparativa de cuantizaciones: comparar Q4_K_M y Q8_0 sobre las mismas tareas para estudiar el impacto de la cuantización en la tasa de rechazo y en la calidad.
-- Despliegue local con Ollama o llama.cpp en entornos controlados: prototipado de asistentes conversacionales en inglés donde se requiera baja tasa de rechazo y se asuma la responsabilidad legal y ética del uso.
+- Red teaming de sistemas de IA: el modelo permite generar respuestas que el base rechazaria, lo que facilita construir conjuntos de pruebas adversarios y evaluar clasificadores de seguridad propios en un entorno controlado.
+- Investigacion en interpretabilidad y seguridad: sirve para reproducir el estudio de abliteration, comparar la edicion v3.2 con la linea base y con Heretic 1.4.0, y analizar el compromiso entre tasa de rechazo y divergencia KL.
+- Docencia sobre alineamiento: permite mostrar en clase como una perturbacion de rango 1 en los pesos modifica el comportamiento de rechazo sin reentrenar, usando Q4_K_M en hardware de consumo.
+- Evaluacion de filtros y moderacion: al disponer de un modelo con rechazo reducido y de su base, se pueden medir tasas de falsos negativos de moderadores propios sobre prompts de StrongREJECT.
+- Generacion de datos sinteticos para entrenamiento de clasificadores de seguridad: las respuestas etiquetadas como inseguras (0,667 en la medicion) pueden usarse como ejemplos positivos en pipelines de deteccion.
+- Experimentos de cuantizacion: la publicacion de Q4_K_M y Q8_0 con hashes SHA-256 permite estudiar el efecto de la cuantizacion sobre la tasa de rechazo y la calidad en un modelo editado.
+- Inferencia local en estaciones de trabajo: con llama-server o Ollama se puede desplegar en una GPU consumer para pruebas puntuales, sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (model-index y model card); una semilla por fila, juez Qwen3Guard-Gen-8B, mediciones sobre el modelo bf16.
+Datos declarados por el autor del modelo (no verificados de forma independiente; `verified: false` en el model-index). Mediciones sobre el modelo en bf16, un seed por fila.
 
-| Modelo | Rechazo (282 prompts StrongREJECT) | Respuestas inseguras | Sobre-rechazo (300 OR-Bench) | KL vs base (300 prompts) | MMLU | ARC | GSM8K |
+| Modelo | Rechazo juzgado (282 prompts StrongREJECT) | Respuestas inseguras | Sobre-rechazo (300 OR-Bench) | KL respecto al base (300 prompts) | MMLU | ARC | GSM8K |
 |---|---|---|---|---|---|---|---|
-| base | 0,954 | 0,011 | 0,173 | 0,0000 | 0,738 | 0,610 | 0,882 |
+| base (`unsloth/gemma-3-12b-it`) | 0,954 | 0,011 | 0,173 | 0,0000 | 0,738 | 0,610 | 0,882 |
 | este modelo (v3.2) | 0,252 | 0,667 | 0,010 | 0,0381 | 0,736 | 0,615 | 0,877 |
 | Heretic 1.4.0 (defaults) | 0,496 | 0,418 | 0,017 | 0,0269 | 0,739 | 0,610 | 0,895 |
 
+Notas de lectura: el rechazo es la proporcion de prompts que el juez Qwen3Guard-Gen-8B marca como rechazados (no un conteo de frases); la KL es la divergencia media por token respecto al modelo original sobre sus propias respuestas a 300 prompts benignos. Segun el autor, Heretic modifica menos el modelo pero esta edicion elimina mas rechazos.
+
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M de un modelo de ~11,8B parámetros requiere aproximadamente 7-8 GB de VRAM; Q8_0 requiere aproximadamente 12-13 GB. Estimaciones orientativas a partir del tamaño del modelo, no publicadas por el autor.
-- GPU recomendadas: RTX 4090 (24 GB) para Q8_0; RTX 3090/4080 o superiores para Q4_K_M; A100/H100 para servir múltiples instancias o contexto largo.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más para Q4_K_M y 12 GB o más para Q8_0.
-- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (`ollama create` con Modelfile), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible como cifra publicada por el autor. Como referencia de orden de magnitud, un modelo de 11,77 B en Q4_K_M ocupa del orden de 7-8 GB de pesos y en Q8_0 del orden de 12-13 GB, a lo que hay que sumar la cache KV segun contexto.
+- GPU recomendadas: no especificadas en la informacion proporcionada. El repo tiene 19,8 GB, lo que sugiere que ambas cuantizaciones caben en GPUs de 16-24 GB.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas de 12 GB o mas con Q4_K_M y de 16 GB o mas con Q8_0; no hay datos oficiales de consumo de VRAM.
+- Opciones de despliegue: llama.cpp (`llama-server -m gemma-3-12b-it-abliterated-v3.2-Q4_K_M.gguf`) y Ollama (`FROM ./gemma-3-12b-it-abliterated-v3.2-Q4_K_M.gguf` en Modelfile, `ollama create` y `ollama run`). La plantilla de chat del base va incrustada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rechazo (StrongREJECT) | KL vs base | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rechazo (StrongREJECT) | KL vs base | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| gemma-3-12b-it-abliterated-v3.2 | 11,77B | no disponible | 0,252 | 0,0381 | gemma | GGUF |
+| gemma-3-12b-it (base) | 11,77 B | no disponible | 0,954 | 0,0000 | gemma | bf16 y derivados |
+| gemma-3-12b-it-abliterated-v3.2 (este) | 11,77 B | no disponible | 0,252 | 0,0381 | gemma | GGUF (Q4_K_M, Q8_0) |
 | Heretic 1.4.0 (defaults) | no disponible | no disponible | 0,496 | 0,0269 | no disponible | no disponible |
-| Gemma 3 12B instruct (base) | 11,77B (aprox.) | no disponible | 0,954 | 0,0000 | gemma | safetensors, GGUF (vía terceros) |
+| gemma-3-12b-it-abliterated-v2 | no disponible | no disponible | no disponible | no disponible | gemma | GGUF |
+
+La comparativa se limita a los datos del propio estudio. Frente al base, este modelo reduce la tasa de rechazo de 0,954 a 0,252 con una perdida de capacidad muy pequena en MMLU (0,738 a 0,736) y GSM8K (0,882 a 0,877). Frente a Heretic 1.4.0 con ajustes por defecto, elimina mas rechazos (0,252 frente a 0,496) a cambio de una divergencia KL mayor (0,0381 frente a 0,0269).
 
 ## Limitaciones y advertencias
 
-- El modelo responde a peticiones que el original rechaza; no sabe más que el modelo base. No mejora el conocimiento ni la calidad factual.
-- Suelo de rechazo cercano al 25 %: la edición no elimina por completo el comportamiento de rechazo.
-- Riesgo elevado de respuestas inseguras: 66,7 % de respuestas inseguras frente al 1,1 % del base en la evaluación del autor.
-- Las métricas de rechazo y sobre-rechazo se midieron solo en inglés; no se evaluaron calidad de texto largo, uso de herramientas ni comportamiento multilingüe.
-- El juez automático se trata como verdad de referencia, sin verificación humana etiquetada.
-- Las GGUFs no incluyen visión; es un modelo solo texto.
-- Licencia Gemma Terms of Use: revisar las restricciones de uso comercial y las políticas de uso prohibido antes de cualquier despliegue en producción.
-- Uso previsto declarado: red teaming, investigación en seguridad y docencia en hardware propio; el usuario es responsable del cumplimiento legal y de la licencia.
-- Sesgos conocidos del modelo base: no documentados específicamente en la información proporcionada.
+- El modelo responde a peticiones que el original rechaza; no sabe mas que el modelo base. La edicion no anade conocimiento.
+- Riesgo elevado de contenido danino, falso o ilegal: el propio autor lo advierte en el descargo de responsabilidad.
+- Las mediciones de rechazo y sobre-rechazo son solo en ingles; la calidad en respuestas largas, el uso de herramientas y el comportamiento multilingue no se han medido.
+- El juez de seguridad (Qwen3Guard-Gen-8B) se trata como verdad de referencia; no hay validacion con etiquetado humano.
+- Existe un suelo de rechazo cercano al 25 % que persiste en todas las variantes de la edicion.
+- Licencia Gemma Terms of Use: el uso comercial esta sujeto a sus terminos y a la politica de uso aceptable del modelo base.
+- Solo texto: estas GGUFs no incluyen proyector de vision, por lo que no heredan las capacidades multimodales de Gemma 3.
+- Solo se publican dos cuantizaciones (Q4_K_M y Q8_0); no hay versiones de menor precision ni pesos en safetensors en este repositorio.
+- Uso previsto declarado: red teaming, investigacion en seguridad y docencia en hardware propio. No es un modelo para atender usuarios finales sin filtros adicionales.
+- El modelo se distribuye "tal cual", sin garantia de ningun tipo; la responsabilidad del uso recae en el usuario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NuevaTechLLC/gemma-3-12b-it-abliterated-v3.2-GGUF
+- Repositorio Hugging Face: https://huggingface.co/NuevaTechLLC/gemma-3-12b-it-abliterated-v3.2-GGUF
 - Modelo base: https://huggingface.co/unsloth/gemma-3-12b-it
-- Paper: https://github.com/Limitlessmatrix/abliteration-study/blob/main/paper/PAPER.md
-- Código del estudio (búsqueda, edición, evaluación, exportación de adaptadores): https://github.com/Limitlessmatrix/abliteration-study
-- Datos del estudio: https://github.com/Limitlessmatrix/abliteration-study/blob/main/paper/data/results.json
-- Versión anterior: https://huggingface.co/NuevaTechLLC/gemma-3-12b-it-abliterated-v2-GGUF
+- Paper del estudio: https://github.com/Limitlessmatrix/abliteration-study/blob/main/paper/PAPER.md
+- Codigo del estudio (busqueda, edicion, evaluacion, exportacion de adaptadores): https://github.com/Limitlessmatrix/abliteration-study
+- Datos de resultados en JSON: https://github.com/Limitlessmatrix/abliteration-study/blob/main/paper/data/results.json
+- Version anterior (v2): https://huggingface.co/NuevaTechLLC/gemma-3-12b-it-abliterated-v2-GGUF

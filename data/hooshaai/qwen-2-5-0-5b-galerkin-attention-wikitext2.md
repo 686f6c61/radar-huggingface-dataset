@@ -2,100 +2,100 @@
 
 ## Resumen
 
-El modelo `Hooshaai/qwen-2.5-0.5b-galerkin-attention-wikitext2` es un checkpoint experimental de Qwen2.5-0.5B en el que se ha realizado una "cirugía de atención": 18 de las 24 capas del decodificador han sido sustituidas por el operador `GalerkinAttention` (atención lineal de tipo Petrov-Galerkin) de la librería NeuralOps, manteniendo las 6 capas restantes con la atención GQA nativa de Qwen2. Lo publica el usuario Hooshaai como parte del proyecto NeuralOps Attention Surgery Zoo.
+`qwen-2.5-0.5b-galerkin-attention-wikitext2` es un checkpoint derivado de `Qwen/Qwen2.5-0.5B` publicado por el autor Hooshaai dentro del proyecto NeuralOps "Attention Surgery Zoo". La intervencion consiste en sustituir 18 de las 24 capas de atencion del decoder (disposicion hibrida 3:1) por el operador `galerkin_attention` (`GalerkinAttention`), una atencion de proyeccion Petrov-Galerkin de complejidad lineal, y aplicar despues una destilacion de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`).
 
-El objetivo no es producir un modelo de propósito general, sino demostrar empíricamente que es posible sustituir atención softmax cuadrática por atención lineal subcuadrática en un transformer pequeño y recuperar buena parte del rendimiento mediante destilación de conocimiento en dos etapas sobre WikiText-2. Tras la cirugía, la perplejidad zero-shot se dispara a 295.128,06; tras la destilación baja a 153,16, frente a los 15,38 del profesor original.
+El objetivo es doble: por un lado, estudiar la viabilidad de reemplazar atencion softmax cuadratica por operadores lineales en modelos causales pequenos sin destruir la capacidad de recuperacion contextual; por otro, servir como referencia reproducible de "cirugia de atencion" con telemetria completa de perplexidad antes y despues de la destilacion. El modelo base tiene 494M parametros, 24 capas, dimension oculta 896, 14 cabezas de consulta y 2 cabezas KV (GQA), con RoPE de theta 1.000.000.
 
-Es relevante ahora como referencia metodológica para quienes investigan atención lineal, destilación de representaciones y técnicas de "attention surgery" en modelos compactos, no como un modelo listo para producción: la brecha de perplejidad frente al profesor (unas 10 veces) sigue siendo muy grande.
+Es relevante ahora porque documenta de forma cuantitativa el coste real de sustituir atencion softmax por atencion lineal en un modelo de 0,5B: la perplexidad en WikiText-2 pasa de 15,38 (profesor) a 153,16 tras la destilacion, frente a 295.128,06 inmediatamente despues del transplante sin entrenar. Es un experimento de investigacion, no un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only Qwen2 con atención híbrida: 18/24 capas `GalerkinAttention` (lineal) + 6/24 capas GQA softmax nativa |
-| Parametros totales | 535.364.224 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base Qwen2.5-0.5B soporta 32.768 tokens, pero la model card no lo confirma para este checkpoint) |
-| Tipos de cuantizacion | No disponible (pesos publicados en FP16 completo, 1.021,18 MB, más un adaptador) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer causal Qwen2 con atencion hibrida: 18/24 capas con `GalerkinAttention` (lineal, Petrov-Galerkin) y 6/24 con GQA softmax nativa |
+| Parametros totales | 535.364.224 (metadatos del Hub); 494M en el modelo base segun la model card |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el modelo base Qwen2.5-0.5B soporta hasta 32.768 tokens; la evaluacion se hizo a longitud de secuencia 512) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP16 completo, 1021,18 MB, mas adaptador) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (FP16 completo + adaptador) |
+| Formato de pesos | safetensors (FP16 completo + adaptador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-0.5B (24 capas, dimensión oculta D=896, 14 cabezas de consulta, 2 cabezas KV, dimensión por cabeza 64, RoPE con theta=1.000.000). Sobre esa base se aplica una topología `hybrid_3_1`: las capas en los índices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `GalerkinAttention` envuelta en un `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atención GQA original como anclas de enrutamiento contextual. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansión de cabezas KV de 2 a 14 y una única `o_proj` sin duplicación. El operador soporta causalidad, GQA y despacho de kernel en tres niveles (CUDA / Triton / PyTorch).
+El modelo parte de `Qwen/Qwen2.5-0.5B` (24 bloques de decoder, D=896, Hq=14, Hkv=2, dh=64, RoPE con theta=1.000.000). Sobre esa base se aplica una "cirugia" determinista con ratio `hybrid_3_1`: las capas con indices [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22] usan `galerkin_attention` envuelta en `QwenAttentionAdapter`, mientras que las capas [3, 7, 11, 15, 19, 23] conservan la atencion GQA softmax preentrenada como anclas de enrutamiento global. Cada capa transplantada hereda los tensores `q_proj`, `k_proj`, `v_proj` y `o_proj` del profesor, con expansion de cabezas KV de 2 a 14 y sin proyecciones de salida duplicadas. El operador soporta enmascarado causal y GQA, y dispone de despacho de kernels en tres niveles (CUDA, Triton y PyTorch).
 
-El entrenamiento consiste en destilación de conocimiento de representaciones ocultas en dos etapas sobre WikiText-2 (`wikitext-2-raw-v1`), ejecutada en una RTX 3090 de 24 GB con caché offline de representaciones del profesor (0 MB de VRAM del profesor en GPU). La etapa 1 (30% del presupuesto, 124 pasos) congela embeddings, MLPs y `lm_head` y entrena solo módulos de atención y layer norms con AdamW (lr=2.0e-4, weight decay 0.01, clipping 1.0), minimizando MSE por capa más 0,25·(1 − coseno) entre estados ocultos del alumno y del profesor. La etapa 2 (70% del presupuesto, 285 pasos) hace destilación end-to-end de representaciones. No se reportan RLHF ni DPO.
+El entrenamiento es una destilacion de representaciones ocultas en dos etapas ejecutada con la arquitectura de cache offline de NeuralOps sobre una NVIDIA GeForce RTX 3090 de 24 GB, con 0 MB de VRAM ocupada por el profesor. La etapa 1 (30% del presupuesto, 124 pasos) congela el backbone y entrena solo modulos de atencion y layer norms con AdamW (lr=2.0e-4, weight decay 0.01, clipping 1.0) y pesos maestros en FP32 con AMP FP16, minimizando un MSE por capa mas 0,25 veces (1 - coseno) entre estados ocultos del estudiante y del profesor. La etapa 2 (70% del presupuesto, 285 pasos) realiza destilacion de representaciones de extremo a extremo; el detalle completo de su objetivo no aparece en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto causal autorregresiva en inglés, heredada del modelo base Qwen2.5-0.5B.
-- Atención lineal subcuadrática en 18 de 24 capas, con soporte de enmascaramiento causal y GQA.
-- Conversación multi-turno básica (pipeline `text-generation`, tag `conversational`).
-- No se documenta soporte de tool calling ni function calling en la model card.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio.
-- Multilingüismo limitado al inglés según el campo `language` del repositorio.
+- Generacion de texto causal autoregresiva en ingles.
+- Conversacion multi-turno (el pipeline declarado es `text-generation` y los tags incluyen `conversational`).
+- Razonamiento y codigo heredados del modelo base Qwen2.5-0.5B, aunque degradados por la sustitucion de atencion y la destilacion sobre un corpus de dominio unico.
+- Soporte de enmascarado causal y GQA en el operador `galerkin_attention`.
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking, vision ni audio en la informacion disponible.
+- Capacidad multilingue limitada al ingles segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Investigación en atención lineal: sirve como banco de pruebas reproducible para medir el impacto de sustituir softmax por `GalerkinAttention` en un transformer de 0,5B, comparando la perplejidad pre y post destilación (295.128,06 frente a 153,16).
-- Estudio de destilación de representaciones: el protocolo en dos etapas (alineamiento de subespacio con backbone congelado y destilación end-to-end) es replicable y útil para experimentos de compresión de arquitecturas.
-- Validación de la librería NeuralOps: permite verificar el despacho de kernels CUDA/Triton/PyTorch y el `QwenAttentionAdapter` en un caso real con GQA y RoPE.
-- Prototipado de bajo coste en GPU de consumo: con 535M parámetros y pesos FP16 de ~1 GB, cabe en cualquier GPU consumer moderna para experimentos de inferencia.
-- Generación de texto exploratoria en inglés: puede usarse para tareas de completado simple donde no se requiera alta calidad, asumiendo la degradación de perplejidad frente al profesor.
-- Docencia y divulgación: ejemplo didáctico de "attention surgery" con telemetría completa de métricas y configuración de entrenamiento.
+- Investigacion sobre atencion subcuadratica: el checkpoint sirve como punto de partida reproducible para medir el impacto de sustituir atencion softmax por operadores lineales en modelos de 0,5B, con telemetria completa de perplexidad antes y despues de la destilacion.
+- Experimentos de destilacion de representaciones: la arquitectura de cache offline de NeuralOps permite reproducir el protocolo de dos etapas en una unica GPU de 24 GB sin mantener el profesor en memoria.
+- Benchmarking de operadores de atencion: los kernels CUDA, Triton y PyTorch de `galerkin_attention` pueden compararse frente a GQA softmax en latencia, memoria y calidad de generacion a longitud de secuencia 512.
+- Evaluacion de arquitecturas hibridas: el reparto 3:1 entre capas lineales y capas softmax permite estudiar que capas necesitan atencion cuadratica para mantener la recuperacion de contexto en modelos pequenos.
+- Generacion de texto en ingles de baja exigencia: para tareas de continuacion de texto o chat simple donde la perplexidad de 153,16 sea aceptable, el modelo cabe en GPU de consumo y se sirve con frameworks estandar de transformers.
+- Docencia y formacion: ejemplo practico de cirugia de pesos, expansion de cabezas KV y destilacion de estados ocultos con codigo y metricas publicadas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), medidos sobre WikiText-2 `wikitext-2-raw-v1`, split de validación, longitud de secuencia 512, batch_size=8, grad_accum=4, en una NVIDIA GeForce RTX 3090 de 24 GB:
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Métrica | Valor |
-|---|---|
-| Perplejidad del profesor (Qwen2.5-0.5B) | 15,38 |
-| Perplejidad del alumno zero-shot tras la cirugía | 295.128,06 |
-| Perplejidad del alumno tras destilación | 153,16 |
-| Delta absoluto de perplejidad | −294.974,90 |
-| Reducción relativa de perplejidad | 99,95% |
+| Metrica | Valor | Notas |
+|---|---:|---|
+| Perplexidad del profesor (`Qwen/Qwen2.5-0.5B`) | 15,38 | Referencia GQA softmax causal exacta |
+| Perplexidad del estudiante antes de destilacion | 295.128,06 | Inmediatamente tras el transplante de 18/24 capas |
+| Perplexidad del estudiante tras destilacion | 153,16 | WikiText-2 (`wikitext-2-raw-v1`), split de validacion, longitud 512 |
+| Delta absoluto de perplexidad | -294.974,90 | Cambio logrado mediante destilacion |
+| Reduccion relativa de perplexidad | 99,95% | Recuperacion desde el pico posterior a la cirugia |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: en torno a 1,1 GB solo para pesos, más overhead de activaciones y KV cache; cómodo en GPUs con 4 GB o más.
-- Pesos publicados: FP16 completo de 1.021,18 MB más un adaptador, con un repositorio total de 1,3 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es suficiente; A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs con 4 GB o más de VRAM.
-- Opciones de despliegue: la librería nativa es `neuralops`; no se documenta compatibilidad directa con vLLM, llama.cpp, Ollama o TGI, y la atención `GalerkinAttention` requeriría soporte específico en esos runtimes.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16: aproximadamente 1,1 GB de pesos (1021,18 MB) mas la cache KV; en la practica, entre 1,5 y 2,5 GB segun longitud de contexto y tamano de lote.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; el autor uso una NVIDIA GeForce RTX 3090 de 24 GB para la destilacion.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, y tambien en GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: el modelo se publica con la libreria `neuralops` y requiere el operador `galerkin_attention` de NeuralOps; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplexidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (galerkin_attention) | 535M | No disponible | 153,16 (post-KD) | MIT | Hugging Face |
-| Qwen/Qwen2.5-0.5B (profesor) | 494M | 32.768 tokens | 15,38 | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct | ~494M | 32.768 tokens | No disponible | Apache 2.0 | Hugging Face |
+| `Hooshaai/qwen-2.5-0.5b-galerkin-attention-wikitext2` | 535M (494M base) | no disponible | 153,16 (autor) | MIT | Hugging Face, libreria `neuralops` |
+| `Qwen/Qwen2.5-0.5B` (profesor) | 494M | 32.768 tokens | 15,38 (autor) | Apache 2.0 (segun el modelo base; no confirmado en la informacion disponible) | Hugging Face, transformers |
+| `Hooshaai/qwen-2.5-0.5b-primal-attention-wikitext2` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| `Hooshaai/qwen-2.5-0.5b-preconditioned-gdn-attention-wikitext2` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparación con el profesor es la más directa: misma familia y tokenizador, pero una perplejidad aproximadamente 10 veces mayor en el checkpoint destilado. No se dispone de datos de otros modelos con atención lineal comparables en la información proporcionada.
+Los dos checkpoints hermanos del mismo autor aplican cirugias de atencion distintas sobre el mismo modelo base, pero no se han publicado sus metricas en la informacion disponible, por lo que no es posible compararlos numericamente.
 
 ## Limitaciones y advertencias
 
-- Calidad degradada: la perplejidad post-destilación (153,16) es unas 10 veces superior a la del profesor (15,38), lo que indica una pérdida sustancial de modelado del lenguaje.
-- El checkpoint es un artefacto de investigación, no un modelo de producción; no se recomienda su uso en aplicaciones reales sin evaluación adicional.
-- Solo inglés: el campo `language` declara únicamente `en`.
-- Riesgo elevado de alucinación y de generación incoherente derivado de la alta perplejidad.
-- No hay datos publicados sobre sesgos; al heredar el modelo base, es probable que arrastre sesgos de Qwen2.5-0.5B, pero no se ha medido.
-- La longitud de contexto efectiva no está documentada para este checkpoint; la atención lineal puede comportarse de forma distinta a la softmax en secuencias largas.
-- Compatibilidad limitada: requiere la librería `neuralops` y no se garantiza funcionamiento en runtimes estándar de inferencia.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente.
-- Licencia MIT permite uso comercial, pero la calidad del modelo hace desaconsejable ese uso sin validación previa.
+- La perplexidad tras la destilacion (153,16) es aproximadamente diez veces peor que la del modelo base (15,38), lo que indica una degradacion sustancial de la calidad del lenguaje.
+- La destilacion se realizo exclusivamente sobre WikiText-2, un corpus de dominio unico; es previsible un rendimiento pobre fuera de ese dominio y en tareas de instruccion o codigo.
+- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- El modelo requiere la libreria `neuralops` y el operador `galerkin_attention`; no es un checkpoint estandar de transformers y puede no cargar en pipelines convencionales sin adaptacion.
+- Las metricas del `model-index` estan marcadas como no verificadas (`verified: false`).
+- Riesgo de alucinacion elevado por el tamano (0,5B) y por la degradacion de la atencion; no se recomienda su uso en produccion.
+- La licencia MIT del repositorio remite al fichero LICENSE del proyecto NeuralOps; conviene revisar las condiciones del modelo base Qwen2.5 antes de cualquier uso comercial.
+- No se documentan sesgos especificos, pero el modelo hereda los del corpus WikiText-2 y del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-galerkin-attention-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación de GalerkinAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/linear/galerkin_attention.py
+- Implementacion de `galerkin_attention`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/linear/galerkin_attention.py
 - Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Checkpoint hermano (primal attention): https://huggingface.co/Hooshaai/qwen-2.5-0.5b-primal-attention-wikitext2
+- Checkpoint hermano (preconditioned GDN attention): https://openmodelstats.com/models/hooshaai/qwen-2.5-0.5b-preconditioned-gdn-attention-wikitext2
+- Qwen2.5 Technical Report: https://arxiv.org/abs/2412.15115

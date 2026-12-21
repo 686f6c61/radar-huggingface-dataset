@@ -2,104 +2,99 @@
 
 ## Resumen
 
-Microduck on a unicycle es un experimento de robótica en simulación publicado por el usuario bluepanda en Hugging Face. No es un modelo de lenguaje: es un paquete de simulación y control para MuJoCo en el que un robot Microduck de 15 servos pedalea un monociclo de rueda no motorizada mientras sostiene con el pico una viga de equilibrio de 62 cm. El controlador de tiempo de ejecución lee la IMU del tronco, 15 posiciones articulares y 15 velocidades articulares, y mediante un estimador ajustado (observer.npz) y una tabla de cinemática inversa genera consignas de servo a 50 Hz.
+Microduck on a unicycle es un modelo de control para robótica presentado por el usuario bluepanda en Hugging Face. No es un modelo de lenguaje ni una red neuronal de propósito general: es una política de control embebida en un grafo ONNX que gobierna un robot bípedo tipo pato (Microduck, de Pollen Robotics) de 15 servos mientras pedalea un monociclo y sostiene en el pico una barra de equilibrio de 62 cm. El modelo resuelve el problema de equilibrio dinámico sobre una rueda no motorizada, usando el movimiento de cabeza, cuello y patas como actuadores de balanceo.
 
-El interés técnico reside en que el equilibrio se logra sin medir directamente el ángulo de la manivela, la velocidad de la rueda, la pose de la viga, el contacto con el suelo ni la posición global: todo se infiere a partir de lecturas de encoder cuantizadas (4096 posiciones por revolución y pasos de 0,024 rad/s) y de la IMU. El estimador se entrenó con 74.133 muestras etiquetadas por el simulador. El repositorio ocupa 0,1 GB e incluye la escena XML completa, 39 mallas STL, scripts de control y un vídeo de demostración.
+El paquete incluye la escena completa de MuJoCo (`unicycle.xml` y 39 mallas), scripts de simulación (`ride.py`, `demo.py`), modelos de servo BAM y el grafo `policy.onnx`. La política combina un estimador ajustado con leyes de realimentación, rampas de consigna, límites de dirección, frenado, equilibrio estacionario, tabla de cinemática inversa y límites articulares, y produce directamente las 15 consignas de servo a 50 Hz. El repositorio ocupa 0,1 GB y está etiquetado como `pipeline: robotics`.
 
-La relevancia es acotada: se trata de una prueba de concepto de control dinámico en simulación, no de un sistema validado en hardware. El propio autor advierte de que la latencia real de sensores, la deriva del gyro, el filtrado de los servos o el distinto agarre entre pico y viga no están cubiertos por el experimento.
+Su relevancia radica en que documenta de forma reproducible un controlador de cuerpo completo para un robot real de bajo coste, con una interfaz ONNX explícita (entradas `sensors[36]`, `command[3]` y `memory[7]`) y métricas de prueba publicadas, lo que permite evaluar la viabilidad del enfoque antes de trasladarlo a hardware.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Controlador de retroalimentación con estimador ajustado (observer.npz) y tabla de cinemática inversa; simulación física en MuJoCo |
-| Parametros totales | No disponible (no es un modelo neuronal de gran escala; el estimador se entrenó con 74.133 muestras) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible en la ficha de Hugging Face; el README cita Apache 2.0 para el código y CC BY-NC-SA 4.0 para mallas y vídeo |
-| Formato de pesos | No disponible; el paquete contiene XML de MuJoCo, mallas STL, scripts Python y observer.npz |
+| Arquitectura | Política de control en grafo ONNX: estimador ajustado (medidas normalizadas y productos por pares) más leyes de realimentación, rampas de consigna, límites de dirección, frenado, equilibrio estacionario, tabla de cinemática inversa, precarga de pedales y límites articulares |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; bucle de control a 50 Hz con memoria de 7 elementos) |
+| Tipos de cuantización | no disponible (el grafo se distribuye en ONNX; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible |
+| Formato de pesos | ONNX (`policy.onnx`); escena y mallas en XML y STL para MuJoCo |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina un simulador MuJoCo con un bucle de control a 50 Hz. La escena (unicycle.xml más 39 mallas) modela una rueda de 92 mm, bielas de 15,5 mm, clips de pedal pasivos, silla de contacto, almohadillas de mandíbula y una viga libre de 62 cm; el eje de 8 mm pesa 36 g más 18 g en cada extremo. Ni la silla ni la viga están soldadas al pato. El paso de física es de 5 ms, con subpasos menores durante los impactos. Los servos BAM se configuran con alimentación compartida de 7,4 V y un retardo de comando aleatorio de 15 a 30 ms (motor.py y bam_servos.py).
+El controlador no es una red neuronal profunda de extremo a extremo, sino un grafo ONNX que integra un estimador entrenado con etiquetas de simulador (74.133 muestras) y una pila determinista de leyes de control. El estimador infiere, a partir de medidas normalizadas y productos por pares, la fase del pedal, la velocidad de pedaleo, la velocidad de avance y el momento de balanceo lateral. La interfaz es de vectores `float64` a 50 Hz: la entrada `sensors[36]` contiene dirección vertical del tronco (3), giroscopio (3), posiciones de servo (15) y velocidades de servo (15) en orden de actuador; `command[3]` codifica velocidad con signo (m/s), guiñada (rad/s) y objetivo de mandíbula (rad); `memory[7]` se inicializa a ceros en el reinicio y se realimenta sin cambios en cada tick. Las salidas son `targets[15]` en radianes absolutos, `next_memory[7]` y `estimates[3]` (velocidad, tasa de guiñada y fase de manivela).
 
-El controlador lee la IMU del tronco (dirección de la gravedad y velocidad angular), 15 posiciones articulares y 15 velocidades articulares. Las lecturas de encoder se redondean a 4096 posiciones por revolución y a pasos de 0,024 rad/s. El estimador ajustado en observer.npz usa lecturas normalizadas y productos por pares para inferir fase de pedal, tasa de pedal, velocidad de avance y una estimación de momento de balanceo. Un controlador de retroalimentación y una tabla de cinemática inversa convierten esas estimaciones en consignas de servo. El estimador se entrenó con etiquetas del simulador procedentes de 74.133 muestras. Durante la conducción no se mide directamente el ángulo de manivela, la velocidad de la rueda, la pose de la viga, el contacto con el suelo, la posición global ni el momento del cuerpo; el estado del mundo solo se usa para integración física, renderizado y métricas de test.
-
-Según el README, el simulador de navegador oficial (pollen-robotics/microduck-simulator) controla 14 articulaciones; esta configuración añade un decimoquinto servo para abrir y cerrar el pico alrededor de la viga, además del monociclo, pedales, silla y viga libre.
+La simulación se ejecuta en MuJoCo sobre CPU con paso físico de 5 ms y subpasos menores durante impactos. Los modelos de servo BAM (`motor.py`, `bam_servos.py`) comparten alimentación de 7,4 V y aplican un retardo de consigna aleatorio de 15 a 30 ms. La escena incluye una rueda de 92 mm, bielas de 15,5 mm, clips de pedal pasivos, silla con contacto, almohadillas de mandíbula y una barra libre; el eje de 8 mm pesa 36 g más 18 g en cada extremo, y ni la silla ni la barra están soldadas al pato. El controlador no dispone de medición directa del ángulo de manivela, la velocidad de rueda, la pose de la barra, el contacto con el suelo, la posición global ni el momento corporal: la simulación usa el estado del mundo solo para integración física, renderizado y métricas de prueba. La orientación IMU y el giroscopio son idealizados.
 
 ## Capacidades
 
-- Simulación física completa en MuJoCo, ejecutable en CPU, con visor interactivo (ride.py) y ejecución sin interfaz (demo.py).
-- Control de equilibrio de un monociclo de rueda no motorizada mediante movimiento de cabeza, cuello y patas.
-- Control de velocidad con signo (avance y marcha atrás) en el rango de ±0,4 m/s y de giro en ±0,5 rad/s, con solicitudes de cero que permiten pequeños movimientos correctivos.
-- Frenado y equilibrio cerca de una posición de pedal estable (tecla Space).
-- Control del pico: apertura y cierre, con ajuste de objetivo de mandíbula en pasos de 5 grados (teclas O, K, [, ]).
-- Estimación de estado sin mediciones directas de manivela, rueda, viga, contacto ni posición global.
-- Generación de vídeo de demostración con cámara de seguimiento y telemetría superpuesta (render.py).
-- No dispone de capacidades de lenguaje, visión ni tool calling: el pipeline declarado es robotics.
+- Control de equilibrio dinámico de cuerpo completo sobre una rueda no motorizada, usando cabeza, cuello y patas como actuadores de balanceo.
+- Seguimiento de consignas de velocidad con signo (avance y marcha atrás) limitadas a ±0,4 m/s.
+- Seguimiento de consigna de guiñada limitada a ±0,5 rad/s, con centrado de dirección y rampas de consigna.
+- Frenado y equilibrio estacionario cerca de una posición de pedal estable.
+- Control de mandíbula para sujetar o soltar la barra de equilibrio (apertura y cierre, ajuste de objetivo en pasos de 5 grados).
+- Estimación interna de fase de pedal, velocidad de pedaleo, velocidad de avance y momento de balanceo a partir de sensores onboard.
+- Ejecución determinista con memoria explícita (`memory[7]`) para reproducibilidad entre ticks.
+- Simulación headless y visor interactivo en MuJoCo con control por teclado.
+- No dispone de generación de texto, razonamiento, código, visión, audio, tool calling ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigación en control dinámico: banco de pruebas reproducible para estudiar equilibrio de cuerpo rígido con actuación limitada y sensores parciales, usando la escena XML y el bucle a 50 Hz como referencia.
-- Desarrollo de estimadores de estado: el par observer.npz más las 74.133 muestras etiquetadas permiten comparar estimadores alternativos (filtros de Kalman, redes recurrentes) bajo las mismas condiciones de cuantización de encoder.
-- Evaluación de robustez frente a latencia: los retardos aleatorios de comando de 15 a 30 ms y las semillas 200 a 215 permiten medir la tasa de éxito (9 de 16 en la serie publicada) y localizar los fallos en giros y reversiones.
-- Estudio de agarre y contacto: la viga libre con almohadillas de mandíbula y el criterio de fallo por desplazamiento de agarre superior a 5 mm sirven para analizar modelos de fricción y contacto.
-- Docencia y divulgación en robótica: el visor interactivo con teclas documentadas (velocidad, yaw, freno, pico, pausa) permite demostrar conceptos de control en tiempo real sin hardware.
-- Integración con la pila de Pollen Robotics: el paquete reutiliza la descripción del robot, las mallas STL y la integración BAM de microduck_rl, por lo que sirve como base para adaptar políticas de control a otras tareas.
-- Generación de material audiovisual técnico: el pipeline demo.py más render.py produce vídeos con telemetría sin modificar la simulación, útil para informes y publicaciones.
+- Validación de controladores de cuerpo completo en simulación: el paquete permite ejecutar la secuencia destacada con semilla 0 (`demo.py`) y comparar métricas de desplazamiento, giro y desviación de la barra antes de invertir en hardware.
+- Diseño de robots de bajo coste con actuadores económicos: los modelos BAM con alimentación compartida de 7,4 V y retardos de 15 a 30 ms permiten estudiar cómo afectan las imperfecciones de servo a un lazo de equilibrio a 50 Hz.
+- Investigación en control sin observabilidad completa: el controlador demuestra que se puede mantener el equilibrio sin medir directamente ángulo de manivela, velocidad de rueda ni pose de la barra, lo que sirve de referencia para políticas basadas solo en IMU y encoders de servo.
+- Pruebas de robustez frente a latencia y ruido: el barrido de semillas de retardo de servo (200 a 215) ofrece un protocolo reproducible para medir tasas de éxito (7 de 16 ejecuciones completaron la secuencia).
+- Docencia en robótica y control: la escena XML con 39 mallas, la tabla de cinemática inversa y las leyes de realimentación explícitas en el grafo ONNX facilitan explicar conceptos de equilibrio, fases de pedal y límites articulares.
+- Integración en pipelines de simulación a gran escala: al ser un grafo ONNX con interfaz de vectores `float64` y memoria explícita, puede ejecutarse con ONNX Runtime en CPU dentro de bucles de evaluación por lotes sin dependencia de GPU.
+- Prototipado de maniobras de giro y reversa: las consignas de velocidad y guiñada permiten estudiar curvas, frenadas y cambios de sentido, documentando que giros y reversas pueden provocar caídas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son métricas de la ejecución de demostración y de la serie de pruebas:
+No se han publicado resultados de benchmarks en la información disponible. El autor sí publica métricas de la ejecución destacada y de un barrido de semillas:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Avance en la ejecución grabada | 0,92 m a lo largo del eje inicial |
-| Retroceso neto | 0,57 m |
-| Cambio de rumbo durante el giro | ~31 grados |
-| Desviación máxima del centro de la viga respecto al punto de mordida | 0,48 mm |
-| Serie de pruebas con semillas de retardo 200-215 | 9 de 16 completadas |
-| Semillas fallidas | 200, 205, 208, 209, 210, 212 y 213 |
-| Criterio de parada | Coseno de verticalidad del tronco inferior a 0,82 o desplazamiento de agarre superior a 5 mm |
-| Duración del vídeo de demostración | 25 s continuos sin reinicios |
+| Avance a lo largo del eje inicial (ejecución grabada) | 0,90 m |
+| Retroceso neto (ejecución grabada) | 0,63 m |
+| Cambio de rumbo durante el giro (ejecución grabada) | ~27° |
+| Desplazamiento máximo del centro de la barra respecto al punto de mordida | 0,24 mm |
+| Ejecuciones adicionales que completan la secuencia | 7 de 16 (semillas de retardo de servo 200–215) |
+| Semillas fallidas | 201, 203, 205, 207, 208, 209, 210, 211 y 215 |
+| Criterio de parada | coseno de verticalidad del tronco < 0,82 o desviación de agarre > 5 mm |
+| Muestras de entrenamiento del estimador | 74.133 |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el paquete está diseñado para ejecutarse en local con MuJoCo en CPU; no requiere GPU para la simulación ni para el controlador.
-- Visor interactivo: requiere pantalla y OpenGL; en macOS debe usarse mjpython.
-- Entorno: Python 3.12 y Git; el README propone uv con requirements.txt (alternativamente pip en un entorno virtual de Python 3.12). Probado en Windows.
-- GPU recomendadas: no aplica; no se documenta uso de GPU ni de aceleración por hardware.
-- VRAM estimada: no disponible (no procede para este paquete).
-- Despliegue: ejecución local con MuJoCo; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables.
-- Latencia y throughput: el bucle de control se ejecuta a 50 Hz con paso de física de 5 ms; no se publican cifras de latencia extremo a extremo ni de rendimiento en tiempo real.
-- Regeneración del vídeo: requiere Pillow 13.0.0 e imageio-ffmpeg 0.8.2.
+- Inferencia en CPU: el paquete está diseñado para ejecutarse en MuJoCo local sobre CPU; no se requiere GPU para la política ONNX.
+- GPU recomendadas: no disponible; no se documenta uso de GPU.
+- Cabe en GPU de consumo: no aplica, ya que la ejecución de referencia es en CPU.
+- Visor interactivo: requiere pantalla y OpenGL; en macOS se debe usar `mjpython`.
+- Entorno: Python 3.12 y Git; dependencias instalables con `uv` o `pip` a partir de `requirements.txt`. Para regenerar el vídeo se indican Pillow 13.0.0 e imageio-ffmpeg 0.8.2.
+- Despliegue: ONNX Runtime para la política, MuJoCo para la física, modelos de servo BAM (`bam_servos.py`, `motor.py`). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. Se conoce el periodo de control (50 Hz), el paso físico (5 ms) y el retardo de consigna de servo (15 a 30 ms).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros paquetes de simulación o controladores. Como referencia interna del propio ecosistema, el README cita el simulador de navegador oficial de Pollen Robotics (pollen-robotics/microduck-simulator), que controla 14 articulaciones y carece de monociclo, pedales, silla y viga libre, frente a las 15 articulaciones y la escena ampliada de este paquete.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia contextual, el propio autor enlaza el simulador oficial de Microduck de Pollen Robotics, que controla 14 articulaciones y carece de monociclo, pedales, silla y barra libre; este paquete añade un decimoquinto servo para abrir y cerrar el pico. No hay datos de parámetros, contexto ni rendimiento para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Es un experimento de simulación: el autor indica explícitamente que no establece que la latencia real de sensores, la deriva del gyro, el filtrado de los servos o materiales de agarre distintos funcionen en hardware.
-- La orientación de la IMU y el gyro están idealizados en la simulación.
-- La geometría de contacto está simplificada y el suelo es plano.
-- Robustez limitada: 7 de 16 ejecuciones adicionales fallaron; los giros y las reversiones pueden provocar caídas.
-- El controlador no mide directamente manivela, velocidad de rueda, pose de la viga, contacto, posición global ni momento del cuerpo; depende por completo de las estimaciones.
-- Las lecturas de encoder están cuantizadas (4096 posiciones por revolución, 0,024 rad/s), lo que acota la precisión del estimador.
-- Las solicitudes de velocidad y giro están limitadas a ±0,4 m/s y ±0,5 rad/s; la velocidad y el giro reales dependen del equilibrio.
-- Licencia: la ficha de Hugging Face no declara licencia. El README indica Apache 2.0 para el código y CC BY-NC-SA 4.0 para las mallas y el vídeo renderizado; la cláusula no comercial de esta última afecta a la reutilización de mallas y vídeo.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validación externa mínima.
-- No hay información sobre sesgos, idiomas ni alucinación porque no es un modelo de lenguaje.
+- Licencia no disponible: no se puede confirmar si se permite el uso comercial ni la redistribución de los pesos, la escena o las mallas.
+- El experimento no demuestra que funcionen en hardware real la latencia de sensores, la deriva, el filtrado de servo ni materiales de agarre distintos.
+- La orientación IMU y el giroscopio son idealizados en la simulación.
+- Robustez limitada: solo 7 de 16 ejecuciones adicionales completaron la secuencia con semillas de retardo variadas; giros y reversas pueden causar caídas.
+- El controlador no mide directamente ángulo de manivela, velocidad de rueda, pose de la barra, contacto con el suelo, posición global ni momento corporal.
+- El modelo espera la geometría y los tiempos de servo de este simulador concreto; cargar solo el XML omite los pasos de tiempo de ejecución necesarios.
+- Las consignas están acotadas a ±0,4 m/s y ±0,5 rad/s, y la velocidad y dirección reales dependen del equilibrio.
+- El repositorio tiene un uso muy bajo (36 descargas, 8 likes) y no consta revisión externa ni resultados de terceros.
+- No es un modelo de lenguaje: no debe evaluarse con métricas de texto, código o razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bluepanda/microduck-unicycle
-- Escena XML: https://huggingface.co/bluepanda/microduck-unicycle/blob/main/unicycle.xml
-- Directorio de mallas: https://huggingface.co/bluepanda/microduck-unicycle/tree/main/assets
-- Simulador oficial en navegador (Pollen Robotics): https://huggingface.co/spaces/pollen-robotics/microduck-simulator/blob/main/app/public/robot/mjlab/robot_allcollisions.xml
-- Repositorio microduck_rl: https://github.com/pollen-robotics/microduck_rl/tree/5cb94acc14fdaeca0e0e2b20e076b18761db0aaf
-- Integración BAM: https://github.com/Rhoban/bam
-- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
-- Herramienta uv: https://docs.astral.sh/uv/
+- Variante de alta cuerda: https://huggingface.co/bluepanda/microduck-unicycle-highwire
+- Escena XML del simulador oficial de Microduck: https://huggingface.co/spaces/pollen-robotics/microduck-simulator/blob/main/app/public/robot/mjlab/robot_allcollisions.xml
+- Repositorio de servos BAM: https://github.com/Rhoban/bam
+- Documentación de uv: https://docs.astral.sh/uv/
+- Activos y mallas del repositorio: https://huggingface.co/bluepanda/microduck-unicycle/tree/main/assets

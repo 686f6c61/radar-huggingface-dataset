@@ -2,107 +2,103 @@
 
 ## Resumen
 
-`loom-draft/Mungert-DeepSeek-R1-Distill-Llama-70B-loom` es un paquete de ejecucion para la plataforma Loom (AMD ROCm/hrx-system) que empaqueta el checkpoint GGUF `DeepSeek-R1-Distill-Llama-70B-q4_k_m.gguf` de Mungert, derivado a su vez del modelo DeepSeek-R1-Distill-Llama-70B de DeepSeek. No es un modelo nuevo: es una conversión del GGUF sin modificar a programas `.loom` y una tarjeta `model.json`, generada con la herramienta `loom-port` (sin LLM en el bucle) y orientada a hardware AMD Strix Halo (gfx1151).
+Mungert-DeepSeek-R1-Distill-Llama-70B-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `DeepSeek-R1-Distill-Llama-70B-q4_k_m.gguf` de Mungert, que a su vez deriva del modelo DeepSeek-R1-Distill-Llama-70B de DeepSeek. El paquete lo publica el usuario `loom-draft` y se genera con la herramienta `loom-port`, sin intervención de un LLM en el proceso de generación.
 
-El paquete expone un servidor compatible con la API OpenAI (`/v1/chat/completions`) mediante `loom-serve` o Lemonade, con un límite de contexto de 40.960 tokens por petición, 4.096 tokens máximos de salida y una sola petición concurrente. Se trata de un runtime en estado de borrador: la versión publicada de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servirlo sin compilar `loom-serve` desde un commit concreto de `loom-port`.
+El objetivo no es ofrecer un modelo nuevo, sino un artefacto listo para ejecutar el checkpoint GGUF sobre GPUs AMD mediante el runtime `hrx-loom` (del proyecto ROCm/hrx-system), con una API compatible con OpenAI (`/v1/chat/completions`). Está orientado específicamente a hardware AMD Strix Halo (gfx1151) y se distribuye con licencia MIT.
 
-Su relevancia es acotada: sirve como artefacto de prueba para validar la pila Loom sobre un modelo de razonamiento de 70B cuantizado en Q4_K_M en GPUs integradas AMD, no como una alternativa generalista de despliegue.
+Su relevancia es acotada pero concreta: permite servir un modelo de razonamiento de 70B cuantizado en Q4_K_M sobre GPUs AMD integradas de gama alta sin depender de llama.cpp, aunque el propio autor advierte de que el runtime es un borrador y de que las mediciones de rendimiento y las puertas de corrección todavía no se han vuelto a medir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 70B destilado de DeepSeek-R1); el paquete Loom no la redefine, solo la ejecuta |
-| Parametros totales | 70B (heredados del checkpoint base; no se detalla en la ficha) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 40.960 tokens por peticion (limite del preset Loom) |
-| Tipos de cuantizacion | Q4_K_M (unico checkpoint empaquetado: `DeepSeek-R1-Distill-Llama-70B-q4_k_m.gguf`) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | no disponible en la informacion proporcionada (el modelo base es un transformer decoder-only de Llama; el paquete Loom no detalla la arquitectura) |
+| Parametros totales | 70B (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 40.960 tokens por peticion |
+| Tipos de cuantizacion | Q4_K_M (checkpoint GGUF `DeepSeek-R1-Distill-Llama-70B-q4_k_m.gguf`) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` y `weights.loom` |
-| Salida maxima | 4.096 tokens (preset `max_tokens`) |
+| Formato de pesos | GGUF (checkpoint de origen) empaquetado como programas `.loom` y `weights.loom` |
+| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
 | Concurrencia | 1 peticion concurrente |
-| API | OpenAI-style `/v1/chat/completions` |
-| Schema de tarjeta | `loom-card/3` |
-| Generador | `loom-port` commit `c78994a957`, contra ROCm/hrx-system `4804a0259e` |
-| Checkpoint fuente | `Mungert/DeepSeek-R1-Distill-Llama-70B-GGUF` @ `bcdbd5d` |
+| API | Compatible con OpenAI (`/v1/chat/completions`) |
+| Tamano del repo | 0,0 GB (segun metadatos de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es DeepSeek-R1-Distill-Llama-70B, un Llama 3.1 70B ajustado por DeepSeek con trazas de razonamiento generadas por DeepSeek-R1. La ficha del paquete no aporta detalles sobre el dataset de destilacion, el numero de tokens de entrenamiento ni si hubo RLHF o DPO; esa informacion pertenece a la model card original de DeepSeek y no se reproduce aqui.
+El paquete no entrena ni modifica el modelo: toma el GGUF `DeepSeek-R1-Distill-Llama-70B-q4_k_m.gguf` del repositorio `Mungert/DeepSeek-R1-Distill-Llama-70B-GGUF` (revision `bcdbd5d`) y genera, mediante `loom-port` (commit `85a695125d`), un conjunto de programas `.loom` y un fichero `weights.loom` que el runtime `hrx-loom` ejecuta sobre GPUs AMD. La generación se hace con la herramienta sola, sin un LLM en el bucle.
 
-La innovacion de este repositorio no esta en el modelo sino en la capa de ejecucion: `loom-port` traduce el GGUF a programas `.loom` y `weights.loom` que se ejecutan sobre ROCm/hrx-system con kernels generados. La tarjeta documenta un conjunto de gates de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) frente a llama.cpp, pero todos aparecen como "not yet re-measured" en Strix Halo, por lo que no hay evidencia registrada de correccion numerica en esta publicacion.
+El modelo base es un distillado de DeepSeek-R1 sobre Llama-70B, por lo que hereda el comportamiento de razonamiento del modelo original de DeepSeek (etiquetas think en la salida). No se proporcionan en la información disponible detalles sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO. Tampoco se documentan innovaciones técnicas propias del paquete Loom más allá de la generación de kernels y del runtime de servicio; la tarjeta marca como "no aplicable" o "no determinado" características como decodificación especulativa, tool calling, reasoning effort, entrada de imagen y entrada/salida de audio.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del checkpoint DeepSeek-R1-Distill-Llama-70B, orientado a cadenas de razonamiento largas.
-- API compatible con OpenAI: endpoint `/v1/chat/completions` con formato de mensajes chat.
-- Contexto de 40.960 tokens por peticion, suficiente para documentos de decenas de miles de tokens.
-- Tool calling: la tarjeta lo marca como "not applicable".
-- Razonamiento / thinking: estado "not determined".
-- Decodificacion especulativa: "not applicable".
-- Entrada de imagen: "not determined".
-- Entrada/salida de audio: "not determined".
-- Muestreo (temperature, top_k, seed): "not determined".
-- Concurrencia: limitada a 1 peticion simultanea.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento: el modelo base es un distillado de DeepSeek-R1, orientado a tareas de razonamiento paso a paso.
+- API compatible con OpenAI: expone `/v1/chat/completions`, lo que facilita la integración con clientes existentes.
+- Contexto de 40.960 tokens por petición, suficiente para documentos largos y conversaciones multi-turno extensas.
+- Concurrencia limitada a 1 petición simultánea.
+- Límite de 4.096 tokens de salida por respuesta (preset `max_tokens`).
+- Tool calling: marcado como "no aplicable" en la tarjeta.
+- Reasoning effort: marcado como "no aplicable".
+- Decodificación especulativa: marcada como "no aplicable".
+- Entrada de imagen: "no determinado".
+- Entrada/salida de audio: "no determinado".
+- Muestreo (sampling): "no determinado".
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de la pila Loom en Strix Halo: usar el paquete como banco de pruebas para validar `loom-serve`, los kernels generados y los gates de correccion frente a llama.cpp antes de adoptar Loom en produccion.
-- Razonamiento offline en GPU integrada AMD: ejecutar un 70B en Q4_K_M sobre Ryzen AI Max+ 395 para tareas de analisis y resumen de documentos largos (hasta 40.960 tokens) sin depender de GPU dedicada.
-- Procesamiento de documentos extensos: resumen, extraccion de entidades y preguntas sobre contratos o informes de hasta ~40k tokens en una sola peticion, aprovechando el contexto del preset.
-- Asistente local de un solo usuario: dado que la concurrencia es 1, encaja en estaciones de trabajo individuales con un unico flujo de chat, no en servicios multiusuario.
-- Generacion de codigo y explicaciones tecnicas: el checkpoint destilado de R1 mantiene buen rendimiento en tareas de codigo y matematicas; el limite de 4.096 tokens de salida obliga a trocear respuestas muy largas.
-- Integracion via API OpenAI en herramientas existentes: clientes que ya hablan `/v1/chat/completions` pueden apuntar a `http://127.0.0.1:8080` sin cambios de codigo, util para prototipos y pruebas de integracion.
-- Referencia para portar otros GGUF a Loom: el flujo `loom-fetch` + `loom-port` documentado sirve de plantilla para empaquetar otros checkpoints de la familia Llama.
+- Servicio local de razonamiento sobre AMD Strix Halo: el paquete está pensado para ejecutar el modelo en GPUs AMD Ryzen AI Max+ 395 (gfx1151) mediante `loom-serve` o Lemonade, sin depender de CUDA ni de llama.cpp. Es adecuado cuando el objetivo es tener un 70B cuantizado en Q4_K_M funcionando en un equipo con memoria unificada.
+- Asistente de razonamiento en un único usuario: con 1 petición concurrente y 40.960 tokens de contexto, encaja en escenarios de escritorio o laboratorio donde un investigador lanza consultas de razonamiento sobre documentos largos de forma secuencial.
+- Evaluación de la pila Loom frente a llama.cpp: la tarjeta incluye puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `consistency`, `sampling`, etc.) que permiten comparar la salida de Loom con la referencia de llama.cpp sobre el mismo GGUF. Es un caso de uso claro para quien quiera validar el runtime antes de adoptarlo.
+- Integración en pipelines con API OpenAI: al exponer `/v1/chat/completions`, se puede apuntar un cliente compatible con OpenAI al endpoint local `http://127.0.0.1:8080` para tareas de generación de texto y razonamiento en un entorno controlado.
+- Prototipado de agentes con razonamiento: aunque el tool calling está marcado como "no aplicable" en esta tarjeta, el modelo base soporta razonamiento multi-paso; el paquete sirve para experimentar con prompts de razonamiento antes de migrar a un runtime con soporte de herramientas.
+- Docencia y demostraciones de despliegue en AMD: el flujo `lemonade pull` / `loom-fetch` + `loom-serve` es reproducible y documentado, útil para mostrar cómo se sirve un GGUF de 70B en hardware AMD sin CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta indica explicitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "are not yet re-measured", y todos los gates de correccion aparecen sin ejecucion registrada. Tampoco se aportan cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La tarjeta indica que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "no se han vuelto a medir" y que todas las puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) aparecen como "not yet re-measured". No hay cifras de latencia, throughput ni calidad de salida publicadas para este paquete.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. El checkpoint es Q4_K_M de un modelo de 70B, lo que en la practica implica decenas de GB de memoria; la tarjeta no publica la cifra exacta para este preset.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), unica plataforma mencionada.
-- GPU dedicadas (A100, H100, RTX 4090): no soportadas por esta pila; Loom depende de ROCm/hrx-system y del backend `amdgpu://`.
-- Opciones de despliegue:
-  - `lemonade pull loom-draft/Mungert-DeepSeek-R1-Distill-Llama-70B-loom` (Lemonade; la tarjeta advierte de que la version publicada aun no puede servir estos programas).
-  - `pipx install "hrx-loom[hf]==0.3.0"` + `loom-fetch` + `loom-serve --model=... '--device=amdgpu://?completion_spin_ns=4294967295' --pool_backing=fixed`.
-  - Compilacion manual de `loom-serve` desde el commit `c78994a957` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Latencia y throughput: no disponibles; no se han re-medido en Strix Halo.
-- Ajustes relevantes: `completion_spin_ns=4294967295` activa espera activa de finalizaciones de GPU (consume CPU mientras hay trabajo en vuelo); `--pool_backing=fixed` reserva el pool de memoria por adelantado.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El checkpoint es Q4_K_M de un modelo de 70B, por lo que el peso del fichero GGUF ronda las decenas de GB, pero la tarjeta no publica una cifra concreta.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), según la tarjeta.
+- GPU recomendadas: no disponibles más allá de Strix Halo.
+- Compatibilidad con GPU de consumo: no disponible; el paquete está orientado a AMD Strix Halo con el runtime `hrx-loom`.
+- Opciones de despliegue: `lemonade pull loom-draft/Mungert-DeepSeek-R1-Distill-Llama-70B-loom` o `loom-fetch` + `loom-serve` (con `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`). La tarjeta advierte de que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servir estos programas; hay que compilar `loom-serve` desde el commit `85a695125d` de `loom-port`.
+- Latencia y throughput estimados: no disponibles; las mediciones en Strix Halo no se han vuelto a realizar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `loom-draft/Mungert-DeepSeek-R1-Distill-Llama-70B-loom` | 70B | 40.960 tokens (preset) | `.loom` + `weights.loom` | MIT | Runtime Loom en borrador, solo AMD Strix Halo, concurrencia 1 |
-| `Mungert/DeepSeek-R1-Distill-Llama-70B-GGUF` | 70B | Segun runtime (llama.cpp) | GGUF (Q4_K_M y otras) | MIT | Checkpoint fuente; ejecutable en llama.cpp, Ollama y similares |
-| DeepSeek-R1-Distill-Llama-70B (original) | 70B | 128k en la familia Llama 3.1 (no confirmado en esta ficha) | safetensors | MIT | Modelo de referencia de DeepSeek; requiere runtime estandar |
+| Mungert-DeepSeek-R1-Distill-Llama-70B-loom (este) | 70B | 40.960 tokens | Loom (`.loom`), runtime `hrx-loom` sobre AMD | MIT | Hugging Face, 33 descargas |
+| Mungert/DeepSeek-R1-Distill-Llama-70B-GGUF | 70B | no disponible en esta ficha | GGUF, ejecutable con llama.cpp y derivados | no disponible en esta ficha | Hugging Face (modelo base) |
+| DeepSeek-R1-Distill-Llama-70B (original de DeepSeek) | 70B | no disponible en esta ficha | safetensors / GGUF segun distribucion | no disponible en esta ficha | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la unica comparacion documentada en la tarjeta es cualitativa (gates frente a llama.cpp, todos sin re-medir).
+La comparativa se limita a los tres artefactos relacionados que aparecen en la información proporcionada. No se dispone de datos de rendimiento ni de contexto de los modelos base en esta ficha, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: los programas se generaron con `loom-port` `c78994a957` y requieren compilar `loom-serve` desde ese commit; `hrx-loom` 0.3.0 y Lemonade no pueden servirlos todavia.
-- Sin evidencia de correccion: todos los gates (`kernel_tests`, `golden`, `compare`, `kl`, `sampling`, `logits`, etc.) aparecen como "not yet re-measured"; no hay garantia registrada de que la salida coincida con llama.cpp.
-- Sin mediciones de rendimiento en Strix Halo: no se conocen throughput ni latencia.
-- Concurrencia limitada a 1 peticion: no apto para servicios multiusuario sin replicar instancias.
-- Salida maxima de 4.096 tokens: puede truncar cadenas de razonamiento largas tipicas de los modelos R1.
-- Tool calling no soportado ("not applicable") y decodificacion especulativa no soportada.
-- Estado de razonamiento/thinking, vision, audio y muestreo sin determinar.
-- Plataforma restringida: solo backend `amdgpu://` sobre ROCm/hrx-system; no hay soporte documentado para CUDA ni CPU.
-- Riesgo de alucinacion y sesgos: no evaluados en esta ficha; son los heredados del checkpoint DeepSeek-R1-Distill-Llama-70B, sin datos especificos disponibles.
-- Licencia MIT declarada en la tarjeta, pero conviene verificar las condiciones del checkpoint fuente y del modelo original DeepSeek antes de uso comercial.
-- Repositorio sin descargas ni likes y con tamano de repo de 0.0 GB en el momento de la consulta: posible publicacion incompleta o recien creada.
+- Runtime en estado de borrador: la tarjeta indica explícitamente que los programas provienen de `loom-port` `85a695125d`, construido contra ROCm/hrx-system `cffb8e5e85`, y que las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servirlos. Hay que compilar `loom-serve` desde ese commit.
+- Puertas de corrección sin evidencia: todas las puertas (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". No hay evidencia publicada de que la salida coincida con la referencia de llama.cpp.
+- Rendimiento sin medir: la tarjeta declara que los resultados en Strix Halo no se han vuelto a medir.
+- Concurrencia limitada a 1 petición simultánea, lo que descarta su uso como servicio multiusuario.
+- Límite de 4.096 tokens de salida por respuesta.
+- Tool calling, reasoning effort y decodificación especulativa marcados como "no aplicable"; entrada de imagen, audio y muestreo marcados como "no determinado".
+- Idiomas soportados: no disponibles en la información proporcionada.
+- Riesgo de alucinación y sesgos: no documentados en la tarjeta; el modelo base es un distillado de DeepSeek-R1 y hereda los sesgos y riesgos del original, pero no se aportan datos específicos.
+- Licencia MIT declarada en la tarjeta; conviene verificar las condiciones del modelo base de DeepSeek antes de un uso comercial en producción.
+- El tamaño del repositorio figura como 0,0 GB en los metadatos de Hugging Face, lo que no refleja el tamaño real de los pesos; hay que comprobar los ficheros antes de descargar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/loom-draft/Mungert-DeepSeek-R1-Distill-Llama-70B-loom
-- Checkpoint fuente: https://huggingface.co/Mungert/DeepSeek-R1-Distill-Llama-70B-GGUF
-- ROCm/hrx-system: https://github.com/ROCm/hrx-system
-- loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Repositorio en Hugging Face: https://huggingface.co/loom-draft/Mungert-DeepSeek-R1-Distill-Llama-70B-loom
+- Modelo base GGUF: https://huggingface.co/Mungert/DeepSeek-R1-Distill-Llama-70B-GGUF
+- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade Server: https://lemonade-server.ai/docs/guide/install/

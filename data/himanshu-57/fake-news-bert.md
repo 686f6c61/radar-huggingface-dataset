@@ -2,83 +2,89 @@
 
 ## Resumen
 
-`himanshu-57/fake-news-bert` es un modelo de clasificación de texto basado en la arquitectura BERT, publicado en Hugging Face por el usuario himanshu-57. Por el identificador del repositorio y la tarea declarada (`text-classification`), el modelo está orientado a la detección de noticias falsas, aunque la model card no documenta explícitamente el conjunto de datos de entrenamiento ni las etiquetas de salida. El repositorio ocupa 0,4 GB y contiene pesos en formato safetensors con 109.483.778 parámetros totales, una cifra coherente con un BERT-base de vocabulario multilingüe o extendido.
+`himanshu-57/fake-news-bert` es un modelo de clasificación de texto basado en `google-bert/bert-base-uncased`, ajustado (fine-tuning) para distinguir noticias falsas de noticias reales. Lo publica el usuario himanshu-57 en Hugging Face y se distribuye con licencia Apache 2.0. El modelo resuelve una tarea binaria de clasificación: dada una noticia en inglés, devuelve la etiqueta 0 (fake) o 1 (real).
 
-El modelo es relevante únicamente como artefacto experimental: no tiene descargas ni likes, la model card es la plantilla autogenerada de Hugging Face sin secciones cumplimentadas, y no se declara licencia ni idiomas soportados. Para cualquier uso en producción sería necesario auditarlo y validarlo contra datos propios, dado que no existe información pública sobre su entrenamiento, evaluación o restricciones legales de uso.
+Se entrenó sobre una versión derivada del dataset ISOT de noticias falsas y reales, con 34.098 artículos tras limpieza y eliminación de duplicados. La arquitectura es un transformer BERT base con 109.483.778 parámetros y una ventana de contexto de 512 tokens, aunque el entrenamiento se realizó con longitud máxima de 256 tokens.
+
+Es relevante como ejemplo reproducible de fine-tuning ligero (2 épocas, lr 2e-5, batch 32, fp16 en una T4) y porque el autor documenta de forma explícita sus limitaciones: el dataset es "fácil" y el modelo no verifica hechos. El repositorio ocupa 0,4 GB y las descargas registradas son 52.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder-only), segun el tag `bert` |
+| Arquitectura | BERT (transformer encoder, base uncased) |
 | Parametros totales | 109.483.778 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (los modelos BERT-base suelen admitir 512 tokens, pero no se documenta) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (entrenado con max_length 256) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; compatible con cuantizacion estándar de transformers) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada por los tags del Hub es BERT (`bert`), un transformer encoder-only bidireccional diseñado para tareas de comprensión de texto. El recuento de 109.483.778 parámetros encaja con un BERT-base estándar de 12 capas y dimensión oculta 768 cuando se amplía el vocabulario (por ejemplo, a un vocabulario multilingüe o de mayor tamaño que los 30.522 tokens del BERT-base original en inglés). La cabecera de clasificación añade los parámetros correspondientes al número de clases, que no se especifica.
+El modelo es un BERT base uncased estándar (12 capas, 768 dimensiones ocultas, 12 cabezas de atención, vocabulario uncased) con una cabeza de clasificación de secuencia añadida para dos clases. El fine-tuning se realizó durante 2 épocas con tasa de aprendizaje 2e-5, tamaño de batch 32, longitud máxima 256 y precisión fp16 sobre una GPU T4.
 
-No hay información disponible sobre los datos de entrenamiento, el número de tokens vistos, la composición del dataset, si se aplicó fine-tuning supervisado sobre un corpus de noticias falsas o si se emplearon técnicas de ajuste como DPO o RLHF. Tampoco se documenta ninguna innovación técnica adicional: ni decodificación especulativa, ni atención lineal, ni entrenamiento con precisión mixta. El enlace al paper `arxiv:1910.09700` presente en los tags corresponde al artículo de estimación de impacto ambiental (Lacoste et al., 2019), no a un paper del modelo.
+Los datos provienen de una versión derivada del dataset ISOT de noticias falsas y reales (`Phoenyx83/ISOT-Fake-News-Dataset-FineTuned-2022`), con 34.098 artículos tras limpieza y eliminación de duplicados, divididos en 23.868 de entrenamiento, 5.115 de validación y 5.115 de test. El autor indica que se eliminaron menciones a Reuters, restos de pies de foto y duplicados para reducir atajos (shortcuts) en el aprendizaje. No se documenta uso de RLHF, DPO ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Clasificación de texto (pipeline `text-classification`), presumiblemente binaria o multiclase para detección de noticias falsas, aunque el número de etiquetas no está documentado.
-- Codificación de texto bidireccional, apta para extraer representaciones contextuales.
-- Compatible con `text-embeddings-inference` y con `endpoints_compatible`, según los tags del Hub.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
-- Capacidades multilingües: no disponibles (no se declara ningún idioma).
+- Clasificación binaria de texto en inglés: noticia falsa (0) frente a noticia real (1).
+- Procesamiento de textos de hasta 256 tokens efectivos durante el entrenamiento (ventana máxima del modelo base: 512 tokens).
+- Salida de probabilidades por clase mediante la cabeza de clasificación estándar de `transformers`.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No dispone de modo de razonamiento (thinking), visión, audio ni capacidades multimodales.
+- Capacidad multilingüe: no; el modelo está entrenado y etiquetado únicamente en inglés.
 
 ## Casos de uso
 
-- Filtrado de noticias en un agregador: el modelo puede puntuar titulares y cuerpos de noticia para marcar contenido sospechoso antes de la revisión humana, siempre que se valide su precisión en el dominio objetivo.
-- Moderación de contenidos en foros o redes sociales: clasificación automática de publicaciones con enlaces a medios no verificados, usando el pipeline de `transformers` directamente.
-- Investigación académica sobre desinformación: como línea base para comparar con detectores entrenados en datasets públicos como LIAR o FakeNewsNet.
-- Enriquecimiento de pipelines de verificación de hechos: primera pasada de cribado que reduce el volumen de textos que llegan a un verificador humano.
-- Análisis de corpus periodísticos: clasificación por lotes de archivos históricos para estudiar la evolución de la desinformación en un medio concreto.
-- Prototipado de APIs de clasificación: el tag `endpoints_compatible` permite desplegarlo en infraestructura de Hugging Face Endpoints o en un servicio propio con `text-embeddings-inference`.
-
-En todos los casos, el uso en producción exige una evaluación previa contra datos etiquetados propios, dado que no hay métricas publicadas.
+- Moderación de contenidos en plataformas de noticias: el modelo puede clasificar titulares y cuerpos de artículo en inglés como candidatos a noticia falsa antes de una revisión humana, aprovechando su salida probabilística para priorizar la cola de revisión.
+- Filtrado previo en agregadores de noticias: integrar el modelo en un pipeline de ingestión para marcar artículos sospechosos y reducir el volumen que llega a editores humanos.
+- Investigación académica sobre detección de desinformación: sirve como línea base reproducible (fine-tuning ligero sobre ISOT) para comparar con modelos más grandes o con enfoques basados en recuperación.
+- Clasificación por lotes en entornos con recursos limitados: con 109 millones de parámetros y 0,4 GB de pesos, puede ejecutarse en CPU o en una GPU consumer para procesar miles de artículos al día.
+- Análisis de corpus históricos en inglés: aplicar el modelo a colecciones de noticias para estudiar la prevalencia de estilo "fake" a lo largo del tiempo, siempre con validación humana.
+- Componente de un sistema de alerta temprana: combinar la puntuación del modelo con reglas de dominio (fuente, fecha, autor) para generar alertas en un panel de monitorización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor | Conjunto |
+|---|---|---|
+| Accuracy | 99,51 % | Test held-out (5.115 artículos) |
+| F1 | 0,9951 | Test held-out (5.115 artículos) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor advierte que el dataset es "fácil" y que el rendimiento en otros medios o años será probablemente inferior.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,44 GB solo de pesos (109,5 M de parámetros × 4 bytes), más overhead de activaciones y tokenizador; en fp16 o bf16 baja a unos 0,22 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre es suficiente; modelos como NVIDIA T4, RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está sobredimensionado para GPUs de gama alta.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 2060, RTX 3060, RTX 4090) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `transformers` (librería declarada), `text-embeddings-inference` (tag del Hub), Hugging Face Inference Endpoints (`endpoints_compatible`). No se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI, aunque al ser un BERT estándar en safetensors debería poder cargarse con TGI y con `optimum` para exportación a ONNX.
-- Latencia y throughput estimados: no disponibles. Para un BERT-base de 109 M de parámetros en una GPU moderna se espera del orden de milisegundos por secuencia corta, pero no hay mediciones publicadas para este checkpoint concreto.
+- VRAM estimada para inferencia: aproximadamente 0,5-1 GB en fp32 (109 millones de parámetros) y menos de 0,5 GB en fp16 o int8.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento se realizó en una NVIDIA T4.
+- Cabe en GPU consumer: sí, en cualquier GPU moderna (GTX 1050 Ti en adelante, RTX 3060, RTX 4090, etc.) y también en CPU para lotes pequeños.
+- Opciones de despliegue: `transformers` (pipeline de text-classification), Text Embeddings Inference (el repo incluye el tag `text-embeddings-inference`), endpoints compatibles, y exportación a ONNX o cuantización con herramientas estándar.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `himanshu-57/fake-news-bert` | 109,5 M | no disponible | Clasificacion de texto (noticias falsas) | no disponible | Hugging Face, 0 descargas |
-| `bert-base-uncased` (Google) | 110 M | 512 tokens | Codificacion de texto, fine-tuning | Apache 2.0 | Hugging Face, ampliamente usado |
-| `roberta-base` (Facebook) | 125 M | 512 tokens | Codificacion de texto, fine-tuning | MIT | Hugging Face, ampliamente usado |
-| `mrm8488/bert-tiny-finetuned-fake-news-detection` | ~14 M | 512 tokens | Deteccion de noticias falsas | no verificada | Hugging Face, con model card descriptiva |
+| himanshu-57/fake-news-bert | 109,5 M | 512 tokens | Clasificación fake/real (inglés) | Apache 2.0 | Hugging Face |
+| google-bert/bert-base-uncased | 110 M | 512 tokens | Modelo base (sin cabeza de clasificación) | Apache 2.0 | Hugging Face |
+| Modelos de detección de fake news basados en RoBERTa | no disponible | 512 tokens | Clasificación fake/real | variable | Hugging Face (no verificados en esta búsqueda) |
 
-La comparativa se basa en modelos de la misma familia (encoder-only) y tarea; el checkpoint de himanshu-57 no aporta información verificable que permita situarlo por encima o por debajo de estas alternativas.
+La comparativa se limita al modelo base del que deriva, ya que no se dispone de datos verificados de alternativas específicas de detección de fake news en la información proporcionada. Frente a `bert-base-uncased`, este modelo añade una cabeza de clasificación entrenada para la tarea binaria, pero hereda su ventana de contexto y su sesgo hacia el inglés.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al no conocerse el dataset de entrenamiento, no se puede evaluar el sesgo de dominio, político o lingüístico.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación, sin métricas publicadas que lo cuantifiquen.
-- Limitaciones de contexto o idioma: no se declara ni la longitud máxima de secuencia ni los idiomas soportados; el uso con textos en castellano no está garantizado.
-- Restricciones de licencia: la licencia no está disponible, lo que impide determinar si el uso comercial está permitido. En ausencia de licencia explícita, debe tratarse como no apto para producción comercial.
-- La model card es la plantilla autogenerada de Hugging Face sin secciones cumplimentadas: no hay información sobre datos de entrenamiento, hiperparámetros, evaluación ni uso previsto.
-- El repositorio no tiene descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- El enlace `arxiv:1910.09700` de los tags corresponde al artículo de impacto ambiental de Lacoste et al., no a un paper del modelo; no debe interpretarse como respaldo científico del checkpoint.
-- Para cualquier uso en producción se recomienda auditar los pesos, verificar el número de clases de la cabecera de clasificación y evaluar el modelo contra un conjunto de test propio y representativo.
+- Sesgos conocidos: el modelo aprende diferencias de estilo de escritura entre noticias reales y falsas del dataset ISOT; puede sobrerrepresentar ese estilo y fallar en medios con registros distintos.
+- Riesgo de alucinación: no aplica en sentido generativo (es un clasificador), pero sí existe riesgo de falsos positivos y falsos negativos; el autor indica explícitamente que el modelo no verifica hechos.
+- Limitaciones de contexto: solo procesa los primeros 256 tokens (entrenamiento) aunque el modelo base admite 512; los artículos largos se truncan.
+- Limitaciones de idioma: solo inglés; no se garantiza comportamiento en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el dataset de origen (ISOT) puede tener sus propias condiciones que conviene revisar antes de un despliegue comercial.
+- Caveat para producción: el rendimiento del 99,51 % en test no es extrapolable a datos reales de otros medios o años; se recomienda validación adicional y umbrales de confianza ajustados antes de automatizar decisiones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/himanshu-57/fake-news-bert
-- Paper referenciado en los tags (impacto ambiental, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Demo (Streamlit): https://fake-news-detection-nvcn7jnblw5bmqqwvbdewx.streamlit.app/
+- Código (GitHub): https://github.com/himanshu-57/fake-news-detection
+- Dataset: https://huggingface.co/datasets/Phoenyx83/ISOT-Fake-News-Dataset-FineTuned-2022
+- Modelo base: https://huggingface.co/google-bert/bert-base-uncased

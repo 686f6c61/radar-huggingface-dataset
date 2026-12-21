@@ -2,80 +2,100 @@
 
 ## Resumen
 
-Lung-multiclass es un modelo publicado en Hugging Face por el usuario MDAskar bajo licencia MIT. Por el identificador y la ausencia de cualquier descripcion en la model card, se trata presumiblemente de un clasificador de imagenes orientado a la deteccion de multiples clases de patologias pulmonares, aunque esta hipotesis no puede confirmarse con la informacion disponible.
+Lung-multiclass es un clasificador de imágenes de histopatología pulmonar desarrollado por MDAskar como proyecto académico de aprendizaje profundo. El modelo es una red neuronal convolucional (CNN) secuencial entrenada con Keras/TensorFlow que clasifica recortes de tejido pulmonar en tres categorías: adenocarcinoma, benigno y carcinoma escamoso de células escamosas.
 
-La model card no incluye informacion sobre arquitectura, tamano, datos de entrenamiento, rendimiento ni uso previsto. El repositorio presenta cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-12-14T08:40:13.000Z), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+El proyecto se publica como material educativo y de investigación, con una advertencia explícita de que no es un dispositivo médico. El repositorio contiene el modelo guardado en formato HDF5 (`LCmodel.h5`), el cuaderno de Jupyter/Colab con el flujo completo de entrenamiento e inferencia, y los requisitos de dependencias.
 
-Dada la escasez de metadatos, esta ficha se limita a documentar lo que consta de forma explicita y a marcar como "no disponible" todo aquello que el autor no ha declarado. No debe utilizarse en entornos clinicos ni en produccion sin una evaluacion independiente previa.
+Su relevancia es limitada pero ilustrativa: sirve como ejemplo reproducible de un pipeline de clasificación de imágenes médicas con CNN, útil para entender el flujo de trabajo (carga de datos vía KaggleHub, preprocesado a 224×224, normalización 0–1, entrenamiento con Adam y entropía cruzada categórica) y como punto de partida para proyectos docentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | CNN secuencial (3 capas convolucionales + 3 max pooling + flatten + dense + softmax) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo generativo de texto segun la informacion disponible) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | HDF5 (Keras, `LCmodel.h5`) |
+
+Detalle de las capas segun la model card:
+
+| Capa | Configuracion |
+|---|---|
+| Conv 1 | 32 filtros, kernel 3×3, ReLU |
+| MaxPool 1 | 2×2 |
+| Conv 2 | 64 filtros, kernel 3×3, ReLU |
+| MaxPool 2 | 2×2 |
+| Conv 3 | 128 filtros, kernel 3×3, ReLU |
+| MaxPool 3 | 2×2 |
+| Flatten | — |
+| Dense | 128 unidades, ReLU |
+| Salida | 3 unidades, Softmax |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card unicamente contiene la declaracion de licencia MIT, sin secciones de descripcion, datos de entrenamiento, procedimiento de ajuste fino ni innovaciones tecnicas.
+La arquitectura es una CNN secuencial definida en Keras con tres bloques convolucionales (32, 64 y 128 filtros, kernel 3×3, activación ReLU) seguidos cada uno de max pooling 2×2, una capa de aplanado, una capa densa de 128 unidades con ReLU y una capa de salida de 3 unidades con softmax. La entrada son imágenes redimensionadas a 224×224 píxeles y normalizadas al rango 0–1.
 
-No consta el volumen de datos de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion (RLHF, DPO) ni el origen de las imagenes o muestras empleadas. Tampoco se indica si el modelo parte de un backbone preentrenado (por ejemplo, una CNN tipo ResNet o un Vision Transformer) o si se ha entrenado desde cero.
+El entrenamiento se realizó con el optimizador Adam, pérdida de entropía cruzada categórica y métrica de precisión (accuracy), durante 5 épocas, con tamaño de lote 32 y una división de validación del 20 %. El conjunto de datos se descarga mediante KaggleHub desde `rm1000/lung-cancer-histopathological-images`. No se documenta el número total de parámetros del modelo, ni el número de imágenes de entrenamiento, ni técnicas de regularización, aumento de datos o ajuste fino. La model card no menciona RLHF, DPO ni innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Clasificacion multiclase de imagenes, presumiblemente relacionadas con patologias pulmonares, segun se deduce del identificador del repositorio (no confirmado por el autor).
-- No consta soporte de generacion de texto, razonamiento, codigo ni matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No consta ningun modo especial (thinking mode, vision generativa, audio).
+- Clasificación de imágenes de histopatología pulmonar en tres clases: adenocarcinoma (índice 0), benigno (índice 1) y carcinoma escamoso de células escamosas (índice 2).
+- Salida de probabilidades por clase mediante softmax, lo que permite interpretar la confianza relativa de cada predicción.
+- Inferencia sobre una imagen individual (lote de tamaño 1) mediante `model.predict()` tras redimensionar a 224×224 y normalizar dividiendo por 255.
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo de razonamiento ni de capacidades de visión generalistas: la entrada está restringida al dominio de las imágenes histopatológicas del conjunto de datos.
 
 ## Casos de uso
 
-- Investigacion academica en clasificacion de imagenes medicas: el modelo podria servir como punto de partida para experimentos de clasificacion pulmonar, siempre que se valide su comportamiento con un conjunto de datos propio antes de extraer conclusiones.
-- Prototipado de pipelines de triaje: integrado en un flujo de preprocesado de imagenes, podria emplearse para etiquetar muestras en fases exploratorias, nunca como unico criterio de decision.
-- Etiquetado asistido de datasets: utilidad potencial para preanotar imagenes que despues revise un especialista humano, reduciendo el coste inicial de curation.
-- Benchmarking interno: comparacion frente a otros clasificadores medicos propios para evaluar si aporta valor en un dominio concreto.
-- Docencia y formacion: ejemplo practico de publicacion de un modelo de clasificacion en Hugging Face y de las carencias habituales en model cards sin documentacion.
-- Pruebas de integracion tecnica: verificacion de que el formato de pesos y la API de inferencia (no documentados) encajan en un stack de despliegue existente.
-
-En todos los casos, la ausencia de documentacion sobre datos, metricas y limitaciones obliga a realizar una validacion exhaustiva antes de cualquier uso real.
+- Docencia en aprendizaje profundo: el cuaderno reproduce el ciclo completo de carga de datos, preprocesado, entrenamiento, guardado y carga del modelo, lo que permite enseñar el flujo de trabajo con Keras/TensorFlow en un caso real de clasificación de imágenes.
+- Prototipado de pipelines de clasificación de imágenes médicas: sirve como base para experimentar con aumento de datos, regularización o arquitecturas más profundas antes de abordar un proyecto con datos propios.
+- Evaluación de técnicas de preprocesado: al estar documentado el redimensionado a 224×224 y la normalización 0–1, se puede comparar el efecto de distintas transformaciones de entrada sobre la precisión de un clasificador sencillo.
+- Análisis de sesgo por dominio: el modelo permite estudiar cómo varía el rendimiento ante cambios en calidad de imagen, tinción o escáner, tal y como advierte la propia model card.
+- Benchmark de referencia para comparar con transfer learning: al ser una CNN entrenada desde cero durante 5 épocas, es un punto de comparación útil frente a modelos preentrenados (ResNet, EfficientNet) en el mismo conjunto de datos.
+- Ejercicio de integración en aplicaciones de demostración: el archivo `LCmodel.h5` puede cargarse en un cuaderno o script para mostrar predicciones sobre imágenes de ejemplo del conjunto de datos con fines ilustrativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que el cuaderno registra la precisión de entrenamiento como métrica configurada, pero no se reportan valores numéricos, ni matrices de confusión, ni precisión, recall o F1 sobre un conjunto de test independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no consta el formato de pesos, por lo que no puede confirmarse compatibilidad con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime).
-- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 0,1 GB, lo que sugiere un modelo pequeño y ligero.
+- VRAM estimada para inferencia: no disponible de forma explícita; por la arquitectura (CNN con tres capas convolucionales y una densa de 128 unidades) cabe en GPU de consumo, aunque no se documenta la cifra exacta.
+- GPU recomendadas: no disponible. La model card indica que un entorno de ejecución con GPU puede ayudar durante el entrenamiento, sin especificar modelos concretos.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio y la arquitectura, aunque no se confirma con datos.
+- Opciones de despliegue: carga directa con TensorFlow/Keras (`load_model("LCmodel.h5")`), ejecución en Google Colab o Jupyter. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión en HDF5.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no permite identificar la tarea exacta, el tamano ni el rendimiento del modelo, por lo que no es posible establecer una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de datos de rendimiento del modelo ni de la model card para establecer una comparativa cuantitativa. A modo orientativo, se comparan características estructurales con alternativas habituales para clasificación de imágenes médicas:
+
+| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lung-multiclass (MDAskar) | CNN secuencial desde cero | no disponible | Imagen 224×224 | MIT | Hugging Face |
+| ResNet-50 preentrenado | CNN residual | ~25,6 M | Imagen 224×224 | Apache 2.0 (variantes) | Amplia |
+| EfficientNet-B0 preentrenado | CNN con scaling compuesto | ~5,3 M | Imagen 224×224 | Apache 2.0 (variantes) | Amplia |
+
+La comparativa de rendimiento entre estos modelos no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: unicamente declara la licencia MIT, sin descripcion, uso previsto, datos de entrenamiento ni metricas.
-- Ausencia total de benchmarks: no hay evidencia publica de precision, recall, F1 ni AUC en ninguna tarea.
-- Riesgo elevado de uso indebido en contexto clinico: sin validacion externa, el modelo no debe emplearse para diagnostico ni apoyo a decisiones medicas.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no puede evaluarse el sesgo demografico, de equipamiento ni de centro hospitalario.
-- Riesgo de alucinacion o falsos positivos/negativos: inherente a cualquier clasificador sin calibracion documentada.
-- Idiomas y cobertura: no declarados; si el modelo procesa texto asociado, se desconoce el soporte linguistico.
-- Licencia MIT: permite uso comercial y modificacion, pero no exime al usuario de responsabilidad sobre el uso que haga del modelo ni sobre el cumplimiento normativo aplicable (por ejemplo, reglamento europeo de IA en ambito sanitario).
-- Cero descargas y cero likes: no existe evidencia de uso ni de validacion por parte de la comunidad.
-- Fecha de creacion y actualizacion identicas: no consta historial de revisiones ni mantenimiento posterior.
+- El modelo no es un dispositivo médico y no debe usarse para diagnosticar, hacer cribado ni tomar decisiones de tratamiento. Las predicciones requieren revisión por profesionales sanitarios cualificados.
+- Solo se reporta precisión de entrenamiento; no hay evaluación sobre un conjunto de test independiente ni matriz de confusión, precisión, recall o F1.
+- El entrenamiento usa una única división 80/20 y solo 5 épocas, lo que limita la fiabilidad de la generalización.
+- El rendimiento puede variar con la calidad de la imagen, la tinción, el escáner y la distribución de los datos, especialmente ante imágenes de fuentes no representadas en el conjunto de entrenamiento.
+- No se documentan sesgos conocidos ni el número de imágenes por clase del conjunto de datos.
+- La licencia MIT del repositorio no exime de cumplir la licencia y los términos del proveedor del conjunto de datos (`rm1000/lung-cancer-histopathological-images` en Kaggle).
+- El cuaderno contiene rutas de guardado y carga en Google Drive que deben ajustarse o montarse en cada sesión de Colab.
+- La información disponible no detalla el número de parámetros ni los tipos de cuantización, por lo que no se puede confirmar su comportamiento en despliegues de producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MDAskar/Lung-multiclass
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/MDAskar/Lung-multiclass
+- Conjunto de datos (Kaggle): https://www.kaggle.com/datasets/rm1000/lung-cancer-histopathological-images
+- Repositorio en Hugging Face (archivos): https://huggingface.co/MDAskar/Lung-multiclass/tree/main

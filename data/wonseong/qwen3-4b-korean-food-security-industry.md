@@ -2,92 +2,104 @@
 
 ## Resumen
 
-El modelo `Wonseong/qwen3-4b-korean-food-security-industry` es un adaptador LoRA entrenado sobre la base cuantizada a 4 bits `mlx-community/Qwen3-4B-4bit`, orientado a la clasificación cross-sectorial de noticias coreanas en el ámbito de la investigación sobre seguridad alimentaria. Lo desarrolla el usuario Wonseong y se publica como adaptador MLX ejecutable localmente, no como modelo fusionado ni como endpoint alojado.
+`Wonseong/qwen3-4b-korean-food-security-industry` es un adaptador LoRA en formato MLX entrenado sobre el modelo base cuantizado `mlx-community/Qwen3-4B-4bit` para una tarea muy concreta: la clasificación sectorial de noticias en coreano dentro de un proyecto de investigación sobre seguridad alimentaria. El adaptador permite asignar a cada artículo una etiqueta primaria y un conjunto de sectores implicados, eligiendo entre una taxonomía cerrada de 50 códigos. No es un modelo de propósito general ni un checkpoint fusionado: es un adaptador que debe ejecutarse localmente sobre el modelo base con la librería MLX en un Mac con Apple Silicon.
 
-El problema que aborda es concreto: dado el título y el cuerpo de una noticia en coreano, asignar un código de industria primaria y un conjunto de sectores implicados dentro de una taxonomía cerrada de 50 códigos. El adaptador incorpora además campos de evidencia de evento y aclaración de límites industriales, aunque en la variante L publicada ambos se entrenan como cadena vacía.
+Su relevancia es metodológica más que de rendimiento bruto. El repositorio documenta de forma inusualmente detallada el proceso de anotación (etiquetado inicial con Qwen3:14B y corrección humana consolidada por diez investigadores con doctorado en economía), la validación cruzada de cinco pliegues y las diferencias entre dos modos de supervisión: `astra_teacher` (etiquetado por profesor automático) y `human_annotation` (continuación del entrenamiento sobre 239 artículos corregidos por humanos). Es un caso práctico de adaptación de un LLM de 4B a un dominio sectorial muy específico en coreano, con evaluación honesta de sus límites.
 
-Es relevante por su carácter reproducible y de nicho: fija el prompt, la plantilla de tokenizador sin modo thinking, los checksums de la base exacta y un script de inferencia con validación de esquema. El repositorio es de tamaño 0.0 GB (el adaptador pesa aproximadamente 14,69 MB y la base unos 2,26 GB de pesos), con licencia no disponible y cero descargas en el momento de la consulta. La fecha de creación registrada es 2026-10-07 y la de actualización 2026-12-11.
+El tamaño del adaptador es de aproximadamente 14,69 MB y el modelo base descarga unos 2,26 GB de pesos. La longitud de contexto efectiva para la tarea está limitada por el prompt congelado, que utiliza el título y los primeros 1.500 caracteres del cuerpo del artículo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3) con adaptador LoRA sobre base MLX cuantizada a 4 bits |
-| Parametros totales | no disponible (base Qwen3-4B, aproximadamente 4.000 millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada limitada a título y primeros 1.500 caracteres del cuerpo) |
-| Tipos de cuantizacion | 4 bits en la base (mlx-community/Qwen3-4B-4bit) |
-| Idiomas soportados | coreano (ko) |
-| Licencia | no disponible |
-| Formato de pesos | MLX (adaptador LoRA, no safetensors PEFT ni GGUF) |
+| Arquitectura | LoRA (adaptador) sobre transformer Qwen3-4B cuantizado en 4 bits |
+| Parametros totales | No disponible (modelo base Qwen3-4B; adaptador de ~14,69 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; el prompt congelado usa título + primeros 1.500 caracteres del cuerpo |
+| Tipos de cuantizacion | 4 bits (base `mlx-community/Qwen3-4B-4bit`) |
+| Idiomas soportados | Coreano (ko) |
+| Licencia | No disponible |
+| Formato de pesos | MLX (adaptador LoRA), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3-4B en su versión MLX de 4 bits. El entrenamiento emplea LoRA con la configuración por defecto L, semilla 20260930 e iteración final 3.878. No se trata de un checkpoint fusionado de Transformers/PEFT: requiere MLX y un Mac con Apple Silicon compatible. El runner verifica el adaptador, los ficheros de la base y la configuración del tokenizador evaluada antes de inferir, y rechaza snapshots distintos mediante checksums.
+El adaptador se construye sobre Qwen3-4B, un transformer denso de 4.000 millones de parámetros, cuantizado a 4 bits en el formato nativo de MLX. El adaptador LoRA se entrena en dos fases documentadas: primero con etiquetas generadas por un profesor automático (Qwen3:14B) y, opcionalmente, una continuación de un pase sobre 239 artículos con corrección humana consolidada. El prompt de inferencia está congelado y la decodificación es greedy sin modo de razonamiento (non-thinking), con comprobaciones estrictas de esquema.
 
-La supervisión es de etiquetas: la variante L liberada entrena los campos `event` y `boundary` como cadena vacía, mientras que las variantes con supervisión de explicaciones los generarían. El prompt está congelado y la plantilla del tokenizador es la de modo no thinking. El conjunto de datos de artículos de entrenamiento no se publica: se facilita a petición de los autores, sujeto a los derechos de las fuentes originales. Sí se publican metadatos agregados de entrenamiento (descripción del marco de fuentes, recuentos de muestras y particiones, procedencia de la anotación, diseño de supervisión, regla de entrada y recuentos agregados por clase). No se detalla el número de tokens de entrenamiento.
+La evaluación se realiza mediante validación cruzada retrospectiva de cinco pliegues: cada uno de los cinco modelos adaptados se entrena con 191-192 artículos y predice los 47-48 restantes, agrupando los 239 registros fuera de pliegue contra la verdad de referencia humana. Es importante señalar que el adaptador `human_annotation` publicado es un ajuste separado sobre los 239 artículos completos, y su precisión independiente en datos no vistos no se ha medido. El modelo es solo de etiquetas: los objetivos `event` y `boundary` quedan vacíos.
 
 ## Capacidades
 
-- Clasificación de industria primaria de noticias coreanas dentro de una taxonomía cerrada de 50 códigos.
-- Identificación de múltiples sectores implicados, incluyendo siempre el primario.
-- Salida estructurada en JSON con campos `raw`, `parsed`, `error`, `checkpoint`, `prompt_sha256` y `body_characters_used`.
-- Validación de esquema con códigos de salida: 0 si pasa las comprobaciones estructurales, 2 si falla el parseo o el esquema.
-- Campos `event` y `boundary` presentes en el esquema pero entrenados como cadena vacía en esta variante.
-- Ejecución local en Apple Silicon mediante MLX, sin endpoint alojado.
-- No soporta tool calling, agentes, visión, audio ni modo thinking en el protocolo publicado.
-- Capacidad multilingüe limitada al coreano.
+- Clasificación sectorial de noticias en coreano dentro de una taxonomía cerrada de 50 códigos.
+- Asignación de una etiqueta primaria y de un conjunto de sectores implicados.
+- Dos modos de supervisión seleccionables: `astra_teacher` (por defecto) y `human_annotation`.
+- Decodificación greedy sin modo de razonamiento, con validación estricta de esquema.
+- No soporta tool calling, function calling ni agentes multi-paso.
+- No es un modelo multimodal ni de generación de texto libre: es un clasificador de etiquetas.
+- No ofrece probabilidades calibradas: la confianza no se convierte en probabilidad validada.
 
 ## Casos de uso
 
-- Monitorización de prensa sectorial en seguridad alimentaria: procesar lotes de titulares y cuerpos de noticias coreanas para asignar códigos de industria y agregar volumen por sector a lo largo del tiempo.
-- Construcción de corpus etiquetados para investigación: usar el adaptador como preetiquetador y revisar manualmente, conservando el campo `raw` y los fallos de esquema en lugar de descartarlos.
-- Análisis de cadena de suministro agroalimentaria: detectar noticias que involucran sectores primarios y secundarios (por ejemplo, distribución y comercio) para alimentar paneles de seguimiento.
-- Estudios académicos reproducibles: replicar exactamente la configuración fijada (prompt congelado, tokenizador sin thinking, checksums de base) en un Mac con Apple Silicon para obtener resultados auditables.
-- Filtrado previo en pipelines de curación documental: reducir el universo de artículos antes de un análisis cualitativo más costoso, manteniendo la trazabilidad de los caracteres de cuerpo utilizados.
-- Evaluación comparativa de metodologías de clasificación: emplear la salida estructurada y los contadores de error para medir la tasa de JSON inválido frente a otras aproximaciones en el mismo corpus.
+- Monitorización de prensa sectorial en seguridad alimentaria: el modelo clasifica titulares y primeros párrafos de noticias coreanas en 50 códigos sectoriales, permitiendo construir series temporales de cobertura por sector sin anotación manual.
+- Investigación académica reproducible: el repositorio incluye el prompt congelado, la taxonomía de 50 códigos, los checksums del modelo base y la documentación de entrenamiento, lo que facilita replicar el experimento en un Mac con Apple Silicon.
+- Filtrado previo de corpus para estudios económicos: clasificar grandes volúmenes de noticias antes de un análisis cualitativo, reduciendo el trabajo de cribado a los artículos relevantes para un sector concreto.
+- Comparación de metodologías de etiquetado: los dos modos (`astra_teacher` y `human_annotation`) permiten estudiar el efecto de la supervisión humana frente al etiquetado automático en una tarea real de clasificación.
+- Análisis de cobertura mediática por sector: agregar las etiquetas primarias e implicadas para medir qué sectores aparecen más en noticias de seguridad alimentaria y cómo evoluciona esa distribución.
+- Prototipado local sin nube: al ejecutarse con MLX en un Mac con 24 GiB de memoria, permite experimentar con clasificación sectorial sin enviar datos a servicios externos.
+- Auditoría de calidad de anotación: la tabla de validación cruzada y las métricas por sector (agricultura, pesca, administración pública) sirven como referencia para detectar sesgos del etiquetador en dominios concretos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye una comparación de benchmarks y documentación de entrenamiento según la model card, pero no se proporcionan cifras en la información disponible. La prueba de humo registrada (`example.json`) produce `primary` = `G` y no constituye una clasificación correcta adjudicada.
+Los datos publicados corresponden a validación cruzada retrospectiva de cinco pliegues sobre 239 artículos, comparando el checkpoint inicial `astra_teacher` con el adaptado con etiquetas humanas. No son resultados de evaluación independiente del adaptador completo publicado.
+
+| Metrica (verdad humana) | L inicial (Astra) | L adaptado (5-fold OOF) |
+|---|---:|---:|
+| Precision primaria | 56,90% | 75,31% |
+| Micro-F1 de sectores implicados | 0,664 | 0,746 |
+| Conjunto exacto de sectores | 40,59% | 61,51% |
+| F1 ponderado primario | 0,577 | 0,737 |
+| Macro-F1 primario (50 fijos) | 0,267 | 0,258 |
+| Precision de sectores implicados | 60,42% | 80,00% |
+| Recall de sectores implicados | 73,65% | 69,84% |
+| Validez de esquema | 97,91% | 100,00% |
+
+En los 115 artículos relevantes para alimentación, la precisión primaria sube del 46,96% al 77,39%. En agricultura, las predicciones correctas pasan de 10/49 a 44/49; en pesca, de 2/10 a 7/10; en administración pública, caen de 12/12 a 3/12. El modelo inicial de Astra mantiene mayor recall de sectores implicados, mayor macro-F1 global y mayor precisión en administración pública. La elección de modo debe depender de la tarea de revisión.
 
 ## Requisitos de hardware
 
-- Mac con Apple Silicon; la evaluación registrada se realizó en un Apple M4 con 24 GiB de memoria.
-- Base de aproximadamente 2,26 GB de datos de pesos en 4 bits; adaptador de aproximadamente 14,69 MB.
-- Python 3.12 y dependencias MLX fijadas (`requirements.txt` del repositorio).
-- No es cargable con `AutoModelForCausalLM.from_pretrained` ni con PEFT; requiere el runner MLX incluido.
-- Despliegue local mediante `infer.py`; no se contemplan vLLM, llama.cpp, Ollama ni TGI en la documentación publicada.
-- Latencia y throughput no disponibles.
+- Apple Silicon Mac con Python 3.12 y dependencias MLX fijadas; la evaluación registrada se hizo en un Apple M4 con 24 GiB de memoria.
+- Modelo base: descarga de unos 2,26 GB de pesos cuantizados a 4 bits; adaptador de ~14,69 MB.
+- No cabe en GPU consumer NVIDIA mediante el flujo documentado: el adaptador está en formato MLX, no en GGUF ni safetensors fusionado.
+- Opciones de despliegue: ejecución local con MLX mediante `infer.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wonseong/qwen3-4b-korean-food-security-industry | base Qwen3-4B (aprox. 4.000 M) | no disponible | Clasificación sectorial de noticias coreanas | no disponible | Adaptador LoRA MLX |
-| mlx-community/Qwen3-4B-4bit | aprox. 4.000 M | no disponible | Generación de texto general | no disponible | MLX 4 bits |
-| Qwen3-4B (original) | aprox. 4.000 M | no disponible | Generación de texto general | no disponible | safetensors |
+| Wonseong/qwen3-4b-korean-food-security-industry | LoRA sobre Qwen3-4B (4 bits) | No disponible (prompt congelado de título + 1.500 caracteres) | Clasificación sectorial en coreano (50 códigos) | No disponible | Hugging Face, solo adaptador MLX |
+| Qwen3-4B (base) | 4.000 M | No disponible | Propósito general, multilingüe | No disponible en esta ficha | Hugging Face |
+| mlx-community/Qwen3-4B-4bit | 4.000 M (4 bits) | No disponible | Base cuantizada para MLX | No disponible en esta ficha | Hugging Face |
 
-No se dispone de datos de rendimiento comparado entre estas alternativas en la información proporcionada.
+No se han identificado en la información disponible otros adaptadores comparables para clasificación sectorial de noticias coreanas en seguridad alimentaria.
 
 ## Limitaciones y advertencias
 
-- El adaptador no predice relevancia para seguridad alimentaria, severidad, confianza calibrada, cantidades factuales ni efectos de política.
-- La salida `error: null` solo indica que pasa las comprobaciones de formato implementadas; no acredita una clasificación correcta.
-- Los registros inválidos no se reparan automáticamente; deben conservarse para inspección.
-- Solo se procesan el título y los primeros 1.500 caracteres del cuerpo (caracteres, no tokens); no hay recuperación de URLs, limpieza de HTML ni traducción.
-- El modelo está limitado al coreano y a una taxonomía cerrada de 50 códigos.
-- La licencia no está disponible, por lo que el uso comercial no puede darse por permitido sin consulta previa.
-- El dataset de artículos de entrenamiento no es público; su disponibilidad depende de los autores y de los derechos de las fuentes.
-- Posibles sesgos derivados de la composición del corpus de noticias coreanas y de la anotación, no cuantificados en la información disponible.
-- Riesgo de alucinación en cualquier texto generado; requiere verificación con la fuente.
-- Dependencia estricta de la base fijada y del entorno MLX; cambios de snapshot, prompt o plantilla invalidan la reproducibilidad.
+- El 75,31% de precisión primaria pertenece a validación cruzada retrospectiva, no a una evaluación independiente del adaptador `human_annotation` completo publicado.
+- El adaptador `human_annotation` es un ajuste separado sobre los 239 artículos; su precisión en datos no vistos no se ha medido.
+- El checkpoint inicial se seleccionó históricamente tras evaluación con profesor; 83 artículos se solapan con esa evaluación previa y los pliegues comparten artículos de entrenamiento.
+- La adaptación con etiquetas humanas no es una estimación causal del efecto de la supervisión humana: cambian también los datos y el objetivo de entrenamiento.
+- El modelo es solo de etiquetas: los campos `event` y `boundary` están vacíos y no se debe esperar generación de texto libre.
+- La confianza del modelo no es una probabilidad calibrada.
+- El modo `human_annotation` empeora la precisión en administración pública (de 12/12 a 3/12) y reduce el recall de sectores implicados frente al modo `astra_teacher`.
+- El conjunto de datos de entrenamiento no es público: se proporciona bajo petición y sujeto a derechos de las fuentes originales.
+- La licencia no está disponible en la información proporcionada, por lo que no se puede confirmar el uso comercial.
+- Requiere Apple Silicon y MLX; no hay endpoint alojado ni checkpoint fusionado en Transformers/PEFT.
+- El ejemplo incluido (`example.json`) es una prueba sintética de carga, no un benchmark etiquetado; su salida no es una clasificación adjudicada correcta.
+- La fiabilidad inter-anotador individual y la independencia a ciegas no se pueden reconstruir.
+- La cohorte posterior de 400 artículos no tiene etiquetas de referencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Wonseong/qwen3-4b-korean-food-security-industry
-- Base: https://huggingface.co/mlx-community/Qwen3-4B-4bit
-- Taxonomía de 50 códigos: https://huggingface.co/Wonseong/qwen3-4b-korean-food-security-industry/blob/main/taxonomy.json
-- Metadatos de entrenamiento: https://huggingface.co/Wonseong/qwen3-4b-korean-food-security-industry/blob/main/training_data_metadata.json
-- Procedimiento de acceso al dataset: https://huggingface.co/Wonseong/qwen3-4b-korean-food-security-industry/blob/main/DATA_ACCESS.md
-- Salida de ejemplo: https://huggingface.co/Wonseong/qwen3-4b-korean-food-security-industry/blob/main/example_output.json
+- Modelo base: https://huggingface.co/mlx-community/Qwen3-4B-4bit
+- Repositorio del adaptador (incluye `infer.py`, `example.json`, `example_output.json`, `requirements.txt` y documentación de entrenamiento): disponible en la misma página de Hugging Face del modelo.

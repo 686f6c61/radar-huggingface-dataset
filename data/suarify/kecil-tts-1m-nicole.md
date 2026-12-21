@@ -2,89 +2,96 @@
 
 ## Resumen
 
-kecil-tts-1m-nicole es un modelo de texto a voz (TTS) en bahasa melayu (malasio) con voz femenina, desarrollado por Suarify, que ocupa menos de 1 MB en su variante cuantizada. Se trata de un modelo estudiante destilado de la voz Nicole, compuesto por un modelo acustico transformer diminuto de tipo Chotu y un vocoder armonico source-filter, todo empaquetado en un unico grafo ONNX int8. Su diseno prioriza el tamano minimo y la ejecucion local: funciona en un solo hilo de CPU con onnxruntime en Python, sin enviar datos fuera del dispositivo.
+kecil-tts-1m-nicole es un modelo de síntesis de voz (text-to-speech) en formato ONNX cuantizado, desarrollado por Suarify, que genera una voz femenina sintética para malayo de Malasia (bahasa Melayu). El modelo deriva de Suarify/kecil-tts-nicole-v0.2 y se distribuye a través de transformers.js, lo que permite su ejecución en navegador y en entornos JavaScript/Node.js sin dependencias de servidor.
 
-El modelo tiene 690.342 parametros (495.684 acusticos y 194.658 del vocoder), genera audio mono a 24 kHz y acepta como entradas `input_ids` (int64 `[1,T]`) y `speed` (float32 `[1]`). Es relevante ahora porque demuestra que es posible ofrecer sintesis de voz en malayo en entornos con recursos extremadamente limitados (navegador via transformers.js, movil, dispositivos embebidos), aunque con una calidad de reconocimiento claramente inferior a la del profesor de tamano completo.
+Su rasgo más distintivo es el tamano: el fichero `onnx/model_quantized.onnx` ocupa 993.584 bytes (aproximadamente 1 MB), lo que lo convierte en una opción extremadamente ligera para TTS offline. El modelo produce una onda mono a 24 kHz en float32 y acepta como entrada IDs de fonemas (`input_ids` int64) y un parámetro de velocidad (`speed` float32). No requiere grabación de referencia, vector de hablante ni modelo profesor en inferencia.
+
+Es relevante porque demuestra que es viable ofrecer síntesis de voz de calidad aceptable para una lengua de bajos recursos como el malayo en un presupuesto de 1 MB, ejecutable íntegramente en el cliente. La versión v2 sustituye cuatro bloques acústicos por una red convolucional INT8 compacta, manteniendo el timing, el tono y el generador de onda del modelo profesor de 1,5 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer acustico diminuto (tipo Chotu) + vocoder armonico source-filter, en un unico grafo ONNX |
-| Parametros totales | 690.342 (495.684 acusticos + 194.658 vocoder) |
+| Arquitectura | Red convolucional compacta INT8 (decodificador) sobre estados ocultos del modelo profesor; frontend fonético compartido |
+| Parametros totales | No disponible (presupuesto del modelo: ~1 MB en fichero cuantizado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (pesos cuantizados, receta conv-DFT int8) |
-| Idiomas soportados | Bahasa Melayu (Malasia), con palabras inglesas comunes en el habla malasia |
+| Longitud de contexto | No disponible (entrada por secuencia de IDs de fonemas) |
+| Tipos de cuantizacion | INT8 (fichero `onnx/model_quantized.onnx`, 993.584 bytes) |
+| Idiomas soportados | Malayo de Malasia (ms) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 983.073 bytes) |
+| Formato de pesos | ONNX (cuantizado) |
+| Frecuencia de salida | 24 kHz mono float32 |
+| Entradas | `input_ids` int64 [1, tokens], `speed` float32 [1] |
+| SHA-256 | `3c79a78976cbd0012b30e4935ff3d7e755039ea07d91ee6ca7c0d4db237da30b` |
+| Libreria | transformers.js |
+| Modelo base | Suarify/kecil-tts-nicole-v0.2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos componentes en un unico grafo ONNX: un modelo acustico transformer diminuto de arquitectura tipo Chotu (con condicionamiento de prosodia predicha) y un vocoder armonico source-filter. Fue ajustado fino a partir de los pesos de la linea d1teacher2000 (kecil-tts-1m-yati) sobre 1201 filas alineadas de la profesora Nicole, generadas sobre un corpus de 1.261 textos y forzadas a alinearse con ms_rows, con 60 filas estratificadas reservadas para evaluacion. El ajuste acustico fue completo con condicionamiento de prosodia predicha (4.000 pasos, instantanea 4000 desplegada) y el vocoder recibio un ajuste fino espectral desde el vocoder de Yati sobre caracteristicas de Nicole (6.000 pasos).
+El modelo es un TTS neuronal de dos etapas. El frontend (compartido con el resto de la familia Kecil, no incluido en el presupuesto de 1 MB) convierte el texto malayo en IDs de fonemas, con ajustes específicos: estrés desactivado, r preservada, diptongos con glide y vocal final a. El decodificador, que sí forma parte del modelo, es una red convolucional compacta cuantizada a INT8 que transforma los estados ocultos en una onda de 24 kHz.
 
-La exportacion emplea la misma receta conv-DFT int8 que los estudiantes Yati y Michael. El resultado es un unico archivo de 983.073 bytes con pesos int8 (SHA256 `4F414C0635548B59A12459A249380B342E611B2AFC9E40798C889184DAE46A46`). El front end de conversion texto a fonemas es Kecil Malay G2P (Apache-2.0). No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
+Según la model card, la versión v2 del decodificador se entrenó sobre estados ocultos del modelo Nicole de 1,5 MB. Una red convolucional INT8 compacta reemplaza cuatro bloques acústicos del modelo original, conservando el timing, el tono, el generador de onda y el énfasis consonántico del profesor. La voz utiliza el ajuste de consonante fuerte C (1.6) integrado directamente en el grafo de la voz. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz (texto a audio) en bahasa melayu con voz femenina.
-- Generacion de audio mono a 24 kHz.
-- Control de velocidad mediante la entrada `speed` (float32).
-- Ejecucion local en CPU con un solo hilo via onnxruntime, sin salida de datos del dispositivo.
-- Compatibilidad directa con los cargadores Python y JS de Kecil-TTS (`onnx/model_quantized.onnx`).
-- Soporte en navegador mediante transformers.js (etiqueta `transformers.js` y formato ONNX).
-- Manejo de palabras inglesas comunes presentes en el habla malasia.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Síntesis de voz (text-to-speech) en malayo de Malasia con voz femenina sintética.
+- Generación de onda mono a 24 kHz en float32.
+- Control de velocidad mediante el parámetro `speed` (float32).
+- Ejecución offline una vez descargado el modelo.
+- Ejecución en navegador y en Node.js mediante transformers.js y el paquete npm `@suarify/kecil-tts-1m`.
+- Integración con el frontend Kecil (Python y JavaScript) para conversión de texto a fonemas.
+- No dispone de tool calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Sintesis de voz en navegador: al estar disponible en ONNX y ser compatible con transformers.js, puede integrarse en aplicaciones web para leer texto en malayo sin servidor backend, ejecutando la inferencia en el cliente.
-- Asistentes de voz en dispositivos embebidos: con menos de 1 MB y ejecucion en un hilo de CPU, es adecuado para Raspberry Pi, moviles de gama baja o dispositivos IoT que necesiten respuestas habladas en malayo.
-- Aplicaciones de accesibilidad: lectura en voz alta de notificaciones, mensajes o contenido de pantalla para usuarios con discapacidad visual en entornos malayoparlantes, con privacidad total al no salir los datos del dispositivo.
-- Avisos y locuciones automatizadas: generacion de anuncios breves en comercios, transporte publico o sistemas de megafonia local donde el espacio de almacenamiento es critico.
-- Prototipado de interfaces conversacionales: pruebas rapidas de flujos de voz en malayo en fase de desarrollo, sustituyendo grabaciones humanas por audio sintetico generado al vuelo.
-- Educacion y aprendizaje de idiomas: generacion de ejemplos de pronunciacion en bahasa melayu con velocidad ajustable para ejercicios de escucha, siempre que se divulgue que la voz es sintetica.
-- Sistemas offline de primera respuesta: menus o mensajes de bienvenida en quioscos y terminales sin conexion a internet, donde el modelo cabe en memoria y no requiere GPU.
+- Atención al cliente en malayo: el modelo puede generar respuestas habladas para saludos y frases de soporte típicas ("Selamat pagi, boleh saya bantu encik hari ini?") en aplicaciones web o de escritorio, con la ventaja de ejecutarse en el cliente sin enviar texto a un servidor.
+- Sistemas de megafonía y avisos en comercios: frases cortas como avisos de seguridad ("Untuk keselamatan, panggilan ini mungkin dirakam") pueden sintetizarse en tiempo real en dispositivos de bajo consumo o navegadores.
+- Asistentes de voz embebidos en aplicaciones móviles o web para el mercado malasio: el tamano de ~1 MB permite incluirlo en el bundle de una aplicación sin penalizar el tiempo de carga.
+- Lectura de notificaciones y mensajes en aplicaciones de reparto o logística: frases como "Rider kami tak jumpa rumah puan" se generan localmente, lo que reduce costes de infraestructura y latencia.
+- Prototipado de interfaces conversacionales en malayo: desarrolladores que necesitan una voz sintética rápida para demos o pruebas de UX pueden integrarla vía npm en minutos.
+- Accesibilidad web: lectura en voz alta de contenido en malayo para usuarios con discapacidad visual, ejecutándose íntegramente en el navegador con transformers.js.
+- Generación de audio para contenidos educativos o de e-learning en malayo, siempre que se verifiquen nombres propios y cifras por oído.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Metrica | Profesora Nicole (v0.2) | kecil-tts-1m-nicole (ONNX) |
-|---|---|---|---|
-| Conversacional no visto, 50 muestras (nunca entrenadas) | CER mediana (Tiny Malaysian STT) | 0.032 | 0.1404 |
-
-La frecuencia mediana de las filas de la profesora es de aproximadamente 174,9 Hz (rango femenino). No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el archivo ONNX int8 ocupa 983.073 bytes y se ejecuta en CPU.
-- GPU recomendadas: no aplica; el modelo esta disenado para CPU (un solo hilo con onnxruntime).
-- Cabe en cualquier GPU consumer y en practicamente cualquier dispositivo con CPU moderna, incluidos moviles y embebidos.
-- Opciones de despliegue: onnxruntime en Python, transformers.js en navegador/Node, y los cargadores Kecil-TTS Python/JS. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 100 MB; el fichero del modelo ocupa 993.584 bytes y la onda de salida es de 24 kHz mono float32.
+- GPU recomendadas: no requiere GPU; está pensado para ejecución en CPU y en navegador.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, integradas) y en CPU de gama baja.
+- Opciones de despliegue: transformers.js (navegador y Node.js), paquete npm `@suarify/kecil-tts-1m`, loader Python `kecil_tts` (`KecilTTS.from_pretrained`), y ejecución directa de ONNX Runtime.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tamano | Idioma | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| kecil-tts-1m-nicole | 690.342 | No disponible | CER mediana 0.1404 en conversacional no visto | CC BY 4.0 | Hugging Face (ONNX, transformers.js) |
-| Profesora Nicole (v0.2) | No disponible | No disponible | CER mediana 0.032 en el mismo conjunto | No disponible | Referenciada en la model card |
-| kecil-tts-1m-yati | No disponible (linea base del ajuste) | No disponible | No disponible | No disponible | Hugging Face (Suarify) |
+| kecil-tts-1m-nicole (este) | ~1 MB (cuantizado) | Malayo (ms) | ONNX INT8 | CC BY 4.0 | Voz femenina sintética, ejecución en navegador |
+| Suarify/kecil-tts-nicole-v0.2 | No disponible (modelo base) | Malayo (ms) | No disponible | No disponible | Modelo profesor del que deriva v2 |
+| kecil-tts-js (voces originales de 8 MB) | ~8 MB | Malayo (ms) | No disponible | No disponible | Versión previa de mayor tamano del mismo proyecto |
 
-No se dispone de datos suficientes para comparar con otros modelos TTS de malayo de terceros.
+No se dispone de datos de benchmarks ni de otros modelos TTS comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad de reconocimiento notablemente inferior a la profesora Nicole de tamano completo (CER mediana 0.1404 frente a 0.032 en el conjunto de evaluacion).
-- Sonido algo roboticos en frases largas, segun reconoce el propio autor; es una voz experimental priorizando el tamano, no un sustituto de naturalidad.
-- Riesgo de alucinacion o artefactos en la sintesis no cuantificado en la informacion disponible; el autor no documenta sesgos especificos.
-- Cobertura linguistica limitada a bahasa melayu (Malasia) con palabras inglesas comunes; no soporta otros idiomas.
-- Voz sintetica: el autor solicita divulgar explicitamente el uso de habla sintetica cuando se emplee el modelo.
-- Licencia CC BY 4.0: permite uso comercial con atribucion; el front end Kecil Malay G2P es Apache-2.0 y debe respetarse su NOTICE.
-- Al ser un modelo de 690.342 parametros, no es adecuado para produccion que exija alta naturalidad; conviene validar calidad en el dominio concreto antes de desplegar.
-- No se documenta longitud de contexto ni comportamiento con textos muy largos.
+- Es voz sintética: la model card exige divulgar que el audio es generado sintéticamente cuando se utilice.
+- La pronunciación de nombres propios, palabras en inglés y cantidades debe verificarse por oído; no hay garantía de precisión en esos casos.
+- Solo soporta malayo de Malasia (ms); no hay soporte multilingüe.
+- El presupuesto de 1 MB excluye el frontend fonético compartido y el runtime, por lo que el despliegue completo requiere esos componentes adicionales.
+- La licencia CC BY 4.0 permite uso comercial con atribución; es necesario consultar NOTICE y LICENSE del repositorio para los términos exactos de atribución.
+- No se han publicado métricas objetivas de calidad (MOS, WER) ni benchmarks en la información disponible.
+- El modelo está pensado para frases cortas y avisos; no hay datos sobre estabilidad en textos largos o conversaciones multi-turno.
+- La versión anterior del repositorio se conserva para reproducibilidad, pero la v2 cambia el decodificador y puede alterar resultados respecto a v1.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Suarify/kecil-tts-1m-nicole
-- Repositorio de la linea base y rueda de instalacion: https://huggingface.co/Suarify/kecil-tts-yati-v0.5.0
-- Modelo relacionado (linea Yati): https://huggingface.co/Suarify/kecil-tts-1m-yati
+- Modelo base: https://huggingface.co/Suarify/kecil-tts-nicole-v0.2
+- Versión anterior (reproducibilidad): https://huggingface.co/Suarify/kecil-tts-1m-nicole/tree/6b403311d1bfdf3f5b77c9f1a7cdf88b7692a17e
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Suarify/kecil-tts-1mb
+- Repositorio GitHub: https://github.com/suarify/kecil-tts-1m-js
+- Paquete npm: https://www.npmjs.com/package/@suarify/kecil-tts-1m
+- Demo GitHub Pages: https://suarify.github.io/kecil-tts-1m-js/
+- Voces originales de 8 MB: https://github.com/suarify/kecil-tts-js

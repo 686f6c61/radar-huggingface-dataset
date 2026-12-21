@@ -2,96 +2,92 @@
 
 ## Resumen
 
-SmolVLA es un modelo vision-language-action (VLA) compacto y eficiente desarrollado en el ecosistema LeRobot de Hugging Face, disenado para controlar robots manipuladores a partir de observaciones visuales e instrucciones en lenguaje natural. Esta ficha concreta, `Faless/smolvla-piper-apples-sim-ee`, es un fine-tuning de `lerobot/smolvla_base` sobre el dataset `Faless/piper-apples-sim-teleop-ee`, orientado a un robot Piper en un entorno simulado de manipulacion de manzanas con espacio de accion end-effector (EE).
+SmolVLA apple harvesting, end-effector actions (AgileX PiPER) es un modelo de política robótica (vision-language-action, VLA) desarrollado por el usuario Faless, fine-tuneado a partir de `lerobot/smolvla_base`. Resuelve una tarea concreta de manipulación: recoger manzanas de un seto, una a una, y depositarlas en una cesta utilizando un brazo robótico AgileX PiPER. El modelo consume observaciones multimodales (dos cámaras: muñeca y frontal) junto con el estado del efector final, y produce acciones en forma de poses del efector final más el estado del gripper.
 
-El modelo resuelve el problema de obtener politicas de control roboticas con requisitos computacionales reducidos, de forma que puedan desplegarse en hardware de consumo en lugar de exigir GPUs de centro de datos. Con unos 450 millones de parametros, un repositorio de 0,9 GB y licencia Apache 2.0, es relevante ahora porque la robotica basada en modelos fundacionales esta migrando de pipelines propietarios y pesados hacia politicas abiertas, reentrenables por la comunidad con LeRobot.
-
-La ficha se limita a los datos publicados en el Hub y en la model card; los detalles no documentados se marcan explicitamente como no disponibles.
+El fine-tuning se realizó sobre 600 episodios de teleoperación en simulación del dataset `Faless/piper-apples-sim-teleop-ee`, durante 55.000 pasos con batch 96, scheduler coseno y learning rate máximo de 1e-4. Cuenta con aproximadamente 450 millones de parámetros y se distribuye en formato safetensors bajo la librería LeRobot, con licencia Apache 2.0. Su relevancia radica en que demuestra la aplicación práctica de modelos VLA compactos a tareas de recolección agrícola en simulación, con resultados medibles de éxito sobre conjuntos de test y escenas no vistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) basada en SmolVLA; arquitectura interna detallada no disponible |
-| Parametros totales | 450.046.176 (~450 M) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Vision-language-action (SmolVLA), política de imitación con chunking de acciones |
+| Parametros totales | 450.046.176 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica como modelo de lenguaje; usa ventana de observación de política) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (las instrucciones en lenguaje natural dependen del backbone VLM de SmolVLA, no documentado en esta ficha) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Libreria | lerobot |
-| Pipeline | robotics |
-| Modelo base | lerobot/smolvla_base |
-| Dataset de entrenamiento | Faless/piper-apples-sim-teleop-ee |
-| Tamano del repositorio | 0,9 GB |
-| Paper de referencia | arXiv:2506.01844 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería LeRobot) |
 
 ## Arquitectura y entrenamiento
 
-SmolVLA, segun el paper referenciado (arXiv:2506.01844), es un modelo vision-language-action compacto que combina percepcion visual, comprension de instrucciones en lenguaje natural y generacion de acciones motoras, con el objetivo de mantener rendimiento competitivo a coste computacional reducido y poder ejecutarse en hardware de consumo. La model card no detalla la arquitectura interna (backbone visual, backbone de lenguaje, modulo de accion), por lo que esos extremos quedan como no disponibles.
+El modelo sigue la arquitectura SmolVLA de LeRobot, una política de vision-language-action orientada a control robótico que combina un codificador visual con un modelo de lenguaje pequeño y un cabezal de acciones. Las entradas son dos imágenes (`observation.images.camera1` de muñeca y `observation.images.camera2` frontal, renombradas desde `ego` y `front` del dataset) y el estado del efector final (pose del frame joint6 en el sistema de referencia de la base del brazo: x, y, z en metros y roll, pitch, yaw en radianes, más el gripper). La salida son acciones en chunks de 40 pasos, expresadas también como poses del efector final.
 
-Este checkpoint concreto es un fine-tuning de `lerobot/smolvla_base` sobre el dataset `Faless/piper-apples-sim-teleop-ee`, que por su nombre corresponde a teleoperacion simulada de un robot Piper en una tarea de manzanas con espacio de accion end-effector. El entrenamiento se ha realizado y publicado con LeRobot. No se documentan en la informacion disponible el numero de tokens, el numero de episodios, la composicion del dataset, ni si hubo etapas de RLHF o DPO.
+El entrenamiento parte de `lerobot/smolvla_base` y se fine-tunea sobre 600 episodios de teleoperación simulada del dataset `Faless/piper-apples-sim-teleop-ee`, durante 55.000 pasos con batch de 96, scheduler coseno y learning rate máximo de 1e-4. No se reporta en la información disponible si hubo etapas de RLHF, DPO u otras técnicas de alineación adicionales; el procedimiento descrito es aprendizaje por imitación supervisada sobre demostraciones teleoperadas.
 
 ## Capacidades
 
-- Control robotico por imitacion: genera acciones a partir de observaciones visuales y estado del robot, en el espacio end-effector.
-- Seguimiento de instrucciones en lenguaje natural: como modelo VLA, acepta comandos textuales para condicionar la politica (el conjunto de idiomas no esta documentado).
-- Percepcion visual: procesa imagenes de camara como entrada para decidir la accion.
-- Ejecucion en bucle cerrado: pensado para inferencia episodica en robots reales o simulados mediante `lerobot-record`.
-- Integracion con el ecosistema LeRobot: entrenamiento con `lerobot-train` e inferencia/evaluacion con `lerobot-record`.
-- Capacidad de reentrenamiento: al ser un fine-tuning abierto sobre `smolvla_base`, puede adaptarse a nuevos datasets y robots.
-- Tool calling, agentes multi-paso, razonamiento generico, matematicas o generacion de texto libre: no disponibles; este es un modelo de politica robotica, no un asistente conversacional.
+- Generación de acciones robóticas en forma de poses del efector final (posición y orientación) más control del gripper.
+- Percepción visual multimodal a partir de dos cámaras simultáneas (muñeca y frontal).
+- Ejecución de tareas de manipulación de largo horizonte mediante predicción de acciones en chunks de 40 pasos.
+- Política de imitación entrenada específicamente para recoger manzanas y depositarlas en una cesta con un brazo AgileX PiPER.
+- Capacidad de generalización a escenas no vistas (evaluada en una fila en espaldera no vista durante el entrenamiento).
+- No se reporta soporte de tool calling, agentes conversacionales, razonamiento multi-paso en lenguaje natural ni capacidades multilingües; no aplica a este tipo de modelo.
+- No se reporta modo de razonamiento explícito (etiquetas think) ni capacidades de audio.
 
 ## Casos de uso
 
-- Manipulacion de objetos en simulacion: el checkpoint esta entrenado especificamente para una tarea de manzanas con el robot Piper en simulacion, por lo que su uso directo es evaluar y reproducir esa politica con `lerobot-record` sobre el entorno simulado correspondiente.
-- Base para fine-tuning en robotica de bajo coste: al partir de `smolvla_base` y tener 450 M de parametros, sirve como punto de partida para adaptar la politica a otras tareas de manipulacion con datasets de teleoperacion propios.
-- Despliegue en hardware de consumo: el modelo esta disenado para ejecutarse en GPUs de gama consumer, lo que permite montar estaciones de inferencia economicas para laboratorios o aulas.
-- Investigacion en imitation learning: permite comparar variantes de VLA compactos frente a politicas clasicas (por ejemplo, ACT) usando el mismo pipeline de LeRobot.
-- Evaluacion reproducible de politicas: el flujo `lerobot-record` con prefijo `eval_` en el repositorio del dataset facilita generar conjuntos de evaluacion estandarizados y comparar checkpoints.
-- Prototipado de tareas end-effector: al estar entrenado en espacio de accion end-effector, es util para validar control de efector final en escenarios simulados antes de trasladar la politica a un robot fisico.
-- Docencia y formacion en robotica con IA: el modelo y su pipeline abierto permiten ensenar el ciclo completo teleoperacion, dataset, entrenamiento e inferencia sin infraestructura de gran escala.
+- Recolección agrícola simulada: el modelo ejecuta la política completa de recoger manzanas de un seto y dejarlas en una cesta, sirviendo como referencia para entrenar o validar políticas de cosecha en entornos simulados antes de trasladarlas a hardware real.
+- Evaluación de políticas VLA en simulación: permite medir tasas de éxito sobre conjuntos de test y escenas no vistas (585/609 y 554/609 en test y held-out; 288/354 en la fila en espaldera no vista), útil como baseline en experimentos de aprendizaje por imitación.
+- Integración en pipelines LeRobot: al cargarse con `SmolVLAPolicy.from_pretrained`, se integra directamente en el ecosistema LeRobot para entrenamiento, evaluación y despliegue junto con el código del repositorio `LearningToHarvest`.
+- Generación de datos sintéticos de manipulación: las trayectorias producidas por la política pueden utilizarse para aumentar datasets de teleoperación o para análisis de robustez frente a variaciones de escena.
+- Prototipado de control por efector final: sirve como ejemplo de política que opera en espacio de efector final (no en espacio articular), útil para estudiar transferencia entre brazos o para simplificar el control de bajo nivel.
+- Investigación en generalización a entornos no vistos: el resultado sobre la fila en espaldera no vista (288/354) permite estudiar la degradación de la política ante cambios de disposición del entorno.
+- Benchmark de referencia para tareas de recolección con brazos de bajo coste: el uso de un AgileX PiPER y de dos cámaras lo convierte en un caso práctico para laboratorios con presupuesto reducido que quieran reproducir experimentos de VLA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exito de tarea, tasas de acierto ni comparaciones numericas para este checkpoint concreto.
+Los únicos resultados reportados en la información disponible son de evaluación en simulación (tres pasadas sobre 60 escenas, 609 manzanas en total):
+
+| Conjunto de evaluacion | Manzanas entregadas | Total | Tasa de exito |
+|---|---|---|---|
+| Test principal | 585 | 609 | 96,1 % |
+| Held-out | 554 | 609 | 91,0 % |
+| Fila en espaldera no vista | 288 | 354 | 81,4 % |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es una política robótica y no un modelo de lenguaje general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 450 M de parametros en safetensors (fp32 por defecto en muchos flujos de LeRobot), el peso ronda 1,8 GB en precision completa y aproximadamente 0,9 GB en fp16/bf16; el repositorio ocupa 0,9 GB, lo que sugiere pesos en precision reducida. El pico de VRAM depende ademas de las imagenes de entrada y del batching, no documentados.
-- GPU recomendadas: no disponibles en la informacion proporcionada; la model card solo indica que SmolVLA puede desplegarse en hardware de consumo.
-- Cabe en GPU consumer: si, segun la afirmacion generica de SmolVLA sobre hardware de consumo; no se enumeran modelos concretos (RTX 4090, RTX 3090, etc.) en esta ficha.
-- Opciones de despliegue: LeRobot (`lerobot-train` para entrenamiento y `lerobot-record` para inferencia/evaluacion). No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo, que no es un LLM de texto.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 450 millones de parámetros en safetensors (repo de 0,9 GB), la inferencia en precisión nativa requiere aproximadamente 1,8-2 GB de VRAM solo para pesos, más el coste de los dos codificadores visuales y del búfer de observaciones.
+- GPU recomendadas: no se especifican en la información disponible. Por tamaño, el modelo cabe en GPUs consumer modernas (RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) para entrenamiento o evaluación a mayor throughput.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM, aunque no se confirma en la documentación.
+- Opciones de despliegue: librería LeRobot (`SmolVLAPolicy.from_pretrained`); no se reportan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de política.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / horizonte | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Faless/smolvla-piper-apples-sim-ee | 450 M | no disponible | VLA fine-tuned para Piper en simulacion (EE) | Apache 2.0 | Hugging Face Hub |
-| lerobot/smolvla_base | no disponible en esta busqueda | no disponible | VLA base de SmolVLA | no disponible en esta busqueda | Hugging Face Hub |
-| ACT (Action Chunking Transformer, LeRobot) | no disponible en esta busqueda | no disponible | Politica de imitacion clasica | no disponible en esta busqueda | Integrado en LeRobot |
+| Faless/smolvla-piper-apples-sim-ee | 450 M | Chunks de 40 acciones | 585/609 test, 554/609 held-out, 288/354 no vista | Apache 2.0 | Hugging Face (LeRobot) |
+| lerobot/smolvla_base | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face (LeRobot) |
+| Otras politicas VLA (p. ej. OpenVLA, pi0) | no disponible en la informacion | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a los modelos mencionados en la informacion disponible; no se dispone de datos numericos de rendimiento para establecer diferencias cuantitativas.
+La comparativa se limita al modelo base declarado (`lerobot/smolvla_base`), del que no se detallan parámetros, contexto ni rendimiento en la información disponible. No se dispone de datos suficientes para comparar con alternativas como OpenVLA o pi0.
 
 ## Limitaciones y advertencias
 
-- Especializacion estrecha: el checkpoint esta entrenado para una tarea concreta (manzanas, robot Piper, simulacion, espacio end-effector); no se espera que generalice a otras tareas o robots sin reentrenamiento.
-- Dominio simulado: el dataset es de simulacion (`sim` en el nombre), por lo que el rendimiento en un robot fisico no esta garantizado (brecha sim-a-real no evaluada en la informacion disponible).
-- Ausencia de metricas: no hay benchmarks ni tasas de exito publicadas, lo que impide valorar su rendimiento frente a alternativas.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica; en modelos VLA el fallo se manifiesta como acciones erroneas o inseguras, no como texto inventado.
-- Idiomas: no documentados; las instrucciones en lenguaje natural dependen del backbone de SmolVLA.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y el dataset de origen deben verificarse por separado antes de un despliegue en produccion.
-- Adopcion muy baja: 5 descargas y 0 likes en el Hub; no hay evidencia de validacion por parte de terceros.
-- Documentacion incompleta: la model card es la plantilla generica de LeRobot y no describe la tarea, el dataset ni los hiperparametros de entrenamiento.
+- El modelo está especializado exclusivamente en la tarea de recogida de manzanas con un brazo AgileX PiPER en simulación; no es un modelo de propósito general y no se espera que funcione fuera de ese dominio.
+- Los resultados reportados provienen de simulación; no hay evidencia en la información disponible de transferencia a hardware real.
+- La tasa de éxito cae al 81,4 % en la fila en espaldera no vista, lo que indica sensibilidad a cambios en la disposición del entorno.
+- No se reportan sesgos conocidos, riesgos de alucinación en el sentido de modelos de lenguaje, ni limitaciones de idioma, ya que el modelo no genera texto libre.
+- La licencia Apache 2.0 permite uso comercial, pero la política depende del modelo base `lerobot/smolvla_base` y del dataset `Faless/piper-apples-sim-teleop-ee`, cuyas condiciones deben verificarse por separado.
+- El código de ejemplo de la model card referencia el identificador `AIRLab-POLIMI/smolvla-piper-apples-sim-ee`, distinto del ID del repositorio (`Faless/smolvla-piper-apples-sim-ee`); conviene comprobar cuál es el identificador correcto antes de usarlo en producción.
+- No se especifican requisitos de hardware, latencias ni opciones de cuantización, por lo que el despliegue en tiempo real debe validarse empíricamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Faless/smolvla-piper-apples-sim-ee
-- Modelo base: https://huggingface.co/lerobot/smolvla_base
+- Hugging Face: https://huggingface.co/Faless/smolvla-piper-apples-sim-ee
 - Dataset de entrenamiento: https://huggingface.co/datasets/Faless/piper-apples-sim-teleop-ee
-- Paper de SmolVLA: https://huggingface.co/papers/2506.01844
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/index
-- Guia de entrenamiento de politicas: https://huggingface.co/docs/lerobot/il_robots#train-a-policy
+- Modelo base: https://huggingface.co/lerobot/smolvla_base
+- Repositorio de simulación y robot: https://github.com/AIRLab-POLIMI/LearningToHarvest

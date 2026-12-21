@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "nerology/Nero-XS",
+  "slug": "nerology-nero-xs",
+  "author": "nerology",
+  "url": "https://huggingface.co/nerology/Nero-XS",
+  "created_at": "2026-08-31T23:18:36.000Z",
+  "updated_at": "2026-12-21T04:06:10.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "nero_xs",
+    "text-generation",
+    "causal-lm",
+    "recurrent-transformer",
+    "xsa",
+    "small-language-models",
+    "from-scratch",
+    "en",
+    "dataset:HuggingFaceFW/finephrase",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": 2996480,
+  "parameters_human": "3.0M",
+  "storage_bytes": 167156828,
+  "storage_human": "167 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "HellaSwag",
+      "metric": null,
+      "value": 0.27384983071101376
+    },
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "ARC-Easy",
+      "metric": null,
+      "value": 0.30976430976430974
+    },
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "ARC-Challenge",
+      "metric": null,
+      "value": 0.20733788395904437
+    },
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "PIQA",
+      "metric": null,
+      "value": 0.5386289445048966
+    },
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "ArithMark-3",
+      "metric": null,
+      "value": 0.321
+    }
+  ],
+  "sources": []
+}

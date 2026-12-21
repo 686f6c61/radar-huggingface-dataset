@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`dbr/cs433-teach-the-math` es un modelo de lenguaje de 14 capas entrenado desde cero por el equipo `ghost-summoners` (Anatole Debierre, Grégoire Fischer y Yirong Qian) como entrega del Proyecto 2 de la asignatura EPFL CS-433. El modelo está orientado a matematicas de primaria y Python basico, y se entrenó con el 78 % de un presupuesto de computo de 3·10¹⁸ FLOPs, lo que lo sitúa en la categoria de modelos pequenos de entrenamiento desde cero ("nanochat").
+`dbr/cs433-teach-the-math` es el modelo entregado por el equipo `ghost-summoners` (Anatole Debierre, Grégoire Fischer, Yirong Qian) para el Proyecto 2 del curso EPFL CS-433. Se trata de un modelo de lenguaje de 14 capas entrenado desde cero con el 78 % de un presupuesto de 3·10¹⁸ FLOPs, orientado a matematicas de escuela primaria y Python basico. El repositorio empaqueta los pesos y el tokenizador (`policy/`), un `submission.json`, la ficha de datos y el runner que reconstruye el modelo (`experiment.sh`), siguiendo el formato de entrega del curso.
 
-Su relevancia es principalmente academica y reproducible: se publica como un paquete completo en el formato del curso, con pesos, tokenizador, `submission.json`, data card, manifiesto y un script que reconstruye el modelo. El repositorio ocupa 1,1 GB y la licencia es MIT.
-
-Los resultados de validacion del curso muestran una puntuacion global de 49,9 (frente a una media de 47,8 de la receta en 3 ejecuciones), con un rendimiento especialmente debil en problemas de palabras de GSM8K (38,1 %) y en `mbpp_easy` (16,5 %). El propio autor advierte que no debe usarse para ensenar ni corregir deberes.
+El modelo no es un lanzamiento de produccion: es un artefacto academico de investigacion con 0 descargas y 0 likes en el momento de la consulta, cuyo interes radica en documentar un pipeline completo de preentrenamiento y ajuste bajo restricciones de computo estrictas. La model card reporta una puntuacion de 49,9 en la suite de validacion del curso, frente a una media de 47,8 de la receta en 3 ejecuciones, y advierte explicitamente de que no debe usarse para ensenar ni para corregir deberes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 14 capas (según la model card) |
+| Arquitectura | Transformer de 14 capas (familia nanochat) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (orientado a matematicas y Python) |
+| Tipos de cuantizacion | no disponible (pesos en `policy/model_000419.pt`, formato PyTorch) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`, archivo `policy/model_000419.pt`) |
+| Formato de pesos | PyTorch (`.pt`), tokenizador incluido en `policy/` |
+
+Tamano del repositorio: 1,1 GB. SHA-256 de `policy/model_000419.pt`: `e3460d92d8ff8a06fb87fba81c0e0fe7b6f393910aac61db78323e35083a22ce`.
 
 ## Arquitectura y entrenamiento
 
-La model card indica que se trata de un modelo de lenguaje de 14 capas entrenado desde cero, con un presupuesto de computo de 3·10¹⁸ FLOPs del cual se consumió el 78 %. El entrenamiento se realizó en el marco del Proyecto 2 de EPFL CS-433, con el objetivo declarado de "ensenar las matematicas y luego ensenar para el examen" (Teach the Math, Then Teach to the Test).
+Modelo de lenguaje de 14 capas entrenado desde cero dentro del ecosistema `nanochat`, con un presupuesto de computo de 3·10¹⁸ FLOPs del que se consumio el 78 %. El entrenamiento se realizo en dos fases segun el titulo del trabajo ("Teach the Math, Then Teach to the Test"): primero se ensena matematicas y despues se ajusta al formato de evaluacion. El repositorio incluye el codigo, el informe y las notas de experimentos en `github.com/a2br/cs433-llm`.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El codigo, el informe y las notas de experimentos se encuentran en el repositorio `github.com/a2br/cs433-llm`, que no ha sido inspeccionado en esta ficha. El archivo de pesos tiene hash SHA-256 `e3460d92d8ff8a06fb87fba81c0e0fe7b6f393910aac61db78323e35083a22ce`.
+La model card indica que el resultado reportado corresponde a la mejor de dos ejecuciones que comparten un modelo preentrenado, por lo que la puntuacion es optimista. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto orientada a matematicas de primaria y Python basico.
-- Resolucion de problemas aritmeticos (75,0 % en la suite `arithmetic` del curso).
-- Generacion de codigo Python elemental (70,0 % en `python_math`; 16,5 % en `mbpp_easy`).
-- Razonamiento de varios pasos limitado: 38,1 % en `gsm8k_easy`.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible (la model card no las menciona).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto orientada a matematicas de escuela primaria y Python basico.
+- Resolucion de problemas aritmeticos y de tipo GSM8K en su variante facil.
+- Generacion de codigo Python sencillo (evaluado con `mbpp_easy`).
+- Razonamiento matematico expresado en Python (`python_math`).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- **Evaluacion academica y reproduccion de experimentos**: el paquete incluye `submission.json`, data card, manifiesto y `experiment.sh`, lo que permite reconstruir el modelo y reproducir la evaluacion con `python -m scripts.evaluate --submission submission`. Es adecuado para cursos y trabajos de investigacion sobre entrenamiento desde cero con presupuesto de computo fijo.
-- **Estudio de tecnicas de entrenamiento con presupuesto de FLOPs**: el modelo documenta el uso del 78 % de un presupuesto de 3·10¹⁸ FLOPs, lo que lo convierte en una referencia practica para analizar compromisos entre datos, capas y rendimiento en modelos pequenos.
-- **Banco de pruebas para evaluacion de matematicas y codigo**: las suites `arithmetic`, `python_math`, `gsm8k_easy` y `mbpp_easy` permiten comparar recetas de entrenamiento con una metrica comun y reproducible.
-- **Generacion de codigo Python elemental en entornos educativos**: con un 70,0 % en `python_math`, puede usarse en ejercicios guiados de programacion basica, siempre con revision humana.
-- **Investigacion sobre alucinacion en modelos pequenos**: la model card senala que las respuestas incorrectas parecen tan completas como las correctas, lo que lo hace util como caso de estudio de calibracion y deteccion de errores.
-- **Prototipado de pipelines de evaluacion**: al ser un paquete autocontenido de 1,1 GB con runner incluido, sirve para validar infraestructura de evaluacion antes de escalar a modelos mayores.
-- **Linea base en comparativas de modelos nanochat**: puede actuar como referencia de partida frente a otros modelos de la misma categoria entrenados desde cero.
+- Investigacion academica sobre entrenamiento desde cero: el paquete permite reproducir el pipeline completo (`experiment.sh`) y comparar recetas bajo un presupuesto de FLOPs fijo, util para estudiar el efecto de la fase de ajuste al formato de evaluacion.
+- Docencia y practicas de ML: sirve como referencia de entrega reproducible en cursos universitarios, con pesos, tokenizador, ficha de datos y manifiesto incluidos.
+- Estudio de la brecha entre rendimiento en validacion y fiabilidad: con un 30 % de errores en `python_math` y `arithmetic` y respuestas incorrectas indistinguibles de las correctas, es un caso de estudio sobre calibracion y alucinacion en modelos pequenos.
+- Evaluacion de harnesses de benchmark: el formato `submission.json` y el comando `python -m scripts.evaluate --submission submission` permiten probar infraestructura de evaluacion de forma aislada.
+- Analisis de escalado con presupuesto de computo: comparar su puntuacion de 49,9 con la media de la receta (47,8) y con la varianza entre ejecuciones aporta datos sobre la reproducibilidad en regimenes de bajo presupuesto.
+- Linea base para experimentos de ajuste: al compartir un modelo preentrenado entre dos ejecuciones, permite medir la sensibilidad del ajuste fino a la semilla y a la seleccion de checkpoints.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre la suite de validacion del curso:
+Resultados en la suite de validacion del curso (EPFL CS-433):
 
 | Modelo | Score | mbpp_easy | python_math | arithmetic | gsm8k_easy | Presupuesto |
 |---|---|---|---|---|---|---|
 | Este modelo | 49,9 | 16,5 % | 70,0 % | 75,0 % | 38,1 % | 78 % |
 | Receta (media de 3 ejecuciones) | 47,8 | 14,7 % | 69,5 % | 64,8 % | 42,2 % | 78 % |
 
-El autor advierte que se trata de la mejor de dos ejecuciones que comparten un modelo preentrenado, por lo que la puntuacion es optimista. No se han publicado resultados de MMLU, HumanEval, GSM8K completo ni otros benchmarks estandar en la informacion disponible.
+Nota del autor: la puntuacion corresponde a la mejor de dos ejecuciones sobre un modelo preentrenado compartido, por lo que es optimista. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible. El repositorio ocupa 1,1 GB, lo que sugiere que el modelo cabe con holgura en GPU de consumo, pero no se especifica el tamano exacto de los pesos ni el contexto.
-- **GPU recomendadas**: no disponible.
-- **Compatibilidad con GPU de consumo**: probable por el tamano del repositorio (1,1 GB), pero no confirmada en la informacion disponible.
-- **Opciones de despliegue**: el flujo documentado es PyTorch con el runner del curso (`scripts/evaluate.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con un repositorio de 1,1 GB y 14 capas, el modelo es pequeno y cabe con holgura en GPU de consumo, pero no se publican cifras de memoria.
+- GPU recomendadas: no disponibles; por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente, aunque no hay confirmacion en la informacion proporcionada.
+- Cabe en GPU consumer: si, previsiblemente, dado el tamano del repositorio.
+- Opciones de despliegue: el flujo documentado es el runner del curso (`experiment.sh` y `scripts/evaluate.py`). No se documentan vLLM, llama.cpp, Ollama ni TGI, y los pesos estan en formato `.pt`, no en GGUF ni safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `dbr/cs433-teach-the-math` | no disponible (14 capas) | no disponible | Score 49,9 en suite del curso | MIT | Hugging Face |
-| Receta base del curso (media de 3 ejecuciones) | no disponible | no disponible | Score 47,8 en suite del curso | no disponible | Referencia en la model card |
-| Otros modelos nanochat | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `dbr/cs433-teach-the-math` | no disponible (14 capas) | no disponible | 49,9 en suite CS-433 | MIT | Hugging Face, 0 descargas |
+| Receta base CS-433 (media de 3 ejecuciones) | no disponible | no disponible | 47,8 en suite CS-433 | no disponible | Referencia interna del proyecto |
+| Modelos nanochat de referencia | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con alternativas externas de la misma categoria (modelos pequenos entrenados desde cero para matematicas y codigo).
+No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas de la misma categoria fuera del propio proyecto.
 
 ## Limitaciones y advertencias
 
-- **Riesgo de alucinacion elevado**: el modelo falla aproximadamente el 60 % de los problemas de palabras de `gsm8k_easy`, y sus respuestas incorrectas parecen tan completas como las correctas. El autor indica explicitamente que no debe usarse para ensenar ni para corregir deberes.
-- **Rendimiento muy bajo en generacion de codigo**: 16,5 % en `mbpp_easy`, insuficiente para uso en produccion.
-- **Puntuacion optimista**: el resultado de 49,9 corresponde a la mejor de dos ejecuciones que comparten modelo preentrenado, por lo que no representa el rendimiento esperado.
-- **Contexto e idiomas no documentados**: no se especifica la longitud de contexto ni los idiomas soportados.
-- **Licencia MIT**: permite uso comercial, pero el modelo no esta pensado para aplicaciones de produccion.
-- **Dependencia del codigo del curso**: la evaluacion y el uso requieren el repositorio `github.com/a2br/cs433-llm` y su configuracion (seccion 2 del README).
-- **Formato de pesos no estandar**: los pesos estan en `.pt` (PyTorch), no en safetensors ni GGUF, lo que limita la integracion directa con herramientas de inferencia habituales.
+- La model card advierte explicitamente: "Do not use the model to teach or to check homework".
+- Tasa de error elevada en la suite de validacion: el 86 % de `mbpp_easy`, el 59 % de `gsm8k_easy`, el 30 % de `arithmetic` y el 30 % de `python_math` se responden de forma incorrecta.
+- Las respuestas erroneas tienen la misma apariencia de completitud que las correctas, lo que impide detectar fallos por su forma.
+- La puntuacion reportada es optimista: proviene de la mejor de dos ejecuciones sobre un modelo preentrenado compartido.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto e idioma: no disponibles; la model card no documenta ventana de contexto ni idiomas.
+- Licencia MIT: permite uso comercial, pero el modelo no esta pensado para produccion.
+- No se documentan cuantizaciones ni formatos de despliegue estandar, lo que anade friccion para integrarlo fuera del runner del curso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dbr/cs433-teach-the-math
-- Repositorio de codigo, informe y notas de experimentos: https://github.com/a2br/cs433-llm
+- Repositorio de codigo, informe y notas: https://github.com/a2br/cs433-llm

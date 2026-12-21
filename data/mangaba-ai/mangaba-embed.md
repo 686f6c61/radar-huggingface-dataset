@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Mangaba-Embed es un modelo de embeddings de frases publicado por Mangaba AI, derivado directamente de intfloat/multilingual-e5-base. Su funcionamiento es el de un encoder XLM-RoBERTa de 278 millones de parametros que proyecta texto a vectores densos de 768 dimensiones, pensado para busqueda semantica y recuperacion aumentada por generacion (RAG) en portugues. La model card es explicita: los pesos son identicos a los del modelo base, sin ajuste fino adicional, y lo que aporta el autor es una evaluacion en portugues y un empaquetado con licencia MIT.
+Mangaba-Embed es un modelo de embeddings de frases publicado por Mangaba AI (Brasil) para busqueda semantica y RAG en portugues. Segun la model card, sus pesos corresponden al modelo base `intfloat/multilingual-e5-base` sin alteracion, evaluados en portugues por Mangaba AI. Tiene 278 millones de parametros y produce vectores de 768 dimensiones.
 
-La relevancia practica del modelo esta en su perfil coste-calidad: segun los datos publicados por el autor, iguala a BGE-M3 (568 M de parametros) en recuperacion pregunta-trecho sobre SQuAD v1 en portugues, con la mitad de parametros y por tanto menor coste de inferencia y de almacenamiento de indices vectoriales. Para equipos que construyen RAG sobre corpus en portugues, es una alternativa ligera a modelos multilingues de mayor tamano.
+El modelo resuelve la recuperacion de pasajes relevantes a partir de preguntas en portugues, con un rendimiento reportado equivalente a BGE-M3 (568 M de parametros) en la tarea de busqueda pregunta-a-trecho sobre SQuAD v1 en portugues. Es relevante para pipelines de RAG y busqueda semantica en portugues que necesiten un equilibrio entre calidad y tamano del modelo.
 
-Conviene subrayar que no se trata de un modelo nuevo en sentido estricto: es una redistribucion de multilingual-e5-base con una evaluacion especifica de dominio idiomatico. Su interes esta en la trazabilidad de esa evaluacion y en la licencia permisiva, no en una innovacion arquitectonica.
+La arquitectura deriva de `intfloat/multilingual-e5-base` (familia XLM-RoBERTa), y se distribuye bajo licencia MIT en formato safetensors con integracion en `sentence-transformers` y `text-embeddings-inference`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa), derivado de intfloat/multilingual-e5-base |
+| Arquitectura | Transformer encoder basado en XLM-RoBERTa (modelo base: `intfloat/multilingual-e5-base`) |
 | Parametros totales | 278.044.162 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base e5-base admite hasta 512 tokens) |
-| Dimension del embedding | 768 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | portugues (pt) y multilingue |
+| Idiomas soportados | portugues (`pt`), multilingue |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Libreria | sentence-transformers |
+| Formato de pesos | safetensors (libreria `sentence-transformers`) |
+| Dimension del embedding | 768 |
 | Tamano del repositorio | 1,1 GB |
-| Prefijos requeridos | `query: ` para consultas, `passage: ` para fragmentos |
-| Compatibilidad de despliegue | text-embeddings-inference, endpoints compatibles |
+| Prefijos de entrada | `query: ` para preguntas, `passage: ` para pasajes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de multilingual-e5-base: un encoder XLM-RoBERTa de 12 capas y 768 dimensiones ocultas, entrenado originalmente por Microsoft con objetivos de similitud contrastiva sobre pares de texto multilingues y con el esquema de prefijos `query:`/`passage:` caracteristico de la familia E5. El autor declara de forma explicita que los pesos se publican sin alteracion respecto al modelo base.
+El modelo es un encoder de la familia XLM-RoBERTa, heredado de `intfloat/multilingual-e5-base`. La model card indica explicitamente que los pesos son los del modelo base **sin alteracion**; Mangaba AI no describe un proceso de fine-tuning propio en la informacion disponible. El pipeline declarado es `sentence-similarity`, orientado a generar embeddings normalizados para similitud coseno.
 
-No hay, por tanto, entrenamiento adicional, RLHF, DPO ni ajuste especifico por parte de Mangaba AI. El valor anadido declarado es la evaluacion en portugues: un conjunto de validacion derivado de SQuAD v1 en portugues con 10.570 preguntas, cada una recuperada frente a 2.067 fragmentos de Wikipedia, midiendo acierto en primera posicion, acierto en el top 10 y MRR@10. La model card no detalla hiperparametros de entrenamiento del modelo base ni la composicion exacta del corpus original.
+No se proporcionan datos sobre el dataset de entrenamiento, numero de tokens, composicion, ni si hubo tecnicas de alineacion o RLHF. La unica informacion de evaluacion es la comparativa en SQuAD v1 en portugues descrita en la seccion de benchmarks.
 
 ## Capacidades
 
-- Generacion de embeddings de frases y parrafos con normalizacion opcional, para similitud coseno.
-- Recuperacion densa pregunta-trecho (retrieval) en portugues, con esquema de prefijos query/passage.
-- Busqueda semantica sobre corpus documentales y construccion de indices vectoriales.
-- Base para pipelines RAG: codificacion de fragmentos para indexacion y de consultas en tiempo de inferencia.
-- Capacidades multilingues heredadas del modelo base, con evaluacion publicada centrada en portugues.
-- No soporta generacion de texto, tool calling, agentes ni vision: es exclusivamente un encoder de embeddings.
+- Generacion de embeddings de frases y pasajes en portugues (768 dimensiones).
+- Busqueda semantica pregunta-a-trecho en corpus en portugues.
+- Recuperacion para pipelines de RAG (retrieval-augmented generation).
+- Soporte multilingue heredado del modelo base `multilingual-e5-base` (el idioma declarado principal es `pt`).
+- Compatibilidad con `sentence-transformers` y `text-embeddings-inference`.
+- Uso de prefijos `query: ` y `passage: ` para distinguir consultas y documentos.
+- No se declaran capacidades de generacion de texto, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- RAG sobre documentacion en portugues: indexar fragmentos con el prefijo `passage:` y codificar la consulta del usuario con `query:`; el modelo devuelve vectores de 768 dimensiones comparables por producto escalar.
-- Busqueda semantica en bases de conocimiento internas: su tamano de 278 M permite mantener indices densos con coste de almacenamiento moderado frente a modelos de 500 M o mas.
-- Atencion al cliente con recuperacion de respuestas: localizar el fragmento de FAQ o manual mas relevante antes de pasarlo a un modelo generador.
-- Deduplicacion y agrupamiento de documentos: similitud entre embeddings para detectar contenido duplicado o casi duplicado en corpus en portugues.
-- Clasificacion zero-shot por similitud: comparar la representacion de un texto con descripciones de categorias para etiquetado sin entrenamiento supervisado.
-- Filtrado previo en pipelines de moderacion o compliance: recuperar los pasajes normativos pertinentes antes de una revision humana o automatica.
-- Evaluacion comparativa de proveedores de embeddings: al estar publicado con licencia MIT y pesos identicos al base, sirve como referencia reproducible en pruebas internas de calidad de recuperacion.
+- **RAG sobre documentacion en portugues**: indexar pasajes con el prefijo `passage:` y consultar con `query:`; los embeddings normalizados de 768 dimensiones permiten recuperar los fragmentos mas relevantes para alimentar un LLM generador.
+- **Busqueda semantica en bases de conocimiento corporativas**: sustituir busqueda por palabras clave en intranets o bases de articulos en portugues, usando similitud coseno sobre los vectores generados.
+- **Atencion al cliente con FAQ**: almacenar respuestas frecuentes como pasajes y recuperar la mas cercana a la pregunta del usuario antes de pasarla a un generador o devolverla directamente.
+- **Deduplicacion y agrupacion de documentos**: calcular similitud entre textos en portugues para detectar duplicados o agrupar contenidos similares.
+- **Motor de recomendacion de contenido**: representar articulos o noticias en portugues y recomendar elementos proximos en el espacio de embeddings.
+- **Evaluacion de calidad de recuperacion**: usar el modelo como baseline en experimentos de retrieval en portugues, dado que la model card reporta metricas sobre SQuAD v1 en portugues.
+- **Clasificacion zero-shot por similitud**: comparar embeddings de textos con descripciones de categorias para asignar etiquetas sin entrenamiento adicional.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card. Tarea: SQuAD v1 en portugues (validacion), 10.570 preguntas recuperadas frente a 2.067 fragmentos de Wikipedia.
+Resultados reportados en la model card sobre SQuAD v1 en portugues (validacion): 10.570 preguntas, cada una buscada entre 2.067 trechos de la Wikipedia.
 
-| Modelo | Acierto en 1ª posicion | Acierto en top 10 | MRR@10 | Parametros |
+| Modelo | Trecho correcto en 1.º | Entre los 10 primeros | MRR@10 | Parametros |
 |---|---|---|---|---|
 | multilingual-e5-small | 67,5% | 93,2% | 0,765 | 118 M |
 | BGE-M3 | 70,3% | 94,5% | 0,790 | 568 M |
-| Mangaba Embed | 70,3% | 94,5% | 0,791 | 278 M |
+| Mangaba-Embed | 70,3% | 94,5% | 0,791 | 278 M |
 
-No se han publicado otros resultados de benchmarks (MTEB, MMLU u otros) en la informacion disponible.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 1,1 GB solo para pesos; con activaciones y batches pequenos, 2-3 GB son suficientes.
-- En fp16: aproximadamente 0,6 GB de pesos, holgadamente dentro de cualquier GPU consumer.
-- Cabe en GPU consumer: RTX 3060, RTX 4060, RTX 4090 y equivalentes, incluso con batches grandes.
-- Funciona en CPU para cargas moderadas; para indexacion masiva conviene GPU.
-- Despliegue: sentence-transformers directamente, text-embeddings-inference (etiqueta del repo), y servidores de embeddings compatibles con endpoints. No se documenta soporte GGUF ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 278 M de parametros en precision completa (fp32) los pesos ocupan aproximadamente 1,1 GB, y en fp16/bf16 alrededor de 0,56 GB, mas el overhead de activaciones y batch.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: si, por el tamano de los pesos (278 M de parametros), aunque no se especifican modelos concretos en la documentacion.
+- Opciones de despliegue: `sentence-transformers`, `text-embeddings-inference` (etiqueta `text-embeddings-inference` y `endpoints_compatible` en el Hub).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension | Contexto | MRR@10 (SQuAD pt) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mangaba Embed | 278 M | 768 | no disponible | 0,791 | MIT | Hugging Face |
-| intfloat/multilingual-e5-base | 278 M | 768 | no disponible | no disponible | MIT | Hugging Face |
-| BGE-M3 | 568 M | 1024 | no disponible | 0,790 | MIT | Hugging Face |
-| multilingual-e5-small | 118 M | 384 | no disponible | 0,765 | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento (SQuAD pt, MRR@10) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mangaba-Embed | 278 M | no disponible | 0,791 | MIT | Hugging Face (`mangaba-ai/Mangaba-Embed`) |
+| intfloat/multilingual-e5-base | 278 M | no disponible | no disponible en la informacion | MIT | Hugging Face |
+| intfloat/multilingual-e5-small | 118 M | no disponible | 0,765 | MIT | Hugging Face |
+| BGE-M3 | 568 M | no disponible | 0,790 | no disponible en la informacion | Hugging Face |
 
-La comparativa se limita a los modelos incluidos en la evaluacion del autor. Mangaba Embed y multilingual-e5-base comparten pesos, por lo que su diferencia de rendimiento deberia ser nula; el autor no publica la cifra del base en su tabla.
+Segun la model card, Mangaba-Embed iguala a BGE-M3 en acierto en primer puesto y top-10 con la mitad de parametros, y supera a multilingual-e5-small en las tres metricas reportadas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo ajustado: los pesos son identicos a multilingual-e5-base, por lo que no cabe esperar mejoras sobre el base mas alla de la evaluacion publicada.
-- La evaluacion se limita a un unico conjunto (SQuAD v1 en portugues) y a una tarea de recuperacion; no hay evidencia publicada sobre otros dominios, longitudes o idiomas.
-- El uso correcto exige los prefijos `query:` y `passage:`; omitirlos degrada la calidad de recuperacion.
-- Es un encoder de embeddings: no genera texto ni soporta razonamiento, agentes o tool calling.
-- Riesgo de sesgos y alucinacion indirecta: los sesgos del corpus original de multilingual-e5-base se heredan sin mitigacion adicional; en RAG, una recuperacion incorrecta puede inducir respuestas erroneas en el modelo generador.
-- Limite de longitud de entrada no documentado en la ficha; el modelo base admite hasta 512 tokens, por lo que fragmentos mas largos deben trocearse.
-- La model card indica que la titularidad del ajuste, pesos y card esta registrada a nombre del fundador hasta la constitucion de la empresa; la licencia declarada es MIT, pero conviene revisar esa clausula antes de un uso comercial critico.
-- Modelo con muy poca traccion (39 descargas, 0 likes en el momento de la consulta): no hay validacion independiente de los resultados.
+- Los pesos son identicos a los de `intfloat/multilingual-e5-base`; las mejoras reportadas frente al modelo base no se detallan en la informacion disponible y el rendimiento depende del uso correcto de los prefijos `query: ` y `passage: `.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica directamente a un modelo de embeddings, pero la recuperacion puede devolver pasajes irrelevantes; la model card reporta un 94,5% de acierto en top-10 en su evaluacion, lo que implica fallos en el resto.
+- Limitaciones de contexto o idioma: la longitud maxima de contexto no esta documentada; el idioma principal declarado es portugues, y el soporte multilingue se hereda del modelo base sin evaluacion especifica.
+- Restricciones de licencia: MIT; la model card indica que el ajuste, los pesos resultantes y el card son propiedad intelectual de Mangaba AI, con titularidad registrada a nombre del fundador Dheiver Santos hasta la constitucion del CNPJ.
+- Caveat de produccion: el modelo esta orientado a recuperacion, no a generacion; debe combinarse con un LLM para tareas de respuesta.
+- El numero de descargas (74) y likes (0) en el momento de la consulta es bajo, lo que limita la evidencia de uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Embed
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-base
-- Informe del autor: https://www.mangaba.ia.br/artigos/busca-semantica-portugues-embeddings
-- Sitio del autor: https://mangaba.ia.br
+- Coleccion de modelos de tarea de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-de-tarefa-6b0c19c9f9d501e3a87187e4
+- Articulo con el informe de evaluacion: https://www.mangaba.ia.br/artigos/busca-semantica-portugues-embeddings
+- Sitio de Mangaba AI: https://mangaba.ia.br
+- Repositorio de modelos en el Hub: https://huggingface.co/mangaba-ai

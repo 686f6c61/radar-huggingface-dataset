@@ -5,7 +5,7 @@
   "author": "Atlas3D",
   "url": "https://huggingface.co/Atlas3D/Ergo-1.1T-Cleaved-50pct-MXFP4",
   "created_at": "2026-12-02T02:37:31.000Z",
-  "updated_at": "2026-12-10T03:49:25.000Z",
+  "updated_at": "2026-12-20T17:45:54.000Z",
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

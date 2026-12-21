@@ -2,92 +2,93 @@
 
 ## Resumen
 
-clef-2-Strata es una cuantización en formato `.strata` (v1.2) del modelo multimodal Cloudflare/clef-2, publicada por Xylolabs. Se trata de un modelo de tipo "decision model" con arquitectura MoE (etiquetado como `qwen4_moe`), pipeline `image-text-to-text`, y 20.480.395.008 parámetros totales según los metadatos del Hub. La cuantización preserva la cabeza de decisión (`joint_head.safetensors`) y el sidecar de visión (`clef-2-Vision.strata`) en BF16 del modelo original, ofreciendo tres niveles de compresión (Ultra, Balanced y Compact) con distintos compromisos de fidelidad frente al BF16 de referencia.
+clef-2-Strata es una distribucion cuantizada en formato `.strata` v1.2 del modelo Cloudflare/clef-2, un modelo multimodal de tipo image-text-to-text con arquitectura MoE (etiquetado como `qwen4_moe` en los metadatos del Hub) y 20.480.395.008 parametros totales. La publica Xylolabs, que mantiene el modelo base en BF16 para la cabeza de decision (`joint_head.safetensors`) y el sidecar de vision (`clef-2-Vision.strata`), mientras cuantiza el resto del cuerpo en tres niveles de calidad: Ultra (28,08 GB), Balanced (22,63 GB) y Compact (11,49 GB).
 
-El modelo resuelve tareas de decisión multimodal (elección entre opciones, respuestas noul y puntuaciones) combinando representaciones de texto e imagen, e incluye sidecars específicos para el módulo PLE (en GGUF Q8_0 y Q4), visión, MTP y la cabeza de decisión. Es relevante porque demuestra una metodología de cuantización propia (Strata) que mantiene una concordancia del 100% en decisiones con los tiers Ultra y Balanced respecto al modelo BF16 original, con reducciones de tamaño de hasta el 59% (Compact: 11,49 GB frente a 28,08 GB de Ultra).
+El modelo esta pensado como "decision model": segun la model card, la evaluacion de fidelidad se hace decodificando cada fichero `.strata` contra la `JointSchemaHead` original de Cloudflare en BF16 y midiendo acuerdo en preguntas de eleccion, noul y score. Es relevante ahora porque ofrece una via de despliegue con un rango de 2,4x en huella de disco (de 28,08 GB a 11,49 GB) manteniendo el 100% de acuerdo en la cabeza de decision en los tiers Ultra y Balanced, con divergencia KL media de 0,047604 y 0,066263 respectivamente frente al BF16 de referencia.
 
-La licencia es Apache-2.0, heredada del modelo base Cloudflare/clef-2, lo que facilita su uso comercial y su integración en pipelines de producción.
+La licencia es Apache-2.0, heredada sin cambios del modelo base, lo que permite uso comercial con las obligaciones habituales de atribucion y aviso de modificaciones (el repo incluye un fichero `NOTICE`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (etiqueta `qwen4_moe`), multimodal image-text-to-text |
+| Arquitectura | MoE (tag `qwen4_moe`), multimodal image-text-to-text |
 | Parametros totales | 20.480.395.008 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Strata v1.2 en tres tiers (Ultra, Balanced, Compact); sidecar PLE en GGUF Q8_0 y Q4; visión, MTP y cabeza de decisión en BF16/F32 |
+| Tipos de cuantizacion | `.strata` v1.2 en tres tiers (Ultra, Balanced, Compact); sidecars PLE en GGUF Q8_0 y Q4; `joint_head` y vision en BF16/F32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.strata` (v1.2), GGUF (sidecar PLE), safetensors (joint_head) |
+| Formato de pesos | `.strata` (formato propietario de Xylolabs), GGUF (PLE), safetensors (joint_head) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Cloudflare/clef-2 emplea una arquitectura MoE (según la etiqueta `qwen4_moe`) con capacidad multimodal image-text-to-text y una cabeza de decisión específica (`JointSchemaHead`) que produce salidas estructuradas de elección, noul y puntuación. Esta cuantización no reentrena el modelo: aplica el esquema de compresión Strata v1.2 sobre los pesos del checkpoint `0fe0dd34811c`, manteniendo en BF16 upstream la cabeza de decisión y el sidecar de visión para no degradar la parte crítica de decisión.
+El modelo base Cloudflare/clef-2 es un transformer disperso (MoE) multimodal que procesa imagen y texto y produce una salida estructurada mediante una cabeza de decision (`JointSchemaHead`). La distribucion de Xylolabs conserva intactos en BF16 los tensores de la cabeza de decision (218,4 MB) y el sidecar de vision (0,89 GB, 333 tensores BF16/F32), y cuantiza el cuerpo principal con su esquema `.strata` v1.2. Ademas incluye un sidecar MTP (`clef-2-MTP.strata`, 362,7 MB), compatible con decodificacion especulativa multi-token, y dos variantes del modulo PLE (probablemente embeddings posicionales o de prompt) en GGUF: Q8_0 (21,76 GB) y Q4 (11,52 GB).
 
-La cuantización se midió en NVIDIA H200 con el esquema `strata-q4-lite` y caché KV en FP16, sin valores NaN en ningún split, comparando frente al BF16 upstream sobre WikiText-2, chat y texto held-out. La concordancia de decisión se evaluó decodificando cada archivo `.strata` directamente en el `JointSchemaHead` BF16 upstream sobre 20 registros (49 preguntas de elección, noul y puntuación). No se dispone de información sobre el dataset de entrenamiento original, número de tokens, composición ni si hubo RLHF/DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La evaluacion publicada por Xylolabs se ejecuto en una NVIDIA H200 con el kernel `strata-q4-lite` y cache KV en FP16, sin NaN en ningun split, comparando contra el BF16 original sobre WikiText-2, chat y texto held-out.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (entrada de imagen y texto).
-- Toma de decisiones estructuradas: elección entre opciones, respuestas noul y puntuaciones mediante `JointSchemaHead`.
-- Procesamiento de imagen mediante sidecar de visión (`clef-2-Vision.strata`, 333 tensores BF16/F32).
-- Soporte de decodificación multi-token (sidecar `clef-2-MTP.strata`, 362,7 MB).
-- Módulo PLE (probablemente positional/language embedding o similar, no especificado) en GGUF Q8_0 y Q4.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto, pipeline `image-text-to-text`).
+- Salida estructurada mediante cabeza de decision con esquema (`JointSchemaHead`, `joint_schema_model.py`): preguntas de eleccion, noul y score.
+- Decodificacion especulativa multi-token mediante el sidecar MTP incluido.
+- Procesamiento de vision con sidecar dedicado en BF16/F32 (333 tensores).
+- Soporte multilingue: no disponible en la informacion proporcionada.
 - Tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Clasificación y decisión multimodal en producción: el modelo puede recibir imagen y texto y emitir una decisión estructurada (elección, noul, score) mediante `JointSchemaHead`, adecuado para sistemas de enrutamiento o moderación donde se requiere salida tipada y concordancia alta con el BF16 de referencia (100% en tiers Ultra y Balanced).
-- Evaluación de calidad con presupuesto de memoria ajustado: el tier Compact (11,49 GB) permite desplegar el modelo en GPUs de gama alta consumer o profesionales con VRAM limitada, manteniendo un 97,96% de concordancia de decisión (48/49) frente al BF16.
-- Pipelines de visión y texto en servidores con H200/H100: los tiers Ultra (28,08 GB) y Balanced (22,63 GB) ofrecen KL medio de 0,0476 y 0,0663 respectivamente, aptos para tareas sensibles a la fidelidad numérica.
-- Integración con llama.cpp/Ollama para el sidecar PLE en GGUF: los archivos `clef-2-PLE-Q8_0.gguf` (21,76 GB) y `clef-2-PLE-Q4.gguf` (11,52 GB) permiten ejecutar el componente PLE en runtimes GGUF estándar, facilitando despliegues híbridos.
-- Decodificación especulativa con MTP: el sidecar `clef-2-MTP.strata` (362,7 MB) habilita decodificación multi-token para reducir latencia en generación autoregresiva.
-- Investigación en cuantización: el repositorio incluye `BENCHMARKS.md`, `joint_schema_model.py` y `joint_head_config.json`, útiles para reproducir las métricas KL y de concordancia y estudiar el impacto de la cuantización en cabezas de decisión.
+- Clasificacion y enrutado de decisiones estructuradas: usar la `JointSchemaHead` para emitir decisiones tipadas (eleccion entre opciones, noul, score) en lugar de texto libre, con el tier Balanced como punto de equilibrio (100% de acuerdo con BF16 en 49 preguntas de decision y 22,63 GB de peso).
+- Despliegue en servidores con VRAM limitada: el tier Compact (11,49 GB) permite servir el modelo en una unica GPU de 24 GB junto con cache KV en FP16, a costa de bajar el Top-1 al 72,32% y el acuerdo de decision al 97,96%.
+- Evaluacion comparativa de cuantizaciones: el repo publica KL media, Top-1 y acuerdo de decision por tier, lo que permite elegir el nivel de compresion en funcion del presupuesto de error aceptable en produccion.
+- Sistemas de decision multimodal: al conservar la vision en BF16, el modelo puede tomar decisiones sobre pares imagen-texto (por ejemplo, validacion de documentos o control de calidad visual) sin degradar la rama de vision.
+- Aceleracion de inferencia con MTP: el sidecar `clef-2-MTP.strata` habilita decodificacion especulativa para reducir latencia en generacion autoregresiva, util en entornos interactivos.
+- Investigacion sobre cuantizacion de MoE: la combinacion de tiers `.strata`, sidecars PLE en GGUF Q8_0/Q4 y metricas de divergencia KL sirve como banco de pruebas reproducible para estudiar el impacto de la cuantizacion en modelos dispersos de ~20B parametros.
 
 ## Benchmarks y rendimiento
 
-| Tier | Archivo | Tamano | Mean KL (PLE Q8_0) | Top-1 (PLE Q8_0) | Decision agree (49 Q) | Decision KL |
-|---|---|---:|---:|---:|---:|---:|
-| Ultra | `clef-2-Ultra.strata` | 28,08 GB | 0,047604 | 91,05% | 49/49 (100,00%) | 0,000315 |
-| Balanced | `clef-2-Balanced.strata` | 22,63 GB | 0,066263 | 89,68% | 49/49 (100,00%) | 0,000669 |
-| Compact | `clef-2-Compact.strata` | 11,49 GB | 0,519630 | 72,32% | 48/49 (97,96%) | 0,009338 |
+Metricas publicadas por Xylolabs frente al BF16 de Cloudflare/clef-2, medidas en NVIDIA H200 con `strata-q4-lite` y cache KV FP16:
 
-Medido en NVIDIA H200 con `strata-q4-lite`, caché KV FP16 y 0 NaN en todos los splits, frente al BF16 upstream sobre WikiText-2, chat y texto held-out. Los resultados por split y los de PLE Q4 están en `BENCHMARKS.md`. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Tier | Tamano | Mean KL (PLE Q8_0) | Top-1 (PLE Q8_0) | Acuerdo en decision (49 preguntas) | Decision KL |
+|---|---:|---:|---:|---:|---:|
+| Ultra | 28,08 GB | 0,047604 | 91,05% | 49/49 (100,00%) | 0,000315 |
+| Balanced | 22,63 GB | 0,066263 | 89,68% | 49/49 (100,00%) | 0,000669 |
+| Compact | 11,49 GB | 0,519630 | 72,32% | 48/49 (97,96%) | 0,009338 |
+
+Los resultados por split y los datos con PLE Q4 estan en `BENCHMARKS.md` del repositorio. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Compact ~11,5 GB de pesos; Balanced ~22,6 GB; Ultra ~28,1 GB (más overhead de caché KV y activaciones).
-- GPU recomendadas: NVIDIA H200 (entorno de medición oficial), H100, A100 80 GB para los tiers Balanced y Ultra; Compact puede ejecutarse en GPUs de 24 GB (RTX 4090, L4, A10G) si el overhead de contexto lo permite.
-- Cabe en consumer GPU: sí, el tier Compact en RTX 4090 (24 GB) o RTX 3090 (24 GB); Balanced y Ultra requieren GPUs profesionales o multi-GPU.
-- Opciones de despliegue: el formato `.strata` requiere el runtime de Xylolabs (`tensix-bfp-gptq`); los sidecars PLE en GGUF son compatibles con llama.cpp/Ollama; no se documenta soporte en vLLM ni TGI.
-- Latencia y throughput: no disponibles (no se publican cifras de tokens/s).
+- VRAM estimada para inferencia (solo pesos): ~28,1 GB en Ultra, ~22,6 GB en Balanced y ~11,5 GB en Compact, mas el sidecar de vision (0,89 GB), la cabeza de decision (0,22 GB) y el MTP (0,36 GB).
+- Con cache KV en FP16 y overhead de runtime, el tier Compact es el unico que cabe con holgura en una GPU consumer de 24 GB (RTX 4090, RTX 3090); Balanced y Ultra requieren GPUs de datacenter o profesionales de 40-80 GB (A100 40/80 GB, H100, H200, L40S).
+- El tier Balanced cabe en una A100 40 GB; el tier Ultra requiere A100 80 GB, H100 o H200.
+- Opciones de despliegue: el repo distribuye pesos en `.strata` (formato propio de Xylolabs, requiere su runtime/kernel `strata-q4-lite`) y sidecars PLE en GGUF; no se documenta compatibilidad directa con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. La evaluacion se hizo en H200 con cache KV FP16, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| clef-2-Strata (Ultra) | 20,48 B | no disponible | `.strata` | Apache-2.0 | Hugging Face |
-| Cloudflare/clef-2 (BF16) | 20,48 B | no disponible | safetensors | Apache-2.0 | Hugging Face |
-| clef-2-Strata (Compact) | 20,48 B | no disponible | `.strata` | Apache-2.0 | Hugging Face |
+No se dispone de datos suficientes para comparar con alternativas concretas: la informacion proporcionada no incluye parametros activos, contexto ni benchmarks estandar del modelo base Cloudflare/clef-2, y no se identifican modelos comparables de la misma categoria en los datos disponibles.
 
-No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada; la comparativa natural es frente al propio BF16 upstream, donde Ultra mantiene KL medio de 0,0476 y 100% de concordancia de decisión con un 41% menos de tamaño (28,08 GB frente a ~48 GB estimados del BF16 de 20,48 B parámetros).
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| clef-2-Strata (Ultra/Balanced/Compact) | 20,48 B | no disponible | Apache-2.0 | Hugging Face (Xylolabs) |
+| Cloudflare/clef-2 (BF16) | no disponible | no disponible | Apache-2.0 | Hugging Face (Cloudflare) |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El formato `.strata` v1.2 es propietario de Xylolabs; no es compatible directamente con vLLM, TGI ni llama.cpp salvo los sidecars PLE en GGUF.
-- El tier Compact degrada notablemente la fidelidad: Top-1 cae al 72,32% y el KL medio sube a 0,5196, frente al 91,05% y 0,0476 de Ultra.
-- La concordancia de decisión se midió sobre solo 49 preguntas y 20 registros; la muestra es pequeña y puede no representar dominios de producción.
-- No se dispone de información sobre idiomas soportados, sesgos, riesgo de alucinación ni longitud de contexto; deben validarse antes de uso en producción.
-- La cuantización no reentrena el modelo; los sesgos y errores del base Cloudflare/clef-2 se heredan íntegramente.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar el `NOTICE` por las modificaciones introducidas por Xylolabs.
-- El repositorio ocupa 97 GB en total, aunque los tiers individuales son más pequeños; tener en cuenta el espacio en disco al descargar.
+- El tier Compact degrada notablemente la fidelidad: KL media de 0,519630 frente a 0,047604 en Ultra, y Top-1 del 72,32% frente al 91,05%. No es recomendable para tareas sensibles a la precision.
+- El formato `.strata` v1.2 es propietario de Xylolabs; el despliegue depende de su runtime (`strata-q4-lite`) y no hay evidencia de soporte en ecosistemas estandar como vLLM o llama.cpp.
+- Las metricas de fidelidad se midieron sobre WikiText-2, chat y texto held-out, y el acuerdo de decision sobre solo 49 preguntas (20 registros); la muestra es pequena para extrapolar a dominios de produccion.
+- No hay informacion sobre sesgos, idiomas soportados, riesgo de alucinacion ni comportamiento en contextos largos.
+- La licencia Apache-2.0 permite uso comercial, pero el repo incluye un `NOTICE` de modificaciones que debe conservarse y referenciarse al redistribuir.
+- El modelo base esta etiquetado como `decision-model`; su uso fuera del esquema de decision previsto (por ejemplo, generacion libre de texto largo) no esta validado en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/clef-2-Strata
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/clef-2-Strata
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Repositorio de la herramienta de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: `BENCHMARKS.md` en el repositorio de Hugging Face
+- Repositorio de assets y kernel de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: `BENCHMARKS.md` en el repositorio de Hugging Face del modelo
+- Graficas de fidelidad: https://huggingface.co/Xylolabs/clef-2-Strata/resolve/main/accuracy-mean-kl-dark.png y https://huggingface.co/Xylolabs/clef-2-Strata/resolve/main/accuracy-top1-dark.png

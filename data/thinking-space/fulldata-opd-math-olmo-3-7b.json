@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Rethinking On-Policy Distillation of Large Language Models II - arXiv",
-      "url": "https://arxiv.org/html/2609.04172v1",
-      "snippet": "Code:https://github.com/Thinking-Space/One-Shot-OPD. hebx24@mails ... OLMo-3-7B-Instruct (OLMo-7B-It). Code generation, DeepSeek-R1-Distill-Qwen-1.5 ..."
-    }
-  ]
+  "sources": []
 }

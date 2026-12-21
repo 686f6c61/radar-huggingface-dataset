@@ -2,112 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-4bpw es una cuantizacion EXL3 de 4,23 bits por peso (bpw) del modelo Qwen/Qwen4-35B-A3B, un modelo MoE de la familia Qwen4. La publica el usuario slybase en Hugging Face bajo licencia Apache-2.0, con la libreria exllamav3 y un esquema mixto de codebooks (`mul24` y `mul1`) que asigna distinto numero de bits segun el rol de cada tensor.
+Qwen4-35B-A3B-EXL3-4bpw es una cuantizacion independiente en formato EXL3 (exllamav3) del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario slybase. Emplea una asignacion mixta de codebooks: `mul24` para las proyecciones de expertos enrutados (donde se concentra el computo de matrix-multiply) y `mul1` para atencion, indexer, `lm_head`, torre de vision, cabecera MTP y la tabla de embeddings n-gram. El bitrate efectivo del decodificador es de 4.23 bpw, con un tamano en disco de aproximadamente 30 GiB y un repo de 31.8 GB.
 
-El objetivo es reducir el peso en disco a unos 30 GiB (frente a los 31,8 GB del repositorio completo, que incluye la tabla de embeddings n-gram) manteniendo la calidad del modelo BF16 original: la divergencia KL medida frente a BF16 es de 0,04269 con un 92,44 % de acuerdo top-1 en WikiText-2. La cuantizacion preserva el patron de activacion dispersa de la arquitectura MoE.
+El objetivo es ofrecer una version de 4 bits del modelo base que mantenga el patron de activacion disperso del MoE y acelere el decode mediante `i8a8` WMMA en los expertos, protegiendo con 6 bits las capas criticas (capa 0, capa 1 con inyeccion PLE/n-gram y capa 39 previa al `lm_head`). Frente a una cuantizacion EXL3 estandar de 4 bpw todo-`mul1`, reduce la divergencia KL frente a BF16 (0.04269 frente a 0.04551) y mejora el throughput en un 4-5% a 210 W en una Radeon AI PRO R9700.
 
-Es relevante porque permite ejecutar un modelo MoE de 35B parametros totales (con 3B activos) en una GPU de 32 GB, dejando 8,04 GiB para cache KV paginada con contexto de 262K y un drafter DFlash2 de 4 bits. Las pruebas de velocidad se hicieron en una AMD Radeon AI PRO R9700 (RDNA 4, gfx1201) a 210 W, con 297,53 tok/s de decodificacion ponderada.
+Es relevante para quienes despliegan modelos MoE de gran contexto (hasta 262.144 tokens) en GPU de 32 GB, ya que deja 8,04 GiB para cache KV paginada con un drafter DFlash2 de 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atencion lineal GDN, atencion dispersa, vision tower, MTP head y tabla n-gram |
-| Parametros totales | 35B (segun el nombre del modelo); metadatos del Hub: 10.562.625.152 parametros de pesos |
-| Parametros activos | 3B (segun el nombre A3B) |
-| Longitud de contexto | 262.144 tokens (configuracion de prueba) |
-| Tipos de cuantizacion | EXL3 mixto: 4 bits (`mul24`), 6 bits (`mul24` y `mul1`), 4,23 bpw efectivos |
+| Arquitectura | MoE (qwen4_moe) con atencion lineal/GDN y atencion dispersa, torre de vision y cabecera MTP |
+| Parametros totales | 35B nominales del modelo base; 10.562.625.152 parametros en los pesos completos según metadatos del Hub |
+| Parametros activos | A3B (aproximadamente 3B activos, segun el nombre del modelo base) |
+| Longitud de contexto | Hasta 262.144 tokens (verificado en benchmark con `--context 262144`) |
+| Tipos de cuantizacion | EXL3 mixta: 4 bits (`mul24` y `mul1`) y 6 bits (`mul24` y `mul1`); bitrate efectivo 4.23 bpw |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (EXL3), 3 shards `model-0000X-of-00003.safetensors` + `ngram_embedding.safetensors` |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (EXL3, exllamav3); `ngram_embedding.safetensors` aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 40 capas (0-39) que combina atencion lineal GDN en 30 capas con atencion propia dispersa en 10 capas, mas un indexer, un vision tower, una cabeza MTP y una tabla de embeddings n-gram. La cuantizacion asigna codebooks por rol: los expertos enrutados de las capas 2-38 usan `mul24` a 4 bits (28.416 tensores) para decodificacion MoE rapida con WMMA `i8a8`; las capas 0, 1 y 39, los expertos compartidos, la atencion lineal, la atencion dispersa, el indexer, `lm_head`, el vision tower y la MTP head usan 6 bits con `mul1` o `mul24` segun el caso. La tabla n-gram se cuantiza a 4 bits (`K=4`) y ocupa 9,84 GiB en host.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas que combina 30 capas de atencion lineal (GDN) con 10 capas de atencion propia dispersa con indexer, ademas de una torre de vision de 6 bits, una cabecera MTP (multi-token prediction) y una tabla de embeddings n-gram. Esta cuantizacion no modifica la arquitectura: redistribuye bits y codebooks por rol de tensor. Los expertos enrutados de las capas 2-38 (37 capas, 28.416 tensores) se cuantizan a 4 bits con codebook `mul24` para decode MoE rapido con WMMA `i8a8`; los expertos enrutados de las capas 0, 1 y 39 (2.304 tensores) suben a 6 bits para proteger la entrada de embeddings, la inyeccion PLE/n-gram y la capa previa al `lm_head`. Los expertos compartidos (40 capas, 120 tensores) se quedan en 6 bits `mul24`.
 
-La cuantizacion se construyo con exllamav3 v1.7.4 y una extension de codebook mixto, calibrada con un dataset propio de 384x2048 (96 filas usadas). No se dispone de informacion sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO). La innovacion destacable es el uso de anchos de bit uniformes en atencion dispersa para habilitar prefill disperso fusionado (`canFuseSparse`) y la asignacion de 6 bits en las capas criticas de entrada y salida para proteger la calidad.
+Las proyecciones q/k/v/o y el indexer de las 10 capas de atencion dispersa, la atencion lineal/GDN (30 capas, 90 tensores), el `lm_head`, la torre de vision (164 tensores) y la cabecera MTP (778 tensores) usan 6 bits con codebook `mul1`. La tabla de embeddings n-gram (`ngram_embedding.safetensors`, 9,84 GiB residente en host) se cuantiza a 4 bits (`K=4`) con `mul1`. La cuantizacion se construyo con `exllamav3` v1.7.4 y una extension de codebook mixto, calibrada con un dataset propio de 384x2048 (96 filas usadas). No se dispone de informacion sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generacion de texto en dominios como codigo, matematicas, razonamiento y prosa (categorias medidas en el benchmark del autor).
-- Razonamiento y matematicas: categorias `reasoning` y `math` evaluadas con medianas de 243,2 y 426,0 tok/s.
-- Codigo y edicion de ficheros: categorias `code` (314,8 tok/s) y `file_edit` (354,7 tok/s).
-- Vision: incluye vision tower de 6 bits verificado con embeddings finitos (0 NaN/Inf).
-- MTP head (multi-token prediction) de 4 bits para decodificacion especulativa.
-- Tabla de embeddings n-gram de 4 bits (`ngram_embedding.safetensors`) para modelado de n-gramas.
-- Atencion dispersa con prefill fusionado (`canFuseSparse`) y contexto de hasta 262.144 tokens.
-- Soporte de concurrencia: probado con 8 peticiones concurrentes de 2.331 tokens (4x paralelo) con HTTP 200 y 0 fallos de GPU.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en dominios de codigo, matematicas, edicion de ficheros, resumen y prosa (categorias medidas en el benchmark del autor).
+- Soporte de vision mediante torre de vision de 6 bits verificada (embeddings `(64, 2048)` finitos, sin NaN/Inf).
+- Decodificacion especulativa mediante cabecera MTP y drafter DFlash2 de 4 bits.
+- Atencion dispersa con indexer y prefill fusionado (`canFuseSparse`) en las capas de atencion dispersa.
+- Contexto largo de hasta 262.144 tokens con cache KV paginada.
+- Inyeccion n-gram mediante tabla de embeddings n-gram dedicada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en produccion: el modelo mantiene 314,8 tok/s en la categoria `code` y 354,7 tok/s en `file_edit`, con contexto de 262K para repositorios grandes; adecuado para autocompletado y edicion de ficheros en pipelines de CI/CD.
-- Razonamiento multi-paso con contexto largo: la ventana de 262.144 tokens permite mantener historiales extensos en tareas de analisis, y la categoria `reasoning` rinde 243,2 tok/s en decodificacion.
-- Matematicas y resolucion de problemas: la categoria `math` alcanza 426,0 tok/s, lo que la hace viable para generacion de soluciones paso a paso en entornos interactivos.
-- Atencion al cliente automatizada: las pruebas de concurrencia (C4 con 415,1 tok/s agregados y 136,3 tok/s por peticion) demuestran que soporta varias conversaciones simultaneas con cache KV paginada.
-- Resumen de documentos extensos: la categoria `summarization` rinde 296,9 tok/s y el contexto de 262K permite resumir documentos muy largos sin truncar.
-- Generacion de JSON estructurado: la categoria `json` alcanza 336,2 tok/s, adecuada para extraccion de datos y respuestas estructuradas en APIs.
-- Despliegue en GPU de consumo: con 4,23 bpw y ~30 GiB en disco, cabe en una GPU de 32 GB (probado en AMD Radeon AI PRO R9700) dejando 8,04 GiB para cache KV.
-- Vision: el vision tower de 6 bits permite tareas de comprension de imagen, aunque no se detallan benchmarks especificos.
+- Asistente de codigo en produccion: el modelo mantiene 314,8 tok/s medianos en la categoria `code` a 210 W, y su cabecera MTP permite decodificacion especulativa para reducir latencia en generacion de parches y edicion de ficheros (`file_edit` a 354,7 tok/s).
+- Edicion de repositorios con contexto largo: con 262.144 tokens de contexto y 8,04 GiB de cache KV en una GPU de 32 GB, puede cargar ficheros completos o varios modulos en una sola pasada para tareas de refactorizacion.
+- Razonamiento matematico asistido: la categoria `math` alcanza 426,0 tok/s medianos a 210 W, adecuado para generar cadenas de razonamiento largas en entornos interactivos.
+- Procesamiento de documentos con vision: la torre de vision de 6 bits permite extraer informacion de imagenes y capturas dentro de flujos de resumen o clasificacion.
+- Servicio multi-cliente concurrente: con `--parallel 4` el modelo sostiene 415,1 tok/s agregados a 210 W (16,1% mas que el baseline todo-`mul1`), util para endpoints de chat con varios usuarios simultaneos.
+- Generacion de JSON estructurado: la categoria `json` rinde 336,2 tok/s a 210 W, apropiada para pipelines que requieren salidas estructuradas verificables.
+- Despliegue en GPU de consumo o workstation de 32 GB: el bitrate de 4.23 bpw (~30 GiB en disco) permite ejecutar un MoE de 35B en una unica Radeon AI PRO R9700 o GPU equivalente de 32 GB.
 
 ## Benchmarks y rendimiento
 
-Calidad (divergencia KL frente a BF16, 8x2048 = 16.384 posiciones de WikiText-2, TensorFold `--policy exl3_int8=on,hc_i8=on,head_screen=on`):
+Calidad frente a BF16 (teacher-forced KL, 16.384 posiciones de WikiText-2, TensorFold con `--policy exl3_int8=on,hc_i8=on,head_screen=on`):
 
-| Metrica | Este modelo (mul24+mul1) | Baseline 4-bpw all-mul1 |
-|---|---|---|
-| KL Divergence | 0,04269 | 0,04551 |
-| Top-1 agreement | 92,44 % | 92,65 % |
-| \|dlogprob top-128\| mediana | 0,3307 | no disponible |
-| \|dlogprob top-128\| max | 10,533 | 11,606 |
+| Metrica | Este modelo | Baseline 4 bpw todo-`mul1` |
+|---|---:|---:|
+| KL divergence | 0.04269 | 0.04551 |
+| Top-1 agreement | 92.44% | 92.65% |
+| \|dlogprob top-128\| mediana | 0.3307 | no disponible |
+| \|dlogprob top-128\| max | 10.533 | 11.606 |
 
-Velocidad (BetterBench v26.12.2.2, corpus `real`, AMD Radeon AI PRO R9700 32 GB, RDNA 4 gfx1201, 210 W, TensorFold + DFlash2 4-bit drafter, `--context 262144 --parallel 4`):
+Velocidad a 210 W (Radeon AI PRO R9700 32 GB, RDNA 4 `gfx1201`, TensorFold + DFlash2 4-bit, contexto 262.144, paralelo 4, corpus `real`, BetterBench v26.12.2.2):
 
-| Metrica | Este modelo | Baseline all-mul1 | Variacion |
-|---|---|---|---|
-| Decode ponderado (mediana) | 297,53 tok/s | 285,59 tok/s | +4,18 % |
-| Concurrencia C1 | 272,7 tok/s | no disponible | +3,8 % |
-| Concurrencia C2 | 362,3 tok/s | no disponible | +5,1 % |
-| Concurrencia C4 | 415,1 tok/s | no disponible | +16,1 % |
-| Latencia update p50 | 10,35 ms | no disponible | -2,1 % |
-| Latencia update p99 | 18,07 ms | no disponible | -3,3 % |
-| Wall time suite 116 peticiones | 8m 07s | 8m 46s | -7,4 % |
-| TTFT p50 (prompts cortos) | 62,84 ms | 59,10 ms | +6,3 % |
+| Metrica (210 W) | Este modelo | Baseline todo-`mul1` |
+|---|---:|---:|
+| Decode ponderado (mediana) | 297.53 tok/s | 285.59 tok/s |
+| Concurrencia C1 / C2 / C4 | 272.7 / 362.3 / 415.1 tok/s | no disponible / no disponible / no disponible |
+| Latencia de update p50 / p99 | 10.35 / 18.07 ms | no disponible |
+| TTFT p50 (prompts cortos) | 62.84 ms | 59.10 ms |
 
-Medianas por categoria en un solo flujo (tok/s): `code` 314,8; `file_edit` 354,7; `reasoning` 243,2; `math` 426,0; `summarization` 296,9; `prose` 259,0; `json` 336,2; `chat` 258,2 (-3,2 % frente al baseline). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Velocidad a 300 W (mismo artefacto y flags):
+
+| Metrica (300 W) | Este modelo | Baseline todo-`mul1` |
+|---|---:|---:|
+| Decode ponderado (mediana) | 318.21 tok/s | 331.13 tok/s |
+| Update p50 / p99 | 9.86 / 16.31 ms | 9.55 / 16.47 ms |
+| TTFT p50 | 56.98 ms | 53.60 ms |
+| Concurrencia C1 / C2 / C4 | 312.2 / 371.4 / 478.7 tok/s | 322.4 / 406.0 / 451.6 tok/s |
+
+Mediana de decode por categoria a 210 W (tok/s): `code` 314,8; `file_edit` 354,7; `reasoning` 243,2; `math` 426,0; `summarization` 296,9; `prose` 259,0; `json` 336,2; `chat` 258,2. A 300 W: `chat` 249,6; `code` 347,4; `file_edit` 372,3; `json` 382,9; `math` 443,1; `prose` 242,9; `reasoning` 254,1; `summarization` 320,6. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~30 GiB de pesos en disco; en una GPU de 32 GB quedan 8,04 GiB para cache KV paginada con contexto de 262K y drafter DFlash2 de 4 bits.
-- GPU recomendadas: AMD Radeon AI PRO R9700 32 GB (RDNA 4, gfx1201), unica GPU con la que se han publicado pruebas.
-- GPU de consumo: cabe en GPUs de 32 GB; no hay datos sobre GPUs de 24 GB o inferiores.
-- Opciones de despliegue: exllamav3 (requerido, con soporte de codebooks mixtos `mul24`/`mul1`), TensorFold HIP en RDNA 4. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 297,53 tok/s de decode ponderado (mediana); TTFT p50 de 62,84 ms en prompts cortos; latencia de update p50 10,35 ms y p99 18,07 ms.
-- Requisito critico: motor de inferencia EXL3 que soporte codebooks mixtos `mul24` (0x00DCD12D, 4 y 6 bits) y `mul1` (0x83DCD12D) por tensor.
+- VRAM estimada para inferencia: aproximadamente 30 GiB de pesos en disco y 8,04 GiB de cache KV paginada en una GPU de 32 GB con contexto de 262.144 tokens y drafter DFlash2 de 4 bits.
+- GPU recomendadas: AMD Radeon AI PRO R9700 32 GB (RDNA 4, `gfx1201`) es la unica verificada en la informacion proporcionada. Para otras GPU no hay datos.
+- Cabe en GPU de consumo: si, en GPUs de 32 GB o superiores con soporte EXL3; no hay datos para GPUs de 24 GB o menos.
+- Opciones de despliegue: exllamav3 / TensorFold HIP (RDNA 4). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 297,53 tok/s de decode ponderado y 62,84 ms de TTFT p50 (prompts cortos) a 210 W; 318,21 tok/s y 56,98 ms a 300 W.
+- Requisito de runtime: motor EXL3 con soporte de codebooks mixtos `mul24` (`0x00DCD12D`, 4 y 6 bits) y `mul1` (`0x83DCD12D`) por tensor.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Calidad (KL vs BF16) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-EXL3-4bpw (este) | 35B totales / 3B activos | 262.144 | 0,04269 | Apache-2.0 | Hugging Face (slybase) |
-| Qwen4-35B-A3B-EXL3 4-bpw all-mul1 | 35B totales / 3B activos | 262.144 | 0,04551 | Apache-2.0 | Hugging Face (baseline del autor) |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | no disponible | referencia | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-EXL3-4bpw (este) | 35B MoE (A3B) | 262.144 | 0.04269 | Apache-2.0 | Hugging Face, 37 descargas |
+| Qwen4-35B-A3B-EXL3-4bpw todo-`mul1` (baseline del autor) | 35B MoE (A3B) | 262.144 | 0.04551 | Apache-2.0 | Referenciado en la model card |
+| Qwen/Qwen4-35B-A3B (BF16) | 35B MoE (A3B) | no disponible | referencia | Apache-2.0 | Hugging Face |
 
-No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
+El baseline todo-`mul1` es mas rapido a 300 W (331,13 frente a 318,21 tok/s), mientras que este artefacto rinde mejor a 210 W (297,53 frente a 285,59 tok/s) y a mayor concurrencia (C4: 415,1 frente a 451,6 tok/s a 300 W, pero 16,1% mejor a 210 W). No se dispone de comparativas con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Requiere un motor EXL3 especifico con soporte de codebooks mixtos `mul24`/`mul1`; no funciona en motores de inferencia genericos ni en GGUF.
-- La calidad se evaluo solo con divergencia KL en WikiText-2 (16.384 posiciones); no hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados.
-- El acuerdo top-1 (92,44 %) es ligeramente inferior al del baseline all-mul1 (92,65 %), aunque la KL es menor.
-- El TTFT en prompts cortos empeora un 6,3 % (62,84 ms frente a 59,10 ms).
-- El rendimiento se midio unicamente en una AMD Radeon AI PRO R9700 a 210 W; no hay datos en NVIDIA ni en otras GPUs.
-- La tabla de embeddings n-gram ocupa 9,84 GiB en host, lo que exige RAM adicional fuera de la VRAM.
-- Las pruebas de velocidad se hicieron con un drafter DFlash2 de 4 bits; el rendimiento sin drafter no esta documentado.
-- La licencia Apache-2.0 se hereda del modelo base; no hay restricciones adicionales conocidas.
-- Sesgos conocidos, riesgo de alucinacion e idiomas soportados: no disponible en la informacion proporcionada.
-- El modelo base es Qwen4-35B-A3B; las limitaciones de ese modelo (sesgos, alucinacion, idiomas) aplican, pero no se detallan aqui.
+- Sesgos conocidos: no disponible en la informacion proporcionada; hereda los del modelo base Qwen4-35B-A3B.
+- Riesgo de alucinacion: no cuantificado en la model card; la cuantizacion introduce una divergencia KL de 0.04269 frente a BF16 y un 7,56% de desacuerdo en top-1, lo que puede amplificar errores en tareas sensibles.
+- Limitaciones de contexto o idioma: el contexto maximo verificado es de 262.144 tokens con 8,04 GiB de cache KV; no hay datos sobre idiomas soportados ni sobre degradacion a contextos extremos.
+- Restricciones de licencia: Apache-2.0 heredada del modelo base, sin restricciones adicionales indicadas por el autor de la cuantizacion.
+- Dependencia de runtime: requiere un motor EXL3 con codebooks mixtos `mul24` y `mul1` por tensor; no funciona en motores que solo soporten `mul1` o GGUF.
+- Rendimiento dependiente de la potencia: a 300 W el modelo rinde un 3,9% menos que el baseline todo-`mul1`; el punto de operacion favorable es 210 W.
+- TTFT ligeramente peor que el baseline: 62,84 ms frente a 59,10 ms (+6,3%) en prompts cortos.
+- La tabla de embeddings n-gram ocupa 9,84 GiB residentes en host, lo que exige RAM suficiente en el servidor.
+- Verificacion limitada: los tests de calidad se hicieron sobre 16.384 posiciones de WikiText-2 y un corpus propio `real`; no hay evaluaciones estandar publicadas.
 
 ## Enlaces
 

@@ -5,7 +5,7 @@
   "author": "Muesli-HQ",
   "url": "https://huggingface.co/Muesli-HQ/muesli-pro-asr-v1-mlx-8bit",
   "created_at": "2026-12-06T20:12:25.000Z",
-  "updated_at": "2026-12-06T20:16:39.000Z",
+  "updated_at": "2026-12-20T08:48:00.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 135,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": 1728801536,
   "parameters_human": "1.73B",

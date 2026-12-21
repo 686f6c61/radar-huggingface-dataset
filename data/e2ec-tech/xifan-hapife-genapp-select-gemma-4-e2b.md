@@ -2,89 +2,106 @@
 
 ## Resumen
 
-XiFan-Hapife-genapp-select-gemma-4-e2b es un ajuste fino derivado de google/gemma-4-E2B-it, publicado por e2ec-tech como componente opcional de una aplicación Android de asistencia familiar (XiFan-Hapife). El modelo no está pensado para conversación general: ha sido entrenado para una única tarea de selección de plantilla, en la que recibe una frase y devuelve un objeto JSON con cuatro campos enumerados (`template`, `period`, `category`, `cuisine`) que la app utiliza para escoger una página de solo lectura predefinida.
+XiFan-Hapife-genapp-select-gemma-4-e2b es un ajuste fino derivado de google/gemma-4-E2B-it, publicado por e2ec-tech para la aplicacion Android XiFan Family Assistant (XiFan-Hapife). No es un modelo de proposito general: tras el ajuste fino solo emite un objeto JSON de cuatro campos enumerados (`template`, `period`, `category`, `cuisine`) que selecciona una plantilla de pagina integrada en la aplicacion. El modelo se distribuye en formato LiteRT-LM (`.litertlm`), pensado para inferencia en dispositivo.
 
-El ajuste se realizó mediante LoRA (rango 8, 300 pasos) con PEFT sobre el modelo base de Google, seguido de la fusión de los pesos y una exportación al formato LiteRT-LM con cuantización de rango dinámico (pesos de 4 bits en los bloques transformer). El resultado es un único fichero `.litertlm` de 3,1 GB que se ejecuta en CPU en dispositivos Android con unos 8 GB de RAM.
+El ajuste fino se realizo con LoRA (rango 8, 300 pasos) sobre frases sinteticas generadas a partir de plantillas de texto en chino, japones e ingles, y posteriormente se fusiono en los pesos. Despues se exporto a LiteRT-LM con cuantizacion de rango dinamico (pesos de 4 bits en los bloques transformer). El archivo final ocupa 3,1 GB e incluye tambien los codificadores de imagen y audio del modelo original, aunque la aplicacion no los utiliza.
 
-Su relevancia es acotada: sirve como ejemplo de despliegue on-device de un modelo Gemma 4 pequeño con una tarea estrecha y validación posterior en la app. No es un modelo de propósito general y, tras el ajuste, según el autor, solo emite el JSON objetivo.
+Su relevancia es acotada pero ilustrativa: muestra un caso real de modelo derivado de Gemma 4 E2B desplegado en un telefono Android de gama media con 8 GB de RAM, con verificacion de integridad por SHA-256 y sin ejecucion de texto libre por parte de la aplicacion (solo se validan y reparan los campos del JSON).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (hereda la del modelo base google/gemma-4-E2B-it; detalles no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer derivado de google/gemma-4-E2B-it; ajuste fino LoRA fusionado y exportado a LiteRT-LM |
+| Parametros totales | no disponible (el modelo base es Gemma 4 E2B; el autor no publica el recuento) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Rango dinamico con pesos de 4 bits en los bloques transformer (export LiteRT-LM) |
-| Idiomas soportados | Chino, japones e ingles (segun la model card) |
+| Tipos de cuantizacion | Cuantizacion de rango dinamico en LiteRT-LM, con pesos de 4 bits en los bloques transformer |
+| Idiomas soportados | Chino (zh), japones (ja) e ingles (en), segun la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); fichero unico de 3.115.614.208 bytes |
+| Formato de pesos | `.litertlm` (LiteRT-LM); un unico archivo `genapp-select-gemma.litertlm` de 3.115.614.208 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-E2B-it, un modelo de la familia Gemma 4 de Google. La model card no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, atencion, etc.), por lo que esos datos figuran como no disponibles. El fichero exportado conserva los codificadores de imagen y audio del modelo original, aunque la aplicación no los utiliza.
+El modelo parte de google/gemma-4-E2B-it y aplica un ajuste fino LoRA con PEFT (rango 8, 300 pasos) sobre una tarea muy estrecha: dada una frase, producir un JSON con cuatro campos enumerados. El LoRA se fusiona en los pesos base y el resultado se exporta a LiteRT-LM con cuantizacion de rango dinamico, dejando los bloques transformer en 4 bits. El archivo conserva los codificadores de imagen y audio del modelo original, si bien la aplicacion no los invoca.
 
-El entrenamiento consistió en un ajuste fino con LoRA (rango 8, 300 pasos) mediante PEFT sobre una única tarea: mapear una frase a un JSON con cuatro campos enumerados. Los datos de entrenamiento son exclusivamente sintéticos, generados a partir de plantillas de frases escritas para el proyecto en chino, japonés e inglés; no se usaron datos de usuario ni registros de conversaciones. Tras el ajuste, los pesos LoRA se fusionaron en el modelo y se exportó a LiteRT-LM con cuantización de rango dinámico a 4 bits en los bloques transformer. No se menciona RLHF ni DPO.
+Los datos de entrenamiento son exclusivamente frases sinteticas generadas a partir de plantillas de texto escritas para el proyecto, en chino, japones e ingles. El autor declara que no se usaron datos de usuario, registros de chat ni informacion personal. No se documenta el numero de tokens de entrenamiento ni si hubo etapas de RLHF o DPO; el procedimiento descrito es unicamente un LoRA supervisado fusionado.
 
 ## Capacidades
 
-- Generación de un objeto JSON con cuatro campos enumerados (`template`, `period`, `category`, `cuisine`) a partir de una frase de entrada.
-- Soporte multilingüe limitado a chino, japonés e inglés, en el dominio de las frases sintéticas de entrenamiento.
-- No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- No está pensado para chat ni para generación de texto libre: según el autor, tras el ajuste solo emite el JSON objetivo.
-- Conserva los codificadores de imagen y audio del modelo base en el fichero, pero la aplicación no los emplea.
+- Generacion de un objeto JSON de cuatro campos (`template`, `period`, `category`, `cuisine`) a partir de una frase de entrada.
+- Salida restringida al esquema JSON: la aplicacion valida y repara los campos antes de usarlos y nunca ejecuta ni muestra texto libre generado por el modelo.
+- Soporte multilingue limitado a chino, japones e ingles, segun la model card.
+- Capacidades de chat general, razonamiento abierto, generacion de codigo, matematicas o tool calling: no disponibles tras el ajuste fino (el autor indica explicitamente que el modelo no es apto para chat ni para otros usos).
+- Vision y audio: los codificadores estan presentes en el archivo, pero la aplicacion no los utiliza y no se documenta su funcionamiento tras el ajuste fino.
 
 ## Casos de uso
 
-- Selección de plantilla en la app XiFan-Hapife: el modelo recibe una frase del usuario y devuelve el JSON que determina qué página de solo lectura mostrar; la app valida y repara la salida antes de usarla.
-- Clasificación de intención en dominios acotados: con un ajuste similar, la misma arquitectura podría mapear frases a un conjunto cerrado de etiquetas para enrutar acciones en una app móvil.
-- Extracción de campos estructurados en local: útil cuando se quiere evitar enviar texto del usuario a un servidor y el esquema de salida es fijo y pequeño.
-- Prototipado de funciones on-device: sirve como referencia para medir latencia y consumo de memoria de un Gemma 4 E2B cuantizado en Android.
-- Pruebas de validación y reparación de salidas JSON: la app que lo acompaña ilustra un patrón de validación estricta de la salida del modelo antes de consumirla.
-- Evaluación de pipelines LiteRT-LM: ejemplo práctico de exportación y ejecución de un modelo ajustado con LoRA en el runtime LiteRT-LM 0.19.x.
+- Seleccion de plantilla de pagina en la aplicacion XiFan-Hapife: el modelo recibe una frase del usuario y devuelve el JSON con los cuatro campos enumerados que determinan que plantilla integrada se muestra; es el unico uso previsto.
+- Clasificacion de intencion en dispositivos Android con unos 8 GB de RAM: el modelo se ejecuta en CPU con LiteRT-LM 0.19.x y permite resolver la seleccion de plantilla sin enviar la frase a un servidor.
+- Extraccion de parametros estructurados en local: los campos `period`, `category` y `cuisine` se validan y reparan en la aplicacion, de modo que el modelo actua como un clasificador de campos mas que como un generador de texto.
+- Funcionalidad opcional descargable: la aplicacion descarga el archivo en una revision fijada y verifica tamano y SHA-256 antes de usarlo, lo que encaja en un flujo de actualizacion de modelos en dispositivo.
+- Prototipo de referencia para ajustar Gemma 4 E2B a una tarea de salida JSON estricta con LoRA y exportarla a LiteRT-LM.
+- Evaluacion de latencia y memoria en telefono de gama media: el autor publica medidas en un Xiaomi 11T (8 GB de RAM, Android 14) que sirven como referencia para planificar despliegues similares.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de prueba | Entorno | Resultado |
-|---|---|---|
-| 90 peticiones sinteticas reservadas (sin solapamiento de fraseo con entrenamiento) | Escritorio, LiteRT-LM 0.19.2 | 84/90 correctas tal cual; 85/90 tras la reparacion de campos de la app |
-| 92 elementos (conjunto anterior) | Xiaomi 11T (8 GB), LiteRT-LM 0.19.1, CPU | 84/92 correctas; mediana de ~8,5 s por peticion; primera peticion tras carga ~73 s; 50-70 s con poca memoria disponible |
+El autor no publica benchmarks generales (MMLU, GSM8K, ARC y similares) y argumenta que no aplican porque el modelo solo emite el JSON de cuatro campos. La evaluacion disponible es de tarea, sobre frases sinteticas en chino, japones e ingles, en un Xiaomi 11T (8 GB de RAM, Android 14) con LiteRT-LM 0.19.1 en CPU:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las cifras anteriores describen únicamente esos conjuntos de prueba.
+| Conjunto de prueba | Peticiones | JSON valido | Utilizable tal cual | Utilizable tras reparacion en la app |
+|---|---|---|---|---|
+| Conjunto original | 27 | 27 | 27 | 27 |
+| Conjunto hold-out | 12 | 12 | 11 | 11 |
+| Segundo conjunto nuevo | 92 | 92 | 84 | 87 |
+| Tercer conjunto nuevo (sin frases compartidas con entrenamiento) | 90 | 90 | 84 | 85 |
+| Total | 221 | 221 | 206 | 210 |
+
+En escritorio con LiteRT-LM 0.19.2, el tercer conjunto dio 84/90 tal cual y 85/90 tras reparacion.
+
+Metricas de velocidad y memoria en el mismo telefono:
+
+| Metrica | Resultado |
+|---|---|
+| Tiempo de carga (archivo ya en cache del sistema) | 7,3 s |
+| Tiempo por peticion | media 10,0 s; mediana 10,1 s; percentil 90 12,4 s; minimo 6,9 s; maximo 13,6 s |
+| Memoria del proceso (PSS) antes de cargar, tras cargar y tras la ejecucion | 142, 1574 y 1981 MB |
+| Temperatura de bateria al inicio, pico y final | 30,4, 40,4 y 34,9 °C |
+
+En una ejecucion anterior en el mismo telefono, la primera peticion tras leer el archivo por primera vez tardo unos 73 s, y las peticiones tardaron entre 50 y 70 s cuando habia poca memoria disponible; ese caso no se volvio a medir en la ejecucion anterior. La decodificacion no estuvo restringida, solo se probo un dispositivo y no se midio el consumo energetico.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el autor indica dispositivos Android con unos 8 GB de RAM; no se han probado dispositivos con menos de 8 GB.
-- GPU recomendadas: no aplica; el runtime indicado es LiteRT-LM 0.19.x sobre CPU en Android.
-- Cabe en GPU de consumo: no disponible; el formato `.litertlm` está orientado a LiteRT-LM, no a llama.cpp, vLLM ni Ollama.
-- Opciones de despliegue: LiteRT-LM 0.19.x (Android, CPU). No se documentan otras opciones.
-- Latencia y throughput: mediana de ~8,5 s por petición en Xiaomi 11T; primera petición tras la carga ~73 s; 50-70 s por petición cuando hay poca memoria disponible.
-- Tamaño en disco: 3,1 GB (fichero único).
+- VRAM/RAM estimada: el archivo ocupa 3,1 GB; en el telefono probado el proceso paso de 142 MB a 1574 MB tras cargar y a 1981 MB tras la ejecucion.
+- Dispositivo probado: Xiaomi 11T con 8 GB de RAM y Android 14, ejecutando LiteRT-LM 0.19.1 en CPU.
+- No se ha probado en dispositivos con menos de 8 GB de RAM, segun el autor.
+- GPU recomendadas: no aplica; el despliegue documentado es en CPU mediante LiteRT-LM en Android. No hay datos para GPU de escritorio.
+- Opciones de despliegue: LiteRT-LM 0.19.x en Android (CPU) y LiteRT-LM 0.19.2 en escritorio, segun las pruebas del autor. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato distribuido es `.litertlm`.
+- Latencia y throughput: media de 10,0 s por peticion en el telefono probado, con minimo de 6,9 s y maximo de 13,6 s; carga de 7,3 s con el archivo en cache del sistema. En condiciones de poca memoria las peticiones pueden tardar entre 50 y 70 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| XiFan-Hapife-genapp-select-gemma-4-e2b | no disponible | no disponible | Apache 2.0 | `.litertlm`, LiteRT-LM | Ajuste LoRA para una tarea de seleccion de plantilla |
-| google/gemma-4-E2B-it (modelo base) | no disponible | no disponible | Gemma 4 (ver pagina de licencia) | Safetensors y otros formatos del ecosistema | Modelo de proposito general; el ajuste parte de el |
-| Alternativas on-device de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| e2ec-tech/XiFan-Hapife-genapp-select-gemma-4-e2b | no disponible (base Gemma 4 E2B) | no disponible | `.litertlm` | Apache 2.0 | Solo salida JSON de cuatro campos; inferencia en dispositivo |
+| google/gemma-4-E2B-it | no disponible en la informacion | no disponible | no disponible en la informacion | Licencia Gemma 4 | Modelo base de proposito general y chat |
+| Otras variantes ajustadas de Gemma 4 E2B | no disponible | no disponible | no disponible | segun variante | No se dispone de datos para comparar |
+
+No hay datos publicados en la informacion disponible sobre modelos comparables de la misma categoria (clasificadores JSON en dispositivo derivados de Gemma 4 E2B), por lo que la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
 
-- El modelo está sobreajustado a una única tarea: según el autor, solo emite el JSON objetivo y no es apto para chat ni para otros usos.
-- Riesgo de alucinación en los valores de los campos: la app mitiga esto validando y reparando la salida, pero el modelo por sí solo puede producir valores fuera de las enumeraciones.
-- No se ha probado en dispositivos con menos de 8 GB de RAM ni en más de un modelo de teléfono.
-- El fichero es grande (3,1 GB) y lento de cargar; el rendimiento se degrada notablemente con poca memoria disponible.
-- Los idiomas cubiertos son chino, japonés e inglés; no hay evidencia de funcionamiento en castellano.
-- Aunque la licencia del ajuste es Apache 2.0, el modelo base es de Google y está sujeto a la licencia de Gemma 4; conviene revisar ambas antes de un uso comercial.
-- El fichero conserva los codificadores de imagen y audio del modelo base sin que la aplicación los use, lo que infla el tamaño.
-- No se documentan sesgos específicos; los datos de entrenamiento son sintéticos y generados por plantillas, lo que limita la diversidad lingüística real.
+- El modelo solo emite el JSON de cuatro campos descrito; no es apto para chat, generacion de texto libre ni otras tareas.
+- Tamano de 3,1 GB y carga lenta; el rendimiento se degrada de forma notable cuando el telefono tiene poca memoria disponible (peticiones de 50 a 70 s).
+- No se ha probado en dispositivos con menos de 8 GB de RAM ni en mas de un modelo de telefono.
+- Evaluacion realizada solo con frases sinteticas escritas para el proyecto, en un unico dispositivo; los numeros describen unicamente esos conjuntos de prueba.
+- No se publican datos sobre sesgos, riesgo de alucinacion fuera del esquema JSON ni comportamiento con entradas fuera de dominio.
+- El archivo conserva los codificadores de imagen y audio del modelo original, aunque la aplicacion no los usa; su comportamiento tras el ajuste fino no esta documentado.
+- Restricciones de licencia: Apache 2.0 para este derivado, con la licencia del modelo base de Google (Gemma 4) aplicable al modelo original; el resumen del autor no constituye asesoramiento legal.
+- No es una publicacion oficial de Google.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/e2ec-tech/XiFan-Hapife-genapp-select-gemma-4-e2b
+- Hugging Face: https://huggingface.co/e2ec-tech/XiFan-Hapife-genapp-select-gemma-4-e2b
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

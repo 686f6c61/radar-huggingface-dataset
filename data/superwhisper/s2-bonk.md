@@ -2,88 +2,90 @@
 
 ## Resumen
 
-S2-Bonk es un detector de eventos vocales y bocetos musicales a nivel de trama (frame-level) desarrollado por Superwhisper. Analiza audio a 16 kHz y puntúa tramas de 40 ms (25 Hz) para identificar vocalizaciones no verbales interpretadas —whooshes, explosiones, láseres, tarareos, silbidos, beatboxing, melodías, pops y zumbidos— ignorando deliberadamente el habla ordinaria, las onomatopeyas pronunciadas como palabras, los ruidos corporales y el audio ambiental. Se distribuye en tres variantes: dos cabezas add-on que reutilizan el encoder de Cohere Transcribe 2.0 (0,94 M y 3,30 M parámetros) y un modelo standalone de 1,98 B parámetros que acepta audio crudo.
+S2-Bonk es un detector de efectos vocales y bocetos musicales a nivel de trama desarrollado por Superwhisper. Su funcion es puntuar tramas de audio de 40 ms (25 Hz) para identificar vocalizaciones no linguisticas interpretadas por el usuario, como whooshes, explosiones, lasers, tarareos, silbidos, beatboxing, melodias, pops y zumbidos, ignorando el habla ordinaria, las onomatopeyas pronunciadas como palabras, los ruidos corporales y el audio ambiental.
 
-El modelo resuelve un problema concreto en pipelines de dictado y transcripción: distinguir sonidos vocales performativos de habla real, evitando que el ASR transcriba onomatopeyas o las descarte como ruido. Es relevante porque ofrece una huella local muy ligera para Apple Silicon (1,14 GB en MLX 4-bit con ~40x tiempo real) y formatos portables (ONNX, CoreML, Safetensors), lo que permite integrarlo en aplicaciones de escritorio y móviles sin infraestructura de servidor. La licencia Apache 2.0 facilita su adopción comercial.
+El repositorio agrupa tres variantes: dos cabezas ligeras (0,94 M y 3,30 M de parametros) que se acoplan a las salidas del encoder de Cohere Transcribe 2.0 y su version Nano, y un modelo independiente de 1,98 B de parametros que consume audio crudo a 16 kHz. La relevancia actual reside en su enfoque de despliegue local y multiplataforma: ofrece pesos en Safetensors, ONNX, CoreML y MLX, con cuantizaciones de 4 y 8 bits que reducen el modelo independiente de 3,96 GB en BF16 a 1,09 GB.
+
+La licencia es Apache 2.0, lo que facilita su integracion comercial, y el caso de uso principal es la dictacion y la produccion de audio asistida por voz en aplicaciones de escritorio y moviles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de eventos de audio frame-level; cabezas ConvNeXt-1D (nano) y BiGRU + TCN dilatada (2b-head); standalone con encoder de audio + cabeza de clasificación |
-| Parametros totales | 0,94 M (nano-head) / 3,30 M (2b-head) / 1,98 B (standalone 2b) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de audio por trama de 40 ms a 25 Hz; el add-on CoreML acepta 1..256 frames del encoder; longitud máxima de audio no disponible |
-| Tipos de cuantizacion | FP32, FP16, BF16, MLX 8-bit, MLX 4-bit |
-| Idiomas soportados | no disponible (modelo de clasificación de audio, no de texto) |
+| Arquitectura | Detector de eventos de audio a nivel de trama; cabeza ConvNeXt-1D (nano-head), cabeza BiGRU + TCN dilatada (2b-head) y modelo independiente de 1,98 B con encoder de audio |
+| Parametros totales | 0,94 M (`s2-bonk-nano-head`), 3,30 M (`s2-bonk-2b-head`), 1,98 B (`s2-bonk-2b`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; procesa tramas de 40 ms a 25 Hz y la version CoreML admite de 1 a 256 tramas de encoder |
+| Tipos de cuantizacion | FP32, FP16, BF16, 8-bit y 4-bit (ONNX `MatMulNBits` y MLX) |
+| Idiomas soportados | No disponible (el modelo detecta eventos acusticos, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, ONNX, CoreML (.mlpackage), MLX Safetensors |
+| Formato de pesos | Safetensors, ONNX, CoreML (MLPackage) y MLX |
 
 ## Arquitectura y entrenamiento
 
-S2-Bonk opera como un clasificador de eventos de sonido sobre tramas de 40 ms. Las dos variantes add-on son cabezas ligeras que consumen directamente el `last_hidden_state` del encoder de Cohere Transcribe 2.0: la nano-head usa una ConvNeXt-1D pura (sin BiGRU, compatible con Apple Neural Engine) y la 2b-head combina BiGRU con una TCN dilatada. El modelo standalone `s2-bonk-2b` (1,98 B parámetros) integra encoder y cabeza y procesa audio crudo a 16 kHz sin depender de un ASR externo.
+El modelo opera como un clasificador de eventos sonoros con resolucion temporal de 40 ms. Las dos cabezas auxiliares reutilizan las salidas del encoder de Cohere Transcribe 2.0 sin anadir pesos de encoder: la variante nano emplea una ConvNeXt-1D pura, sin BiGRU, pensada para el Neural Engine de Apple, mientras que la variante 2b combina una BiGRU con una TCN dilatada. El modelo independiente `s2-bonk-2b` integra su propio encoder y acepta audio de 16 kHz directamente.
 
-La decodificación de eventos se realiza mediante `decode_spans` con umbrales `t_on=0.72` y `t_off=0.52`, y agrupación con `merge_gap_sec = 0.50`. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible. Sí se documenta que el conjunto de evaluación incluye trampas de onomatopeyas pronunciadas, lo que indica un entrenamiento orientado a discriminar sonidos performativos frente a habla.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion se realiza sobre xQc-Bench, un conjunto de test reservado de 203 clips con 142 eventos de SFX vocal, 0,553 horas de habla limpia como negativos y 27 trampas de onomatopeyas pronunciadas, con un `merge_gap_sec` de 0,50. El repositorio incluye scripts de carga independientes (`s2_bonk.py` para PyTorch y `s2_bonk_mlx.py` para Apple Silicon) y un decodificador de spans.
 
 ## Capacidades
 
-- Detección frame-level de eventos de sonido vocal no verbal a 25 Hz (tramas de 40 ms).
-- Clasificación de categorías como whooshes, explosiones, láseres, tarareos, silbidos, beatboxing, melodías, pops y zumbidos.
-- Discriminación explícita de habla ordinaria, onomatopeyas pronunciadas, ruidos corporales y audio ambiental.
-- Integración como add-on sobre el encoder de Cohere Transcribe 2.0 (nano y 2B) sin cargar pesos de encoder adicionales.
-- Ejecución standalone sobre audio crudo de 16 kHz.
-- Exportación a ONNX, CoreML (Apple Neural Engine) y MLX (4-bit/8-bit) para despliegue local.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni multilingüismo de texto.
+- Deteccion de efectos vocales no linguisticos: whooshes, explosiones, lasers, tarareos, silbidos, beatboxing, melodias, pops y zumbidos.
+- Discriminacion frente a habla ordinaria, onomatopeyas pronunciadas como palabras, ruidos corporales y audio ambiental.
+- Puntuacion a nivel de trama a 25 Hz con decodificacion de spans temporales.
+- Ejecucion multiplataforma en Linux, Windows, macOS, CUDA, DirectML y CPU.
+- Aceleracion opcional con CoreML y el Neural Engine en dispositivos Apple, y con MLX en Apple Silicon.
+- Integracion como complemento sobre Cohere Transcribe 2.0 y 2.0 Nano sin cargar un encoder adicional.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento; es exclusivamente un clasificador de audio.
 
 ## Casos de uso
 
-- Dictado asistido con detección de efectos vocales: integrar la nano-head sobre Cohere Transcribe 2.0 Nano para marcar en la transcripción cuándo el usuario emite un sonido performativo (un whoosh o un beatbox) en lugar de habla, evitando que el ASR lo transcriba como texto erróneo.
-- Edición de audio y postproducción: usar el standalone `s2-bonk-2b` en MLX 4-bit (1,14 GB) para localizar automáticamente eventos vocales en grabaciones de podcast o doblaje y generar marcadores de tiempo con `decode_spans`.
-- Filtrado de ruido en pipelines de ASR: la cabeza 2b-head, con 3,30 M parámetros, puede insertarse en un pipeline existente de Cohere Transcribe 2.0 para etiquetar segmentos no verbales antes de la transcripción, reduciendo falsos positivos del ASR.
-- Aplicaciones móviles y de escritorio en Apple Silicon: el paquete CoreML para Apple Neural Engine (1,9 MB) permite ejecutar la detección en iPhone o Mac sin GPU dedicada ni dependencia de PyTorch.
-- Herramientas de accesibilidad: detectar vocalizaciones no verbales en tiempo real para personas con dificultades motoras que usan sonidos como entrada de control, aprovechando la latencia de trama de 40 ms.
-- Análisis de contenido musical amateur: identificar bocetos melódicos, tarareos y beatboxing en grabaciones caseras para indexación o búsqueda por tipo de evento.
-- Despliegue cross-platform en servidores CPU/GPU: la exportación ONNX FP16 (3,96 GB para el standalone) permite ejecutar la detección en entornos Linux sin stack Apple.
+- Dictado con efectos de sonido: la aplicacion transcribe voz con Cohere Transcribe y usa `s2-bonk-nano-head` o `s2-bonk-2b-head` para insertar marcas de SFX vocal en la transcripcion, aprovechando que comparten encoder y no duplican memoria.
+- Edicion de audio y postproduccion: el modelo independiente detecta whooshes y explosiones en una pista de 16 kHz y genera marcas temporales para sincronizar efectos o cortes.
+- Creacion de contenido para streaming: con 5,4 falsos positivos por hora en xQc-Bench, `s2-bonk-2b` puede etiquetar momentos de beatboxing o imitaciones vocales en grabaciones largas para su posterior montaje.
+- Accesibilidad y control por voz: la deteccion de silbidos y pops permite disparar comandos o alertas en aplicaciones de escritorio sin depender de reconocimiento de habla.
+- Filtrado de ruido no deseado: al ignorar ruidos corporales y audio ambiental, el detector sirve para separar vocalizaciones intencionadas de sonidos accidentales en grabaciones de campo.
+- Clasificacion en dispositivos moviles: la variante CoreML de 1,9 MB cabe en el Neural Engine y permite detectar eventos en tiempo real en iPhone o Mac sin conexion.
+- Investigacion en analisis acustico: el decodificador de spans y las puntuaciones por trama facilitan estudios sobre vocalizaciones no linguisticas y onomatopeyas.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre xQc-Bench (203 clips, 142 eventos vocales, 0,553 horas de habla negativa limpia, 27 trampas de onomatopeyas pronunciadas, `merge_gap_sec = 0.50`):
+Resultados publicados en xQc-Bench (203 clips, 142 eventos de SFX vocal, 0,553 horas de habla negativa, 27 trampas de onomatopeyas, `merge_gap_sec = 0.50`):
 
-| Modelo | Event Recall | Falsos positivos / h | Event F1 | Frame AP | Trampas de habla | Recall interno |
+| Modelo | Event Recall | Falsos positivos / h | Event F1 | Frame AP | Trampas verbales | Recall interno |
 |---|---|---|---|---|---|---|
-| `s2-bonk-2b` | 78,2% (111/142) | 5,4 (3) | 0,816 | 0,865 | 0/27 | 82,7% |
-| `s2-bonk-2b-head` | 77,5% (110/142) | 9,0 (5) | 0,815 | 0,877 | 1/27 | 83,7% |
-| `s2-bonk-nano-head` | 72,5% (103/142) | 7,2 (4) | 0,789 | 0,855 | 0/27 | 80,6% |
+| `s2-bonk-2b` | 78,2 % (111 / 142) | 5,4 (3) | 0,816 | 0,865 | 0 / 27 | 82,7 % |
+| `s2-bonk-2b-head` | 77,5 % (110 / 142) | 9,0 (5) | 0,815 | 0,877 | 1 / 27 | 83,7 % |
+| `s2-bonk-nano-head` | 72,5 % (103 / 142) | 7,2 (4) | 0,789 | 0,855 | 0 / 27 | 80,6 % |
+
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el standalone `s2-bonk-2b`: ~4 GB en BF16/FP16, ~2,1 GB en MLX 8-bit, ~1,14 GB en MLX 4-bit.
-- Cabezas add-on: 1,9 MB (nano) y 6,6 MB (2b-head) en FP16, sin VRAM apreciable; requieren el encoder de Cohere Transcribe 2.0 ya cargado.
-- GPU recomendadas: cualquier Apple Silicon para MLX y CoreML (ANE); GPUs NVIDIA (A100, H100, RTX 4090) o CPU para PyTorch/ONNX; no se especifican modelos concretos en la documentación.
-- Cabe en GPU consumer: sí, el standalone en MLX 4-bit (1,14 GB) y en ONNX FP16 (3,96 GB) cabe en GPUs de 8 GB o más; las cabezas add-on caben en cualquier dispositivo.
-- Opciones de despliegue: MLX (Apple Silicon, sin PyTorch), PyTorch (CUDA/CPU/MPS), ONNX Runtime, CoreML (Apple Neural Engine). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un clasificador de audio).
-- Rendimiento: ~40x tiempo real en Apple Silicon estándar con el standalone MLX; latencia por trama de 40 ms (25 Hz). No se publican cifras de throughput en GPU.
+- `s2-bonk-nano-head`: 1,9 MB en FP16; cabe en cualquier CPU, GPU o Neural Engine, incluidos dispositivos moviles.
+- `s2-bonk-2b-head`: 6,6 MB en FP16; requisitos practicamente despreciables una vez cargado el encoder de Cohere Transcribe 2.0.
+- `s2-bonk-2b` independiente: 3,96 GB en BF16/FP16, 2,09 GB en ONNX 8-bit, 1,09 GB en ONNX 4-bit, 2,12 GB en MLX 8-bit y 1,14 GB en MLX 4-bit.
+- Cabe en GPU de consumo como RTX 4090 o RTX 3090 con la version de 4 u 8 bits; en BF16 requiere al menos 4 GB de VRAM libre.
+- Despliegue mediante ONNX Runtime (con `MatMulNBits` para 4 y 8 bits), PyTorch, MLX en Apple Silicon y CoreML en el Neural Engine.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. S2-Bonk es un detector de eventos vocales especializado sin alternativas documentadas en la model card ni en los resultados de búsqueda; los modelos de la misma categoría (YAMNet, PANNs, AST) no aparecen referenciados.
+No se dispone de datos de modelos comparables en la informacion proporcionada. La model card solo compara las tres variantes internas de S2-Bonk entre si; no incluye referencias a detectores de eventos sonoros alternativos como YAMNet, PANNs o AST.
 
 ## Limitaciones y advertencias
 
-- El conjunto de evaluación xQc-Bench es pequeño (203 clips, 0,553 horas de habla negativa) y de dominio específico; el rendimiento en otros dominios o acentos no está validado.
-- Tasa de falsos positivos de 5,4 a 9,0 por hora en el standalone y la cabeza 2b-head; puede requerir ajuste de umbrales `t_on`/`t_off` para producción.
-- La cabeza 2b-head produjo 1 falso positivo en las 27 trampas de onomatopeyas pronunciadas; la nano-head y el standalone, 0.
-- El modelo está entrenado para audio a 16 kHz; no se documenta comportamiento con otras frecuencias de muestreo.
-- No se documentan sesgos por idioma, acento, género o tipo de voz; el modelo no procesa texto y no tiene capacidades multilingües de texto.
-- Licencia Apache 2.0: permite uso comercial sin restricciones documentadas, pero el repo incluye un archivo NOTICE que debe revisarse.
-- El repositorio completo ocupa 11,2 GB; la model card recomienda descargar solo el archivo de la variante necesaria.
-- No se documenta el proceso de entrenamiento (datos, técnicas de alineación), lo que limita la evaluación de riesgos de generalización.
+- La evaluacion se limita a un unico conjunto de test (xQc-Bench) de 203 clips y 0,553 horas de habla negativa; el rendimiento fuera de ese dominio no esta documentado.
+- El modelo independiente presenta 5,4 falsos positivos por hora, lo que puede ser excesivo en aplicaciones de monitorizacion continua.
+- La variante `s2-bonk-2b-head` comete un falso positivo en 1 de las 27 trampas de onomatopeyas pronunciadas.
+- No se documentan sesgos acusticos por idioma, acento, genero o tipo de microfono.
+- No se especifica el proceso de entrenamiento ni la composicion del dataset, lo que dificulta evaluar riesgos de generalizacion.
+- El repositorio completo ocupa 14,4 GB; la model card advierte de descargar solo el archivo necesario.
+- La licencia Apache 2.0 permite uso comercial, pero el archivo NOTICE debe revisarse para conocer atribuciones adicionales.
+- Al ser un clasificador de audio, no debe usarse para tareas de transcripcion, generacion de texto ni comprension semantica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/superwhisper/s2-bonk
-- Web de Superwhisper: https://superwhisper.com/
-- Descargas de Superwhisper: https://superwhisper.com/download
-- Superwhisper en Google Play: https://play.google.com/store/apps/details?id=com.superultra.superwhisper&hl=en-US
-- Feedback de Superwhisper: https://feedback.superwhisper.com/
-- Repositorio GitHub (no oficial): https://github.com/bitsnaps/SuperWhisper
+- Modelo base de referencia para las cabezas: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- Modelo base Nano de referencia: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

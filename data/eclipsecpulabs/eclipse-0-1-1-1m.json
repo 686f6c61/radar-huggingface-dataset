@@ -5,10 +5,10 @@
   "author": "EclipseCPULabs",
   "url": "https://huggingface.co/EclipseCPULabs/Eclipse-0.1-1.1M",
   "created_at": "2026-12-19T11:39:10.000Z",
-  "updated_at": "2026-12-19T12:33:58.000Z",
+  "updated_at": "2026-12-20T15:41:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": null,
   "languages": [],
   "tags": [
@@ -17,6 +17,7 @@
     "cpu",
     "slm",
     "1M",
+    "text-generation",
     "dataset:HuggingFaceTB/cosmopedia-100k",
     "license:apache-2.0",
     "region:us"
@@ -37,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Useruser2statsaltalt/Eclipse-0.1-1.1M",
+  "renamed_at": "2026-12-21T03:15:57.486Z",
   "benchmarks": [],
   "sources": []
 }

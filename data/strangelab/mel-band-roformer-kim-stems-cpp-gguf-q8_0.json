@@ -208,6 +208,66 @@
       "dataset": "DnR v3 test, four English and four Spanish excerpts, 12 s each, stems.cpp Q8_0 on Apple M4. Synthetic mixtures. Training overlap unknown.",
       "metric": "Vocal tracks closer than the original mix out of eight",
       "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "12-second excerpts from three songs",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Songs on one album",
+      "value": 3
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Vocals SI-SDR in dB, F16 median",
+      "value": 15.796
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Vocals SI-SDR in dB, Q8_0 median",
+      "value": 15.803
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Vocals SI-SDR in dB, Q8_0 minus F16, median paired change",
+      "value": 0.006
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Vocals SI-SDR in dB, Q8_0 minus F16, worst paired change",
+      "value": -0.004
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Accompaniment SI-SDR in dB, F16 median",
+      "value": 20.624
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Accompaniment SI-SDR in dB, Q8_0 median",
+      "value": 20.627
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Accompaniment SI-SDR in dB, Q8_0 minus F16, median paired change",
+      "value": 0.006
+    },
+    {
+      "task": null,
+      "dataset": "AlbumDB, track 02, 08 and 10 excerpts, stems.cpp at 6b0d3db Metal. One artist. Mono average, no listening test.",
+      "metric": "Accompaniment SI-SDR in dB, Q8_0 minus F16, worst paired change",
+      "value": -0.003
     }
   ],
   "sources": []

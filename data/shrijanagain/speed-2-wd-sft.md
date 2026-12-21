@@ -2,85 +2,81 @@
 
 ## Resumen
 
-SPEED-2-WD-SFT es un ajuste fino completo (full fine-tune) del modelo Speed-2, una arquitectura MoE personalizada de 746 millones de parámetros desarrollada por el usuario Shrijanagain. El modelo se entrena sobre una mezcla de dos conjuntos de datos: WildChat-1M, del que se seleccionan 80.000 conversaciones reales de GPT-4 filtradas por toxicidad, y Dolci-Think-SFT-Clean-v2, con 80.000 trazas de razonamiento. El resultado es un modelo orientado a diálogo conversacional y a la generación de trazas de razonamiento en formato chat.
+SPEED-2-WD-SFT es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) publicado por el usuario Shrijanagain bajo el identificador `Shrijanagain/SPEED-2-WD-SFT`. Segun los metadatos del Hub, cuenta con 746.280.448 parametros totales, un tamano de repositorio de 1,5 GB y esta orientado a generacion de texto conversacional mediante la libreria `transformers` con codigo personalizado (`custom_code`). El sufijo "WD-SFT" sugiere un ajuste supervisado (SFT) sobre una base previa, aunque la model card no detalla el procedimiento.
 
-El modelo se distribuye en formato safetensors con código personalizado (`custom_code`), lo que implica que su carga requiere confiar en la implementación incluida en el repositorio. Con 746 millones de parámetros totales y un tamaño de repositorio de 1,5 GB, está pensado para ejecutarse en hardware de gama alta; el autor indica que el entrenamiento se realizó en una RTX PRO 6000 Blackwell.
+El modelo se presenta como un MoE ligero entrenado en hardware de consumo y recursos de computo gratuitos, lo que lo situa en la categoria de modelos experimentales de bajo coste. La model card es extremadamente breve y no aporta informacion sobre arquitectura interna, datos de entrenamiento, contexto o evaluaciones. Su relevancia actual es limitada: se trata de un artefacto con 44 descargas y 0 likes, sin benchmarks publicados, por lo que debe considerarse un experimento comunitario mas que un modelo listo para produccion.
 
-La relevancia de esta ficha es doble: por un lado, documenta un fine-tune reciente de una arquitectura MoE pequeña; por otro, advierte de que la información pública es muy escasa (sin licencia declarada, sin idiomas especificados, sin benchmarks ni pipeline definido), lo que limita seriamente su evaluación para producción.
+La licencia Apache 2.0 permite uso comercial y modificacion, lo que reduce las barreras legales, pero la ausencia de documentacion tecnica obliga a validar el comportamiento del modelo antes de cualquier despliegue real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE personalizada (custom_code), basada en Speed-2 |
+| Arquitectura | Mixture-of-Experts (MoE), segun la model card; detalles internos no disponibles |
 | Parametros totales | 746.280.448 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (con custom_code) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Según la model card, Speed-2 es una arquitectura MoE (mixture of experts) personalizada de 746 millones de parámetros. El modelo se somete a un full fine-tune de 3.000 pasos con un tamaño de batch de 48 sobre dos conjuntos de datos: WildChat-1M (80.000 chats reales de GPT-4 filtrados por toxicidad) y Dolci-Think-SFT-Clean-v2 (80.000 trazas de razonamiento). El formato de chat empleado es una plantilla explícita con marcadores `### User:` y `### Assistant:`.
+La model card describe SPEED-2 como un modelo Mixture-of-Experts ligero entrenado en hardware de consumo y computo gratuito. No se especifica el numero de expertos, la estrategia de enrutamiento, el numero de capas, la dimension oculta ni la ventana de atencion. El tag `custom_code` indica que la implementacion requiere codigo propio del autor para cargarse en `transformers`, lo que implica que la arquitectura no es estandar y depende de scripts incluidos en el repositorio.
 
-No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset más allá de los recuentos indicados, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la innovación técnica de la arquitectura MoE (número de expertos, estrategia de enrutamiento, atención lineal, decodificación especulativa u otras). El entrenamiento se realizó en una GPU RTX PRO 6000 Blackwell, dato que sugiere un ajuste viable en hardware profesional de una sola unidad.
+No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion. El sufijo "SFT" en el nombre apunta a un ajuste supervisado, pero se desconoce la base sobre la que se aplico ni el conjunto de instrucciones utilizado. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, orientada al formato de chat definido por el autor.
-- Generación de trazas de razonamiento (reasoning traces), gracias al ajuste sobre Dolci-Think-SFT-Clean-v2.
-- Capacidad de seguir instrucciones en formato `### User:` / `### Assistant:`.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso más allá de las trazas de razonamiento del dataset.
-- Capacidades multilingües: no disponibles; no se especifican idiomas.
-- No se documentan capacidades de visión, audio ni modo thinking explícito más allá de las trazas de razonamiento.
+- Generacion de texto conversacional, segun el pipeline declarado (`text-generation`) y el tag `conversational`.
+- Razonamiento, codigo, matematicas y capacidades multilingues: no documentadas en la informacion disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo think, vision, audio): no disponible.
+- La model card menciona una interfaz de chat externa en `https://chat.sktailabs.in`, pero no se detallan las funciones que ofrece.
 
 ## Casos de uso
 
-- Asistente conversacional de dominio acotado: el modelo puede gestionar diálogos multi-turno en el formato de chat definido, adecuado para prototipos de atención al cliente donde el contexto no sea excesivamente largo.
-- Generación de trazas de razonamiento para destilación: al haberse ajustado sobre Dolci-Think-SFT-Clean-v2, puede emplearse para producir cadenas de razonamiento que sirvan como datos de entrenamiento para modelos menores.
-- Investigación en arquitecturas MoE pequeñas: su tamaño de 746 M permite experimentar con enrutamiento de expertos y fine-tuning completo en una sola GPU profesional.
-- Evaluación de calidad de datos conversacionales: entrenado sobre WildChat filtrado, sirve para estudiar el efecto de conversaciones reales de GPT-4 en modelos pequeños.
-- Prototipado de chatbots con plantilla de chat fija: útil en entornos de investigación donde se requiera un modelo ligero con formato `### User:` / `### Assistant:`.
-- Base para fine-tunes posteriores: al ser un full fine-tune de Speed-2, puede servir como punto de partida para ajustes específicos de dominio, siempre que se respete la licencia (no disponible) y se valide el código personalizado.
+- Prototipado de chatbots conversacionales: al estar etiquetado como `conversational` y ocupar menos de 1 GB en safetensors, puede cargarse en un portatil con GPU de gama media para experimentar con respuestas multi-turno, siempre que se valide su calidad antes de exponerlo a usuarios.
+- Experimentacion academica con arquitecturas MoE: su implementacion mediante `custom_code` permite estudiar como se comporta un MoE pequeno entrenado en hardware de consumo, util para comparar estrategias de enrutamiento en trabajos de investigacion.
+- Fine-tuning adicional sobre dominios concretos: los 746 millones de parametros totales y la licencia Apache 2.0 facilitan reentrenar el modelo con datasets propios en una unica GPU de 24 GB, por ejemplo para ajustar el estilo de respuesta de un asistente interno.
+- Generacion de texto en entornos con recursos limitados: al caber en memoria de GPUs consumer, puede desplegarse en estaciones de trabajo sin aceleradores de datacenter para tareas de generacion de borradores o resumenes internos.
+- Evaluacion comparativa de modelos pequenos: sirve como punto de referencia en estudios que midan la relacion entre numero de parametros y calidad en modelos MoE de menos de mil millones de parametros.
+- Integracion en pipelines de investigacion sobre SFT: el sufijo "WD-SFT" y la disponibilidad de pesos permiten analizar el efecto del ajuste supervisado frente a la base original, si el autor publica esta ultima.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 746 M parámetros en safetensors (1,5 GB de repositorio), la inferencia en precisión completa requeriría aproximadamente 3 GB de VRAM; en cuantización de 8 bits, alrededor de 1,5 GB; en 4 bits, menos de 1 GB, aunque no se documentan cuantizaciones oficiales.
-- GPU recomendadas: el autor entrenó en una RTX PRO 6000 Blackwell; para inferencia bastaría una GPU consumer con al menos 4-8 GB de VRAM, como una RTX 3060 o superior, siempre que el código personalizado sea compatible.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 8 GB o más, aunque la falta de cuantizaciones documentadas y de soporte en frameworks estándar lo hace incierto.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al requerir `custom_code`, el despliegue está limitado a cargar el repositorio con `trust_remote_code=True` en Transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 746 millones de parametros en fp16 se necesitan aproximadamente 1,5 GB solo para pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria 0,8 GB y en 4 bits unos 0,4 GB, aunque no se han publicado cuantizaciones oficiales.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) deberia poder cargar el modelo en fp16; para mayor throughput, una RTX 4090 o A100 ofrece margen sobrado.
+- Cabe en GPU consumer: si, previsiblemente en la mayoria de tarjetas con 4 GB o mas, siempre que la implementacion `custom_code` no introduzca requisitos adicionales.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada; no se han publicado conversiones a GGUF, vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SPEED-2-WD-SFT | 746 M (MoE) | no disponible | no disponible | Hugging Face, custom_code |
-| Modelos MoE pequeños comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| SPEED-2-WD-SFT | 746 M | no disponible | Apache 2.0 | Hugging Face (44 descargas) | MoE experimental, sin benchmarks |
+| Qwen2.5-0.5B | 494 M | 32 768 tokens | Apache 2.0 | Hugging Face, ampliamente adoptado | Denso, con benchmarks publicados |
+| SmolLM2-360M | 362 M | 8 192 tokens | Apache 2.0 | Hugging Face | Denso, orientado a dispositivos |
+| OLMo-1B | 1 176 M | 2 048 tokens | Apache 2.0 | Hugging Face | Denso, con datos de entrenamiento abiertos |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría; los datos de parámetros activos, contexto y rendimiento del modelo no están publicados.
+La comparativa se basa en el tamano de parametros y la licencia; no hay datos de rendimiento de SPEED-2 que permitan contrastar calidad frente a estos modelos.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede garantizar el uso comercial ni la redistribución; es imprescindible contactar con el autor antes de usarlo en producción.
-- Idiomas no especificados: se desconoce si el modelo funciona correctamente en castellano u otros idiomas distintos del inglés, dado que los datasets de entrenamiento son mayoritariamente en inglés.
-- Riesgo de alucinación: al ser un fine-tune sobre conversaciones y trazas de razonamiento, puede generar contenido plausible pero incorrecto, especialmente en dominios especializados.
-- Dependencia de `custom_code`: la carga requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; debe auditarse antes de desplegar.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni otras tareas estándar.
-- Sin pipeline definido: la ausencia de pipeline en Hugging Face dificulta el uso directo con las herramientas estándar.
-- Dataset filtrado por toxicidad: aunque WildChat se filtró, persiste el riesgo de sesgos y de respuestas inapropiadas en dominios sensibles.
-- Contexto desconocido: se desconoce la ventana máxima, lo que limita el diseño de aplicaciones con documentos largos.
+- Sesgos conocidos: no documentados; al desconocerse el dataset de entrenamiento no puede evaluarse el sesgo.
+- Riesgo de alucinacion: no evaluado; la ausencia de benchmarks y de informacion sobre alineacion impide estimar su fiabilidad.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles, por lo que no se recomienda asumir capacidades multilingues.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, sin restricciones adicionales conocidas.
+- Caveats para produccion: el modelo depende de `custom_code` del autor, lo que implica ejecutar codigo no auditado al cargarlo con `trust_remote_code=True`; la model card es minima, sin informacion de entrenamiento ni evaluaciones; el numero de descargas (44) y likes (0) sugiere poca validacion comunitaria; y la propia model card anuncia un sucesor ("SpeedX2.7") en preentrenamiento, lo que indica que SPEED-2 es un artefacto transitorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Shrijanagain/SPEED-2-WD-SFT
-- WildChat-1M (dataset referenciado): no disponible en la información proporcionada
-- Dolci-Think-SFT-Clean-v2 (dataset referenciado): no disponible en la información proporcionada
-- Paper o blog de Speed-2: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/Shrijanagain/SPEED-2-WD-SFT
+- Interfaz de chat mencionada en la model card: https://chat.sktailabs.in

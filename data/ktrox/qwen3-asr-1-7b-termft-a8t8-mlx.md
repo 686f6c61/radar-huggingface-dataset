@@ -2,108 +2,105 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-TermFT-a8t8-mlx es un checkpoint de reconocimiento automático del habla (ASR) en streaming, empaquetado en formato MLX para Apple Silicon y optimizado con cuantización mixta de 8 bits (encoder de audio en 8 bits afín con `group_size=64` y decoder de texto en 8 bits afín). Lo publica el usuario KTrox sobre los pesos de MoYoYoTech/Qwen3-ASR-1.7B-TermFT-MLX-8bit, que a su vez derivan del modelo base Qwen/Qwen3-ASR-1.7B. El modelo está pensado para el runtime Attunz y para dictado técnico multilingüe en Macs con memoria unificada.
+Qwen3-ASR-1.7B-TermFT-a8t8-mlx es un checkpoint de reconocimiento automatico del habla (ASR) en streaming para Apple Silicon, empaquetado en formato MLX con cuantizacion mixta de 8 bits (encoder de audio en 8 bits y decoder de texto en 8 bits). Lo publica el usuario KTrox y deriva de `MoYoYoTech/Qwen3-ASR-1.7B-TermFT-MLX-8bit`, a su vez ajustado sobre el modelo base `Qwen/Qwen3-ASR-1.7B` de Qwen. Su proposito es ofrecer transcripcion multilingue de alta precision en hardware Apple con memoria unificada limitada, reduciendo el pico de memoria de inferencia en 1,28 GB (-28,2%) y el tamano en disco en 293 MB (-11,9%) respecto al checkpoint upstream, sin perdida medible de precision.
 
-Su relevancia radica en que la conversión estándar a MLX omite la cuantización del bloque `audio_tower`, manteniendo el encoder en BF16 y disparando el consumo de memoria. Al cuantizar las capas lineales divisibles por 64 del encoder a 8 bits, este build reduce la memoria pico de inferencia en 1,28 GB (-28,2 %) y el tamaño en disco en 293 MB (-11,9 %) sin pérdida de precisión medible (0,00 % de pérdida en la tasa de error media de 16 idiomas sobre FLEURS-50). Además, incorpora compatibilidad con hotwords y con decodificación especulativa DFlash de 8 bits.
-
-El modelo cubre 16 idiomas (chino, inglés, japonés, coreano, español, francés, alemán, portugués, ruso, italiano, árabe, hindi, vietnamita, tailandés, indonesio y turco) y se distribuye con licencia Apache 2.0.
+La innovacion principal es cuantizar las capas lineales del `audio_tower` de BF16 a 8 bits afines (`group_size=64`), algo que la conversion estandar a MLX suele omitir y que inflaba tanto los pesos como las activaciones del encoder. El modelo cubre 16 idiomas, soporta hotwords personalizados y decodificacion especulativa DFlash de 8 bits, y esta pensado para dictado tecnico y cambio de codigo chino-ingles en Macs con 16 GB o mas de memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo ASR basado en Qwen3-ASR, con `audio_tower` y decoder de texto; detalles internos no especificados en la información proporcionada) |
-| Parametros totales | 1,7B (según el nombre del modelo; el recuento de parámetros no está verificado) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8 bits afín en encoder de audio (`group_size=64`) y 8 bits afín en decoder de texto |
+| Arquitectura | Qwen3-ASR (encoder de audio + decoder de texto, tipo transformer) |
+| Parametros totales | 1,7B (segun nombre del modelo base; recuento sin verificar) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits afines en `audio_tower` (`group_size=64`) y 8 bits afines en el decoder de texto |
 | Idiomas soportados | zh, en, ja, ko, es, fr, de, pt, ru, it, ar, hi, vi, th, id, tr |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (librería `mlx`; tamaño del repo 2,2 GB) |
+| Formato de pesos | safetensors (formato MLX) |
+| Tamano en disco | 2,17 GB (repo de 2,2 GB) |
+| Libreria | mlx (`mlx-audio`) |
+| Modelo base | MoYoYoTech/Qwen3-ASR-1.7B-TermFT-MLX-8bit, Qwen/Qwen3-ASR-1.7B |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna más allá de que el modelo es un ASR con un componente `audio_tower` (encoder de audio) y un decoder de texto, ambos cuantizados a 8 bits en este checkpoint. El modelo base es Qwen/Qwen3-ASR-1.7B, sobre el que se aplicó un ajuste fino (TermFT) y posteriormente una cuantización MLX de 8 bits por MoYoYoTech. Este repositorio de KTrox realiza únicamente la cuantización adicional del `audio_tower` a 8 bits afín.
+El modelo sigue la arquitectura Qwen3-ASR, compuesta por un encoder de audio (`audio_tower`) y un decoder de texto. Sobre los pesos originales de Qwen, el linaje incluye un ajuste fino de terminologia (`TermFT`) realizado por MoYoYoTech y una conversion posterior a MLX en 8 bits. Esta variante de KTrox aplica cuantizacion afines de 8 bits (`group_size=64`) a las capas lineales del encoder de audio cuyas dimensiones son divisibles por 64, manteniendo el decoder de texto ya cuantizado a 8 bits.
 
-No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Como innovación técnica destacable, el build es compatible con decodificación especulativa DFlash de 8 bits mediante un drafter de 368 MiB (`qwen3-asr-1.7b-dflash-8bit`), que alcanza una aceleración de 3,69x con una tasa de aceptación del 88,4 % en audio de 41 s. También incorpora mecanismos de supresión de alucinación en silencio (0,0 % de falsos disparos en silencio puro, frente al 100 % de checkpoints Qwen3-ASR sin gating).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. La innovacion tecnica documentada es la cuantizacion del encoder de audio, que recupera mas de 1,2 GB de RAM en el pico de inferencia sin degradar la calidad del decoder de texto. El modelo es compatible con un drafter DFlash de 8 bits (`qwen3-asr-1.7b-dflash-8bit`, 368 MiB) para decodificacion especulativa.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming y en modo offline.
-- Soporte multilingüe en 16 idiomas, con detección automática de idioma (`language=None`) y opción de fijar el idioma explícitamente.
-- Dictado técnico con hotwords personalizadas y terminología de dominio (tasa de acierto de terminología del 76,9 % en pruebas de dictado real).
-- Code-switching chino-inglés en dictado técnico.
-- Compatibilidad con decodificación especulativa DFlash de 8 bits para reducir la latencia de parada a final.
-- Supresión de alucinaciones en silencio puro.
-- Integración con el runtime Attunz y con `mlx-audio` (API `mlx_audio.stt`).
-- No se documentan capacidades de tool calling, agentes ni visión en la información proporcionada.
+- Reconocimiento automatico del habla multilingue en 16 idiomas (chino, ingles, japones, coreano, espanol, frances, aleman, portugues, ruso, italiano, arabe, hindi, vietnamita, tailandes, indonesio y turco).
+- ASR en streaming con baja latencia de parada a resultado final (163 ms de mediana con DFlash en Swift).
+- Soporte de hotwords personalizados y terminologia de dominio (tasa de acierto de terminologia del 76,9% en grabaciones reales de dictado).
+- Deteccion automatica de idioma (`language=None`), con 110/110 pruebas superadas en FLEURS.
+- Decodificacion especulativa compatible con el drafter DFlash de 8 bits (3,69x de aceleracion, 88,4% de tasa de aceptacion en audio de 41 s).
+- Dictado tecnico y cambio de codigo chino-ingles.
+- Supresion de alucinacion en silencio (0,0% de falsos disparos en silencio puro).
+- No se documentan capacidades de vision, audio generativo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Dictado técnico para desarrolladores: el modelo reconoce nombres de frameworks, identificadores de código y jerga de dominio gracias al ajuste fino TermFT y a las hotwords personalizadas, con una precisión del 84,6 % en grabaciones reales de dictado.
-- Transcripción en streaming en tiempo real en macOS: con el drafter DFlash de 8 bits, la latencia mediana de parada a texto final es de 163 ms, adecuada para aplicaciones de dictado interactivo en Swift.
-- Subtitulado y transcripción multilingüe: cubre 16 idiomas con una tasa de error media del 5,42 % en FLEURS-50, útil para pipelines de transcripción de contenido audiovisual en varios idiomas.
-- Atención al cliente con transcripción de llamadas: la supresión de alucinaciones en silencio (0,0 % de falsos disparos) evita transcripciones espurias en segmentos sin voz, importante en grabaciones telefónicas con pausas.
-- Aplicaciones de accesibilidad en Apple Silicon: el modelo cabe en Macs con 16 GB o más de memoria unificada y reduce el consumo pico a 3,26 GB, lo que facilita su integración en herramientas de dictado locales sin conexión.
-- Procesamiento de audio en dispositivos con memoria limitada: la reducción del 28,2 % en memoria pico respecto al upstream permite ejecutar el modelo en equipos donde la versión BF16 del encoder no cabría.
-- Evaluación de terminología especializada: el soporte de hotwords y la métrica de tasa de acierto de terminología permiten usarlo en dominios con vocabulario cerrado (médico, legal, técnico) siempre que se configuren las listas de términos.
+- Dictado tecnico en Mac: desarrolladores e investigadores que dictan nombres de frameworks, identificadores de codigo y jerga de dominio; el modelo alcanza un 84,6% de precision con hotwords en grabaciones reales, 7,9 puntos por encima de la variante de 4 bits.
+- Transcripcion en streaming de reuniones multilingues: con 16 idiomas y deteccion automatica, puede transcribir conversaciones en tiempo real con latencia de 163 ms de parada a final en Swift.
+- Subtitulado y transcripcion de contenido en chino-ingles con cambio de codigo: el ajuste TermFT y los hotwords permiten mantener la terminologia correcta en contenido mixto.
+- Asistentes de voz en macOS con memoria unificada de 16 GB: el pico de 3,26 GB en FLEURS-50 permite ejecutar el modelo junto con otras aplicaciones en Macs de gama media.
+- Procesamiento por lotes de audio multilingue en Apple Silicon: la cuantizacion de 8 bits reduce el consumo de memoria en un 28,2%, facilitando pipelines de transcripcion en lote sobre M1/M2/M3 Pro, M4 y M5.
+- Integracion en aplicaciones nativas Swift: el modelo se carga con un loader MLX que respete las entradas de cuantizacion por capa, y funciona con el drafter DFlash para acelerar la decodificacion.
+- Filtrado de silencio en sistemas de captura continua: la tasa de 0,0% de falsos disparos en silencio evita transcripciones espurias en microfonos siempre activos.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de mediciones del autor en un Apple M5 Max (128 GB, macOS 27.2.1) con FLEURS-50 (800 enunciados) y replay de streaming en Swift Release.
+Resultados medidos en Apple M5 Max (128 GB, macOS 27.2.1) con FLEURS-50 (800 enunciados) y reproduccion en streaming nativa en Swift:
 
 | Metrica | Upstream TermFT-MLX-8bit (audio BF16) | Baseline Qwen3-1.7B-4bit (audio BF16) | Este modelo (TermFT-a8t8) |
 |---|---:|---:|---:|
 | Tamano en disco | 2,46 GB | 1,60 GB | 2,17 GB |
 | Memoria pico FLEURS-50 | 4.539 MB | 3.656 MB | 3.258 MB |
 | Memoria mediana FLEURS-50 | 4.008 MB | 3.141 MB | 2.911 MB |
-| Error medio 16 idiomas FLEURS-50 | 5,42 % | 6,65 % | 5,42 % |
-| FLEURS-50 ZH / EN | 6,48 % / 3,65 % | 7,14 % / 3,92 % | 6,43 % / 3,65 % |
-| Precision streaming Swift (con hotwords) | — | 76,7 % | 84,6 % |
-| Tasa de acierto de terminologia (Swift) | — | 65,4 % | 76,9 % |
-| Latencia mediana parada-final (con DFlash) | — | 188 ms | 163 ms |
+| Error medio 16 idiomas FLEURS-50 | 5,42% | 6,65% | 5,42% |
+| FLEURS-50 ZH / EN | 6,48% / 3,65% | 7,14% / 3,92% | 6,43% / 3,65% |
+| Precision streaming Swift (con hotwords) | no disponible | 76,7% | 84,6% |
+| Tasa de acierto de terminologia | no disponible | 65,4% | 76,9% |
+| Mediana parada-final con DFlash | no disponible | 188 ms | 163 ms |
 
-Otros datos del autor: 5,52 % CER en FLEURS chino completo y 3,00 % WER en FLEURS inglés completo; 110/110 aciertos en pruebas de autodetección de idioma sobre FLEURS; aceleración de 3,69x con tasa de aceptación del 88,4 % usando el drafter DFlash en audio de 41 s.
+Otros datos de la model card: 5,52% CER en FLEURS chino completo, 3,00% WER en FLEURS ingles completo, 0,0% de falsos disparos en silencio puro, y 3,69x de aceleracion con DFlash (88,4% de tasa de aceptacion) en audio de 41 s.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: memoria pico de 3.258 MB en FLEURS-50; proceso nativo completo con buffer de streaming y drafter DFlash entre 3,5 y 3,8 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada de 16 GB o más, especialmente M1/M2/M3 Pro, M4 y M5 con ancho de banda de 100 GB/s o superior.
-- No cabe en GPUs consumer NVIDIA: el formato es MLX, exclusivo de Apple Silicon.
-- En Macs de 8 GB no se recomienda bajo multitarea intensa; el autor sugiere alternativas como KTrox/Qwen3-ASR-0.6B-a8t4-mlx (1,5 GB), KTrox/Rumble-2-Flash-a8t8-mlx (1,4 GB) o Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx (2,6 GB).
-- Opciones de despliegue: `mlx-audio` (API `mlx_audio.stt.load`) o un loader MLX en Swift que respete las entradas de `quantization` por capa. Los loaders MLX antiguos que omiten la cuantización de `audio_tower` no pueden cargar estos pesos.
-- Latencia: 163 ms de mediana de parada a final en streaming Swift con DFlash; 188 ms para el baseline de 4 bits.
-- Throughput: no disponible (solo se reporta la aceleración relativa de 3,69x con DFlash).
+- Memoria pico en inferencia: 3.258 MB en FLEURS-50; el proceso nativo completo con buffer de streaming y drafter DFlash alcanza aproximadamente 3,5 a 3,8 GB.
+- GPU recomendadas: Apple Silicon con 16 GB o mas de memoria unificada (M1/M2/M3 Pro, M4, M5 con ancho de banda de 100 GB/s o superior).
+- No cabe en Macs de 8 GB bajo multitarea intensa; para esos equipos el autor recomienda alternativas como `KTrox/Qwen3-ASR-0.6B-a8t4-mlx` (1,5 GB), `KTrox/Rumble-2-Flash-a8t8-mlx` (1,4 GB) o `Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx` (2,6 GB).
+- Despliegue: libreria `mlx-audio` (Python) o un loader MLX en Swift que respete las entradas de cuantizacion por capa. Los loaders MLX antiguos que omiten la cuantizacion de `audio_tower` no pueden cargar los pesos de audio de 8 bits.
+- Latencia: 163 ms de mediana de parada a final en streaming Swift con DFlash; 3,69x de aceleracion con decodificacion especulativa.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Memoria pico (FLEURS-50) | Error medio 16 idiomas | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx (este) | 1,7B | 16 | 3.258 MB | 5,42 % | Apache 2.0 | MLX 8-bit |
-| MoYoYoTech/Qwen3-ASR-1.7B-TermFT-MLX-8bit | 1,7B | 16 | 4.539 MB | 5,42 % | Apache 2.0 | MLX 8-bit (audio BF16) |
-| mlx-community/Qwen3-ASR-1.7B-4bit | 1,7B | 16 | 3.656 MB | 6,65 % | Apache 2.0 | MLX 4-bit (audio BF16) |
-| Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx | 1,7B | no disponible | no disponible | no disponible | no disponible | MLX (audio 8-bit, texto 4-bit) |
-| KTrox/Qwen3-ASR-0.6B-a8t4-mlx | 0,6B | zh + hotwords | no disponible | no disponible | no disponible | MLX (audio 8-bit, texto 4-bit) |
-
-Frente al upstream TermFT-MLX-8bit, este modelo mantiene la misma precisión (5,42 % de error medio) con 1,28 GB menos de memoria pico y 293 MB menos de disco. Frente al baseline de 4 bits, gana 1,23 puntos porcentuales de error medio y 7,9 puntos de precisión en dictado real con hotwords, a costa de unos 400 MB adicionales de memoria pico.
+| Modelo | Parametros | Memoria pico FLEURS-50 | Error medio 16 idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx | 1,7B | 3.258 MB | 5,42% | Apache 2.0 | MLX 8 bits |
+| MoYoYoTech/Qwen3-ASR-1.7B-TermFT-MLX-8bit | 1,7B | 4.539 MB | 5,42% | Apache 2.0 | MLX 8 bits (audio BF16) |
+| mlx-community/Qwen3-ASR-1.7B-4bit | 1,7B | 3.656 MB | 6,65% | Apache 2.0 | MLX 4 bits |
+| KTrox/Qwen3-ASR-0.6B-a8t4-mlx | 0,6B | no disponible | no disponible | no disponible | MLX 8/4 bits |
 
 ## Limitaciones y advertencias
 
-- En Macs de 8 GB con multitarea intensa el proceso completo puede alcanzar 3,5-3,8 GB; el autor recomienda modelos más pequeños en ese escenario.
-- Se detectó un caso de error de autodetección de idioma o bucle en una muestra de audiolibro en inglés de 23,3 s; conviene fijar `language` cuando se conozca y mantener guardas de truncado por repetición.
-- Los loaders MLX antiguos que omiten la cuantización de `audio_tower` no pueden cargar los pesos de 8 bits; se requiere una versión actual de `mlx-audio` o un loader Swift que respete la configuración por capa.
-- Todas las mediciones se realizaron en un M5 Max de 128 GB; no se ha probado la latencia de swap bajo presión de memoria en Macs de 8 GB.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
-- No se documentan sesgos conocidos ni riesgos de alucinación en voz distinta del silencio puro; el riesgo de alucinación en audio con ruido o música no está cuantificado en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base (Qwen3-ASR-1.7B y el ajuste TermFT) antes de desplegar en producción.
+- No es adecuado para Macs de 8 GB con multitarea intensa: el proceso nativo completo alcanza aproximadamente 3,5 a 3,8 GB.
+- Caso limite de deteccion automatica de idioma: aunque supera 110/110 pruebas en FLEURS con `language=None`, mostro una deteccion erronea con bucle en una muestra de audiolibro en ingles de 23,3 s. Se recomienda especificar `language` cuando se conozca y mantener guardas de truncado por repeticion.
+- Requisito de compatibilidad en tiempo de ejecucion: los loaders MLX antiguos que omiten la cuantizacion de `audio_tower` no pueden cargar los pesos de audio de 8 bits; es necesario usar una version actual de `mlx-audio` o un loader Swift que respete la cuantizacion por capa.
+- Cobertura de benchmarks limitada: todas las mediciones se realizaron en un M5 Max de 128 GB; no se han probado latencias de swap bajo presion severa de memoria en Macs de 8 GB.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de los modelos base y del ajuste TermFT upstream.
+- No se dispone de datos sobre sesgos, tasas de alucinacion fuera de silencio puro ni rendimiento en contextos de audio muy largos.
+- El recuento de parametros de 1,7B procede del nombre del modelo base y no esta verificado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx
-- Modelo base intermedio: https://huggingface.co/MoYoYoTech/Qwen3-ASR-1.7B-TermFT-MLX-8bit
+- Modelo base TermFT: https://huggingface.co/MoYoYoTech/Qwen3-ASR-1.7B-TermFT-MLX-8bit
 - Modelo base original: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
 - Baseline de 4 bits: https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-4bit
-- Alternativa para 8 GB (0,6B): https://huggingface.co/KTrox/Qwen3-ASR-0.6B-a8t4-mlx
-- Alternativa para 8 GB (Rumble-2-Flash): https://huggingface.co/KTrox/Rumble-2-Flash-a8t8-mlx
-- Alternativa audio8-text4: https://huggingface.co/Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx
-- Sitio oficial de Attunz: https://attunz.com/
+- Alternativa para 8 GB: https://huggingface.co/KTrox/Qwen3-ASR-0.6B-a8t4-mlx
+- Alternativa para 8 GB: https://huggingface.co/KTrox/Rumble-2-Flash-a8t8-mlx
+- Alternativa para 8 GB: https://huggingface.co/Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx
+- Web oficial de Attunz: https://attunz.com/

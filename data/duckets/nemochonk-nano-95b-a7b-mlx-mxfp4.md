@@ -2,85 +2,88 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-MLX-MXFP4 es una conversión a formato MLX del modelo Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview), desarrollado conjuntamente por Mistral AI y NVIDIA a través de la Nemotron Coalition. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con 95.200 millones de parámetros totales y aproximadamente 6.700 millones activos por token, diseñado para generación de texto.
+NemoChonk-Nano-95B-A7B-MLX-MXFP4 es una conversión comunitaria a formato MLX del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, desarrollado conjuntamente por Mistral AI y NVIDIA a través de la Nemotron Coalition. Se trata de un modelo de mezcla de expertos (MoE) con 95.200 millones de parámetros totales y aproximadamente 6.700 millones activos por token, con una ventana de contexto de 1 millón de tokens y capacidad de entrada multimodal texto-imagen mediante un codificador de visión Pixtral.
 
-La conversión, realizada por el usuario Duckets en un Mac Studio a partir de los pesos oficiales, preserva los expertos enrutados en MXFP4 nativo (formato original de Mistral, group_size 32) y mantiene el resto de pesos densos, atención, embeddings y LM-head en BF16. El resultado son 1.104 tensores distribuidos en 13 shards de safetensors con un tamaño total de 57,9 GB.
+El modelo resuelve tareas de generación de texto y comprensión de imágenes con un coste de inferencia reducido gracias a su arquitectura MoE dispersa. La conversión, realizada por el usuario Duckets en un Mac Studio, empaqueta los pesos en el layout oMLX `mistral_large5` con cuantización MXFP4 nativa de 4 bits para los expertos y BF16 para el resto de componentes, e incluye una cabeza MTP (multi-token prediction) integrada para decodificación especulativa.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de gran escala en hardware Apple Silicon mediante MLX, aunque requiere un build específico de mlx-lm con soporte para la arquitectura nemochonk (PR #2203), que a fecha de diciembre de 2026 no está fusionado en la rama principal.
+Es relevante ahora porque permite ejecutar un modelo de 95B con contexto de 1M tokens en hardware Apple Silicon mediante MLX, y porque la cuantización MXFP4 reduce el tamaño del checkpoint a unos 60,3 GiB en 14 shards de safetensors. No obstante, se trata de una conversión de formato comunitaria, no de una release oficial de Mistral AI, y no se ha validado con una suite completa de benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer |
-| Parametros totales | 95,2B |
-| Parametros activos | ~6,7B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 nativo en expertos enrutados (group_size 32); BF16 en pesos densos, atencion, embeddings y LM-head |
+| Arquitectura | MoE (mezcla de expertos) con codificador de visión Pixtral y cabeza MTP; `model_type: mistral_large5` (`MistralLarge5ForConditionalGeneration`) |
+| Parámetros totales | 95,2B |
+| Parámetros activos | ~6,7B por token |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantización | MXFP4 (4-bit, group size 32) para expertos; BF16 para densos, atención, embeddings y LM-head |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight (other) |
-| Formato de pesos | safetensors (13 shards, 57,9 GB) sobre libreria MLX |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (`LICENSE.md`) |
+| Formato de pesos | safetensors (14 shards, 1.263 tensores, ~60,3 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture of Experts: de los 95,2B de parámetros totales, aproximadamente 6,7B se activan por token mediante enrutamiento a expertos. Los expertos enrutados se mantienen en su formato MXFP4 nativo (group_size 32) sin pérdida adicional de cuantización, mientras que el resto de componentes (atención, capas densas, embeddings y LM-head) conservan la precisión BF16 original del checkpoint de Mistral.
+El modelo base es un transformer MoE con 95,2B parámetros totales y ~6,7B activos por token, entrenado conjuntamente por Mistral AI y NVIDIA en el marco de la Nemotron Coalition. Incluye un codificador de visión Pixtral de 30 capas, dimensión oculta 2048, tamaño de parche 14 y fusión espacial 2, lo que habilita la entrada de imágenes junto con texto. La ventana de contexto alcanza 1.048.576 tokens (`max_position_embeddings: 1048576`).
 
-El modelo fue preentrenado conjuntamente por Mistral AI y NVIDIA a través de la Nemotron Coalition. Esta conversión concreta es solo un cambio de formato a MLX y no incluye el encoder de visión ni la cabeza MTP (multi-token prediction) presentes en el checkpoint original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El tokenizer es tekken (tekken.json incluido en el repositorio), gestionado mediante `mistral-common`.
+La conversión aplicada por el autor remapea los pesos del layout mlx-vlm `mistral5` al layout oMLX `mistral_large5`, fusionando tensores como `qkv` + `wo_gate` en `wqkv_gate`, `wq`/`wk`/`wv` en `qkv_proj` y `w_beta` + `w_decay` en `w_decay_beta`. Los expertos se mantienen en MXFP4 nativo de 4 bits con group size 32 (bit-exact packed experts), mientras que el resto del modelo permanece en BF16. Se incluye una cabeza MTP (depth 3, 1,74 GiB) integrada en `language_model.mtp.*` para decodificación especulativa sin necesidad de un drafter externo. Los remaps se verificaron estructuralmente contra `mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp` con cosenos de 0,99998 y 0,9996 en los tensores fusionados, y coincidencia exacta de los 1.263 nombres de tensores. No se detallan datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en modo solo texto (sin visión: el encoder de visión no está incluido en esta conversión).
-- Razonamiento y generación de código y matemáticas (capacidades esperables en un modelo de la familia Mistral 5, aunque no hay documentación específica en la información disponible).
-- Soporte de tool calling y function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, visión o audio: no disponible (la visión está explícitamente excluida de este build).
+- Generación de texto y razonamiento con niveles de esfuerzo configurables (low / high / max; por defecto high).
+- Comprensión de imágenes mediante el codificador de visión Pixtral (entrada texto-imagen, salida texto).
+- Contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno.
+- Decodificación especulativa mediante cabeza MTP integrada (depth 3).
+- Modo de razonamiento con etiquetas think y niveles de esfuerzo ajustables.
+- Muestreo recomendado: `temperature=1.0`, `top_p=1.0`, `min_p=0.005`.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el modelo está empaquetado en MLX y verificado en un Mac Studio (M5 Max, 128 GB) con 47,4 tok/s de decodificación, lo que lo hace adecuado para despliegues locales de alta capacidad en hardware Apple.
-- Generación de texto de alta calidad con coste de inferencia reducido: al activar solo ~6,7B parámetros por token, ofrece el rendimiento de un modelo de 95B con el coste computacional de uno mucho menor, útil en entornos donde la VRAM es limitada.
-- Prototipado de aplicaciones de razonamiento y código: la familia Mistral 5 está orientada a tareas de razonamiento, lo que permite usarlo como backend en asistentes de programación o análisis, siempre que se valide con benchmarks propios.
-- Investigación sobre arquitecturas MoE y cuantización MXFP4: el repositorio sirve como referencia de conversión MLX con expertos en MXFP4 nativo y pesos densos en BF16, útil para estudiar el impacto de la cuantización selectiva.
-- Evaluación de nuevas arquitecturas en mlx-lm: requiere el PR #2203, por lo que es un caso de uso para desarrolladores que quieran probar la implementación nemochonk antes de su fusión upstream.
-- Despliegue en LM Studio: el repositorio se cataloga en la librería de LM Studio, aunque el runtime MLX estándar todavía no soporta la arquitectura nemochonk; sirve como caso de prueba para futuras versiones del runtime.
+- Análisis de documentos extensos: el modelo puede procesar hasta 1M tokens de contexto, lo que permite resumir, extraer información o responder preguntas sobre libros completos, contratos o bases de código sin fragmentación.
+- Comprensión de imágenes en escritorio: gracias al codificador Pixtral y al soporte MLX, puede ejecutarse localmente en Apple Silicon para tareas de descripción de imágenes, extracción de texto de capturas o análisis de diagramas.
+- Asistente de razonamiento multi-paso: con el nivel de esfuerzo `max` y etiquetas think, es adecuado para descomponer problemas complejos en pasos intermedios antes de dar una respuesta final.
+- Generación de código asistida: el modelo base está orientado a tareas conversacionales y de razonamiento; puede usarse para explicar, revisar o generar fragmentos de código en un entorno local con LM Studio.
+- Prototipado de agentes con decodificación especulativa: la cabeza MTP integrada reduce la latencia en generaciones largas, útil en bucles de agente que requieren muchas llamadas consecutivas.
+- Evaluación local de modelos MoE de gran tamaño: sirve para experimentar con un modelo de 95B en hardware de consumo Apple Silicon sin depender de servicios en la nube, gracias a la cuantización MXFP4 que reduce el checkpoint a ~60,3 GiB.
+- Atención al cliente con contexto largo: la ventana de 1M tokens permite mantener historiales de conversación extensos y documentación de producto en el mismo contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento verificado es la velocidad de decodificación en un Mac Studio (M5 Max, 128 GB) con el build de mlx-lm del PR #2203: carga en ~3,2 s y genera a 47,4 tok/s.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que la conversión se verificó estructuralmente (coincidencia de nombres de tensores y cosenos de similitud en los tensores fusionados) pero que no se ejecutó una evaluación completa de calidad de tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 57,9 GB en safetensors; en Apple Silicon unificada se requiere al menos ese espacio más overhead del runtime (verificado en 128 GB).
-- GPU recomendadas: Apple Silicon (M5 Max con 128 GB verificado). No hay datos para GPUs NVIDIA/AMD, ya que el formato es MLX.
-- Cabe en consumer GPU: no hay información para GPUs de consumo NVIDIA; en Apple Silicon requiere configuraciones de memoria unificada alta (128 GB verificado).
-- Opciones de despliegue: mlx-lm con el PR #2203 (obligatorio), `mistral-common` para el tokenizer tekken. LM Studio lo cataloga pero su runtime MLX estándar no lo carga todavía. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 47,4 tok/s de decodificación y ~3,2 s de carga en Mac Studio M5 Max 128 GB.
+- VRAM estimada para inferencia: el checkpoint ocupa ~60,3 GiB en 14 shards de safetensors; se requiere memoria unificada o VRAM suficiente para cargar los pesos más el overhead de inferencia (no se proporciona una cifra exacta de VRAM total).
+- GPU recomendadas: hardware Apple Silicon con memoria unificada suficiente para alojar ~60,3 GiB de pesos (Mac Studio u equivalentes); no se especifican GPU NVIDIA en la información disponible.
+- Cabe en GPU de consumo: no disponible; el formato MLX está orientado a Apple Silicon, no a GPU NVIDIA de consumo.
+- Opciones de despliegue: oMLX v0.8.6 o superior, o LM Studio con el runtime pack `omlx` 0.10.0 o superior (`lms runtime update`). Los runtimes oMLX anteriores o `mlx-llm` estándar fallan con `Model type mistral_large5 not supported`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-MLX-MXFP4 (este) | 95,2B totales / ~6,7B activos | no disponible | mistral-5-ecosystem-open-weight | MLX, requiere PR #2203 |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / ~6,7B activos | no disponible | mistral-5-ecosystem-open-weight | Pesos oficiales de Mistral AI |
-| Otros MoE de escala similar (p. ej. familia Mixtral) | no disponible | no disponible | no disponible | no disponible |
-
-La única alternativa directamente comparable es el checkpoint original de Mistral AI, del que este repositorio es una conversión de formato. No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer comparaciones cuantitativas con otros modelos.
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Duckets/NemoChonk-Nano-95B-A7B-MLX-MXFP4 | 95,2B totales / ~6,7B activos | 1M | MXFP4 4-bit (expertos) + BF16 | Mistral 5 Ecosystem Open-Weight License | Hugging Face (MLX, oMLX/LM Studio) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / ~6,7B activos | 1M | Pesos oficiales (no especificado) | Mistral 5 Ecosystem Open-Weight License | Hugging Face (modelo base oficial) |
+| mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | 95,2B totales / ~6,7B activos | 1M | oQ4e (4-bit) | Mistral 5 Ecosystem Open-Weight License | Hugging Face (MLX, layout mlx-vlm) |
+| Duckets/NemoChonk-Nano-95B-A7B-MLX-MTP | 95,2B totales / ~6,7B activos | 1M | MXFP4 4-bit | Mistral 5 Ecosystem Open-Weight License | Hugging Face (layout mlx-vlm antiguo) |
 
 ## Limitaciones y advertencias
 
-- Arquitectura nueva: requiere un build de mlx-lm con la implementación nemochonk (PR #2203), no fusionado upstream a diciembre de 2026; el mlx-lm estándar no puede cargar el modelo.
-- LM Studio no puede cargarlo todavía con su runtime MLX estándar.
-- Solo texto: el encoder de visión y la cabeza MTP del checkpoint original están excluidos de este build.
-- Licencia restrictiva: mistral-5-ecosystem-open-weight; es necesario revisar LICENSE.md antes de cualquier uso comercial.
-- Riesgo de alucinación y sesgos: no hay información específica publicada; aplican los riesgos habituales de modelos de lenguaje de gran escala.
-- Idiomas soportados no documentados en la información disponible.
-- Longitud de contexto no documentada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria.
-- El recuento de parámetros no está verificado por Hugging Face; los datos de tamaño provienen de la model card del autor.
+- Modelo en versión preview: el autor recomienda verificar las salidas en usos de alto riesgo; no está diseñado para diagnóstico médico, asesoramiento legal ni otras decisiones críticas sin revisión humana.
+- La conversión de layout está verificada estructuralmente, no contra una suite completa de benchmarks; el rendimiento real en tareas puede diferir del modelo base oficial.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no se proporcionan datos específicos; aplica la advertencia general de modelos preview.
+- Limitaciones de idioma: no se especifican idiomas soportados.
+- Restricciones de licencia: el uso se rige por la Mistral 5 Ecosystem Open-Weight License incluida en `LICENSE.md`; es necesario revisar sus términos para uso comercial.
+- Requiere oMLX v0.8.6+ o LM Studio con runtime pack `omlx` 0.10.0+; versiones anteriores fallan al cargar `mistral_large5`.
+- El tamaño del repositorio es de 188,9 GB, aunque el checkpoint empaquetado ocupa ~60,3 GiB; hay que prever espacio en disco para la descarga completa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Duckets/NemoChonk-Nano-95B-A7B-MLX-MXFP4
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- PR de mlx-lm con soporte nemochonk: https://github.com/ml-explore/mlx-lm/pull/2203
+- Modelo base oficial: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio MTP para layout mlx-vlm antiguo: https://huggingface.co/Duckets/NemoChonk-Nano-95B-A7B-MLX-MTP
+- Referencia de verificación estructural: https://huggingface.co/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+- Licencia: `LICENSE.md` en el repositorio de Hugging Face

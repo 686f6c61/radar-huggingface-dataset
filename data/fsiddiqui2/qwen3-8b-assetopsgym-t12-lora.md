@@ -2,47 +2,47 @@
 
 ## Resumen
 
-`fsiddiqui2/qwen3-8b-assetopsgym-t12-lora` es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen3-8B para imitar una politica experta en el entorno simulado AssetOpsGym, en el que un agente monitoriza un chiller industrial mediante tool calling durante 60 dias y programa mantenimiento antes de que falle. El autor lo publica explicitamente como un resultado negativo: el adaptador no aprende la tarea y puntua al nivel de no hacer nada.
+`fsiddiqui2/qwen3-8b-assetopsgym-t12-lora` es un adaptador LoRA de rango 16 entrenado sobre el modelo base Qwen/Qwen3-8B (8.000 millones de parametros) por el usuario fsiddiqui2. Su objetivo es imitar una politica experta que monitoriza un chiller simulado mediante llamadas a herramientas (tool calling) durante 60 dias y programa mantenimiento antes de que falle, dentro del entorno AssetOpsGym.
 
-El interes de esta ficha no reside en el rendimiento del adaptador, sino en su valor como caso reproducible de fallo en el ajuste fino con LoRA sobre tareas de tool calling de horizonte largo. El repositorio ocupa 0,2 GB y contiene unicamente los pesos del adaptador, la plantilla de chat modificada y el perfil de `torch.profiler` del entrenamiento; los pesos completos del modelo base deben descargarse por separado.
+El adaptador se publica como resultado negativo: no completa la tarea y puntua al nivel de no hacer nada. En 30 episodios de test obtiene una puntuacion media de -0,11 frente a -0,10 del Qwen3-8B base y -0,06 de la politica "do nothing", mientras que el experto imitado alcanza 0,87. El autor lo libera para permitir la reproduccion del resultado; existe una version corregida separada que obtiene 0,79.
 
-La relevancia actual es metodologica: documenta con detalle como un LoRA con perdida muy baja en entrenamiento (0,009 en los ultimos 8 pasos) puede degradar el comportamiento del modelo base en evaluacion, y proporciona artefactos (perfil, scripts de evaluacion, resultados) para reproducir el diagnostico.
+Su relevancia es metodologica: documenta con detalle el fallo (primer turno incorrecto en todos los episodios, estancamiento en el segundo turno en 24 de 30 episodios) y el procedimiento de entrenamiento, incluyendo una interrupcion y reanudacion a mitad de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (modelo base Qwen/Qwen3-8B) |
-| Parametros totales | No disponible (adaptador LoRA r=16 sobre Qwen3-8B; el repo pesa 0,2 GB) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-8B (transformer denso del modelo base) |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-8B tiene 8.000 millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 40.960 tokens requeridos para los episodios de evaluacion |
-| Tipos de cuantizacion | No disponible (el adaptador se sirve en safetensors; la cuantizacion depende del modelo base) |
+| Longitud de contexto | 40.960 tokens (requerido para los episodios) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA con r=16, alpha=32 y dropout 0,05 aplicado a todas las proyecciones de atencion y MLP de Qwen3-8B. La perdida se calcula unicamente sobre los turnos del asistente. El entrenamiento uso 164 episodios expertos de aproximadamente 38.000 tokens cada uno, durante 2 epocas, 41 pasos con batch efectivo de 8 (batch 1 x 8 de acumulacion), learning rate 1e-4 con scheduler coseno, sobre una unica A100 de 80 GB.
+El adaptador es un LoRA de rango 16, alpha 32, dropout 0,05, aplicado a todas las proyecciones de atencion y MLP del modelo base Qwen3-8B. La perdida se calcula unicamente sobre los turnos del asistente. Se entreno con 164 episodios expertos de aproximadamente 38.000 tokens cada uno, 2 epocas, 41 pasos, batch 1 con acumulacion de 8 y tasa de aprendizaje 1e-4 con decaimiento coseno, sobre una unica A100 de 80 GB.
 
-Un detalle relevante es que el entrenamiento no fue una ejecucion ininterrumpida: se corto en el paso 38 y se reanudo desde el adaptador del paso 30 con un estado de AdamW nuevo. El autor indica que las perdidas en los pasos repetidos coinciden con una diferencia inferior a 0,001, y que la perdida media en los ultimos 8 pasos fue de 0,009. El modelo se entreno con un bloque think vacio en cada turno del asistente, lo que obliga a usar la plantilla `chat_template.jinja` incluida en el repositorio y a desactivar el modo thinking en Qwen3, ya que la plantilla nativa de Qwen3 elimina ese bloque de los turnos pasados.
+El entrenamiento no fue una ejecucion ininterrumpida: se corto en el paso 38 y se reanudo desde el adaptador del paso 30 con estado AdamW nuevo, coincidiendo las perdidas de los pasos repetidos con una diferencia de 0,001. La perdida media en los ultimos 8 pasos fue 0,009. El adaptador se entreno con un bloque think vacio en cada turno del asistente; la plantilla de chat de Qwen3 elimina ese bloque de turnos pasados, por lo que se debe usar el `chat_template.jinja` incluido en el repositorio y desactivar el razonamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en el formato de chat de Qwen3, con el bloque think vacio.
-- Tool calling en el formato Hermes, tal y como se configura en el ejemplo de despliegue con vLLM (`--tool-call-parser hermes`).
-- Capacidad teorica de razonamiento multi-paso sobre historiales largos de hasta 40.960 tokens, heredada del modelo base.
-- Capacidades multilingues del modelo base Qwen3-8B (no detalladas en la model card).
-- **Advertencia**: en la evaluacion realizada, el adaptador no ejecuta correctamente la tarea para la que fue entrenado. Su primer turno es incorrecto en todos los episodios (omite una regla de alerta e inventa otra) y en 24 de 30 episodios su segundo turno anuncia que avanzara el tiempo sin emitir ninguna llamada a herramienta, terminando el episodio poco despues. Cuando se le proporciona el historial del experto, si llama a herramientas en los 6 turnos probados.
+- Generacion de texto conversacional con tool calling en el dominio del entorno AssetOpsGym.
+- Seguimiento de una politica experta en un entorno simulado de mantenimiento de chiller durante 60 dias.
+- No completa la tarea objetivo: su primer turno es incorrecto en todos los episodios y en 24 de 30 episodios se estanca en el segundo turno sin emitir llamadas a herramientas.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision, audio o razonamiento extendido: no disponibles.
 
 ## Casos de uso
 
-- Reproduccion de resultados negativos en ajuste fino: el adaptador permite replicar el experimento completo (164 episodios, 41 pasos, A100 80 GB) y verificar que un LoRA con perdida de entrenamiento muy baja puede no transferir a la tarea objetivo.
-- Diagnostico de fallos en tool calling: los patrones de error documentados (omision de reglas, invencion de reglas, anuncio de acciones sin llamada a herramienta) sirven como referencia para disenar baterias de evaluacion que detecten este tipo de degeneracion.
-- Estudio de sensibilidad a la plantilla de chat: el caso ilustra como la eliminacion del bloque think en turnos pasados por parte de la plantilla nativa de Qwen3 puede romper la coherencia del historial, y como una plantilla modificada corrige el formato.
-- Analisis de rendimiento de entrenamiento: el repositorio incluye la traza de `torch.profiler` en `profile/`, util para estudiar el coste de entrenar LoRA sobre secuencias de 38.000 tokens en una A100 80 GB.
-- Comparacion de politicas en entornos simulados: los resultados del autor (experto 0,87; no hacer nada -0,06; Qwen3-8B base -0,10; adaptador -0,11 sobre 30 episodios, 10 escenarios, semillas 2000-2002, temperatura 0) permiten calibrar metricas de evaluacion en tareas de mantenimiento predictivo simulado.
-- Referencia para investigacion sobre agentes de horizonte largo: el requisito de 40.960 tokens de contexto y el fallo en el segundo turno son un punto de partida para estudiar por que los agentes pierden consistencia en horizontes largos.
+- Reproduccion de resultados negativos: util como referencia para validar pipeline de evaluacion de agentes con tool calling en entornos simulados.
+- Estudio de fallos en agentes: permite analizar patrones de estancamiento (segundo turno sin accion) y de invencion de reglas de alerta.
+- Comparacion de tecnicas de correccion: sirve de linea base frente al adaptador corregido `qwen3-8b-assetopsgym-t12-lora-corrected` (0,79).
+- Analisis de plantillas de chat: el repo incluye `chat_template.jinja` y trazas de `torch.profiler`, utiles para depurar el manejo del bloque think en Qwen3.
+- Investigacion sobre interrupcion y reanudacion de entrenamiento LoRA: documenta la reanudacion desde el paso 30 con estado de optimizador nuevo.
+- Docencia y formacion en evaluacion de agentes: ejemplo concreto de como un adaptador puede puntuar peor que el modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +53,40 @@ Un detalle relevante es que el entrenamiento no fue una ejecucion ininterrumpida
 | Qwen3-8B base | 30 | -0,10 |
 | Este adaptador | 30 | -0,11 |
 
-Las puntuaciones se definen con 1 para un oraculo que conoce el fallo y 0 para una regla de umbral simple. La evaluacion cubre 10 escenarios, semillas 2000-2002 y temperatura 0. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las puntuaciones se miden con 1 = oraculo que conoce el fallo y 0 = regla de umbral simple, en diez escenarios, semillas 2000-2002 y temperatura 0. Tras la correccion de la plantilla de chat (17 de diciembre), el adaptador obtuvo -0,06 en 20 episodios de desarrollo, estancandose en todos ellos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el adaptador pesa 0,2 GB y se suma al modelo base Qwen3-8B. Con contexto de 40.960 tokens, la memoria de la cache KV es el factor dominante y excede lo que cabe en GPUs de consumo.
-- GPU recomendadas: el entrenamiento se realizo en una A100 de 80 GB. Para servir episodios de 40.960 tokens se recomienda A100 80 GB o H100; no se especifican alternativas.
-- GPU de consumo: no cabe con el contexto completo de 40.960 tokens; el adaptador en si es ligero, pero la ventana de contexto requerida lo descarta en GPUs de consumo.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 16 --lora-modules expert=t12-lora --max-model-len 40960`, plantilla `chat_template.jinja` del repositorio, `--default-chat-template-kwargs '{"enable_thinking": false}'`, `--enable-auto-tool-choice` y `--tool-call-parser hermes`. No se documentan otras opciones (llama.cpp, Ollama, TGI).
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base Qwen3-8B requiere un contexto de 40.960 tokens, lo que incrementa el consumo de memoria KV.
+- GPU recomendadas: el entrenamiento se realizo en una A100 de 80 GB. Para inferencia con contexto completo se recomienda A100/H100 o GPU consumer de alta gama con cuantizacion.
+- Cabe en GPU consumer: no confirmado; el contexto de 40.960 tokens dificulta el despliegue en GPUs de 24 GB sin cuantizacion.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 16 --max-model-len 40960 --enable-auto-tool-choice --tool-call-parser hermes` y `--default-chat-template-kwargs '{"enable_thinking": false}'`. No se documentan otras opciones.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en AssetOpsGym | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Puntuacion AssetOpsGym | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (LoRA sobre Qwen3-8B) | Adaptador r=16 sobre 8B | 40.960 tokens | -0,11 (30 episodios) | Apache 2.0 | Hugging Face |
-| Qwen3-8B base | 8B | No disponible en la informacion | -0,10 (30 episodios) | Apache 2.0 | Hugging Face |
-| Politica experta imitada | No disponible | No disponible | 0,87 (100 episodios) | No disponible | No disponible |
-| Regla de umbral simple | No aplica | No aplica | 0 (referencia) | No aplica | No disponible |
+| Este adaptador (t12-lora) | LoRA r=16 sobre 8B | 40.960 | -0,11 | Apache-2.0 | Hugging Face |
+| t12-lora-corrected | LoRA r=16 sobre 8B | 40.960 | 0,79 | No disponible | Hugging Face |
+| Qwen3-8B base | 8B | No disponible | -0,10 | Apache-2.0 | Hugging Face |
 
-No se han identificado en la informacion disponible otros adaptadores LoRA comparables para AssetOpsGym.
+No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador es un resultado negativo: no realiza la tarea y puntua al nivel de no hacer nada (-0,11 frente a -0,06 de la politica nula).
-- Su primer turno es incorrecto en todos los episodios evaluados: omite una regla de alerta e inventa otra.
-- En 24 de 30 episodios anuncia que avanzara el tiempo sin emitir llamada a herramienta, lo que termina el episodio.
-- Requiere la plantilla `chat_template.jinja` del repositorio y el modo thinking desactivado; con la plantilla nativa de Qwen3 el comportamiento puede diferir.
-- Requiere un contexto de 40.960 tokens para reproducir los episodios, lo que limita su despliegue a GPUs de gran memoria.
-- El entrenamiento se interrumpio en el paso 38 y se reanudo desde el paso 30 con estado de AdamW nuevo; aunque el autor reporta consistencia de perdidas, la ejecucion no fue continua.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos del adaptador; el modelo base Qwen3-8B conserva los suyos propios.
-- Licencia Apache 2.0 permite uso comercial, pero el adaptador no es funcional para la tarea entrenada.
+- Resultado negativo: el adaptador no realiza la tarea y puntua al nivel de no hacer nada (-0,11 frente a -0,06).
+- Primer turno incorrecto en todos los episodios: omite una regla de alerta e inventa otra.
+- Estancamiento en el segundo turno en 24 de 30 episodios, sin emitir llamadas a herramientas.
+- Requiere el `chat_template.jinja` del repositorio y desactivar el razonamiento; con la plantilla estandar de Qwen3 el comportamiento empeora.
+- Entrenamiento interrumpido y reanudado, lo que introduce incertidumbre sobre la reproducibilidad exacta.
+- Sesgos conocidos y riesgo de alucinacion: no documentados mas alla de la invencion de reglas de alerta.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el adaptador no es funcional para la tarea.
+- No apto para produccion en el dominio objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fsiddiqui2/qwen3-8b-assetopsgym-t12-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Hugging Face: https://huggingface.co/fsiddiqui2/qwen3-8b-assetopsgym-t12-lora
+- Adaptador corregido: https://huggingface.co/fsiddiqui2/qwen3-8b-assetopsgym-t12-lora-corrected
 - Repositorio AssetOpsGym: https://github.com/fsiddiqui2/AssetOpsGym
-- Analisis completo y perfil de entrenamiento: `t12/PROFILE.md` y `T12_RESULTS.md` en el repositorio AssetOpsGym
-- Traza de `torch.profiler`: carpeta `profile/` del repositorio del adaptador
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B

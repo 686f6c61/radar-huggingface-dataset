@@ -56,20 +56,20 @@
     {
       "task": null,
       "dataset": "GSM8K (1319 questions)",
-      "metric": "Accuracy (original 94.8)",
-      "value": 94.5
+      "metric": "Accuracy (original 94.9)",
+      "value": 94.8
     },
     {
       "task": null,
       "dataset": "IFEval (541 questions)",
-      "metric": "Strict prompt accuracy (original 89.6)",
-      "value": 87.6
+      "metric": "Strict prompt accuracy (original 89.1)",
+      "value": 88.7
     },
     {
       "task": null,
       "dataset": "MMLU-Pro (1400 questions)",
-      "metric": "Accuracy (original 80.7)",
-      "value": 78.2
+      "metric": "Accuracy (original 80.9)",
+      "value": 80.5
     }
   ],
   "sources": []

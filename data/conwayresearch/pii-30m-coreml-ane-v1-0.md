@@ -2,104 +2,95 @@
 
 ## Resumen
 
-PII 30M Core ML (Neural Engine) v1.0 es un clasificador de tokens especializado en la deteccion de informacion personal identificable (PII), empaquetado como programa Core ML para ejecutarse en la Apple Neural Engine. Lo desarrolla ConwayResearch y deriva directamente de la version MLX 4-bit del mismo modelo, manteniendo la misma arquitectura de BERT de cuatro capas y el mismo esquema de etiquetado BIO3 (`O`, `B-PII`, `I-PII`). Su proposito es permitir la redaccion local de datos sensibles en dispositivos Apple sin enviar texto a servidores externos.
+PII 30M Core ML (Neural Engine) v1.0 es un clasificador de tokens BERT de cuatro capas (30 millones de parametros) desarrollado por Loyal AI y distribuido por ConwayResearch, especializado en la deteccion local de informacion personal identificable (PII) para tareas de redaccion y privacidad. El modelo etiqueta cada token con uno de tres valores (`O`, `B-PII`, `I-PII`) siguiendo el esquema BIO3, y esta empaquetado como programa Core ML compilado para ejecutarse en la Apple Neural Engine (ANE) de dispositivos con macOS 15 o iOS 18.
 
-El modelo resuelve un problema concreto de privacidad: la deteccion de PII en el propio dispositivo, con una huella de aproximadamente 33 MB y sin dependencia de red. Esto lo hace adecuado para flujos de anonimizacion en macOS 15 o iOS 18, donde la latencia y la confidencialidad son criticas. No es un modelo generativo: es un clasificador de tokens con entradas de forma fija (cuatro filas de 512 tokens) y salida de logits por token.
+La relevancia de esta version reside en su despliegue nativo en hardware Apple: conserva las tablas de embeddings en 4 bits del release MLX original y desquantiza las capas lineales a float16 para que la ANE pueda ejecutarlas con pesos por canal. El resultado es un artefacto de unos 33 MB que procesa cuatro filas de 512 tokens en aproximadamente 13 ms en una M5 Max, lo que permite redactar PII en local sin enviar datos a la nube.
 
-La relevancia actual radica en su enfoque de despliegue: conversión directa a MIL de Core ML con coremltools 9, embeddings en 4-bit y capas lineales en float16, aprovechando la Neural Engine para inferencia de baja latencia (unos 13 ms por llamada de cuatro filas de 512 tokens en una M5 Max). La licencia CC BY-NC 4.0 restringe el uso comercial sin licencia separada.
+Su licencia CC BY-NC 4.0 restringe el uso comercial sin acuerdo adicional, por lo que es adecuada para investigacion, prototipado y aplicaciones personales de privacidad, no para productos comerciales sin licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT de cuatro capas (clasificador de tokens) |
-| Parametros totales | no disponible (modelo de 30M segun nomenclatura) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana, con solapamiento de 64 tokens entre ventanas |
-| Tipos de cuantizacion | Embeddings en 4-bit (bloques de 64 elementos); capas lineales en float16; activaciones float16 |
+| Arquitectura | BERT de 4 capas (transformer encoder), clasificador de tokens |
+| Parametros totales | 30M (aproximadamente) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens por ventana, con solapamiento de 64 tokens entre ventanas consecutivas; entrada fija de 4 x 512 tokens |
+| Tipos de cuantizacion | Embeddings en 4 bits (bloques de 64 elementos con escalas y offsets); capas lineales en float16; activaciones en float16 |
 | Idiomas soportados | Ingles (en) |
-| Licencia | CC BY-NC 4.0 (uso comercial requiere licencia separada) |
-| Formato de pesos | Core ML (programa MIL); modelo base en MLX 4-bit |
-| Tamano del repositorio | 0,1 GB (modelo de aproximadamente 33 MB) |
-| Entradas | `ids`, `positions`, `segments`: 4 x 512, int32 |
-| Salida | `logits`: 4 x 512 x 3, float32 |
-| Requisitos de sistema | macOS 15 o iOS 18 (ML program, Core ML 8) |
-| Ejecucion | Neural Engine con `cpuAndNeuralEngine`; lookups de embeddings en CPU |
+| Licencia | CC BY-NC 4.0 (uso no comercial; uso comercial requiere licencia separada) |
+| Formato de pesos | Core ML (programa MIL, Core ML 8); tamano del repo 0.1 GB, modelo aproximadamente 33 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer BERT de cuatro capas configurado como clasificador de tokens (token-classification), con tres etiquetas de salida en esquema BIO3: `O` (no PII), `B-PII` (inicio de entidad) e `I-PII` (continuacion de entidad). La conversion a Core ML se realizo escribiendo directamente en MIL con coremltools 9 a partir de la release MLX en la revision `511419bc3efa3527bf695d9bdde2e0f48607999b`. Los embeddings conservan exactamente los pesos 4-bit de la release original (bloques de 64 elementos con sus escalas y offsets), mientras que las capas lineales se dequantizaron a float16 porque la Neural Engine solo admite pesos por canal. Las activaciones son float16.
+El modelo es un clasificador de tokens basado en un transformer BERT de cuatro capas, con vocabulario WordPiece heredado del release MLX `LoyalAI/pii-30M-mlx-4bit-v1.0` (revision `511419bc3efa3527bf695d9bdde2e0f48607999b`). La salida es un tensor de logits `4 x 512 x 3` en float32 con puntuaciones para las etiquetas `O`, `B-PII` e `I-PII`, que se decodifican con el esquema BIO3 tomando la primera etiqueta de cada token entre ventanas.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO. La model card no detalla la composicion del corpus de preentrenamiento ni el proceso de ajuste para la tarea de deteccion de PII. La innovacion tecnica destacable es el propio pipeline de conversion: un grafo MIL que preserva la cuantizacion 4-bit en los embeddings y delega las operaciones lineales a la Neural Engine en float16, con lookups de embeddings ejecutados en CPU. El tokenizador es el `tokenizer.json` de la release MLX, con ventanas de 512 tokens que comparten 64 tokens con la ventana anterior.
+La conversion a Core ML se realizo escribiendo directamente en MIL con coremltools 9. Las tablas de embeddings mantienen exactamente los pesos de 4 bits del release original (cuantizacion por bloques de 64 elementos con sus escalas y offsets), mientras que las capas lineales se desquantizaron a float16 porque la Neural Engine solo admite pesos por canal. Las activaciones tambien son float16. La ejecucion usa `cpuAndNeuralEngine`: la mayoria de las operaciones corren en la ANE y las busquedas de embeddings en la CPU. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Deteccion de informacion personal identificable (PII) a nivel de token en texto en ingles.
-- Clasificacion con esquema BIO3 (`O`, `B-PII`, `I-PII`) para delimitar entidades sensibles.
-- Procesamiento por lotes: cuatro filas de 512 tokens por llamada, con multiples ventanas por fila.
-- Segmentacion por ventanas independientes: un token solo atiende a los tokens de su propio segmento.
-- Ejecucion local en dispositivo sin conexion de red, sobre Neural Engine de Apple.
-- Soporte de textos con caracteres CJK, acentos, caracteres combinados, caracteres de control, espacios, emoji, JSON, HTML y palabras que exceden WordPiece.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso; es exclusivamente un clasificador.
+- Clasificacion de tokens para deteccion de PII con etiquetas BIO3 (`O`, `B-PII`, `I-PII`).
+- Redaccion local de informacion personal identificable sin salida a red.
+- Procesamiento por lotes de hasta 4 filas de 512 tokens por llamada, con multiples ventanas por fila (las ventanas no cruzan filas).
+- Segmentacion por `segments`: cada token atiende solo a los tokens de su propio segmento, lo que permite procesar varios textos independientes en la misma fila.
+- Soporte de textos variados: CJK, caracteres acentuados y combinados, caracteres de control y espacio, emoji, JSON, HTML y palabras mas largas que WordPiece.
+- Capacidad multilingue limitada al ingles segun la model card.
+- No dispone de tool calling, generacion de texto, razonamiento multi-paso ni vision.
 
 ## Casos de uso
 
-- Redaccion de PII en aplicaciones de mensajeria en iOS: el modelo puede procesar conversaciones multi-turno en local antes de enviar contenido a un backend, sustituyendo nombres, direcciones o identificadores por marcadores, gracias a su ejecucion en Neural Engine y a su tamano de 33 MB.
-- Anonimizacion de logs en macOS: integrado en herramientas de desarrollo, permite detectar y enmascarar PII en lineas de log antes de compartirlas con soporte o equipos externos, procesando el corpus a unos 2,1 s por 300.000 tokens.
-- Cumplimiento de privacidad en pipelines de datos: como paso previo a la ingesta en sistemas analiticos, el modelo clasifica tokens y permite filtrar entidades sensibles en JSON y HTML sin salir del dispositivo.
-- Proteccion de datos en asistentes de voz o dictado: al ejecutarse en iOS 18, puede redactar PII de transcripciones antes de almacenarlas o sincronizarlas.
-- Preprocesado de datasets para investigacion: util para anonimizar corpus en ingles antes de su publicacion o uso en entrenamiento, con la salvedad de la licencia no comercial.
-- Filtrado en herramientas de soporte tecnico: deteccion de datos sensibles en tickets y correos antes de su envio a sistemas de ticketing, con latencia de milisegundos por lote de cuatro filas.
-- Auditoria de privacidad en dispositivos corporativos: escaneo local de documentos y cadenas JSON para identificar exposicion de PII sin transmitir contenido a la nube.
+- Redaccion de PII en registros de aplicaciones locales: el modelo puede procesar lotes de 4 x 512 tokens en aproximadamente 13 ms en una M5 Max, lo que permite redactar nombres, direcciones o identificadores en logs antes de almacenarlos o compartirlos.
+- Anonimizacion previa al envio a APIs externas: integrado en una app macOS o iOS, el modelo detecta PII en prompts de usuario y la sustituye antes de reenviar la consulta a un LLM remoto.
+- Cumplimiento de privacidad en dispositivos: aplicaciones de salud, finanzas o mensajeria pueden ejecutar la deteccion en la Neural Engine sin que los datos abandonen el dispositivo, cumpliendo requisitos de residencia de datos.
+- Procesamiento de conversaciones de chat: las ventanas de 512 tokens con solapamiento de 64 permiten cubrir turnos largos de conversacion manteniendo coherencia en los limites entre ventanas.
+- Limpieza de datasets para investigacion: el modelo puede filtrar corpus de texto en ingles antes de publicarlos, marcando spans de PII para su eliminacion o reemplazo.
+- Enmascarado de documentos estructurados (JSON, HTML): la evaluacion del autor incluye estos formatos, por lo que es adecuado para pipelines que redactan campos sensibles en respuestas de API o paginas renderizadas.
+- Filtrado en tiempo real en editores o formularios: la latencia de milisegundos permite mostrar avisos de PII mientras el usuario escribe, sin bloquear la interfaz.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Coincidencia de spans en 15 textos variados (CJK, acentos, emoji, JSON, HTML, palabra larga, texto de tres ventanas) | Identicos a la release MLX en float32 |
-| Corpus de 300.000 tokens (3.000 lineas de log, turnos de chat, cadenas JSON) | Spans identicos en 2.953 textos |
-| Caracteres marcados por la release que se pierden | 0,041% |
-| Caracteres marcados de mas respecto a la release | 85 caracteres (por aritmetica float16) |
-| Comparacion con build anterior de 8-bit | El build 8-bit perdia 0,226% |
-| Velocidad | Aproximadamente 13 ms por llamada de cuatro filas de 512 tokens en Neural Engine de M5 Max |
-| Tiempo del corpus de 300.000 tokens | 2,1 s |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card reporta evaluaciones de fidelidad frente al release MLX en float32:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el modelo es un clasificador de tokens y no un modelo generativo.
+| Evaluacion | Resultado |
+|---|---|
+| 15 textos variados (CJK, acentos, emoji, JSON, HTML, palabra larga, texto de tres ventanas) | Mismos spans en todos los textos |
+| Corpus de 300.000 tokens (3.000 lineas de log, turnos de chat y cadenas JSON) | Mismos spans en 2.953 textos; 0,041% de caracteres marcados por el release original no detectados; 85 caracteres marcados de mas por aritmetica float16 |
+| Comparacion con build anterior de 8 bits | El build de 8 bits omitia el 0,226% de caracteres |
+| Velocidad | Aproximadamente 13 ms por llamada de 4 filas de 512 tokens en Neural Engine de M5 Max; el corpus completo en 2,1 s |
 
 ## Requisitos de hardware
 
-- VRAM: no disponible; el modelo se ejecuta en Neural Engine y CPU, no en GPU discreta.
-- GPU recomendadas: no aplica; requiere Apple Silicon con Neural Engine.
-- Cabe en dispositivos consumer: si, en equipos Apple con macOS 15 o iOS 18; el modelo ocupa aproximadamente 33 MB.
-- Opciones de despliegue: Core ML con `cpuAndNeuralEngine` (lookups de embeddings en CPU); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia: aproximadamente 13 ms por llamada de cuatro filas de 512 tokens en una M5 Max.
-- Throughput: el corpus de 300.000 tokens se procesa en 2,1 s en el mismo hardware.
+- VRAM estimada: no aplica en el sentido tradicional; el modelo ocupa aproximadamente 33 MB en disco y se ejecuta en la Neural Engine con activaciones float16.
+- Hardware objetivo: Apple Neural Engine en chips Apple Silicon con macOS 15 o iOS 18 (Core ML 8, programa ML).
+- GPU recomendadas: no aplica; el modelo esta compilado especificamente para ANE. En equipos sin ANE no se puede ejecutar esta version.
+- Cabe en dispositivos consumer: si, en cualquier Mac o dispositivo iOS compatible con macOS 15 o iOS 18.
+- Opciones de despliegue: Core ML con `cpuAndNeuralEngine`; el release MLX original (`LoyalAI/pii-30M-mlx-4bit-v1.0`) sirve como alternativa en Mac con MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 13 ms por llamada de 4 x 512 tokens en M5 Max; el corpus de 300.000 tokens se procesa en 2,1 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| PII 30M Core ML (Neural Engine) v1.0 | 30M (segun nomenclatura) | 512 tokens por ventana | Core ML | CC BY-NC 4.0 | Clasificador de PII, solo ingles, Neural Engine |
-| PII 30M MLX 4-bit v1.0 | 30M (segun nomenclatura) | 512 tokens por ventana | MLX | CC BY-NC 4.0 | Modelo base del que deriva; runtime MLX |
-| Build anterior 8-bit | 30M (segun nomenclatura) | 512 tokens por ventana | Core ML | no disponible | Perdia 0,226% de caracteres frente al 0,041% actual |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, el propio release MLX `LoyalAI/pii-30M-mlx-4bit-v1.0` es el modelo base con la misma arquitectura y licencia, pero en formato MLX y con pesos en 4 bits en todas las capas; esta version Core ML sacrifica algo de precision (float16 en capas lineales) a cambio de ejecucion en la Neural Engine.
 
-No se dispone de informacion sobre otros modelos comparables de deteccion de PII en la documentacion proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PII 30M Core ML (ANE) v1.0 | 30M | 512 tokens por ventana, 4 x 512 por llamada | Core ML | CC BY-NC 4.0 | Hugging Face |
+| PII 30M MLX 4-bit v1.0 | 30M | 512 tokens por ventana | MLX | CC BY-NC 4.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se ha validado su comportamiento en otros idiomas.
-- La licencia CC BY-NC 4.0 prohibe el uso comercial sin licencia separada; para uso comercial debe contactarse con license@conway.tech.
-- Riesgo de alucinacion: no aplica como modelo generativo, pero puede producir falsos positivos y falsos negativos en la clasificacion de entidades.
-- La aritmetica float16 introduce divergencias menores: se pierden el 0,041% de los caracteres marcados por la release y se marcan 85 caracteres adicionales en el corpus de evaluacion.
-- La ventana esta limitada a 512 tokens por segmento, con solapamiento de 64 tokens; textos mas largos requieren segmentacion manual.
-- Requiere macOS 15 o iOS 18 y Core ML 8; no es portable a otras plataformas sin reconversion.
-- El modelo base es la release MLX 4-bit, por lo que hereda sus posibles sesgos y limitaciones de entrenamiento, no documentadas en la model card.
-- No se dispone de informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al estar entrenado solo en ingles su cobertura de PII en otros idiomas es limitada.
+- Riesgo de alucinacion: al ser un clasificador de tokens, el riesgo se manifiesta como falsos positivos y falsos negativos; la evaluacion reporta 85 caracteres marcados de mas y un 0,041% de caracteres no detectados en el corpus de 300.000 tokens.
+- Limitaciones de contexto: la entrada es fija (4 x 512 tokens) y las ventanas no pueden cruzar filas; textos mas largos requieren troceado manual con solapamiento de 64 tokens.
+- Limitaciones de idioma: solo ingles segun la model card.
+- Restricciones de licencia: CC BY-NC 4.0 prohibe el uso comercial sin licencia separada; para uso comercial hay que contactar con license@conway.tech. Los componentes upstream mantienen sus licencias originales (LICENSE-APACHE).
+- Requisito de plataforma: solo funciona en macOS 15 o iOS 18 con Core ML 8 y Neural Engine; no es portable a Linux, Windows ni Android.
+- Caveat de produccion: la precision float16 en capas lineales introduce pequenas diferencias respecto al release MLX en float32; para aplicaciones con requisitos estrictos de exhaustividad conviene validar con un conjunto propio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ConwayResearch/pii-30M-coreml-ane-v1.0
-- Modelo base MLX 4-bit: https://huggingface.co/ConwayResearch/pii-30M-mlx-4bit-v1.0
-- Repositorio de inferencia de Underdog (script de conversion `Engines/pii/convert-coreml.py`): no disponible como URL en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/ConwayResearch/pii-30M-coreml-ane-v1.0
+- Modelo base MLX 4-bit: https://huggingface.co/LoyalAI/pii-30M-mlx-4bit-v1.0
+- Sitio del autor: https://loyal.ai/
+- Repositorio de inferencia de Loyal (script de conversion `Engines/pii/convert-coreml.py`): no disponible como URL directa en la informacion proporcionada
 - Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
 - Contacto para licencia comercial: license@conway.tech

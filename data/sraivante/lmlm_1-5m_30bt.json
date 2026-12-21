@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "sraivante/LMLM_1.5M_30bT",
+  "slug": "sraivante-lmlm_1-5m_30bt",
+  "author": "sraivante",
+  "url": "https://huggingface.co/sraivante/LMLM_1.5M_30bT",
+  "created_at": "2026-12-21T03:08:33.000Z",
+  "updated_at": "2026-12-21T03:30:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "tiny-lm",
+    "pytorch",
+    "custom-architecture",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "dataset:wikimedia/wikipedia",
+    "dataset:nvidia/OpenMathInstruct-2",
+    "dataset:HuggingFaceTB/smoltalk",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1606720,
+  "parameters_human": "1.6M",
+  "storage_bytes": 18645381,
+  "storage_human": "19 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "accuracy (length-normalized)",
+      "value": 25.02
+    },
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "accuracy (summed log-likelihood)",
+      "value": 26.29
+    }
+  ],
+  "sources": []
+}

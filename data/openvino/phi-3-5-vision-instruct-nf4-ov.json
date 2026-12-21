@@ -5,7 +5,7 @@
   "author": "OpenVINO",
   "url": "https://huggingface.co/OpenVINO/Phi-3.5-vision-instruct-nf4-ov",
   "created_at": "2026-10-15T13:06:13.000Z",
-  "updated_at": "2026-12-15T18:57:48.000Z",
+  "updated_at": "2026-12-15T19:51:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 40,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

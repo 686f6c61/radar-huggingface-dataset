@@ -5,9 +5,9 @@
   "author": "Aitherium",
   "url": "https://huggingface.co/Aitherium/awzeal-microsec",
   "created_at": "2026-12-08T07:53:40.000Z",
-  "updated_at": "2026-12-16T07:45:05.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-19T15:21:45.000Z",
+  "license": "orrl-1.0",
+  "license_family": "unknown",
   "pipeline_tag": "text-generation",
   "library": "gguf",
   "languages": [
@@ -28,7 +28,7 @@
     "runtime",
     "toolpack",
     "en",
-    "license:apache-2.0",
+    "license:other",
     "region:us"
   ],
   "likes": 1,

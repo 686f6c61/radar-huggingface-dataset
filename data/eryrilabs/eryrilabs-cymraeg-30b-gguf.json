@@ -5,7 +5,7 @@
   "author": "EryriLabs",
   "url": "https://huggingface.co/EryriLabs/EryriLabs-cymraeg-30B-GGUF",
   "created_at": "2026-12-16T11:17:15.000Z",
-  "updated_at": "2026-12-16T20:38:05.000Z",
+  "updated_at": "2026-12-20T19:03:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "EryriLabs/dwain-barnes · Eryri Labs",
-      "url": "https://www.eryrilabs.com/",
-      "snippet": "Small language models, GGUF quantisation, local voice agents and a Reachy Mini, built in North Wales. All of it ships to Hugging Face."
-    }
-  ]
+  "sources": []
 }

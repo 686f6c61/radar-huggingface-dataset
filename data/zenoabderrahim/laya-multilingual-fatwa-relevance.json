@@ -50,13 +50,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Islamic Fatwa Relevance Classification (9K Benchmark)",
-      "dataset": null,
-      "metric": null,
-      "value": 0.835
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,111 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/historical-print-encoder",
+  "slug": "lovetech-ai-historical-print-encoder",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/historical-print-encoder",
+  "created_at": "2026-12-18T15:50:37.000Z",
+  "updated_at": "2026-12-18T15:50:55.000Z",
+  "license": "dinov3-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-feature-extraction",
+  "library": "timm",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "timm",
+    "safetensors",
+    "vision",
+    "dinov3",
+    "vit",
+    "document-ai",
+    "historical-documents",
+    "ocr",
+    "print-encoder",
+    "typography",
+    "blackletter",
+    "fraktur",
+    "dense-features",
+    "self-supervised-learning",
+    "lovetech-ai",
+    "image-feature-extraction",
+    "multilingual",
+    "base_model:timm/vit_large_patch16_dinov3.lvd1689m",
+    "base_model:finetune:timm/vit_large_patch16_dinov3.lvd1689m",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 303079424,
+  "parameters_human": "303.1M",
+  "storage_bytes": 1218214177,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "timm/vit_large_patch16_dinov3.lvd1689m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Frozen Dense Feature Probing on Unseen Historical Print",
+      "dataset": "benchmark-v1 (28 Unseen Historical Books, 1,395 Lines, 7,187 Marks)",
+      "metric": "1x1 Linear Readout Val Loss (3-Seed, Lower Better)",
+      "value": 0.3659
+    },
+    {
+      "task": "Frozen Dense Feature Probing on Unseen Historical Print",
+      "dataset": "benchmark-v1 (28 Unseen Historical Books, 1,395 Lines, 7,187 Marks)",
+      "metric": "1x1 Linear Readout Pixel Accuracy (3-Seed)",
+      "value": 89.44
+    },
+    {
+      "task": "Frozen Dense Feature Probing on Unseen Historical Print",
+      "dataset": "benchmark-v1 (28 Unseen Historical Books, 1,395 Lines, 7,187 Marks)",
+      "metric": "Frozen Patch Probe Work-Macro Clean-Line Rate (3-Seed)",
+      "value": 87.78
+    },
+    {
+      "task": "Frozen Dense Feature Probing on Unseen Historical Print",
+      "dataset": "benchmark-v1 (28 Unseen Historical Books, 1,395 Lines, 7,187 Marks)",
+      "metric": "Frozen Patch Probe Hard-7 Fraktur/Worn Clean-Line Rate (3-Seed)",
+      "value": 58.87
+    },
+    {
+      "task": "Downstream Full-Resolution Line & Diacritic Segmentation Transfer",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Single Teacher (NS-1) Pooled Clean-Line Rate",
+      "value": 92.41
+    },
+    {
+      "task": "Downstream Full-Resolution Line & Diacritic Segmentation Transfer",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Single Teacher (NS-1) Work-Macro Clean-Line Rate",
+      "value": 88.94
+    },
+    {
+      "task": "Downstream Full-Resolution Line & Diacritic Segmentation Transfer",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "Single Teacher (NS-1) Work-Macro Diacritic Mark Accuracy",
+      "value": 97.8
+    },
+    {
+      "task": "Downstream Full-Resolution Line & Diacritic Segmentation Transfer",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "3-Teacher Cross-Lineage Ensemble Pooled Clean-Line Rate",
+      "value": 92.66
+    }
+  ],
+  "sources": []
+}

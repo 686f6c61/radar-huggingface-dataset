@@ -2,135 +2,97 @@
 
 ## Resumen
 
-`chhatramani/nyayalm-byte-bpe-scriptaware-32k` es un tokenizador independiente de tipo byte-level BPE con vocabulario de 32.000 entradas, desarrollado por Chhatramani Yadav en el contexto del proyecto NyayaLM (Nepal). No contiene pesos de modelo: su única función es convertir texto en identificadores para entrenar o servir modelos de lenguaje centrados en nepalí, inglés y nepalí romanizado.
+NyayaLM 32K es un tokenizador byte-level BPE con conciencia de escritura (script-aware) desarrollado por Chhatramani Yadav dentro del proyecto NyayaLM, orientado al nepalí (devanagari), al inglés y al nepalí romanizado. No es un modelo de lenguaje generativo, sino el componente de tokenización de un pipeline mayor: convierte texto en identificadores que alimentan a un LLM, y su diseño condiciona directamente el rendimiento y el coste de entrenamiento e inferencia del modelo final.
 
-El repositorio se publica bajo el nombre `scriptaware`, pero la model card aclara que el pre-tokenizador real es el estándar de GPT-2 `ByteLevel(add_prefix_space=False, use_regex=True)`, que puede separar las marcas combinantes del devanagari de sus letras base. El vocabulario incluye los 256 símbolos de byte, 31.741 merges aprendidos y tres tokens de control, sin token desconocido ni marcador automático de inicio de secuencia.
+Su rasgo diferencial es el pre-tokenizador script-aware, que aplica `Split([\p{L}\p{M}]+)` seguido de `ByteLevel(use_regex=False)` tras normalización NFKC. Esto mantiene las marcas combinantes del devanagari (matras, virama, anusvara) unidas a su letra base, evitando que un mismo carácter se fragmente en secuencias de tokens distintas según el contexto. El vocabulario es de 32.000 tokens: 31.983 tokens base más 17 tokens especiales curados, con `EOS` en `<|im_end|>`, `pad` en `<|endoftext|>` y sin `BOS` automático.
 
-Su relevancia radica en que cubre un hueco poco atendido: la tokenización eficiente de nepalí jurídico y romanizado junto con inglés, con métricas de eficiencia publicadas (4,309 tokens por palabra en nepalí y 1,270 en inglés) y un corpus de entrenamiento trazable de 480.520 filas y 718.271.505 bytes UTF-8 procedente de 17 repositorios.
+El tokenizador se entrenó sobre el mismo corpus bilingüe deduplicado que los tokenizadores NyayaLM de 64K, lo que lo hace directamente comparable con ellos en términos de cobertura y eficiencia de compresión. Su relevancia actual reside en que la tokenización del devanagari es un cuello de botella conocido en modelos multilingües: un esquema que respete las marcas combinantes reduce la longitud de secuencia efectiva y mejora la coherencia en tareas jurídicas y administrativas en nepalí.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador byte-level BPE con pre-tokenizador GPT-2 (`ByteLevel(add_prefix_space=False, use_regex=True)`) y normalización NFKC previa |
-| Parametros totales | No aplica (no contiene pesos de modelo) |
+| Arquitectura | Tokenizador byte-level BPE con pre-tokenizador script-aware (`Split([\p{L}\p{M}]+)` + `ByteLevel(use_regex=False)`) y normalización NFKC |
+| Parametros totales | No aplica (tokenizador, no modelo neuronal) |
 | Parametros activos | No aplica |
-| Longitud de contexto | No aplica; la model card indica que el ajuste de 8.192 es metadatos del tokenizador y que la capacidad de contexto la determina el modelo |
+| Longitud de contexto | No disponible (el tokenizador no define ventana de contexto; el "32K" del nombre se refiere al tamaño del vocabulario, no al contexto) |
 | Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Nepalí (ne), inglés (en) y nepalí romanizado |
-| Licencia | no disponible |
-| Formato de pesos | No aplica; artefacto de tokenizador cargable con `transformers.AutoTokenizer` |
-
-Detalles del vocabulario: 32.000 entradas compuestas por 256 símbolos de byte, 31.741 merges aprendidos y tres tokens de control. No hay IDs de relleno ni token desconocido.
-
-| ID | Token | Función |
-|---:|---|---|
-| 0 | `<\|endoftext\|>` | Padding |
-| 1 | `<\|im_start\|>` | Inicio de mensaje de chat |
-| 2 | `<\|im_end\|>` | Fin de mensaje y EOS |
+| Idiomas soportados | Nepalí (`ne`, devanagari y romanizado) e inglés (`en`) |
+| Licencia | No disponible |
+| Formato de pesos | Ficheros de tokenizador de `transformers` (`tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`); no son pesos neuronales |
+| Tamaño de vocabulario | 32.000 tokens (31.983 base, incluido `<unk>` con id 0, más 17 tokens especiales) |
+| Tokens especiales | `<|endoftext|>` (31993, pad), `<|im_start|>` (31994), `<|im_end|>` (31995, EOS), etiquetas think (31996-31997), `<tool_call>` y `</tool_call>` (31998-31999), entre otros |
+| Librería | `transformers` |
+| Normalización | NFKC |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador aplica normalización NFKC antes del pre-tokenizado a nivel de byte y aprende 31.741 merges BPE sobre un corpus de 480.520 filas deduplicadas (718.271.505 bytes UTF-8) procedente de 17 repositorios de Hugging Face. El muestreo se hizo con límites por fuente en orden de fichero, filtrando filas explícitas de validación, excluyendo vistas duplicadas de datasets y mezclando con semilla 42 antes de reservar ejemplos de evaluación. Las etiquetas de idioma provienen de metadatos de la fuente o del subconjunto seleccionado y son aproximadas en texto bilingüe.
+El componente es un tokenizador de subpalabras de tipo byte-level BPE. La cadena de procesamiento es: normalización Unicode NFKC, pre-tokenización con una expresión regular que agrupa letras (`\p{L}`) y marcas combinantes (`\p{M}`), y después `ByteLevel` con `use_regex=False` para que el splitting lo controle únicamente el paso anterior. El resultado es que cada grupo base+diacríticos del devanagari se trata como una unidad antes de aplicar BPE, en lugar de dejar que la regex por defecto de ByteLevel separe las marcas.
 
-La composición del corpus combina texto jurídico nepalí (sentencias del Tribunal Supremo, leyes y regulaciones, diccionario jurídico), corpus general en nepalí y romanizado, y texto en inglés. Las fuentes principales por número de filas son `agentlans/high-quality-english-sentences` (119.678), `himalaya-ai/nepali-tokenizer-corpus` (63.978), `chhatramani/Nepal_Legal_Acts_Regulation_Corpus_Structured` (47.128), `Salesforce/wikitext` (38.360) y `chhatramani/nepali-corpus-200k` (26.610). Los detalles de revisiones, campos, límites, tamaños de split y hashes están en `corpus_stats.json`, y las mediciones exactas y versiones de software en `tokenizer_meta.json`.
+El entrenamiento se realizó sobre el mismo corpus bilingüe deduplicado empleado para los tokenizadores NyayaLM de 64K. El repositorio incluye `corpus_stats.json` con las fuentes y recuentos del corpus, `tokenizer_meta.json` con los ajustes exactos de entrenamiento y el cuaderno `01_Tokenizer_Training_ScriptAware_32K.ipynb` con el procedimiento completo. No se especifican en la información disponible el número de tokens del corpus, la composición porcentual por fuente ni la proporción nepalí/inglés.
 
-La evaluación publicada mide eficiencia de codificación y reconstrucción, no razonamiento jurídico:
-
-| Muestra | Ejemplos | Tokens | Tokens por palabra | Bytes UTF-8 por token | Round trips NFKC |
-|---|---:|---:|---:|---:|---:|
-| Nepalí | 500 | 107.539 | 4,309 | 3,897 | 500 |
-| Inglés | 500 | 24.793 | 1,270 | 4,661 | 500 |
-| Nepalí romanizado | 300 | 12.477 | 1,811 | 4,062 | 300 |
-| Mixto | 300 | 14.559 | 3,033 | 4,001 | 300 |
-
-Los ejemplos son prefijos de como máximo 400 caracteres de filas reservadas; los mixtos recombinan prefijos de ocho palabras de los conjuntos inglés y nepalí y son dependientes entre sí. La comprobación de fuga no excluye todos los casi duplicados, pasajes compartidos u otros fragmentos del mismo caso.
+Los 17 tokens especiales están curados para un formato de chat con roles (`<|im_start|>`, `<|im_end|>`), modo de razonamiento mediante etiquetas think y llamadas a herramientas (`<tool_call>`, `</tool_call>`). Esto indica que el tokenizador está pensado para un LLM conversacional con soporte de agentes, aunque el modelo asociado no forma parte de este repositorio.
 
 ## Capacidades
 
-- Tokenización de nepalí en escritura devanagari, inglés y nepalí romanizado en un único vocabulario de 32.000 entradas.
-- Pre-tokenizado con regex de GPT-2 que puede separar marcas combinantes del devanagari de sus letras base.
-- Normalización NFKC previa al pre-tokenizado, con round trip completo en las 1.600 muestras evaluadas; puede alterar grafías Unicode.
-- Plantilla de chat con soporte para mensajes de sistema, usuario y asistente mediante los tokens `<|im_start|>` y `<|im_end|>`.
-- Token de padding (`<|endoftext|>`, ID 0) y EOS (`<|im_end|>`, ID 2); la codificación simple no añade EOS, por lo que hay que insertar `tok.eos_token_id` entre documentos empaquetados.
-- Sin token desconocido: cualquier byte es representable, lo que evita pérdidas en texto fuera de dominio.
-- Integración directa con `transformers.AutoTokenizer` y, según los tags del repositorio, con endpoints compatibles.
-- No ofrece generación de texto, razonamiento, código, visión ni tool calling: es un artefacto de tokenización, no un modelo.
+- Tokenización byte-level BPE de nepalí en devanagari, inglés y nepalí romanizado.
+- Preservación de marcas combinantes del devanagari junto a su letra base mediante pre-tokenizador script-aware.
+- Normalización Unicode NFKC previa a la tokenización.
+- Vocabulario de 32.000 tokens con 17 tokens especiales curados.
+- Soporte de plantilla de chat con roles vía `<|im_start|>` y `<|im_end|>`.
+- Soporte de modo de razonamiento mediante etiquetas think reservadas en el vocabulario.
+- Soporte de llamadas a herramientas mediante `<tool_call>` y `</tool_call>`.
+- Compatibilidad con la API `AutoTokenizer` de `transformers` y con endpoints compatibles (`endpoints_compatible`).
+- No es un modelo generativo: no produce texto, razonamiento, código ni visión por sí mismo.
 
 ## Casos de uso
 
-- Entrenamiento de modelos de lenguaje en nepalí e inglés: el tokenizador sirve como pieza base para preentrenar o afinar modelos desde cero sobre corpus mixtos, con ratios publicados de 4,309 tokens por palabra en nepalí y 1,270 en inglés que permiten estimar presupuesto de cómputo y longitud de secuencia.
-- Modelos jurídicos nepalíes: al incluir corpus de sentencias del Tribunal Supremo, leyes y diccionario jurídico, el vocabulario cubre terminología legal en devanagari con menos fragmentación, lo que reduce la longitud efectiva de documentos largos.
-- Procesamiento de nepalí romanizado: chats, reseñas y QA de comercio electrónico escritos en caracteres latinos se codifican con 1,811 tokens por palabra, útil para sistemas de atención al cliente o análisis de opiniones en ese registro.
-- Tokenización de texto bilingüe nepalí-inglés: en documentos mixtos (por ejemplo, contratos o artículos con citas en inglés) el ratio medido es de 3,033 tokens por palabra, adecuado para pipelines de clasificación o extracción sobre corpus legales bilingües.
-- Preprocesado de datasets para investigación: el repositorio documenta hashes, revisiones y estadísticas en `corpus_stats.json`, lo que facilita reproducir experimentos y auditar la composición del corpus de entrenamiento.
-- Empaquetado de documentos para preentrenamiento: con EOS explícito y token de padding definido, se puede construir un pipeline determinista de secuencias empaquetadas con máscara de pérdida en el padding.
-- Evaluación de eficiencia de tokenizadores: las métricas por idioma permiten comparar este vocabulario con otros tokenizadores nepalíes antes de decidir cuál usar en un proyecto.
+- Preprocesado de corpus jurídicos y administrativos en nepalí: el tokenizador mantiene unidas las marcas combinantes, de modo que términos legales en devanagari no se fragmentan de forma inconsistente entre documentos, lo que estabiliza las estadísticas de frecuencia y los embeddings del modelo posterior.
+- Entrenamiento de un LLM bilingüe nepalí-inglés desde cero: al fijar un vocabulario de 32.000 tokens compartido entre ambos idiomas, se reduce el tamaño de la matriz de embeddings y se evita duplicar vocabulario por idioma; el repositorio incluye el cuaderno de entrenamiento para reproducir el proceso.
+- Ajuste fino supervisado de un modelo de chat en nepalí: los tokens `<|im_start|>` y `<|im_end|>` permiten serializar conversaciones multi-turno con roles de sistema, usuario y asistente sin ambigüedad en los delimitadores.
+- Construcción de un asistente con llamadas a herramientas para consultas administrativas: los tokens `<tool_call>` y `</tool_call>` habilitan un formato de function calling consistente, útil para integrar el modelo con APIs de servicios públicos o bases de datos legales.
+- Análisis de longitud y coste de secuencias antes de entrenar: al ser un tokenizador aislado y ligero, permite medir la ratio de compresión sobre corpus nepalí frente a tokenizadores genéricos (por ejemplo, los de modelos multilingües de propósito general) y decidir si conviene reentrenar el vocabulario.
+- Normalización de texto mixto nepalí-inglés en pipelines de extracción de información: la combinación de NFKC y script-aware evita que variantes de normalización Unicode generen tokens distintos para el mismo texto, lo que reduce duplicados en índices de búsqueda y en tareas de deduplicación.
+- Evaluación comparativa de esquemas de tokenización: al existir una versión de 64K del mismo proyecto entrenada sobre el mismo corpus, se puede comparar directamente la eficiencia de compresión y la cobertura de vocabulario entre 32K y 64K con un único cambio de tokenizador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de modelos en la información disponible. Las únicas métricas publicadas son de eficiencia de codificación y reconstrucción del tokenizador:
-
-| Muestra | Tokens por palabra | Bytes UTF-8 por token | Round trips NFKC |
-|---|---:|---:|---:|
-| Nepalí | 4,309 | 3,897 | 500/500 |
-| Inglés | 1,270 | 4,661 | 500/500 |
-| Nepalí romanizado | 1,811 | 4,062 | 300/300 |
-| Mixto | 3,033 | 4,001 | 300/300 |
-
-La model card advierte explícitamente de que estas mediciones no evalúan razonamiento jurídico.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de compresión (tokens por palabra o por carácter), cobertura de vocabulario ni comparaciones cuantitativas con otros tokenizadores.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; un tokenizador no requiere GPU y ocupa del orden de unos pocos cientos de kilobytes en disco y memoria.
-- GPU recomendadas: ninguna; la carga con `AutoTokenizer.from_pretrained` funciona en CPU.
-- GPU de consumo: irrelevante para el tokenizador en sí; el hardware dependerá del modelo que se entrene o sirva con este vocabulario.
-- Opciones de despliegue: `transformers` (librería declarada), endpoints compatibles según los tags del repositorio; no se documentan ficheros GGUF ni integración con llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no aplica como modelo neuronal; el tokenizador es un componente de CPU que ocupa del orden de unos pocos megabytes en memoria (vocabulario de 32.000 entradas más ficheros de configuración).
+- GPU recomendadas: no aplica. La tokenización se ejecuta en CPU y no requiere aceleración.
+- GPU de consumo: no aplica; funciona en cualquier máquina, incluidos portátiles sin GPU.
+- Despliegue: se carga con `AutoTokenizer.from_pretrained` de `transformers`; es compatible con `endpoints_compatible` y puede servirse junto a cualquier modelo que use este vocabulario en servidores de inferencia (vLLM, TGI, llama.cpp) siempre que el formato de tokenizador sea convertible al backend correspondiente.
+- Latencia y throughput: no disponibles. Al ser una operación de CPU sobre texto, la latencia depende del volumen de texto y del número de hilos, no de la VRAM.
 
 ## Comparativa con modelos similares
 
-| Tokenizador | Tamaño de vocabulario | Idiomas | Licencia | Disponibilidad |
-|---|---:|---|---|---|
-| chhatramani/nyayalm-byte-bpe-scriptaware-32k | 32.000 | ne, en, nepalí romanizado | no disponible | Hugging Face, 0 descargas, 0 likes |
-| himalaya-ai/nepali-tokenizer-corpus (corpus usado como fuente) | no disponible | nepalí | no disponible | Hugging Face (dataset) |
-| Tokenizadores GPT-2 estándar | 50.257 | principalmente inglés | no disponible en esta ficha | Ampliamente disponibles |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los tokenizadores NyayaLM de 64K más allá de que comparten corpus y esquema de entrenamiento. La comparación se limita a lo que la información disponible permite afirmar:
 
-No se dispone de datos comparativos de rendimiento frente a otros tokenizadores nepalíes en la información proporcionada. Como referencia estructural, el vocabulario de 32.000 entradas es más pequeño que el de GPT-2 (50.257), lo que reduce el tamaño de la matriz de embeddings del modelo que lo use a cambio de una mayor fragmentación en inglés.
+| Tokenizador | Tamaño de vocabulario | Idiomas | Pre-tokenizador | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NyayaLM 32K script-aware (este) | 32.000 | ne, en | `Split([\p{L}\p{M}]+)` + `ByteLevel(use_regex=False)` | No disponible | Hugging Face, 0 descargas |
+| NyayaLM 64K (mismo proyecto) | 64.000 | ne, en | Script-aware, mismo corpus | No disponible | No disponible en la información proporcionada |
+| Tokenizadores multilingües genéricos de LLM abiertos | Variable (típicamente 32K-256K) | Decenas de idiomas | Regex ByteLevel estándar | Variable según modelo | Ampliamente disponibles |
+
+La diferencia principal frente a tokenizadores multilingües genéricos es el tratamiento explícito de las marcas combinantes del devanagari; no hay datos cuantitativos en la información disponible que permitan afirmar cuánto mejora la compresión.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni razona; cualquier expectativa de inferencia generativa es incorrecta.
-- La licencia no está disponible en la información proporcionada, por lo que no se puede confirmar el uso comercial sin consultar al autor.
-- El nombre del repositorio incluye `scriptaware`, pero el pre-tokenizador real es el estándar de GPT-2; no hay lógica específica de scripts más allá del regex de GPT-2.
-- La normalización NFKC puede cambiar grafías Unicode del texto original.
-- La codificación simple no añade EOS: hay que insertar `tok.eos_token_id` entre documentos empaquetados y enmascarar el padding en la pérdida.
-- Los IDs de token difieren de vocabularios NyayaLM anteriores, por lo que hay que recodificar los datasets antes de entrenar un modelo nuevo.
-- El ajuste de longitud de 8.192 es metadatos del tokenizador y no implica capacidad de contexto.
-- Las etiquetas de idioma del corpus son aproximadas en texto bilingüe y las fuentes grandes pueden tener sesgo de orden.
-- La comprobación de fuga entre entrenamiento y evaluación no excluye casi duplicados ni pasajes compartidos.
-- Las métricas publicadas miden eficiencia de codificación, no calidad lingüística ni jurídica.
-- El repositorio tiene 0 descargas y 0 likes, sin validación externa conocida.
+- Cobertura lingüística restringida a nepalí e inglés; el comportamiento sobre otros idiomas o sobre devanagari de lenguas distintas (hindi, maratí) no está documentado.
+- El nepalí romanizado se menciona como incluido en el entrenamiento, pero no se especifica su proporción en el corpus ni métricas de cobertura para esa variante.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido, lo que es un bloqueo para producción hasta que el autor la especifique.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado; no hay evidencia pública de uso en producción ni de revisión por terceros.
+- La model card muestra un ejemplo de carga con el identificador `chhatramani/nyayalm-byte-bpe-scriptaware-32k-v2`, distinto del identificador del repositorio (`...-32k`); conviene verificar qué artefacto corresponde a cada nombre antes de integrarlo.
+- El nombre "32K" se refiere al tamaño del vocabulario, no a la longitud de contexto; no debe interpretarse como ventana de contexto del modelo asociado.
+- Un vocabulario de 32.000 tokens puede tener menor cobertura de términos nepalíes poco frecuentes que una versión de 64K, con más fragmentación en dominios especializados; no hay métricas publicadas para confirmarlo.
+- No se especifican los datos exactos de entrenamiento en la información disponible; los ficheros `corpus_stats.json` y `tokenizer_meta.json` del repositorio son la fuente a consultar.
+- Al no añadir `BOS` automáticamente y usar `<|im_end|>` como `EOS`, cualquier integración debe configurar explícitamente esos identificadores para evitar errores silenciosos en el formateo de secuencias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/chhatramani/nyayalm-byte-bpe-scriptaware-32k
-- Datasets citados en la model card:
-  - https://huggingface.co/datasets/Salesforce/wikitext
-  - https://huggingface.co/datasets/agentlans/high-quality-english-sentences
-  - https://huggingface.co/datasets/asal10/nepal-supremecourt-judgments-cleaned
-  - https://huggingface.co/datasets/chhatramani/Nepal_Legal_Acts_Regulation_Corpus_Structured
-  - https://huggingface.co/datasets/chhatramani/NyayaLM_final_pretraning_dataset_medium
-  - https://huggingface.co/datasets/chhatramani/nepal-legal-dictionary-pretraining-corpus
-  - https://huggingface.co/datasets/chhatramani/nepal_legal_acts_corpus_english
-  - https://huggingface.co/datasets/chhatramani/nepal_legal_acts_corpus_nepali
-  - https://huggingface.co/datasets/chhatramani/nepali-corpus-200k
-  - https://huggingface.co/datasets/chhatramani/nepali-vyakaran-pretraining-corpus
-  - https://huggingface.co/datasets/dineshkarki/ecommerce-qa-nepali-roman-sharegpt
-  - https://huggingface.co/datasets/gahann/Nepali_law_articles_corpus
-  - https://huggingface.co/datasets/himalaya-ai/gpt2-pretrain-corpus
-  - https://huggingface.co/datasets/himalaya-ai/nepali-tokenizer-corpus
-  - https://huggingface.co/datasets/himalaya-ai/sangraha_nepali
-  - https://huggingface.co/datasets/manojbaniya/roman-nepali-alpaca
-  - https://huggingface.co/datasets/nabin2004/Wikipedia_Nepali_Articles_Dump_Dataset_Text_corpus
-- Ficheros de metadatos en el repositorio: `corpus_stats.json` y `tokenizer_meta.json` (enlaces relativos al repositorio de Hugging Face)
+- Repositorio del tokenizador (incluye `corpus_stats.json`, `tokenizer_meta.json` y `01_Tokenizer_Training_ScriptAware_32K.ipynb`): https://huggingface.co/chhatramani/nyayalm-byte-bpe-scriptaware-32k/tree/main
+- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios de código o demos.

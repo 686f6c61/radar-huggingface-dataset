@@ -2,110 +2,96 @@
 
 ## Resumen
 
-`Hooshaai/qwen-2.5-0.5b-simple-ssm-wikitext2` es un checkpoint experimental derivado de Qwen2.5-0.5B en el que se han sustituido quirúrgicamente los bloques de atención del decodificador por un operador de espacio de estados simplificado denominado `simple_ssm`, perteneciente al registro `ATTENTION_REGISTRY` del proyecto NeuralOps. El autor del repositorio es Hooshaai; el trabajo se apoya en la infraestructura y los scripts publicados por el proyecto NeuralOps (tahamajs). No es un modelo entrenado desde cero, sino un ejercicio de cirugía arquitectónica seguido de una destilación de conocimiento en dos etapas para recuperar capacidad predictiva tras el trasplante.
+`Hooshaai/qwen-2.5-0.5b-simple-ssm-wikitext2` es un checkpoint experimental derivado de `Qwen/Qwen2.5-0.5B` en el que se han sustituido quirúrgicamente 18 de las 24 capas de atención del decodificador por el módulo `simple_ssm` (Simple State Space Attention Block), un operador de atención subcuadrática del registro `ATTENTION_REGISTRY` de la librería NeuralOps. Lo desarrolla Hooshaai (Mohammad Taha Majlesi) como parte del proyecto NeuralOps Qwen Attention Zoo, un banco de pruebas para evaluar operadores de atención alternativos sobre modelos Qwen2.5.
 
-La motivación es exploratoria: evaluar si un bloque SSM ligero puede reemplazar la atención cuadrática en un transformer pequeño preentrenado sin reentrenar desde cero, y medir el coste de recuperación mediante destilación sobre WikiText-2. El modelo base Qwen2.5-0.5B tiene 0,49 mil millones de parámetros, 24 capas y una ventana de contexto nativa de 32 768 tokens; el checkpoint resultante conserva la tokenizadora y la mayor parte de los pesos del modelo original, con solo 77,26 MB de pesos de atención reemplazados.
+El objetivo no es ofrecer un modelo de producción, sino medir la viabilidad de sustituir atención cuadrática por bloques SSM simplificados y recuperar capacidad mediante destilación de conocimiento en dos etapas. El resultado es un modelo de 0,5B de parámetros con arquitectura híbrida 3:1 (18 capas `simple_ssm` y 6 capas de atención cuadrática original en los índices 3, 7, 11, 15, 19 y 23) que alcanza una perplejidad de 12092,24 en WikiText-2 tras la destilación, frente a 912875,13 antes de ella.
 
-El resultado es, en la práctica, un artefacto de investigación con una perplejidad muy elevada (12 092,24 en la validación de WikiText-2), muy lejos de la del modelo base. Es relevante ahora porque documenta de forma transparente una técnica emergente —el trasplante de módulos de atención subcuadrática sobre modelos densos existentes— y porque publica toda la telemetría del proceso, algo poco habitual en checkpoints de este tipo.
+Su relevancia es metodológica: documenta de forma transparente el coste de la cirugía de atención y la recuperación parcial lograda con 53 pasos de destilación (181,1 s), lo que lo convierte en una referencia útil para investigadores que exploran arquitecturas híbridas SSM/attention y para quienes necesitan reproducir el pipeline completo con la librería NeuralOps.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con 18/24 capas de atención sustituidas por `SimpleSSM`; patrón híbrido `hybrid_3_1` con 6 capas de atención cuadrática preservadas en los índices [3, 7, 11, 15, 19, 23] |
-| Parametros totales | 0,49 mil millones (heredados de Qwen2.5-0.5B); pesos de atención reemplazados: 77,26 MB |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Qwen2.5-0.5B soporta 32 768 tokens; el fine-tuning se realizó con `seq_len=512`) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer Qwen2 con cirugía de atención híbrida 3:1 (`hybrid_3_1`): 18/24 capas `simple_ssm` + 6/24 capas de atención cuadrática original (índices 3, 7, 11, 15, 19, 23) |
+| Parametros totales | 0,5B (heredados de Qwen/Qwen2.5-0.5B; el repo solo contiene pesos de atención) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el entrenamiento usó `seq_len=512`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (`attention_weights.safetensors`), más `config.json` y `tokenizer.json` |
-| Librería | `neuralops` |
-| Modelo base | Qwen/Qwen2.5-0.5B |
-| Dataset de entrenamiento | Salesforce/wikitext, `wikitext-2-raw-v1` |
-| Tamaño del repositorio | 0,1 GB |
+| Formato de pesos | safetensors (`attention_weights.safetensors`, 77,26 MB) + `config.json` (2,2 KB) + `tokenizer.json` (10,89 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B, un transformer decoder-only con 24 capas, `hidden_size=896`, 14 cabezas de consulta y 2 cabezas KV (GQA con `head_dim=64`). La intervención reemplaza 18 de las 24 capas de atención por el bloque `SimpleSSM` mediante `QwenAttentionAdapter`, que realiza una expansión 14:2 de las cabezas KV y respeta el contrato de una única `o_proj`. Se conservan 6 capas de atención cuadrática completa como anclas en los índices [3, 7, 11, 15, 19, 23], dando lugar al patrón intercalado 3:1 (`hybrid_3_1`). El módulo `SimpleSSM` declara soporte causal, bidireccional y de atención cruzada, pero no soporte nativo de GQA ni de RoPE.
+El modelo parte de `Qwen/Qwen2.5-0.5B` (14 cabezas de query, 2 cabezas KV, `head_dim=64`, `hidden_size=896`, GQA 14:2) y aplica el patrón de cirugía `hybrid_3_1`: 18 de las 24 capas del decodificador se sustituyen por `simple_ssm` mediante `QwenAttentionAdapter`, que expande automáticamente las cabezas KV cuando es necesario (expansión 7x) y respeta el contrato de `o_proj` único. Las 6 capas restantes conservan atención cuadrática completa como anclas. El módulo `simple_ssm` soporta causalidad, bidireccionalidad y cross-attention, pero no GQA nativo ni RoPE.
 
-El entrenamiento es una destilación de conocimiento en dos etapas sobre WikiText-2, con `seq_len=512`, `grad_accum=4` y `topk=64`. La etapa 1 (alineación con backbone congelado) duró 16 pasos (54,7 s) y usó MSE y coseno sobre estados ocultos por capa con peso 0,25, con `lm_head` desactivado. La etapa 2 (destilación multi-capa de representaciones) duró 37 pasos (126,1 s) con peso 0,50. En total, 53 pasos de optimización en 181,1 s, con un pico de VRAM de 11 207 MB en FP16 con autocast y parámetros maestros en FP32. La perplejidad causal pasó de 912 875,13 (baseline cero-shot tras la cirugía) a 12 092,24 tras la destilación, una delta de −900 782,89.
+El entrenamiento es una destilación de conocimiento en dos etapas sobre WikiText-2 (`Salesforce/wikitext`, `wikitext-2-raw-v1`). La etapa 0 (post-cirugía, sin entrenar) da una perplejidad de 912875,13. La etapa 1 (alineamiento con backbone congelado, 16 pasos, 54,7 s) omite `lm_head` y usa MSE y coseno por capa con peso 0,25. La etapa 2 (destilación multi-capa de representaciones, 37 pasos, 126,1 s) repite el esquema con peso 0,50. En total: 53 pasos, 181,1 s, `seq_len=512`, `grad_accum=4`, `topk=64`, VRAM pico de 11207 MB en FP16 con parámetros maestros FP32. La perplejidad final es 12092,24 (delta de -900782,89).
 
 ## Capacidades
 
-- Generación de texto autoregresiva causal, heredada de la cabeza `lm_head` y la tokenizadora de Qwen2.5-0.5B.
-- El módulo `SimpleSSM` declara soporte causal, bidireccional y de atención cruzada a nivel de bloque, aunque el checkpoint se publica para uso causal.
-- Capacidad multilingüe limitada al inglés según la model card, pese a que el modelo base es multilingüe.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta modo de pensamiento (`thinking`), visión, audio ni otras modalidades.
-- La perplejidad publicada (12 092,24) sugiere una calidad de generación muy degradada respecto al modelo base, por lo que las capacidades prácticas son limitadas.
+- Generación de texto causal autorregresiva en inglés (pipeline `text-generation`).
+- Conversación multi-turno básica, heredada del tokenizer y del modelo base Qwen2.5-0.5B.
+- Capacidad de ejecutar el módulo `simple_ssm` en modo causal, bidireccional y cross-attention a nivel de bloque.
+- Integración con la librería NeuralOps (`neuralops.hub.load_surgeried_model`) y con el flujo manual `transformers` + `apply_qwen_attention_surgery`.
+- No hay evidencia en la información disponible de soporte de tool calling, razonamiento multi-paso, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigación sobre atención subcuadrática: el checkpoint sirve como referencia reproducible para estudiar cómo afecta la sustitución de atención cuadrática por SSM en un transformer preentrenado, usando los scripts de NeuralOps y la telemetría publicada.
-- Reproducción de experimentos de cirugía arquitectónica: permite validar el pipeline `apply_qwen_attention_surgery` con el patrón `hybrid_3_1` y comparar la recuperación de perplejidad con otras variantes del `ATTENTION_REGISTRY`.
-- Estudio de destilación de conocimiento en dos etapas: los datos de las etapas 1 y 2 (pasos, tiempos, pesos de MSE/coseno) permiten analizar la eficiencia de la alineación con backbone congelado frente a la destilación multi-capa.
-- Benchmark de eficiencia de bloques SSM: útil para medir coste de memoria y tiempo de entrenamiento de módulos SSM en GPUs de gama media (pico de 11,2 GB de VRAM).
-- Docencia y divulgación: ejemplo didáctico de cómo se trasplanta un módulo de atención y de por qué la perplejidad puede degradarse varios órdenes de magnitud sin un reentrenamiento adecuado.
-- Pruebas de integración de la librería `neuralops`: el `load_surgeried_model` del hub NeuralOps permite cargar el checkpoint en una línea, lo que facilita tests de humo de la infraestructura.
+- Investigación en arquitecturas híbridas SSM/attention: el checkpoint permite reproducir el pipeline de cirugía y destilación sobre Qwen2.5-0.5B para comparar `simple_ssm` con otros operadores del `ATTENTION_REGISTRY` bajo las mismas condiciones.
+- Benchmarking de atención subcuadrática: sirve como punto de referencia con perplejidad medida (12092,24 en WikiText-2) para evaluar si un nuevo operador del zoo mejora o empeora el patrón `hybrid_3_1`.
+- Estudio del coste de la cirugía: la telemetría de las etapas 0, 1 y 2 (912875,13 → 12092,24 en 53 pasos) permite analizar cuánta capacidad se pierde al sustituir atención y cuánta se recupera con destilación.
+- Validación de la librería NeuralOps: útil para probar `load_surgeried_model` y el adaptador `QwenAttentionAdapter` en un caso real con pesos publicados y métricas declaradas.
+- Docencia y divulgación técnica: ejemplo reproducible y de bajo coste (0,5B, 181 s de entrenamiento, 11 GB de VRAM) para explicar destilación de conocimiento por capas y cirugía de módulos de atención.
+- Prototipado de inferencia con memoria reducida: al sustituir 18 capas de atención cuadrática por SSM, el checkpoint es un banco de pruebas para medir consumo de memoria y latencia frente al Qwen2.5-0.5B original en secuencias largas.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` (no verificados):
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Benchmark | Dataset / split | Métrica | Valor |
+| Metrica | Dataset | Split | Valor |
 |---|---|---|---|
-| Causal Language Modeling | Salesforce/wikitext, `wikitext-2-raw-v1`, validation | Perplejidad | 12 092,24 |
+| Perplejidad (causal LM) | Salesforce/wikitext (`wikitext-2-raw-v1`) | validation | 12092,24 |
+| Perplejidad pre-destilación (etapa 0) | Salesforce/wikitext (`wikitext-2-raw-v1`) | validation | 912875,13 |
 
-Telemetría de entrenamiento publicada en la model card:
-
-| Métrica / etapa | Valor |
-|---|---|
-| Perplejidad causal pre-KD (etapa 0, cero-shot tras cirugía) | 912 875,13 |
-| Perplejidad causal post-KD (validación) | 12 092,24 |
-| Delta de perplejidad | −900 782,89 |
-| Etapa 1 (alineación con backbone congelado) | 16 pasos, 54,7 s |
-| Etapa 2 (destilación multi-capa) | 37 pasos, 126,1 s |
-| Pasos totales / tiempo total | 53 pasos / 181,1 s |
-| VRAM pico | 11 207 MB |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo en FP16 ocupa aproximadamente 1 GB (0,49 mil millones de parámetros); el pico de entrenamiento documentado fue de 11 207 MB, pero la inferencia es mucho más ligera.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16; una RTX 3060, RTX 4060 o superior es suficiente.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas consumer modernas (RTX 20xx en adelante) e incluso en algunas integradas con suficiente memoria compartida.
-- Opciones de despliegue: el checkpoint requiere la librería `neuralops` y los scripts de cirugía (`apply_qwen_attention_surgery`) para cargarse; no se documenta compatibilidad directa con vLLM, llama.cpp, Ollama o TGI. El repo pesa 0,1 GB.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento consumió 11207 MB de pico en FP16 con parámetros maestros FP32. Para inferencia en FP16 de un modelo de 0,5B se espera un consumo del orden de 1-2 GB, pero no está confirmado en la información proporcionada.
+- GPU recomendadas: no disponible. El entrenamiento se ejecutó en una GPU con al menos 11,2 GB de VRAM (compatible con RTX 3080/4080/4090 o superiores).
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más en FP16, aunque no hay datos confirmados.
+- Opciones de despliegue: `neuralops.hub.load_surgeried_model`, o bien `transformers` + `apply_qwen_attention_surgery` + carga de `attention_weights.safetensors`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/qwen-2.5-0.5b-simple-ssm-wikitext2` | 0,49 B | No disponible | 12 092,24 | MIT | Hugging Face (326 descargas) |
-| Qwen/Qwen2.5-0.5B (base) | 0,49 B | 32 768 tokens | No disponible en la información | Apache 2.0 (según el modelo base) | Hugging Face |
-| Otras variantes del Qwen Attention Zoo (NeuralOps) | 0,49 B | No disponible | No disponible | MIT | Hugging Face |
+| Hooshaai/qwen-2.5-0.5b-simple-ssm-wikitext2 | 0,5B | no disponible | PPL 12092,24 en WikiText-2 (declarada) | MIT | Hugging Face, pesos de atención únicamente |
+| Qwen/Qwen2.5-0.5B | 0,5B | 32K (según documentación del modelo base, no incluida en la información proporcionada) | no disponible en la información | Apache 2.0 (modelo base) | Hugging Face, pesos completos |
+| Otros operadores del NeuralOps Attention Zoo | 0,5B | no disponible | no disponible | MIT (librería) | Repositorio NeuralOps / Hooshaai |
 
-No se dispone de datos de perplejidad del modelo base ni de otras variantes del zoo en la información proporcionada, por lo que la comparación cuantitativa directa no es posible.
+La comparación directa con el Qwen2.5-0.5B original no es posible con los datos disponibles: la model card no incluye la perplejidad del modelo base en WikiText-2, por lo que no se puede cuantificar la degradación respecto al original.
 
 ## Limitaciones y advertencias
 
-- Perplejidad de validación muy elevada (12 092,24), varios órdenes de magnitud por encima de lo esperable en un modelo de 0,5 B; la calidad de generación es previsiblemente muy baja.
-- Entrenamiento muy corto (53 pasos, 181 s) y sobre un único dataset (WikiText-2), lo que limita la generalización.
-- Solo se declara soporte de inglés, pese a que el modelo base es multilingüe.
-- El módulo `SimpleSSM` no soporta GQA nativo ni RoPE, lo que puede afectar a la coherencia en contextos largos.
-- Requiere la librería `neuralops` y scripts de cirugía específicos; no es un checkpoint estándar de `transformers` cargable con `AutoModelForCausalLM.from_pretrained` sin pasos adicionales.
-- Licencia MIT, lo que permite uso comercial, pero el checkpoint deriva de Qwen2.5-0.5B (Apache 2.0); conviene revisar las condiciones del modelo base.
-- Riesgo elevado de alucinación y de texto incoherente dada la perplejidad reportada.
-- No se documentan sesgos específicos, pero al entrenarse solo sobre WikiText-2 (texto enciclopédico en inglés) el modelo no está alineado ni filtrado.
-- No apto para producción sin una evaluación adicional exhaustiva.
+- Perplejidad muy alta (12092,24 en WikiText-2): el modelo está lejos de ser utilizable en producción; la destilación solo recupera una fracción de la capacidad perdida tras la cirugía.
+- Solo contiene pesos de atención (`attention_weights.safetensors`): es necesario descargar el modelo base `Qwen/Qwen2.5-0.5B` y aplicar la cirugía para poder ejecutarlo.
+- Entrenado únicamente en inglés y sobre WikiText-2, un corpus enciclopédico; el dominio y el multilingüismo son muy limitados.
+- Riesgo elevado de alucinación y de generación incoherente dado el nivel de perplejidad.
+- El módulo `simple_ssm` no soporta GQA nativo ni RoPE; el adaptador expande cabezas KV 7x, lo que puede afectar a la eficiencia real frente a la atención original.
+- Los resultados de benchmarks son declarados por el autor y están marcados como `verified: false`.
+- La model card cita el repositorio `tahamajs/qwen-2.5-0.5b-simple-ssm-wikitext2` en los ejemplos de código, distinto del ID `Hooshaai/qwen-2.5-0.5b-simple-ssm-wikitext2`; conviene verificar cuál está activo antes de usarlo.
+- Licencia MIT para el checkpoint, pero el modelo base Qwen2.5-0.5B tiene su propia licencia (Apache 2.0 según la documentación habitual de Qwen, no confirmada en la información proporcionada); revisar ambas antes de uso comercial.
+- Fecha de creación declarada en 2026; verificar la vigencia y el mantenimiento del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hooshaai/qwen-2.5-0.5b-simple-ssm-wikitext2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps (MIT): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
-- Repositorio de referencia citado en la model card: https://huggingface.co/tahamajs/qwen-2.5-0.5b-simple-ssm-wikitext2
+- Organización Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
+- GitHub de Hoosha AI: https://github.com/Hooshaai
+- Blog de investigación: https://hooshaai.substack.com/
+- Dataset de resultados: https://huggingface.co/datasets/Hooshaai/neuralops-results
+- Librería NeuralOps: https://github.com/tahamajs/NeuralOps
+- Dataset de entrenamiento: https://huggingface.co/datasets/Salesforce/wikitext

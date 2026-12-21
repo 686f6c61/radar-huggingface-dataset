@@ -2,110 +2,92 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion GGUF en formato Q4_K_M del modelo Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated, una variante "abliterated" (con los mecanismos de rechazo suprimidos) del Qwen3.8 de 27B, especializada en generacion de codigo y con modo de razonamiento eficiente. Lo publica el usuario Atlas3D, no el desarrollador original del modelo base, y su interes principal es que empaqueta los pesos en un unico fichero de 16,8 GB que cabe en una GPU de consumo de 24 GB manteniendo una ventana de contexto de 65.536 tokens.
+Este repositorio contiene una cuantizacion GGUF en formato Q4_K_M del modelo Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated, publicado por el usuario Atlas3D bajo licencia Apache-2.0. Se trata de un fine-tune derivado de la familia Qwen 3.8 de 27B orientado a generacion de codigo y razonamiento, que ha sido sometido a un proceso de "abliteration" (eliminacion de mecanismos de rechazo) por parte de huihui-ai y posteriormente cuantizado a 4 bits para su ejecucion local con llama.cpp.
 
-El modelo base procede de huihui-ai, que a su vez deriva de la familia Qwen3.5 (arquitectura declarada en la cabecera GGUF como `qwen35`). Cuenta con 27.320.697.856 parametros totales y una innovacion destacable: conserva los tensores de prediccion multi-token (MTP, `nextn_predict_layers = 1`), lo que permite decodificacion especulativa autocontenida en llama.cpp sin un modelo borrador separado.
+El archivo GGUF pesa 16,81 GB (15,66 GiB), contiene 866 tensores con arquitectura `qwen35` y preserva la capa de prediccion especulativa MTP (`nextn_predict_layers = 1`, 15 tensores `blk.64.*`), lo que permite a llama.cpp realizar decodificacion especulativa nativa. El modelo esta pensado para inferencia local en una unica GPU de 24 GB de VRAM con ventanas de contexto de hasta 65.536 tokens; los metadatos del GGUF declaran un limite de 262.144 tokens, aunque no verificado.
 
-Es relevante ahora porque demuestra un patron de publicacion cada vez mas comun: cuantizaciones comunitarias de modelos derivados, con documentacion honesta sobre lo que no se ha medido. El autor declara explicitamente que no existen metricas de fidelidad de cuantizacion (KL, perplejidad, benchmarks de codigo) frente a los pesos BF16 originales, y que el comportamiento multimodal no esta verificado porque el repositorio no incluye proyector de vision.
+Su relevancia radica en ofrecer un modelo de 27B con capacidades de codigo y razonamiento ejecutable en hardware de consumo, con soporte de decodificacion especulativa y etiqueta `image-text-to-text` (aunque el proyector de vision no viene incluido). Es importante senalar que el autor no ha publicado benchmarks de calidad, divergencia KL ni evaluaciones de seguridad para este archivo concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `qwen35` (familia Qwen3.5) con MTP (`nextn_predict_layers = 1`) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65.536 tokens en la configuracion recomendada; limite declarado en metadatos GGUF de 262.144 tokens |
-| Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
+| Arquitectura | qwen35 (transformer denso con capa MTP de prediccion especulativa) |
+| Parametros totales | 27.320.697.856 (~27,3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65.536 tokens verificados en uso diario; 262.144 tokens como limite en metadatos GGUF (no verificado) |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo; `general.file_type = 15`, sin imatrix) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF v3, 866 tensores, `general.file_type = 15` (Q4_K_M) |
-| Tamano del fichero | 16.810.715.136 bytes (SHA-256 `299b3c3d0e8713a99b0c926ebb85d79370fce27cee166decc3e3a7217c06fed6`) |
-| Proyector de vision | no incluido en el repositorio (`--mmproj` externo necesario) |
-| Libreria | llama.cpp / GGUF |
-| Descargas | 684 |
-| Fecha de creacion | 2026-11-09 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF v3 (866 tensores) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de la familia Qwen3.5 con 27.320 millones de parametros. La cabecera GGUF declara `qwen35.nextn_predict_layers = 1` y 15 tensores `blk.64.*` (incluidos los `blk.64.nextn.*`), lo que habilita la decodificacion especulativa MTP dentro de llama.cpp mediante `--spec-type draft-mtp`. El modelo base incorpora un modo de razonamiento "EfficientThink" y un ajuste orientado a codigo ("Coder390"), y ha sido sometido a abliteration, un proceso de edicion de pesos que elimina direcciones de activacion asociadas al rechazo de peticiones.
+El modelo subyacente es un transformer denso de 27,3 mil millones de parametros de la familia Qwen 3.8, especializado en codigo y razonamiento ("Coder390-EfficientThink"). La cadena de derivacion es: `nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2` como checkpoint base, sobre el que huihui-ai aplico abliteration, y finalmente Atlas3D realizo la cuantizacion Q4_K_M. El nombre del checkpoint base sugiere un entrenamiento SFT con RLOO (REINFORCE Leave-One-Out) y soporte de MTP (Multi-Token Prediction).
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo base. Tampoco se documenta el proceso de cuantizacion: el autor reconoce que no archiva el log de conversion ni dispone de evaluacion de fidelidad frente a BF16. La cuantizacion es Q4_K_M simple, sin imatrix calibrada, decision tomada para encajar en 24 GB de VRAM con 65.536 tokens de contexto. El campo `general.base_model.0.repo_url` de la cabecera apunta al repositorio upstream de `nerkyor` y no al checkpoint abliterated de `huihui-ai`.
+La innovacion tecnica destacable es la preservacion de la capa MTP (`nextn_predict_layers = 1`), que permite a llama.cpp ejecutar decodificacion especulativa con `--spec-type draft-mtp`. El proceso de abliteration elimina los mecanismos de rechazo del modelo, de modo que no incorpora guardrails de seguridad. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni detalles del proceso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y codigo, con especializacion declarada en programacion (sufijo "Coder390").
-- Razonamiento con modo de pensamiento eficiente ("EfficientThink"), que segun la denominacion del modelo base reduce el coste de tokens de razonamiento.
-- Decodificacion especulativa MTP autocontenida: el propio modelo actua como borrador de si mismo en llama.cpp.
-- Soporte de conversacion multi-turno (tag `conversational`).
-- Tool calling y function calling: no confirmado en la informacion disponible; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia, pero no se detalla.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explicitamente.
-- Multimodal (image-text-to-text): declarado en el pipeline tag, pero sin proyector incluido; requiere un `.mmproj-f16.gguf` externo (por ejemplo, el de mradermacher) y no hay benchmark multimodal archivado.
-- Multilingue: no disponible.
-- Modo sin censura (abliterated): el autor advierte que no se ha medido la tasa de rechazo ni existe evaluacion de seguridad sobre esta cuantizacion.
+- Generacion de texto y razonamiento en un modelo de 27B con modo "thinking" eficiente (segun el nombre EfficientThink).
+- Generacion y asistencia de codigo, con especializacion declarada en el nombre del checkpoint (Coder390).
+- Capacidades multimodales declaradas en la pipeline tag `image-text-to-text`, pero requieren un proyector de vision externo (`.mmproj-f16.gguf`), que no viene incluido en el repositorio.
+- Decodificacion especulativa nativa mediante la capa MTP, con hasta 2 tokens de borrador (`--spec-draft-n-max 2`).
+- Conversacion multi-turno (tag `conversational`).
+- El modelo esta "abliterated" y "uncensored": no aplica filtros de rechazo en sus respuestas.
+- No se especifica soporte de tool calling, function calling ni uso de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia de programacion local: con 27B parametros en Q4_K_M y 65.536 tokens de contexto, el modelo puede mantener conversaciones largas sobre un repositorio de codigo en una sola GPU de 24 GB, sin depender de servicios en la nube.
-- Generacion de codigo en pipelines de CI/CD: el formato GGUF permite desplegarlo con llama.cpp o llama-server en infraestructura propia; la decodificacion MTP acelera la generacion de parches y tests en entornos con GPU modesta.
-- Razonamiento sobre documentacion tecnica extensa: la ventana de 65.536 tokens admite cargar manuales, especificaciones o ficheros README completos y hacer preguntas sobre ellos en una sola pasada.
-- Prototipado de agentes de codigo: la combinacion de modo de razonamiento y contexto largo permite iteraciones multi-paso sobre tareas de refactorizacion, aunque el soporte de tool calling no esta confirmado y habria que validarlo.
-- Investigacion sobre abliteration y seguridad: util para estudiar el comportamiento de modelos con los rechazos suprimidos en un entorno controlado y con pesos abiertos, comparando respuestas frente a la variante no abliterated.
-- Despliegue en estaciones de trabajo con RTX 3090 o 4090: el fichero de 16,8 GB cabe en 24 GB de VRAM dejando margen para cache KV; el autor reporta cargas exitosas con `-ngl 999 -c 65536 -np 1`.
-- Experimentacion con decodificacion especulativa: sirve como banco de pruebas para medir la aceptacion de borradores MTP en llama.cpp sobre hardware de consumo.
+- **Asistente de programacion local**: el modelo puede generar y revisar codigo en un entorno sin conexion, ejecutandose en una RTX 3090 de 24 GB con Q4_K_M y contexto de 65.536 tokens, lo que permite cargar repositorios de tamano medio en la ventana de contexto.
+- **Autocompletado y generacion de codigo en IDE**: integrado via `llama-server` como backend compatible con la API de OpenAI, puede servir peticiones de completado con decodificacion especulativa MTP para reducir latencia por token generado.
+- **Razonamiento tecnico de contexto largo**: con 65.536 tokens verificados, es adecuado para analizar documentacion extensa, ficheros de configuracion o logs largos en una sola pasada.
+- **Investigacion en seguridad y alineamiento**: al estar abliterated y sin guardrails, sirve como objeto de estudio para medir tasas de rechazo, sesgos y comportamiento de modelos sin filtros, siempre en entornos controlados.
+- **Procesamiento de imagenes con proyector externo**: aunque el repo no incluye `--mmproj`, el modelo puede procesar imagenes si se le proporciona un proyector externo compatible (por ejemplo, de `mradermacher/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF`).
+- **Prototipado de pipelines de inferencia con MTP**: permite experimentar con decodificacion especulativa en llama.cpp (`--spec-type draft-mtp`) y medir tasas de aceptacion de borrador en un modelo denso de 27B.
+- **Generacion de codigo en entornos air-gapped**: al ser un GGUF autonomo de 16,81 GB, puede desplegarse en maquinas sin acceso a internet para tareas de codigo y documentacion tecnica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explicitamente la ausencia de metricas de calidad (KL divergence, acuerdo top-1, perplejidad, benchmarks de codigo) frente a los pesos BF16 upstream, y marca esa afirmacion como `untested`.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no existen metricas de calidad (divergencia KL, top-1 agreement, perplejidad ni puntuaciones de codigo) para este archivo GGUF frente a los pesos BF16 originales, y que la comparativa planificada nunca se completo.
 
-Los unicos datos de rendimiento son logs de servidor no archivados, en un unico RTX 3090 (24 GB) con llama.cpp master `f74e2fa`, con peticiones de menos de 100 tokens y buckets de aceptacion `0-40%` y `55-80%` omitidos:
-
-| Metrica | Valor reportado |
-|---|---|
-| Throughput en bandas de aceptacion reportadas | 42,5 / 56,6 / 62,9 tokens/s |
-| Throughput con peticiones de >= 2.000 tokens | 74 tokens/s |
-| Hardware | RTX 3090 24 GB, `-ngl 999 -c 65536 -np 1 --spec-type draft-mtp --spec-draft-n-max 2` |
-
-Estos valores no estan validados de forma aislada ni controlada y no deben extrapolarse a otras GPU, drivers, caches KV cuantizadas o commits de llama.cpp.
+Los unicos datos de rendimiento son de logs diarios no archivados en una RTX 3090 (24 GB) con `llama.cpp` master `f74e2fa` (2026-10-16), con otras cargas en el host: medianas de 42,5-62,9 tok/s en distintas bandas de aceptacion de borrador, excluyendo peticiones de menos de 100 tokens y las bandas de aceptacion 0-40% y 55-80%.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q4_K_M ocupa 16,8 GB; con cache KV para 65.536 tokens y overhead de llama.cpp, se necesita una GPU de 24 GB para la configuracion recomendada.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para la configuracion validada por el autor; A100 40/80 GB o H100 para contextos cercanos al limite de 262.144 tokens o mayor paralelismo (`-np > 1`).
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB; en 16 GB no cabe el modelo completo y requeriria offload parcial a CPU, con caida de rendimiento no medida.
-- Opciones de despliegue: llama.cpp (llama-server, `--spec-type draft-mtp`), y por extension cualquier frontend compatible con GGUF (Ollama, LM Studio) aunque la decodificacion MTP puede no estar soportada en todas las versiones.
-- Latencia y throughput: 42,5 a 62,9 tokens/s en peticiones cortas y 74 tokens/s en peticiones de 2.000 tokens o mas, segun logs no archivados en RTX 3090; sin datos para otras GPU.
-- Vision: requiere proyector externo `.mmproj-f16.gguf`; el autor lo ejecuto en CPU.
+- **VRAM estimada**: el archivo Q4_K_M ocupa 16,81 GB (15,66 GiB); con KV cache para 65.536 tokens y `-np 1` encaja en una GPU de 24 GB. No hay datos para cuantizaciones menores ni para contextos de 262.144 tokens.
+- **GPU probada**: una unica RTX 3090 (24 GB) con `-ngl 999 -c 65536 -np 1 --spec-type draft-mtp --spec-draft-n-max 2` y proyector de vision en CPU.
+- **GPU recomendadas**: por tamano del archivo, GPUs de 24 GB o mas (RTX 3090, RTX 4090, A100 40/80 GB, H100). No hay datos verificados en otras GPUs.
+- **Cabe en consumer GPU**: si, en RTX 3090 y RTX 4090 de 24 GB con la configuracion indicada; no se ha verificado en GPUs de 16 GB o menos.
+- **Opciones de despliegue**: `llama.cpp` (requiere una build igual o posterior a `f74e2fa` del 2026-10-16 para soportar `--spec-type draft-mtp`), via `llama-server` o `llama-cli`. No se mencionan vLLM, Ollama ni TGI.
+- **Latencia y throughput**: medianas de 42,5-62,9 tok/s en RTX 3090 segun banda de aceptacion de borrador, con peticiones de 100 tokens o mas; datos de logs no archivados y no controlados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Atlas3D, Q4_K_M) | 27,3B | 65.536 (recomendado) / 262.144 (metadatos) | GGUF Q4_K_M | Apache 2.0 | Abliterated, MTP, sin proyector de vision |
-| huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated | 27,3B | no disponible | safetensors (BF16) | Apache 2.0 | Modelo base de este GGUF; pesos completos |
-| Qwen3.5 27B original (upstream) | 27,3B | no disponible | safetensors | no disponible | Sin abliteration; comportamiento de rechazo intacto |
-| Otras cuantizaciones comunitarias del mismo base (p. ej. repos GGUF de huihui-ai o mradermacher) | 27,3B | variable | GGUF (varios niveles) | Apache 2.0 | Pueden incluir proyector `.mmproj` o niveles Q5/Q6/Q8 |
+| Atlas3D/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF (este) | 27,3B | 65.536 verificado / 262.144 en metadatos | Q4_K_M GGUF | Apache-2.0 | Abliterated, con capa MTP, sin proyector de vision incluido |
+| huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated | 27,3B (upstream) | no disponible | pesos completos (no GGUF) | Apache-2.0 | Checkpoint original del que se deriva esta cuantizacion |
+| mradermacher/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF | 27,3B | no disponible | GGUF (varias) | Apache-2.0 | Cuantizaciones alternativas del mismo upstream; incluye `.mmproj-f16.gguf` para vision |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion de calidad: no hay KL divergence, acuerdo top-1, perplejidad ni benchmarks de codigo frente a BF16; el autor lo marca como `untested`.
-- Comportamiento multimodal no verificado: el repositorio no incluye proyector de vision y solo existe una comprobacion puntual no archivada con una imagen de prueba.
-- Abliteration sin auditoria de seguridad: no se ha medido la tasa de rechazo ni existe evaluacion de seguridad sobre esta cuantizacion; no se puede afirmar ni eliminacion completa de rechazos ni existencia de limites de seguridad.
-- Riesgo de alucinacion: inherente a los modelos de 27B, agravado por la falta de benchmarks que permitan acotarlo.
-- Idiomas soportados no documentados: no hay lista oficial de lenguas ni evaluacion multilingue.
-- Limitaciones de contexto: los 262.144 tokens son el limite declarado en metadatos; la configuracion validada es de 65.536 y no hay pruebas de estabilidad mas alla.
-- Metadatos inconsistentes: el campo `general.base_model.0.repo_url` de la cabecera GGUF apunta al repositorio de `nerkyor`, no al checkpoint abliterated de `huihui-ai`.
-- Dependencia de version de llama.cpp: `--spec-type draft-mtp` puede no existir o comportarse distinto en builds anteriores o posteriores a `f74e2fa`.
-- Logs de rendimiento no archivados ni aislados: las cifras de tokens/s proceden de un servidor compartido con otras cargas.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter abliterated traslada al usuario la responsabilidad sobre el contenido generado y su adecuacion regulatoria.
-- Repositorio de autor unico con 684 descargas y 1 like: soporte y mantenimiento comunitario limitado.
+- **Sin benchmarks de calidad**: no existen metricas de divergencia KL, top-1 agreement, perplejidad ni puntuaciones de codigo para este GGUF frente a los pesos BF16; la comparativa planificada nunca se completo.
+- **Modelo abliterated sin guardrails**: el checkpoint upstream ha eliminado los mecanismos de rechazo y no se ha realizado ninguna evaluacion de seguridad ni de tasa de rechazo; los operadores downstream asumen la responsabilidad de la politica de seguridad.
+- **Riesgo de alucinacion**: no cuantificado; al tratarse de un modelo sin evaluacion de calidad, no hay datos que acoten su tasa de alucinacion.
+- **Vision no incluida**: pese a la etiqueta `image-text-to-text`, el repo no incluye proyector `--mmproj`; para vision hay que aportar un `.mmproj-f16.gguf` externo, probado solo con una imagen de muestra no archivada.
+- **Requisito de version de llama.cpp**: la decodificacion especulativa MTP requiere una build igual o posterior a `f74e2fa` (2026-10-16); builds anteriores pueden no soportar `--spec-type draft-mtp`.
+- **Datos de rendimiento no controlados**: las cifras de throughput provienen de logs diarios no archivados en un host compartido con otras cargas, excluyendo peticiones cortas y ciertas bandas de aceptacion.
+- **Metadatos inconsistentes**: el campo `general.base_model.0.repo_url` del GGUF apunta al repo de `nerkyor` en lugar de al de `huihui-ai`.
+- **Contexto maximo no verificado**: los 262.144 tokens de los metadatos GGUF no se han probado; solo 65.536 tokens estan verificados en uso diario.
+- **Idiomas no documentados**: no se especifica que idiomas soporta el modelo.
+- **Licencia**: Apache-2.0 permite uso comercial, pero la ausencia de guardrails y de evaluacion de seguridad traslada al operador la responsabilidad sobre el uso en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Atlas3D/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF
-- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated
-- Proyector de vision externo mencionado (mradermacher, `.mmproj-f16.gguf`): no disponible como enlace directo en la informacion proporcionada
-- llama.cpp (build de referencia `f74e2fa`): https://github.com/ggml-org/llama.cpp
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Modelo base (huihui-ai): https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated
+- Cuantizaciones alternativas con proyector de vision (mradermacher): https://huggingface.co/mradermacher/Huihui-Qwen3.8-27B-Coder390-EfficientThink-abliterated-GGUF
+- Checkpoint de origen (nerkyor): https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2

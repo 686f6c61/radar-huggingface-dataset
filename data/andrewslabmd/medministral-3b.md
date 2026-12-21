@@ -2,106 +2,113 @@
 
 ## Resumen
 
-MedMinistral 3B es un adaptador LoRA de bajo rango (rank 16) sobre el modelo Ministral 3 3B Instruct BF16 de Mistral AI, desarrollado por MedHue Labs LLC para el track de post-entrenamiento de Mistral en la competicion White Circle Halo. El modelo responde preguntas sobre imagenes biomedicas: identifica celulas en frotis sanguineos, nombra instrumentos en marcos quirurgicos y localiza hallazgos en radiografias de torax, entre otras tareas de imagen medica.
+MedMinistral 3B es un adaptador LoRA para Ministral 3 3B Instruct BF16, desarrollado por MedHue Labs LLC (usuario andrewslabmd) en el marco de la White Circle Halo Competition, en la categoría de post-entrenamiento de Mistral. Su objetivo es evaluar si un modelo de 3.000 millones de parámetros ajustado con datos biomédicos puede superar a modelos frontera en tareas de imagen médica con preguntas en lenguaje natural (pipeline image-text-to-text).
 
-El adaptador se entreno con la herramienta Halo sobre 100.000 imagenes procedentes de 274 conjuntos de datos, emparejadas con descripciones y preguntas de contexto independientes, generando 200.000 conversaciones en una sola epoca. Segun la model card, en el conjunto Eval-1500 las respuestas correctas pasaron de 112 a 356 sobre 750 preguntas de imagen, y en preguntas sobre una region enmarcada (boxed region) de 11 a 55 correctas sobre 83.
+El adaptador se entrenó a partir de anotaciones de 274 conjuntos de datos convertidas en 200.000 ejemplos sobre 100.000 imágenes. Según la model card, el ajuste elevó la precisión de Ministral base de 112 a 356 respuestas correctas sobre 750 preguntas de imagen, y en el benchmark propio Eval-1500 MedMinistral obtuvo 66,94 puntos frente a 37,87 de GPT-6 Astra y 37,37 de Claude Opus 5.5 (con una única ejecución de los modelos frontera).
 
-Es relevante porque demuestra que un adaptador LoRA de ~24,7 millones de parametros puede especializar un modelo de vision-lenguaje generalista de 3B para tareas de patologia, dermatoscopia y radiologia con una fraccion minima de los recursos de un fine-tuning completo. El modelo no tiene validacion clinica y esta destinado a investigacion.
+Es relevante porque propone un caso de uso concreto: análisis de imagen médica con inferencia local en el hospital, sin enviar datos fuera del centro. El repositorio contiene únicamente el adaptador (0,1 GB); los pesos base deben descargarse por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Ministral 3 3B Instruct BF16; pipeline image-text-to-text |
-| Parametros totales | 24.707.072 parametros BF16 en el adaptador (checkpoint 6.250); pesos base de Ministral 3 3B no incluidos |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Adaptador en BF16; demo opcional con modelo ONNX cuantizado (~3,7 GB de descarga) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), ONNX (demo) |
-| Modelo base | mistralai/Ministral-3-3B-Instruct-2512-BF16 |
-| Configuracion LoRA | Rank 16, alpha 32, dropout 0,05; proyectores de atencion y feed-forward en el modo de lenguaje |
-| Tamano del repo | 0,1 GB |
-| Libreria | peft |
+| Arquitectura | no disponible (adaptador LoRA sobre Ministral 3 3B Instruct BF16; el modelo base es un transformer multimodal image-text-to-text) |
+| Parametros totales | no disponible (el adaptador LoRA se distribuye sobre un modelo base de 3B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 para el checkpoint evaluado; ONNX cuantizado para la demo en navegador (WebGPU, ~3,7 GB de descarga) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), ONNX (demo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rank 16 (alpha 32, dropout 0,05) aplicado sobre las proyecciones de atencion y feed-forward del modo de lenguaje de Ministral 3 3B Instruct BF16. El adaptador contiene 24.707.072 parametros en BF16 en el checkpoint 6.250. Los pesos base se descargan por separado mediante el script de ejemplo, que fija una revision concreta del modelo base.
+MedMinistral 3B no es un modelo completo, sino un adaptador LoRA (librería peft) acoplado a mistralai/Ministral-3-3B-Instruct-2512-BF16. El pipeline declarado es image-text-to-text, por lo que hereda del modelo base la capacidad de procesar imagen y texto conjuntamente. La arquitectura interna del modelo base no se detalla en la información disponible.
 
-El entrenamiento se realizo con Halo sobre 100.000 imagenes procedentes de 274 conjuntos de datos. Cada imagen se emparejo con una descripcion y una pregunta de contexto independiente, y se generaron vistas marcadas (con cajas magenta u otras anotaciones) antes del entrenamiento. Se entrenaron 200.000 conversaciones en una sola epoca. La evaluacion original se ejecuto con una GPU H100. No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento se realizó convirtiendo anotaciones de 274 conjuntos de datos en 200.000 ejemplos que cubren 100.000 imágenes. No se especifican el número de tokens, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. La evaluación principal se hizo con el checkpoint BF16 sobre una GPU H100; la demo en navegador utiliza una versión ONNX cuantizada.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas sobre imagenes biomedicas (pipeline image-text-to-text).
-- Identificacion de celulas y hallazgos en imagenes de histologia (H&E), dermatoscopia y radiologia.
-- Localizacion de hallazgos dentro de una region delimitada por una caja magenta, devolviendo etiquetas o coordenadas `[x, y, width, height]` en pixeles desde la esquina superior izquierda.
-- Salida estructurada en JSON (etiquetas unicas o arrays de etiquetas) cuando se solicita en el prompt.
-- Soporte de preguntas de contexto y tareas multiples sobre una misma imagen (cada imagen de Eval-1500 tiene una tarea y una pregunta de contexto).
-- Capacidad multilingue limitada al ingles.
-- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido en la informacion disponible.
+- Generación de texto condicionada por imagen (image-text-to-text) en el dominio biomédico.
+- Respuesta a preguntas sobre imágenes médicas con localización indicada mediante cajas (por ejemplo, identificar qué marca una caja magenta en una imagen de ganglio linfático).
+- Salidas estructuradas en JSON (por ejemplo, `{"answer": ["globules", "pigment network"]}`).
+- Reconocimiento de hallazgos en dermatoscopia (ISIC 2018) e histología de mama (NuCLS, CAMELYON16).
+- Localización de objetivos en imagen: 13 de 53 objetivos localizados correctamente en Eval-1500.
+- Capacidades de tool calling, agentes y razonamiento multi-paso: no documentadas en la información disponible.
+- Capacidades multilingües: no disponibles; solo se declara inglés.
 
 ## Casos de uso
 
-- Apoyo a la anotacion de histologia: el modelo puede etiquetar hallazgos en tiles de ganglio linfatico o carcinoma de mama (como en CAMELYON16 o NuCLS) y devolver la etiqueta en JSON, lo que acelera la revision preliminar por parte de patologos.
-- Analisis de dermatoscopia: dado un conjunto de imagenes ISIC, el modelo identifica caracteristicas dermatoscopicas (globulos, red pigmentaria) y permite clasificaciones preliminares en pipelines de investigacion.
-- Localizacion de hallazgos en radiografias de torax: el modelo puede devolver cajas delimitadoras `[x, y, width, height]` para un hallazgo nombrado, util en herramientas de marcado asistido.
-- Prototipado de asistentes de imagen medica en investigacion: al ser un adaptador LoRA ligero sobre un modelo de 3B, se puede desplegar en entornos con recursos limitados para experimentar con preguntas de contexto sobre imagenes.
-- Generacion de descripciones de imagenes para conjuntos de datos biomedicos: el modelo puede producir descripciones y preguntas emparejadas que sirvan como punto de partida para ampliar datasets de entrenamiento.
-- Evaluacion comparativa de modelos de vision-lenguaje en dominio medico: el adaptador y los registros de evaluacion (results.json) permiten reproducir y comparar resultados en Eval-1500 frente al modelo base.
-- Demo interactiva en navegador: la version ONNX cuantizada (~3,7 GB) permite ejecutar el modelo en WebGPU sin enviar imagenes a un servidor, adecuada para demostraciones y pruebas de concepto con datos sensibles.
+- Apoyo a la lectura de imágenes histológicas: el modelo responde preguntas sobre hallazgos en campos de tinción H&E (por ejemplo, identificar un tipo celular resaltado), útil como segunda opinión en flujos de patología digital.
+- Análisis de dermatoscopia: clasificación de características dérmicas (glóbulos, red pigmentaria) a partir de imágenes de ISIC 2018, aplicable en cribado asistido de lesiones cutáneas.
+- Detección asistida de metástasis en ganglios linfáticos: sobre imágenes de CAMELYON16, el modelo identifica tejido tumoral metastásico cuando se le indica la región de interés, adecuado para priorizar revisión en anatomía patológica.
+- Inferencia local con privacidad de datos: al ser un adaptador sobre un modelo de 3B, puede desplegarse en hardware local del hospital sin enviar imágenes fuera del centro, que es el escenario que motivó el proyecto.
+- Evaluación en navegador con WebGPU: la demo ONNX cuantizada (~3,7 GB) permite probar el modelo en el dispositivo del usuario sin subir imágenes a un servidor, útil para demos y validación preliminar.
+- Investigación reproducible en IA médica: el repositorio publica scripts de entrenamiento, dataset de entrenamiento (MedMinistral-Train), conjunto de evaluación (Eval-1500) y resultados (results.json), lo que facilita replicar o comparar experimentos.
+- Generación de respuestas estructuradas para integración en pipelines: las salidas JSON permiten conectar el modelo a sistemas de registro o revisión sin post-procesado complejo.
 
 ## Benchmarks y rendimiento
 
-Resultados en Eval-1500 (750 imagenes, 1.500 preguntas, media de tres pasadas emparejadas sobre un checkpoint entrenado; evaluacion realizada por Gemma 4 31B IT comparando texto y campos de contexto con las referencias, y mejor IoU >= 0,50 para localizacion):
+Resultados publicados en la model card sobre Eval-1500 (puntuación sobre 100):
 
-| Modelo | Precision de tarea | Contexto | Puntuacion sobre 100 |
-|---|---:|---:|---:|
-| MedMinistral 3B | 47,47% | 86,41% | 66,94 |
-| Ministral 3 3B Instruct | 14,93% | 28,64% | 21,79 |
+| Modelo | Eval-1500 / 100 | Precisión de tarea | Puntuación de contexto | Cajas correctas |
+|---|---:|---:|---:|---:|
+| MedMinistral 3B | 66,94 | 47,47% | 86,41% | 55 / 83 |
+| GPT-6 Astra | 37,87 | 39,33% | 36,40% | 26 / 83 |
+| Claude Opus 5.5 | 37,37 | 42,13% | 32,61% | 37 / 83 |
+| Ministral 3 3B Instruct | 21,79 | 14,93% | 28,64% | 11 / 83 |
 
-Segun la model card, las respuestas correctas en preguntas de imagen pasaron de 112 a 356 sobre 750, y en preguntas sobre region enmarcada de 11 a 55 sobre 83. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Datos adicionales de la model card:
+
+- Respuestas correctas a preguntas de imagen: 356 de 750 tras el ajuste, frente a 112 del modelo base.
+- Localización de objetivos en Eval-1500: 13 de 53.
+- Metodología: MedMinistral y su modelo base se evaluaron tres veces cada uno; los dos modelos frontera, una sola vez.
+- Caveat declarado por los autores: al excluir preguntas repetidas con respuesta constante dentro de una misma fuente, la ventaja de precisión de tarea sobre Opus desaparece; la mayor parte de la ventaja global proviene de la puntuación de contexto de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no establecida por el autor ("No minimum GPU memory has been established"). El adaptador ocupa 0,1 GB; los pesos base de Ministral 3 3B en BF16 se descargan aparte.
-- GPU recomendadas: la evaluacion original se ejecuto en una H100 con BF16 y CUDA 13.0. Se requiere una GPU NVIDIA con soporte BF16.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible; la demo en navegador usa un modelo ONNX cuantizado de ~3,7 GB via WebGPU.
-- Opciones de despliegue: transformers 5.24.1 + peft 0.22.0 + accelerate 1.11.0 (script run_example.py); demo ONNX con WebGPU en Hugging Face Spaces. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Evaluación de referencia: una GPU H100 con el checkpoint BF16.
+- No se ha establecido una memoria GPU mínima; el adaptador LoRA en sí ocupa 0,1 GB, pero requiere cargar los pesos base de Ministral 3 3B en BF16.
+- Entorno de ejecución documentado: Linux, Python 3.12, GPU NVIDIA con soporte BF16 (build CUDA 13.0 de PyTorch 2.11.0).
+- Demo en navegador: ONNX cuantizado con WebGPU, aproximadamente 3,7 GB de descarga, ejecutable en el dispositivo del usuario.
+- Opciones de despliegue adicionales (vLLM, llama.cpp, Ollama, TGI): no documentadas en la información disponible.
 - Latencia y throughput: no disponibles.
-- Entorno: Linux, Python 3.12, PyTorch 2.11.0 con CUDA 13.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento Eval-1500 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Eval-1500 / 100 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MedMinistral 3B | Adaptador LoRA de 24,7M sobre base de 3B | No disponible | 66,94 / 100 | Apache 2.0 | Hugging Face (adaptador) |
-| Ministral 3 3B Instruct | 3B | No disponible | 21,79 / 100 | Apache 2.0 | Hugging Face (base) |
-| Gemma 4 31B IT | 31B | No disponible | Usado como evaluador en Eval-1500 | No disponible | No disponible |
+| MedMinistral 3B | adaptador sobre base de 3B | no disponible | 66,94 | apache-2.0 | Hugging Face (adaptador LoRA) |
+| Ministral 3 3B Instruct | 3B | no disponible | 21,79 | no disponible en la información | Hugging Face (modelo base) |
+| GPT-6 Astra | no disponible | no disponible | 37,87 | propietaria | API |
+| Claude Opus 5.5 | no disponible | no disponible | 37,37 | propietaria | API |
 
-No se dispone de datos de otros modelos de vision-lenguaje medico comparables en la informacion proporcionada.
+La comparación procede del propio estudio de los autores y debe interpretarse con cautela: los modelos frontera se evaluaron una sola vez y la métrica Eval-1500 es un benchmark propio orientado a contexto de imagen médica.
 
 ## Limitaciones y advertencias
 
-- Sin validacion clinica: el modelo esta destinado a investigacion y no debe usarse en decisiones clinicas.
-- Riesgo de alucinacion: como modelo generativo de vision-lenguaje, puede producir etiquetas o coordenadas incorrectas; el autor recomienda leer el objeto JSON final por separado de cualquier explicacion previa.
-- Idioma: solo ingles.
-- La salida puede variar segun el runtime; los resultados de la demo ONNX cuantizada pueden diferir de los resultados BF16.
-- El adaptador requiere descargar los pesos base de Ministral 3 3B por separado y fijar la revision concreta del modelo base.
-- La evaluacion se realizo con un unico checkpoint entrenado y un evaluador automatico (Gemma 4 31B IT); no se documentan evaluaciones humanas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de validacion clinica desaconseja su uso en produccion sanitaria.
-- No se documentan sesgos conocidos ni limitaciones de contexto especificas.
+- No validado para uso clínico: los autores indican explícitamente que no han medido costes operativos hospitalarios ni validado el uso clínico.
+- La demo en navegador usa una versión cuantizada cuyas respuestas pueden diferir de los resultados BF16 del benchmark.
+- La ventaja sobre modelos frontera en precisión de tarea desaparece al eliminar preguntas repetidas con respuesta constante; la ventaja principal es en puntuación de contexto de imagen.
+- Localización de objetivos limitada: solo 13 de 53 objetivos localizados correctamente en Eval-1500.
+- Solo inglés declarado; no hay soporte multilingüe documentado.
+- El repositorio contiene únicamente el adaptador LoRA; es necesario descargar los pesos base de Ministral 3 3B por separado y respetar su licencia.
+- No se documentan sesgos conocidos ni tasas de alucinación; el riesgo de alucinación en dominios médicos es relevante y no está cuantificado.
+- Uso previsto por los autores: investigación.
+- No se especifican requisitos mínimos de VRAM ni rendimiento en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/andrewslabmd/MedMinistral-3B
+- Hugging Face: https://huggingface.co/andrewslabmd/MedMinistral-3B
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16
 - Estudio: https://medministral.lovable.app
 - Paper (PDF): https://github.com/andrewslabmd/halo/releases/download/medministral-preprint-v1/MedMinistral-3B.pdf
-- Cita BibTeX: https://github.com/andrewslabmd/halo/releases/download/medministral-preprint-v1/MedMinistral-3B.bib
-- Reproduccion del entrenamiento: https://github.com/andrewslabmd/halo/blob/work/competition/mmbu/TRAINING.md
-- Metodos y resultados de evaluacion: https://github.com/andrewslabmd/halo/tree/work/competition/evidence
+- Cita (BibTeX): https://github.com/andrewslabmd/halo/releases/download/medministral-preprint-v1/MedMinistral-3B.bib
+- Reproducción del entrenamiento: https://github.com/andrewslabmd/halo/blob/work/competition/mmbu/TRAINING.md
 - Demo en navegador: https://huggingface.co/spaces/andrewslabmd/MedMinistral
-- Dataset ISIC 2018: https://challenge.isic-archive.com/data/
-- Dataset CAMELYON16: https://registry.opendata.aws/camelyon/
-- Dataset NuCLS: https://sites.google.com/view/nucls/home
+- Dataset de entrenamiento: https://huggingface.co/datasets/andrewslabmd/MedMinistral-Train
+- Dataset de evaluación: https://huggingface.co/datasets/andrewslabmd/MedMinistral-Eval
+- Resultados guardados: https://huggingface.co/andrewslabmd/MedMinistral-3B/blob/main/results.json
+- CAMELYON16: https://registry.opendata.aws/camelyon/
+- ISIC 2018: https://challenge.isic-archive.com/data/
+- NuCLS: https://sites.google.com/view/nucls/home

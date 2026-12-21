@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Mistral-2-from-Mixtral-8x7B-v0.1-GGUF",
+  "slug": "mradermacher-mistral-2-from-mixtral-8x7b-v0-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Mistral-2-from-Mixtral-8x7B-v0.1-GGUF",
+  "created_at": "2025-01-04T14:33:26.000Z",
+  "updated_at": "2026-12-20T23:18:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:DrNicefellow/Mistral-2-from-Mixtral-8x7B-v0.1",
+    "base_model:quantized:DrNicefellow/Mistral-2-from-Mixtral-8x7B-v0.1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 186,
+  "trending_score": 0,
+  "parameters": 7241732096,
+  "parameters_human": "7.24B",
+  "storage_bytes": 65603336960,
+  "storage_human": "65.6 GB",
+  "context_length": 32768,
+  "base_model": "DrNicefellow/Mistral-2-from-Mixtral-8x7B-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

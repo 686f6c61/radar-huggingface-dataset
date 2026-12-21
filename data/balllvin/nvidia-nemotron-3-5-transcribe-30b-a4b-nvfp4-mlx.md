@@ -2,56 +2,54 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4-MLX es una conversion al formato MLX del modelo de reconocimiento automatico del habla (ASR) Nemotron 3.5 Transcribe de NVIDIA, realizada por el usuario balllvin. El modelo original es un sistema de transcripcion de audio a texto basado en la familia NeMo SpeechLM, con una arquitectura Mixture of Experts (MoE) de 33.697.148.727 parametros totales y aproximadamente 4.000 millones de parametros activos por token (la designacion A4B del nombre asi lo indica). La variante aqui descrita esta cuantizada en 4 bits con el esquema NVFP4 de NVIDIA y reempaquetada para ejecutarse sobre el framework MLX de Apple Silicon.
+`balllvin/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4-MLX` es una conversion a formato MLX del modelo de reconocimiento automatico del habla (ASR) `nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4`, publicado por el usuario `balllvin` en Hugging Face. El modelo original pertenece a la familia Nemotron de NVIDIA y sigue la arquitectura NeMo SpeechLM con mezcla de expertos (MoE), segun indican las etiquetas del repositorio (`nemotron_transcribe`, `nemo_speechlm`, `moe`). La conversion esta cuantizada a 4 bits en formato NVFP4 y empaquetada en safetensors para su ejecucion con la libreria MLX de Apple.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo ASR de gran tamano en hardware Apple (chips M-series) gracias a la cuantizacion NVFP4 y al backend MLX, algo impracticable con los pesos originales en BF16. El repositorio ocupa 24,3 GB y esta sujeto a acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+El interes practico de esta ficha radica en que permite ejecutar en hardware Apple Silicon un modelo ASR de gran tamano (el identificador sugiere 30B parametros totales y 4B activos, aunque el recuento de parametros no esta verificado) sin depender de CUDA. El repositorio tiene un tamano de 24,3 GB, coherente con un modelo MoE de esa escala cuantizado a 4 bits, y su acceso esta restringido: requiere aceptar condiciones en Hugging Face antes de la descarga.
 
-Conviene subrayar que se trata de una conversion de la comunidad y no de un artefacto oficial de NVIDIA: el autor es balllvin, el modelo base es nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4 y la licencia declarada es openmdw-1.1. La informacion publica disponible sobre el modelo es limitada y muchos datos tecnicos no estan confirmados en la informacion proporcionada.
+Se trata de un artefacto de terceros con muy baja adopcion (10 descargas, 0 likes en el momento de la consulta) y con informacion tecnica escasa en la model card, por lo que muchos campos de esta ficha figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) sobre familia NeMo SpeechLM; transcripcion ASR |
-| Parametros totales | 33.697.148.727 |
-| Parametros activos | aproximadamente 4.000 millones (designacion A4B); cifra exacta no disponible |
+| Arquitectura | NeMo SpeechLM con mezcla de expertos (MoE), segun etiquetas del repositorio; detalles internos no disponibles |
+| Parametros totales | 30B segun el identificador del modelo (recuento no verificado) |
+| Parametros activos | 4B segun el identificador del modelo (recuento no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits NVFP4 (unica variante publicada en este repo) |
-| Idiomas soportados | ingles (tag `en`); resto no disponible |
-| Licencia | openmdw-1.1 (acceso restringido, requiere aceptacion) |
-| Formato de pesos | safetensors en formato MLX |
+| Tipos de cuantizacion | 4 bits NVFP4 (cuantizacion del modelo base); conversion a MLX |
+| Idiomas soportados | Ingles (`en` en las etiquetas); no disponible informacion adicional |
+| Licencia | openmdw-1.1 (etiqueta `license:other`) |
+| Formato de pesos | safetensors, libreria MLX |
+| Tarea | automatic-speech-recognition |
 | Tamano del repositorio | 24,3 GB |
-| Libreria de inferencia | MLX |
-| Tarea (pipeline) | automatic-speech-recognition |
 | Modelo base | nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4 |
-| Acceso | gated (requiere aceptar condiciones) |
-| Descargas / likes | 16 / 0 |
-| Fecha de creacion / actualizacion | 2026-11-15 / 2026-11-27 |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture of Experts con 33.697.148.727 parametros totales y alrededor de 4.000 millones activos por token, integrada en la familia NeMo SpeechLM de NVIDIA orientada a reconocimiento automatico del habla. La designacion "Transcribe" y el pipeline automatic-speech-recognition confirman que la entrada es audio y la salida es texto transcrito. La variante NVFP4 aplica cuantizacion de 4 bits con el formato de punto flotante de NVIDIA, y esta conversion concreta reempaqueta esos pesos al formato MLX para su ejecucion en Apple Silicon.
+La informacion disponible indica que el modelo original es un NeMo SpeechLM con arquitectura MoE, orientado a transcripcion de voz (automatic-speech-recognition). El identificador `30B-A4B` sugiere 30.000 millones de parametros totales con 4.000 millones activos por token, un patron habitual en modelos MoE que buscan reducir el coste de inferencia manteniendo capacidad. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.).
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset de audio, el uso de RLHF/DPO ni innovaciones especificas de decodificacion. Tampoco se confirma si el modelo incorpora modulos de vision o audio adicionales mas alla del encoder acustico implicito en un sistema ASR. Cualquier afirmacion sobre estos puntos seria especulativa y se marca como no disponible.
+Esta variante concreta es una conversion comunitaria a MLX con cuantizacion NVFP4 de 4 bits realizada por `balllvin` sobre el checkpoint oficial de NVIDIA. No se documenta el procedimiento de conversion, la calibracion de la cuantizacion ni las posibles perdidas de calidad asociadas. Tampoco se especifica si el modelo procesa audio mediante un encoder dedicado y un decoder de lenguaje, aunque la etiqueta `nemo_speechlm` apunta a ese esquema.
 
 ## Capacidades
 
-- Transcripcion de audio a texto (ASR) en ingles, segun el tag de idioma `en`.
-- Procesamiento de audio de entrada mediante pipeline automatic-speech-recognition.
-- Arquitectura MoE que activa aproximadamente 4.000 millones de parametros por token, lo que reduce el coste computacional frente a un modelo denso del mismo tamano total.
-- Ejecucion en Apple Silicon mediante el backend MLX.
-- Capacidades de tool calling, agentes, vision, audio adicional o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues mas alla del ingles: no disponible.
+- Reconocimiento automatico del habla (transcripcion de audio a texto), segun la pipeline declarada.
+- Soporte de cuantizacion de 4 bits NVFP4 para reducir huella de memoria.
+- Ejecucion en Apple Silicon mediante la libreria MLX.
+- Idiomas: ingles segun las etiquetas; no hay informacion sobre otros idiomas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales adicionales (vision, audio generativo): no disponible.
+- Modo de razonamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo convierte grabaciones de audio en texto para generar resumenes y actas; su naturaleza ASR y su tamano MoE permiten procesar audio de forma local en equipos Apple sin depender de servicios en la nube.
-- Subtitulado de video: integrado en un pipeline de postproduccion, transcribe pistas de audio en ingles para generar subtitulos, aprovechando el formato MLX para ejecucion en estaciones de trabajo Mac.
-- Dictado y accesibilidad: aplicaciones de escritorio en macOS pueden usar el modelo para convertir voz en texto en tiempo real o por lotes, ofreciendo una alternativa local y privada a APIs externas.
-- Analisis de llamadas de atencion al cliente: transcripcion por lotes de grabaciones para extraer metricas y temas, con la ventaja de que los datos de audio no salen del entorno local.
-- Investigacion en ASR: sirve como referencia para experimentar con cuantizacion NVFP4 y MLX, comparando calidad de transcripcion frente a pesos en BF16.
-- Archivado y busqueda de contenido audiovisual: transcripcion masiva de bibliotecas de audio para indexacion y busqueda textual, ejecutable en hardware consumer Apple dado el tamano de 24,3 GB del repo.
-- Prototipado de asistentes de voz: combinado con un LLM, permite construir asistentes que transcriben la entrada del usuario y responden, todo en local.
+- Transcripcion de reuniones y notas de voz en local: al ejecutarse con MLX en Apple Silicon, permite transcribir audio sin enviar datos a servicios en la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Subtitulado de contenido audiovisual: el modelo puede generar transcripciones de videos o podcasts en ingles para posteriormente sincronizarlas como subtitulos.
+- Prototipado de aplicaciones de voz en macOS: desarrolladores que trabajan con Swift o Python en Mac pueden integrar el modelo via MLX para experimentar con ASR de gran escala sin GPU NVIDIA.
+- Analisis de llamadas de atencion al cliente: transcripcion por lotes de grabaciones para alimentar pipelines de analisis de sentimiento o busqueda, siempre que el volumen y la ventana de contexto del modelo lo permitan (contexto no disponible).
+- Accesibilidad: generacion de transcripciones en tiempo casi real para personas con discapacidad auditiva en entornos controlados, sujeto a la latencia real del modelo en el hardware disponible.
+- Investigacion en ASR: servir como punto de partida para experimentos de ajuste fino o evaluacion comparativa de modelos MoE de transcripcion en plataformas Apple.
 
 ## Benchmarks y rendimiento
 
@@ -59,36 +57,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repo ocupa 24,3 GB en pesos NVFP4 de 4 bits; se recomienda al menos 32 GB de memoria unificada para cargar el modelo con margen para el encoder de audio y el estado de inferencia.
-- Hardware objetivo: chips Apple Silicon (M-series) con memoria unificada suficiente; el backend MLX no esta pensado para GPU NVIDIA en esta conversion.
-- Cabe en consumer hardware Apple: si, en configuraciones con 32 GB o mas de memoria unificada (por ejemplo, M2 Pro/Max, M3 Pro/Max, M4 Pro/Max con 32 GB o superior).
-- Opciones de despliegue: MLX (libreria declarada); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan confirmadas para este artefacto.
-- Latencia y throughput: no disponible.
+- El repositorio ocupa 24,3 GB en safetensors con cuantizacion de 4 bits; se requiere memoria unificada suficiente para cargar los pesos mas el estado de inferencia. La cifra exacta de VRAM/RAM no esta verificada.
+- Al estar en formato MLX, el despliegue esta orientado a Apple Silicon (chips de la serie M); no se indica compatibilidad con GPU NVIDIA o AMD.
+- No cabe en GPU de consumo convencionales con 24 GB o menos salvo que el modelo cargue parcialmente, dado el tamano del repositorio; no hay datos confirmados de requisitos minimos.
+- Opciones de despliegue: libreria MLX (unico runtime indicado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| balllvin/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4-MLX | 33.697.148.727 totales, ~4.000 M activos | no disponible | MLX safetensors 4-bit | openmdw-1.1 (gated) | Hugging Face, acceso restringido |
-| nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4 (base) | 33.697.148.727 totales, ~4.000 M activos | no disponible | NVFP4 | openmdw-1.1 | Hugging Face |
-| Otros modelos ASR de la familia NeMo | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base oficial `nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4` comparte arquitectura y cuantizacion, pero se distribuye en formato distinto (no MLX) y con acceso sujeto a las condiciones de NVIDIA. No se dispone de informacion sobre alternativas ASR comparables (por ejemplo, Whisper o modelos NeMo de menor tamano) en el material consultado.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Conversion de la comunidad: no es un artefacto oficial de NVIDIA; la calidad de la cuantizacion NVFP4 y del reempaquetado MLX no esta validada por el fabricante.
-- Idiomas: el unico idioma declarado es el ingles; el rendimiento en otros idiomas no esta disponible.
-- Licencia openmdw-1.1: conviene revisar sus terminos antes de uso comercial, ya que las condiciones de la licencia no se detallan en la informacion proporcionada.
-- Riesgo de alucinacion y errores de transcripcion: inherente a los sistemas ASR, especialmente en audio con ruido, acentos o vocabulario tecnico; no hay datos publicados sobre tasas de error.
-- Contexto: la longitud de contexto no esta disponible, lo que impide estimar la duracion maxima de audio procesable por llamada.
-- Hardware: esta conversion esta orientada a Apple Silicon con MLX; no es directamente utilizable en GPU NVIDIA sin reconvertir los pesos.
-- Madurez: apenas 16 descargas y 0 likes en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
+- Artefacto de terceros: la conversion MLX no esta avalada por NVIDIA; la calidad tras la cuantizacion NVFP4 a 4 bits no esta verificada.
+- Acceso restringido: es necesario aceptar condiciones en Hugging Face, lo que puede limitar el uso automatizado o en entornos corporativos.
+- Licencia `openmdw-1.1` con etiqueta `license:other`: deben revisarse los terminos exactos antes de cualquier uso comercial.
+- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- Adopcion muy baja (10 descargas, 0 likes): no hay evidencia comunitaria de estabilidad ni de calidad de transcripcion.
+- Riesgo de alucinacion y errores de transcripcion en audio ruidoso: no hay evaluaciones publicadas que lo cuantifiquen.
+- Sesgos conocidos: no disponibles.
+- Contexto maximo y comportamiento con audios largos: no disponibles.
+- El recuento de parametros no esta verificado; no deben inferirse requisitos de memoria a partir del identificador del modelo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/balllvin/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4-MLX
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4
-- Framework MLX: https://github.com/ml-explore/mlx
-- Otros enlaces (papers, blogs, demos): no disponibles en la informacion proporcionada.
+- Licencia OpenMDW 1.1: https://openmdw.ai/ (referencia de la licencia declarada)

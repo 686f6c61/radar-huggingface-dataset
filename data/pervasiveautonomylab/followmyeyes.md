@@ -2,48 +2,50 @@
 
 ## Resumen
 
-FollowMyEyes es un modelo de prediccion de scanpaths (trayectorias visuales) publicado por PervasiveAutonomyLab, orientado a tareas de eye-tracking y seguridad en IA. El modelo se distribuye bajo licencia MIT, con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face, y ocupa un repositorio de 32,1 GB en formato PyTorch.
+FollowMyEyes es un modelo publicado por PervasiveAutonomyLab en Hugging Face, etiquetado como `scanpath-prediction`, `eye-tracking`, `backdoor-attack` y `ai-security`, con referencia al articulo arXiv:2604.08766. Por las etiquetas y el nombre del repositorio, el modelo esta orientado a la prediccion de trayectorias oculares (scanpaths) y a la investigacion de ataques de puerta trasera (backdoor) en modelos de seguimiento de la mirada. No es un modelo de lenguaje generativo, sino un modelo de vision/seguridad con proposito de investigacion.
 
-Los tags del repositorio indican que el modelo esta vinculado a un articulo arXiv (2604.08766) y que su caso de estudio principal es el ataque backdoor (puerta trasera) sobre sistemas de prediccion de scanpaths. Esto lo convierte en una pieza relevante para investigadores que estudian la robustez de modelos de eye-tracking frente a manipulaciones adversariales, un area poco cubierta por los modelos generativos habituales.
+El repositorio tiene un tamano de 33,1 GB en formato PyTorch, lo que sugiere pesos de gran tamano o multiples checkpoints incluidos. La ficha disponible no detalla arquitectura, numero de parametros ni contexto, por lo que varios campos se marcan como no disponibles. El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar los pesos.
 
-No se dispone de informacion publica sobre arquitectura, numero de parametros, contexto ni datos de entrenamiento en la informacion proporcionada, por lo que la ficha refleja unicamente los metadatos verificables del repositorio.
+Su relevancia actual radica en la seguridad de sistemas de eye-tracking y en el estudio de vulnerabilidades de tipo backdoor en modelos de prediccion de scanpaths, un area con implicaciones en interfaces humano-computador, conduccion asistida y evaluacion de atencion visual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (etiquetas: pytorch, scanpath-prediction) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (repo de 32,1 GB) |
+| Formato de pesos | pesos PyTorch (repositorio de 33,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en los metadatos disponibles. Los tags indican que se trata de un modelo de prediccion de scanpaths, lo que sugiere una arquitectura orientada a modelar secuencias de fijaciones visuales (posiblemente basada en transformers o redes recurrentes), pero no se confirma ni el tipo de bloque, ni el numero de capas, ni la dimension de los embeddings.
+No se dispone de informacion detallada sobre la arquitectura en la informacion proporcionada. Las etiquetas del repositorio indican que se trata de un modelo de prediccion de scanpaths (trayectorias de fijacion ocular) implementado en PyTorch, y que esta vinculado a un estudio sobre ataques de puerta trasera (`backdoor-attack`) y seguridad de IA (`ai-security`), con articulo asociado arXiv:2604.08766.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste fino supervisado. El tag `backdoor-attack` y la referencia al paper arXiv 2604.08766 sugieren que el entrenamiento o la evaluacion del modelo incluye la inyeccion de un backdoor controlado, pero no se detalla el mecanismo en la informacion proporcionada.
+Tampoco se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de ajuste como RLHF o DPO, ni innovaciones tecnicas concretas. El tamano del repositorio (33,1 GB) sugiere la inclusion de pesos de gran volumen o de varios artefactos, pero no permite inferir el numero de parametros.
 
 ## Capacidades
 
-- Prediccion de scanpaths: generacion de trayectorias visuales de fijaciones oculares, segun los tags `scanpath-prediction` y `eye-tracking`.
-- Modelado de comportamiento visual: adecuado para tareas de atencion visual y analisis de patrones de mirada.
-- Evaluacion de seguridad: el tag `backdoor-attack` indica que el modelo se usa para estudiar ataques de puerta trasera en sistemas de eye-tracking.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling ni agentes.
-- No se documenta soporte multilingue.
+- Prediccion de scanpaths: generacion o estimacion de trayectorias de fijacion ocular a partir de estimulos visuales, segun las etiquetas del repositorio.
+- Investigacion de seguridad: soporte para el estudio de ataques de puerta trasera en modelos de eye-tracking.
+- Procesamiento en PyTorch: integrable en pipelines de investigacion basados en PyTorch.
+- Generacion de texto: no disponible (no es un modelo de lenguaje).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): la etiqueta `scanpath-prediction` implica entrada visual, pero no se detallan modalidades adicionales.
 
 ## Casos de uso
 
-- Investigacion en seguridad de modelos de eye-tracking: el modelo permite reproducir ataques backdoor sobre sistemas de prediccion de scanpaths y evaluar su robustez frente a entradas manipuladas.
-- Analisis de atencion visual en interfaces: prediccion de donde miraria un usuario ante un diseno de UI o una pagina web, util para estudios de usabilidad.
-- Evaluacion de sistemas de asistencia a la conduccion: modelado de la mirada del conductor para detectar distracciones o patrones anomalos.
-- Deteccion de anomalias en biometria ocular: comparacion de scanpaths generados frente a trayectorias reales para identificar comportamientos sospechosos.
-- Benchmark de robustez adversarial: uso del modelo como banco de pruebas para comparar defensas contra backdoors en modelos de vision y eye-tracking.
-- Investigacion academica en ciencias cognitivas: simulacion de trayectorias visuales para contrastar hipotesis sobre atencion y percepcion.
-- Auditoria de pipelines de eye-tracking en produccion: verificacion de que un modelo desplegado no ha sido comprometido con puertas traseras.
+- Investigacion en seguridad de modelos de eye-tracking: el modelo permite reproducir y evaluar ataques de puerta trasera sobre sistemas de prediccion de scanpaths, comparando el comportamiento con y sin disparadores maliciosos.
+- Evaluacion de robustez en interfaces humano-computador: se puede emplear para medir como un ataque backdoor altera la prediccion de la mirada y, con ello, la interaccion en interfaces basadas en atencion visual.
+- Analisis de atencion visual en entornos controlados: uso del modelo para predecir trayectorias de fijacion en estimulos de investigacion y comparar con datos reales de eye-tracker.
+- Conduccion asistida y monitorizacion de conductor (investigacion): estudio de como modelos de scanpath pueden verse comprometidos en escenarios de atencion visual, con implicaciones para sistemas de deteccion de fatiga o distraccion.
+- Benchmarking de defensas frente a backdoors: el modelo sirve como base para probar tecnicas de deteccion, saneamiento o mitigacion de puertas traseras en modelos de vision.
+- Docencia y reproduccion de articulos cientificos: permite a grupos de investigacion reproducir los experimentos del articulo arXiv:2604.08766 con los pesos publicados.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +53,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 32,1 GB, lo que sugiere pesos en precision completa o mixta; la VRAM necesaria dependera del tamano real del modelo y del lote de inferencia.
-- GPU recomendadas: no disponible. Por el tamano del repositorio, es probable que requiera GPU de datacenter (A100, H100) o GPUs de gama alta con suficiente memoria, pero no se confirma.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible. El modelo se distribuye en formato PyTorch, por lo que el despliegue requeriria cargarlo directamente con PyTorch o convertirlo a otros formatos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 33,1 GB, por lo que el almacenamiento necesario es de al menos ese tamano; la VRAM dependera de la arquitectura y del tipo de carga.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se documentan opciones especificas (vLLM, llama.cpp, Ollama, TGI); al ser un modelo PyTorch, el despliegue previsible es mediante scripts de PyTorch.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la informacion proporcionada. La categoria (prediccion de scanpaths con analisis de backdoor) es especifica y no se han listado alternativas en los metadatos.
+No disponible. La informacion proporcionada no incluye modelos comparables de prediccion de scanpaths ni de backdoor en eye-tracking.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible; al ser un modelo de prediccion de scanpaths, el riesgo relevante es la generacion de trayectorias irreales, no la alucinacion textual.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion. No obstante, el acceso gated puede imponer condiciones adicionales que deben revisarse.
-- Caveat para produccion: el tag `backdoor-attack` indica que el modelo puede contener o modelar una puerta trasera intencionada; no debe desplegarse en produccion sin auditar su comportamiento.
-- El repositorio es muy grande (32,1 GB) y no se documenta cuantizacion, lo que puede dificultar el despliegue en entornos con recursos limitados.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Informacion tecnica incompleta: no se detallan arquitectura, parametros, contexto ni datos de entrenamiento, lo que dificulta evaluar su idoneidad en produccion.
+- Uso orientado a investigacion: las etiquetas `backdoor-attack` y `ai-security` indican un proposito de estudio de vulnerabilidades; no se recomienda su uso directo en sistemas de produccion sin evaluacion previa.
+- Riesgo de comportamiento malicioso inducido: al tratarse de un modelo vinculado a ataques de puerta trasera, podria contener disparadores que alteren sus predicciones en condiciones especificas.
+- Licencia MIT: permite uso comercial y modificacion, pero debe verificarse el cumplimiento de las condiciones de acceso del repositorio gated.
+- Idiomas y sesgos: no disponibles.
+- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje, pero no se dispone de informacion sobre la fiabilidad de las predicciones de scanpath.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PervasiveAutonomyLab/FollowMyEyes
-- Paper arXiv: https://arxiv.org/abs/2604.08766
+- Articulo arXiv: https://arxiv.org/abs/2604.08766

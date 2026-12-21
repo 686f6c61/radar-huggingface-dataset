@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/Drama-3-ROCmFPX-GGUF",
   "created_at": "2026-10-19T23:58:34.000Z",
-  "updated_at": "2026-12-16T18:00:24.000Z",
+  "updated_at": "2026-12-20T11:12:41.000Z",
   "license": "fish-audio-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-speech",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 4268,
+  "downloads_30d": 4144,
   "trending_score": 0,
   "parameters": 35774408084,
   "parameters_human": "35.77B",

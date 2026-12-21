@@ -2,101 +2,105 @@
 
 ## Resumen
 
-ProsodyXQC es un modelo de reconocimiento automático del habla (ASR) derivado de `openai/whisper-large-v3-turbo` mediante un ajuste fino con LoRA dual sobre el codificador de audio y el decodificador de texto. Lo desarrolla el usuario `zalmaytech` y su objetivo es transcribir voz de forma literal mientras inserta etiquetas inline compactas que capturan intensidad (volumen), afecto emocional y énfasis a nivel de palabra. El modelo está pensado para dictado por voz consumido por un LLM posterior, de modo que el texto transcrito conserve información prosódica que la transcripción estándar descarta.
+ProsodyXQC es un modelo de reconocimiento automático del habla (ASR) derivado de `openai/whisper-large-v3-turbo` mediante ajuste fino con LoRA dual sobre el codificador de audio y el decodificador de texto. Lo desarrolla el usuario de Hugging Face `zalmaytech` y su objetivo es transcribir voz de forma literal e inyectar etiquetas inline compactas que capturan intensidad (volumen), afecto emocional y énfasis a nivel de palabra, pensadas para alimentar sistemas de dictado con LLM posteriores.
 
-La propuesta resulta relevante porque la mayoría de los pipelines STT + LLM pierden por completo la carga emocional y de énfasis del habla original. ProsodyXQC introduce un esquema de 20 tokens atómicos (`[calm]`, `[loud]`, `[frustrated]`, `<emphasis>`, etc.) que el LLM puede interpretar para ajustar tono, priorizar urgencias o desescalar frustración. El habla neutra queda sin etiquetar, de modo que no hay sobrecoste de tokens en conversación normal.
+El modelo mantiene la arquitectura Whisper Large-v3-Turbo (32 capas de codificador, 4 de decodificador, 128 bins mel) y añade 20 tokens atómicos especiales inicializados semánticamente a partir de embeddings de palabras descriptivas. La propuesta diferencial es que el habla neutra permanece sin etiquetar (sin sobrecoste de tokens), mientras que las expresiones marcadas reciben etiquetas como `[calm]`, `[loud]`, `[frustrated]` o `<emphasis>palabra</emphasis>`.
 
-El modelo se distribuye bajo licencia Apache 2.0, soporta únicamente inglés y se publica en formato safetensors con un tamaño de repositorio de 2,6 GB. Está orientado a despliegue con Faster-Whisper / CTranslate2 y con Transformers.
+Es relevante porque separa la transcripción de la prosodia en un único modelo de ASR, evitando pipelines separados de emoción y énfasis. El repositorio ocupa 2,6 GB, la licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (encoder-decoder transformer), base `openai/whisper-large-v3-turbo`: 32 capas de encoder, 4 capas de decoder, 128 bins mel |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado; tamano del repo: 2,6 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper; no se especifica en la model card) |
-| Tipos de cuantizacion | no disponible de forma explicita; el ejemplo de uso emplea `int8_float16` en CTranslate2 |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | Whisper (encoder-decoder transformer) con LoRA dual en encoder y decoder |
+| Parametros totales | No disponible (el recuento del repo no esta verificado y no se infiere del tamano de pesos) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (Whisper procesa ventanas de audio de 30 s; no se indica en la ficha) |
+| Tipos de cuantizacion | int8_float16 (ejemplo oficial con faster-whisper); otras no disponibles |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con Faster-Whisper / CTranslate2 y Transformers) |
+| Formato de pesos | safetensors (repo de 2,6 GB); compatible con CTranslate2/faster-whisper |
 
 ## Arquitectura y entrenamiento
 
-El backbone es `openai/whisper-large-v3-turbo`, un transformer encoder-decoder con 32 capas de encoder, 4 capas de decoder y 128 bins mel. Sobre ese backbone se aplicó un adaptador LoRA dual (encoder de audio + decoder de texto) con `r=32`, `lora_alpha=64`, `target_modules=[q_proj, k_proj, v_proj, out_proj, fc1, fc2]` y `modules_to_save=[embed_tokens, proj_out]`. Se añadieron 20 tokens especiales atómicos inicializados semánticamente a partir de embeddings de palabras descriptivas.
+El backbone es `openai/whisper-large-v3-turbo`, con 32 capas de codificador, 4 capas de decodificador y 128 bins mel. Sobre él se aplica un adaptador LoRA dual (encoder y decoder) con `r=32`, `lora_alpha=64`, módulos objetivo `[q_proj, k_proj, v_proj, out_proj, fc1, fc2]` y `modules_to_save=[embed_tokens, proj_out]`. Se añaden 20 tokens especiales atómicos inicializados semánticamente desde embeddings de palabras descriptivas, lo que permite que el decodificador emita etiquetas de prosodia como tokens normales.
 
-La mezcla de datos de entrenamiento combina Expresso (habla humana expresiva), LibriSpeech (controles neutros limpios para evitar alucinaciones) y dictado sintético de desarrollador, junto con ventanas empaquetadas contrastivas multi-segmento. La model card no detalla el número total de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO; tampoco se indica el número de pasos ni el hardware de entrenamiento.
+La mezcla de datos de entrenamiento combina Expresso (habla humana expresiva), LibriSpeech (controles neutros limpios para anti-alucinación), dictado sintético de desarrollador y ventanas empaquetadas contrastivas multi-segmento. El esquema de etiquetas v1.0 incluye intensidad (`[whisper]`, `[calm]`, `[loud]`, `[shout]`), emoción (`[excited]`, `[frustrated]`, `[angry]`, `[sad]`, `[urgent]`) y énfasis (`<emphasis>palabra</emphasis>`), todas con etiqueta de cierre correspondiente. No se menciona RLHF ni DPO en la información disponible.
 
 ## Capacidades
 
-- Transcripción de voz literal en inglés con reconocimiento automático del habla (ASR).
-- Inserción de etiquetas inline de intensidad: `[whisper]`, `[calm]`, `[loud]`, `[shout]` (con cierre `[/...]`).
-- Inserción de etiquetas inline de emoción: `[excited]`, `[frustrated]`, `[angry]`, `[sad]`, `[urgent]` (con cierre `[/...]`).
-- Marcado de énfasis a nivel de palabra mediante `<emphasis>word</emphasis>`.
-- El habla neutra permanece sin etiquetar, sin coste adicional de tokens.
-- Compatible con un system prompt de LLM posterior que interpreta las etiquetas para modular la respuesta.
-- Soporte de despliegue con Faster-Whisper / CTranslate2 y con Transformers (`WhisperForConditionalGeneration`, `WhisperProcessor`).
-- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni razonamiento multi-paso; no aplican a un modelo ASR.
+- Transcripción literal de voz en inglés con soporte de etiquetado prosódico inline.
+- Detección de intensidad/volumen: `[whisper]`, `[calm]`, `[loud]`, `[shout]`.
+- Detección de afecto emocional: `[excited]`, `[frustrated]`, `[angry]`, `[sad]`, `[urgent]`.
+- Marcado de énfasis a nivel de palabra con `<emphasis>palabra</emphasis>`.
+- Salida sin etiquetas para habla neutra (sin sobrecoste de tokens).
+- Compatible con `faster-whisper` / CTranslate2 y con `transformers` (`WhisperForConditionalGeneration` + `WhisperProcessor`).
+- No se indica soporte de tool calling, agentes, visión ni audio más allá de ASR.
+- Capacidad multilingüe limitada al inglés declarado.
 
 ## Casos de uso
 
-- Dictado por voz hacia un LLM: el modelo transcribe el habla del usuario conservando intensidad, emoción y énfasis, de modo que el LLM posterior puede ajustar el tono de su respuesta o priorizar peticiones urgentes (`[urgent]`, `[frustrated]`).
-- Atención al cliente con detección de frustración: en una conversación telefónica o de voz, el sistema puede identificar segmentos `[frustrated]` o `[angry]` y activar protocolos de desescalado o derivación a un agente humano.
-- Sistemas de accesibilidad para personas con dificultades motrices: dictado de comandos o texto a un LLM que interpreta las etiquetas `<emphasis>` para desambiguar palabras clave.
-- Anotación automática de corpus de habla expresiva: generación de transcripciones con etiquetas prosódicas para entrenar o evaluar modelos de emoción o de análisis de conversaciones.
-- Análisis de llamadas y grabaciones de soporte: transcripción con marcas de volumen y afecto para auditar interacciones y detectar momentos críticos.
-- Asistentes de voz para desarrollo: dictado de instrucciones técnicas o de código al LLM, donde `<emphasis>` ayuda a señalar identificadores o rutas que el modelo debe respetar.
-- Investigación en interacción voz-LLM: evaluación de cómo las etiquetas prosódicas afectan la calidad de las respuestas generadas por modelos de lenguaje.
+- Dictado con LLM posterior: el transcript etiquetado se pasa a un LLM con un system prompt que interpreta las etiquetas para ajustar tono, priorizar urgencias y desescalar frustración; el modelo es adecuado porque separa prosodia y texto en una sola pasada.
+- Atención al cliente con detección de enfado: llamadas en inglés donde las etiquetas `[frustrated]` o `[angry]` permiten enrutar a agentes humanos o activar protocolos de escalado sin un clasificador de emoción aparte.
+- Análisis de reuniones y entrevistas: transcripción con marcas de énfasis y volumen para localizar momentos clave (`<emphasis>`, `[loud]`) en grabaciones largas segmentadas en ventanas de 30 s.
+- Accesibilidad y subtitulado enriquecido: subtítulos que reflejan no solo el texto sino la intensidad y emoción, útil para contenido audiovisual en inglés.
+- Evaluación de calidad de locución: comparar la prosodia detectada (`[calm]` frente a `[loud]`) para auditar grabaciones de locutores o agentes.
+- Investigación en habla expresiva: usar el modelo como extractor de anotaciones prosódicas automáticas sobre corpus como Expresso o LibriSpeech, con métricas de F1 por etiqueta ya reportadas.
+- Pipelines de voz a texto para desarrolladores: dictado técnico con énfasis en términos clave, integrándose en editores o herramientas de notas.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de benchmarks con los valores de la variante LoRA marcados como *TBD* (pendientes de la ejecución final en GPU). No hay resultados numéricos publicados. La tabla de referencia indica:
+Evaluación sobre 348 clips de test retenidos (Expresso, LibriSpeech, dictado sintético de desarrollador y ventanas contrastivas empaquetadas):
 
-| Metrica | Whisper Large-v3-Turbo (Base) | ProsodyXQC LoRA (Merged) |
+| Metrica | Whisper Large-v3-Turbo (base) | ProsodyXQC LoRA (merged) |
 |---|---|---|
-| Plain WER (tags stripped) | TBD | TBD |
-| Tag Micro-F1 | 0.000 | TBD |
-| Intensity F1 | 0.000 | TBD |
-| Emotion F1 | 0.000 | TBD |
-| Word Emphasis F1 | 0.000 | TBD |
-| Neutral Hallucination Rate | 0.00% | TBD |
-| Grammar Validity Rate | 100.0% | TBD |
+| Plain WER (etiquetas eliminadas) | — | 3,35 % |
+| Normalized WER (minusculas, sin puntuacion) | — | 1,51 % |
+| Tag Micro-F1 (P / R / F1) | 0,000 | 0,785 (0,872 / 0,713) |
+| Tag Macro-F1 (10 etiquetas) | 0,000 | 0,837 |
+| Emotion F1 | 0,000 | 0,948 |
+| Intensity F1 | 0,000 | 0,538 |
+| Word Emphasis Span F1 | 0,000 | 0,630 (palabra exacta: 0,341) |
+| Mean Span Boundary IoU | 0,000 | 0,826 |
+| Neutral Hallucination Rate (109 clips neutros) | 0,00 % | 3,67 % |
+| Tag Grammar Validity Rate | 100,00 % | 100,00 % |
 
-No se han publicado resultados de benchmarks definitivos en la información disponible.
+Desglose por etiqueta (F1): `whisper` 1,000 (soporte 1); `calm` 0,326 (18); `loud` 0,759 (16); `shout` 1,000 (2); `excited` 0,993 (73); `frustrated` 0,957 (106); `angry` 1,000 (2); `sad` 0,846 (40); `urgent` 0,857 (4); `emphasis` 0,630 (216).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repositorio es de 2,6 GB en safetensors, lo que orienta a un consumo de VRAM en el orden de varios GB según la precisión. El ejemplo de la model card usa `compute_type="int8_float16"` en CTranslate2.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del backbone (Whisper large-v3-turbo) es razonable esperar despliegue en GPUs con al menos 8-10 GB de VRAM en cuantización int8, aunque la model card no lo confirma.
-- Cabe en GPU de consumo: no confirmado en la información disponible.
-- Opciones de despliegue: Faster-Whisper / CTranslate2 (ejemplo incluido en la model card) y Transformers (`WhisperForConditionalGeneration` + `WhisperProcessor`). No se documentan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el repo pesa 2,6 GB en safetensors. Con cuantización `int8_float16` (ejemplo oficial de faster-whisper) el modelo debería caber en GPUs consumer de 8 GB o superiores, aunque no se confirma en la ficha.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU consumer: previsiblemente sí en GPUs de 8-12 GB con cuantización int8, pero no confirmado por el autor.
+- Despliegue: `faster-whisper` / CTranslate2 (documentado) y `transformers` (documentado). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Prosodia/emocion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProsodyXQC (este modelo) | no disponible (repo 2,6 GB) | no disponible | Benchmarks TBD | Apache 2.0 | Hugging Face (`zalmaytech/prosodyxqc-whisper-large-v3-turbo`) |
-| openai/whisper-large-v3-turbo | no disponible en la informacion | no disponible | Base de referencia; sin etiquetas prosodicas | Apache 2.0 | Hugging Face (OpenAI) |
-| Whisper large-v3 | no disponible en la informacion | no disponible | No disponible en la informacion | Apache 2.0 | Hugging Face (OpenAI) |
+| ProsodyXQC (este) | No disponible | No disponible (ventanas 30 s) | Si, etiquetas inline | Apache 2.0 | Hugging Face |
+| openai/whisper-large-v3-turbo | No disponible en la ficha | Ventanas 30 s | No | Apache 2.0 | Hugging Face |
+| Whisper large-v3 | No disponible en la ficha | Ventanas 30 s | No | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al backbone declarado y a la variante estándar de Whisper; no se dispone de datos de benchmarks ni de otros modelos ASR con etiquetado prosódico en la información proporcionada.
+No se dispone de datos comparativos con otros modelos de ASR con prosodia (por ejemplo, variantes de emoción sobre Whisper) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay soporte multilingüe documentado.
-- Los benchmarks están sin publicar (TBD), por lo que no hay evidencia numérica de la calidad de transcripción ni de la precisión de las etiquetas.
-- El esquema de etiquetas (20 tokens atómicos) es una propuesta propia del autor; su interpretación depende de que el LLM posterior reciba el system prompt adecuado.
-- Riesgo de alucinación en segmentos neutros: la model card declara controles con LibriSpeech, pero el valor final de "Neutral Hallucination Rate" está pendiente de medir.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de validación por la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base (`openai/whisper-large-v3-turbo`) también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- No se documentan sesgos específicos, pero al estar entrenado con Expresso y LibriSpeech, la cobertura de acentos y dominios puede ser limitada.
-- El recuento de parámetros no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Solo inglés declarado; no hay soporte multilingüe verificado.
+- La etiqueta `calm` tiene un F1 bajo (0,326) y `intensity` global queda en 0,538, por lo que la detección de volumen es la dimensión más débil.
+- El énfasis a nivel de palabra exacta tiene F1 de 0,341; el span F1 (0,630) es más fiable que la palabra concreta.
+- Tasa de alucinación en habla neutra del 3,67 % (frente al 0,00 % del base), un caveat para producción en clips neutros.
+- Algunas etiquetas tienen soportes muy bajos en test (`whisper` 1, `shout` 2, `angry` 2, `urgent` 4), por lo que sus F1 de 1,000 o 0,857 no son estadísticamente robustos.
+- El modelo inyecta etiquetas en el texto; los consumidores deben parsearlas o eliminarlas antes de usar el transcript como texto plano.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni términos de uso responsable.
+- No se han publicado datos de latencia, throughput ni requisitos de VRAM verificados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zalmaytech/prosodyxqc-whisper-large-v3-turbo
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Faster-Whisper: https://github.com/SYSTRAN/faster-whisper
+- Dataset Expresso: https://huggingface.co/datasets/ylacombe/expresso
+- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
+- faster-whisper: https://github.com/SYSTRAN/faster-whisper
 - CTranslate2: https://github.com/OpenNMT/CTranslate2
-- Transformers (Whisper): https://huggingface.co/docs/transformers/model_doc/whisper

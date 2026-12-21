@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Neurobrix/Qwen3-VL-30B-A3B-Thinking-nbx es una distribucion del modelo multimodal Qwen3-VL-30B-A3B-Thinking de Alibaba Qwen, reempaquetado por Neurobrix para su propio runtime de inferencia local basado en Triton. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 30 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, capaz de procesar entradas de imagen y texto y generar respuestas con modo de razonamiento explicito (thinking).
+Neurobrix/Qwen3-VL-30B-A3B-Thinking-nbx es una redistribucion del modelo multimodal Qwen3-VL-30B-A3B-Thinking, desarrollado originalmente por Alibaba Qwen, publicada por el usuario Neurobrix bajo un formato y libreria propios ("neurobrix", "nbx") orientados a inferencia local con Triton. El modelo base es un transformer multimodal de tipo Mixture-of-Experts (MoE) con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, disenado para tareas de imagen-texto-a-texto con modo de razonamiento explicito (thinking).
 
-La propuesta de este repositorio no es un fine-tune nuevo, sino una conversion del checkpoint original a un formato propietario (`nbx`) optimizado para el motor de Neurobrix, orientado a despliegue local con aceleracion Triton. Por tanto, conserva las capacidades del modelo base: comprension de imagenes, razonamiento multi-paso, generacion de codigo y soporte multilingue amplio, pero cambia el stack de ejecucion respecto a las alternativas estandar (transformers, vLLM, llama.cpp).
+La relevancia de esta ficha radica en que el repositorio no es un modelo nuevo, sino un empaquetado alternativo del checkpoint oficial de Qwen con una libreria de ejecucion especifica (neurobrix) que emplea kernels Triton para acelerar la inferencia local. El repo ocupa 186,5 GB y esta sujeto a acceso restringido (gated) en Hugging Face, por lo que requiere aceptar condiciones antes de la descarga.
 
-Es relevante para equipos que quieran ejecutar un modelo vision-language de 30B con activacion dispersa en hardware propio y que esten dispuestos a adoptar el runtime de Neurobrix. El acceso esta restringido (gated) y requiere aceptar las condiciones en Hugging Face. La licencia declarada es Apache 2.0, heredada del modelo base.
+Al tratarse de una redistribucion, las capacidades, arquitectura y rendimiento del modelo son las del Qwen3-VL-30B-A3B-Thinking original; la informacion disponible en la model card es limitada y muchos detalles tecnicos (idiomas, cuantizaciones, benchmarks) no estan documentados en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal (vision + lenguaje), segun modelo base Qwen3-VL |
-| Parametros totales | 30B (aproximado, segun nomenclatura del modelo base) |
-| Parametros activos | ~3B por token (MoE, segun nomenclatura A3B) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible; el repositorio distribuye pesos en formato propietario nbx |
+| Arquitectura | Transformer multimodal Mixture-of-Experts (MoE), segun el modelo base Qwen3-VL-30B-A3B-Thinking |
+| Parametros totales | 30B (30.000 millones, segun nombre del modelo) |
+| Parametros activos | 3B (3.000 millones, segun nombre del modelo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | nbx (formato propietario del runtime Neurobrix, basado en Triton) |
+| Formato de pesos | no disponible (repo de 186,5 GB; libreria neurobrix) |
+| Pipeline | image-text-to-text |
+| Libreria | neurobrix |
+| Modelo base | Qwen/Qwen3-VL-30B-A3B-Thinking |
+| Acceso | Restringido (gated) |
+| Tamano del repositorio | 186,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3-VL-30B-A3B-Thinking: un transformer con capas MoE en las que se activan aproximadamente 3B parametros por token de un total de 30B, lo que reduce el coste computacional por inferencia frente a un modelo denso equivalente. Incorpora un codificador visual para entradas de imagen y un modo de razonamiento (thinking) que genera cadenas de pensamiento antes de la respuesta final. Los detalles exactos sobre numero de tokens de entrenamiento, composicion del dataset y etapas de alineacion (RLHF/DPO) no estan disponibles en la informacion proporcionada y deben consultarse en la model card del modelo base.
+El modelo hereda la arquitectura del Qwen3-VL-30B-A3B-Thinking: un transformer multimodal con capa de vision integrada y arquitectura Mixture-of-Experts, donde solo una fraccion de los parametros (aproximadamente 3B de 30B) se activa por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. El sufijo "Thinking" indica que el modelo base esta entrenado para emitir razonamiento explicito mediante etiquetas think antes de la respuesta final.
 
-La aportacion especifica de Neurobrix es el reempaquetado de los pesos a formato `nbx` y la integracion con su libreria de inferencia local basada en kernels Triton. No se documenta en la informacion disponible si se han realizado ajustes adicionales, destilacion o cambios en los pesos mas alla de la conversion de formato. Tampoco se especifican innovaciones propias del runtime como decodificacion especulativa o atencion lineal; cualquier detalle de este tipo debe verificarse en la documentacion del proyecto Neurobrix.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base dentro de la informacion proporcionada. La aportacion especifica de Neurobrix consiste en un empaquetado con la libreria neurobrix y kernels Triton para inferencia local; no se documentan cambios en los pesos ni en el entrenamiento respecto al modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo thinking explicito.
-- Comprension de imagenes (image-text-to-text): descripcion, respuesta a preguntas visuales y extraccion de informacion de documentos o capturas.
-- Generacion y explicacion de codigo en multiples lenguajes, segun las capacidades del modelo base Qwen3-VL.
-- Razonamiento matematico y resolucion de problemas con pasos intermedios.
-- Soporte multilingue amplio (heredado del modelo base; la lista concreta de idiomas no esta disponible en la informacion proporcionada).
-- Capacidad potencial de tool calling y uso en agentes, supeditada a que el runtime Neurobrix exponga dichas interfaces (no confirmado en la informacion disponible).
-- Ejecucion local sobre GPUs con aceleracion Triton mediante la libreria `neurobrix`.
+- Generacion de texto a partir de entradas de imagen y texto (pipeline image-text-to-text).
+- Razonamiento multimodal con modo thinking (etiquetas think) para tareas que requieren pasos intermedios.
+- Comprension de imagenes: descripcion, respuesta a preguntas visuales y extraccion de informacion de imagenes, segun el pipeline declarado.
+- Capacidades de codigo y matematicas inherentes al modelo base Qwen3-VL, aunque no se detallan en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Inferencia local acelerada con Triton mediante la libreria neurobrix.
 
 ## Casos de uso
 
-- Analisis de documentos escaneados y facturas: el modelo recibe la imagen y devuelve campos estructurados o resumenes, aprovechando su naturaleza vision-language y el modo thinking para tareas de extraccion con verificacion.
-- Asistencia en soporte tecnico con capturas de pantalla: el usuario adjunta una imagen de un error y el modelo razona sobre la causa probable y los pasos de resolucion, con contexto multi-turno.
-- Revision de codigo a partir de diagramas o capturas de IDE: util para equipos que documentan incidencias con imagenes y necesitan explicaciones tecnicas detalladas.
-- Prototipado de agentes multimodales en local: al ejecutarse con el runtime Neurobrix sobre GPUs propias, permite iterar en flujos de agente sin depender de APIs externas ni enviar datos sensibles a terceros.
-- Educacion y tutoria asistida: explicacion paso a paso de problemas matematicos o cientificos a partir de fotografias de enunciados, con cadenas de razonamiento visibles para el estudiante.
-- Investigacion en interpretabilidad del razonamiento: el modo thinking permite analizar las cadenas intermedias generadas por un MoE multimodal de 30B en entornos controlados y reproducibles.
-- Automatizacion de catalogos de producto: generacion de descripciones y etiquetas a partir de imagenes, con salida en varios idiomas si el modelo base los soporta.
+- Analisis de documentos escaneados: el modelo puede recibir una imagen de un documento y extraer texto, tablas o campos clave, aprovechando su naturaleza image-text-to-text y el modo thinking para tareas de extraccion estructurada.
+- Asistencia visual para accesibilidad: descripcion automatica de imagenes y generacion de texto alternativo en aplicaciones que necesitan comprender contenido visual, con la ventaja de poder ejecutarse en local mediante la libreria neurobrix.
+- Revision de capturas de interfaz en QA de software: el modelo puede analizar capturas de pantalla y responder preguntas sobre elementos visibles, util en pipelines de pruebas automatizadas.
+- Razonamiento visual en investigacion: analisis de figuras cientificas, graficos o diagramas con explicacion paso a paso gracias al modo thinking del modelo base.
+- Clasificacion y enrutado de imagenes en backend: integracion en servicios que reciben imagenes y necesitan una respuesta textual categorizada, con la ventaja de que el acceso gated y la licencia Apache 2.0 permiten despliegue controlado.
+- Prototipado de asistentes multimodales en local: al estar empaquetado con kernels Triton y la libreria neurobrix, es adecuado para entornos donde se quiere evitar dependencias de APIs externas y ejecutar el modelo en infraestructura propia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de evaluacion propias ni comparaciones con el checkpoint original; para cifras de MMLU, HumanEval, GSM8K o benchmarks multimodales debe consultarse la model card de Qwen/Qwen3-VL-30B-A3B-Thinking.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un MoE de 30B, la inferencia en precision completa requiere del orden de 60 GB o mas, mientras que una cuantizacion a 4 bits reduciria el requisito a aproximadamente 18-20 GB, aunque el repositorio no distribuye pesos GGUF ni cuantizaciones estandar.
-- El repositorio ocupa 62,1 GB, lo que sugiere pesos en precision de 16 bits o similar; el espacio en disco necesario para descargarlo es de al menos esa cifra.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabria esperar GPUs de datacenter (A100 80 GB, H100) o configuraciones multi-GPU para precision completa; en consumer, una RTX 4090 (24 GB) solo seria viable con cuantizacion, que no esta documentada en este repositorio.
-- Opciones de despliegue: la libreria `neurobrix` con backend Triton es el unico mecanismo soportado segun los metadatos. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI para el formato nbx.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa del modelo base de 30B en MoE con 3B activos, la inferencia en precision completa requeriria del orden de 60 GB o mas, mientras que cuantizaciones de 4 bits podrian reducirse a aproximadamente 15-20 GB, pero estos valores no estan confirmados para este empaquetado.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el repo de 186,5 GB sugiere pesos en precision alta y no se documenta una version cuantizada.
+- Opciones de despliegue: libreria neurobrix (con kernels Triton), segun los tags del repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|
-| Neurobrix/Qwen3-VL-30B-A3B-Thinking-nbx | 30B totales, ~3B activos | no disponible | Apache 2.0 | nbx, runtime Neurobrix (Triton) | Conversion del modelo Qwen; acceso gated |
-| Qwen/Qwen3-VL-30B-A3B-Thinking | 30B totales, ~3B activos | no disponible en esta ficha | Apache 2.0 | safetensors, transformers/vLLM | Modelo base original, ecosistema estandar |
-| Qwen2.5-VL-32B-Instruct | 32B densos | no disponible en esta ficha | Apache 2.0 | safetensors, amplio soporte | Alternativa densa de tamano similar; mayor coste por token al no ser MoE |
-| Llama 3.2 90B Vision | 90B | no disponible en esta ficha | Llama license | safetensors | Mayor capacidad pero requisitos de hardware muy superiores |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Neurobrix/Qwen3-VL-30B-A3B-Thinking-nbx | 30B totales / 3B activos (MoE) | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Qwen/Qwen3-VL-30B-A3B-Thinking (modelo base) | 30B totales / 3B activos (MoE) | no disponible | Apache 2.0 | Publico en Hugging Face |
+| Otros modelos multimodales MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a caracteristicas estructurales; no hay datos de rendimiento publicados en la informacion disponible para establecer diferencias cuantitativas.
+La comparativa mas directa es con el propio modelo base Qwen/Qwen3-VL-30B-A3B-Thinking, del que este repositorio es una redistribucion. No se dispone de datos de benchmarks ni de contexto para comparar con alternativas de terceros.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Formato propietario: los pesos en `nbx` solo son utilizables con la libreria `neurobrix`; no hay garantia de compatibilidad con herramientas estandar del ecosistema (transformers, vLLM, llama.cpp).
-- Dependencia de un runtime de terceros: el rendimiento y la estabilidad dependen del mantenimiento del proyecto Neurobrix, con menor comunidad que las alternativas consolidadas.
-- Riesgo de alucinacion inherente a los modelos generativos, especialmente en tareas de extraccion de datos de imagenes y en razonamiento largo.
-- Sesgos: no documentados en la informacion disponible; deben asumirse los del modelo base Qwen3-VL.
-- Idiomas: la lista de idiomas soportados no esta disponible en este repositorio; conviene verificar el comportamiento en castellano contra el modelo base.
-- Licencia: Apache 2.0 permite uso comercial, pero al ser una redistribucion conviene revisar los terminos del modelo base y del runtime Neurobrix antes de desplegar en produccion.
-- Sin benchmarks propios publicados: no hay evidencia en este repositorio de que la conversion preserve exactamente el rendimiento del checkpoint original.
+- Al ser una redistribucion no oficial del modelo Qwen, no hay garantia de que los pesos o el empaquetado coincidan exactamente con el checkpoint original; conviene verificar la integridad antes de usarlo en produccion.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que anade friccion a la automatizacion de descargas.
+- La libreria neurobrix es poco conocida y no se documenta su madurez, soporte ni compatibilidad con ecosistemas estandar (vLLM, llama.cpp, TGI), lo que puede limitar la portabilidad.
+- Riesgo de alucinacion inherente a los modelos de lenguaje multimodales, especialmente en tareas de extraccion de informacion visual; no hay datos de evaluacion especificos para este empaquetado.
+- No se documentan sesgos conocidos, idiomas soportados ni limitaciones de contexto en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero al tratarse de un repo gated conviene revisar los terminos adicionales de acceso.
+- El tamano del repositorio (186,5 GB) implica requisitos de almacenamiento y ancho de banda considerables.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Neurobrix/Qwen3-VL-30B-A3B-Thinking-nbx
+- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/Qwen3-VL-30B-A3B-Thinking-nbx
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Thinking
-- Organizacion Qwen en Hugging Face: https://huggingface.co/Qwen

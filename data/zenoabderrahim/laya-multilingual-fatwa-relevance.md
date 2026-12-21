@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Laya Multilingual Fatwa Relevance es un modelo de clasificación de relevancia especializado en decisiones de jurisprudencia islámica (fatwas). Se trata de un ajuste fino de `convaiinnovations/laya-multilingual`, un motor de decisión no autorregresivo de 322M parámetros basado en la arquitectura mmBERT, desarrollado por el usuario ZenoAbderrahim. El modelo resuelve un problema concreto dentro de pipelines RAG (generación aumentada por recuperación): determinar si una fatwa recuperada responde de forma directa a la consulta del usuario, evitando que el sistema genere respuestas basadas en textos jurídicamente irrelevantes.
+Laya Multilingual: Islamic Fatwa Relevance Judge (v2, `M6`) es un modelo de clasificacion de relevancia entrenado por ZenoAbderrahim sobre el modelo base `convaiinnovations/laya-multilingual`, un motor de decision no autorregresivo de 322 millones de parametros basado en la arquitectura mmBERT. Su tarea es determinar si una fatua islamica responde directa y especificamente a la consulta de un usuario, lo que lo convierte en un componente critico de filtrado para sistemas RAG (retrieval-augmented generation) especializados en contenido religioso islamico.
 
-El ajuste se ha realizado sobre un conjunto curado y balanceado de 9.000 decisiones de jurisprudencia islámica atribuidas a siete eruditos salafíes de referencia (Ibn Baz, Ibn al-Uthaymeen, Al-Lajnah Ad-Da'imah, Al-Fawzan, Al-Manee', Aal ash-Sheikh y Bin Humaid). El autor declara una mejora de precisión de 61,38% en zero-shot a 83,52% tras el ajuste fino, con una latencia de inferencia de aproximadamente 33,6 ms por decisión en GPU gracias a su naturaleza no autorregresiva de un solo paso hacia delante.
+El modelo se ha afinado sobre un conjunto de 20.030 pares (18.039 de entrenamiento y 1.991 de validacion) procedentes de fatuas escritas y transcripciones ASR de YouTube, con un reparto estricto a nivel de pregunta para evitar fugas de datos. La version v2 incorpora calibracion de temperatura (T = 1,53) y recomienda un umbral operativo de p >= 0,30, lo que lo hace directamente desplegable en pipelines de recuperacion y filtrado.
 
-Su relevancia actual radica en que ocupa un nicho muy específico —la verificación de relevancia en recuperación de fatwas en árabe— con un coste de inferencia prácticamente nulo y licencia Apache 2.0, lo que lo hace desplegable en infraestructura propia sin dependencia de API externas.
+Su relevancia actual radica en que resuelve un problema practico de los sistemas RAG en dominio religioso: distinguir entre fatuas que abordan exactamente la pregunta del usuario y fatuas que solo tocan un tema relacionado. Con un ROC-AUC de 0,919 en el conjunto de evaluacion independiente, ofrece un rendimiento solido sin coste de API y con latencia de inferencia de unos 33 ms en GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | mmBERT (transformer encoder), motor de decisión no autorregresivo |
+| Arquitectura | mmBERT no autorregresivo (motor de decision basado en transformer, segun model card: "322M mmBERT non-autoregressive decision engine") |
 | Parametros totales | 321.908.998 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card menciona árabe e inglés en el nombre del modelo base; no se detalla la lista completa) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Arabe (ar) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (library: transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `convaiinnovations/laya-multilingual`, descrito por el autor como un motor de decisión no autorregresivo de 322M parámetros basado en mmBERT. A diferencia de un modelo generativo, Laya formula la tarea como una clasificación de elección entre opciones predefinidas: el estado de entrada (consulta del usuario, erudito, título y respuesta de la fatwa) se procesa junto con las instrucciones y criterios, y el modelo emite una elección acompañada de probabilidades y un nivel de confianza. Esto permite una inferencia de un solo paso hacia delante, sin decodificación token a token.
+El modelo parte de `convaiinnovations/laya-multilingual`, descrito en la model card como un motor de decision mmBERT no autorregresivo de 322 millones de parametros. A diferencia de los modelos generativos autorregresivos, este clasificador produce una decision en un unico forward pass, lo que explica su baja latencia (~33 ms por decision en GPU) y su coste cero de tokens de API. El afinado se realizo desde el modelo base sobre un pool de entrenamiento denominado "Clean 3-Teacher" de 20.030 pares, con un reparto 90/10 a nivel de pregunta (18.039 de entrenamiento y 1.991 de validacion).
 
-El ajuste fino se realizó sobre un dataset balanceado de 9.000 decisiones de fatwa distribuidas entre siete eruditos salafíes. La tarea concreta es la clasificación binaria de relevancia (`answers-it` frente a `does-not-answer`). No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO; dado que es un modelo de clasificación no generativo, estas técnicas no resultan directamente aplicables.
+La composicion del dataset de entrenamiento combina tres fuentes: 10.000 pares de DeepSeek V4.1 Flash (7.160 escritos y 2.840 de ASR de YouTube), 7.034 pares reparados de MiniMax-M3.1-Flash (restaurando cuerpos de respuesta ausentes desde `multi_scholar_clean.csv` y corrigiendo 950 errores de etiquetado de la v1) y 2.996 pares "official" limpios de GPT-4o Mini. El entrenamiento se realizo sobre el pool completo desbalanceado (tasa positiva del 34,9 %, conservando todos los negativos dificiles) con calibracion de temperatura posterior (T = 1,53). El dataset de origen es `ZenoAbderrahim/binbaz_fatwas_rag`. No se especifica el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO, ya que se trata de un modelo de clasificacion y no generativo.
 
 ## Capacidades
 
-- Clasificación de relevancia de fatwas: determina si una fatwa recuperada responde directamente a una consulta del usuario, con salida de elección, confianza y distribución de probabilidades.
-- Formulación de decisión por criterios: acepta instrucciones y criterios definidos por el usuario en el diccionario `questions`, lo que permite adaptar la tarea de clasificación sin reentrenar.
-- Condicionamiento por erudito: el estado de entrada incluye el campo `scholar`, de modo que el modelo puede tener en cuenta la atribución a uno de los siete eruditos del dataset.
-- Integración en pipelines RAG: pensado como filtro de relevancia entre la recuperación y la generación.
-- Inferencia no autorregresiva: un solo paso hacia delante, sin generación de texto.
-- Soporte multilingüe: el nombre y el modelo base sugieren cobertura multilingüe, aunque la lista de idiomas no está detallada en la información disponible.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente multi-paso: no disponible (el modelo emite una decisión única por invocación).
-- Modo de razonamiento extendido (thinking), visión o audio: no disponible.
+- Clasificacion binaria de relevancia: determina si una fatua responde directa y especificamente a una consulta del usuario ("answers-it" frente a "does-not-answer").
+- Evaluacion de pares consulta-fatua con metadatos opcionales de erudito, titulo y cuerpo de la fatua.
+- Procesamiento de fatuas escritas y de transcripciones ASR de audio (conjuntos de YouTube).
+- Soporte multilingue en arabe y ingles.
+- Integracion con el framework `laya` mediante `laya.load(...)` y `agent.predict(state, questions)`.
+- Salida de probabilidades calibradas (`probabilities["answers-it"]`) para ajustar el umbral operativo.
+- Funcionamiento no autorregresivo: una sola pasada de inferencia por decision, sin generacion de tokens.
+- Endpoints compatibles (`endpoints_compatible` en los tags del Hub).
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio de entrada directa ni modo de razonamiento ("thinking mode").
 
 ## Casos de uso
 
-- Filtrado de relevancia en RAG de fatwas: antes de pasar los documentos recuperados al generador, el modelo clasifica cada fatwa como relevante o no para la consulta, reduciendo respuestas basadas en textos que no abordan la pregunta concreta.
-- Asistente de consulta jurídica islámica: en un sistema de preguntas y respuestas sobre jurisprudencia, el modelo actúa como verificador de que la respuesta propuesta cubre la consulta del usuario, con umbral de confianza configurable.
-- Enrutamiento por erudito: dado que el estado incluye el campo `scholar`, se puede usar para comprobar la coherencia entre la consulta y la atribución de la fatwa recuperada dentro de un corpus de siete eruditos.
-- Evaluación de calidad de datasets de fatwas: permite etiquetar pares consulta-fatwa como relevantes o no, útil para depurar y ampliar corpus de entrenamiento o evaluación.
-- Moderación de respuestas en producción: con una latencia declarada de ~33,6 ms por decisión en GPU, puede colocarse como guardarraíl en línea antes de mostrar una respuesta al usuario final.
-- Despliegue autoalojado sin coste por token: al ser un modelo de 322M parámetros con licencia Apache 2.0, encaja en entornos con requisitos de soberanía de datos o sin presupuesto para API de terceros.
-- Clasificación de relevancia en otros dominios documentales: la interfaz basada en criterios permite reutilizar el motor para tareas de elección binaria sobre pares consulta-documento, aunque el ajuste específico es para fatwas.
+- Filtrado de candidatos en un sistema RAG islamico: el modelo recibe cada par (consulta del usuario, fatua recuperada) y descarta las fatuas que no responden directamente a la pregunta, reduciendo las alucinaciones del generador final. El umbral recomendado de p >= 0,30 prioriza el recall en la fase de busqueda.
+- Atencion de consultas religiosas en produccion: con latencia de ~33 ms por decision en GPU, el modelo puede evaluar decenas de fatuas candidatas por consulta en tiempo real, permitiendo respuestas en menos de un segundo en un pipeline completo.
+- Busqueda sobre transcripciones de YouTube: el modelo se ha entrenado especificamente con pares ASR de YouTube (incluido un conjunto de estres de 285 pares de Fawzan y un conjunto OOD de Al-Anazi con 95,7 % de exactitud), lo que lo hace adecuado para indexar y filtrar contenido hablado.
+- Moderacion de calidad en bases de conocimiento: antes de ingerir fatuas en un indice vectorial, el modelo puede etiquetar automaticamente pares de alta relevancia para construir un corpus curado.
+- Evaluacion automatica de sistemas de recuperacion: el modelo actua como juez de relevancia para medir la calidad de un retriever, comparando las fatuas devueltas frente a la consulta original.
+- Despliegue autoalojado sin coste de API: al ser un modelo de 322M con licencia Apache 2.0 y formato safetensors, puede ejecutarse en infraestructura propia sin depender de proveedores externos, con coste cero de tokens.
+- Clasificacion en lote de pares consulta-fatua para auditoria: con una sola pasada por par y sin generacion, es viable procesar miles de pares en minutos en una GPU consumer.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Los resultados publicados en la model card corresponden a 1.385 pares no vistos sin fuga de datos, distribuidos en tres slices:
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| Islamic Fatwa Relevance Classification (9K Benchmark) | accuracy | 0,835 |
-| Baseline zero-shot (modelo base sin ajuste) | accuracy | 0,6138 |
-| Mejora tras ajuste fino | accuracy (lift) | +0,2214 |
+| Benchmark | Pares | M6 @ 0,50 (estricto) | M6 @ 0,30 (recomendado) | ROC-AUC | Ganancia vs v1 (M0) |
+|---|---|---|---|---|---|
+| Slice C - conjunto gold independiente | 1.000 | 85,6 % acc · 0,828 MF1 | 84,9 % acc · 0,830 MF1 (83,4 % rec / 85,5 % spec) | 0,919 | +17,6 pp acc |
+| ↳ C1 - eruditos escritos (4 fuentes) | 400 | 77,8 % acc · 0,769 MF1 | 75,8 % acc | 0,861 | +16,3 pp acc |
+| ↳ C2 - Saleh Al-Fawzan (ASR YouTube) | 300 | 86,0 % acc · 0,817 MF1 | 86,3 % acc | 0,925 | +10,7 pp acc |
+| ↳ C3 - Aziz Farhan Al-Anazi (OOD YouTube) | 300 | 95,7 % acc (42/42 negativos dificiles rechazados) | 95,7 % acc (91,8 % rec / 96,7 % spec) | 0,982 | +26,4 pp acc |
+| ↳ C3 - subconjunto arabe conversacional | 100 | 96,0 % acc · 0,940 MF1 | - | 0,994 | +46,0 pp acc |
+| Slice A - eval_100 (escrito etiquetado a mano) | 100 | 79,0 % acc | 82,0 % acc | 0,938 | +4,0 pp acc |
+| Slice B - YouTube 55 preguntas (estres de negativos faciles) | 285 | 30/60 pos · 0/165 FP | 34/60 pos · 0/165 FP | 0,955 | -7 FP (7 → 0) |
 
-| Metrica operativa | Valor |
-|---|---|
-| Latencia de inferencia por decisión (GPU) | ~33,6 ms |
-| Coste por inferencia (autoalojado) | 0,00 USD (sin tokens de API) |
+Metricas adicionales declaradas: latencia de inferencia de ~33 ms por decision en GPU y coste de 0,00 USD (autoalojado, sin tokens de API).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,3 GB solo para pesos (321,9M parámetros × 4 bytes), más overhead de activaciones y del runtime.
-- VRAM estimada en fp16/bf16: aproximadamente 0,65 GB para pesos.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM disponible; el modelo es pequeño para los estándares actuales.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: la model card indica la librería `laya` (`pip install laya`) y la carga mediante `laya.load(...)`; al ser un modelo de `transformers` con pesos safetensors, también es compatible con el stack estándar de Hugging Face (por ejemplo, `transformers` con `AutoModel`), aunque no se documentan explícitamente integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: ~33,6 ms por decisión en GPU según el autor; el throughput exacto no está disponible.
+- VRAM estimada para inferencia: no se especifica en la informacion disponible. Con 321.908.998 parametros, en precision completa (fp32) los pesos ocupan aproximadamente 1,29 GB; en fp16/bf16, unos 0,64 GB, a lo que habria que sumar el overhead de activaciones y el contexto, no cuantificado en la model card.
+- GPU recomendadas: no disponibles en la informacion proporcionada. La latencia publicada (~33 ms por decision en GPU) no especifica el modelo de GPU empleado.
+- Encaje en GPU consumer: por el tamano de pesos (inferior a 1 GB en fp16), es previsible que quepa en practicamente cualquier GPU consumer con al menos 4 GB de VRAM, aunque no se confirma en la documentacion.
+- Opciones de despliegue: la model card documenta el uso mediante la libreria `laya` (`pip install laya`, `laya.load(...)`). Tambien es compatible con `transformers` (library_name: transformers) y con endpoints compatibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~33 ms por decision en GPU, en una sola pasada no autorregresiva. El throughput no se especifica.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos comparables de clasificación de relevancia de fatwas. Como referencia del ecosistema, se puede comparar con el modelo base del que deriva:
+No se han publicado comparativas con modelos de la misma categoria en la informacion proporcionada. El modelo se compara internamente con su version anterior (v1, checkpoint `M0`), con ganancias de +17,6 puntos porcentuales de exactitud en el conjunto gold independiente (Slice C) y de +4,0 pp en `eval_100`. No hay datos de modelos alternativos de clasificacion de relevancia para fatuas islamicas en la documentacion disponible.
 
-| Modelo | Parametros | Tarea | Licencia | Accuracy declarada |
-|---|---|---|---|---|
-| laya-multilingual-fatwa-relevance | 321,9M | Clasificación de relevancia de fatwas | apache-2.0 | 0,835 (9K benchmark) |
-| convaiinnovations/laya-multilingual (base) | 322M | Motor de decisión general | no disponible | 0,6138 (zero-shot, mismo benchmark) |
-| Alternativas de clasificación de relevancia genéricas | no disponible | Clasificación consulta-documento | variable | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento (Slice C acc) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Laya Multilingual Fatwa Relevance v2 (M6) | 321.908.998 | No disponible | 84,9 % @ 0,30 / 85,6 % @ 0,50 | Apache 2.0 | Hugging Face |
+| Laya Multilingual Fatwa Relevance v1 (M0) | No disponible | No disponible | ~67,3 % (inferido de +17,6 pp) | Apache 2.0 | Hugging Face (tag v1) |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Resultados no verificados: la accuracy de 0,835 procede de la model card del autor y está marcada como `verified: false`; no hay evaluación independiente.
-- Dominio muy restringido: el ajuste se limita a decisiones de siete eruditos salafíes; el rendimiento puede degradarse con otras escuelas jurídicas, autores o formatos de fatwa.
-- Sesgo de selección del corpus: la elección de una lista cerrada de eruditos introduce un sesgo doctrinal inherente al dataset de entrenamiento.
-- Riesgo de clasificación errónea: al ser un clasificador binario con ~16,5% de error declarado, los falsos positivos pueden colar fatwas irrelevantes en el pipeline RAG y los falsos negativos descartar respuestas válidas.
-- Idiomas no documentados: no se detalla la lista de idiomas soportados; el uso fuera del árabe no está garantizado.
-- Longitud de contexto no disponible: se desconoce cuántos tokens de consulta y fatwa puede procesar en una sola invocación, lo que limita la planificación de producción con fatwas extensas.
-- Ausencia de cuantizaciones publicadas: no se documentan versiones GGUF, AWQ o GPTQ, lo que puede complicar el despliegue en CPU o en hardware muy limitado.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar las obligaciones de atribución y la licencia del modelo base `convaiinnovations/laya-multilingual`, cuyo término exacto no se detalla en la información disponible.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni de validación por la comunidad.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card. El modelo se entrena sobre fatuas de eruditos concretos (Ibn Baz, Saleh Al-Fawzan, Aziz Farhan Al-Anazi), por lo que su comportamiento puede estar sesgado hacia el estilo y las posiciones de esas fuentes.
+- Riesgo de alucinacion: al ser un clasificador no generativo, no produce texto libre; el riesgo se limita a errores de clasificacion (falsos positivos o falsos negativos), no a fabricacion de contenido. En el Slice B de estres se observan 0 falsos positivos sobre 165 negativos faciles, pero el recall en ese slice es bajo (34/60 positivos a umbral 0,30).
+- Limitacion de contexto: la longitud de contexto no esta documentada, lo que impide saber si fatuas muy extensas se truncan.
+- Limitacion de idioma: solo se declaran arabe e ingles. No hay soporte documentado para otras lenguas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion. No se documentan restricciones adicionales.
+- Caveats para produccion: el umbral operativo recomendado (p >= 0,30) prioriza recall; para precision estricta se sugiere 0,50. La calibracion de temperatura (T = 1,53) es parte del modelo, por lo que las probabilidades deben interpretarse con ese umbral. El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, lo que indica que no ha sido ampliamente validado por la comunidad. No se especifica la GPU empleada para medir los 33 ms de latencia, por lo que esa cifra no es directamente extrapolable a otro hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZenoAbderrahim/laya-multilingual-fatwa-relevance
+- Checkpoint v1 (tag del repositorio): https://huggingface.co/ZenoAbderrahim/laya-multilingual-fatwa-relevance/tree/v1
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Paquete `laya` (instalación vía `pip install laya`, sin URL de repositorio especificada en la información disponible)
+- Repositorio del proyecto Daleel: https://github.com/AbderrahimZineddineEsi/daleel
+- Dataset de entrenamiento: https://huggingface.co/datasets/ZenoAbderrahim/binbaz_fatwas_rag

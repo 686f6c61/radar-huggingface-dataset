@@ -1,78 +1,90 @@
 # r7194714R/FuzeAI2-lora
 
 ## Resumen
-FuzeAI2-lora es un ajuste fino (LoRA) publicado por el usuario r7194714R sobre el modelo base `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`, una version cuantizada en 4 bits del Qwen2.5-Coder-7B-Instruct de Alibaba. El repositorio contiene unicamente los adaptadores LoRA en formato safetensors (0,2 GB), no los pesos completos, y se distribuye bajo licencia Apache 2.0. Su proposito declarado es la generacion de texto en ingles, aunque la model card no detalla el dataset ni el objetivo del ajuste.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5-Coder-7B, orientada originalmente a tareas de codigo, con 7.000 millones de parametros y una ventana de contexto de 32.768 tokens (segun la especificacion de la familia Qwen2.5-Coder). Al tratarse de un LoRA sobre una base cuantizada en 4 bits, su relevancia practica es limitada: no hay benchmarks publicados, no hay descargas ni likes, y la informacion disponible es minima.
+FuzeAI2-lora es un adaptador LoRA de ajuste supervisado (SFT) publicado en Hugging Face por el usuario r7194714R. Se trata de un adaptador PEFT que se monta sobre el modelo base `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`, una version cuantizada en 4 bits del Qwen2.5-Coder-7B-Instruct de Alibaba, orientada a generacion de codigo y conversacion tecnica. El repositorio ocupa aproximadamente 0,5 GB y contiene unicamente los pesos del adaptador en formato safetensors, no el modelo completo.
 
-Es un ejemplo tipico de adaptador experimental de bajo perfil, util solo si se conoce el caso de uso concreto para el que fue entrenado, dato que no se documenta en la ficha.
+El modelo esta etiquetado como `text-generation` y `conversational`, con licencia Apache 2.0 y declarado para el idioma ingles. La model card esta practicamente vacia: todos los campos de descripcion, datos de entrenamiento, hiperparametros y evaluacion aparecen como "[More Information Needed]", por lo que no hay informacion verificable sobre el dataset de ajuste, el procedimiento de entrenamiento ni los resultados obtenidos.
+
+Su relevancia es limitada y de nicho: se trata de un experimento personal de fine-tuning con muy poca traccion (45 descargas, 0 likes en el momento de la consulta) y sin documentacion tecnica. Resulta util unicamente como ejemplo de pipeline LoRA con Unsloth/TRL sobre Qwen2.5-Coder, no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con adaptadores LoRA |
-| Parametros totales | 7B en el modelo base; tamano del adaptador no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-Coder-7B) |
-| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); el adaptador se publica en safetensors |
-| Idiomas soportados | Ingles (segun la model card) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-Coder-7B-Instruct |
+| Parametros totales | No disponible (adaptador de ~0,5 GB; el modelo base tiene 7,6 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la ficha del adaptador; el modelo base Qwen2.5-Coder-7B-Instruct soporta 32.768 tokens nativos (hasta 131.072 con YaRN) |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors; el base referenciado esta cuantizado en 4 bits (bnb-4bit). No se documentan otras cuantizaciones del adaptador |
+| Idiomas soportados | Ingles (segun metadatos del repositorio) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA); repo de 0,2 GB |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
-El modelo es un ajuste fino mediante LoRA sobre `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`, una version cuantizada en 4 bits del Qwen2.5-Coder-7B-Instruct. La arquitectura subyacente es un transformer decoder-only de la familia Qwen2, con atencion por grupos (GQA) y RoPE, disenado por Alibaba para tareas de generacion de codigo y texto.
 
-El entrenamiento se realizo con Unsloth, segun indica la propia model card ("trained 2x faster with Unsloth"), y se etiqueta con `trl`, lo que sugiere el uso de la libreria TRL de Hugging Face para el ajuste supervisado. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica adicional mas alla del propio metodo LoRA.
+El adaptador se aplica sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only con atencion por ventanas deslizantes combinada con atencion completa, normalizacion RMSNorm, activacion SwiGLU y embeddings RoPE. El modelo base fue entrenado por Alibaba con 5,5 billones de tokens, de los cuales aproximadamente el 70 % corresponden a datos de codigo, e incluye fases de instruccion y alineacion. El adaptador LoRA congela los pesos base e introduce matrices de bajo rango en las capas de atencion y MLP, reduciendo drasticamente el coste de ajuste.
+
+Los metadatos indican que el ajuste se realizo con Unsloth, TRL y PEFT 0.22.0, en regimen de SFT (supervised fine-tuning) sobre el modelo base cuantizado en 4 bits. No se especifican el dataset de entrenamiento, el numero de pasos, la tasa de aprendizaje, el rango LoRA, ni si hubo tecnicas adicionales como DPO o RLHF. La model card no documenta ninguna innovacion tecnica propia; el unico elemento destacable es el uso del stack Unsloth para entrenamiento eficiente en memoria.
 
 ## Capacidades
-- Generacion de texto en ingles, heredada del modelo base Qwen2.5-Coder-7B-Instruct.
-- Generacion y asistencia de codigo en varios lenguajes de programacion (capacidad del modelo base).
-- Razonamiento y matematicas basicas, segun las capacidades conocidas de Qwen2.5-Coder.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible, aunque el modelo base Qwen2.5-Coder-Instruct lo soporta.
-- Capacidades de agente y razonamiento multi-paso: no confirmado para este ajuste concreto.
-- Capacidades multilingues: limitadas al ingles segun la model card, aunque el modelo base soporta mas idiomas.
-- Modo thinking, vision o audio: no disponible.
+
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-Coder-7B-Instruct.
+- Generacion y finalizacion de codigo en multiples lenguajes de programacion (capacidad del base, no verificada tras el ajuste).
+- Razonamiento matematico y logico basico, segun las capacidades del modelo base.
+- Soporte de tool calling / function calling: el modelo base Qwen2.5-Coder-Instruct lo soporta, pero no hay evidencia de que el adaptador preserve esta capacidad.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para el adaptador.
+- Capacidades multilingues: el repositorio declara unicamente ingles; el base soporta 29 idiomas, pero el efecto del ajuste sobre idiomas distintos del ingles no esta evaluado.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Asistencia de codigo en ingles: el adaptador puede emplearse para autocompletar o explicar fragmentos de codigo en ingles, aprovechando la base Qwen2.5-Coder-7B-Instruct y su contexto de 32.768 tokens.
-- Prototipado de ajustes especificos: al ser un LoRA pequeno (0,2 GB), es adecuado para experimentar con tecnicas de fine-tuning sobre modelos cuantizados en 4 bits y evaluar el impacto de Unsloth en flujos de trabajo de bajo coste.
-- Integracion en pipelines de generacion de texto en ingles: puede cargarse con transformers sobre la base cuantizada para tareas de generacion acotadas, siempre que se valide su calidad frente al modelo base.
-- Educacion e investigacion sobre LoRA: sirve como ejemplo reproducible de un ajuste fino publicado con licencia Apache 2.0 para estudiar el formato de adaptadores safetensors.
-- Evaluacion comparativa de adaptadores: util para comparar el rendimiento del ajuste frente al modelo base en tareas de codigo, dado que ambos comparten arquitectura y cuantizacion.
-- Despliegue ligero en entornos con recursos limitados: al requerir solo el adaptador y una base de 4 bits, puede desplegarse en GPUs de consumo para pruebas internas, aunque sin garantias de rendimiento documentadas.
+
+- Prototipado de pipelines LoRA: el repositorio sirve como referencia practica para montar un adaptador PEFT sobre Qwen2.5-Coder-7B-Instruct-bnb-4bit con Unsloth y TRL, replicando el flujo de entrenamiento en una GPU de consumo.
+- Experimentos academicos de fine-tuning supervisado: util como punto de partida para comparar tecnicas de SFT sobre modelos de codigo de 7B en entornos con VRAM limitada.
+- Evaluacion de adaptadores comunitarios: permite estudiar como se comporta un adaptador sin documentacion sobre un base conocido, midiendo deriva respecto al modelo original.
+- Generacion de codigo asistida en ingles: si el ajuste no degrada el base, podria emplearse para autocompletar funciones o generar tests unitarios en un entorno de desarrollo personal.
+- Chat tecnico conversacional: el pipeline `text-generation` y la etiqueta `conversational` permiten integrarlo en un chatbot de soporte tecnico en ingles, siempre que se valide la calidad tras el ajuste.
+- Base para ajustes incrementales: al ser un adaptador ligero (0,5 GB), puede combinarse con otros adaptadores o continuar entrenandose con nuevos datasets sin tocar los pesos del modelo base.
+- Educacion y docencia: ejemplo didactico de como se estructura un repositorio PEFT (configuracion, safetensors, metadatos) para ensenar fine-tuning eficiente.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones propias ni comparaciones con el modelo base.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el modelo base Qwen2.5-Coder-7B en 4 bits requiere aproximadamente 5-6 GB de VRAM; el adaptador LoRA anade un consumo minimo adicional (no cuantificado en la informacion disponible).
-- GPU recomendadas: RTX 3090, RTX 4090, A100 o H100 para el modelo base en 4 bits; el adaptador puede cargarse sobre cualquiera de ellas.
-- Cabe en GPU de consumo: si, en GPUs con al menos 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060 Ti) usando la base cuantizada en 4 bits.
-- Opciones de despliegue: transformers, text-generation-inference (etiqueta `text-generation-inference`), y potencialmente llama.cpp u Ollama tras fusionar el adaptador con la base y convertir a GGUF (no documentado).
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: el adaptador en si ocupa ~0,5 GB; el modelo base en 4 bits requiere aproximadamente 5-6 GB de VRAM, mas overhead de activaciones y contexto (8-12 GB en total para contextos moderados).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para inferencia local; A100 o H100 si se quiere servir con vLLM a mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090).
+- Opciones de despliegue: transformers con PEFT (`PeftModel.from_pretrained`), vLLM con soporte LoRA, TGI, llama.cpp/Ollama solo si se fusiona el adaptador y se convierte a GGUF. El base en bnb-4bit requiere bitsandbytes.
+- Latencia y throughput estimados: no disponibles; no hay mediciones publicadas para este adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FuzeAI2-lora (este modelo) | 7B (base) + LoRA | 32.768 tokens | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-7B-Instruct | 7B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-Coder-7B-Instruct-bnb-4bit (Unsloth) | 7B (4 bits) | 32.768 tokens | Apache 2.0 | Hugging Face, base de este ajuste |
-| CodeLlama-7B-Instruct | 7B | 16.384 tokens | Llama 2 Community License | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| FuzeAI2-lora (este) | Adaptador sobre 7,6B | No disponible (base: 32.768) | Apache 2.0 | Hugging Face, 45 descargas | Sin documentacion ni benchmarks |
+| Qwen2.5-Coder-7B-Instruct | 7,6B | 32.768 (131.072 con YaRN) | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base oficial, benchmarks publicados |
+| Qwen2.5-Coder-7B-Instruct-bnb-4bit (Unsloth) | 7,6B cuantizado 4 bits | 32.768 | Apache 2.0 | Hugging Face | Base cuantizado usado por este adaptador |
+| Adaptadores LoRA comunitarios sobre Qwen2.5-Coder | Variable | Depende del base | Variable | Hugging Face | Calidad y documentacion muy dispares |
 
-El rendimiento de FuzeAI2-lora no esta documentado frente a estas alternativas; su unica diferencia conocida es el ajuste LoRA, cuyo efecto no se ha publicado.
+El adaptador no aporta mejoras verificables frente al modelo base; cualquier comparativa de rendimiento carece de datos. Frente a alternativas como CodeLlama-7B-Instruct o DeepSeek-Coder-6.7B-Instruct, el base Qwen2.5-Coder-7B-Instruct suele ser competitivo en benchmarks de codigo, pero el efecto del ajuste de FuzeAI2-lora es desconocido.
 
 ## Limitaciones y advertencias
-- No hay benchmarks ni evaluacion publicada: el rendimiento real del ajuste frente al modelo base es desconocido.
-- Sesgos conocidos: no documentados; hereda los sesgos del modelo base Qwen2.5-Coder-7B.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; sin evaluacion especifica para este ajuste.
-- Limitaciones de idioma: la model card declara solo ingles, aunque el modelo base soporta mas idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el adaptador deben cumplir las condiciones de Qwen2.5-Coder (tambien Apache 2.0).
-- Caveat importante: el adaptador se entrena sobre una base cuantizada en 4 bits (bnb-4bit), lo que puede afectar a la calidad y a la portabilidad si se fusiona con la base sin cuantizar; no se documenta el procedimiento de fusion.
-- Repositorio sin descargas ni likes y con fecha de creacion futura (2026-12-17), lo que sugiere un artefacto experimental sin validacion comunitaria.
+
+- Model card completamente vacia: no hay informacion sobre datos de entrenamiento, hiperparametros ni evaluacion, lo que impide auditar el ajuste.
+- Riesgo de alucinacion y de degradacion respecto al modelo base: sin benchmarks no se puede garantizar que el adaptador mejore o al menos preserve las capacidades originales.
+- Sesgos desconocidos: al no documentarse el dataset de SFT, no se pueden identificar sesgos introducidos.
+- Idioma: el repositorio declara solo ingles; el comportamiento en castellano no esta evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder tiene su propia licencia Apache 2.0, que debe respetarse igualmente.
+- Dependencia de cuantizacion: el adaptador se entreno sobre un base en bnb-4bit; aplicarlo sobre el modelo en fp16/bf16 puede producir resultados distintos.
+- Traccion minima (45 descargas, 0 likes) y autor sin historial verificable: no se recomienda su uso en produccion sin validacion propia.
+- El repositorio contiene solo el adaptador; es necesario descargar el modelo base para poder utilizarlo.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/r7194714R/FuzeAI2-lora
+
+- Repositorio Hugging Face: https://huggingface.co/r7194714R/FuzeAI2-lora
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Modelo original Qwen2.5-Coder-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Paper de referencia sobre emisiones (citado en la model card): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto medioambiental: https://mlco2.github.io/impact#compute

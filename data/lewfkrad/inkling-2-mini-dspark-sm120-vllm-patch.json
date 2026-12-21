@@ -21,7 +21,7 @@
     "sm_120",
     "rtx-pro-6000",
     "base_model:thinkingmachines/Inkling-2-Mini",
-    "base_model:finetune:thinkingmachines/Inkling-2-Mini",
+    "base_model:drafter:thinkingmachines/Inkling-2-Mini",
     "license:apache-2.0",
     "region:us"
   ],

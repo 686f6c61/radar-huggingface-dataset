@@ -2,94 +2,108 @@
 
 ## Resumen
 
-Qwen3-Embedding-0.6B-DX-M1 es una compilación cuantizada en INT8 del modelo de embeddings Qwen/Qwen3-Embedding-0.6B, publicada por Xylolabs para ejecutarse sobre aceleradores NPU DEEPX DX-M1. No es un modelo nuevo: es un artefacto de despliegue que incluye 112 grafos DXNN v9 compilados (proyecciones `qkv`, `o`, `gate_up` y `down` de las 28 capas del transformer) más un paquete de runtime de host en C++20 que ejecuta en CPU las operaciones no compiladas (embeddings de tokens, RMSNorm, QK-Norm, RoPE, atención causal y pooling L2 del último token).
+Qwen3-Embedding-0.6B-DX-M1 es un paquete de inferencia cuantizado en INT8 (formato DXNN v9) del modelo de embeddings Qwen/Qwen3-Embedding-0.6B, publicado por Xylolabs y orientado específicamente a aceleradores NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. No es un modelo nuevo entrenado desde cero, sino una conversión optimizada del checkpoint base de Qwen (commit 97b0c614be4d) para ejecutar los grafos de proyección en hardware de borde.
 
-El interés práctico es la inferencia de embeddings de texto en hardware de borde con NPU dedicada: los grafos residentes ocupan 0.415 GiB de LPDDR5 del DX-M1 (10.6 % de los 3.92 GiB disponibles), con una latencia medida de 427.441 ms para 128 tokens (100.839 ms de firmware NPU) y una paridad media de coseno de 0.996603 frente al modelo FP32. El repo pesa 0.8 GB y se distribuye bajo licencia Apache 2.0 heredada del modelo base.
+El paquete incluye los 112 grafos de proyección por lotes con `S = 16` distribuidos en 28 capas, todos ejecutados en la NPU; las operaciones de embeddings, atención y pooling del último token permanecen en el host. El repositorio ocupa 0,8 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo base.
+
+Su relevancia radica en demostrar que un modelo de embeddings de 0,6B parámetros puede ejecutarse en una tarjeta NPU de bajo consumo con una fidelidad numérica muy alta respecto a FP32 (coseno medio de 0,996603) y una latencia de 427,44 ms por lote de 128 tokens, lo que abre la puerta a búsqueda semántica y RAG en dispositivos de borde sin depender de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3 (28 capas) compilado a grafos DXNN v9; proyecciones lineales en NPU, resto de operaciones en host C++20 |
-| Parametros totales | 0.6B (modelo base Qwen3-Embedding-0.6B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (evaluado con secuencias de 128 tokens) |
-| Tipos de cuantizacion | INT8 en pesos de proyecciones lineales (SmoothQuant + GPTQ); embeddings de tokens en BF16; escalas y normas en FP32 |
-| Idiomas soportados | No disponibles oficialmente; evaluado con consultas en ingles, coreano y codigo |
+| Arquitectura | Transformer (Qwen3-Embedding-0.6B base), grafos de proyección cuantizados en INT8 DXNN v9; embeddings, atención y pooling en host |
+| Parametros totales | 0,6B (modelo base Qwen3-Embedding-0.6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantizacion | INT8 (DXNN v9) |
+| Idiomas soportados | no disponible (los benchmarks cubren EN/KO/code) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Grafos `.dxnn` v9 (112 ficheros, `S=16`), `embed.bf16`, `host.f32`, `scales.f32`; sin safetensors ni GGUF |
+| Formato de pesos | Pack DXNN v9 + grafos compilados (librería dxrt); no safetensors ni GGUF |
+| Modelo base | Qwen/Qwen3-Embedding-0.6B (commit 97b0c614be4d) |
+| Tamano del repositorio | 0,8 GB |
+| Hardware objetivo | DEEPX DX-M1 NPU (tarjeta M.2, PCIe Gen3 x4) |
+| Memoria residente en NPU | 0,415 GiB (112 grafos S=16) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto replica la arquitectura del Qwen3-Embedding-0.6B original (transformer denso de 28 capas con RMSNorm, QK-Norm, RoPE y pooling L2 del último token), pero redistribuye la ejecución entre NPU y CPU. Las cuatro proyecciones lineales por capa (`qkv` fusionado, `o`, `gate_up` y `down`) se compilan en grafos estáticos con tamaño de lote `S=16` y E/S en FP32, marcados como `NPU 1 / CPU 0` (partición única en NPU). El resto del grafo computacional corre en el host mediante `dxm1_new_rt.cpp`, enlazado contra la librería MIT `dx-open-runtime`.
+El modelo subyacente es Qwen3-Embedding-0.6B, un transformer de 0,6B parámetros especializado en generación de embeddings de texto. El paquete de Xylolabs no reentrena el modelo: aplica una cuantización INT8 a los grafos de proyección (112 grafos con tamaño de lote `S = 16` repartidos en 28 capas) y los compila en formato DXNN v9 para ejecutarse en la NPU DX-M1. Las operaciones de embedding de tokens, atención y pooling del último token se mantienen en el host (CPU), de modo que la NPU solo acelera las proyecciones lineales densas.
 
-La cuantización aplica SmoothQuant para el escalado de entradas y calibración GPTQ para los pesos INT8. Los embeddings de tokens permanecen en BF16 y las normas, frecuencias inversas de RoPE y escalas de SmoothQuant en FP32. No se incluye cabeza de lenguaje, ya que el modelo es exclusivamente de embeddings. No se dispone de información sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO, ya que la model card de este paquete no los documenta. La innovación técnica destacable es la propia conversión: un pipeline de cuantización INT8 con paridad numérica verificada frente a FP32 (coseno medio de 0,996603 y mínimo de 0,995427 sobre 16 ítems EN/KO/code) y ejecución completa de las proyecciones en una NPU de borde con 0,415 GiB de memoria residente.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y recuperación de información (query-document).
-- Evaluado con consultas en inglés, coreano y código, con acierto top-1 de 8/8 en cada categoría.
-- Pooling L2-normalizado del último token, apto para similitud coseno directa.
-- Ejecución en NPU DEEPX DX-M1 con runtime C++20 (`dx-open-runtime`), sin dependencia de frameworks Python en inferencia.
-- No soporta generación de texto, tool calling, agentes ni visión: es un modelo de embeddings puro.
-- No se documentan modos de razonamiento ni etiquetas think.
+- Generación de embeddings de texto para búsqueda semántica y recuperación de información.
+- Retrieval multilingüe: los benchmarks reportan 8/8 aciertos top-1 en inglés, coreano y código, con un error máximo de similitud de 0,0195.
+- Procesamiento por lotes con `S = 16` en los grafos de proyección, lo que permite cierta paralelización en la NPU.
+- Ejecución en hardware de borde (DEEPX DX-M1) mediante el runtime dx-open-runtime.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio: es exclusivamente un modelo de embeddings.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Búsqueda semántica en dispositivos de borde: el modelo cabe en 0.415 GiB de LPDDR5 del DX-M1 y permite indexar y consultar documentos localmente sin conexión a la nube, con latencias de ~427 ms por secuencia de 128 tokens.
-- Recuperación aumentada (RAG) en entornos industriales o embebidos: al ejecutarse en NPU de bajo consumo, es adecuado para cajas industriales o equipos con restricciones térmicas y de energía donde no hay GPU.
-- Clasificación y clustering de textos en el borde: los embeddings normalizados permiten agrupar tickets, incidencias o registros de sensores mediante similitud coseno en el propio dispositivo.
-- Deduplicación de contenido en pipelines de ingesta: comparar embeddings de documentos entrantes para detectar duplicados antes de enviarlos a un servidor central.
-- Filtrado de consultas en coreano, inglés y código: el modelo muestra paridad de recuperación top-1 del 100 % en las tres categorías evaluadas, útil para enrutadores multilingües en atención al cliente.
-- Evaluación comparativa de precisión en silicio: el paquete incluye `silicon-eval.json` con paridad coseno y matriz de recuperación, útil para validar despliegues antes de pasar a producción.
+- Búsqueda semántica en dispositivos de borde: el modelo puede indexar y consultar documentos localmente en una NPU DX-M1 con 0,415 GiB de memoria residente, sin necesidad de GPU ni conexión a la nube, gracias a su latencia de 427 ms por lote de 128 tokens.
+- RAG (retrieval-augmented generation) en entornos embebidos: se usaría como recuperador de pasajes en un pipeline RAG que corra íntegramente en hardware de bajo consumo, aprovechando la paridad numérica con FP32 (coseno 0,9966) para no degradar la calidad de recuperación.
+- Clasificación y clustering de textos por similitud: los embeddings generados permiten agrupar documentos o tickets por temática en aplicaciones de atención al cliente o análisis de feedback, ejecutándose en el propio dispositivo.
+- Búsqueda de código en repositorios locales: los benchmarks validan el rendimiento en código (8/8 top-1), por lo que es adecuado para indexar y recuperar fragmentos de código en herramientas de desarrollo que corran en equipos sin GPU dedicada.
+- Sistemas multilingües de recuperación documental: la evaluación cubre inglés y coreano con 100% de acierto top-1, lo que lo hace apto para búsqueda cross-lingüe en catálogos o bases de conocimiento.
+- Deduplicación y detección de contenido duplicado: comparando embeddings con umbrales de similitud coseno se pueden identificar documentos casi idénticos en pipelines de ingesta de datos, ejecutándose en la NPU para liberar CPU.
+- Filtrado previo en pipelines de moderación o recomendación: como etapa de recuperación de candidatos por similitud semántica antes de un modelo generativo más grande.
 
 ## Benchmarks y rendimiento
 
+Medidos en una tarjeta DEEPX DX-M1 M.2 (PCIe Gen3 x4, firmware 2.7.6, host Ryzen 5 9600X) con `dxm1_new_rt` sobre el driver abierto `dxm1-open 3.0.0`, con 16 ítems EN/KO/code y 10 ejecuciones cronometradas de 128 tokens:
+
 | Metrica | Valor |
 |---|---|
-| Grafos compilados | 112 DXNN v9 (`M1A_4K`, `112/112` `NPU 1 / CPU 0`, `S=16`, `dx-com 2.5.1`) |
-| Memoria residente en DX-M1 | 445,349,888 bytes (0.415 GiB, 10.6 % de 3.92 GiB LPDDR5) |
-| Tiempo de carga del modelo | 256.8 ms |
-| Latencia de 128 tokens (mediana de 10 ejecuciones) | 427.441 ms wall (100.839 ms firmware NPU, 299.5 tokens/s) |
-| Paridad FP32 en 16 items | 0.996603 coseno medio (min 0.995427, max 0.997469) |
-| Recuperacion top-1 EN / KO / codigo | 8/8 (100.0 %), 0.019484 error maximo en matriz de similitud frente a FP32 |
+| Memoria residente DX-M1 | 0,415 GiB (112 grafos S=16) |
+| Latencia 128 tokens | 427,44 ms wall (100,84 ms en firmware NPU) |
+| Throughput (128 tokens) | 299,5 tokens/s (2,34 embeddings/s) |
+| Coseno medio vs FP32 (16 ítems) | 0,996603 |
+| Coseno mínimo vs FP32 | 0,995427 |
+| Retrieval top-1 EN/KO/code | 8/8 (100,0%, error máx. similitud 0,0195) |
 
-Medido en una tarjeta DEEPX DX-M1 M.2 (PCIe Gen3 x4, firmware 2.7.6, 3.92 GiB LPDDR5) con `dx-open-runtime` (`dx_rt_npu_linux_driver` v2.7.0). No se han publicado resultados de benchmarks estandar (MMLU, MTEB, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, MTEB, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 (M.2, PCIe Gen3 x4) con firmware 2.7.6 y driver `dx_rt_npu_linux_driver` v2.7.0.
-- Memoria NPU: 0.415 GiB de LPDDR5 residente (10.6 % de 3.92 GiB).
-- CPU host con soporte C++20 y OpenMP para el runtime `dxm1_new_rt.cpp`.
-- No cabe en GPU consumer convencionales (RTX 4090, etc.) porque los pesos están en grafos `.dxnn` propietarios, no en safetensors ni GGUF.
-- Despliegue: exclusivamente mediante `dx-open-runtime` y el binario `dxm1_new_rt`; no hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: 299.5 tokens/s en NPU; latencia de extremo a extremo de 427.441 ms para 128 tokens.
+- NPU objetivo: DEEPX DX-M1 en formato tarjeta M.2, con 0,415 GiB de memoria residente para los 112 grafos S=16.
+- Host: se ha probado con un Ryzen 5 9600X; el host ejecuta embeddings, atención y pooling del último token, por lo que necesita CPU con soporte OpenMP y C++20.
+- No requiere GPU: el diseño está pensado para ejecutarse sin GPU dedicada.
+- Interfaz: PCIe Gen3 x4 entre host y tarjeta DX-M1.
+- Despliegue: compilación de `src/dxm1_new_rt.cpp` contra dx-open-runtime (checkout 47ddb0f) y ejecución con el binario `dxm1_new_rt` sobre el pack y los grafos descargados.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI: el formato DXNN v9 y la librería dxrt son específicos del ecosistema DEEPX/Xylolabs.
+- Latencia y throughput: 427,44 ms wall por lote de 128 tokens (100,84 ms en firmware NPU), 299,5 tokens/s, 2,34 embeddings/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-Embedding-0.6B-DX-M1 | 0.6B | No disponible | DXNN v9 + pack host | Apache 2.0 | NPU DEEPX DX-M1 |
-| Qwen/Qwen3-Embedding-0.6B | 0.6B | No disponible | safetensors | Apache 2.0 | GPU/CPU generica |
-| Otros modelos de embeddings 0.5B-0.7B (p. ej. familia BGE/E5) | No disponible | No disponible | safetensors/GGUF | Variable | GPU/CPU |
+| Xylolabs/Qwen3-Embedding-0.6B-DX-M1 | 0,6B | no disponible | INT8 DXNN v9 para NPU DX-M1 | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
+| Qwen/Qwen3-Embedding-0.6B | 0,6B | no disponible | Pesos originales (safetensors) para GPU/CPU | Apache 2.0 | Hugging Face, modelo base oficial |
+| Otros modelos de embeddings de ~0,6B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con alternativas de la misma categoría no está disponible en la información proporcionada; el único punto de referencia claro es el modelo base Qwen/Qwen3-Embedding-0.6B, del que este artefacto es una cuantización INT8 para NPU con paridad coseno media de 0.996603.
+La comparativa directa con alternativas de la misma categoría (embeddings de ~0,6B en NPU de borde) no está disponible en la información proporcionada. Frente al modelo base de Qwen, la diferencia principal es el formato de ejecución: DX-M1 solo corre en hardware DEEPX, mientras que el original es portable a GPU/CPU.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware DEEPX DX-M1 y de `dx-open-runtime`: no es portable a GPU ni CPU convencionales.
-- La cuantización INT8 introduce una pérdida de paridad frente a FP32 (coseno medio 0.996603, mínimo 0.995427); en tareas sensibles a ranking fino conviene validar con el conjunto propio.
-- La evaluación se limita a 16 items y secuencias de 128 tokens; el comportamiento con contextos más largos no está documentado.
-- No se documentan sesgos conocidos ni riesgos de alucinación específicos, pero al ser un modelo de embeddings no genera texto; los riesgos se trasladan a los sistemas de recuperación que lo consumen.
-- Licencia Apache 2.0 heredada del modelo base; se recomienda revisar `NOTICE` para atribuciones.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y poco validado por la comunidad.
-- Los grafos están fijados a `S=16`; no se documenta soporte para otros tamaños de lote sin recompilación.
+- El paquete solo es ejecutable en NPU DEEPX DX-M1 con dx-open-runtime; no funciona en GPU, CPU genérica ni otros aceleradores.
+- La cuantización INT8 introduce una pequeña degradación numérica frente a FP32 (coseno mínimo de 0,995427), aceptable para retrieval pero a tener en cuenta en aplicaciones sensibles a la precisión.
+- No se documentan sesgos conocidos del modelo base ni del proceso de cuantización en la información disponible.
+- No se documenta la longitud de contexto soportada, lo que impide planificar el tamaño máximo de documento indexable.
+- Los idiomas evaluados son inglés, coreano y código; no hay datos de rendimiento en castellano.
+- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero sí el riesgo de recuperaciones erróneas si la similitud coseno se degrada en dominios fuera de la distribución evaluada.
+- La licencia Apache 2.0 permite uso comercial, pero el proyecto es una iniciativa comunitaria no afiliada a DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de dicha empresa.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- La fecha de creación del repositorio (2026-12-14) es posterior a la fecha actual habitual de consulta; conviene verificar la vigencia y el estado del proyecto antes de adoptarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3-Embedding-0.6B-DX-M1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B/tree/97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
-- Runtime y herramientas de compilacion: https://github.com/XylolabsInc/dx-open-runtime
-- Benchmarks: https://github.com/XylolabsInc/dx-open-runtime/blob/main/BENCHMARKS.md
-- Datos cross-NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de assets: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-embedding-0.6b-deepx/
+- Repositorio dx-open-suite: https://github.com/XylolabsInc/dx-open-suite
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Driver dxm1-open: https://github.com/XylolabsInc/dx-open-driver
+- Benchmarks cross-NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

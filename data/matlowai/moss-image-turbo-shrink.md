@@ -2,110 +2,104 @@
 
 ## Resumen
 
-MOSS-Image-SFT Turbo Shrink es un micro-LoRA de 1,83 MiB (1,91 MB) desarrollado por MATLOWAI para acelerar la generación de imágenes con el modelo base MOSS-Image (un DiT de 5B parámetros). El adaptador reduce drásticamente el coste computacional del LoRA original de 4 pasos de akhaliq (1.134 MB) mediante poda selectiva de bloques y una técnica de desbloqueo escalar denominada M-Unclamp, consiguiendo un factor de compresión de 621×.
+MOSS-Image-SFT Turbo Shrink es un micro-LoRA de 1,83 MiB (1,91 MB) desarrollado por MATLOWAI para el modelo base MOSS-Image, un transformer de difusion (DiT) de 5.000 millones de parametros orientado a text-to-image. El adaptador reduce drasticamente el coste de inferencia: comprime un LoRA de 4 pasos de 1.134 MB a 1,83 MiB (una reduccion de 621x) mediante poda de bloques tempranos (B00-B24) y descomposicion SVD de rango 1 sobre los bloques tardios (B25-B41), manteniendo la funcionalidad de generacion en 4 pasos.
 
-El modelo resuelve un problema práctico: aplicar LoRAs de turbo-aceleración en pipelines de ComfyUI sin cargar cientos de megabytes de pesos. Con solo 1,83 MiB, el adaptador permite generar imágenes en 0,98 s por imagen (1,82× más rápido en modo hook dinámico int8) y recupera el 82 % de la diversidad DINO del profesor de 25 pasos en 20 prompts OOD no vistos. Incluye además un conjunto de "basins" DeTangle de 265 KiB sin hooks, que eliminan el efecto de doble pizarra (ghosting) en pasos 2–4.
+La innovacion tecnica principal es el descubrimiento de un unico escalar por capa, M = v1ᵀ mean(h_inp), que controla el colapso de diversidad en modo turbo. Ajustando M = 0,25 se recupera el 82% de la brecha DINO respecto al modelo teacher de 25 pasos, con un tiempo de ejecucion de 0,98 s por imagen (1,82x mas rapido en modo hook dinamico int8 y 8,9x frente al teacher de 25 s). El repositorio incluye tambien un adaptador FFN-only de 1,01 MiB que demuestra causalmente que las capas FFN tardias concentran todo el mecanismo de 4 pasos, y unos basins DeTangle de 265 KiB sin hooks.
 
-Es relevante ahora porque demuestra que es posible destilar el comportamiento de un LoRA turbo de cientos de MB a un fichero de menos de 2 MB manteniendo calidad visual y diversidad, lo que facilita el despliegue en entornos con VRAM y ancho de banda limitados.
+El modelo es relevante ahora porque demuestra que es posible destilar el comportamiento de un LoRA turbo de gran tamano a un micro-adaptador de menos de 2 MB con perdida minima de calidad, lo que facilita el despliegue en entornos con VRAM y almacenamiento limitados, y abre la puerta a tecnicas de control fino de diversidad mediante un solo escalar por capa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (micro-LoRA) sobre DiT MOSS-Image de 5B parámetros |
-| Parámetros totales | No disponible (peso del fichero principal: 1,83 MiB / 1,91 MB) |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image, no aplica contexto textual) |
-| Tipos de cuantización | bf16 (fichero principal), fp32 (ficheros alternativos B21–41 y basins) |
-| Idiomas soportados | No disponibles (prompts en inglés en los ejemplos de la model card) |
-| Licencia | other — hereda la licencia del modelo base y del adaptador upstream |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre DiT de 5B (MOSS-Image) |
+| Parametros totales | No disponible (adaptador de 1,83 MiB en bf16; el modelo base tiene 5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16, fp32 (pesos del adaptador); int8 en modo hook dinamico |
+| Idiomas soportados | No disponible |
+| Licencia | other (hereda la licencia del modelo base y del adaptador upstream) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 1 aplicado sobre los bloques 25 a 41 (B25–41) del DiT MOSS-Image de 5B parámetros. El entrenamiento parte del LoRA de 4 pasos de akhaliq (1.134 MB) y aplica poda de bloques tempranos (B00–24), demostrando que el motor real de la aceleración de 4 pasos reside en las capas FFN tardías (1,06 MB): un adaptador solo-FFN sin pesos de atención produce renders nítidos en 4 pasos y mantiene aproximadamente el doble de diversidad nativa.
+El adaptador es un LoRA de rango 1 aplicado sobre los bloques B25-B41 del DiT MOSS-Image de 5B. Se obtiene podando los bloques B00-B24 de un LoRA turbo de 4 pasos de 1.134 MB (atribuido a akhaliq) y aplicando SVD de rango 1 a los bloques restantes. El resultado son 1,83 MiB en bf16 (1,91 MB), con una variante FFN-only de 1,01 MiB que demuestra que las capas FFN tardias son suficientes para el comportamiento de 4 pasos, mientras que un adaptador solo de atencion "se derrite" (pierde coherencia).
 
-La innovación técnica principal es el descubrimiento del desbloqueo escalar M-Unclamp: una tabla de verdad AdaLN completa (2³ = 8 combinaciones, con identidad exacta rel_L2 = 0.000000) demuestra que un único escalar por capa (M = v1ᵀ mean(h_inp)) es necesario y suficiente para explicar el 100 % del colapso del modo turbo. Fijando M = 0.25 sobre el LoRA R1 de 1,83 MiB se obtiene 0,98 s por imagen y se recupera el 82 % de la brecha DINO del profesor de 25 pasos. Adicionalmente, los basins DeTangle de 265 KiB implementan un self-gating de paso 1 en forma cerrada sobre LoRAs Kohya, con 10,3× menos ruido en pasos 2–4 y sin hooks.
+La innovacion central es el descubrimiento de un escalar unico por capa, M = v1ᵀ mean(h_inp), que resulta necesario y suficiente para explicar el 100% del colapso de diversidad en modo turbo. La tabla de verdad AdaLN 2³ = 8 (rel_L2 = 0,000000, identidad exacta) valida esta formulacion. Ajustando M = 0,25 en el adaptador R1 de 1,83 MiB se alcanza 0,98 s por imagen y se recupera el 82% de la brecha DINO del teacher de 25 pasos en 20 prompts OOD no vistos (CLIP 30,04 frente a 30,06, delta de -0,02). Los basins DeTangle de 265 KiB (Exp 7) son LoRAs Kohya de auto-gating en paso 1 en forma cerrada, 10,3x mas silenciosos en los pasos 2-4 y sin hooks, que eliminan el efecto de doble pizarra.
 
 ## Capacidades
 
-- Generación de imágenes text-to-image en 4 pasos sobre el modelo base MOSS-Image (DiT de 5B).
-- Aceleración turbo: 0,98 s por imagen con el fichero principal de 1,83 MiB; 1,82× más rápido en modo hook dinámico int8.
-- Recuperación del 82 % de la diversidad DINO del profesor de 25 pasos en 20 prompts OOD no vistos (CLIP 30.04 frente a 30.06, Δ-0.02).
-- Modo FFN-only (1,01 MiB) que mantiene renders nítidos en 4 pasos con el doble de diversidad nativa y sin pesos de atención.
-- Basins DeTangle sin hooks (265 KiB) que eliminan el ghosting de doble pizarra en pasos 2–4.
-- Compatibilidad con ComfyUI mediante `LoraLoaderModelOnly` estándar o el nodo `MAIDialTurboUnclamp` (`mean_clamp=0.25`, `gate_steps=1`, 4 pasos).
-- No dispone de soporte de tool calling, agentes, visión, audio ni razonamiento multi-paso: es exclusivamente un adaptador de generación de imágenes.
+- Generacion de imagenes text-to-image en 4 pasos sobre el modelo base MOSS-Image (DiT de 5B).
+- Control de diversidad mediante un unico escalar por capa (M = 0,25) en modo turbo.
+- Compatible con ComfyUI mediante `LoraLoaderModelOnly` estandar o el nodo `MAIDialTurboUnclamp` con `mean_clamp=0.25` y `gate_steps=1`.
+- Variante FFN-only que conserva la coherencia de 4 pasos sin pesos de atencion.
+- Basins DeTangle sin hooks para eliminar el ghosting de doble pizarra.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un adaptador de generacion de imagen).
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Generación de imágenes rápida en ComfyUI: cargar el fichero `moss_sft_4step_akhaliq_r1_B25_41_bf16.safetensors` con `LoraLoaderModelOnly` a fuerza 1.0 y 4 pasos, CFG 1.0, para obtener renders en menos de un segundo por imagen sin ocupar cientos de MB de VRAM en pesos de LoRA.
-- Despliegue en entornos con VRAM limitada: al ocupar 1,83 MiB, el adaptador cabe junto al DiT de 5B en GPUs consumer de 8–12 GB, permitiendo turbo-aceleración donde un LoRA de 1,1 GB resultaría inviable.
-- Iteración creativa con diversidad controlada: usar el nodo `MAIDialTurboUnclamp` con `mean_clamp=0.25` para recuperar el 82 % de la diversidad del profesor de 25 pasos, útil en exploración de prompts y variaciones de semilla.
-- Pipelines de generación por lotes: el modo FFN-only de 1,01 MiB ofrece renders nítidos con el doble de diversidad nativa, adecuado para batches grandes donde importa la variedad de salidas.
-- Eliminación de artefactos de ghosting: aplicar los basins DeTangle de 265 KiB en flujos de 4 pasos para evitar el doble contorno típico de los LoRAs turbo en pasos 2–4.
-- Integración en flujos de calidad híbridos: usar el fichero FP32 B21–41 (4,47 MiB) como driver de pasos 1–2 en una estrategia "5s Quality Graft → 8s R4" (1,61 s, +26 % de nitidez).
-- Evaluación comparativa de adaptadores: los espacios interactivos de Hugging Face permiten inspeccionar píxeles antes de descargar, útil para validar el adaptador frente a alternativas en un mismo prompt.
+- Generacion de imagenes en produccion con VRAM limitada: el adaptador de 1,83 MiB se carga junto al DiT de 5B y permite renderizar en 4 pasos a 0,98 s por imagen, adecuado para pipelines de generacion masiva donde el almacenamiento y el ancho de banda de carga importan.
+- Despliegue en ComfyUI para flujos de trabajo de diseno grafico: se integra con `LoraLoaderModelOnly` a fuerza 1,0 y CFG 1,0, sin necesidad de nodos personalizados, lo que simplifica la adopcion en estudios pequenos.
+- Control fino de diversidad en generacion creativa: ajustando el escalar `mean_clamp` entre 0,25 y valores mayores se puede modular el compromiso entre velocidad (4 pasos) y diversidad de salidas, util para exploracion de variaciones de un mismo prompt.
+- Investigacion en destilacion de LoRAs: el adaptador sirve como caso de estudio reproducible de poda de bloques y SVD de rango 1, con espacio interactivo de pruebas A/B y codigo de investigacion DeTangle disponible.
+- Prototipado rapido de conceptos visuales: con 0,98 s por imagen y 82% de la diversidad del teacher de 25 pasos, es viable iterar sobre prompts en sesiones interactivas sin sacrificar demasiada calidad.
+- Evaluacion comparativa de tecnicas de compresion: los basins DeTangle de 265 KiB y la variante FFN-only permiten comparar enfoques de adaptacion (hooks explicitos frente a auto-gating en forma cerrada) en condiciones controladas.
+- Integracion en pipelines de CI/CD de generacion de assets: el peso reducido (1,83 MiB) facilita versionar y distribuir el adaptador junto al codigo, con tiempos de carga minimos.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado | Referencia |
+| Metrica | Resultado | Referencia |
 |---|---|---|
-| Tamaño del fichero principal | 1,83 MiB (1,91 MB) | LoRA original de akhaliq: 1.134 MB (621× mayor) |
-| Tiempo por imagen | 0,98 s | Profesor de 25 pasos: 25 s (8,9× más lento) |
-| Velocidad en modo hook int8 | 1,82× más rápido | — |
-| Recuperación de diversidad DINO | 82 % de la brecha del profesor | 20 prompts OOD no vistos |
-| CLIP score | 30.04 | Profesor: 30.06 (Δ-0.02) |
-| Reducción de ruido en pasos 2–4 (basins) | 10,3× más silencioso | — |
-| Nitidez en flujo híbrido (B21–41 FP32) | +26 % | 1,61 s |
-| Tamaño del adaptador FFN-only | 1,01 MiB | — |
-| Tamaño de los basins DeTangle | 265 KiB | — |
+| Tamano del adaptador | 1,83 MiB (1,91 MB) | LoRA original de 1.134 MB (621x menor) |
+| Tiempo por imagen (modo hook int8) | 0,98 s | Teacher de 25 pasos: 25 s (8,9x mas rapido) |
+| Aceleracion en modo hook int8 | 1,82x | Respecto a modo sin hook |
+| Recuperacion de diversidad DINO | 82% de la brecha del teacher | 20 prompts OOD no vistos |
+| CLIP score (M=0,25) | 30,04 | Teacher: 30,06 (delta -0,02) |
+| Variante FFN-only | 1,01 MiB | Demuestra causalidad FFN en 4 pasos |
+| Basins DeTangle | 265,2 KiB | 10,3x mas silenciosos en pasos 2-4 |
 
-No se han publicado resultados de benchmarks estándar (FID, CLIP score global, etc.) en la información disponible; los datos anteriores provienen de las mediciones internas del autor en los espacios interactivos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, al tratarse de un adaptador de generacion de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente; el adaptador añade solo 1,83 MiB a los pesos del DiT base de 5B, por lo que el requisito dominante es el del modelo MOSS-Image base.
-- GPU recomendadas: no disponibles en la información proporcionada; el modelo base es un DiT de 5B, por lo que se espera que requiera GPUs con al menos 8–12 GB de VRAM en cuantizaciones bajas, aunque el autor no lo especifica.
-- Cabe en GPU consumer: no confirmado explícitamente, pero el tamaño del adaptador (1,83 MiB) no es el factor limitante.
-- Opciones de despliegue: ComfyUI (con `LoraLoaderModelOnly` o el nodo `MAIDialTurboUnclamp`), modo hook dinámico int8. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un adaptador de difusión).
-- Latencia y throughput: 0,98 s por imagen con el fichero principal; 1,61 s en el flujo híbrido B21–41 FP32; 1,82× de aceleración en modo hook int8.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base MOSS-Image de 5B (DiT), que en bf16 requiere aproximadamente 10-12 GB solo para pesos, mas overhead de activaciones y VAE.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano del base (5B) son razonables GPUs con 16 GB o mas (RTX 4090, A100, H100).
+- Cabe en consumer GPU: previsiblemente si en RTX 4090 (24 GB) y GPUs de 16 GB con cuantizacion del base; el adaptador en si ocupa 1,83 MiB.
+- Opciones de despliegue: ComfyUI (via `LoraLoaderModelOnly` o `MAIDialTurboUnclamp`), con soporte de modo hook dinamico int8.
+- Latencia y throughput: 0,98 s por imagen en modo hook int8 con M = 0,25; 1,82x mas rapido que el modo sin hook; 8,9x mas rapido que el teacher de 25 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Base | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MOSS-Image Turbo Shrink (este) | 1,83 MiB | MOSS-Image 5B DiT | other (hereda upstream) | Hugging Face, 0 descargas |
-| LoRA original de akhaliq | 1.134 MB | MOSS-Image 5B DiT | no disponible | Hugging Face |
-| Ideogram 4.6 Turbo Shrink | 820 KB – 5,69 MB | Ideogram 4.6 (9,3B) | other (hereda upstream) | Hugging Face, colección MATLOWAI |
-| Z-Image Turbo Shrink | 331 KB – varios MB | Z-Image (6,15B) | other (hereda upstream) | Hugging Face, colección MATLOWAI |
-| Qwen-Image 2.1 Turbo Shrink | 385 KB | Qwen-Image 2.1 (32 bloques) | other (hereda upstream) | Hugging Face, colección MATLOWAI |
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MOSS-Image Turbo Shrink (este) | 1,83 MiB (adaptador) | No disponible | 0,98 s/img, 82% DINO del teacher | other (hereda upstream) | Hugging Face, 0 descargas, 1 like |
+| LoRA turbo original (akhaliq) | 1.134 MB | No disponible | 4 pasos, referencia de calidad | No disponible | Upstream |
+| Variante FFN-only (mismo repo) | 1,01 MiB | No disponible | 4 pasos, ~2x diversidad nativa | other | Incluida en el repo |
+| Basins DeTangle (mismo repo) | 265,2 KiB | No disponible | Sin hooks, elimina ghosting | other | Incluida en el repo |
 
-La comparativa directa con el LoRA original de akhaliq es la más relevante: este adaptador es 621× más pequeño y 8,9× más rápido que el profesor de 25 pasos, con una pérdida de diversidad DINO del 18 %. Frente a los demás adaptadores de la colección Turbo Shrink, comparte metodología (M-Unclamp, basins DeTangle) pero se aplica a un modelo base distinto (MOSS-Image 5B frente a Ideogram 4.6, Z-Image o Qwen-Image).
+No se dispone de comparativas con adaptadores equivalentes de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" que hereda la licencia del modelo base MOSS-Image y del adaptador upstream de akhaliq: es necesario revisar ambas licencias antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo es 0,0 GB: el modelo es muy reciente y no ha sido validado por la comunidad.
-- La información de benchmarks proviene exclusivamente de mediciones internas del autor en espacios interactivos, no de evaluaciones independientes.
-- El adaptador está diseñado para 4 pasos con CFG 1.0; su comportamiento fuera de esa configuración no está documentado.
-- Los prompts de ejemplo están en inglés; no se documenta el rendimiento multilingüe.
-- La recuperación de diversidad es del 82 % frente al profesor de 25 pasos: existe una pérdida medible de variedad en las salidas.
-- El modo FFN-only elimina los pesos de atención; aunque el autor reporta renders nítidos, puede afectar a prompts que dependan de estructura espacial compleja.
-- Los basins DeTangle requieren el flujo específico de self-gating de paso 1; su integración fuera de ComfyUI no está documentada.
-- Riesgo de alucinación visual y sesgos del modelo base MOSS-Image: no se documentan en la información disponible, pero hereda los del modelo subyacente.
+- Licencia "other" que hereda las condiciones del modelo base MOSS-Image y del adaptador upstream; es necesario revisar ambas antes de uso comercial.
+- El adaptador depende del modelo base MOSS-Image de 5B; no es autonomo y no funciona sin el.
+- La recuperacion de diversidad es del 82% respecto al teacher de 25 pasos, no del 100%; en prompts OOD puede haber perdida de variedad.
+- El modo turbo de 4 pasos puede inducir colapso de diversidad si no se aplica el escalar M = 0,25; sin el nodo `MAIDialTurboUnclamp` el comportamiento por defecto puede diferir.
+- No hay datos publicados de sesgos, alucinacion visual ni cobertura idiomatica de prompts.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica validacion comunitaria minima.
+- El tamano del repo aparece como 0.0 GB en los metadatos, aunque la model card describe 8 archivos verificados; conviene comprobar los archivos reales antes de descargar.
+- No se especifican requisitos de hardware ni versiones de ComfyUI compatibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MATLOWAI/moss-image-turbo-shrink
-- Espacio interactivo Turbo Shrink: https://huggingface.co/spaces/MATLOWAI/turbo-shrink
-- Metodología completa: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
+- Space interactivo Turbo Shrink: https://huggingface.co/spaces/MATLOWAI/turbo-shrink
+- Metodologia: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
 - ComfyUI-Dials: https://github.com/matlowai/ComfyUI-Dials
-- Código de investigación DeTangle: https://github.com/matlowai/DeTangle
-- Colección Turbo Shrink (Ideogram 4.6): https://huggingface.co/MATLOWAI/ideogram-4.6-turbo-shrink
-- Colección Turbo Shrink (MiniMax-H3): https://huggingface.co/MATLOWAI/minimax-h3-turbo-shrink
-- Colección Turbo Shrink (Krea 2): https://huggingface.co/MATLOWAI/krea-2-turbo-shrink
-- Colección Turbo Shrink (Z-Image): https://huggingface.co/MATLOWAI/z-image-turbo-shrink
-- Colección Turbo Shrink (LTX-2.5): https://huggingface.co/MATLOWAI/ltx-2.5-turbo-shrink
-- Colección Turbo Shrink (Qwen-Image 2.1): https://huggingface.co/MATLOWAI/qwen-image-2.1-turbo-shrink
-- Colección Turbo Shrink (FLUX.2-Klein): https://huggingface.co/MATLOWAI/flux2-klein-9b-turbo-shrink
+- Codigo de investigacion DeTangle: https://github.com/matlowai/DeTangle
+- Suite OOD 20 prompts: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=moss_exp17_ood20
+- Tabla de verdad AdaLN: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=moss_exp4c_truth_table
+- Poda y causalidad FFN-only: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=moss_exp3b_4s_speedup
+- Basins DeTangle 265 KB: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=moss_exp7_detangle_265kb
+- Showdown Sunset Beach: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=moss_beach_8arm

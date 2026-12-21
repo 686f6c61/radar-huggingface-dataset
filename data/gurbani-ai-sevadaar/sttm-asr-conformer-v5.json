@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -63,6 +63,79 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "WER (CTC, greedy)",
+      "value": 44.5
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "CER (CTC, greedy)",
+      "value": 19.6
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "WER (RNNT, greedy)",
+      "value": 34
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Kirtan, test split)",
+      "metric": "CER (RNNT, greedy)",
+      "value": 20.8
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Sehaj path, test split)",
+      "metric": "WER (CTC, greedy)",
+      "value": 23.5
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Sehaj path, test split)",
+      "metric": "CER (CTC, greedy)",
+      "value": 7.8
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Sehaj path, test split)",
+      "metric": "WER (RNNT, greedy)",
+      "value": 20.2
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Sehaj path, test split)",
+      "metric": "CER (RNNT, greedy)",
+      "value": 7.3
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Nitnem, test split)",
+      "metric": "WER (CTC, greedy)",
+      "value": 0.7
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Nitnem, test split)",
+      "metric": "CER (CTC, greedy)",
+      "value": 0.4
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Nitnem, test split)",
+      "metric": "WER (RNNT, greedy)",
+      "value": 0.4
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "gurbani-asr-v4-eval (Nitnem, test split)",
+      "metric": "CER (RNNT, greedy)",
+      "value": 0.3
+    }
+  ],
   "sources": []
 }

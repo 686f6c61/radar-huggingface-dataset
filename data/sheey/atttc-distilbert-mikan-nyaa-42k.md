@@ -2,91 +2,91 @@
 
 ## Resumen
 
-`atttc-distilbert-mikan-nyaa-42k` es un modelo de clasificación de tokens (NER) basado en `distilbert-base-multilingual-cased`, desarrollado por el usuario sheey y publicado en Hugging Face. Su propósito concreto es el análisis de titulos de torrents de anime en los portales Mikan y Nyaa: identifica y etiqueta entidades como titulo de la obra, numero de temporada, episodio, subtitulos, fuente, tipo de publicacion y otros metadatos presentes en el nombre del archivo o de la entrada.
+atttc-distilbert-mikan-nyaa-42k es un modelo de clasificación de tokens (NER) basado en DistilBERT multilingüe, desarrollado por el usuario sheey, especializado en el parseo de títulos de torrents de anime de los trackers Mikan y Nyaa. Convierte un título crudo de torrent (con números de episodio, temporadas, resoluciones, códecs, etiquetas de audio y subtítulos) en una secuencia etiquetada con BIO, facilitando la extracción estructurada de metadatos.
 
-Con 134,7 millones de parametros y una ventana de contexto de 512 tokens (heredada de DistilBERT), el modelo se entreno sobre 41.716 muestras (23.516 titulos reales curados mas 18.200 titulos generados por aumento de plantillas sobre esqueletos reales). Su relevancia actual radica en que resuelve un problema de dominio muy especifico con una F1 de 0,9888 en validacion, y ofrece variantes ONNX en FP32 e INT8 que permiten inferencia en CPU con un coste muy bajo.
+El modelo parte de `distilbert/distilbert-base-multilingual-cased` (134,76 M de parámetros) y se ha afinado sobre 41.647 muestras consolidadas: 23.447 títulos reales curados y 18.200 títulos generados por aumento de slots a partir de esqueletos reales, sin solapamiento con el conjunto de evaluación `benchmark_100`. Soporta chino, inglés y japonés, y se distribuye con licencia MIT tanto en formato PyTorch (safetensors) como en ONNX cuantizado en INT8 (~129 MB) para inferencia en CPU.
+
+Su relevancia radica en la precisión alcanzada en una tarea muy específica y ruidosa: F1 de 0,9948 en validación FP32, 0,9938 en validación INT8 ONNX y 0,9886 en el benchmark held-out sin fuga de datos, con una tasa de truncamiento nula al ampliar `max_length` a 256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT multilingual (transformer encoder, 6 capas) |
+| Arquitectura | DistilBERT (transformer encoder, 6 capas) |
 | Parametros totales | 134.762.533 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (heredada de DistilBERT) |
-| Tipos de cuantizacion | FP32 e INT8 (QUInt8 dinamico en ONNX) |
+| Longitud de contexto | 256 tokens (max_length configurado en el pipeline BIO) |
+| Tipos de cuantizacion | FP32 (safetensors) e INT8 dinámico QUInt8 (ONNX) |
 | Idiomas soportados | zh, en, ja |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX (FP32 e INT8) |
+| Formato de pesos | safetensors, ONNX (model-int8.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distilbert-base-multilingual-cased` y se afina como tarea de token classification (NER) con etiquetado BIO. DistilBERT es un transformer encoder de 6 capas destilado de BERT, con vocabulario WordPiece multilingue. El tokenizador WordPiece y la alineacion de fronteras de subtokens se ajustaron especificamente en `bio.py` para no perder digitos ni letras iniciales en entidades como `E15`, `S03E09-E12` o `VOSTFR`.
+El modelo es un DistilBERT multilingüe con case, es decir, un encoder transformer destilado de 6 capas y 134,76 M de parámetros, adaptado a clasificación de tokens con etiquetado BIO. El tokenizador es WordPiece, con manejo específico de fronteras de subpalabras para casos como `E15` y `VOSTFR`.
 
-El entrenamiento utilizo 41.716 muestras: 23.516 titulos reales curados y limpiados, mas 18.200 titulos generados mediante aumento de plantillas sobre esqueletos reales. No se indica en la informacion disponible el numero total de tokens de entrenamiento ni si se aplico RLHF o DPO (no procede en un modelo de clasificacion de tokens). Entre las mejoras tecnicas documentadas frente a la version anterior (`atttc-distilbert-mikan-nyaa-39k`) destacan: conservacion de numeros de temporada CJK multi-caracter (`十`–`三十`, `第十二季`) y katakana japones (`第十二シーズン`) como spans unicos `SEASON_NUMBER`; manejo consistente de `多国`/`多语` como `SUB_LANG`; correccion de fronteras de subtokens WordPiece; y limpieza de 550 anotaciones adicionales.
+El entrenamiento se realizó sobre 41.647 muestras: 23.447 títulos reales auditados y reanotados con `muse-ember-1.1@max` más una pasada de consistencia determinista, y 18.200 títulos aumentados por slots a partir de esqueletos reales, sin solapamiento con `benchmark_100`. Entre las correcciones introducidas respecto a la versión 39k destacan: números de temporada CJK multicaracter (`十`–`三十`, p. ej. `第十二季`) y katakana japonés (`第十二シーズン`) mantenidos como spans únicos `SEASON_NUMBER`; tratamiento consistente de `多国`/`多语` como `SUB_LANG`; y reparación de transiciones BIO huérfanas `I-X` junto con el aumento de `max_length` a 256 para eliminar truncamientos. No se indica en la información disponible si hubo RLHF, DPO u otras técnicas de alineación.
 
 ## Capacidades
 
-- Clasificacion de tokens (NER) sobre titulos de torrents de anime en chino, ingles y japones.
-- Extraccion de entidades de dominio: titulo de obra, temporada, episodio, subtitulos, fuente, tipo de publicacion, idioma y etiquetas auxiliares.
-- Manejo de numeros de temporada CJK multi-caracter y katakana japones como spans unicos.
-- Reconocimiento de patrones de episodio compuestos (`S03E09-E12`, `S01 E01-E13`, `E15`).
-- Etiquetado BIO con alineacion correcta de subtokens WordPiece.
-- Inferencia en CPU mediante variante ONNX INT8 (~135 MB) y en FP32 (~539 MB).
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento: es un modelo exclusivamente discriminativo de etiquetado.
+- Clasificación de tokens (NER) sobre títulos de torrents de anime, con etiquetado BIO.
+- Extracción de entidades como número de episodio, temporada, resolución, códec de vídeo, etiquetas de audio y subtítulos.
+- Manejo de números de temporada en CJK multicaracter y katakana japonés como spans únicos.
+- Reconocimiento consistente de etiquetas de subtítulos multilingües (`多国字幕`, `多语字幕`, `日英双语-多国字幕`).
+- Soporte multilingüe en chino, inglés y japonés.
+- Inferencia en CPU mediante el modelo ONNX cuantizado en INT8.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio.
 
 ## Casos de uso
 
-- Indexacion y catalogacion automatica de bibliotecas de anime: el modelo extrae titulo, temporada y episodio de cada nombre de archivo para poblar una base de datos estructurada sin intervencion manual.
-- Organizacion de descargas en clientes de torrent: al recibir un titulo de Mikan o Nyaa, el modelo etiqueta los campos y permite renombrar o clasificar el archivo automaticamente segun la serie y el episodio.
-- Construccion de pipelines de scraping de portales de anime: tras descargar listados de Mikan o Nyaa, el modelo normaliza los campos en un esquema comun para alimentar buscadores o APIs.
-- Deteccion de subtitulos y fuentes para filtrado de calidad: el etiquetado de `SUB_LANG` y fuente permite descartar o priorizar releases segun las preferencias del usuario (por ejemplo, `多国字幕` o `VOSTFR`).
-- Deduplicacion de releases: al identificar de forma consistente serie, temporada y episodio, se pueden agrupar publicaciones duplicadas o de distintos grupos de fansub.
-- Analisis de tendencias de publicacion: agregando las etiquetas extraidas de miles de titulos se pueden estudiar patrones de lanzamiento por serie, temporada o idioma de subtitulos.
-- Servicio de inferencia ligero en CPU: la variante INT8 (~135 MB) permite desplegar el modelo en contenedores sin GPU para procesar lotes de titulos con latencia baja.
+- Indexación de catálogos de anime: el modelo extrae episodio, temporada, resolución y códec de cada título de torrent para poblar bases de datos estructuradas en scrapers de Mikan y Nyaa.
+- Organización automática de bibliotecas multimedia: al ingerir descargas, se usa el etiquetado BIO para renombrar ficheros y clasificarlos por serie, temporada y episodio con F1 superior a 0,99.
+- Filtrado y búsqueda avanzada: permite construir consultas sobre metadatos extraídos (por ejemplo, "solo Remux con subtítulos en chino") sin depender de expresiones regulares frágiles.
+- Deduplicación de releases: al normalizar títulos a entidades estructuradas, se detectan duplicados entre distintos grupos de fansub y trackers.
+- Monitorización de feeds RSS de trackers: el modelo procesa títulos en streaming con el ONNX INT8 en CPU, con latencia baja y sin necesidad de GPU.
+- Detección de calidad y compatibilidad: extrae códecs (`H 264`, `x265`), `Remux`, `HIDI` y etiquetas de audio para avisar al usuario de incompatibilidades con su reproductor.
+- Análisis de tendencias en comunidades de fansub: agregación de metadatos para estudiar qué resoluciones, códecs o idiomas de subtítulos predominan por temporada.
 
 ## Benchmarks y rendimiento
 
 | Split | Precision | Recall | F1 | Accuracy |
 |---|---|---|---|---|
-| Validacion FP32 (8.344 muestras) | 0,9878 | 0,9899 | 0,9888 | 0,9944 |
-| Validacion INT8 ONNX (8.344 muestras) | 0,9873 | 0,9896 | 0,9884 | 0,9944 |
+| Validación FP32 (8.330 muestras) | 0,9940 | 0,9955 | 0,9948 | 0,9974 |
+| Validación INT8 ONNX (8.330 muestras) | 0,9930 | 0,9946 | 0,9938 | 0,9973 |
+| Benchmark-100 held-out INT8 ONNX (0 fuga) | 0,9891 | 0,9882 | 0,9886 | 0,9973 (char) |
 
-Los resultados corresponden a la epoca 6 segun la model card. La cuantizacion INT8 apenas degrada la F1 (0,0004 puntos), lo que justifica su uso en CPU.
+Los resultados corresponden a la época 6. La cuantización INT8 apenas degrada el F1 (0,9948 a 0,9938 en validación), lo que confirma que la versión ONNX es apta para producción en CPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia FP32: aproximadamente 0,5 GB de pesos mas activaciones; cabe en cualquier GPU consumer.
-- VRAM estimada para inferencia INT8 ONNX: aproximadamente 135 MB de pesos; ejecutable en CPU sin GPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier tarjeta con al menos 1 GB de VRAM es suficiente (RTX 3060, RTX 4090, A100, H100, etc. son sobredimensionadas).
-- Cabe en GPU consumer: si, en practicamente cualquier modelo.
-- Opciones de despliegue: Transformers (PyTorch/safetensors), ONNX Runtime (FP32 e INT8), y cualquier runtime compatible con ONNX. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un modelo encoder de clasificacion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: el modelo FP32 de 134,76 M de parámetros ocupa aproximadamente 540 MB en pesos; con activaciones y overhead, menos de 1 GB en GPU.
+- Versión ONNX INT8: ~129 MB en disco, con consumo de RAM muy reducido, apta para CPU.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; también funciona en CPU sin problemas.
+- Cabe en cualquier GPU consumer, incluso en equipos sin GPU dedicada mediante la versión ONNX.
+- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime, y cualquier runtime compatible con ONNX; no se mencionan integraciones específicas con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo encoder de clasificación).
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo y la ventana de 256 tokens, se espera inferencia en milisegundos por título en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| atttc-distilbert-mikan-nyaa-42k | 134,7 M | 512 | NER de titulos de anime | MIT | Hugging Face (ONNX + safetensors) |
-| atttc-distilbert-mikan-nyaa-39k | no disponible | 512 (heredado) | NER de titulos de anime | no disponible | Hugging Face |
-| distilbert-base-multilingual-cased | 134,7 M | 512 | Modelo base multilingue | Apache 2.0 | Hugging Face |
+| atttc-distilbert-mikan-nyaa-42k | 134,76 M | 256 tokens | NER de títulos de torrent de anime | MIT | Hugging Face (safetensors + ONNX INT8) |
+| atttc-distilbert-mikan-nyaa-39k | no disponible | no disponible | NER de títulos de torrent de anime | no disponible | Hugging Face (versión anterior del mismo autor) |
+| distilbert-base-multilingual-cased | 134,76 M | 512 tokens | Modelo base multilingüe (encoder) | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a la version anterior del mismo autor y al modelo base, ya que no se dispone de informacion sobre otros modelos publicos especializados en analisis de titulos de torrents de anime.
+La versión 42k mejora a la 39k en cobertura de temporadas CJK multicaracter, consistencia de etiquetas `SUB_LANG` y alineación BIO sin truncamientos. Frente al DistilBERT base, añade la cabeza de clasificación de tokens y el vocabulario de etiquetas específico del dominio torrent.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo solo es fiable sobre titulos de torrents de anime de Mikan y Nyaa; fuera de ese dominio su precision no esta garantizada.
-- Idiomas limitados a zh, en y ja; no se ha validado en otros idiomas.
-- Ventana de contexto de 512 tokens: titulos mas largos se truncaran, lo que puede provocar la perdida de entidades al final del texto.
-- Riesgo de alucinacion de etiquetas: como todo NER, puede asignar entidades incorrectas en titulos con formatos atipicos o ruido.
-- Sesgos derivados del dataset: el entrenamiento se basa en titulos reales y aumentados de Mikan y Nyaa, por lo que refleja los sesgos de esos portales y de los grupos de fansub presentes.
-- Licencia MIT: permite uso comercial sin restricciones adicionales, pero no se ofrecen garantias.
-- No es un modelo generativo: no debe usarse para tareas de generacion, razonamiento ni conversacion.
-- La cuantizacion INT8 introduce una degradacion minima (F1 0,9884 frente a 0,9888 en FP32); en aplicaciones sensibles a la precision conviene usar FP32.
-- El modelo se publico con 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria independiente.
+- Dominio muy restringido: solo está entrenado para títulos de torrents de anime de Mikan y Nyaa; su rendimiento fuera de ese dominio no está garantizado.
+- Idiomas limitados a chino, inglés y japonés; otros idiomas no están cubiertos.
+- Riesgo de alucinación de etiquetas en títulos atípicos o con formatos no vistos durante el entrenamiento, aunque el F1 held-out es alto (0,9886).
+- Ventana de contexto de 256 tokens: títulos extremadamente largos podrían requerir truncamiento, aunque el autor indica 0 truncamientos en su pipeline.
+- Licencia MIT: permite uso comercial sin restricciones, pero conviene verificar la procedencia de los datos de entrenamiento (títulos reales de trackers) por si hubiera implicaciones de derechos de autor.
+- El modelo no genera texto ni mantiene conversaciones; es exclusivamente un clasificador de tokens.
+- Solo 31 descargas y 0 likes en el momento de la consulta: comunidad pequeña, sin validación externa independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sheey/atttc-distilbert-mikan-nyaa-42k
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-multilingual-cased
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

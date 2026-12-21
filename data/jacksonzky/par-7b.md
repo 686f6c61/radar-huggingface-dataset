@@ -2,110 +2,96 @@
 
 ## Resumen
 
-PAR-7B (Propose and Rectify) es un modelo multimodal de 7B parametros desarrollado por Keyang Zhang y colaboradores (repositorio `jacksonzky`) para la deteccion y localizacion a nivel de pixel de manipulaciones en imagenes. Se construye sobre dos modelos base: el backbone multimodal LLaVA-1.5-7B y el modelo de segmentacion LISA-7B-v1-explanatory, e integra SAM ViT-H y CLIP ViT-L/14 como componentes de vision.
+PAR-7B (Propose and Rectify) es un modelo multimodal de 7.485.533.953 parametros desarrollado por Keyang Zhang y colaboradores, publicado en IEEE Transactions on Information Forensics and Security (2026). Implementa un paradigma en dos etapas para la deteccion de manipulacion de imagenes y su localizacion a nivel de pixel: una primera etapa de propuesta en la que un MLLM de 7B adaptado a forense genera un juicio inicial de manipulacion y una embedding de localizacion preliminar, y una segunda etapa de rectificacion en la que una rama multi-escala de pistas forenses (SRM, Sobel, Bayar y Noiseprint++) valida y refina la propuesta e inyecta evidencia forense en embeddings de SAM ViT-H para delinear la mascara final.
 
-Su propuesta tecnica es un paradigma en dos etapas: una fase de propuesta en la que el MLLM genera un juicio de manipulacion mediante un token `[CLS]` y una embedding de localizacion preliminar `[SEG]`, seguida de una fase de rectificacion en la que una rama forense multiescala (SRM, Sobel, Bayar y Noiseprint++) valida y refina la propuesta e inyecta evidencia forense en las embeddings de SAM ViT-H para obtener la mascara final.
+El modelo se construye sobre LLaVA v1.5 7B y LISA-7B-v1-explanatory, e integra SAM ViT-H y CLIP ViT-Large-Patch14. El checkpoint publicado es la fusion completa de LoRA (r=8, alpha=16) en bfloat16 y formato safetensors, entrenado sobre CASIAv2 con aumento self-blended. Su relevancia actual radica en que combina razonamiento multimodal con senales forenses de bajo nivel, un enfoque poco comun frente a los MLLM genericos, orientado a aplicaciones de verificacion de autenticidad de imagenes.
 
-Es relevante porque aborda un problema de forensics de imagen donde los MLLM genericos tienen un rendimiento pobre (localizacion precisa de zonas manipuladas), y lo hace con un unico checkpoint fusionado en `bfloat16` entrenado sobre CASIAv2 con aumento self-blended. Su licencia restringe el uso a investigacion academica.
+La licencia es llama2-community-and-research-only y el autor restringe explicitamente su uso a investigacion academica. El repositorio ocupa 15.0 GB y cuenta con 47 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLLM multimodal (LLaVA-1.5-7B) + rama de segmentacion LISA + SAM ViT-H + rama forense multiescala (SRM, Sobel, Bayar, Noiseprint++) |
-| Parametros totales | 7.483.961.089 (metadatos del Hub; incluye backbone 7B y componentes de vision) |
+| Arquitectura | MLLM basado en LLaVA v1.5 7B (backbone Llama) + LISA + SAM ViT-H + rama forense multi-escala |
+| Parametros totales | 7.485.533.953 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en `bfloat16`) |
-| Idiomas soportados | no disponibles |
-| Licencia | llama2-community-and-research-only (uso estricto en investigacion academica; hereda terminos de LLaVA, LISA, LLaMA-2 Community License y SAM Apache-2.0) |
-| Formato de pesos | safetensors (repo de 15.0 GB, `bfloat16`) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en bfloat16) |
+| Idiomas soportados | no disponible |
+| Licencia | llama2-community-and-research-only (uso academico exclusivamente) |
+| Formato de pesos | safetensors (bfloat16, merged-LoRA) |
 
 ## Arquitectura y entrenamiento
 
-PAR-7B sigue un diseno de dos etapas. En la etapa de propuesta, un MLLM de 7B adaptado a forensics (derivado de LLaVA-1.5-7B, con `vocab_size=32005` y tokens especiales `[SEG]` y `[CLS]`) emite un juicio binario de manipulacion y una embedding de localizacion preliminar. En la etapa de rectificacion, una rama forense multiescala extrae senales de ruido y artefactos de manipulacion mediante filtros SRM, Sobel, Bayar y Noiseprint++; esas senales validan la propuesta y se inyectan en las embeddings de SAM ViT-H para delinear la mascara final a nivel de pixel.
+PAR-7B sigue un diseno en dos etapas. La etapa de propuesta emplea un MLLM de 7B adaptado a forense (heredero de LLaVA v1.5 7B y LISA-7B-v1-explanatory) que produce un juicio de manipulacion mediante el token `[CLS]` (denotado `<ANL>` en el paper) y una embedding de localizacion preliminar mediante el token `[SEG]`. El vocabulario es de 32005 entradas e incluye ambos tokens especiales. La etapa de rectificacion anade una rama forense multi-escala (Forensics Rectification Branch) que extrae pistas de SRM, Sobel, Bayar y Noiseprint++, valida y refina la propuesta e inyecta esa evidencia en las embeddings de SAM ViT-H para obtener una mascara de segmentacion fina.
 
-El checkpoint publicado es un LoRA fusionado (`r=8, alpha=16`) en `bfloat16` e incluye el backbone MLLM, el encoder de imagen de SAM ViT-H, el prompt encoder, el mask decoder afinado, las capas de proyeccion `text_hidden_fcs` y la `forensics_branch`. La torre de vision CLIP (`openai/clip-vit-large-patch14`) no se duplica en los shards y se carga en tiempo de ejecucion. El entrenamiento se realizo unicamente sobre CASIAv2 con aumento self-blended; no se detalla el numero de tokens ni si hubo RLHF o DPO.
+El checkpoint publicado integra el backbone MLLM fusionado con LoRA (r=8, alpha=16), el encoder de imagen de SAM ViT-H, el prompt encoder y el decoder de mascaras ajustado (`visual_model`), las capas de proyeccion (`text_hidden_fcs`) y la rama forense (`forensics_branch`). La torre de vision CLIP (`openai/clip-vit-large-patch14`) no se duplica en los shards y se carga en tiempo de ejecucion. El entrenamiento se realizo sobre CASIAv2 con aumento self-blended. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Deteccion de manipulacion de imagen a nivel de imagen (juicio binario mediante token `[CLS]`).
-- Localizacion de manipulacion a nivel de pixel mediante mascara generada con SAM ViT-H y refinada por la rama forense.
-- Razonamiento multimodal sobre imagen y texto (heredado de LLaVA-1.5-7B).
-- Extraccion de evidencia forense mediante filtros de ruido y artefactos (SRM, Sobel, Bayar, Noiseprint++).
-- Segmentacion guiada por prompt `[SEG]` (herencia de LISA).
-- No se documenta soporte de tool calling, function calling, modo thinking ni agentes multi-paso.
-- Capacidades multilingues: no disponibles.
+- Deteccion de manipulacion de imagenes: emite un juicio binario de manipulacion mediante el token `[CLS]`.
+- Localizacion a nivel de pixel: genera una mascara de segmentacion de la region manipulada mediante el token `[SEG]` y SAM ViT-H.
+- Razonamiento multimodal: hereda las capacidades del backbone LLaVA v1.5 7B para comprension de imagen y texto.
+- Integracion de pistas forenses de bajo nivel: SRM, Sobel, Bayar y Noiseprint++ como senales auxiliares en la rama de rectificacion.
+- Requiere una imagen RGB y un mapa residual Noiseprint++ como entradas en inferencia.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Verificacion de autenticidad de imagenes periodisticas: el modelo emite un juicio de manipulacion y una mascara de las zonas alteradas, util para triaje previo a revision humana en redacciones.
-- Peritaje forense academico: como baseline reproducible en investigacion sobre localizacion de manipulaciones, comparando Pixel F1 e IoU frente a otros metodos sobre CASIAv1+, NIST16, Columbia, COVER, IMD2020, In-the-Wild, Korus, Carvalho, IFC y DEF-12k.
-- Analisis de imagenes en redes sociales: deteccion de recortes o ediciones sospechosas en publicaciones virales, con localizacion de la region manipulada para priorizar casos.
-- Evaluacion de pipelines de autenticacion documental: uso del juicio `[CLS]` y la mascara `[SEG]` como senal adicional en sistemas de verificacion de documentos escaneados.
-- Investigacion en forensics multimodal: estudio de la combinacion de senales forenses clasicas (Noiseprint++, SRM) con MLLM y SAM, y ablaciones sobre la rama de rectificacion.
-- Generacion de datasets anotados: uso de las mascaras predichas para preetiquetar imagenes manipuladas en la construccion de nuevos conjuntos de entrenamiento.
+- Verificacion de autenticidad de imagenes en medios de comunicacion: el modelo puede analizar una imagen sospechosa, emitir un juicio de manipulacion y localizar las regiones alteradas mediante su mascara de segmentacion, lo que permite a un redactor o editor confirmar visualmente la zona manipulada.
+- Analisis forense en investigacion academica: adecuado para experimentos sobre deteccion de manipulacion de imagenes, dado que su licencia restringe el uso a investigacion y el modelo expone tanto el juicio como la mascara.
+- Auditoria de imagenes en plataformas de contenido: integrado en un pipeline de moderacion, el modelo puede marcar imagenes manipuladas y devolver la region afectada para revision humana, aprovechando la rama forense para reducir falsos positivos.
+- Soporte a peritajes en contextos legales o de seguros: la localizacion pixel-level de la manipulacion aporta evidencia visual concreta sobre que parte de la imagen fue alterada, util en la documentacion de un peritaje.
+- Deteccion de deepfakes y ediciones en redes sociales: el modelo puede procesar imagenes candidatas y generar una mascara de la zona manipulada, facilitando la priorizacion de casos en una cola de revision.
+- Investigacion en tecnicas de rectificacion forense: el diseno Propose-Rectify y la rama multi-escala permiten estudiar el impacto de cada pista forense (SRM, Sobel, Bayar, Noiseprint++) en la calidad de la localizacion.
+- Generacion de datasets etiquetados: el modelo puede usarse para pre-etiquetar imagenes manipuladas con mascaras a nivel de pixel, acelerando la construccion de conjuntos de datos forenses.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot sobre 10 benchmarks no vistos, entrenado solo con CASIAv2 y con umbral de pixel fijo 0.5 (datos de la model card):
-
-| Dataset | Pixel F1 | Pixel IoU (gIoU) | Image Detection F1 |
-|---|---:|---:|---:|
-| CASIAv1+ | 0.555 | 0.490 | 0.811 |
-| NIST16 | 0.565 | 0.474 | 0.806 |
-| Columbia | 0.754 | 0.663 | 0.788 |
-| COVER | 0.385 | 0.298 | 0.650 |
-| IMD2020 | 0.488 | 0.401 | 0.971 |
-| In-the-Wild | 0.559 | 0.459 | 0.963 |
-| Korus | 0.253 | 0.193 | 0.873 |
-| Carvalho | 0.332 | 0.261 | 0.833 |
-| IFC | 0.145 | 0.113 | 0.609 |
-| DEF-12k | 0.194 | 0.155 | 0.784 |
-| **Media** | **0.423** | **0.351** | **0.809** |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar de MLLM (MMLU, HumanEval, GSM8K, etc.) ni comparativas numericas con otros metodos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en `bfloat16`: aproximadamente 15-17 GB solo para los pesos, mas activaciones y la torre CLIP ViT-L/14 cargada en tiempo de ejecucion; en la practica se recomienda al menos 24 GB de VRAM.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para inferencia en `bfloat16`; en GPUs con menos VRAM seria necesario cuantizar, aunque no se documentan formatos de cuantizacion.
-- No se garantiza su funcionamiento en GPU de consumo con 16 GB o menos sin cuantizacion adicional.
-- Opciones de despliegue: carga directa con `PARForCausalLM.from_pretrained` desde el repositorio `JacksonZKY/Propose-Rectify` en `bfloat16`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
-- Dependencias de inferencia: `openai/clip-vit-large-patch14` y un mapa residual de `Noiseprint++` junto a la imagen RGB de entrada.
+- VRAM estimada para inferencia: el checkpoint en bfloat16 ocupa 15.0 GB en disco, por lo que se requiere al menos ~16 GB de VRAM para cargar los pesos en bfloat16, mas el overhead de activaciones y de CLIP ViT-Large-Patch14 cargado en runtime.
+- GPU recomendadas: A100, H100 o GPUs con 24 GB o mas de VRAM (RTX 3090, RTX 4090) para inferencia en bfloat16.
+- Cabe en consumer GPU: si, en RTX 3090 o RTX 4090 (24 GB) en bfloat16; en GPUs de 16 GB es ajustado y puede requerir cuantizacion o descarga parcial, aunque no se documentan formatos cuantizados.
+- Opciones de despliegue: el autor proporciona un script `inference.py` y carga en Python con `PARForCausalLM` desde el repositorio JacksonZKY/Propose-Rectify; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas numericas publicadas en la informacion proporcionada. Como referencias de la misma categoria (MLLM para localizacion de manipulaciones o segmentacion guiada por MLLM) se pueden citar los modelos base y heredados:
-
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PAR-7B | 7.48B | no disponible | Localizacion de manipulaciones | LLaMA-2 Community (solo investigacion) | Hugging Face (`jacksonzky/PAR-7B`) |
-| LLaVA-1.5-7B | ~7B | no disponible | MLLM general | LLaMA-2 Community | Hugging Face (`liuhaotian/llava-v1.5-7b`) |
-| LISA-7B-v1-explanatory | ~7B | no disponible | Segmentacion guiada por MLLM | no disponible | Hugging Face (`xinlai/LISA-7B-v1-explanatory`) |
+| PAR-7B | 7.485.533.953 | no disponible | Localizacion de manipulacion de imagenes | llama2-community-and-research-only | Hugging Face (jacksonzky/PAR-7B) |
+| LISA-7B-v1-explanatory | 7B (aprox.) | no disponible | Segmentacion guiada por texto | no disponible | Hugging Face (xinlai/LISA-7B-v1-explanatory) |
+| LLaVA v1.5 7B | 7B (aprox.) | no disponible | Comprension multimodal generica | llama2-community | Hugging Face (liuhaotian/llava-v1.5-7b) |
 
-No se han encontrado en la informacion disponible otros modelos comparables especificos de localizacion de manipulaciones.
+PAR-7B se diferencia de LISA y LLaVA por anadir la rama forense multi-escala y la etapa de rectificacion orientada a localizacion de manipulacion, en lugar de segmentacion generica o comprension multimodal. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Licencia restringida: `llama2-community-and-research-only`; el checkpoint se publica estrictamente para investigacion academica y no debe usarse en produccion comercial sin revisar los terminos de LLaVA, LISA, LLaMA-2 Community License y SAM (Apache-2.0).
-- Rendimiento desigual entre datasets: Pixel F1 cae a 0.145 en IFC, 0.194 en DEF-12k y 0.253 en Korus, lo que indica baja generalizacion en algunos dominios.
-- Entrenado solo con CASIAv2 y aumento self-blended; el rendimiento zero-shot en dominios no vistos puede degradarse.
-- Riesgo de alucinacion en el juicio binario y en la mascara, especialmente en imagenes con texturas complejas o manipulaciones muy localizadas.
-- Requiere dos entradas adicionales en inferencia: mapa residual de `Noiseprint++` y la torre CLIP ViT-L/14; no es un modelo autonomo de un solo archivo.
-- Advertencia de carga: no re-ejecutar `initialize_par_modules()` ni envolver el modelo en un nuevo adaptador LoRA al cargar el checkpoint fusionado, ya que se sobrescribirian los pesos preentrenados de `forensics_branch` y `text_hidden_fcs`.
-- Idiomas soportados no documentados; el uso principal es en ingles por herencia de LLaVA.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria amplia.
+- Uso restringido: la licencia llama2-community-and-research-only limita el uso a investigacion academica; no se permite uso comercial sin cumplir los terminos de LLaMA-2 Community License, LLaVA, LISA y SAM (Apache-2.0).
+- Dependencia de entradas auxiliares: la inferencia requiere un mapa residual Noiseprint++ ademas de la imagen RGB; sin el, el modelo no puede ejecutarse segun lo documentado.
+- Dependencia de pesos externos: CLIP ViT-Large-Patch14 se descarga en runtime y no esta incluido en los shards.
+- Riesgo de sobreajuste al dataset de entrenamiento: entrenado unicamente sobre CASIAv2 con aumento self-blended, lo que puede limitar la generalizacion a otros tipos de manipulacion o dominios.
+- Riesgo de alucinacion: como MLLM, puede generar juicios o descripciones incorrectas; la rama forense mitiga pero no elimina este riesgo.
+- Idiomas soportados: no disponible; no se documenta el comportamiento multilingue.
+- Longitud de contexto: no disponible; no se especifica la ventana maxima.
+- No se documentan sesgos conocidos ni resultados de benchmarks que permitan evaluar su fiabilidad en produccion.
+- Advertencia de carga: al cargar el checkpoint fusionado no se debe re-ejecutar `initialize_par_modules()` ni envolver el modelo en un nuevo adaptador LoRA, ya que se sobrescribirian los pesos preentrenados de `forensics_branch` y `text_hidden_fcs`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jacksonzky/PAR-7B
+- Paper (IEEE Xplore): https://ieeexplore.ieee.org/abstract/document/11456196
 - Paper (arXiv): https://arxiv.org/abs/2508.17976
 - Repositorio de codigo: https://github.com/JacksonZKY/Propose-Rectify
-- Modelo base LLaVA-1.5-7B: https://huggingface.co/liuhaotian/llava-v1.5-7b
+- LLaVA: https://github.com/haotian-liu/LLaVA
+- LISA: https://github.com/dvlab-research/LISA
+- SAM: https://github.com/facebookresearch/segment-anything
+- Modelo base LLaVA v1.5 7B: https://huggingface.co/liuhaotian/llava-v1.5-7b
 - Modelo base LISA-7B-v1-explanatory: https://huggingface.co/xinlai/LISA-7B-v1-explanatory
-- Repositorio LLaVA: https://github.com/haotian-liu/LLaVA
-- Repositorio LISA: https://github.com/dvlab-research/LISA
-- Repositorio SAM: https://github.com/facebookresearch/segment-anything
-- Torre CLIP: https://huggingface.co/openai/clip-vit-large-patch14
+- CLIP ViT-Large-Patch14: https://huggingface.co/openai/clip-vit-large-patch14

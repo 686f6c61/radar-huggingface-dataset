@@ -5,7 +5,7 @@
   "author": "EryriLabs",
   "url": "https://huggingface.co/EryriLabs/Inkling-2-Mini-Pocket-8GB-GGUF",
   "created_at": "2026-11-23T13:24:42.000Z",
-  "updated_at": "2026-11-23T15:28:34.000Z",
+  "updated_at": "2026-12-20T19:03:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

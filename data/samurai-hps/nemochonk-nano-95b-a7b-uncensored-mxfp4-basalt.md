@@ -2,101 +2,101 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-Basalt es un paquete de pesos cuantizados en formato nativo Basalt del checkpoint OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, una variante de Mistral 5 Nano Preview (95,2B parámetros totales, 6,7B activos) a la que se han eliminado los mecanismos de rechazo mediante ablación direccional. Lo publica el usuario samurai-hps y está pensado para ejecutarse en una única GPU NVIDIA Blackwell, manteniendo los expertos enrutados en RAM del sistema.
+NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-Basalt es un empaquetado nativo en formato Basalt del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, una variante de Mistral 5 Nano Preview con los rechazos eliminados mediante ablación direccional. El modelo subyacente es un transformer MoE de 95.200 millones de parámetros totales con 6.700 millones activos por token, empaquetado en MXFP4 con decodificación especulativa mediante MTP (Multi-Token Prediction) y soporte de contexto de hasta 262.144 tokens.
 
-El modelo es un transformer de mezcla de expertos (MoE) con capacidad de predicción multi-token (MTP) y una torre de visión Pixtral de 30 capas incluida en el paquete, aunque la entrada de imagen no está habilitada ni probada en esta conversión. La conversión parte directamente de los safetensors consolidados, sin pasar por GGUF: los expertos enrutados conservan sus valores MXFP4 originales (nibbles E2M1 y escalas E8M0) sin recuantizar, las proyecciones se almacenan en MXFP8 y los routers, proyecciones latentes, embeddings y la torre de visión permanecen en BF16.
+Lo relevante de este pack es su estrategia de despliegue: el autor lo ha convertido directamente desde los safetensors consolidados (sin pasar por GGUF) manteniendo los expertos enrutados en MXFP4 bit-exacto y las proyecciones en MXFP8, de modo que el modelo cabe en una única GPU NVIDIA Blackwell con los expertos en RAM del sistema. Esto permite ejecutar un MoE de ~95B en hardware de consumo de gama alta (RTX 5090).
 
-Su relevancia es experimental: requiere una rama en borrador de Basalt (PR #3023, arquitectura `mistral5`) que no está fusionada ni publicada, y el paquete no carga en el fork `nemochonk`, en lectores GGUF ni en Transformers. Está orientado a pruebas de inferencia con contexto largo (hasta 262.144 tokens) y decodificación especulativa sobre hardware Blackwell.
+El pack es experimental: depende de la rama `mistral5` de Basalt en un PR no fusionado y no carga en lectores GGUF ni en Transformers. La licencia es la Mistral 5 Ecosystem Open Weight License, lo que introduce restricciones que conviene revisar antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mistral 5 Nano Preview) con MTP y torre de visión Pixtral |
-| Parametros totales | 95,2B |
-| Parametros activos | 6,7B |
+| Arquitectura | Transformer MoE (arquitectura `mistral5`), con bloque MTP para decodificación especulativa |
+| Parametros totales | 95,2B (95.2B según model card) |
+| Parametros activos | 6,7B (6.7B activos por token) |
 | Longitud de contexto | 262.144 tokens (configurado en el ejemplo de servidor) |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (proyecciones), BF16 (routers, embeddings, visión), F32 (norms, convoluciones, sesgos de router) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados, bit-exacto desde el release), MXFP8 (proyecciones), BF16 (routers, proyecciones latentes, embeddings, vision tower), F32 (norms, convoluciones, sesgos de router) |
+| Idiomas soportados | no disponible (la model card no los declara) |
 | Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Basalt nativo (`.basalt`, 55,15 GiB); no compatible con GGUF ni safetensors estándar |
+| Formato de pesos | Basalt (`.basalt`, 55,15 GiB / 59.214.119.861 B), no GGUF ni safetensors directos |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es Mistral 5 Nano Preview, un modelo MoE de 95,2B parámetros totales con 6,7B activos por token. Sobre él se aplicó ablación direccional para eliminar los rechazos (variante "uncensored/abliterated"). El paquete Basalt conserva los expertos enrutados en MXFP4 bit-exactos (46,2 GiB en blobs up-and-down), convierte las proyecciones a MXFP8 con un único redondeo desde BF16 e incluye el bloque MTP del release (`nextn_predict_layers = 1`, profundidad 3) para decodificación especulativa con `--spec 4` (ancla más tres borradores). El tokenizador es Tekken v15 con plantilla de chat, esfuerzo de razonamiento y herramientas del formato Mistral v15.
+El modelo base es Mistral 5 Nano Preview, un transformer con mezcla de expertos (MoE) de 95,2B parámetros totales y 6,7B activos. El pack Basalt conserva la estructura del release: expertos enrutados en MXFP4 (nibbles E2M1 y escalas E8M0) empaquetados bit-exactos sin recuantizar, proyecciones en MXFP8 con un único redondeo desde BF16, y routers, proyecciones latentes, embeddings y vision tower en BF16. Incluye además el bloque MTP del release (`nextn_predict_layers = 1`, profundidad 3) que Basalt usa por defecto para decodificación especulativa con `--spec 4` (ancla más tres borradores).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el checkpoint original. La innovación técnica destacable de este paquete es la integración de decodificación especulativa MTP y el soporte de KV en FP8 o INT8 dentro del motor Basalt, junto con la colocación híbrida de expertos (parte en VRAM, el resto en RAM fijada).
+La variante "Uncensored" del checkpoint base se obtiene mediante ablación direccional (directional ablation), una técnica que elimina direcciones del espacio de activaciones asociadas a comportamientos de rechazo, reduciendo la tendencia del modelo a negarse a responder. El pack incluye el tokenizer Tekken v15 con plantilla de chat, control de esfuerzo de razonamiento y soporte de herramientas del formato Mistral v15. También incorpora la torre de visión Pixtral de 30 capas, aunque la entrada de imagen no está habilitada ni probada en este pack (la paridad de visión figura como trabajo pendiente en el PR #3023).
+
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`).
-- Decodificación especulativa mediante MTP con hasta tres borradores por paso.
-- Soporte de herramientas y formato de chat Mistral v15 (tools y reasoning effort).
-- Compatibilidad con API OpenAI y Anthropic en el servidor Basalt (`/v1/chat/completions`, `/v1/messages`, `/v1/responses`).
+- Generación de texto en formato conversacional con plantilla de chat Tekken v15.
+- Razonamiento con control de esfuerzo configurable (`low`, `high` por defecto, `max`).
+- Soporte de herramientas (tools) según el formato Mistral v15.
+- Decodificación especulativa nativa mediante MTP (hasta 3 borradores con `--spec 4`).
+- Capacidad de visión teórica (torre Pixtral de 30 capas presente en el pack), pero no habilitada ni probada en esta conversión.
+- Comportamiento "uncensored": reducción de rechazos mediante ablación direccional.
+- Compatibilidad de servidor con APIs OpenAI y Anthropic (`/v1/chat/completions`, `/v1/messages`, `/v1/responses`).
 - Contexto largo de hasta 262.144 tokens con KV en FP8 o INT8.
-- Capacidad de visión presente en el paquete (torre Pixtral de 30 capas) pero no habilitada ni probada.
-- Multilingüismo: no disponible (no se documentan idiomas soportados).
-- Modo "uncensored": respuestas sin rechazos por ablación direccional.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Resumen de documentos largos: con 262.144 tokens de contexto y KV en FP8, el modelo puede procesar informes extensos; en las pruebas del autor, un prompt de 16.161 tokens se prellenó a 7.183 tok/s y generó 591 tokens a 95,6 tok/s.
-- Generación de código en pipelines locales: la prueba de una función Python para los primeros n primos obtuvo 136,1 tok/s con un 93% de borradores MTP aceptados, adecuado para asistentes de código en estación de trabajo.
-- Asistentes conversacionales sin filtros: la variante uncensored permite desplegar chatbots con menos rechazos en dominios creativos o de investigación donde los filtros estándar resultan restrictivos.
-- Evaluación de decodificación especulativa: el paquete sirve como banco de pruebas para medir la tasa de aceptación MTP en distintas cargas (78% en aritmética, 65% en texto multilingüe, 57% en resumen largo).
-- Inferencia en una sola GPU de consumo: con 266 de 512 expertos por capa en una RTX 5090 y el resto en RAM fijada, permite ejecutar un MoE de 95B en hardware de escritorio.
-- Servidor compatible con OpenAI/Anthropic: integración directa en aplicaciones existentes mediante los endpoints `/v1/chat/completions`, `/v1/messages` y `/v1/responses`.
-- Investigación sobre ablación direccional: comparar el comportamiento del checkpoint uncensored frente al original en tareas de seguridad y alineación.
+- Asistente conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno con hasta 262.144 tokens de ventana, adecuado para análisis de documentos extensos o sesiones prolongadas con historial acumulado.
+- Generación de código y razonamiento técnico: un MoE de 6,7B activos con soporte de tools puede integrarse en pipelines de asistencia a programadores, aunque la licencia debe revisarse antes de uso comercial.
+- Investigación sobre alineación y seguridad: al ser una variante abliterated, es útil para estudiar el efecto de la ablación direccional en el comportamiento del modelo y en sus tasas de rechazo.
+- Despliegue en hardware de consumo de gama alta: el pack está diseñado para ejecutarse en una única RTX 5090 con expertos en RAM del sistema, lo que permite experimentar con un MoE de ~95B sin infraestructura de centro de datos.
+- Servidor local compatible con OpenAI/Anthropic: el servidor Basalt expone endpoints compatibles, facilitando sustituir APIs externas en prototipos y pruebas internas.
+- Evaluación de decodificación especulativa MTP: el pack incluye el drafter MTP del release, útil para medir ganancias de throughput con `--spec 4` frente a decodificación autoregresiva estándar.
+- Experimentación con cuantización MXFP4/MXFP8: sirve como referencia para estudiar el impacto de MXFP4 bit-exacto en expertos enrutados frente a otras estrategias de cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica mediciones de inferencia en una RTX 5090 (32 GB, 575 W, PCIe 5.0 x16) con Ryzen 7 9800X3D, 96 GB de RAM, Windows 11, contexto de 262.144 tokens, KV FP8, MTP `--spec 4`, temperatura 0 y esfuerzo `low`:
-
-| Petición | Tokens de prompt | Prefill (tok/s) | Tokens de salida | Decode (tok/s) | Borradores MTP aceptados |
-|---|---:|---:|---:|---:|---:|
-| Aritmética (17 × 23, "391") | 29 | — | 21 | 33,0 | 14/18 (78%) |
-| Tres frases en portugués sobre MoE | 40 | — | 220 | 110,1 | 106/163 (65%) |
-| Función Python, primeros n primos | 32 | — | 711 | 136,1 | 140/151 (93%) |
-| Resumen de documento de 16K tokens | 16.161 | 7.183 | 591 | 95,6 | 301/524 (57%) |
-
-Cada fila es una única petición sin repeticiones ni línea base emparejada. Una ejecución anterior con 131.072 tokens de contexto dio 121–159 tok/s (dato truncado en la model card).
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye una tabla de resultados de rendimiento de inferencia (prefill y decode tok/s, borradores MTP aceptados) en una RTX 5090, pero los valores concretos no están completos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM: el paquete ocupa 55,15 GiB en disco; en ejecución, el autor colocó 266 de 512 expertos por capa en una GPU de 32 GB, con los 512 expertos con hogar en RAM fijada (unos 47,7 GiB).
-- GPU recomendadas: NVIDIA Blackwell (RTX 50 series, SM 120); el autor probó en una RTX 5090 de 32 GB.
-- GPU de consumo: sí, en RTX 5090 con 32 GB de VRAM y al menos 96 GB de RAM del sistema.
-- Despliegue: motor Basalt (rama PR #3023, revisión `d2028fcb`), compilado con CMake/Ninja y CUDA 13.0; servidor integrado compatible con OpenAI y Anthropic. No es compatible con vLLM, llama.cpp, Ollama, TGI, GGUF ni Transformers.
-- Latencia y throughput: decode entre 33 y 136 tok/s según la carga; prefill de 7.183 tok/s en un prompt de 16K tokens (ver tabla de benchmarks).
+- Tamaño del pack: 55,15 GiB (59.214.119.861 bytes) en formato `.basalt`.
+- VRAM estimada para inferencia: el pack está diseñado para ejecutarse en una única GPU NVIDIA Blackwell con los expertos enrutados en RAM del sistema. En la prueba documentada, Basalt colocó 266 de 512 expertos por capa en una RTX 5090 (32 GB), con los 512 expertos con hogar en RAM fijada (~47,7 GiB).
+- RAM del sistema: ~47,7 GiB en memoria fijada para los expertos, más overhead del sistema; la prueba se realizó con 96 GB de RAM.
+- GPU recomendadas: RTX 5090 (32 GB, 575 W, PCIe 5.0 x16) como configuración probada; también se menciona funcionamiento en dos GPU (RTX 5090 + RTX 5070 Ti en Windows) con Basalt 0.10.0.
+- Cabe en GPU de consumo: sí, en RTX 5090 con expertos en RAM; no está documentado en GPUs con menos VRAM.
+- Opciones de despliegue: servidor Basalt (`basalt serve --config basalt.json`), con KV en FP8 o INT8 y decodificación especulativa MTP. No carga en lectores GGUF ni en Transformers.
+- Latencia y throughput: la model card incluye una tabla de resultados de prefill y decode tok/s en RTX 5090, pero los valores no están completos en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-Basalt | 95,2B totales / 6,7B activos | 262.144 | mistral-5-ecosystem-open-weight-license | Basalt nativo; requiere PR #3023 |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95,2B totales / 6,7B activos | no disponible | no disponible | Safetensors (checkpoint base) |
-| Mistral 5 Nano Preview | 95,2B totales / 6,7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Original del ecosistema Mistral |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-Basalt | 95,2B | 6,7B | 262.144 tokens | mistral-5-ecosystem-open-weight-license | Pack Basalt experimental, PR #3023 no fusionado |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored (base) | 95,2B | 6,7B | no disponible | no disponible en la información | Checkpoint safetensors en HF |
+| Qwen4-35B-A3B-UD-Q8_K_XL-Basalt (mismo autor) | 35B | 3B | no disponible | no disponible en la información | Pack Basalt, soportado en Basalt 0.10.0 |
+| Cyber-Frost-35B-MLfix-v3.1-Basalt (mismo autor) | 35B | no disponible | no disponible | no disponible en la información | Pack Basalt, soportado en Basalt 0.10.0 |
 
 No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Experimental: la arquitectura `mistral5` solo existe en el PR #3023 de Basalt, sin fusionar ni publicar; una revisión posterior puede cambiar el formato del paquete y exigir reconversión.
-- El paquete no carga en el fork `nemochonk`, en lectores GGUF ni en Transformers.
-- La ablación direccional elimina rechazos, lo que aumenta el riesgo de contenido dañino o inapropiado en producción; requiere filtros externos si se despliega de cara al público.
-- La torre de visión está incluida pero la entrada de imagen no está habilitada ni probada (paridad de visión pendiente en PR #3023).
-- Riesgo de alucinación no evaluado; no hay benchmarks publicados.
-- Idiomas soportados no documentados; solo hay evidencia anecdótica de portugués e inglés.
-- La licencia `mistral-5-ecosystem-open-weight-license` impone restricciones de uso comercial que deben revisarse en `LICENSE.md` antes de desplegar.
-- El rendimiento medido corresponde a una única configuración (RTX 5090, Windows 11, CUDA 13.0) y a peticiones únicas sin repeticiones; no hay línea base emparejada.
-- El contexto máximo de 262.144 tokens depende de KV en FP8 o INT8 y de suficiente RAM del sistema para los expertos.
+- Experimental: el soporte de `mistral5` en Basalt está en el PR #3023, no fusionado ni publicado; una revisión posterior del PR puede cambiar el layout del pack y requerir reconversión.
+- El pack no carga en el fork `nemochonk`, en lectores GGUF ni en Transformers; solo funciona con Basalt (0.10.0 o build del PR #3023).
+- La entrada de imagen no está habilitada ni probada, aunque la torre de visión Pixtral esté presente en el pack; la paridad de visión figura como trabajo pendiente.
+- Al ser una variante abliterated ("uncensored"), el modelo puede producir contenido que otros modelos rechazarían; no hay evaluación pública de seguridad ni de sesgos en la información disponible.
+- Riesgo de alucinación no cuantificado: no se han publicado benchmarks en la información disponible.
+- Idiomas soportados no declarados; no se puede asumir cobertura multilingüe sin verificación.
+- Licencia `mistral-5-ecosystem-open-weight-license`: es una licencia "other" con posibles restricciones de uso comercial; debe revisarse el archivo LICENSE.md antes de desplegar en producción.
+- El despliegue requiere RAM del sistema significativa (~47,7 GiB en memoria fijada) además de la VRAM de la GPU, lo que limita el hardware viable.
+- El modelo base es Mistral 5 Nano Preview, por lo que puede contener limitaciones propias de una versión preview.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/samurai-hps/NemoChonk-Nano-95B-A7B-Uncensored-MXFP4-Basalt
-- Checkpoint base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Modelo base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
 - Revisión del checkpoint base: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored/tree/ebe02149e9b716be26b00563031bbeed35c69ba2
 - Repositorio Basalt: https://github.com/jesdga95/basalt
-- PR #3023 (soporte Mistral 5 Nano): https://github.com/jesdga95/basalt/pull/3023
+- Release Basalt 0.10.0: https://github.com/jesdga95/basalt/releases/tag/v0.10.0
+- PR #3023 (soporte mistral5): https://github.com/jesdga95/basalt/pull/3023
 - PR #3049 (detección de visión en servidor): https://github.com/jesdga95/basalt/pull/3049
 - Commit de conversión: https://github.com/jesdga95/basalt/commit/d2028fcb863f09a668ece90dad193a2fd0f1f2c4
+- Pack Qwen4-35B-A3B-Basalt: https://huggingface.co/samurai-hps/Qwen4-35B-A3B-UD-Q8_K_XL-Basalt
+- Pack Cyber-Frost-35B-Basalt: https://huggingface.co/samurai-hps/Cyber-Frost-35B-MLfix-v3.1-Basalt

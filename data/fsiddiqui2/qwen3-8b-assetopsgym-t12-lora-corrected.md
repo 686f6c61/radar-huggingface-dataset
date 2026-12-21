@@ -2,93 +2,94 @@
 
 ## Resumen
 
-`fsiddiqui2/qwen3-8b-assetopsgym-t12-lora-corrected` es un adaptador LoRA sobre el modelo base Qwen3-8B, desarrollado por el usuario fsiddiqui2, orientado a la gestion de mantenimiento predictivo de un chiller simulado dentro del entorno AssetOpsGym. El adaptador imita a un experto programado que monitoriza el equipo mediante llamadas a herramientas (tool calling) durante episodios de 60 dias y emite ordenes de mantenimiento antes de que se produzca un fallo.
+El modelo `fsiddiqui2/qwen3-8b-assetopsgym-t12-lora-corrected` es un adaptador LoRA entrenado sobre el modelo base Qwen3-8B, desarrollado por el usuario fsiddiqui2. Su propósito es gestionar mediante llamadas a herramientas (tool calling) la monitorización de un enfriador (chiller) simulado durante 60 días en el entorno AssetOpsGym, ordenando mantenimiento antes de que se produzca un fallo. El adaptador imita a un experto programado mediante reglas y se entrenó con una ronda adicional de tipo DAgger para corregir los fallos del adaptador predecesor.
 
-Su relevancia radica en que corrige el principal defecto de su predecesor (`qwen3-8b-assetopsgym-t12-lora`), que solo habia visto episodios perfectos del experto y obtenia una puntuacion equivalente a no hacer nada (-0.11). Esta version incorpora una ronda de entrenamiento estilo DAgger con 94 episodios en los que ya se habia cometido un error, elevando la puntuacion media a 0.77 sobre 50 episodios (frente a 0.85 del experto imitado y -0.10 del Qwen3-8B base).
+La relevancia de este modelo radica en que demuestra un caso concreto de aprendizaje por imitación con corrección iterativa en un dominio de mantenimiento predictivo simulado, mejorando sustancialmente el rendimiento frente al adaptador anterior (de -0,11 a 0,79 en la métrica del entorno). No es un modelo de propósito general, sino un adaptador especializado para un entorno y unas herramientas concretas.
 
-Se trata de un adaptador de investigacion muy especializado, con LoRA de rango 16 (unos 0.2 GB en el repositorio), entrenado en una unica ejecucion sobre una A100 80 GB, y disenado exclusivamente para las herramientas y prompts de este gimnasio de simulacion, no para equipamiento real.
+El adaptador tiene rango 16 y se distribuye como pesos PEFT en formato safetensors, con un tamaño de repositorio de 0,2 GB. El modelo base Qwen3-8B aporta la capacidad de razonamiento y generación de texto subyacente, mientras que el LoRA añade el comportamiento específico de la tarea.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3-8B; r=16, alpha=32, dropout=0.05 en todas las proyecciones de atencion y MLP |
-| Parametros totales | No disponible (adaptador LoRA sobre Qwen3-8B de 8B; el repo ocupa 0.2 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 40.960 tokens (requerido para los episodios) |
-| Tipos de cuantizacion | No disponible (el adaptador se sirve junto al modelo base; cuantizaciones del base no especificadas) |
+| Arquitectura | Adaptador LoRA (r=16, alpha=32, dropout=0,05) sobre transformer Qwen3-8B; proyecciones de atención y MLP |
+| Parámetros totales | No disponible (adaptador LoRA sobre Qwen3-8B; el modelo base tiene 8 mil millones) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 40.960 tokens (requerido para los episodios del entorno) |
+| Tipos de cuantización | No disponible (pesos PEFT en safetensors; la cuantización depende del despliegue del modelo base) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Formato de pesos | safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-8B, un transformer denso de 8.000 millones de parametros, mediante LoRA de rango 16 y alpha 32 con dropout 0.05 en todas las proyecciones de atencion y MLP. El entrenamiento parte del adaptador predecesor y utiliza 154 episodios de aproximadamente 39.000 tokens cada uno (94 corregidos con DAgger y 60 limpios del experto), con semillas 1000-1004. La perdida se calcula unicamente sobre los turnos del experto, de modo que los errores nunca se entrenan; el primer turno y los turnos que emiten una orden de trabajo tienen un peso triple. Se realizaron 2 epocas, 154 pasos, batch 1 con acumulacion de 2, learning rate 1e-4 con decaimiento coseno, en 123 minutos sobre una A100 80 GB.
+El adaptador se construye sobre Qwen3-8B, un transformer denso de 8 mil millones de parámetros. El LoRA aplica rango 16, alpha 32 y dropout 0,05 sobre todas las proyecciones de atención y MLP. El entrenamiento parte del adaptador predecesor (`qwen3-8b-assetopsgym-t12-lora`) y añade una ronda de corrección estilo DAgger: 154 episodios de aproximadamente 39.000 tokens cada uno (94 episodios corregidos donde el agente ya había cometido un error y el experto continuaba, más 60 episodios limpios del experto), con semillas 1000-1004.
 
-La innovacion tecnica clave es la ronda unica de entrenamiento estilo DAgger: al exponer el adaptador a estados alcanzados tras errores propios y ensenarle a recuperarse desde ellos, se corrige el sesgo de distribucion del predecesor. El adaptador requiere el `chat_template.jinja` del repositorio con el bloque de pensamiento vacio desactivado (`enable_thinking: false`), ya que la plantilla nativa de Qwen3 elimina ese bloque con el que fue entrenado.
+La pérdida se calcula únicamente sobre los turnos del experto, de modo que los errores nunca se entrenan; el primer turno y los turnos que generan una orden de trabajo tienen un peso triple. Se realizaron 2 épocas, 154 pasos, batch 1 con acumulación de 2, tasa de aprendizaje 1e-4 con decaimiento coseno, durante 123 minutos en una A100 de 80 GB. El adaptador requiere el `chat_template.jinja` del repositorio con el modo de pensamiento desactivado, ya que la plantilla nativa de Qwen3 elimina el bloque de pensamiento vacío con el que se entrenó el adaptador.
 
 ## Capacidades
 
-- Generacion de texto conversacional con llamadas a herramientas (tool calling) en el entorno AssetOpsGym.
-- Monitorizacion de un chiller simulado a lo largo de 60 dias mediante tool calls.
-- Emision de ordenes de mantenimiento (urgentes y planificadas) antes de que se produzca un fallo.
-- Recuperacion tras errores propios gracias al entrenamiento DAgger.
-- Razonamiento multi-paso dentro de episodios de hasta 40.960 tokens.
-- Capacidad multilingue: no disponible (no se documenta).
-- Capacidades especiales: modo de pensamiento desactivado obligatoriamente; parser de tool calling `hermes`.
+- Generación de texto y razonamiento heredados de Qwen3-8B.
+- Llamada a herramientas (tool calling) con el parser `hermes` en vLLM, orientada a las herramientas específicas del entorno AssetOpsGym.
+- Razonamiento multi-paso a lo largo de episodios de hasta 40.960 tokens (60 días simulados).
+- Toma de decisiones secuenciales: monitorizar el enfriador, interpretar tendencias y emitir órdenes de mantenimiento planificadas o urgentes.
+- Capacidad de generalización a semillas y tiempos de fallo no vistos durante el entrenamiento (evaluado con 20 días de inicio de fallo nuevos).
+- No se ha documentado soporte multilingüe ni capacidades de visión o audio en la información disponible.
 
 ## Casos de uso
 
-- Investigacion en imitation learning y DAgger: el adaptador sirve como caso de estudio reproducible de como una ronda de correccion de errores recupera el rendimiento de un agente que fracasaba por sesgo de distribucion.
-- Evaluacion de agentes de tool calling en entornos simulados: permite medir la puntuacion frente a un experto programado y a una regla de umbral simple en 10 escenarios de fallo.
-- Mantenimiento predictivo simulado: el agente vigila variables del chiller y decide cuando emitir ordenes de trabajo, util como banco de pruebas antes de trasladar politicas a equipos reales.
-- Generacion de datos de recuperacion: los episodios corregidos pueden reutilizarse para entrenar otros adaptadores o modelos de politica.
-- Comparativa de estrategias de entrenamiento: su puntuacion (0.77 en 50 episodios) frente al predecesor (-0.11) y al base (-0.10) lo hace adecuado para estudios comparativos de metodos de imitacion.
-- Despliegue de referencia con vLLM: el repositorio incluye el comando exacto de servicio con `--enable-lora`, `--max-lora-rank 16`, `--max-model-len 40960` y parser `hermes`, util como plantilla de integracion.
+- Mantenimiento predictivo en simulación: el adaptador monitoriza un enfriador a lo largo de 60 días simulados mediante llamadas a herramientas y decide cuándo emitir una orden de trabajo, útil para investigar políticas de mantenimiento antes de trasladarlas a equipos reales.
+- Investigación en aprendizaje por imitación: sirve como caso de estudio reproducible de una ronda DAgger sobre un agente que imita a un experto programado, con métricas y análisis publicados en el repositorio.
+- Evaluación de agentes con tool calling de contexto largo: los episodios requieren 40.960 tokens de contexto, por lo que el adaptador es un banco de pruebas para pipelines de agentes que mantienen estado durante decenas de turnos.
+- Generación de políticas de mantenimiento base: el adaptador puede servir como punto de partida (predecessor) para futuras rondas de corrección o para comparar estrategias de entrenamiento en el mismo entorno.
+- Análisis de errores en sistemas de decisión: el comportamiento documentado (sobreestimar el tiempo hasta el fallo y emitir órdenes urgentes donde correspondía una planificada) permite estudiar modos de fallo típicos de agentes que imitan expertos.
+- Despliegue con vLLM y LoRA dinámico: puede servirse junto al modelo base mediante `--enable-lora` con rango máximo 16, lo que permite comparar el adaptador con el modelo base en el mismo servidor.
 
 ## Benchmarks y rendimiento
 
 | Agente | Semillas 2000-2002 (30 episodios) | Semillas 2000-2004 (50 episodios) |
 |---|---|---|
-| Experto imitado (mismos episodios) | 0.88 | 0.85 |
-| Este adaptador | 0.79 | 0.77 (IC 95%: 0.62-0.89) |
-| Qwen3-8B base | -0.10 | No disponible |
-| Predecesor | -0.11 | No disponible |
+| Experto imitado (mismos episodios) | 0,88 | 0,85 |
+| Este adaptador | 0,79 | 0,77 (IC 95 %: 0,62-0,89) |
+| Qwen3-8B base | -0,10 | No disponible |
+| Adaptador predecesor | -0,11 | No disponible |
 
-Puntuacion: 1 = oraculo que conoce el fallo, 0 = nivel de coste de una regla de umbral simple. Diez escenarios, temperatura 0. Los 50 episodios completaron los 60 dias sin falsos despachos y el adaptador previno los mismos 35 fallos que el experto. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La métrica asigna 1 a un oráculo que conoce el fallo y 0 al nivel de coste de una regla de umbral simple. Se evaluaron diez escenarios con temperatura 0. En los 50 episodios se completaron los 60 días sin falsos despachos y se evitaron los mismos 35 fallos que el experto. Con tiempos de inicio de fallo no vistos (20 días y velocidades de fallo ausentes en los datos de entrenamiento), el adaptador obtiene 0,88 (IC 95 %: 0,70-1,00) frente a 0,89 del experto, sin falsos despachos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el adaptador LoRA ocupa 0.2 GB y se sirve junto a Qwen3-8B (8B parametros), con contexto de 40.960 tokens que incrementa el consumo de KV cache.
-- GPU recomendadas: A100 80 GB fue la usada para el entrenamiento (123 minutos); para inferencia con contexto largo se requiere una GPU con VRAM suficiente para el modelo base y la cache de 40.960 tokens.
-- Cabe en GPU consumer: no disponible; el contexto de 40.960 tokens hace improbable su ajuste en GPUs consumer de gama media.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 16 --lora-modules expert=t12-lora --max-model-len 40960 --chat-template t12-lora/chat_template.jinja --default-chat-template-kwargs '{"enable_thinking": false}' --enable-auto-tool-choice --tool-call-parser hermes`.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el adaptador LoRA ocupa 0,2 GB; el modelo base Qwen3-8B en precisión completa requiere aproximadamente 16 GB en bf16, y con cuantización de 4 bits alrededor de 5-6 GB (estimación orientativa, no documentada en la información disponible).
+- GPU recomendadas: el entrenamiento se realizó en una A100 de 80 GB durante 123 minutos; para inferencia con contexto de 40.960 tokens se recomienda una GPU con al menos 24 GB (A10G, L4, RTX 4090) en bf16, o menos con cuantización.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con el modelo base en bf16 o cuantizado; en tarjetas de 8-12 GB solo con cuantización agresiva del modelo base.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 16 --max-model-len 40960`, plantilla `chat_template.jinja` del repositorio, `--default-chat-template-kwargs '{"enable_thinking": false}'`, `--enable-auto-tool-choice --tool-call-parser hermes`. No se documentan otras opciones (llama.cpp, Ollama, TGI) en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en AssetOpsGym T12 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este adaptador (Qwen3-8B + LoRA AssetOpsGym T12) | 8B base + LoRA r=16 | 40.960 | 0.77 (50 episodios) | Apache 2.0 | Hugging Face |
-| Predecesor (`qwen3-8b-assetopsgym-t12-lora`) | 8B base + LoRA | No disponible | -0.11 (30 episodios) | Apache 2.0 | Hugging Face |
-| Qwen3-8B base | 8B | No disponible | -0.10 (30 episodios) | Apache 2.0 | Hugging Face |
+| Este adaptador (LoRA sobre Qwen3-8B) | LoRA r=16 sobre 8B | 40.960 | 0,77 (50 episodios) | Apache 2.0 | Hugging Face (35 descargas) |
+| Adaptador predecesor (`qwen3-8b-assetopsgym-t12-lora`) | LoRA sobre 8B | No disponible | -0,11 (30 episodios) | Apache 2.0 | Hugging Face |
+| Qwen3-8B base | 8B | 40.960 (según configuración) | -0,10 (30 episodios) | Apache 2.0 | Hugging Face |
 
-No se dispone de otros modelos comparables en la misma tarea especifica (gestion de chiller en AssetOpsGym) en la informacion proporcionada.
+No se dispone de otros adaptadores comparables en el mismo entorno en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Probado solo con semillas nuevas, no con escenarios nuevos: cada escenario mantiene el mismo dia de inicio de fallo que en entrenamiento; no se probaron otros dias de inicio ni velocidades de fallo.
-- El adaptador adivina el tiempo hasta el fallo: esta es la causa de los tres episodios en que puntuo por debajo del experto, al emitir una orden urgente donde correspondia una planificada.
-- Falla en el escenario de piezas lentas (`cw_parts_wait`), igual que el experto.
-- Entrenado en una unica ejecucion; disenado para las herramientas y prompts de este gimnasio, no para equipamiento real.
-- Sesgos conocidos: no disponibles (no documentados).
-- Riesgo de alucinacion: no evaluado de forma general; el riesgo se limita al dominio del simulador.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo esta pensado para investigacion en simulacion.
-- Caveat de produccion: requiere el `chat_template.jinja` del repositorio y `enable_thinking: false`; la plantilla nativa de Qwen3 rompe el formato entrenado.
+- Solo se ha probado con los tipos de fallo y complicaciones del entrenamiento; no se han evaluado nuevos tipos de fallo ni otros equipos.
+- El adaptador estima el tiempo hasta el fallo de forma aproximada (a menudo "13 días" o "18 días" independientemente de la tendencia); todos los episodios en los que puntuó por debajo del experto se deben a emitir una orden urgente donde correspondía una planificada.
+- Emite órdenes ligeramente antes que la regla del experto (3 desviaciones estándar), lo que ayudó en dos fugas rápidas pero podría provocar falsos despachos en otros contextos.
+- Falla en el escenario de espera de piezas lentas (`cw_parts_wait`), igual que el experto.
+- Un único entrenamiento; está diseñado para las herramientas y prompts de este entorno simulado, no para equipos reales.
+- Requiere el `chat_template.jinja` del repositorio y el modo de pensamiento desactivado; la plantilla nativa de Qwen3 no es compatible.
+- Licencia Apache 2.0: permite uso comercial, pero el adaptador está especializado en un simulador concreto y no debe interpretarse como un sistema de mantenimiento para equipos reales.
+- Riesgo de alucinación en la estimación del tiempo hasta el fallo, documentado explícitamente por el autor.
+- Sesgos conocidos: no se documentan sesgos adicionales en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fsiddiqui2/qwen3-8b-assetopsgym-t12-lora-corrected
-- Predecesor: https://huggingface.co/fsiddiqui2/qwen3-8b-assetopsgym-t12-lora
+- Modelo en Hugging Face: https://huggingface.co/fsiddiqui2/qwen3-8b-assetopsgym-t12-lora-corrected
+- Adaptador predecesor: https://huggingface.co/fsiddiqui2/qwen3-8b-assetopsgym-t12-lora
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
 - Repositorio AssetOpsGym: https://github.com/fsiddiqui2/AssetOpsGym
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Análisis completo: archivo `T12_RESULTS.md` en el repositorio, rama `farhaan_t12_results`

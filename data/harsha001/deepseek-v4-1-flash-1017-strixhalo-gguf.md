@@ -2,101 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-StrixHalo-GGUF es una cuantización de muy bajo bit (1,73-1,75 bits por peso) del modelo DeepSeek-V4.1-Flash-1017, publicada por el usuario Harsha001. El objetivo es ejecutar un modelo de arquitectura MoE de gran tamaño en una única APU AMD Ryzen AI Max+ 395 (Strix Halo) con 128 GB de memoria unificada, manteniendo unos 97,3 GiB en memoria de GPU y dejando la tabla Engram de 110 GB en SSD con lectura bajo demanda. La versión 1017 corresponde al 17 de octubre y está marcada por el propio autor como obsoleta frente a la versión 1214 (14 de diciembre), que añade entrada de imagen (visión) y un drafter MTP actualizado.
+DeepSeek-V4.1-Flash-1017-StrixHalo-GGUF es una cuantización GGUF de bajo bit del modelo DeepSeek-V4.1-Flash-1017, publicada por el usuario Harsha001 y optimizada específicamente para ejecutarse en GPU integradas AMD Strix Halo con 128 GB de memoria unificada. Se trata de una variante "uncensored" (refusals eliminados mediante abliteration) que aplica poda de expertos y cuantización mixta ROCmIQ para reducir un modelo MoE de gran tamaño a aproximadamente 95 GiB de memoria de GPU, dejando la tabla Engram de 110 GB en SSD.
 
-La ficha técnica del modelo base (parámetros totales, longitud de contexto nativa, idiomas, licencia original) no está disponible en la información proporcionada; el repositorio solo documenta el proceso de cuantización, poda de expertos y despliegue. La licencia declarada del repositorio es MIT y el pipeline es text-generation con pesos en formato GGUF. El modelo ha recibido 51.560 descargas y 10 likes, con un tamaño de repositorio de 875 GB que agrega todas las variantes publicadas (cada build individual ronda los 215 GB).
+El modelo base es un MoE (Mixture of Experts) de DeepSeek con 384 expertos por capa, de los cuales esta cuantización conserva los 312 más útiles a 1-2 bits. La relevancia de esta ficha radica en que permite ejecutar un modelo de escala frontera en hardware consumer de gama alta (AMD Strix Halo), algo inusual, aunque con las limitaciones propias de una cuantización extrema de 1-2 bits y una poda agresiva de expertos.
 
-Es relevante ahora porque demuestra una vía práctica de inferencia local de un MoE grande en hardware de consumo de gama alta con memoria unificada, combinando poda selectiva de expertos, cuantización ROCmIQ (diseñada para Vulkan/GPU AMD) y decodificación especulativa mediante un drafter MTP.
+El repositorio ocupa 976.9 GB e incluye el modelo en 4 shards (3 de pesos + 1 de la tabla Engram) y un drafter opcional para decodificación especulativa. El autor ha publicado una versión más reciente (1214) que añade visión y mejoras de velocidad, por lo que esta ficha documenta la versión 1017 como referencia histórica.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con tabla Engram; modelo base DeepSeek-V4.1-Flash-1017 |
-| Parametros totales | No disponible (el recuento del Hub no está verificado; no se debe inferir tamaño) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 65.536 tokens objetivo (64K), configurada con `-c 65536` |
-| Tipos de cuantizacion | ROCmIQ1_S (gate/up) + ROCmIQ2_XXS (down), 1,73 bit; GSQ-RCO IQ1_M, 1,75 bit; drafter en IQ2_XXS_ROCMIQ, Q4_0_STRIX y Q8_0_ROCMFPX |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (Mixture of Experts), transformer, con tabla Engram y drafter MTP |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 65 536 tokens (configurado en el comando de ejemplo con `-c 65536`) |
+| Tipos de cuantización | ROCmIQ1_S (gate/up), ROCmIQ2_XXS (down), Q5_K (attention y shared experts); drafter en IQ2_XXS_ROCMIQ, Q4_0_STRIX, Q8_0_ROCMFPX |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (4 shards: 3 del modelo + 1 de la tabla Engram) |
+| Formato de pesos | GGUF (4 shards: 3 de modelo + 1 de tabla Engram de 110.6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura MoE y una tabla Engram de búsqueda (110,6 GB en el shard 4) que el autor mantiene en SSD y consulta bajo demanda mediante `-lzm on`. La cuantización reduce el modelo a 1,73-1,75 bits por peso y aplica poda de expertos: se conservan los 312 expertos de 384 (build IQ1_S_ROCMIQ-E312) o 320 de 384 (build IQ1_M-E320), manteniendo los "expertos más útiles" de cada capa a 1-2 bits. El resultado ocupa unos 97,3 GiB en memoria de GPU.
+El modelo base DeepSeek-V4.1-Flash-1017 es un transformer MoE con 384 expertos por capa. Esta cuantización aplica poda de expertos (expert pruning) conservando 312 de los 384 expertos, y cuantiza los expertos restantes a 1-2 bits mediante los tipos ROCmIQ (diseñados para Vulkan/GPU). La atención y los expertos compartidos se mantienen en Q5_K para preservar calidad. Incluye una tabla Engram de 110.6 GB que permanece en SSD y se consulta por filas bajo demanda mediante `-lzm on`.
 
-No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO). En el proceso de cuantización se aplica "abliteration" para eliminar los rechazos del modelo original, por lo que se trata de una variante uncensored. La calidad se evalúa frente al modelo completo con divergencia KL sobre wikitext-2 (32 chunks de 2048 tokens, CPU): el build E312 obtiene KL 0,524 ± 0,006, 78,4% de coincidencia en el token top y perplejidad 3,43, frente a 2,28 del modelo completo nativo MXFP4. Se incluye además un drafter MTP opcional (DStrix) para decodificación especulativa, con aceptación de tokens borrador del 55,5-56,1% (unos 2,65 tokens por pasada del modelo principal).
+El entrenamiento del modelo base no está documentado en la información proporcionada (no se indica número de tokens, composición del dataset ni si hubo RLHF/DPO). La variante "uncensored" se obtiene mediante abliteration, eliminando los mecanismos de rechazo del modelo original. Incluye un drafter MTP (Multi-Token Prediction) para decodificación especulativa, con tres opciones de cuantización (IQ2_XXS_ROCMIQ de 4.8 GB, Q4_0_STRIX de 8.3 GB y Q8_0_ROCMFPX de 14.7 GB). La inferencia requiere el fork ROCmFPX de llama.cpp, ya que el llama.cpp upstream no soporta DeepSeek-V4.1.
 
 ## Capacidades
 
-- Generación de texto en el modelo base; esta variante 1017 no incluye entrada de imagen (la visión llega en la versión 1214).
-- Razonamiento con modo thinking: el autor advierte que, con thinking activado, el modelo puede planificar extensamente antes de responder a peticiones que el original rechazaría.
-- Decodificación especulativa mediante drafter MTP (tipo `draft-dspark`) para acelerar la generación.
-- Comportamiento "uncensored" por abliteración, con rechazos eliminados respecto al modelo original.
-- Soporte de plantillas Jinja (`--jinja`) y compatibilidad con endpoints, según los tags del repositorio.
-- Capacidades multilingües: no disponible.
-- Tool calling / function calling y uso de agentes: no disponible en la información proporcionada.
+- Generación de texto en modo conversacional y de razonamiento (thinking mode activable).
+- Razonamiento multi-paso y planificación extendida cuando el thinking mode está activo.
+- Generación de código y tool calling (el autor menciona evaluación específica en tool calls y código con perplejidad de 1.660-1.671).
+- Decodificación especulativa mediante drafter MTP (DStrix) para acelerar la generación.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Visión (entrada de imagen): no en esta versión 1017 (sí en la 1214).
+- Modo "uncensored": refusals eliminados mediante abliteration.
+- Compatible con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Inferencia local de un MoE grande en un único equipo Strix Halo: el modelo permite ejecutar un DeepSeek-V4.1-Flash cuantizado a ~97 GiB de VRAM con contexto de 64K, adecuado para desarrolladores que quieren un modelo de gran capacidad sin servidores multi-GPU.
-- Asistentes de programación en local: con contexto de 64K y plantilla Jinja, se puede usar como backend de `llama-server` para autocompletado y refactorización de código en un flujo de trabajo de escritorio.
-- Investigación sobre cuantización extrema: los builds E312 y E320 sirven para estudiar el compromiso entre poda de expertos, bits por peso y calidad (KL, perplejidad), con métricas publicadas frente al modelo completo.
-- Evaluación de decodificación especulativa: el drafter DStrix permite medir ganancias de throughput en hardware AMD con ROCmFPX, comparando aceptación de tokens borrador entre cuantizaciones IQ2_XXS, Q4_0 y Q8_0.
-- Procesamiento de documentos largos offline: la ventana de 64K y la tabla Engram en SSD permiten analizar textos extensos sin enviar datos a la nube, en entornos con requisitos de privacidad.
-- Experimentación con modelos sin filtros de rechazo: para casos de investigación en seguridad o análisis de sesgos, la variante abliterada permite estudiar respuestas que el modelo original declina.
-- Benchmarking de hardware Strix Halo: el repositorio documenta el uso con Vulkan/ROCmFPX y sirve como referencia para medir rendimiento en Ryzen AI Max+ 395 con 128 GB de memoria unificada.
+- Inferencia local en AMD Strix Halo (128 GB): el modelo está diseñado para ejecutarse íntegramente en GPU integrada con ~95 GiB de memoria de GPU, dejando la tabla Engram en NVMe. Es adecuado para desarrolladores que quieren un modelo de escala frontera sin GPU dedicada.
+- Razonamiento y generación de código en local: con tool calling y modo thinking, puede integrarse en flujos de asistencia de código donde la privacidad impide usar APIs externas.
+- Investigación sobre cuantización extrema y poda de expertos: la model card documenta métricas de KL divergence (0.524 ± 0.006), coincidencia de top token (78.4%) y perplejidad (3.43 en wikitext-2) frente al modelo completo (perplejidad 2.28), lo que lo convierte en un caso de estudio reproducible.
+- Evaluación de decodificación especulativa: el drafter MTP permite medir ganancias de throughput en hardware Strix Halo, con velocidades reportadas por la comunidad de ~18.4 tok/s (1017) y ~21 tok/s (1214).
+- Experimentación con modelos sin censura: para investigación sobre comportamiento de modelos abliterados y comparación con el modelo original.
+- Servidor local compatible con OpenAI: el comando de ejemplo usa `llama-server` con `--jinja`, permitiendo exponer el modelo como endpoint compatible con clientes OpenAI.
+- Benchmarking de cuantizaciones de bajo bit en CPU/GPU: el autor publica métricas de KL divergence y perplejidad que permiten comparar builds (E312 vs E320).
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (evaluación de la cuantización frente al modelo completo, wikitext-2, 32 chunks de 2048 tokens, CPU):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye métricas de fidelidad de la cuantización frente al modelo completo:
 
-| Build | KL divergence | Same top token | Perplexity |
+| Build | KL divergence | Same top token | Perplexity (wikitext-2) |
 |---|---|---|---|
-| IQ1_S_ROCMIQ-E312 | 0,524 ± 0,006 | 78,4% | 3,43 |
-| IQ1_M-E320 | 0,550 ± 0,006 | 77,7% | 3,54 |
-| Modelo completo (Infatoshi, MXFP4 nativo) | - | - | 2,28 |
+| IQ1_S_ROCMIQ-E312 | 0.524 ± 0.006 | 78.4% | 3.43 |
+| IQ1_M-E320 (eliminado) | 0.550 ± 0.006 | 77.7% | 3.54 |
+| Modelo completo (MXFP4 nativo) | - | - | 2.28 |
 
-Aceptación del drafter DStrix con IQ1_S_ROCMIQ-E312 como modelo principal (6 prompts fijos, greedy, CPU): 55,5-56,1% frente al 56,0% del drafter original, unos 2,65 tokens por pasada del modelo principal.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+En tool calls y código (16 chunks de 2048 tokens, CPU): perplejidad 1.660 ± 0.018 (archivo antiguo) y 1.671 ± 0.019 (actual). Velocidad en Strix Halo: no medida para 1017; la 1214 reporta ~21 tok/s (medido por la comunidad).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 97,3 GiB para el modelo; unos 102 GiB si se añade el drafter IQ2_XXS (4,4 GiB adicionales).
-- Hardware objetivo: AMD Ryzen AI Max+ 395 (Strix Halo) con 128 GB de memoria unificada; es necesario configurar en BIOS o en AMD Software la memoria gráfica máxima (~100 GiB) o elevar el límite GTT en Linux.
-- Almacenamiento: SSD NVMe rápido, ya que la tabla Engram de 110,6 GB permanece en disco y se lee bajo demanda; cada build individual ocupa unos 215 GB.
-- No cabe en GPU de consumo convencionales (RTX 4090, etc.); el requisito de ~97 GiB de memoria de GPU lo limita a APUs con memoria unificada grande o GPUs de centro de datos con suficiente VRAM.
-- Despliegue: fork ROCmFPX de llama.cpp (el llama.cpp upstream no soporta DeepSeek-V4.1), con compilación Vulkan (`-DGGML_VULKAN=ON`), `llama-server` con `-ngl 99 -lm dio -lzm on -c 65536 --jinja` y, opcionalmente, `-md ... -ngld 99 --spec-type draft-dspark` para el drafter. Los tipos ROCmIQ están diseñados para GPU (Vulkan) y también funcionan en CPU, pero lentamente.
-- Latencia y throughput: no disponibles; el autor indica que los builds E312 aún no se han confirmado en una GPU Strix Halo.
+- VRAM/GPU memory estimada: 94.9 GiB para el build IQ1_S_ROCMIQ-E312; ~102 GiB con el drafter IQ2_XXS (4.4 GiB adicionales).
+- GPU recomendada: AMD Strix Halo con 128 GB de memoria unificada (configurar el máximo de memoria gráfica en BIOS o AMD Software en Windows, o elevar el límite GTT en Linux).
+- No cabe en GPU consumer discretas (RTX 4090 con 24 GB, etc.); requiere hardware con ~100 GiB de memoria de GPU.
+- Almacenamiento: descarga de ~213 GB; los archivos deben estar en NVMe rápido (la tabla Engram de 110.6 GB se lee desde SSD).
+- Despliegue: fork ROCmFPX de llama.cpp (compilado con `-DGGML_VULKAN=ON`), usando `llama-server`, `llama-cli` o `llama-bench`. Los tipos ROCmIQ funcionan en GPU (Vulkan) y en CPU, pero lentamente en CPU.
+- Comando de arranque: `-lm dio -lzm on` obligatorio (no usar `-lm mmap`, que puede colgar el driver de GPU en builds anteriores al commit `1901e9d51`).
+- Latencia/throughput: no medido para 1017; la 1214 reporta ~21 tok/s en Strix Halo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes sobre modelos comparables en la información proporcionada. La única comparación publicada es interna: la versión 1214 del mismo autor (visión incluida, drafter de 4,0 GB, KL 0,478 frente a 0,524 de la 1017, mismo requisito de 97,3 GiB de memoria de GPU).
-
-| Modelo | Visión | Drafter | KL divergence | Memoria GPU | Licencia |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| 1017 (esta ficha) | No | Sí, 4,8 GB | 0,524 | 97,3 GiB | MIT |
-| 1214 (nueva versión) | Sí | Sí, 4,0 GB | 0,478 | 97,3 GiB | MIT |
+| DeepSeek-V4.1-Flash-1017-StrixHalo-GGUF (esta ficha) | no disponible (MoE, 312/384 expertos) | 65 536 | MIT | Hugging Face | Cuantización 1-2 bits para Strix Halo, uncensored |
+| DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF | no disponible | no disponible | MIT | Hugging Face | Versión más nueva: añade visión, ~21 tok/s, KL 0.478, 94.9 GiB |
+| DeepSeek-V4.1-Flash-1017 (modelo base) | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) | Modelo completo sin cuantizar ni podar |
+| Modelo completo MXFP4 (Infatoshi) | no disponible | no disponible | no disponible | no disponible | Perplejidad 2.28 en wikitext-2 |
 
 ## Limitaciones y advertencias
 
-- El autor marca explícitamente esta versión (1017) como obsoleta y recomienda la 1214; los archivos antiguos se mantienen solo para usuarios existentes.
-- Los builds E312 no se han confirmado en una GPU Strix Halo; el rendimiento real en ese hardware está pendiente de validación por la comunidad.
-- La cuantización a 1,73-1,75 bits degrada la calidad: KL 0,524 y perplejidad 3,43 frente a 2,28 del modelo completo, con solo un 78,4% de coincidencia en el token top.
-- La poda de expertos descarta 64-72 de los 384 expertos por capa, lo que puede afectar a dominios especializados.
-- La abliteración elimina los rechazos del modelo original; esto supone un riesgo para uso en producción sin filtros adicionales y plantea implicaciones de seguridad y cumplimiento.
-- El modo thinking puede consumir presupuestos de tokens muy altos en peticiones que el modelo original rechazaría; el autor recomienda ampliar el presupuesto o reducir el esfuerzo.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas en la información disponible.
-- Idiomas soportados: no disponible.
-- Uso de `-lm mmap` desaconsejado en GPUs integradas (puede volcar toda la tabla Engram en RAM y provocar fallos del driver); usar `-lm dio -lzm on`.
-- Requiere un fork específico de llama.cpp (ROCmFPX) y versiones concretas (commit `bb36a5fdb` o posterior para ROCmIQ; `5442b0714` o posterior para el drafter).
-- La licencia MIT se declara para el repositorio de cuantización; no se especifican restricciones adicionales del modelo base en la información disponible.
+- Cuantización extrema de 1-2 bits: la perplejidad (3.43) es notablemente superior a la del modelo completo (2.28), con KL divergence de 0.524; la calidad degrada de forma medible.
+- Poda de expertos: se eliminan 72 de 384 expertos por capa, lo que puede afectar a dominios poco representados.
+- Modelo "uncensored" (abliteration): los refusals están eliminados, lo que implica riesgo de generar contenido inapropiado o dañino; no es apto para producción sin filtros adicionales.
+- Con thinking mode activo, el modelo puede planificar extensamente antes de responder a peticiones que el original rechazaría; requiere mayor presupuesto de tokens o menor effort.
+- Requiere hardware muy específico (AMD Strix Halo, ~100 GiB de memoria de GPU) y el fork ROCmFPX de llama.cpp; el llama.cpp upstream no soporta DeepSeek-V4.1.
+- La tabla Engram de 110.6 GB permanece en SSD: el rendimiento depende de un NVMe rápido.
+- Uso de `-lm mmap` puede colgar el driver de GPU en builds anteriores al commit `1901e9d51`; usar `-lm dio -lzm on`.
+- Esta versión (1017) no soporta visión; la 1214 sí.
+- Versión obsoleta: el autor recomienda descargar la 1214.
+- Idiomas soportados no documentados.
+- Restricciones de licencia: MIT, permite uso comercial, pero el modelo base y la abliteration pueden tener implicaciones legales/éticas según jurisdicción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-StrixHalo-GGUF
-- Nueva versión recomendada: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
-- Fork ROCmFPX de llama.cpp: https://github.com/HV3002/ROCmFPX
-- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1017 (referenciado en la model card)
-- Papers citados en los tags: arxiv:2604.18556 y arxiv:2605.00649 (no verificados en la información proporcionada)
+- Hugging Face (esta ficha): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-StrixHalo-GGUF
+- Versión nueva (1214): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
+- Repositorio ROCmFPX (fork de llama.cpp): https://github.com/HV3002/ROCmFPX
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Paper arXiv 2604.18556: https://arxiv.org/abs/2604.18556
+- Paper arXiv 2605.00649: https://arxiv.org/abs/2605.00649

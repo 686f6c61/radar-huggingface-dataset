@@ -1,96 +1,89 @@
 # yhavinga/gemma-4-31b-it-en-nl-lora
 
 ## Resumen
+`yhavinga/gemma-4-31b-it-en-nl-lora` es un adaptador LoRA (PEFT) para el modelo base `google/gemma-4-31B-it` que especializa el modelo en traducción de inglés a neerlandés. Lo desarrolla el usuario yhavinga y se publica bajo licencia Apache 2.0, con un tamaño de repositorio de 1,0 GB y 52 descargas en el momento de la consulta.
 
-El modelo `yhavinga/gemma-4-31b-it-en-nl-lora` es un adaptador LoRA de traducción inglés→neerlandés construido sobre el modelo base `google/gemma-4-31B-it`. Lo desarrolla el usuario de Hugging Face yhavinga y resuelve un problema muy concreto: producir traducciones al neerlandés naturales e idiomáticas, en lugar de traducciones literales palabra por palabra, aprovechando la capacidad multilingüe del modelo base de Google. Es relevante porque aplica un pipeline de destilación de preferencias sobre las propias salidas del modelo base (best-of-8 con juez LLM y filtro de calidad MetricX-24), lo que evita depender de traducciones de referencia de baja calidad.
+El adaptador se entrena sobre las propias traducciones del modelo base: para cada pasaje en inglés se generan ocho candidatas, el mismo modelo actúa como juez por pares frente a su decodificación greedy, y se conserva una traducción solo si no empeora según la estimación de calidad MetricX-24. Se usan 24.000 pasajes en inglés procedentes de cinco datasets de back-translation (FineWeb-2, actas de la Tweede Kamer, OpenRaadsinformatie, webs del Rijksoverheid y Rechtspraak) más `flan-nl`.
 
-El adaptador ocupa 1,0 GB en el repositorio y añade 244,9 millones de parámetros entrenables sobre las proyecciones de atención y MLP de las 60 capas del decodificador de texto. El entrenamiento se realizó sobre 24.000 pasajes fuente en inglés procedentes de cinco corpus neerlandeses (actas parlamentarias, información municipal, webs del Gobierno, jurisprudencia y FineWeb-2) más prompts de `flan-nl`, con secuencias de hasta 4.096 tokens.
-
-Se distribuye como adaptador PEFT con pesos en safetensors y licencia Apache 2.0, y el autor ofrece variantes complementarias: una versión GRPO entrenada con refuerzo online y versiones GGUF (Q4_K_M y Q8_0) fusionadas con el modelo base para llama.cpp y LM Studio.
+Es relevante porque demuestra una técnica de auto-mejora (self-distillation con filtrado por QE) aplicable a modelos de 31B sin reentrenar los pesos base, y porque permite despliegues multi-LoRA que intercambian adaptadores de ~1,9 GB sobre un servidor `gemma-4-31B-it` sin modificar. El autor marca este repositorio como obsoleto en favor de `yhavinga/gemma-4-31b-translate-en-nl` (pesos completos en bfloat16) y su variante GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder-only (Gemma 4 31B-it), con 60 capas y 10 capas de atención global |
-| Parametros totales | 244,9 M en el adaptador (el modelo base `google/gemma-4-31B-it` no declara su recuento en la informacion disponible) |
+| Arquitectura | Transformer decoder-only (modelo base Gemma 4 31B); adaptador LoRA de bajo rango sobre la capa de atención/proyecciones del base |
+| Parametros totales | 31B en el modelo base (30,7B en la parte de lenguaje según la model card); adaptador LoRA de ~1,9 GB en disco (según la model card) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Secuencias de entrenamiento de hasta 4.096 tokens; la ventana maxima del modelo base no esta disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Adaptador en float32; variantes GGUF del modelo fusionado en Q4_K_M y Q8_0; inferencia en bf16 |
-| Idiomas soportados | Ingles (entrada) y neerlandes (salida) |
+| Longitud de contexto | Secuencias de entrenamiento de hasta 4.096 tokens; contexto nativo del base no disponible en la información proporcionada |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors (bf16); existen versiones GGUF Q4_K_M y Q8_0 del adaptador fusionado en `yhavinga/gemma-4-31b-it-en-nl-GGUF` |
+| Idiomas soportados | Inglés (en) y neerlandés (nl) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); GGUF en el repositorio gemma-4-31b-it-en-nl-GGUF |
+| Formato de pesos | Safetensors (PEFT/LoRA); GGUF disponible en repositorio derivado |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre `google/gemma-4-31B-it`, un transformer decoder-only de 31B parámetros. El LoRA se entrena mediante SFT con selección best-of-8: para cada fuente en inglés el modelo base genera ocho traducciones candidatas, el mismo modelo las evalúa por pares contra su traducción greedy, y se retiene únicamente la candidata que no empeora la calidad estimada por MetricX-24. Los datos proceden de 24.000 pasajes en inglés extraídos de cinco datasets de back-translation más `flan-nl`.
 
-El adaptador es un LoRA de rango 32 y alpha 16 (escala 0,5) aplicado a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de las 60 capas del decodificador de texto. Las 10 capas de atención global carecen de `v_proj` (sus valores provienen de `k_proj`), por lo que el adaptador cubre 410 modulos. Los embeddings permanecen congelados y el dropout es 0. La optimizacion usa AdamW con LR constante de 5e-5.
-
-El entrenamiento es un SFT best-of-8 con destilacion de preferencias. Para cada una de las 24.000 fuentes en ingles se generaron 8 candidatos con temperatura 1; el propio Gemma 4 31B-it actuo como juez por pares frente a su traduccion greedy, con rubrica centrada primero en fidelidad y despues en naturalidad del neerlandes, evaluando en ambos ordenes. Un candidato se conservo como objetivo solo si el juez lo prefirio (probabilidad media > 0,5) y su calidad MetricX-24 no era peor que la de la traduccion greedy. El resultado fueron 15.194 objetivos, el 63% de las fuentes; el resto se descarto. Es destacable que los objetivos no son la columna neerlandesa original de los corpus, sino las traducciones seleccionadas del propio modelo base.
+El entrenamiento usa secuencias de hasta 4.096 tokens y se recomienda inferencia con la plantilla de chat del base, thinking desactivado (el valor por defecto) y decodificación greedy. El autor publica además un adaptador alternativo entrenado con GRPO online (`yhavinga/gemma-4-31b-it-en-nl-grpo-lora`) y una versión sucesora de parámetros completos entrenada con pretraining continuado en neerlandés (2,28B tokens), SFT en dos etapas Dual-Mode, Diff-WPO y Dr. GRPO online, que soporta traducción con planificación de razonamiento (Modo B) y traducción rápida sin pensamiento (Modo A).
 
 ## Capacidades
-
-- Traduccion ingles→neerlandes con instruccion de naturalidad idiomatica, conservando nombres, numeros, matices, tono y formato (parrafos y saltos de linea).
-- Generacion de texto y razonamiento heredados del modelo base Gemma 4 31B-it (no evaluados especificamente en este adaptador).
-- Modo thinking del modelo base disponible pero desactivado por defecto; el autor recomienda inferencia con thinking off y decodificacion greedy.
-- Procesamiento de entradas de hasta 4.096 tokens, adecuado para parrafos y documentos de extension media.
-- Capacidad multilingue limitada al par en→nl; no se documentan otras direcciones ni idiomas.
-- No se documenta soporte de tool calling, function calling, agentes ni vision en la informacion disponible para este adaptador.
+- Traducción directa inglés → neerlandés con instrucciones de estilo (natural, idiomático, sin calcos), preservando nombres, números, matices, tono, párrafos y formato.
+- Generación de texto en inglés y neerlandés heredada del modelo base `gemma-4-31B-it`.
+- Razonamiento y modo thinking del base (la model card recomienda desactivarlo para traducción).
+- Soporte de chat multi-turno mediante la plantilla de chat de Gemma 4.
+- Capacidad de servir como adaptador intercambiable en despliegues multi-LoRA sobre un servidor del base sin recargar los pesos.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni otras modalidades específicas del adaptador.
 
 ## Casos de uso
-
-- Traduccion de documentacion tecnica: el adaptador traduce manuales y guias del ingles al neerlandes manteniendo terminologia, numeros y estructura de parrafos, gracias a la instruccion de conservar formato y detalles.
-- Localizacion de sitios web institucionales: encaja en la traduccion de contenido de administraciones publicas, ya que parte de corpus como `rijksoverheid-websites-nl-en-gemma4` y `openraadsinformatie-nl-en-gemma4`.
-- Traduccion de textos legales y jurisprudencia: el entrenamiento incluye `rechtspraak-nl-en-gemma4`, lo que lo hace adecuado para dominios juridicos donde la fidelidad de nombres y cifras es critica.
-- Subtitulado y traduccion de contenido editorial: con salidas concisas y sin comentarios anadidos, se integra en pipelines que requieren solo el texto traducido.
-- Traduccion de actas y debates parlamentarios: el corpus `handelingen-tweede-kamer-nl-en-gemma4` aporta registro formal adecuado para transcripciones politicas.
-- Procesamiento por lotes de corpus: al ser un adaptador ligero (1,0 GB) sobre un modelo de 31B, permite servir traduccion masiva con vLLM o llama.cpp usando la variante GGUF Q4_K_M para reducir requisitos de memoria.
-- Evaluacion comparativa de estrategias de alineacion: junto con la variante GRPO del mismo autor, sirve para estudiar SFT best-of-8 frente a refuerzo online en tareas de traduccion.
+- Traducción de documentación técnica y artículos de FineWeb-2 al neerlandés: el adaptador se aplica sobre el base y traduce pasajes largos (hasta 4.096 tokens) manteniendo formato y terminología, útil para pipelines de localización de contenido web.
+- Traducción de actas parlamentarias (Tweede Kamer) y documentos de gobiernos locales (OpenRaadsinformatie): el adaptador fue entrenado con ese dominio, por lo que preserva terminología institucional y nombres propios en contextos administrativos neerlandeses.
+- Traducción de webs institucionales del Rijksoverheid: adecuado para portales públicos bilingües donde se requiere fidelidad de cifras y referencias legales.
+- Traducción de resoluciones judiciales (Rechtspraak): el entrenamiento incluye este corpus, lo que reduce errores en terminología jurídica y estructuras formales.
+- Despliegue multi-LoRA en producción: al ocupar ~1,9 GB en disco, el adaptador puede cargarse dinámicamente sobre un servidor `gemma-4-31B-it` compartido para atender tareas de traducción sin duplicar el modelo base de 31B.
+- Evaluación de técnicas de auto-mejora: sirve como referencia reproducible para estudiar best-of-N con juez LLM y filtrado por MetricX-24 en tareas de traducción automática.
+- Investigación en traducción automática de bajo recurso: permite comparar SFT best-of-8 frente a GRPO online (adaptador hermano) sobre el mismo modelo base y datos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en bf16: aproximadamente 62 GB de memoria de acelerador o CPU, segun indica el autor en la model card.
-- GPU recomendadas: A100 80 GB o H100 para bf16 sin cuantizar; configuraciones multi-GPU con `device_map="auto"`.
-- GPU de consumo: la variante GGUF Q4_K_M del repositorio `gemma-4-31b-it-en-nl-GGUF` reduce el peso lo suficiente para GPUs de consumo de gama alta, aunque el autor no publica cifras exactas de VRAM.
-- Opciones de despliegue: `transformers` + `peft`, fusion con `merge_and_unload()`, llama.cpp y LM Studio mediante los GGUF, y potencialmente vLLM con el modelo fusionado (no confirmado en la informacion disponible).
-- Latencia y throughput: no disponibles.
+- VRAM estimada en bfloat16: ~62 GB de memoria de acelerador o CPU para cargar el base de 31B junto con el adaptador (dato de la model card).
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU (por ejemplo, 2× A100 40 GB) para bf16; el adaptador fusionado en GGUF Q4_K_M permite despliegue en GPUs de 24 GB (RTX 4090) con cuantización de 4 bits.
+- Cabe en GPU de consumo: sí, mediante las versiones GGUF fusionadas (`yhavinga/gemma-4-31b-it-en-nl-GGUF`, Q4_K_M y Q8_0) en llama.cpp o LM Studio; en bf16 no cabe en una GPU de consumo.
+- Opciones de despliegue: `transformers` + `peft` (carga del adaptador sobre el base), fusión con `merge_and_unload()` para inferencia más rápida, llama.cpp y LM Studio con los GGUF derivados, y servidores multi-LoRA que intercambian adaptadores PEFT.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yhavinga/gemma-4-31b-it-en-nl-lora | 244,9 M de adaptador sobre Gemma 4 31B-it | 4.096 tokens de entrenamiento | SFT best-of-8 con juez LLM y MetricX-24 | Apache 2.0 | Hugging Face (PEFT) |
-| yhavinga/gemma-4-31b-it-en-nl-grpo-lora | Adaptador sobre el mismo base | No disponible | GRPO online | Apache 2.0 | Hugging Face (PEFT) |
-| yhavinga/gemma-4-31b-it-en-nl-GGUF | Modelo fusionado cuantizado | No disponible | Inferencia local | Apache 2.0 | Hugging Face (GGUF) |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de traduccion frente a otros sistemas en la informacion proporcionada.
+| `yhavinga/gemma-4-31b-it-en-nl-lora` (este) | 31B base + LoRA ~1,9 GB | Entrenamiento hasta 4.096 tokens | LoRA SFT best-of-8 sobre `gemma-4-31B-it` | Apache 2.0 | Hugging Face (obsoleto) |
+| `yhavinga/gemma-4-31b-translate-en-nl` | 31B (pesos completos bf16) | No disponible | Full-parameter Dual-Mode (Modo A/B) con pretraining continuado y RL | No disponible en la información | Hugging Face (sucesor recomendado) |
+| `yhavinga/gemma-4-31b-it-en-nl-grpo-lora` | 31B base + LoRA | No disponible | LoRA con GRPO online | No disponible en la información | Hugging Face |
+| `yhavinga/gemma-4-31b-it-en-nl-GGUF` | 31B cuantizado (Q4_K_M, Q8_0) | No disponible | Adaptador fusionado y cuantizado | No disponible en la información | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Solo traduce en la direccion ingles→neerlandes; no se documenta la direccion inversa ni otros pares de idiomas.
-- Los objetivos de entrenamiento son salidas del propio modelo base, no traducciones humanas de referencia, lo que puede propagar sesgos o errores estilisticos del modelo base.
-- El 37% de las fuentes (8.806 de 24.000) se descarto por no superar el filtro de calidad, lo que puede reducir la diversidad de estilos cubiertos.
-- Entrenado con secuencias de hasta 4.096 tokens; textos mas largos requieren troceado y pueden perder coherencia entre fragmentos.
-- Riesgo de alucinacion y de omision o adicion de contenido inherente a los modelos generativos; el prompt exige explicitamente no anadir ni omitir, pero no lo garantiza.
-- Requiere el prompt exacto y decodificacion greedy para reproducir el comportamiento esperado; otros ajustes de muestreo pueden degradar la calidad.
-- La licencia del adaptador es Apache 2.0, pero el uso comercial depende tambien de los terminos del modelo base `google/gemma-4-31B-it`, que no se detallan en la informacion disponible.
-- Uso en bf16 exige unos 62 GB de memoria, lo que limita el despliegue a hardware de gama alta o a las variantes cuantizadas.
+- Repositorio marcado como obsoleto por el autor: se recomienda migrar a `yhavinga/gemma-4-31b-translate-en-nl` o su variante GGUF, que eliminan calcos sintácticos del inglés y soportan modos con y sin razonamiento.
+- Solo traduce en la dirección inglés → neerlandés; no se documenta soporte para neerlandés → inglés ni para otros pares de idiomas.
+- Requiere instrucciones de prompt muy específicas (plantilla incluida en la model card) para obtener el comportamiento esperado; desviarse puede degradar la calidad.
+- Riesgo de alucinación y de omisión de detalles en pasajes largos, inherente a modelos generativos; la model card insiste en preservar nombres, números y matices, lo que sugiere que no siempre se cumple.
+- La evaluación de calidad se basa en MetricX-24 y en el propio modelo como juez, lo que introduce sesgo de auto-evaluación.
+- Licencia Apache 2.0 del adaptador, pero el uso comercial está sujeto además a los términos del modelo base `google/gemma-4-31B-it`, que deben verificarse por separado.
+- En bf16 requiere ~62 GB de memoria, lo que excluye su despliegue en GPU de consumo sin cuantización GGUF.
+- El adaptador se entrenó con secuencias de hasta 4.096 tokens; entradas más largas pueden degradar la calidad aunque el base soporte más contexto.
 
 ## Enlaces
-
-- Adaptador LoRA: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-lora
+- Repositorio Hugging Face: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-lora
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- GGUF del adaptador fusionado: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-GGUF
-- Variante GRPO: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-grpo-lora
-- GGUF de la variante GRPO: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-grpo-GGUF
-- Coleccion de traductores en→nl: https://huggingface.co/collections/yhavinga/gemma-4-31b-it-englishdutch-translators-6b0953b29019075d9704f0a0
-- Coleccion de corpus neerlandeses con traduccion al ingles: https://huggingface.co/collections/yhavinga/dutch-originals-with-english-translations-gemma-4-6af71821b216382e74d50896
-- Dataset fineweb-2-nl-en-gemma4: https://huggingface.co/datasets/yhavinga/fineweb-2-nl-en-gemma4
-- Dataset handelingen-tweede-kamer-nl-en-gemma4: https://huggingface.co/datasets/yhavinga/handelingen-tweede-kamer-nl-en-gemma4
-- Dataset openraadsinformatie-nl-en-gemma4: https://huggingface.co/datasets/yhavinga/openraadsinformatie-nl-en-gemma4
-- Dataset rijksoverheid-websites-nl-en-gemma4: https://huggingface.co/datasets/yhavinga/rijksoverheid-websites-nl-en-gemma4
-- Dataset rechtspraak-nl-en-gemma4: https://huggingface.co/datasets/yhavinga/rechtspraak-nl-en-gemma4
+- Sucesor recomendado (pesos completos): https://huggingface.co/yhavinga/gemma-4-31b-translate-en-nl
+- Sucesor GGUF: https://huggingface.co/yhavinga/gemma-4-31b-translate-en-nl-GGUF
+- Adaptador fusionado GGUF: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-GGUF
+- Adaptador GRPO: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-grpo-lora
+- Adaptador GRPO GGUF: https://huggingface.co/yhavinga/gemma-4-31b-it-en-nl-grpo-GGUF
+- Colección de traductores inglés→neerlandés: https://huggingface.co/collections/yhavinga/gemma-4-31b-englishdutch-translators-6b0953b29019075d9704f0a0
+- Colección de datasets de back-translation: https://huggingface.co/collections/yhavinga/englishdutch-back-translation-datasets-gemma-4-6af71821b216382e74d50896
+- Dataset FineWeb-2 back-translation: https://huggingface.co/datasets/yhavinga/fineweb-2-bt-en-nl-gemma4
+- Dataset Tweede Kamer back-translation: https://huggingface.co/datasets/yhavinga/handelingen-tweede-kamer-bt-en-nl-gemma4
+- Dataset OpenRaadsinformatie back-translation: https://huggingface.co/datasets/yhavinga/openraadsinformatie-bt-en-nl-gemma4
+- Dataset Rijksoverheid back-translation: https://huggingface.co/datasets/yhavinga/rijksoverheid-websites-bt-en-nl-gemma4
+- Dataset Rechtspraak back-translation: https://huggingface.co/datasets/yhavinga/rechtspraak-bt-en-nl-gemma4
 - Dataset flan-nl: https://huggingface.co/datasets/yhavinga/flan-nl

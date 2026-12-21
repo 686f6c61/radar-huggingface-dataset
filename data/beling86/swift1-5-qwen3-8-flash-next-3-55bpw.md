@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Swift1.5-Qwen3.8-Flash-Next-3.55BPW es una cuantización de precisión mixta en formato AutoRound/GPTQ del modelo ukisai/Swift1.5-Qwen3.8-Flash-Next, publicada por el usuario Beling86. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con arquitectura híbrida que combina capas de atención lineal GatedDeltaNet con mecanismos QSA (self_attn), e incluye un componente PLE (per-layer embedding) que se mantiene en FP8 y puede descargarse a SSD.
+`Beling86/Swift1.5-Qwen3.8-Flash-Next-3.55BPW` es una cuantización de precisión mixta (alrededor de 3,55 bits por peso de media) del modelo `ukisai/Swift1.5-Qwen3.8-Flash-Next`, un transformer de tipo MoE con 512 expertos enrutados y arquitectura híbrida que combina capas de atención lineal (`GatedDeltaNet`) con atención clásica (`QSA`). La publica el usuario Beling86 en Hugging Face bajo licencia Apache 2.0, y está pensada para servir el modelo en GPU de 64 GiB (Ampere `sm80`, Ada `sm89`, Hopper `sm90`) con vLLM.
 
-La cuantización emplea AutoRound 0.16.1 con los algoritmos SignRoundV2 y NeUQI, en formato simétrico auto_gptq compatible con Marlin, con un presupuesto medio de 3.5475 bits por peso. El resultado son 52.003 GiB de pesos GPU no-PLE más 47.7 GiB de shards PLE en FP8, diseñados para GPUs de 64 GiB (SM80/SM89/SM90) con capacidad de caché KV FP8 superior a 3×262k tokens en vLLM.
+El objetivo de esta variante es reducir el peso en GPU a unos 52,0 GiB de pesos no-PLE, manteniendo los shards FP8 de PLE (47,7 GiB) en SSD y con capacidad para más de tres ventanas de caché KV FP8 de 262k tokens. Para lograrlo se aplica AutoRound 0.16.1 (`SignRoundV2 + NeUQI`) con un esquema de precisión por capas: W4/W3 en los expertos enrutados, W8 en atención, expertos compartidos y capas densas, y BF16/FP8 en embeddings, `lm_head`, normas y routers.
 
-El interés de esta ficha reside en que documenta una receta de cuantización agresiva (W3/W4 en expertos MoE, W8 en atención y expertos compartidos) con métricas de divergencia KL frente al profesor BF16, lo que permite evaluar la pérdida de calidad introducida por la compresión.
+Su relevancia práctica es que permite ejecutar un modelo MoE grande de contexto largo en hardware de 64 GiB sin perder demasiada fidelidad respecto al BF16: el autor reporta una divergencia KL media de 0,087 y una tasa de coincidencia top-1 del 92,7 % frente al profesor BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con GatedDeltaNet (linear_attn), QSA (self_attn) y PLE (per-layer embedding) |
-| Parametros totales | no disponible (el recuento de parámetros no está verificado y no debe inferirse del tamaño del repo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona capacidad de caché KV FP8 para más de 3×262k tokens en vLLM) |
-| Tipos de cuantizacion | W4 g128, W3 g64, W3 g128, W8 g128; BF16/FP8 preservados en embed_tokens, lm_head, norms, routers, hyper-connections y PLE |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE híbrido (512 expertos enrutados, `GatedDeltaNet` / atención lineal y `QSA` / self-attention) |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; no se infiere del tamaño de los pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la model card; el autor menciona capacidad para más de 3 ventanas de caché KV FP8 de 262k tokens en vLLM |
+| Tipos de cuantizacion | Precisión mixta AutoRound: W4 group 128 (capas 45-47), W3 group 64 (capas 01, 03, 42-44), W3 group 128 (resto de expertos enrutados), W8 group 128 en `shared_experts`, `GatedDeltaNet` y `QSA`; BF16/FP8 preservados en `embed_tokens`, `lm_head`, normas, routers, hyper-connections y PLE FP8 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (AutoRound/GPTQ, compatible con Marlin) |
+| Formato de pesos | safetensors, formato `auto_round:auto_gptq` (compatible con GPTQ/Marlin/vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture-of-Experts con 512 expertos enrutados y una arquitectura híbrida que alterna capas de atención lineal GatedDeltaNet con capas QSA. Incluye además un componente PLE (per-layer embedding) con IDs de capa [2] que se mantiene en FP8 oficial y ocupa 47.7 GiB, descargable a SSD mediante la opción `ple_ssd_offload` de vLLM. La cuantización elimina el componente MTP (multi-token prediction) y aplica "Zero W2", es decir, ningún módulo se cuantiza a 2 bits.
+El modelo base es un transformer MoE con 512 expertos enrutados por capa y una mezcla de mecanismos de atención: capas `GatedDeltaNet` (atención lineal) y capas `QSA` (self-attention), además de expertos compartidos (`shared_experts`) y un módulo PLE (probablemente "parallel linear experts" o similar, aunque la model card no lo desarrolla). Esta combinación híbrida busca reducir el coste de atención en contextos muy largos manteniendo capacidad expresiva en las capas de atención completa.
 
-La receta de cuantización usa AutoRound 0.16.1 con SignRoundV2 y NeUQI, formato simétrico `auto_round:auto_gptq` compatible con Marlin, 500 iteraciones, 256 muestras de calibración empaquetadas de 2048 tokens, tamaño de batch 8 y un wrapper nativo 3D `WrapperGroupedMoE`. El calendario de precisión asigna W4 g128 a las capas 45–47, W3 g64 a las capas 1, 3 y 42–44, y W3 g128 a las 40 capas restantes; los expertos compartidos, GatedDeltaNet y QSA se mantienen en W8 g128. Las compuertas estáticas G1–G6 pasaron con 74.040 módulos cuantizados, 0 bloques NaN, 0 bloques sin mejora y una cobertura de gradiente de expertos con mínimo 0.979 y media 0.998.
+El proceso de cuantización usa AutoRound 0.16.1 con las técnicas `SignRoundV2` y `NeUQI`, 500 iteraciones, 256 muestras de calibración empaquetadas de 2048 tokens, tamaño de batch 8 y un `WrapperGroupedMoE` nativo en 3D. El esquema de precisión es asimétrico por tipo de capa: los expertos enrutados van en W3/W4 según la sensibilidad de la capa, mientras que atención, expertos compartidos y capas densas se mantienen en W8 para preservar calidad. Los embeddings, `lm_head`, normas, routers, hyper-connections y el módulo PLE se conservan en BF16 o FP8. El módulo PLE (47,7 GiB) se puede descargar a SSD mediante `--additional-config '{"ple_ssd_offload":true}'` en vLLM, lo que permite que los pesos residentes en GPU bajen a 52,0 GiB. La model card indica "Zero W2" (ningún tensor en 2 bits) y "No MTP" (sin multi-token prediction).
 
 ## Capacidades
 
-- Generación de texto y razonamiento en dominios de código, matemáticas, chat y prosa, según las métricas de divergencia KL reportadas.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidad especial: cuantización de precisión mixta con PLE en FP8 descargable a SSD y caché KV FP8 para contextos de más de 3×262k tokens en vLLM.
-- Compatibilidad con vLLM (tag `vllm` en la model card) y con kernels Marlin.
+- Generación de texto en dominios generales, código, matemáticas, chat y prosa (el autor evalúa fidelidad en estas cinco categorías).
+- Razonamiento multi-paso y conversaciones multi-turno, aunque la model card no detalla explícitamente modos de "thinking" ni etiquetas think.
+- Soporte de contexto largo: el diseño de caché KV FP8 en vLLM permite más de tres ventanas de 262k tokens.
+- Capacidad MoE con 512 expertos enrutados, lo que sugiere buen rendimiento en tareas diversas sin aumentar el coste de activación.
+- Compatibilidad con vLLM y con kernels GPTQ/Marlin, lo que facilita el despliegue en producción.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible explícitamente en la model card.
+- Visión, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Despliegue en GPUs de 64 GiB con contexto largo: el modelo está diseñado para GPUs SM80/SM89/SM90 de 64 GiB con más de 3×262k tokens de caché KV FP8 en vLLM, lo que permite atender conversaciones o documentos muy extensos sin fragmentar el contexto.
-- Inferencia de un MoE de gran tamaño en hardware de gama profesional: la cuantización a 3.55 BPW reduce los pesos no-PLE a 52.003 GiB, lo que hace viable cargar el modelo en una única GPU de 64 GiB en lugar de requerir múltiples aceleradores.
-- Servicio de generación de código con vLLM: el dominio Code obtiene la mayor tasa de acuerdo top-1 (96.23%) frente al profesor BF16, por lo que es el escenario con menor pérdida de calidad tras la cuantización.
-- Razonamiento matemático en producción: el dominio Math mantiene un acuerdo top-1 del 95.03% y una KL media de 0.05175, adecuado para pipelines de resolución de problemas con verificación posterior.
-- Evaluación comparativa de recetas de cuantización: las métricas de divergencia KL por dominio permiten usar este checkpoint como referencia para medir el impacto de distintas recetas AutoRound sobre el mismo modelo base.
-- Despliegue con offload de PLE a SSD: en entornos donde la VRAM es limitada, la opción `ple_ssd_offload` permite mantener los shards PLE en disco y liberar memoria para la caché KV.
+- Despliegue en GPU de 64 GiB con contexto largo: el modelo cabe en una A100 80GB, H100 80GB o L40S 48GB (con PLE en SSD) y permite servir conversaciones de hasta 262k tokens con caché KV FP8, útil para análisis de documentos extensos o agentes con memoria larga.
+- Generación de código en producción: la fidelidad reportada en código es alta (KL media 0,072, coincidencia top-1 del 96,2 % frente a BF16), lo que lo hace adecuado para asistentes de programación integrados en IDE o pipelines de CI/CD con vLLM.
+- Razonamiento matemático asistido: con KL media de 0,052 y top-1 del 95,0 % en matemáticas, puede usarse en tutores o sistemas de resolución de problemas paso a paso.
+- Atención al cliente automatizada: el contexto largo y la naturaleza MoE permiten gestionar conversaciones multi-turno con historial extenso y documentación de soporte adjunta.
+- Análisis de repositorios y bases de código: la combinación de contexto largo y buena fidelidad en código permite resumir, revisar y explicar proyectos completos en una sola pasada.
+- Investigación y evaluación de cuantizaciones: este checkpoint sirve como referencia para estudiar el impacto de AutoRound con precisión mixta W3/W4/W8 en modelos MoE grandes, comparando KL y perplejidad frente al BF16.
+- Servicio de chat general con coste reducido: al mantener los pesos en GPU por debajo de 52 GiB, se puede compartir una GPU de 64 GiB entre el modelo y otros servicios, con perplejidad en chat de 7,122 a 7,543 frente a BF16.
 
 ## Benchmarks y rendimiento
 
-Divergencia KL en FP32 sobre vocabulario completo frente al profesor BF16 (PLE activo, 24×1024):
+La model card no incluye benchmarks estándar (MMLU, HumanEval, GSM8K), pero sí métricas de fidelidad de la cuantización frente al profesor BF16 con PLE activo:
 
-| Dominio | KL media | KL mediana | KL P99 | Acuerdo top-1 | PPL (BF16 → cuantizado) |
+| Dominio | KL media | KL mediana | KL P99 | Coincidencia top-1 | PPL (BF16 → cuantizado) |
 |---|---:|---:|---:|---:|---:|
-| Overall | 0.08698 ± 0.00228 | 0.00541 | 1.4743 | 92.71% | 3.331 → 3.469 |
-| Code | 0.07157 | 0.00012 | 1.3962 | 96.23% | 1.691 → 1.738 |
-| Math | 0.05175 | 0.00162 | 0.9873 | 95.03% | 2.280 → 2.307 |
-| Chat | 0.07858 | 0.01654 | 1.0801 | 90.46% | 7.122 → 7.543 |
-| Prose | 0.17127 | 0.00441 | 2.4889 | 91.06% | 1.869 → 1.966 |
+| Global | 0,087 ± 0,0023 | 0,0054 | 1,47 | 92,7 % | 3,331 → 3,469 |
+| Código | 0,072 | 0,00012 | 1,40 | 96,2 % | 1,691 → 1,738 |
+| Matemáticas | 0,052 | 0,0016 | 0,99 | 95,0 % | 2,280 → 2,307 |
+| Chat | 0,079 | 0,0165 | 1,08 | 90,5 % | 7,122 → 7,543 |
+| Prosa | 0,171 | 0,0044 | 2,49 | 91,1 % | 1,869 → 1,966 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor indica además una reducción del 19,0 % en KL media respecto a `Qwen3.8-Flash-Next-3.55BPW-MTP`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 52.003 GiB de pesos GPU no-PLE más 47.7 GiB de shards PLE en FP8 (descargables a SSD), más la caché KV FP8. El tamaño total del repo es de 107.1 GB.
-- GPU recomendadas: SM80, SM89 y SM90 de 64 GiB (por ejemplo, A100 80 GB, H100 80 GB, L40S 48 GB no cumple el requisito de 64 GiB).
-- Cabe en GPU consumer: no disponible; el diseño apunta a GPUs de 64 GiB, por encima de las RTX 4090 de 24 GB.
-- Opciones de despliegue: vLLM con `--additional-config '{"ple_ssd_offload":true}'` para descargar PLE a SSD; kernels Marlin para los pesos GPTQ/AutoRound.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 52,0 GiB de pesos no-PLE en GPU; los 47,7 GiB de PLE FP8 pueden residir en SSD con `ple_ssd_offload`. La caché KV FP8 adicional depende del contexto, pero el diseño apunta a más de 3 ventanas de 262k tokens en 64 GiB.
+- GPU recomendadas: Ampere `sm80` (A100 80GB), Ada `sm89` (L40S 48GB con PLE en SSD, o RTX 6000 Ada 48GB), Hopper `sm90` (H100 80GB). El autor menciona explícitamente GPU de 64 GiB.
+- GPU de consumo: no cabe en RTX 4090 (24 GiB) ni en GPUs de 32 GiB; requiere al menos 48-64 GiB o descarga de PLE a SSD.
+- Opciones de despliegue: vLLM con kernels GPTQ/Marlin y configuración `ple_ssd_offload`; compatible con el formato `auto_round:auto_gptq`. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Beling86/Swift1.5-Qwen3.8-Flash-Next-3.55BPW | no disponible (52.003 GiB no-PLE + 47.7 GiB PLE) | no disponible (>3×262k tokens de caché KV FP8) | KL overall 0.08698, top-1 92.71% frente a BF16 | Apache 2.0 | Hugging Face |
-| ukisai/Swift1.5-Qwen3.8-Flash-Next (base BF16) | no disponible | no disponible | Profesor de referencia | no disponible | Hugging Face |
-| Otras cuantizaciones AutoRound/GPTQ del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Beling86/Swift1.5-Qwen3.8-Flash-Next-3.55BPW` | No disponible (MoE 512 expertos) | Más de 3×262k tokens (caché KV FP8) | KL media 0,087 vs BF16; top-1 92,7 % | Apache 2.0 | Hugging Face, safetensors |
+| `ukisai/Swift1.5-Qwen3.8-Flash-Next` (BF16) | No disponible | No disponible | Referencia BF16 del cuantizado | Apache 2.0 | Hugging Face |
+| `Beling86/Qwen3.8-Flash-Next-3.55BPW-MTP` | No disponible | No disponible | KL media 19,0 % superior según el autor | No disponible | Hugging Face |
 
-No se dispone de datos de modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks estándar ni de parámetros para una comparación más amplia con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de calidad medible: la perplejidad overall pasa de 3.331 a 3.469 y el dominio Prose es el más afectado (KL media 0.17127, PPL de 1.869 a 1.966).
-- El dominio Chat presenta la menor tasa de acuerdo top-1 (90.46%) y la mayor PPL absoluta (7.543 tras cuantizar), por lo que conviene validar respuestas conversacionales antes de usarlo en producción.
-- El componente MTP se ha eliminado en esta cuantización, por lo que no se dispone de decodificación especulativa nativa del modelo base.
-- El requisito de 64 GiB de VRAM (más 47.7 GiB de PLE si no se descarga a SSD) limita el despliegue a hardware profesional; no es viable en GPUs consumer.
-- No se dispone de información sobre sesgos, idiomas soportados ni restricciones adicionales más allá de la licencia Apache 2.0.
-- El recuento de parámetros no está verificado y no debe inferirse del tamaño del repo.
-- La model card no documenta evaluación en benchmarks estándar, solo divergencia KL frente al profesor BF16.
+- La cuantización introduce pérdida de fidelidad: la KL media global es 0,087 y la perplejidad en chat sube de 7,122 a 7,543, lo que puede afectar a tareas sensibles a matices.
+- La prosa es el dominio con mayor divergencia (KL media 0,171, P99 2,49), por lo que la generación literaria o creativa puede degradarse más que código o matemáticas.
+- No hay datos de sesgos, alucinación ni evaluación multilingüe en la información disponible.
+- El modelo requiere hardware de gama alta (64 GiB o descarga de PLE a SSD); no es apto para GPUs de consumo.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia y condiciones del modelo base `ukisai/Swift1.5-Qwen3.8-Flash-Next`.
+- El recuento de parámetros del repositorio no está verificado; no se debe inferir el tamaño del modelo a partir del tamaño de los pesos.
+- La model card no documenta soporte explícito de tool calling, agentes o modos de razonamiento, por lo que su uso en esos escenarios requiere validación previa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Beling86/Swift1.5-Qwen3.8-Flash-Next-3.55BPW
 - Modelo base: https://huggingface.co/ukisai/Swift1.5-Qwen3.8-Flash-Next
+- Variante MTP comparada: https://huggingface.co/Beling86/Qwen3.8-Flash-Next-3.55BPW-MTP

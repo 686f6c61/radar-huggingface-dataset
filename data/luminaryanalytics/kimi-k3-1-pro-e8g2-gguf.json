@@ -5,7 +5,7 @@
   "author": "LuminaryAnalytics",
   "url": "https://huggingface.co/LuminaryAnalytics/Kimi-K3.1-Pro-E8G2-GGUF",
   "created_at": "2026-12-17T04:49:32.000Z",
-  "updated_at": "2026-12-20T03:24:01.000Z",
+  "updated_at": "2026-12-20T13:31:36.000Z",
   "license": "modified-mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 423,
+  "downloads_30d": 858,
   "trending_score": 0,
   "parameters": 2779661661792,
   "parameters_human": "2779.66B",

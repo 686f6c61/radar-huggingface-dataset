@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Anima-Dynamic-Quant-ComfyUI es un conjunto de cuantizaciones de precisión mixta del modelo de difusión texto-a-imagen Anima, publicado por NekoPatsu. El modelo base, circlestone-labs/Anima, se distribuye en dos variantes (una oficial de 2B parámetros y otra no oficial de 2,9B), y este repositorio ofrece tres niveles de compresión diseñados para reducir el uso de VRAM en GPUs de consumo sin sacrificar fidelidad visual de forma significativa.
+Anima Dynamic Quant V2 es una coleccion de checkpoints cuantizados del modelo de generacion de imagenes Anima (base `circlestone-labs/Anima`), publicados por el usuario NekoPatsu. No se trata de un modelo entrenado desde cero, sino de una familia de cuantizaciones de precision mixta calibradas con activaciones, construidas con ConvRot (rotacion de Hadamard), GPTQ y una asignacion dinamica de precision basada en sensibilidad de extremo a extremo. El objetivo es reducir la huella de VRAM del modelo original BF16 a menos del 65 %, menos del 50 % o menos del 35 % segun el tier, manteniendo la fidelidad visual y acelerando la inferencia en GPUs de consumo.
 
-La propuesta técnica se apoya en una combinación de rotación de Hadamard (ConvRot) y GPTQ para llevar pesos y activaciones a INT8, W6A8 y W4A4, con calibración personalizada de activaciones. Los pesos se empaquetan en los layouts nativos de comfy-kitchen, de modo que no se necesita ningún plugin adicional, ni bitsandbytes, ni nodos personalizados: basta con ComfyUI o Forge-Neo actualizados.
+El paquete cubre cuatro variantes del modelo base (Anima Base V1.0 de 2B, Aesthetic V1.1 de 2B, Turbo V1.2b de 2B y un preview no oficial de 2.9B) y ofrece tres niveles de compresion (`quality`, `fast` y `compact`) con formatos nativos para `comfy-kitchen`. Su relevancia actual radica en que permite ejecutar un modelo de difusion de 2B-2.9B en GPUs NVIDIA de gama media sin plugins adicionales ni `bitsandbytes`, integrandose directamente en ComfyUI y Forge-Neo.
 
-El repositorio ocupa 22,1 GB y está pensado para el pipeline text-to-image. Es relevante para quienes quieran ejecutar Anima en tarjetas Turing o posteriores con requisitos de memoria ajustados, eligiendo entre tres compromisos calidad/velocidad claramente definidos.
+El repositorio ocupa 45,8 GB en total y no especifica licencia ni idiomas. La pipeline declarada es `text-to-image`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-imagen (base: circlestone-labs/Anima); detalles internos no disponibles |
-| Parametros totales | 2B (variante oficial) y 2,9B (variante no oficial) |
+| Arquitectura | Modelo de difusion text-to-image (arquitectura interna no detallada en la informacion disponible) |
+| Parametros totales | 2B (variantes Base V1.0, Aesthetic V1.1, Turbo V1.2b) y 2,9B (preview no oficial) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 + ConvRot-GPTQ INT8; BF16 + INT8 + W6A8 (gs=16); BF16 + INT8 + W5A8 + ConvRot-W4A4 |
+| Longitud de contexto | No disponible (modelo de generacion de imagen, no de texto) |
+| Tipos de cuantizacion | BF16, INT8, W6A8, W5A8, W4A8, W3A8, W4A4 (GPTQ con ConvRot y asignacion dinamica de precision) |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors con layouts nativos de comfy-kitchen |
-| Tamano del repositorio | 22,1 GB |
+| Formato de pesos | Safetensors (layouts nativos de `comfy-kitchen`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Anima es un generador texto-a-imagen del que la model card no detalla la arquitectura interna (tipo de backbone, mecanismo de atención o composición del dataset de entrenamiento). Lo que sí se documenta es el proceso de cuantización posterior: se aplican rotaciones de Hadamard (ConvRot) combinadas con GPTQ y una calibración personalizada de activaciones para generar mezclas de precisión mixta. Los tres niveles disponibles son: quality (63% de pesos en BF16 más ConvRot-GPTQ INT8), balanced (47% en BF16 más INT8 y W6A8 con group size 16) y compact (38% en BF16 más INT8, W5A8 y ConvRot-W4A4).
+El modelo subyacente es Anima, un generador text-to-image de 2B parametros (con un preview no oficial de 2,9B). Esta ficha no describe la arquitectura interna del modelo base (tipo de backbone, mecanismo de atencion o VAE), solo el proceso de cuantizacion aplicado. El modelo utiliza como componentes auxiliares obligatorios un text encoder `qwen_3_06b_base.safetensors` y un VAE `qwen_image_vae.safetensors`.
 
-Los pesos resultantes se empaquetan en los layouts nativos de comfy-kitchen, lo que evita dependencias de runtime adicionales. La model card indica que el tier quality iguala o supera la fidelidad del modelo completo en FP16 (3,90 GiB) y además es más rápido. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+La innovacion tecnica principal es el pipeline de cuantizacion: ConvRot aplica rotaciones de Hadamard para reducir outliers, seguido de GPTQ para cuantizacion post-entrenamiento con calibracion de activaciones, y una asignacion dinamica de precision (DP) guiada por sensibilidad de extremo a extremo. Esto produce mezclas de precision por capa: el tier `quality` usa BF16 + ConvRot-GPTQ INT8 sin capas por debajo de 8 bits; `fast` combina BF16 + INT8 + ConvRot-W4A4; y `compact` usa BF16 + INT8 + W6A8/W5A8/W4A8/W3A8 simetricos con signo. No se mencionan datos de entrenamiento, RLHF ni DPO, ya que el trabajo es exclusivamente de cuantizacion.
 
 ## Capacidades
 
-- Generación de imágenes a partir de prompts de texto (pipeline text-to-image).
-- Tres niveles de cuantización con distinto equilibrio entre fidelidad visual, uso de VRAM y velocidad.
-- Inferencia en GPUs NVIDIA Turing (RTX 20-series) o posteriores mediante kernels INT8/INT4.
-- Compatibilidad con ComfyUI y Forge-Neo usando comfy-kitchen >= 0.2.42, sin nodos personalizados ni bitsandbytes.
-- Carga mediante el nodo Load Diffusion Model con weight_dtype = default y Shift = 3.0.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modalidades adicionales (audio, vídeo).
+- Generacion de imagenes text-to-image a partir de prompts en lenguaje natural.
+- Tres niveles de compromiso entre fidelidad y tamano: `quality` (<65 % del BF16), `fast` (<50 %) y `compact` (<35 %).
+- Inferencia acelerada por hardware en kernels INT8/INT4 sobre GPUs NVIDIA Turing (RTX 20-series) o superiores.
+- Integracion nativa con ComfyUI (nodo `Load Diffusion Model` con `weight_dtype = default` y `Shift = 3.0`) y Forge-Neo.
+- Compatibilidad con LoRA, recomendando parcheo on-the-fly en FP16 en lugar de fusion offline en pesos INT8.
+- Soporte de variantes Turbo (V1.2b) para generacion en menos pasos.
+- No soporta CPU, MPS ni XPU para los kernels INT8/INT4.
 
 ## Casos de uso
 
-- Prototipado rápido en GPUs de consumo: el tier compact (38% BF16) permite iterar sobre prompts en tarjetas con VRAM limitada, manteniendo una calidad aceptable para exploración creativa.
-- Producción con VRAM ajustada: el tier balanced (47% BF16) ofrece un compromiso entre consumo de memoria y composición nítida, adecuado para servicios de generación de imágenes con presupuesto de GPU contenido.
-- Generación de alta fidelidad en estaciones de trabajo: el tier quality mantiene una fidelidad equiparable al FP16 con mayor velocidad, útil para pipelines de render final donde la calidad es prioritaria.
-- Integración en flujos ComfyUI existentes: al usar los layouts nativos de comfy-kitchen, se puede sustituir el checkpoint FP16 por una de estas cuantizaciones sin reescribir los grafos de nodos.
-- Despliegue en Forge-Neo: los mismos pesos funcionan en Forge-Neo actualizado, lo que facilita montar interfaces web de generación de imágenes sin plugins extra.
-- Experimentación con cuantización: investigadores interesados en técnicas ConvRot + GPTQ pueden comparar los tres tiers sobre el mismo modelo base para estudiar la degradación de calidad por nivel de compresión.
+- Generacion de ilustracion y arte digital en equipos de consumo: el tier `compact` de 1,35 GiB (2B) permite ejecutar Anima en GPUs con 6-8 GB de VRAM manteniendo composicion nitida, ideal para artistas con hardware limitado.
+- Prototipado rapido de prompts en ComfyUI: el tier `fast` reduce la latencia un 31 % en el modelo de 2,9B, adecuado para iterar sobre prompts y estilos antes de renderizar la version final en `quality`.
+- Produccion de assets para videojuegos o contenido editorial: el tier `quality` iguala o supera la fidelidad de FP16 completo (22,2-24,3 dB en 2B) con menor huella de memoria, permitiendo lotes mayores en una sola GPU.
+- Despliegue en servidores con multiples instancias: al reducir el peso a ~1,35-2,52 GiB por checkpoint, se pueden cargar varias copias o modelos en una misma GPU para servir peticiones concurrentes.
+- Flujos de trabajo con LoRA personalizados: la recomendacion de parcheo on-the-fly en FP16 permite aplicar LoRA de estilo o personaje sobre los checkpoints cuantizados sin perder fidelidad.
+- Integracion en pipelines automatizados de generacion de imagenes (por ejemplo, variaciones de producto o fondos) mediante Forge-Neo, aprovechando que no requiere plugins adicionales ni `bitsandbytes`.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una puntuación interna (Score: media en % de capacidad dividida por desviación estándar, con FP16 como 100%):
-
-| Tier | Tamano (% BF16) | Mezcla de precision | Score |
+| Variante | Tier | Tamano (2B / 2,9B) | Metrica reportada |
 |---|---|---|---|
-| quality | 63% | BF16 + ConvRot-GPTQ INT8 | 99,1% |
-| balanced | 47% | BF16 + INT8 + W6A8 (gs=16) | 91,0% |
-| compact | 38% | BF16 + INT8 + W5A8 + ConvRot-W4A4 | 80,2% |
+| Base/Aesthetic/Turbo 2B | `quality` | ~2,52 GiB (<65 %) | 22,2-24,3 dB |
+| Base/Aesthetic/Turbo 2B | `fast` | ~1,94 GiB (<50 %) | No disponible |
+| Base/Aesthetic/Turbo 2B | `compact` | ~1,35 GiB (<35 %) | No disponible |
+| 2.9B preview | `quality` | ~3,45 GiB (<65 %) | 23,55 dB / MAE 7,45 |
+| 2.9B preview | `fast` | ~2,71 GiB (<50 %) | 18,91 dB; -31 % latencia |
+| 2.9B preview | `compact` | ~1,90 GiB (<35 %) | No disponible |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo de generación de imágenes.
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible; las cifras anteriores son metricas de reconstruccion/fidelidad reportadas por el autor.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con CUDA (RTX 20-series / Turing o posterior recomendada). CPU, MPS y XPU no están soportados para los kernels INT8/INT4.
-- Dependencias: Forge-Neo o ComfyUI actualizados y comfy-kitchen >= 0.2.42 (`pip install -U comfy-kitchen`). No se requiere bitsandbytes ni plugins de compresión.
-- Archivos auxiliares obligatorios: `qwen_3_06b_base.safetensors` (text encoder) y `qwen_image_vae.safetensors` (VAE) oficiales de Anima.
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 22,1 GB y el modelo base FP16 se referencia en 3,90 GiB, por lo que los tiers compact y balanced deberían reducir sustancialmente ese requisito, aunque no se publican cifras exactas.
-- Opciones de despliegue: ComfyUI (nodo Load Diffusion Model con weight_dtype = default y Shift = 3.0) y Forge-Neo.
-- Latencia y throughput: no disponibles; la model card afirma que el tier quality es más rápido que el FP16 completo, sin cifras concretas.
+- VRAM estimada: entre ~1,35 GiB (2B `compact`) y ~3,45 GiB (2,9B `quality`) solo para los pesos; hay que sumar el text encoder `qwen_3_06b_base` y el VAE `qwen_image_vae`, mas las activaciones durante la inferencia.
+- GPU recomendadas: NVIDIA con arquitectura Turing (RTX 20-series) o superior; se requiere CUDA. No hay soporte para CPU, MPS ni XPU en los kernels INT8/INT4.
+- Cabe en GPU de consumo: si, en tarjetas NVIDIA de gama media y alta (RTX 20-series en adelante) gracias a los tiers `compact` y `fast`.
+- Opciones de despliegue: ComfyUI y Forge-Neo con `comfy-kitchen >= 0.2.42`; no requiere nodos personalizados, plugins de compresion ni `bitsandbytes`.
+- Latencia y throughput: el tier `fast` del modelo 2,9B reporta una reduccion de latencia del 31 %; no se proporcionan cifras absolutas de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Anima-Dynamic-Quant-ComfyUI (este) | 2B / 2,9B (base) | No disponible | No disponible | Hugging Face, ComfyUI/Forge-Neo |
-| circlestone-labs/Anima (FP16) | 2B / 2,9B | No disponible | No disponible | Hugging Face |
-| Otras cuantizaciones de Anima | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Cuantizacion | Tamano minimo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Anima Dynamic Quant V2 (esta ficha) | 2B / 2,9B | BF16, INT8, W6A8-W3A8, W4A4 | ~1,35 GiB (2B compact) | No disponible | Hugging Face (NekoPatsu) |
+| Anima original (`circlestone-labs/Anima`) | 2B | BF16 | ~4 GiB (BF16) | No disponible | Hugging Face |
+| Alternativas de difusion cuantizada (p. ej. SDXL/SD3 en INT8/FP8) | No disponible | INT8/FP8 | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre alternativas comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con modelos de la misma categoria; los datos de rendimiento de terceros no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en GPUs NVIDIA con CUDA; no hay soporte para CPU, MPS ni XPU en los kernels INT8/INT4.
-- Requiere comfy-kitchen >= 0.2.42 y versiones actualizadas de ComfyUI o Forge-Neo; versiones antiguas pueden no cargar los layouts nativos.
-- Es imprescindible usar weight_dtype = default en Load Diffusion Model; forzar fp8 o fp16 puede degradar o romper la inferencia.
-- Los archivos auxiliares (text encoder y VAE) deben ser los oficiales de Anima; otros pueden producir resultados incorrectos.
-- El tier compact pierde aproximadamente un 20% de fidelidad respecto a FP16 según la métrica interna del autor, lo que puede ser perceptible en detalles finos.
-- La licencia no está especificada, por lo que el uso comercial queda sin garantías legales hasta confirmación del autor.
-- No se documentan sesgos, riesgos de alucinación visual ni limitaciones idiomáticas del modelo base.
-- La puntuación de calidad proviene de una evaluación interna del autor (con mención a "Gemini 4"), no de un benchmark independiente.
+- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; hay que consultar la licencia del modelo base `circlestone-labs/Anima`.
+- Los kernels INT8/INT4 solo funcionan en GPU NVIDIA CUDA (Turing o superior); no hay soporte para CPU, MPS ni XPU.
+- Requiere archivos auxiliares especificos (`qwen_3_06b_base.safetensors` y `qwen_image_vae.safetensors`) que deben obtenerse por separado.
+- En ComfyUI no se debe forzar `fp8` ni `fp16` en `weight_dtype`; hacerlo puede degradar el resultado.
+- Al aplicar LoRA sobre pesos cuantizados, la fusion offline en INT8 reduce la fidelidad; se recomienda parcheo on-the-fly en FP16.
+- El modelo de 2,9B es un preview no oficial y puede presentar mayor inestabilidad o menor calidad que las variantes de 2B.
+- El tier `compact` usa cuantizacion agresiva (hasta W3A8) y puede perder detalle fino en composiciones complejas, aunque el autor reporta que mantiene la composicion nitida.
+- Riesgo de sesgos y alucinaciones visuales inherente a los modelos de difusion; no se documentan evaluaciones de sesgo en la informacion disponible.
+- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NekoPatsu/Anima-Dynamic-Quant-ComfyUI
+- Repositorio en Hugging Face: https://huggingface.co/NekoPatsu/Anima-Dynamic-Quant-ComfyUI
 - Modelo base: https://huggingface.co/circlestone-labs/Anima
-- comfy-kitchen (dependencia): no disponible como enlace directo en la información proporcionada
-- Forge-Neo: no disponible como enlace directo en la información proporcionada
-- ComfyUI: no disponible como enlace directo en la información proporcionada
+- Imagen de ejemplo: https://cdn-uploads.huggingface.co/production/uploads/6975b4f66f132f397f55fcd6/D4EXpY64tsjkvNKgNw7HU.png

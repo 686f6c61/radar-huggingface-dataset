@@ -2,122 +2,108 @@
 
 ## Resumen
 
-PyraLM-50M es un modelo de lenguaje decoder-only en inglés de 49.814.726 parámetros (tied input/output embeddings) desarrollado por EmotionMachine y entrenado desde cero con la arquitectura propietaria PyraLMNext. Se trata de un transformer con FFN SwiGLU de tipo piramidal (más ancho en las primeras capas y más estrecho en las últimas), 20 capas, dimensión oculta de 512 y una ventana de contexto de 1.024 tokens. Forma parte de una familia de modelos pequeños (SLM) que va desde 3M hasta 100M de parámetros, todos publicados bajo licencia MIT.
+PyraLM-50M es un modelo de lenguaje causal (decoder-only) de 49.814.726 parámetros desarrollado por EmotionMachine, entrenado desde cero en inglés con una arquitectura propia denominada PyraLMNext. Se trata de un SLM (small language model) diseñado para demostrar que arquitecturas personalizadas con FFN piramidal y mezcla de residuos pueden competir con transformers convencionales en el rango por debajo de 50M de parámetros.
 
-El modelo está pensado como una pieza de investigación y experimentación en el ámbito de los modelos de lenguaje de muy bajo coste computacional: se puede ejecutar en CPU o en GPUs de consumo con requisitos mínimos. Utiliza un tokenizador BPE propio de 16.384 entradas y una arquitectura que incorpora innovaciones como atención con cabezas agrupadas (GQA), normalización QK por cabeza, puerta de salida por cabeza, mezcla de residuos a nivel de bloque y reutilización del value de la primera capa.
+El modelo emplea un transformer de 20 capas con FFN SwiGLU de anchura decreciente (piramidal), atención GQA con 8 cabezas de consulta y 2 de clave/valor, normalización QK por cabeza y un tokenizador BPE propio de 16.384 tokens. Su contexto es de 1.024 tokens y se distribuye con licencia MIT, lo que facilita su uso comercial y su integración en pipelines de investigación.
 
-Su relevancia actual radica en que compite en la categoría de modelos de 25M a 50M de parámetros del Open SLM Leaderboard, donde sus resultados en ARC-Easy (58,92) y PIQA (65,45) destacan frente a pares como Kyro-2-45M, Boris-2-50M o Mantis-50M. Es un checkpoint de entrenamiento único (no promediado) y de inferencia densa en una sola pasada.
+Su relevancia actual radica en su posición declarada como número 1 en la categoría de menos de 50M en los leaderboards Open SLM (puntuación II de 22,86) y BETU (Overall 35,64), lo que lo convierte en una referencia interesante para estudiar arquitecturas eficientes y para tareas de generación de texto de bajo coste computacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PyraLMNext, decoder-only Transformer con FFN SwiGLU piramidal (`PyraLMNextForCausalLM`) |
-| Parametros totales | 49.814.726 (embeddings de entrada/salida atados) |
+| Arquitectura | Transformer decoder-only piramidal (PyraLMNextForCausalLM), 20 capas |
+| Parametros totales | 49.814.726 (embeddings de entrada/salida compartidos) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en FP32/BF16 según el checkpoint; no se documentan variantes GGUF ni GPTQ) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible (el autor solo reporta evaluación en FP32 local) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Dimension oculta (d_model) | 512 |
-| Capas | 20 |
-| Atencion | GQA (8 cabezas de query, 2 de KV, head_dim = 64), RoPE (theta = 10000), QK-Norm por cabeza, puerta de salida por cabeza, ventana local de 16 en la capa 0 |
-| Tokenizador | BPE byte-level propio, vocabulario 16.384 (bos_token = null, pad = 0, eos = 1) |
-| Tamano del repo | 0,2 GB |
-| SHA-256 de pesos | 3b74d96cca3d5313739d551bf65f98710425a121e7d823341d6ddfd76bcf52ff |
+| Formato de pesos | safetensors (librería transformers, con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-PyraLMNext es un transformer decoder-only con 20 capas y una FFN SwiGLU de geometría piramidal: los anchos de las capas intermedias son `[1376×5, 992×5, 752×3, 736×2, 544×5]`, es decir, las primeras capas son más anchas y las últimas más estrechas. La atención usa GQA con 8 cabezas de query y 2 de KV (head_dim 64), RoPE con theta 10000, QK-Norm por cabeza y una puerta de salida por cabeza; la capa 0 incorpora además una ventana de atención local de 16 tokens. Se añaden dos mecanismos de mezcla de residuos: Block Attention Residuals (block_attnres_size = 4) y Layer-0 Value Residual, que reutiliza las representaciones de value de la primera capa en profundidad. También incorpora convoluciones depthwise causales con máscara de documento (Canon A/C, kernel = 4) para mezcla local.
+PyraLM-50M utiliza la arquitectura PyraLMNext, un transformer causal de 20 capas con dimensión oculta (d_model) de 512. La atención emplea GQA con 8 cabezas de consulta, 2 cabezas KV y head_dim de 64, con RoPE (theta = 10000), QK-Norm por cabeza, una puerta de salida por cabeza (headwise output gate) y una ventana local de 16 en la capa 0. El FFN SwiGLU es piramidal: la anchura decrece por bloques según la configuración [1376×5, 992×5, 752×3, 736×2, 544×5], de modo que las capas iniciales son más anchas y las finales más estrechas.
 
-El modelo se entrenó desde cero con un tokenizador BPE byte-level propio de 16.384 entradas. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; el checkpoint publicado es un único checkpoint de entrenamiento sin promediar. Todas las evaluaciones reportadas son de 0-shot en FP32 local y no están verificadas de forma independiente.
+Como innovaciones destacables, el modelo incorpora Block Attention Residuals (block_attnres_size = 4), reutilización de las representaciones value de la capa 0 (Layer-0 Value Residual) y mezcla local mediante convoluciones depthwise causales con máscara de documento (Canon A/C, kernel = 4). El tokenizador es un BPE a nivel de byte con vocabulario de 16.384 tokens (bos_token = null, pad = 0, eos = 1). El checkpoint publicado es un único checkpoint de entrenamiento sin promediar, de inferencia densa en una sola pasada. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés con contexto de 1.024 tokens.
-- Razonamiento básico de sentido común y respuesta a preguntas de opción múltiple (HellaSwag, ARC-Easy, ARC-Challenge, PIQA).
-- Aritmética simple, evaluada en el benchmark ArithMark-3.0 (61,80 de acc_norm).
-- Modelo base sin ajuste por instrucciones: no se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés (idioma declarado: en).
-- Sin capacidades de visión, audio ni modo de pensamiento (thinking mode).
-- Inferencia densa en una sola pasada, sin decodificación especulativa documentada.
+- Generación de texto causal en inglés, con decodificación autoregresiva estándar.
+- Razonamiento básico y respuesta a preguntas de opción múltiple (evaluado en HellaSwag, ARC-Easy, ARC-Challenge y PIQA).
+- Aritmética elemental (evaluado en ArithMark-3.0 con 61,80 de acc_norm).
+- Capacidad de completar texto y mantener coherencia dentro de ventanas de hasta 1.024 tokens.
+- No se declara soporte de tool calling, function calling ni agentes multi-paso.
+- No se declara modo de razonamiento extendido (etiquetas think), visión, audio ni capacidades multimodales.
+- Multilingüismo limitado al inglés; no se reportan capacidades en otros idiomas.
 
 ## Casos de uso
 
-- Experimentación académica con arquitecturas piramidales: sirve como banco de pruebas para estudiar el efecto del taper en la FFN y de la mezcla de residuos a nivel de bloque en modelos de menos de 50M de parámetros.
-- Evaluación comparativa en el Open SLM Leaderboard: útil para investigadores que necesitan un baseline ligero y reproducible en tareas de sentido común y razonamiento elemental.
-- Prototipado de generación de texto en dispositivos de bajos recursos: con 0,2 GB de pesos, se puede cargar en CPU y ejecutar en entornos sin GPU para demos y pruebas de concepto.
-- Educación y docencia: permite ilustrar el funcionamiento interno de un transformer (GQA, RoPE, SwiGLU, QK-Norm) con un modelo cuyo tamaño cabe en memoria de cualquier portátil.
-- Generación de texto creativo corto y completado de frases en inglés dentro de ventanas de hasta 1.024 tokens, por ejemplo para experimentos de escritura asistida a pequeña escala.
-- Investigación sobre tokenizadores: el vocabulario BPE propio de 16.384 entradas permite estudiar el impacto del tokenizador en modelos pequeños frente a tokenizadores estándar de mayor tamaño.
-- Fine-tuning ligero para tareas específicas de clasificación o generación en inglés, aprovechando la licencia MIT y el reducido coste de ajuste.
+- Investigación de arquitecturas eficientes: el modelo sirve como banco de pruebas para estudiar el efecto del FFN piramidal, los Block Attention Residuals y las convoluciones depthwise locales frente a transformers estándar del mismo tamaño.
+- Generación de texto en dispositivos con recursos muy limitados: con menos de 50M de parámetros y pesos en safetensors, puede ejecutarse en CPU o en GPUs de gama baja para tareas de autocompletado o prototipado.
+- Evaluación comparativa en leaderboards de SLM: útil como referencia en pruebas de Open SLM o BETU para medir el rendimiento de modelos por debajo de 50M.
+- Educación y experimentación docente: su tamaño reducido y licencia MIT permiten inspeccionar el código de la arquitectura personalizada y reproducir evaluaciones en FP32 sin infraestructura especial.
+- Filtrado o clasificación ligera de texto en inglés: puede emplearse como modelo base para fine-tuning en tareas de puntuación de secuencias o detección de patrones simples, aprovechando su bajo coste de inferencia.
+- Generación de texto sintético para aumento de datos en inglés: su contexto de 1.024 tokens permite producir completaciones cortas en pipelines de preprocesado o generación de datasets auxiliares.
+- Pruebas de integración con transformers: al requerir custom_code, sirve para validar flujos de carga de modelos con código remoto y verificar compatibilidad con versiones de la librería.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (0-shot, evaluación local en FP32, no verificados de forma independiente):
+Resultados declarados por el autor (0-shot, evaluación local en FP32, no verificados):
 
-| Benchmark | Metrica | Resultado |
+| Benchmark | Metrica | Valor |
 |---|---|---|
 | HellaSwag (validation) | acc_norm | 36,47 |
 | ARC-Easy (test) | acc_norm | 58,92 |
 | ARC-Challenge (test) | acc_norm | 32,34 |
 | PIQA (validation) | acc_norm | 65,45 |
 | ArithMark-3.0 (test) | acc_norm | 61,80 |
-| BETU Overall (familia PyraLM) | puntuación agregada | 35,64 |
 
-Comparativa con pares de la misma categoría (25M ≤ parámetros < 50M) según el Open SLM Leaderboard:
-
-| Modelo | Parametros | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | AM3 |
-|---|---:|---:|---:|---:|---:|---:|
-| PyraLM-50M | 49,81M | 36,47 | 58,92 | 32,34 | 65,45 | 61,80 |
-| Kyro-2-45M | 45,35M | 35,38 | 46,84 | 26,02 | 66,59 | 45,20 |
-| Boris-2-50M | 48,95M | 34,77 | 48,32 | 26,79 | 67,25 | 38,90 |
-| Nessim-48M | 48,13M | 35,39 | 47,69 | 26,28 | 63,49 | 38,20 |
-| Mantis-50M | 49,32M | 34,24 | 44,61 | 26,37 | 65,89 | 35,30 |
+Puntuaciones agregadas declaradas por el autor: Open SLM II (AM4) = 22,86; BETU Overall = 35,64; ArithMark-4 = 37,02%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,2 GB en FP32 (49,8M de parámetros × 4 bytes ≈ 199 MB), más el overhead de activaciones y del runtime; en BF16/FP16 se reduce a unos 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona sobradamente en RTX 4090, A100 o H100, aunque el modelo está muy por debajo de su capacidad.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1050, RTX 2060, RTX 3060, etc.) e incluso en CPU.
-- Opciones de despliegue: transformers (librería declarada), con soporte de `custom_code` para cargar `PyraLMNextForCausalLM`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño, se espera inferencia en tiempo real en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en FP32: aproximadamente 200 MB para los pesos (49,8M × 4 bytes), más overhead de activaciones y contexto; el repositorio ocupa 0,2 GB.
+- VRAM estimada en FP16/BF16: aproximadamente 100 MB para pesos, más activaciones.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; también funciona en CPU.
+- Cabe holgadamente en GPUs consumer de gama baja e incluso en entornos sin GPU.
+- Opciones de despliegue: transformers con custom_code (requiere confiar en código remoto); no se reportan integraciones con vLLM, llama.cpp, Ollama o TGI, y la arquitectura personalizada puede requerir adaptaciones para esos motores.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---:|---:|---|---|---|
-| PyraLM-50M | 49,81M | 1.024 | MIT | Hugging Face, ModelScope | Arquitectura propia PyraLMNext, FFN piramidal |
-| Kyro-2-45M | 45,35M | no disponible | no disponible | Hugging Face | Resultados en Open SLM Leaderboard |
-| Boris-2-50M | 48,95M | no disponible | no disponible | Hugging Face | Resultados en Open SLM Leaderboard |
-| Nessim-48M | 48,13M | no disponible | no disponible | Hugging Face | Resultados en Open SLM Leaderboard |
-| Mantis-50M | 49,32M | no disponible | no disponible | Hugging Face | Resultados en Open SLM Leaderboard |
+Comparativa con pares de la categoría 25M ≤ parámetros < 50M según los datos del leaderboard Open SLM recogidos en la model card:
 
-En la comparativa de rendimiento, PyraLM-50M obtiene el mejor ARC-Easy (58,92) y ARC-Challenge (32,34) del grupo, mientras que Boris-2-50M le supera ligeramente en PIQA (67,25 frente a 65,45). En HellaSwag queda en cabeza con 36,47.
+| Modelo | Parametros | Contexto | Open SLM II | HellaSwag | ARC-E | ARC-C | PIQA | Licencia |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| PyraLM-50M | 49,81M | 1.024 | 22,86 | 36,47 | 58,92 | 32,34 | 65,45 | MIT |
+| Kyro-3-50M | 50,00M | no disponible | 20,97 | 36,81 | 50,46 | 27,90 | 66,32 | no disponible |
+| Kyro-2.5-50M | 49,99M | no disponible | 19,58 | 36,89 | 48,53 | 25,94 | 65,83 | no disponible |
+| Boris-2-50M | 48,95M | no disponible | 17,86 | 34,77 | 48,32 | 26,79 | 67,25 | no disponible |
+| Nessim-48M-Base | 48,13M | no disponible | 17,52 | 35,39 | 47,69 | 26,28 | 63,49 | no disponible |
+
+PyraLM-50M destaca en ARC-Easy, ARC-Challenge y ArithMark-3.0 frente a sus pares, mientras que en HellaSwag y PIQA queda ligeramente por detrás de algunos modelos Kyro y Boris.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones: no sigue instrucciones de forma fiable ni mantiene diálogos multi-turno.
-- Contexto muy limitado (1.024 tokens), insuficiente para documentos largos o conversaciones extensas.
-- Solo inglés; no se documenta soporte de otros idiomas.
-- Riesgo elevado de alucinación y de generar texto incoherente en tareas complejas, dado su tamaño y su naturaleza de modelo base.
-- Los resultados de benchmarks son autodeclarados y no verificados de forma independiente; deben interpretarse con cautela.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado desde cero con datos no especificados, es probable que herede sesgos del corpus de entrenamiento.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte.
-- La arquitectura requiere `trust_remote_code` para cargarse en transformers, lo que implica ejecutar código del autor.
-- No hay variantes cuantizadas publicadas (GGUF, GPTQ, AWQ), lo que limita su despliegue en runtimes ligeros como llama.cpp u Ollama.
-- El checkpoint es un único checkpoint de entrenamiento sin promediar, lo que puede afectar a la estabilidad de la generación.
+- Modelo entrenado únicamente en inglés; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
+- Contexto limitado a 1.024 tokens, insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
+- Riesgo elevado de alucinación y de incoherencia factual por su tamaño reducido (menos de 50M de parámetros).
+- Los benchmarks declarados no están verificados por terceros y proceden de evaluación local en FP32; deben interpretarse con cautela.
+- Requiere custom_code y confiar en código remoto al cargarse con transformers, lo que implica revisar el código antes de usarlo en producción.
+- No se dispone de información sobre el dataset de entrenamiento, por lo que no pueden evaluarse sesgos específicos ni riesgos de contaminación.
+- Licencia MIT: permite uso comercial y modificación, pero sin garantías por parte del autor.
+- No se reportan cuantizaciones oficiales ni soporte en motores de inferencia optimizados, lo que puede limitar su despliegue en producción.
+- El checkpoint es un único punto de entrenamiento sin promediar; no se documenta estabilidad ni reproducibilidad del entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EmotionMachine/PyraLM-50M
-- Colección de la familia PyraLM: https://huggingface.co/collections/EmotionMachine/pyralm-6b19157f5cf447a70addb1a0
-- PyraLM-100M: https://huggingface.co/EmotionMachine/PyraLM-100M
+- Hugging Face: https://huggingface.co/EmotionMachine/PyraLM-50M
+- ModelScope: https://modelscope.cn/models/Lazyshu/PyraLM-50M
+- Colección PyraLM: https://huggingface.co/collections/Lazyshu/pyralm-6b1511eb1966063404be1685
 - PyraLM-10M-v2: https://huggingface.co/EmotionMachine/PyraLM-10M-v2
 - PyraLM-10M: https://huggingface.co/EmotionMachine/PyraLM-10M
 - PyraLM-3M: https://huggingface.co/EmotionMachine/PyraLM-3M
-- Espejo en ModelScope: https://modelscope.cn/models/Lazyshu/PyraLM-50M
-- Pares comparados: https://huggingface.co/Astrosully/Kyro-2-45M, https://huggingface.co/opencerebral/Boris-2-50M, https://huggingface.co/Nessim/Nessim-48M-Base, https://huggingface.co/kash8080/Mantis-50M-Base
-- Open SLM Leaderboard: no disponible (no se proporciona URL directa en la información disponible)
+- Kyro-3-50M (comparativa): https://huggingface.co/Astrosully/Kyro-3-50M
+- Boris-2-50M (comparativa): https://huggingface.co/opencerebral/Boris-2-50M
+- Nessim-48M-Base (comparativa): https://huggingface.co/Nessim/Nessim-48M-Base

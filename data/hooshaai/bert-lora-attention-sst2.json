@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Text Classification Models - Hugging Face",
-      "url": "https://huggingface.co/models?pipeline_tag=text-classification&p=2&sort=trending",
-      "snippet": "pipecat-ai/tone-models. Text Classification • Updated 14 days ago • 10 ... tahamajs/bert-nystrom-attention-sst2. Text Classification • Updated about 15 ..."
-    }
-  ]
+  "sources": []
 }

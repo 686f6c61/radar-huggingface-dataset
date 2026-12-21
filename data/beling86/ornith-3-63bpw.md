@@ -2,103 +2,93 @@
 
 ## Resumen
 
-Ornith-3.63BPW es una cuantización mixta de precisión del modelo Ornith-1.5-122B, un fine-tune del Qwen3.5-122B-A10B, publicada por el usuario Beling86. El checkpoint reduce el modelo original a un tamaño de 51,68 GiB con una media de 3,63 bits por peso, combinando expertos en W3A16 y W4A16, proyecciones de atención en W8A16 y componentes críticos (routers, expertos compartidos, embeddings, LM head y normas) en BF16. La cuantización se realizó con AutoRound 0.16.1 (SignRound) sobre 512 muestras de calibración de 2.048 tokens, cubriendo chat, código, razonamiento y contexto largo.
+Ornith-3.63BPW es una cuantización mixta de precisión del modelo Ornith-1.5-122B (un fine-tune de Qwen3.5-122B-A10B), publicada por el usuario Beling86 en Hugging Face. La cuantización se ha realizado con AutoRound 0.16.1 (algoritmo SignRound) y está orientada a su despliegue en vLLM, con un checkpoint de 51,7 GiB y una media de 3,63 bits por peso considerando pesos empaquetados, escalas, puntos cero y las partes en BF16.
 
-El modelo es de tipo texto únicamente: se ha eliminado la torre de visión y la capa MTP del modelo base. Está pensado para servir con vLLM y requiere un parche incluido en el repositorio (`vllm-patch.py`) que corrige un bug del parser INC de vLLM al manejar anchos de bits mixtos por experto en capas MoE fusionadas. Sin ese parche, todas las capas MoE caen al ancho global de 4 bits y provocan OOM de CUDA durante la construcción del modelo.
-
-Su relevancia radica en que permite ejecutar un MoE de gran tamaño con calidad próxima al BF16 (KL medio de 0,15684 y acuerdo top-1 del 89,93% en la evaluación del autor) a un coste de memoria notablemente menor, aunque la validación de carga y generación en vLLM no fue verificada por el pipeline de cuantización en esta release.
+El modelo es de tipo MoE (Mixture of Experts) y es solo texto: se han eliminado la torre de visión y la capa MTP del modelo base. Su relevancia radica en que comprime un modelo de 122B parámetros totales hasta un tamaño manejable para servidores con GPU de alta capacidad, manteniendo una fidelidad razonable frente al BF16 original (KL medio de 0,168 y 89,1 % de acuerdo top-1 en el conjunto de evaluación). La cuantización emplea una distribución de precisión por capas: expertos enrutados en W4A16 y W3A16 según la capa, proyecciones de atención y DeltaNet en W8A16, y routers, expertos compartidos, embeddings, LM head y normas en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen3_5_moe) con capas Gated-DeltaNet y atención completa |
-| Parametros totales | 15.344.609.280 (según safetensors del checkpoint cuantizado) |
-| Parametros activos | no disponible (el modelo base se denomina 122B-A10B, pero no se detalla en la información proporcionada) |
+| Arquitectura | MoE (Qwen3.5 MoE, `qwen3_5_moe_text`), con capas Gated-DeltaNet y atención completa |
+| Parametros totales | 122B (modelo base Ornith-1.5-122B); parámetros activos no disponibles |
+| Parametros activos | no disponible (el nombre del base sugiere ~10B activos, sin confirmar en la ficha) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | AutoRound mixta: W4A16 (grupo 128, simétrico) en capas 0, 1, 2, 46, 47; W3A16 (grupo 128, simétrico) en las otras 43 capas; W8A16 en proyecciones Gated-DeltaNet y atención completa; BF16 en routers, expertos compartidos, `in_proj_a/b`, embeddings, LM head y normas |
+| Tipos de cuantizacion | AutoRound mixta: W4A16, W3A16, W8A16 (grupo 128, simétrica) y BF16; 3,63 BPW promedio |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (formato `auto_round:auto_gptq`), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Ornith-1.5-122B, un fine-tune de Qwen3.5-122B-A10B, que emplea una arquitectura MoE con capas híbridas: proyecciones Gated-DeltaNet (atención lineal) junto con capas de atención completa. La cuantización preserva esta estructura y aplica distintos anchos de bits según la sensibilidad de cada componente: los expertos enrutados de las capas iniciales y finales (0, 1, 2, 46, 47) se mantienen en 4 bits, mientras que las 43 capas intermedias se comprimen a 3 bits; las proyecciones de atención y DeltaNet quedan en 8 bits y los elementos críticos para el enrutamiento y la salida permanecen en BF16.
+El modelo base es Ornith-1.5-122B, un fine-tune de Qwen3.5-122B-A10B, que emplea una arquitectura MoE con capas Gated-DeltaNet (atención lineal/estado-espacio híbrida) combinadas con capas de atención completa. Esta ficha corresponde a una cuantización, no a un entrenamiento nuevo: el proceso de cuantización usó AutoRound 0.16.1 (SignRound) con 96 muestras de calibración de 3072 tokens cada una, cubriendo chat, código, razonamiento y contexto largo, usando la plantilla de chat del propio modelo. El formato de salida es `auto_round:auto_gptq`.
 
-El proceso de cuantización usó AutoRound 0.16.1 con el algoritmo SignRound, 400 iteraciones por bloque y 512 muestras de calibración de 2.048 tokens con la plantilla de chat del propio modelo, cubriendo dominios de chat, código, razonamiento y contexto largo. El autor reporta varias puertas de validación superadas: cobertura, consistencia del layout empaquetado frente al config, puntos cero frente a `sym`, consistencia de grupos fusionados, tamaño ≤ 52,0 GiB, conformidad del plan y recarga estricta sin claves faltantes para la evaluación KL. No se dispone de información sobre el entrenamiento original del modelo base (número de tokens, composición del dataset, RLHF/DPO).
+La distribución de precisión es heterogénea: las capas 0, 1, 2, 46 y 47 tienen expertos enrutados en W4A16; las otras 43 capas los tienen en W3A16; las proyecciones de Gated-DeltaNet y atención completa están en W8A16; y routers, expertos compartidos, controles de decaimiento de DeltaNet (`in_proj_a/b`), embeddings, LM head y normas se mantienen en BF16. Los expertos de 2/3 bits se ejecutan con kernels Humming y las capas de 4/8 bits con Marlin en vLLM. La torre de visión y la capa MTP del modelo base se han eliminado, por lo que el modelo es exclusivamente de texto.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general, heredada del modelo base Ornith-1.5-122B.
-- Razonamiento y matemáticas: la calibración incluyó dominios de math y reasoning, y la evaluación KL cubre estos dominios por separado.
-- Generación de código: dominio incluido en calibración y evaluación (acuerdo top-1 del 94,35% en código).
-- Procesamiento de contexto largo: las muestras de calibración incluyen contexto largo, aunque la longitud de contexto soportada no se detalla.
-- Enrutamiento MoE con routers en BF16, lo que preserva la selección de expertos frente a la cuantización.
-- Capacidades multimodales: no disponibles en este checkpoint (torre de visión eliminada).
-- Tool calling, function calling, agentes y modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional y de razonamiento (el modelo base está orientado a chat, código y razonamiento).
+- Generación de código, con buen acuerdo top-1 frente a BF16 en el dominio de código (93,8 %).
+- Razonamiento matemático (acuerdo top-1 del 89,6 % frente a BF16 en matemáticas).
+- Procesamiento de contexto largo (la calibración incluyó muestras de contexto largo, aunque la longitud máxima de contexto no está especificada).
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en vLLM.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Tool calling / function calling: no disponible explícitamente en la información.
+- Capacidades de visión o audio: no disponibles (la torre de visión fue eliminada).
 
 ## Casos de uso
 
-- Despliegue de un MoE de gran tamaño en infraestructura con VRAM limitada: el checkpoint de 51,68 GiB con 3,63 bits por peso permite servir el modelo en una sola GPU de 80 GB (A100/H100) con margen para KV cache, algo inviable con el BF16 original.
-- Servicio de chat conversacional de alta concurrencia: con vLLM y el parche incluido, el modelo puede atender múltiples sesiones multi-turno; la evaluación KL en dominio chat muestra un acuerdo top-1 del 91,16%, lo que indica degradación mínima frente a BF16.
-- Asistencia en programación: el dominio de código presenta el mejor acuerdo top-1 (94,35%) y una perplejidad BF16→cuantizado de 1,512→1,616, por lo que es adecuado para autocompletado y generación de código en producción.
-- Razonamiento matemático y resolución de problemas: el dominio math mantiene un acuerdo top-1 del 89,95%, adecuado para pipelines de resolución de problemas donde se prioriza el coste de inferencia.
-- Procesamiento de documentos largos: al haberse calibrado con muestras de contexto largo, el modelo puede emplearse en resumen y extracción sobre entradas extensas, siempre que se confirme la ventana de contexto real del modelo base.
-- Experimentación e investigación en cuantización: el repositorio incluye métricas de fidelidad detalladas (KL por dominio, perplejidad, acuerdo top-1) y un parche documentado, lo que lo convierte en un caso de estudio útil para investigar el impacto de la cuantización mixta por experto en MoE.
-- Evaluación comparativa de kernels: los expertos de 2/3 bits se ejecutan en kernels Humming y las capas de 4/8 bits en Marlin, lo que permite medir el rendimiento de distintos kernels dentro del mismo modelo.
+- Servicio de chat conversacional en producción: el modelo puede atender conversaciones multi-turno con la plantilla de chat del base, desplegado en vLLM con `--dtype bfloat16` y el parche `vllm-patch.py` incluido en el repo.
+- Asistencia de código en pipelines de desarrollo: su alta fidelidad en el dominio de código (93,8 % de acuerdo top-1 con BF16) lo hace adecuado para autocompletado y generación de código en herramientas internas, siempre que se valide el comportamiento en producción.
+- Razonamiento matemático y resolución de problemas: utilizable en aplicaciones educativas o de análisis que requieran cadenas de razonamiento, con la advertencia de que la fidelidad en matemáticas es del 89,6 % top-1 frente al BF16.
+- Procesamiento de documentos largos: la calibración incluyó contexto largo, por lo que es apto para resúmenes y análisis de documentos extensos, aunque la longitud máxima de contexto debe confirmarse en el modelo base.
+- Evaluación de técnicas de cuantización: el repo incluye métricas detalladas de KL por dominio (chat, código, matemáticas, prosa), lo que lo convierte en un caso de estudio para investigadores que comparen métodos de cuantización mixta.
+- Despliegue en servidores con GPU de gran memoria: al ocupar 51,7 GiB en disco y requerir kernels específicos (Humming/Marlin), es adecuado para clústeres con GPU de 80 GB o superiores donde no cabe la versión BF16 completa.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks de tareas estándar (MMLU, HumanEval, GSM8K), sino métricas de fidelidad de la cuantización frente al BF16 mediante KL de vocabulario completo con teacher forcing sobre 24 secuencias de 1.024 tokens:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente al BF16 original (KL de vocabulario completo, teacher-forced, sobre 24 × 1024 tokens):
 
-| Dominio | Posiciones | KL medio | KL mediana | KL P99 | Acuerdo top-1 | PPL BF16 → cuantizado |
+| Dominio | Posiciones | KL medio | KL mediana | KL P99 | Acuerdo top-1 | PPL bf16 → quant |
 |---|---:|---:|---:|---:|---:|---:|
-| all | 24552 | 0,15684 | 0,00937 | 2,7526 | 89,93% | 3,290 → 3,405 |
-| chat | 10230 | 0,07439 | 0,01468 | 1,0472 | 91,16% | 4,635 → 4,642 |
-| code | 5115 | 0,17265 | 0,00016 | 3,9759 | 94,35% | 1,512 → 1,616 |
-| math | 5115 | 0,18199 | 0,00536 | 3,2926 | 89,95% | 2,524 → 2,564 |
-| prose | 4092 | 0,31176 | 0,07074 | 3,1415 | 81,28% | 5,147 → 5,678 |
+| all | 24552 | 0,168 | 0,0097 | 2,77 | 89,1 % | 3,30 → 3,48 |
+| chat | 10230 | 0,081 | 0,0153 | 1,22 | 90,4 % | 4,64 → 4,73 |
+| code | 5115 | 0,170 | 0,00018 | 3,92 | 93,8 % | 1,53 → 1,61 |
+| math | 5115 | 0,194 | 0,0054 | 3,27 | 89,6 % | 2,53 → 2,63 |
+| prose | 4092 | 0,349 | 0,085 | 3,03 | 79,2 % | 5,16 → 6,01 |
 
-Global: KL medio 0,15684 (±0,00363), mediana 0,00937, acuerdo top-1 89,93%, P99.9 KL 6,8592, máximo 13,642. El dominio de prosa es el más degradado (acuerdo top-1 del 81,28%). No se han publicado resultados de benchmarks de tareas en la información disponible.
+Global: KL medio 0,168 (±0,004), mediana 0,0097, acuerdo top-1 del 89,1 %, P99.9 KL 6,96, máximo 13,4. El pipeline de cuantización no validó la carga ni la generación en vLLM para esta release.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 51,68 GiB en disco; en GPU requiere al menos ~52 GiB para pesos más el espacio de KV cache y activaciones. Una GPU de 80 GB es el objetivo natural.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200; en configuraciones multi-GPU, reparto tensor-parallel con vLLM.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en una sola unidad; requeriría múltiples GPUs o swapping, no soportado de forma práctica por vLLM para este tamaño.
-- Opciones de despliegue: vLLM es el soportado explícitamente, con la condición de ejecutar `vllm-patch.py` antes de servir y usar `--trust-remote-code --dtype bfloat16`. No se menciona soporte para llama.cpp, Ollama, TGI u otros motores.
-- Kernels: expertos de 2/3 bits en Humming; capas de 4/8 bits en Marlin.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor indica que la carga y generación en vLLM no fueron validadas por el pipeline de cuantización en esta release.
+- VRAM estimada para inferencia: el checkpoint ocupa 51,7 GiB; se necesita al menos esa cantidad más overhead de KV cache y activaciones, por lo que se recomienda una GPU de 80 GB (A100 80GB, H100 80GB) o varias GPU.
+- GPU recomendadas: A100 80GB, H100 80GB; no cabe en GPU de consumo (RTX 4090 de 24 GB) ni en GPUs de 48 GB sin fragmentar el modelo.
+- Opciones de despliegue: vLLM (soporte oficial con `vllm-patch.py`), transformers; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Los expertos de 2/3 bits usan kernels Humming y las capas de 4/8 bits usan Marlin en vLLM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-3.63BPW | 15.344.609.280 (checkpoint cuantizado) | no disponible | AutoRound mixta 3/4/8 bits + BF16 | no disponible | safetensors (auto_gptq) |
-| ornith-ai/Ornith-1.5-122B (base) | 122B-A10B (según denominación) | no disponible | BF16 | no disponible | safetensors |
-| Qwen3.5-122B-A10B (origen) | 122B-A10B (según denominación) | no disponible | BF16 | no disponible | safetensors |
+| Ornith-3.63BPW | 122B totales (MoE) | no disponible | KL medio 0,168 vs BF16; 89,1 % top-1 | no disponible | Hugging Face (65 descargas) |
+| Ornith-1.5-122B (BF16) | 122B totales (MoE) | no disponible | Referencia BF16 | no disponible | Hugging Face (base model) |
+| Qwen3.5-122B-A10B | 122B totales, ~10B activos | no disponible | Referencia del linaje | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento de tareas para comparar con alternativas de la misma categoría; la única comparación disponible es la fidelidad KL frente al BF16 del propio modelo base, reportada en la sección de benchmarks.
+No se dispone de datos de benchmarks comparativos con otras cuantizaciones (GPTQ, AWQ, GGUF) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está disponible en la información proporcionada; antes de un uso comercial debe verificarse la licencia del modelo base ornith-ai/Ornith-1.5-122B y de Qwen3.5.
-- El checkpoint es solo texto: la torre de visión y la capa MTP han sido eliminadas, por lo que no puede realizar tareas multimodales ni decodificación especulativa con MTP.
-- La carga y generación en vLLM no fueron validadas por el pipeline de cuantización en esta release; el autor lo indica explícitamente.
-- Requiere aplicar `vllm-patch.py` antes de servir; sin el parche, el parser INC de vLLM asigna contenedores de 4 bits a los expertos de 3 bits y se produce OOM de CUDA durante la construcción del modelo.
-- El dominio de prosa es el más afectado por la cuantización (acuerdo top-1 del 81,28%, PPL 5,147 → 5,678), por lo que la generación literaria o de texto libre puede degradarse más que en chat o código.
-- La evaluación de fidelidad se realizó sobre un conjunto pequeño (24 secuencias de 1.024 tokens, 24.552 posiciones) y con teacher forcing; no sustituye a una evaluación de tareas completa.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; deben asumirse los del modelo base.
-- Idiomas soportados no disponibles; no se puede garantizar un rendimiento multilingüe concreto.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica ausencia de validación comunitaria independiente.
-- El autor advierte que el parche específico de arquitectura KDA incluido en el script no aplica a Ornith y reporta "not applicable"; debe revisarse antes de reutilizarlo con otros checkpoints.
+- La cuantización introduce degradación medible: en prosa el acuerdo top-1 cae al 79,2 % y la perplejidad sube de 5,16 a 6,01; el peor caso de KL alcanza 13,4.
+- El pipeline de cuantización no validó la carga ni la generación en vLLM para esta release; es necesario aplicar `vllm-patch.py` (idempotente, con `--check` y `--revert`) para el parser de INC en capas `RoutedExperts` de ancho de bits mixto.
+- El parche específico de arquitectura KDA incluido en el script no aplica a Ornith y reporta "not applicable".
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe verificarse antes de producción.
+- Idiomas soportados no disponibles.
+- Longitud de contexto no disponible.
+- Al ser un modelo solo texto, no soporta visión ni audio.
+- Riesgo de alucinación no cuantificado en la información disponible; la degradación en prosa sugiere mayor riesgo en tareas generativas abiertas.
+- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Beling86/Ornith-3.63BPW
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B
-- Repositorio de AutoRound: no disponible en la información proporcionada
-- Documentación de vLLM: no disponible en la información proporcionada
-- Paper o blog del modelo: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada

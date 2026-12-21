@@ -2,93 +2,105 @@
 
 ## Resumen
 
-`faster-whisper-medium-sindhi-int8` es una version cuantizada a INT8 en formato CTranslate2 del modelo de reconocimiento automatico del habla (ASR) Whisper-medium de OpenAI, ajustado especificamente para transcribir sindhi hablado a escritura perso-arabe (`سنڌي`). Lo publica el usuario sahillatif0 y deriva del modelo base `sahillatif0/whisper-medium-sindhi`, que a su vez parte de `openai/whisper-medium` (769 millones de parametros).
+Faster-whisper-medium-sindhi-int8 es una versión cuantizada a INT8, en formato CTranslate2, del modelo de reconocimiento automático del habla (ASR) Whisper-medium de OpenAI, ajustado específicamente para transcribir voz en sindhi a escritura perso-árabe (سنڌي). Lo publica el usuario sahillatif0 y deriva de su propio modelo base `sahillatif0/whisper-medium-sindhi`, que a su vez parte de `openai/whisper-medium` (769 millones de parámetros).
 
-El modelo resuelve un problema concreto: Whisper-medium original obtiene tasas de error superiores al 100 % en sindhi y alucina texto en devanagari, jemer o ingles. Tras el ajuste fino con LoRA sobre FLEURS (`sd_in`) y Rasa, este modelo alcanza un 19,97 % de WER y un 8,60 % de CER en el conjunto de test de FLEURS, y un 17,50 % de WER en voces no vistas. Su relevancia radica en que ofrece inferencia en CPU con un peso de solo 738 MB y un consumo de RAM de aproximadamente 1,5 a 2 GB, lo que facilita el despliegue en entornos sin GPU o de bajos recursos.
+El modelo resuelve un problema concreto de las lenguas de bajos recursos: el Whisper-medium original obtiene más del 100 % de WER en sindhi y suele alucinar texto en devanagari, jemer o inglés. Este ajuste reduce el WER al 19,97 % en FLEURS (`sd_in`, test) y al 8,22 % en Rasa (validación retenida), manteniendo la salida en escritura perso-árabe con caracteres propios del sindhi.
+
+Su relevancia práctica radica en que el paquete pesa 738 MB en INT8 (frente a 1,46 GB en FP16) y está pensado para inferencia en CPU con `faster-whisper`, con un consumo de RAM estimado de 1,5 a 2 GB, lo que permite desplegarlo en entornos sin GPU, equipos de gama baja o nodos de borde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper-medium), exportado a CTranslate2 |
-| Parametros totales | 769 millones (heredados de `openai/whisper-medium`) |
+| Arquitectura | Transformer encoder-decoder de Whisper (whisper-medium) |
+| Parametros totales | 769 millones (modelo base `openai/whisper-medium`) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 segundos propia de Whisper) |
-| Tipos de cuantizacion | INT8 (este repositorio); tambien existen variantes FP16 en CTranslate2 y safetensors |
-| Idiomas soportados | Sindhi (`sd`), con decodificacion forzada a escritura perso-arabe |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (CTranslate2); el repositorio base ofrece tambien FP16 |
+| Idiomas soportados | sindhi (sd), escritura perso-arabe |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | CTranslate2 INT8 (738 MB); repositorios hermanos en CTranslate2 FP16 y safetensors FP16 |
+| Formato de pesos | CTranslate2 (INT8); el repo base en safetensors FP16 |
+| Tamano del repositorio | 0,8 GB (738 MB de pesos) |
+| Libreria de inferencia | ctranslate2 / faster-whisper |
+| Tarea | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura estandar de Whisper: un transformer encoder-decoder orientado a tareas de secuencia a secuencia sobre espectrogramas de audio de 30 segundos. El ajuste fino se realizo mediante LoRA con rango 32, alpha 64 y modulos objetivo `q_proj`, `v_proj`, `k_proj`, `out_proj`, `fc1` y `fc2`, que posteriormente se fusionaron en pesos independientes.
+El modelo se basa en la arquitectura estándar de Whisper-medium: un transformer encoder-decoder con 769 millones de parámetros, entrenado originalmente por OpenAI para transcripción y traducción de voz multilingüe. Sobre esa base se realizó un ajuste fino con LoRA (`r=32`, `lora_alpha=64`, con módulos objetivo `q_proj`, `v_proj`, `k_proj`, `out_proj`, `fc1` y `fc2`), posteriormente fusionado en los pesos finales.
 
-Los datos de entrenamiento fueron 3.443 clips de `google/fleurs` (`sd_in`) y 4.500 clips de `ai4bharat/Rasa` transliterados a escritura perso-arabe. No se menciona el uso de RLHF ni DPO. La innovacion practica del repositorio es la exportacion a CTranslate2 INT8 con paridad de precision: el CER de PyTorch FP16 frente a CTranslate2 INT8 es de 5,42 % en radio sindhi no vista, y de 5,47 % entre FP16 e INT8 en CTranslate2, con una inferencia en CPU aproximadamente dos veces mas rapida y la mitad de tamano de descarga.
+Los datos de entrenamiento combinan `google/fleurs` (`sd_in`, 3.443 clips de entrenamiento) y `ai4bharat/Rasa` (4.500 clips de sindhi transliterados a escritura perso-árabe). El modelo resultante se convirtió a CTranslate2 y se cuantizó a INT8, lo que reduce el tamaño a la mitad y acelera la inferencia en CPU aproximadamente 2 veces respecto a FP16, con una degradación de CER mínima (5,42 % vs. 5,47 % en una muestra de radio sindhi no vista de 25 segundos).
+
+Para evitar repeticiones y alucinaciones, la model card recomienda forzar `language="sd"`, desactivar timestamps (`without_timestamps=True`) y aplicar `no_repeat_ngram_size=6` y `repetition_penalty=1.05`.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en sindhi con salida en escritura perso-arabe, preservando caracteres especificos como `ڪ`, `ک`, `ڳ`, `ٻ`, `ڏ`, `ڇ`, `ڻ` y `ڱ`.
-- Decodificacion con haz de busqueda (beam size 5) y guardrails recomendados: `language="sd"`, `without_timestamps=True`, `no_repeat_ngram_size=6` y `repetition_penalty=1.05`.
-- Filtrado de actividad de voz (VAD) integrado en `faster-whisper`.
-- Inferencia en CPU con cuantizacion INT8 y en GPU con FP16 o INT8_FP16.
-- Capacidad multilingue limitada: el modelo esta forzado a decodificar en sindhi, por lo que otra lengua se transcribira foneticamente en perso-arabe.
-- No dispone de tool calling, modo de razonamiento ni capacidades de vision o audio mas alla de la transcripcion.
+- Transcripción automática de voz en sindhi a escritura perso-árabe (سنڌي), preservando caracteres propios como ڪ, ک, ڳ, ٻ, ڏ, ڇ, ڻ y ڱ.
+- Reconocimiento de voz sobre audio limpio de lectura y estudio, con buen rendimiento en voces no vistas (17,50 % de WER en SaUrSiSynth zero-shot).
+- Inferencia en CPU con `faster-whisper` y `compute_type="int8"`, pensada para entornos sin GPU.
+- Filtrado de voz (VAD) y decodificación con beam search (5 beams recomendados).
+- No es un modelo multilingüe: el decodificador está forzado a sindhi y no cubre otras lenguas.
+- No dispone de capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripcion de emisiones de radio sindhi: el modelo se evaluo sobre radio sindhi no vista con un CER de 5,42 %, lo que lo hace adecuado para archivar y subtitular contenido radiofonico en entornos con CPU.
-- Subtitulado de videos en sindhi: con `without_timestamps=True` y decodificacion en haz de 5, se pueden generar transcripciones limpias para plataformas de video con recursos limitados.
-- Atencion al cliente por voz en sindhi: el bajo consumo de RAM (1,5-2 GB) permite desplegar el modelo en servidores modestos para transcribir llamadas y alimentar sistemas de analisis.
-- Procesamiento de audio en dispositivos perifericos: el tamano de 738 MB y la inferencia en CPU habilitan su ejecucion en portatiles o equipos sin GPU para aplicaciones de dictado.
-- Generacion de datasets de habla sindhi: el modelo puede transcribir grabaciones para crear corpus etiquetados en perso-arabe, utiles para entrenar otros sistemas ASR de bajos recursos.
-- Investigacion en ASR de bajos recursos: sirve como linea base reproducible para comparar tecnicas de ajuste fino y cuantizacion en lenguas con pocos datos.
-- Accesibilidad: conversion de audio a texto para personas con discapacidad auditiva en comunidades sindhi parlantes, con despliegue local sin dependencia de servicios en la nube.
+- Transcripción de audio en sindhi en entornos sin GPU: el modelo cabe en 1,5-2 GB de RAM y se ejecuta en CPU con `faster-whisper`, lo que permite transcribir grabaciones en portátiles, mini-PC o nodos de borde.
+- Digitalización de archivos de radio y televisión en sindhi: con 738 MB de pesos y soporte de VAD, se puede procesar audio de emisiones a granel en servidores modestos.
+- Subtitulado y accesibilidad en contenido sindhi: la salida en perso-árabe permite generar subtítulos para vídeos y materiales educativos en esa lengua.
+- Aplicaciones de voz para atención ciudadana en Pakistán: transcripción de consultas o mensajes de voz en sindhi para su posterior procesamiento textual.
+- Investigación lingüística y corpus de bajos recursos: generación de transcripciones para construir o ampliar corpus de sindhi con un modelo abierto y de licencia permisiva.
+- Integración en pipelines de transcripción como alternativa ligera a Whisper-medium FP16: al reducir el tamaño a la mitad y mantener CER comparable, encaja en contenedores con límites estrictos de memoria.
+- Prototipado de asistentes de voz en sindhi: combinado con un modelo de texto posterior, permite construir un pipeline STT + LLM para respuestas en sindhi.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) con decodificacion en haz de 5 y texto perso-arabe normalizado:
+Datos declarados por el autor en la model card (WER y CER, decodificación con 5 beams, texto normalizado en perso-árabe):
 
-| Conjunto de evaluacion | Clips | Base `openai/whisper-medium` (WER / CER) | Este modelo (WER / CER) |
+| Split de evaluacion | Clips | Base `openai/whisper-medium` (WER / CER) | Este modelo (WER / CER) |
 |---|---:|---:|---:|
 | `google/fleurs` (`sd_in` test, todos) | 980 | ~100 %+ | 19,97 % / 8,60 % |
-| `google/fleurs` (`sd_in` test, sindhi puro sin latin ni digitos) | 737 | no disponible | 16,17 % / 5,56 % |
+| `google/fleurs` (`sd_in` test, solo sindhi puro) | 737 | no disponible | 16,17 % / 5,56 % |
 | `ai4bharat/Rasa` (validacion retenida) | 500 | no disponible | 8,22 % / 2,35 % |
-| `SaUrSiSynth` test no visto (voces zero-shot) | 269 | 101,25 % / 90,45 % | 17,50 % / 8,79 % |
-| Barrido de ruido FLEURS (limpio / 15 dB / 10 dB / 5 dB SNR) | 100 | 100,53 % (limpio) | 26,03 % / 29,19 % / 33,35 % / 40,50 % |
+| `SaUrSiSynth` test (voces zero-shot) | 269 | 101,25 % / 90,45 % | 17,50 % / 8,79 % |
+| Barrido de ruido FLEURS 100 clips (limpio / 15 dB / 10 dB / 5 dB SNR) | 100 | 100,53 % (limpio) | 26,03 % / 29,19 % / 33,35 % / 40,50 % |
 
-Paridad de cuantizacion en radio sindhi no vista (25 s): CER de 5,42 % entre PyTorch FP16 y CTranslate2 INT8, y 5,47 % entre CTranslate2 FP16 e INT8.
+Paridad de cuantización CTranslate2 (radio sindhi no vista de 25 s): CER de 5,42 % en PyTorch FP16 frente a 5,47 % en CTranslate2 INT8, con inferencia en CPU aproximadamente 2 veces más rápida y la mitad de tamaño de descarga.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; en CPU consume aproximadamente 1,5 a 2 GB de RAM.
-- GPU recomendadas: cualquier GPU compatible con CTranslate2; el modelo tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 o superiores, aunque su diseno prioriza CPU.
-- Opciones de despliegue: `faster-whisper` con CTranslate2 (CPU `int8` o GPU `float16`/`int8_float16`); la variante safetensors se usa con `transformers`.
-- Latencia y throughput: no se publican cifras concretas; el autor indica que CTranslate2 INT8 es aproximadamente dos veces mas rapido en CPU que FP16.
+- VRAM estimada para inferencia: no requiere GPU; en CPU consume aproximadamente 1,5-2 GB de RAM con INT8.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM si se usa el export FP16; no hay requisitos específicos publicados.
+- Cabe en GPU de consumo: sí, en tarjetas como GTX 1650, RTX 3050 o superiores si se usa la variante FP16; en INT8 está orientado a CPU.
+- Opciones de despliegue: `faster-whisper` con backend CTranslate2 (recomendado por el autor); el repo base en safetensors permite usar `transformers`.
+- Latencia y throughput: no se publican cifras absolutas; el autor indica que INT8 es aproximadamente 2 veces más rápido en CPU que FP16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | WER FLEURS sd_in | Licencia | Formato |
-|---|---:|---|---:|---|---|
-| `sahillatif0/faster-whisper-medium-sindhi-int8` (este) | 769 M | 30 s | 19,97 % | CC-BY-4.0 | CTranslate2 INT8 |
-| `sahillatif0/whisper-medium-sindhi` | 769 M | 30 s | no disponible | CC-BY-4.0 | safetensors FP16 |
-| `openai/whisper-medium` | 769 M | 30 s | ~100 %+ | MIT (modelo base) | safetensors |
-| `sahillatif0/faster-whisper-medium-sindhi` | 769 M | 30 s | no disponible | CC-BY-4.0 | CTranslate2 FP16 |
+| Modelo | Parametros | Contexto | WER FLEURS sd_in | Licencia | Formato |
+|---|---|---|---|---|---|
+| `sahillatif0/faster-whisper-medium-sindhi-int8` | 769 M | no disponible | 19,97 % | CC-BY-4.0 | CTranslate2 INT8 (738 MB) |
+| `sahillatif0/faster-whisper-medium-sindhi` | 769 M | no disponible | no disponible (mismo ajuste, FP16) | CC-BY-4.0 | CTranslate2 FP16 (1,46 GB) |
+| `sahillatif0/whisper-medium-sindhi` | 769 M | no disponible | no disponible (mismo ajuste, PyTorch) | CC-BY-4.0 | safetensors FP16 (1,46 GB) |
+| `openai/whisper-medium` | 769 M | no disponible | ~100 %+ | MIT (modelo base) | safetensors / CTranslate2 |
+
+La diferencia clave frente al Whisper-medium original es la reducción del WER de más del 100 % a cerca del 20 % en sindhi, además de la salida en escritura perso-árabe correcta. Frente a las otras dos variantes del mismo ajuste, este repositorio sacrifica precisión marginal (CER 5,47 % vs. 5,42 %) a cambio de la mitad de tamaño y el doble de velocidad en CPU.
 
 ## Limitaciones y advertencias
 
-- Entrenado principalmente con audio limpio de lectura y estudio; la precision cae con ruido de fondo intenso (5 dB SNR) y con cambio de codigo rapido entre ingles y sindhi.
-- Los acronimos en latin pueden provocar repeticiones si no se aplican los guardrails de decodificacion (`no_repeat_ngram_size=6`, `without_timestamps=True`).
-- Al forzar la decodificacion en sindhi, el habla en otros idiomas (hindi, urdu) se transcribe foneticamente en perso-arabe.
-- Riesgo de alucinacion en segmentos de silencio o audio no relacionado, comun en modelos Whisper.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; es necesario citar al autor y respetar las condiciones de las licencias de los datasets de origen.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
+- Entrenado principalmente con audio limpio de lectura y estudio; la precisión cae con ruido de fondo intenso (40,50 % de WER a 5 dB SNR).
+- El cambio de código inglés-sindhi rápido degrada la calidad de transcripción.
+- Los acrónimos en latín pueden provocar repeticiones si no se aplican las guardas de decodificación (`no_repeat_ngram_size=6`, `without_timestamps=True`).
+- Al forzar la decodificación en sindhi, el habla en otras lenguas (hindi, urdu) se transcribe de forma incorrecta.
+- Riesgo de alucinación en segmentos con silencio o audio muy degradado, aunque menor que en el modelo base.
+- Licencia CC-BY-4.0: permite uso comercial y no comercial con atribución; es necesario citar al autor y respetar las condiciones de la licencia.
+- El modelo tiene solo 27 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es escasa.
+- No se dispone de información sobre sesgos específicos más allá de los heredados del modelo base y de los datasets FLEURS y Rasa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sahillatif0/faster-whisper-medium-sindhi-int8
-- Modelo base ajustado: https://huggingface.co/sahillatif0/whisper-medium-sindhi
+- Modelo base (PyTorch FP16): https://huggingface.co/sahillatif0/whisper-medium-sindhi
 - Variante CTranslate2 FP16: https://huggingface.co/sahillatif0/faster-whisper-medium-sindhi
-- Modelo original: https://huggingface.co/openai/whisper-medium
+- Codigo, entrenamiento y evaluacion: https://github.com/Sahillatif0/sindhi-asr
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
 - Dataset Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
+- Modelo base original: https://huggingface.co/openai/whisper-medium

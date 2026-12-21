@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "linolayani/distilgpt2-finetuned-wikitext2",
+  "slug": "linolayani-distilgpt2-finetuned-wikitext2",
+  "author": "linolayani",
+  "url": "https://huggingface.co/linolayani/distilgpt2-finetuned-wikitext2",
+  "created_at": "2026-12-18T12:13:21.000Z",
+  "updated_at": "2026-12-20T22:42:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gpt2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 66,
+  "trending_score": 0,
+  "parameters": 81912576,
+  "parameters_human": "81.9M",
+  "storage_bytes": 6880821753,
+  "storage_human": "6.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

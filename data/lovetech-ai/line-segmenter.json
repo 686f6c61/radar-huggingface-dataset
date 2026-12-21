@@ -1,0 +1,134 @@
+{
+  "schema": 2,
+  "id": "lovetech-ai/line-segmenter",
+  "slug": "lovetech-ai-line-segmenter",
+  "author": "lovetech-ai",
+  "url": "https://huggingface.co/lovetech-ai/line-segmenter",
+  "created_at": "2026-12-21T02:20:55.000Z",
+  "updated_at": "2026-12-21T02:56:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "pytorch",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "pytorch",
+    "paddlepaddle",
+    "vision",
+    "safetensors",
+    "document-ai",
+    "line-segmentation",
+    "ocr",
+    "historical-documents",
+    "typography",
+    "blackletter",
+    "fraktur",
+    "diacritics",
+    "unet",
+    "bigru",
+    "knowledge-distillation",
+    "lovetech-ai",
+    "image-segmentation",
+    "multilingual",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 435799228,
+  "storage_human": "436 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "fast (1x 23.9M) Pooled Clean-Line Rate",
+      "value": 93.65
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "fast (1x 23.9M) Work-Macro Clean-Line Rate",
+      "value": 89.85
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "fast (1x 23.9M) Strict Pixel-Exact Line Rate",
+      "value": 87.74
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "duo (2x 23.9M) Pooled Clean-Line Rate",
+      "value": 93.66
+    },
+    {
+      "task": "Sealed Historical Book Line & Diacritic Segmentation",
+      "dataset": "Sealed fly-test (35 Strictly Held-Out Unseen Books, 1,624 Columns, 68,644 Lines)",
+      "metric": "duo (2x 23.9M) Strict Pixel-Exact Line Rate",
+      "value": 87.7
+    },
+    {
+      "task": "End-to-End Downstream OCR on Unseen Historical Pages",
+      "dataset": "Sealed blind_v2 (14 Untrained Books, 83 Pages, 4,483 Lines, Fixed OCR Recognizer)",
+      "metric": "fast (1x 23.9M) Weighted OCR CER (Lower Better)",
+      "value": 0.2756
+    },
+    {
+      "task": "End-to-End Downstream OCR on Unseen Historical Pages",
+      "dataset": "Sealed blind_v2 (14 Untrained Books, 83 Pages, 4,483 Lines, Fixed OCR Recognizer)",
+      "metric": "fast (1x 23.9M) Exact-Match Row Rate",
+      "value": 92.13
+    },
+    {
+      "task": "End-to-End Downstream OCR on Unseen Historical Pages",
+      "dataset": "Sealed blind_v2 (14 Untrained Books, 83 Pages, 4,483 Lines, Fixed OCR Recognizer)",
+      "metric": "duo (2x 23.9M) Exact-Match Row Rate",
+      "value": 92.22
+    },
+    {
+      "task": "Exact-GT Out-of-Distribution Synthetic Historical Print",
+      "dataset": "synth_hist_bench_v1 (240 Columns, 5,649 Lines, 2,094 Touching Glyphs, 183 Fonts)",
+      "metric": "fast (1x 23.9M) Clean-Line Rate",
+      "value": 95.17
+    },
+    {
+      "task": "Exact-GT Out-of-Distribution Synthetic Historical Print",
+      "dataset": "synth_hist_bench_v1 (240 Columns, 5,649 Lines, 2,094 Touching Glyphs, 183 Fonts)",
+      "metric": "duo (2x 23.9M) Clean-Line Rate",
+      "value": 95.98
+    },
+    {
+      "task": "Exact-GT Out-of-Distribution Synthetic Historical Print",
+      "dataset": "synth_hist_bench_v1 (240 Columns, 5,649 Lines, 2,094 Touching Glyphs, 183 Fonts)",
+      "metric": "duo (2x 23.9M) Strict Pixel-Exact Rate",
+      "value": 73.91
+    }
+  ],
+  "sources": [
+    {
+      "title": "Save 90% on Soulbound: Online on Steam",
+      "url": "https://store.steampowered.com/app/4369490/Soulbound_Online/",
+      "snippet": "Fight The Anima in Soulbound: Online, an indie Action MMORPG set in a massive open world of distinct zones and cities. Mow down …Read more"
+    }
+  ]
+}

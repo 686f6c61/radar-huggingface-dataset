@@ -2,11 +2,11 @@
 
 ## Resumen
 
-KronLSTM what-if es un modelo de series temporales para la previsión de glucosa en pacientes con diabetes, desarrollado por GlucoseDao. Predice el nivel de glucosa de las próximas diez horas en intervalos de cinco minutos a partir del historial de monitorización continua de glucosa (CGM), insulina basal, bolos de insulina y carbohidratos. Su rasgo diferencial es que responde de forma fisiológicamente coherente a preguntas contrafactuales: una comida anunciada eleva la previsión y una dosis extra de insulina planificada la reduce, algo que los modelos entrenados solo para ajustar la glucosa tienden a hacer mal.
+KronLSTM R.80 es un modelo de series temporales desarrollado por GlucoseDAO que predice la glucosa de un paciente durante las 10 horas siguientes con una resolución de 5 minutos, a partir de su historial de lecturas continuas de glucosa, insulina basal, bolos y carbohidratos. El modelo se publica en formato ONNX con el objetivo explícito de que pueda ejecutarse en un teléfono, y está orientado a la pregunta contrafactual "que pasaria si": anuncia una comida o una dosis extra de insulina y estima el efecto fisiológico resultante.
 
-La arquitectura es una KronLSTM, una red recurrente que procesa el registro del paciente de principio a fin y mantiene una memoria, de modo que cada previsión parte de todo lo ocurrido desde el último hueco de un día en el registro. Se distribuye como un paquete ONNX con dos grafos (`history.onnx` y `decode.onnx`) pensado para ejecutarse en un teléfono, y se entrena sobre MetaboNet, AI-READI y la parte del cohorte iLet excluida de la evaluación.
+Técnicamente es una red recurrente KronLSTM que lee el registro del paciente de principio a fin manteniendo una memoria, de modo que cada predicción parte de todo el historial desde el último hueco de un día. R.80 parte de R.66 (el KronLSTM de 10 horas) y añade un canal de plan para dosis planificadas y una pérdida de consistencia de intervención que penaliza respuestas no fisiológicas, como que una comida anunciada baje la glucosa.
 
-El modelo es relevante para investigación en sistemas de apoyo a la decisión en diabetes, simulación de escenarios y desarrollo de herramientas educativas o de planificación, pero no es un dispositivo médico y no debe usarse para decidir dosis de insulina.
+Su relevancia radica en que los modelos ajustados solo a los datos aprenden que una comida registrada implica insulina posterior y rebajan la predicción; R.66 reducía en 11 mg/dL la predicción a dos horas para una comida anunciada de 60 g. R.80 corrige ese comportamiento a cambio de ceder hasta 1 punto de MARD.
 
 ## Especificaciones tecnicas
 
@@ -14,79 +14,80 @@ El modelo es relevante para investigación en sistemas de apoyo a la decisión e
 |---|---|
 | Arquitectura | KronLSTM (red recurrente con memoria de estado) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | historial desde el último hueco de un día; horizonte de previsión de 10 horas a pasos de 5 minutos |
-| Tipos de cuantizacion | no disponible (los grafos ONNX calculan en float32) |
-| Idiomas soportados | no disponible (modelo numérico de series temporales) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (memoria desde el ultimo hueco de un dia del registro) |
+| Tipos de cuantizacion | no disponible (los grafos ONNX computan en float32) |
+| Idiomas soportados | no aplica (modelo de series temporales) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`history.onnx`, `decode.onnx`) |
+| Formato de pesos | ONNX (dos grafos: `history.onnx` y `decode.onnx`); el modelo de referencia es PyTorch |
 
 ## Arquitectura y entrenamiento
 
-KronLSTM es una red recurrente que lee el registro de un paciente una sola vez, de principio a fin, y conserva una memoria interna. El paquete ONNX separa esa lectura en `history.onnx`, que procesa una hora de registro y actualiza la memoria, y `decode.onnx`, que genera la previsión a partir de la memoria. Los grafos operan en float32, mientras que la ruta de GPU usada para puntuar corre en bfloat16, con diferencias de pocos mg/dL entre ambas.
+El modelo es un KronLSTM, una red recurrente que procesa el registro del paciente una sola vez, de principio a fin, y mantiene una memoria. Cada predicción se calcula desde todo el historial disponible desde el último hueco de un día completo. Se entrenó desde cero por GlucoseDAO: primero R.66 (KronLSTM de 10 horas) y después el entrenamiento what-if que produce R.80. Los datos de entrenamiento provienen de MetaboNet, AI-READI y la parte de la cohorte iLet excluida de la evaluación.
 
-El modelo parte de R.66, la variante KronLSTM de 10 horas, y añade dos mecanismos. Primero, un canal de plan que acepta una dosis que el paciente planea administrarse, dato que los registros reales nunca rellenan. Segundo, una pérdida de consistencia de intervención: en una cuarta parte de los orígenes de entrenamiento se repite la previsión añadiendo una comida o una dosis planificada, y la diferencia debe seguir una pauta fisiológica (una comida no debe cambiar nada antes de ingerirse ni bajar la glucosa; una dosis planificada debe quedar dentro de un factor de dos respecto a la curva de acción de la insulina de referencia para esa persona). Los datos de entrenamiento provienen de MetaboNet, AI-READI y la porción del cohorte iLet excluida de la evaluación.
+R.80 añade dos elementos respecto a R.66: un canal de plan que acepta una dosis que el paciente tiene previsto tomar (dato que los registros reales nunca rellenan) y una pérdida de consistencia de intervención. En una cuarta parte de los orígenes de entrenamiento se recalcula la predicción añadiendo una comida o una dosis planificada, y la diferencia debe seguir la fisiología: una comida no puede modificar nada antes de ingerirse ni bajar la glucosa, y una dosis planificada debe quedar dentro de un factor de dos de la curva de acción de la insulina de referencia para ese paciente.
 
 ## Capacidades
 
-- Previsión de glucosa a 10 horas en pasos de 5 minutos a partir de CGM, insulina basal, bolos y carbohidratos.
-- Respuesta contrafactual a comidas anunciadas: una comida de 60 g eleva la previsión a dos horas en unos 45 mg/dL.
-- Respuesta contrafactual a dosis planificadas: una dosis de 6 U reduce la previsión a dos horas en unos 63 mg/dL.
-- Coherencia temporal de la intervención: una comida anunciada con una hora de antelación no altera la previsión antes de su ingesta.
-- Inferencia en dispositivo mediante ONNX, orientada a ejecución en teléfono.
-- No dispone de tool calling, capacidades de agente, multimodalidad ni soporte multilingüe; es un modelo numérico de series temporales.
+- Predicción de glucosa a 10 horas vista con resolución de 5 minutos.
+- Entrada de historial de glucosa continua, insulina basal, bolos y carbohidratos.
+- Respuesta contrafactual a comidas anunciadas: una comida de 60 g eleva la predicción a dos horas unos 45 mg/dL.
+- Respuesta contrafactual a dosis planificadas: una dosis de 6 U reduce la predicción a dos horas unos 63 mg/dL.
+- Respeto de causalidad temporal: una comida anunciada con una hora de antelación no altera la predicción antes de su ingesta.
+- Ejecución en dispositivo móvil mediante el paquete ONNX.
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües (es un modelo numérico de series temporales).
 
 ## Casos de uso
 
-- Simulación de escenarios what-if para pacientes: el modelo permite comparar la previsión de glucosa con y sin una comida o una dosis planificada, útil en aplicaciones de educación diabetológica que muestran el efecto esperado sin administrar nada real.
-- Herramientas de planificación de comidas: dado un anuncio de ingesta de carbohidratos, el modelo estima la elevación esperada de glucosa a dos horas, lo que permite explorar alternativas antes de comer.
-- Investigación en control glucémico: la pérdida de consistencia de intervención y el canal de plan lo hacen adecuado para estudiar cómo los modelos de previsión responden a contrafactuales, comparando con variantes como R.66.
-- Evaluación de políticas de dosificación en simulación: integrado en un simulador de bucle cerrado, puede generar previsiones ante dosis hipotéticas para analizar estrategias antes de validarlas clínicamente.
-- Aplicaciones móviles de apoyo: al publicarse como ONNX y ejecutarse en float32 en un teléfono, encaja en prototipos de apps que ofrecen previsiones locales sin enviar datos del paciente a un servidor.
-- Docencia y divulgación: sirve para ilustrar de forma cuantitativa el efecto de comidas e insulina sobre la glucosa en materiales formativos para profesionales sanitarios.
-- Análisis retrospectivo de registros: al mantener memoria desde el último hueco de un día, permite recalcular previsiones sobre historiales largos de CGM para estudiar desviaciones y patrones.
+- Simulación what-if de comidas para educación del paciente: el modelo permite mostrar cómo cambia la glucosa prevista al anunciar una comida concreta, útil en aplicaciones de coaching de diabetes que quieran explicar el efecto de los carbohidratos antes de comer.
+- Planificación de bolos en herramientas de apoyo a la decisión: dado un registro y una dosis planificada, el modelo estima la reducción esperada de glucosa a dos horas, como entrada informativa para profesionales, nunca como decisión automática.
+- Investigación en control fisiológico: la pérdida de consistencia de intervención permite estudiar políticas de dosificación en entornos simulados sin el sesgo de los modelos que rebajan la glucosa ante una comida registrada.
+- Evaluación comparativa de modelos de pronóstico de glucosa: el conjunto de 3.173 orígenes de la cohorte iLet corregida y las métricas MARD con y sin carbohidratos anunciados sirven como referencia reproducible para nuevos modelos.
+- Inferencia en el teléfono del paciente: los grafos ONNX `history.onnx` y `decode.onnx` permiten ejecutar el pronóstico localmente sin enviar datos clínicos a la nube, lo que reduce exposición de datos sensibles.
+- Análisis retrospectivo de cohortes: procesar registros históricos para generar pronósticos a 10 horas y estudiar episodios de hipoglucemia o hiperglucemia con el contexto completo del historial desde el último hueco diario.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre los 3.173 orígenes de previsión del conjunto de evaluación iLet corregido:
+Evaluación sobre los 3.173 orígenes de pronóstico de la cohorte iLet corregida:
 
-| Metrica | R.80 sin carbohidratos anunciados | R.80 con carbohidratos anunciados | R.66 sin carbohidratos anunciados | R.66 con carbohidratos anunciados |
-|---|---|---|---|---|
-| MARD (30-120 min) | 18,45 % | 18,48 % | 18,40 % | 18,12 % |
-| Efecto de comida de 60 g a 2 h | +45 mg/dL aprox. | — | -11 mg/dL aprox. | — |
-| Efecto de dosis planificada de 6 U a 2 h | -63 mg/dL aprox. | — | no disponible | — |
+| Metrica | R.80 | R.66 |
+|---|---|---|
+| MARD 30-120 min sin carbohidratos anunciados | 18,45 % | 18,40 % |
+| MARD 30-120 min con carbohidratos anunciados | 18,48 % | 18,12 % |
+| Efecto de comida anunciada de 60 g a 2 h | +45 mg/dL aprox. | -11 mg/dL (rebajaba) |
+| Efecto de dosis planificada de 6 U a 2 h | -63 mg/dL aprox. | no disponible |
 
-El coste acordado de obtener un modelo que responde correctamente a las intervenciones fue ceder hasta 1 punto de MARD frente a R.66.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; no aplican a un modelo de series temporales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB y no se publican recuentos de parámetros.
-- GPU recomendadas: no disponible; el modelo está pensado para ejecución en CPU de teléfono mediante ONNX.
-- Compatibilidad con GPU de consumo: no confirmada; al ser un modelo pequeño empaquetado en ONNX, es plausible su ejecución en CPU, pero no hay datos publicados.
-- Opciones de despliegue: ONNX Runtime (los dos grafos `history.onnx` y `decode.onnx`); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el paquete está pensado para ejecutarse en un teléfono.
+- GPU recomendadas: no disponible; el autor indica que la ruta de GPU usada por los evaluadores computa en bfloat16.
+- Cabe en GPU de consumo: no disponible como dato explícito, pero el objetivo declarado es la ejecución en dispositivo móvil mediante ONNX en float32.
+- Opciones de despliegue: runtime ONNX (los dos grafos `history.onnx` y `decode.onnx`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. Se advierte que los grafos ONNX en float32 difieren en unos pocos mg/dL respecto a la ruta GPU en bfloat16 usada para las cifras de precisión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Horizonte | MARD (30-120 min) | Respuesta a comida anunciada | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| KronLSTM R.80 (este) | KronLSTM con canal de plan y pérdida de consistencia | 10 h a 5 min | 18,45 % / 18,48 % | +45 mg/dL a 2 h | no disponible | ONNX |
-| KronLSTM R.66 | KronLSTM de 10 h | 10 h a 5 min | 18,40 % / 18,12 % | -11 mg/dL a 2 h | no disponible | no disponible |
-| Otros modelos de previsión de glucosa | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KronLSTM R.80 (este) | no disponible | memoria desde el ultimo hueco diario | MARD 18,45 % sin carbohidratos / 18,48 % con ellos | no disponible | ONNX en Hugging Face |
+| KronLSTM R.66 | no disponible | 10 horas de pronostico | MARD 18,40 % / 18,12 % | no disponible | no disponible en la informacion |
+| Otros modelos de pronostico de glucosa | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La única comparación documentada es frente a R.66, su predecesor directo: R.80 empeora ligeramente el MARD (hasta 1 punto) a cambio de respuestas fisiológicamente correctas ante comidas y dosis planificadas.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico y no debe usarse para decidir dosis de insulina; así lo declara explícitamente el autor.
-- Sesgos conocidos: no se documentan análisis de sesgo por subgrupo de población, aunque el entrenamiento se limita a MetaboNet, AI-READI e iLet.
-- Riesgo de alucinación no aplica en el sentido textual, pero sí existe riesgo de previsiones fisiológicamente implausibles fuera de la distribución de entrenamiento.
-- Una comida o dosis ya registrada en el historial en el origen de la previsión apenas mueve la previsión; esa ruta no fue entrenada.
-- El canal de plan recibe un dato que los registros reales nunca rellenan, por lo que su comportamiento en producción depende de que la aplicación lo alimente correctamente.
-- Los grafos ONNX en float32 difieren en pocos mg/dL de las cifras de precisión reportadas, obtenidas en bfloat16 sobre GPU.
-- Licencia no disponible: no se puede confirmar el uso comercial.
-- El conjunto de evaluación es el iLet corregido; no se reportan resultados en cohortes externas independientes.
+- Es un modelo de investigación y no un dispositivo médico; el autor prohíbe explícitamente usarlo para decidir dosis de insulina.
+- Una comida o dosis ya registrada en el historial en el origen del pronóstico apenas mueve la predicción; esa ruta no se entrenó.
+- El canal de plan recibe dosis que los datos reales nunca rellenan, por lo que su comportamiento fuera de las condiciones de entrenamiento no está caracterizado.
+- Las cifras de precisión provienen de la ruta GPU en bfloat16; los grafos ONNX en float32 difieren en unos pocos mg/dL, y las comprobaciones de conversión miden la conversión, no la precisión del pronóstico.
+- No hay información sobre sesgos, cobertura demográfica de los conjuntos de entrenamiento (MetaboNet, AI-READI, iLet) ni sobre el rendimiento en poblaciones fuera de esas cohortes.
+- La licencia no está disponible, por lo que no puede confirmarse si se permite el uso comercial.
+- No se especifican parámetros totales, requisitos de memoria ni latencias, lo que impide dimensionar despliegues en producción con los datos disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GlucoseDao/WHAT_IF_FORECAST-KronLSTM-R.80-10h-planned_bolus-physio_consistency
-- Documentación de entradas y ejemplo de inferencia: ONNX.md (en el repositorio del modelo)
-- No se han encontrado en la información proporcionada papers, blogs, repositorios ni demos adicionales.
+- Hugging Face: https://huggingface.co/GlucoseDao/WHAT_IF_FORECAST-KronLSTM-R.80-10h-planned_bolus-physio_consistency
+- Documentación de entradas y ejemplo de inferencia: `ONNX.md` dentro del repositorio del modelo en Hugging Face.

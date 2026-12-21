@@ -58,5 +58,16 @@
       "value": 80.39
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "neuralops · PyPI",
+      "url": "http://go/v1/ARvHmhK71y1vayhDOAF0rczYpYLpyel97LrXXuzwgD1fJpYdylK_0gTJ3sJ9D1xxxUbYMv2PPSjpobOOt6CW8vEMzbuzfkyAEiHgvPt9VlDB0VLy41z8R9AbDFYVzLmG9eKvzdFYcZ_I-DdfxRNWwri0T2pPAHN629UZExHIlvHQWjKUfyo9lmPHaPbQhI_KqLIzqdgE",
+      "snippet": "18 · cur_moe_compressor · cur_moe_factory · low_rank.cur_moe_compressor · Factory function for CUR-MoE compressor."
+    },
+    {
+      "title": "Supermarché LIDL à Toulouse - Hypermarchés et Supermarchés",
+      "url": "https://www.pagesjaunes.fr/annuaire/toulouse-31/lidl",
+      "snippet": "Lidl vous accompagne au quotidien avec ses supermarchés et hypermarchés accessibles partout en France. Retrouvez un vaste …"
+    }
+  ]
 }

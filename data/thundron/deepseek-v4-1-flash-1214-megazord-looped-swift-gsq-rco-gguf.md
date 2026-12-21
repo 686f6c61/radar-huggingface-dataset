@@ -2,102 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF es una cuantización GGUF del modelo base DeepSeek-V4.1-Flash-1214 (763B parámetros, arquitectura MoE), publicada por el usuario thundron. El paquete combina varias técnicas propietarias del autor del repo: un adaptador de bucle ("Boundary-20 Looping", recurrent-depth tipo Looped Transformer), compresión "Offline Swift" con adaptadores LoRA fundidos en las capas L24-L37, decodificación especulativa DSpark (capas L38-L39 congeladas) y cuantización GSQ-RCO con tablas Engram. El resultado es una build "Clean" (no abliterada, `ABLITERATION_STRENGTH = 0.0`) que preserva la alineación de seguridad original del modelo base.
+DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF es una cuantizacion GGUF del modelo base DeepSeek-V4.1-Flash-1214 (763B parametros, arquitectura MoE), publicada por el usuario thundron. La ficha corresponde a la variante "Clean" (no abliterada, con la seguridad original intacta) del stack Megazord, que anade capas de adaptacion LoRA para razonamiento conciso (Swift-T1), un mecanismo de bucle recurrente (Boundary-20 Looping) y decodificacion especulativa DSpark.
 
-La relevancia de esta ficha radica en que ofrece seis niveles de cuantización (desde 222,9 GB hasta 303,7 GB) que permiten ejecutar un modelo de 763B parámetros en hosts con memoria unificada de 128-256 GB o mediante streaming NVMe con GPUs de 12-24 GB. El modelo soporta razonamiento, código, capacidades agénticas, multimodalidad y cinco idiomas (en, zh, ru, it, fr), con licencia MIT.
+El modelo resuelve el problema de ejecutar un MoE de 763B en hardware de consumo y estaciones de trabajo con 128 GB de memoria unificada (Apple Silicon) o GPUs de 80 GB, mediante cuantizaciones agresivas (IQ1_M, IQ2_XXS, IQ2_XS, Q2_K) que segun el autor mantienen el rendimiento del modelo a plena precision. Es relevante ahora porque demuestra que una cuantizacion de 2,38 bits por peso puede conservar capacidades de razonamiento, codigo y matematicas sin regresiones estadisticamente significativas frente al original.
 
-## Especificaciones técnicas
+El pipeline es `image-text-to-text` (multimodal con vision) y soporta tool calling, modo thinking y despliegue en llama.cpp y LM Studio.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con Looped Transformer / recurrent-depth, adaptador Boundary-20 Looping (T=1/2/3), Offline Swift, DSpark speculative decoding |
-| Parámetros totales | 763B (según tag del repo; recuento no verificado) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (la variante EXL3 del mismo autor menciona 1M KV, pero no se confirma para esta build GGUF) |
-| Tipos de cuantización | IQ1_M, IQ2_XXS, IQ2_XS, Q2_K, IQ2_XXS-Engram-Q3_K, IQ2_XS-Engram-Q2_K, Q2_K-Fast (6 tiers) |
-| Idiomas soportados | en, zh, ru, it, fr (el modelo card también lista ar en tags) |
+| Arquitectura | MoE (Mezcla de Expertos) con transformer en bucle (looped transformer, recurrent-depth); 384 expertos enrutados |
+| Parametros totales | 763B (etiqueta del autor; recuento sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se menciona 1M KV en la variante EXL3, no confirmado para esta GGUF) |
+| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS, Q2_K (6 niveles/tiers); IQ2_XXS-Engram-Q3_K a 2,38 bpw |
+| Idiomas soportados | en, zh, ru, it, fr |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp), con `looped_swift_adapter/`, `phase_latch_config.json`, DSpark y `mmproj` incluidos |
+| Formato de pesos | GGUF (llama.cpp), con `mmproj` para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 763B parámetros con 384 expertos enrutados (todos ellos intactos bit-exact en esta build). Sobre esa base, el autor aplica un stack denominado "Megazord" que incluye: un adaptador de bucle Boundary-20 (recurrent-depth con T=1/2/3 iteraciones), compresión Offline Swift mediante LoRA fundidos en las capas L24-L37, decodificación especulativa DSpark con las capas L38-L39 congeladas, y un mecanismo de "Adaptive Harmonic Depth" con `phase_latch`. La cuantización GSQ-RCO emplea tablas Engram (IQ4_NL en los tiers que las incluyen) junto con cuantización de expertos IQ1_M/IQ2_XXS/IQ2_XS/Q2_K.
+El modelo base es un MoE de 763B parametros con 384 expertos enrutados. La variante Megazord incorpora un transformer en bucle con profundidad recurrente (Boundary-20 Looping, con T=1/2/3), un mecanismo de profundidad armonica adaptativa (`adaptive-harmonic-depth`) y un `phase_latch` armonico. Sobre el modelo base se aplican adaptadores LoRA Swift-T1 (razonamiento conciso) integrados en las capas L24-L37, con `ABLITERATION_STRENGTH = 0.0` (sin abliteracion, seguridad original) y las capas L38-L39 congeladas para la decodificacion especulativa DSpark.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo base. El repo tampoco documenta detalles del proceso de cuantización más allá de los parámetros de bits por peso (bpw) y las técnicas citadas.
+La cuantizacion GSQ-RCO utiliza un metodo de imatrix y compresion offline Swift (`offline-swift`, `swift-compression`). Segun el autor, los 384 expertos enrutados se mantienen 100% bit-exactos sin tocar. El repositorio incluye el adaptador `looped_swift_adapter/`, el fichero `phase_latch_config.json`, DSpark y el `mmproj` para vision. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (modo thinking, etiquetas think).
-- Generación de código y tareas de programación (HumanEval+ evaluado).
-- Razonamiento matemático (AIME 2024 evaluado).
-- Capacidades agénticas y multi-step reasoning (tag "agentic").
-- Multimodalidad (incluye `mmproj`, tag "multimodal").
-- Soporte multilingüe en en, zh, ru, it, fr (evaluado con 15 ítems, 5.00/5 en EN/RU/ZH/IT).
-- Decodificación especulativa DSpark integrada para reducir latencia.
-- Compatible con endpoints (tag `endpoints_compatible`).
+- Generacion de texto y razonamiento multi-paso, con modo thinking (etiquetas think).
+- Generacion de codigo y resolucion de problemas matematicos (AIME, HumanEval+).
+- Capacidades multimodales de vision (pipeline image-text-to-text, con `mmproj`).
+- Soporte de tool calling y function calling.
+- Uso en agentes y razonamiento multi-paso (etiqueta `agentic`).
+- Multilingue en cinco idiomas: ingles, chino, ruso, italiano y frances.
+- Decodificacion especulativa DSpark para acelerar la generacion.
+- Razonamiento conciso mediante Swift-T1 (menos tokens de finalizacion).
 
 ## Casos de uso
 
-- Razonamiento matemático de alta dificultad: el modelo mantiene un 90,00% en AIME 2024 a 2,38 bpw, estadísticamente idéntico al modelo full-precision (p=1,000), lo que lo hace adecuado para asistencia en problemas de competición y verificación de demostraciones.
-- Generación de código en producción: HumanEval+ del 90,24% con un 13,95% menos de tokens de completion que el modelo full-precision gracias a Offline Swift, útil en pipelines de CI/CD donde el coste por token importa.
-- Despliegue en hardware de memoria unificada: el tier IQ2_XXS-Engram-Q3_K (222,9 GB) cabe en hosts de 192-256 GB de memoria unificada, permitiendo servir un 763B en una sola máquina.
-- Streaming NVMe con GPU consumer: el tier IQ1_M (backbone de 120,4 GB, 112,6 GiB) está diseñado para streaming con Strata sobre GPUs de 12-24 GB de VRAM, habilitando inferencia local de un modelo de 763B en estaciones de trabajo modestas.
-- Atención multilingüe: con 5,00/5 en EN/RU/ZH/IT y 4,93/5 global en la evaluación multilingüe, es adecuado para sistemas de atención al cliente o traducción en esos idiomas.
-- Agentes autónomos con tool calling: las capacidades agénticas y el modo thinking permiten encadenar pasos de razonamiento y llamadas a herramientas en flujos multi-paso.
-- Evaluación comparativa de cuantizaciones: los seis tiers permiten a investigadores medir el trade-off entre bpw y calidad (desde 2,38 bpw hasta Q2_K-Fast con ~89,6% de acuerdo top-1 con BF16).
+- Razonamiento matematico asistido: el modelo resuelve problemas de competicion (90% en AIME 2024 a 2,38 bpw), adecuado para tutoria o generacion de soluciones paso a paso.
+- Generacion de codigo en produccion: con tool calling y 90,24% Pass@1 en HumanEval+, puede integrarse en pipelines de CI/CD para autocompletado, revision y correccion de codigo.
+- Agentes autonomos multi-paso: el soporte de tool calling y razonamiento agentico permite construir flujos que encadenan llamadas a herramientas.
+- Asistente multimodal con vision: gracias al `mmproj`, puede procesar imagenes junto a texto para tareas de descripcion, extraccion de informacion o analisis de capturas.
+- Atencion al cliente multilingue: cubre conversaciones en en, zh, ru, it y fr con modo thinking para respuestas razonadas.
+- Despliegue local en estacion de trabajo: las cuantizaciones IQ1_M/IQ2_XXS permiten ejecutar un 763B en Apple Silicon de 128 GB o GPUs de 80 GB mediante llama.cpp o LM Studio.
+- Analisis cientifico de posgrado: 77,5% en GPQA-Diamond, util como apoyo en preguntas de ciencia avanzada con verificacion humana.
 
 ## Benchmarks y rendimiento
 
-Evaluados en llama.cpp sobre A100-SXM4-80GB + High-RAM con juez gpt-4o-mini y tests de McNemar pareados bilaterales:
+Datos declarados por el autor (no verificados) evaluados en llama.cpp sobre A100-SXM4-80GB con High-RAM, comparados con el modelo oficial a plena precision:
 
-| Benchmark | Official FP 1214 (763B) | Megazord IQ2_XXS-Engram-Q3_K (2.38 bpw) | McNemar p | Nota |
-|---|---:|---:|---:|---|
-| AIME 2024 (30) | 93,33% (28/30) | 90,00% (27/30) | 1,000 | Estadísticamente idéntico |
-| HumanEval+ (164) | 91,46% (150/164, med 340,5 tok) | 90,24% (148/164, med 293,0 tok) | 0,727 | -13,95% tokens de completion |
-| MMLU-Pro (100) | 89,00% (89/100) | 86,00% (86/100) | 0,375 | Sin pérdida significativa |
-| GPQA-Diamond (40) | 87,50% (35/40) | 77,50% (31/40) | 0,219 | 9 ítems alcanzaron el tope de 4096 tokens |
-| Multilingual (15, EN/RU/ZH/IT/FR) | 100% · 5,00/5 · 5,00/5 | 100% · 4,93/5 · 5,00/5 | — | rep32 máximo 0,000 |
+| Benchmark | Oficial FP 763B | Megazord IQ2_XXS-Engram-Q3_K (2,38 bpw) | McNemar p |
+|---|---|---|---|
+| AIME 2024 (30) | 93,33% (28/30) | 90,00% (27/30) | 1,000 |
+| HumanEval+ (164) | 91,46% (150/164) | 90,24% (148/164) | 0,727 |
+| MMLU-Pro (100) | 89,00% (89/100) | 86,00% (86/100) | 0,375 |
+| GPQA-Diamond (40) | 87,50% (35/40) | 77,50% (31/40) | 0,219 |
 
-El autor declara 0 regresiones estadísticamente significativas (p >= 0,219 en todas las suites).
+Notas del autor: en HumanEval+ se reducen los tokens de finalizacion un 13,95% (mediana 293,0 frente a 340,5); en GPQA-Diamond, 9 items alcanzaron el limite de 4096 tokens de evaluacion. El autor declara cero regresiones estadisticamente significativas (p >= 0,219 en todas las suites). Los resultados de la suite multilingue (15 items, EN/RU/ZH/IT/FR) estan incompletos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria según tier: IQ2_XXS-Engram-Q3_K 222,9 GB (backbone 137,9 GB); IQ1_M 231,5 GB (backbone 120,4 GB); IQ2_XXS 249,0 GB; IQ2_XS-Engram-Q2_K 246,1 GB; IQ2_XS 292,2 GB; Q2_K-Fast 303,7 GB.
-- Hosts recomendados: 192-256 GB de memoria unificada para el tier más pequeño; 256 GB+ para Q2_K-Fast.
-- GPUs: A100-SXM4-80GB (usada en los benchmarks); la variante EXL3 del mismo autor está pensada para 1× DGX Spark (108,5 GiB).
-- Consumer GPU: no cabe completo en ninguna GPU consumer; el tier IQ1_M está orientado a streaming NVMe con GPUs de 12-24 GB (Strata) o sistemas Apple Silicon de 128 GB con mmap offload.
-- Despliegue: llama.cpp (`llama-server`), LM Studio, Strata (streaming NVMe). Compatible con endpoints.
-- Latencia/throughput: no disponible (solo se reporta la reducción del 13,95% en tokens de completion con Offline Swift).
+- VRAM estimada: no disponible de forma explicita; el autor indica que las cuantizaciones IQ2_XXS (2,38 bpw) caben en configuraciones de 128 GB (Apple Silicon) y en GPU de 80 GB (A100-SXM4-80GB con High-RAM). El tamano total del repositorio es de 901,8 GB, por lo que cada tier individual ocupa una fraccion.
+- GPU recomendadas: A100-SXM4-80GB (usada por el autor), H100; no hay datos de RTX 4090.
+- Consumer GPU: no confirmado; el autor apunta a Apple Silicon de 128 GB y a la variante EXL3 para un DGX Spark (108,5 GiB).
+- Opciones de despliegue: llama.cpp, LM Studio; tag `strata`; variante EXL3 para DGX Spark.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base, full precision) | 763B | no disponible | MIT | Hugging Face (deepseek-ai) | Referencia de calidad; AIME 93,33%, HumanEval+ 91,46% |
-| Esta build (Megazord Clean GGUF, IQ2_XXS-Engram-Q3_K) | 763B | no disponible | MIT | Hugging Face (thundron) | 2,38 bpw, 222,9 GB, sin regresiones significativas |
-| Megazord Uncensored GGUF (mismo autor) | 763B | no disponible | MIT | Hugging Face (thundron) | Abliteración 1,20, 80% JBB harmful compliance |
-| Megazord One-DGX-Spark EXL3 (mismo autor) | 763B | 1M KV (mencionado) | MIT | Hugging Face (thundron) | 108,5 GiB, 1,55 bpw + DSpark + Vision |
+| DeepSeek-V4.1-Flash-1214 (base oficial) | 763B | no disponible | MIT (segun base) | pesos originales | A plena precision; referencia de benchmarks |
+| Megazord-Looped-Swift-GSQ-RCO-GGUF (esta ficha) | 763B | no disponible | MIT | GGUF (IQ1_M a Q2_K) | Clean, 6 tiers, 2,38 bpw |
+| Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF | 763B | no disponible | MIT | GGUF | Variante sin censura (abliteracion 1,20) |
+| Megazord-One-DGX-Spark-EXL3 | 763B | 1M KV (segun autor) | MIT | EXL3 | 108,5 GiB, 1,55 bpw, para 1x DGX Spark |
 
-No se dispone de comparativas con modelos de otros autores en la información proporcionada.
+No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros (763B) no está verificado por Hugging Face; no debe inferirse tamaño de pesos ni VRAM a partir de él.
-- La evaluación GPQA-Diamond muestra una caída de 10 puntos (87,50% → 77,50%) aunque no significativa estadísticamente; 9 ítems alcanzaron el tope de 4096 tokens, lo que sugiere que contextos más largos podrían mejorar el resultado.
-- La ventana de contexto no está documentada para esta build GGUF; no asumir 1M KV (esa cifra corresponde a la variante EXL3).
-- Es una build "Clean" con alineación de seguridad stock; el autor publica una variante "Uncensored" separada para quien necesite ese comportamiento.
-- El tamaño del repo (901,8 GB) y los tiers (222,9-303,7 GB) implican requisitos de almacenamiento y memoria muy elevados; no es desplegable en hardware consumer convencional sin streaming NVMe.
-- Riesgo de alucinación y sesgos: no documentados específicamente en la información disponible; aplican los del modelo base.
-- Licencia MIT permite uso comercial, pero el modelo base y las técnicas del adaptador deben verificarse por separado.
-- El modelo tiene solo 14 descargas y 0 likes en el momento de la consulta; es una publicación reciente (creada el 2026-12-17) sin validación comunitaria extensa.
+- Resultados de benchmarks declarados por el autor y no verificados (`verified: false`); deben tratarse con cautela.
+- El recuento de parametros (763B) no esta verificado; no se debe inferir el tamano de pesos ni la VRAM a partir de el.
+- La cuantizacion a 2,38 bpw puede degradar tareas fuera de los benchmarks evaluados; el autor reporta 9 items de GPQA-Diamond que alcanzaron el limite de 4096 tokens.
+- Licencia MIT, pero el modelo base y los adaptadores anadidos conviene revisarlos por separado antes de uso comercial.
+- El modelo es multimodal y de gran tamano; el despliegue requiere hardware especifico (128 GB o GPU de 80 GB).
+- Existe una variante "Abliterated" (sin censura) que no es esta; esta ficha corresponde a la variante Clean con seguridad original.
+- No hay datos de sesgos conocidos ni de riesgo de alucinacion en la informacion disponible.
+- El repositorio pesa 901,8 GB; conviene descargar solo el tier necesario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Adaptador Megazord-Looped-Swift: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter
-- Patch de abliteración: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
-- Variante Uncensored GGUF: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF
-- Variante One-DGX-Spark EXL3 (Clean): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-EXL3
-- Variante One-DGX-Spark EXL3 (Uncensored): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-Abliterated-EXL3
-- Referencias arXiv citadas en tags: arxiv:2604.18556, arxiv:2605.00649, arxiv:2610.02185, arxiv:2608.07935, arxiv:2611.11901 (no se proporcionan títulos ni URLs directas)
+- Variante Abliterated: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF
+- Adaptador Megazord: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter
+- Parche de abliteracion: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
+- Variante Clean EXL3 DGX Spark: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-EXL3
+- Variante Abliterated EXL3 DGX Spark: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-Abliterated-EXL3
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en la model card)
+- Papers referenciados en tags: arxiv:2604.18556, arxiv:2605.00649, arxiv:2608.07935, arxiv:2610.02185, arxiv:2611.11901

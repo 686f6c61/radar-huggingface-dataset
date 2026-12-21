@@ -2,105 +2,100 @@
 
 ## Resumen
 
-FullData-OPD-Math-Llama-3.2-3B es un modelo de lenguaje de 3.606.752.256 parámetros obtenido mediante destilación on-policy (OPD) del profesor GT-Llama-3.2-3B-Instruct-MATH sobre el modelo base Llama-3.2-3B-Instruct de Meta. Lo desarrolla el grupo Thinking-Space y está especializado en razonamiento matemático en inglés, con salida de razonamiento paso a paso y respuesta final en formato `\boxed{}`.
+FullData-OPD-Math-Llama-3.2-3B es un ajuste fino del modelo Llama-3.2-3B-Instruct de Meta, desarrollado por el equipo Thinking-Space, especializado en razonamiento matemático. El modelo se obtiene mediante destilación on-policy (OPD) a partir de un modelo profesor denominado GT-Llama-3.2-3B-Instruct-MATH, utilizando el conjunto de datos completo DAPO-Math-17k (aproximadamente 17.000 prompts) durante 300 pasos de entrenamiento.
 
-El modelo se entrena con el conjunto completo DAPO-Math-17k (aproximadamente 17.000 prompts) durante 300 pasos, con 64 rollouts por paso y una tasa de aprendizaje de 1e-6 (AdamW), usando longitudes máximas de 1.024 tokens de prompt y 7.168 tokens de respuesta. Su relevancia radica en que un estudiante de 3B iguala o supera ligeramente al profesor en los benchmarks publicados (media de 40,94 frente a 40,50), lo que demuestra que la destilación on-policy con datos completos permite transferir capacidades matemáticas de un modelo del mismo tamaño sin aumentar el coste de inferencia.
+Con 3.606.752.256 parámetros, este modelo de 3B busca mejorar las capacidades matemáticas del Llama-3.2-3B-Instruct base sin aumentar el tamaño del modelo, lo que lo hace adecuado para despliegues con recursos limitados. La relevancia actual radica en que demuestra que la destilación on-policy con datos completos puede superar al propio profesor en benchmarks matemáticos (MATH-500: 52,18 frente a 51,90 del profesor), un resultado notable para un modelo de solo 3B parámetros.
 
-La arquitectura es la de Llama 3.2 3B Instruct (transformer decoder-only con RoPE, GQA y tokenizer de Llama 3), por lo que hereda su ventana de contexto y su licencia Llama 3.2. El modelo está pensado para investigación y evaluación de técnicas de destilación, no como un asistente generalista.
+El modelo está orientado exclusivamente al idioma inglés, se distribuye bajo licencia Llama 3.2 y está disponible en formato safetensors para su uso con la librería transformers.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2 3B Instruct, con RoPE y GQA) |
-| Parametros totales | 3.606.752.256 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada de Llama-3.2-3B-Instruct) |
-| Tipos de cuantizacion | No disponible en la información proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Arquitectura | Transformer decoder-only (Llama 3.2) |
+| Parámetros totales | 3.606.752.256 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el entrenamiento usó máximo 1.024 tokens de prompt y 7.168 de respuesta) |
+| Tipos de cuantización | No disponible (pesos en safetensors; compatible con cuantización posterior vía herramientas estándar) |
 | Idiomas soportados | Inglés (en) |
-| Licencia | Llama 3.2 (llama3.2) |
+| Licencia | Llama 3.2 |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Tamano del repositorio | 7,2 GB |
-| Modelo base | meta-llama/Llama-3.2-3B-Instruct |
-| Dataset de entrenamiento | BytedTsinghua-SIA/DAPO-Math-17k |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama-3.2-3B-Instruct, un transformer decoder-only denso de 3.606.752.256 parámetros con atención agrupada por consultas (GQA) y codificación posicional rotatoria (RoPE). Sobre esa base se aplica destilación on-policy (OPD) con muestreo de tokens: el estudiante genera sus propias trayectorias y se supervisa token a token contra la distribución del profesor GT-Llama-3.2-3B-Instruct-MATH, en lugar de imitar directamente las secuencias del profesor. El profesor es, a su vez, un ajuste matemático del mismo modelo base de 3B, de modo que la destilación es entre modelos de igual tamaño.
+El modelo parte de Llama-3.2-3B-Instruct, un transformer decoder-only con 3.606.752.256 parámetros. Sobre esta base se aplica destilación on-policy (OPD) con muestreo de tokens (sampled-token), usando como profesor el modelo GT-Llama-3.2-3B-Instruct-MATH. El entrenamiento emplea el conjunto completo DAPO-Math-17k (aproximadamente 17.000 prompts matemáticos) durante 300 pasos, con 64 rollouts por paso, tasa de aprendizaje de 1e-6 con optimizador AdamW, y longitudes máximas de 1.024 tokens para el prompt y 7.168 tokens para la respuesta.
 
-El entrenamiento usa el conjunto completo DAPO-Math-17k (unos 17.000 prompts matemáticos) durante 300 pasos, con 64 rollouts por paso, optimizador AdamW y tasa de aprendizaje 1e-6. Las longitudes máximas son de 1.024 tokens de prompt y 7.168 tokens de respuesta, lo que permite cadenas de razonamiento largas. El checkpoint publicado corresponde al paso 300. No se documentan en la información disponible detalles sobre datos de RLHF/DPO adicionales, composición exacta del dataset ni innovaciones de decodificación (por ejemplo, decodificación especulativa).
+La innovación técnica principal es el método de destilación on-policy descrito en el artículo "Rethinking On-Policy Distillation of Large Language Models II: One Training Example" (arXiv:2609.04172). El modelo exportado corresponde al paso 300 del entrenamiento. No se dispone de información sobre la composición detallada del dataset más allá de su origen en DAPO-Math-17k, ni sobre el uso de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático paso a paso en inglés, con respuesta final en formato `\boxed{}`.
-- Resolución de problemas de matemáticas de competición (MATH-500, AMC 2023) y de aritmética y álgebra de nivel escolar y universitario.
-- Formato conversacional (chat template de Llama 3) con roles de sistema, usuario y asistente.
-- Capacidad de generar cadenas de razonamiento extensas (hasta 7.168 tokens de respuesta en entrenamiento).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de pensamiento explícito con etiquetas think.
-- Capacidades multilingües limitadas al inglés según los metadatos del modelo.
-- No se documenta soporte de razonamiento general fuera del dominio matemático.
+- Generación de texto y razonamiento matemático paso a paso, con formato de respuesta final en `\boxed{}`.
+- Resolución de problemas de matemáticas de competición (MATH-500, AMC 2023).
+- Razonamiento multi-paso orientado a problemas matemáticos.
+- Conversación multi-turno (hereda el formato conversacional de Llama-3.2-3B-Instruct).
+- Soporte de plantilla de chat mediante `apply_chat_template`.
+- Capacidad de generación con hasta 16.384 tokens nuevos (según el ejemplo de uso de la model card).
+- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Capacidades multilingües limitadas al inglés según los metadatos.
 
 ## Casos de uso
 
-- Evaluación de técnicas de destilación on-policy: el modelo sirve como referencia reproducible para comparar OPD con destilación supervisada clásica o con RL, ya que el autor publica el profesor, el dataset y el checkpoint del paso 300.
-- Resolución automática de problemas matemáticos de competición: se puede usar en pipelines de generación de soluciones para MATH-500 o AMC con formato de respuesta `\boxed{}`, útil para generar datos sintéticos de entrenamiento o para evaluar sistemas de corrección automática.
-- Generación de datos matemáticos anotados: al producir cadenas de razonamiento largas y consistentes, puede emplearse para aumentar datasets de entrenamiento de modelos mayores o para crear pares pregunta-respuesta con traza de razonamiento.
-- Tutoría matemática en inglés: integrado en un chat con el template de Llama 3, puede explicar paso a paso la resolución de ecuaciones y problemas de álgebra, aunque con las limitaciones de un modelo de 3B.
-- Benchmarking de infraestructura de inferencia: su tamaño de 3,6B y su formato safetensors lo hacen adecuado para medir throughput y latencia en GPUs consumer y para validar despliegues con transformers o TGI.
-- Investigación académica sobre transferencia de capacidades entre modelos del mismo tamaño: permite estudiar cuánto conocimiento matemático puede transferirse de un profesor de 3B a un estudiante de 3B sin aumentar parámetros.
-- Filtrado y verificación de soluciones matemáticas: puede usarse como generador de soluciones candidatas en un ensemble con verificación simbólica, aprovechando su formato de respuesta estructurado.
+- Resolución de problemas matemáticos de competición: el modelo está entrenado específicamente con DAPO-Math-17k y evaluado en MATH-500 y AMC 2023, por lo que es adecuado para generar soluciones paso a paso con respuesta final en `\boxed{}` en entornos educativos o de evaluación.
+- Generación de explicaciones matemáticas para plataformas educativas: su formato conversacional y su capacidad de razonamiento paso a paso permiten integrarlo en tutores automáticos que expliquen la resolución de ecuaciones y problemas algebraicos.
+- Evaluación y benchmarking de técnicas de destilación: al ser un modelo de referencia del método OPD con datos completos, sirve para reproducir experimentos del artículo arXiv:2609.04172 y comparar con el modelo base y el profesor.
+- Prototipado de asistentes matemáticos en recursos limitados: con 3,6B parámetros y 7,2 GB en safetensors, puede desplegarse en GPUs de consumo para pruebas de concepto de razonamiento matemático.
+- Generación de datasets sintéticos matemáticos: el modelo puede producir soluciones razonadas que sirvan como datos de entrenamiento o validación para otros modelos.
+- Investigación en destilación on-policy: su disponibilidad pública y su comparación directa con el modelo base y el profesor lo convierten en un caso de estudio para analizar el impacto de la OPD en modelos pequeños.
+- Integración en pipelines de evaluación automática de matemáticas: mediante transformers y text-generation-inference, puede incorporarse a sistemas que corrigen o generan soluciones matemáticas de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Estudiante base (Llama-3.2-3B-Instruct) | FullData-OPD-Math-Llama-3.2-3B | Profesor (GT-Llama-3B-Math) |
+| Benchmark | Student Base (Llama-3.2-3B-Instruct) | FullData-OPD-Math-Llama-3.2-3B | Teacher (GT-Llama-3B-Math) |
 |---|---:|---:|---:|
 | MATH-500 | 38,90 | 52,18 | 51,90 |
 | AMC 2023 | 17,50 | 29,69 | 29,10 |
 | Media | 28,20 | 40,94 | 40,50 |
 
-Los datos provienen de la model card del autor. El modelo supera al estudiante base en 13,28 puntos en MATH-500 y en 12,19 puntos en AMC 2023, y supera ligeramente al profesor en ambos benchmarks. No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.).
+Los datos provienen de la model card del autor. El modelo supera al estudiante base en 13,28 puntos en MATH-500 y en 12,19 puntos en AMC 2023, y supera ligeramente al profesor en ambos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 7,2 GB de pesos más overhead de activaciones y caché KV; en la práctica, entre 8 y 10 GB según longitud de contexto y batch.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4 GB de pesos; en 4 bits: alrededor de 2,5 GB de pesos (cuantizaciones no publicadas por el autor, pero aplicables con herramientas estándar sobre safetensors).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para producción con lotes grandes; RTX 4090 (24 GB) y RTX 3090 (24 GB) para inferencia en fp16 con contexto moderado; RTX 4080/4070 Ti (16 GB) viable en fp16 con contexto corto o en 8 bits.
-- Cabe en GPU consumer: sí, en RTX 4090, 3090, 4080 y 4070 Ti en fp16 con gestión de contexto; en GPUs de 8 GB requiere cuantización a 8 o 4 bits.
-- Opciones de despliegue: transformers (código de ejemplo en la model card), text-generation-inference (etiqueta `text-generation-inference` en el Hub), endpoints compatibles; también es compatible con llama.cpp, Ollama y vLLM tras conversión a GGUF o carga directa de safetensors, aunque el autor no publica artefactos para esas herramientas.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 7,2 GB de pesos más overhead de activaciones y KV cache; se recomienda al menos 8-10 GB de VRAM para contexto moderado.
+- VRAM estimada con cuantización de 8 bits: alrededor de 4 GB; con 4 bits: alrededor de 2,5 GB (estimaciones basadas en el tamaño de parámetros, no confirmadas por el autor).
+- GPU recomendadas: NVIDIA A100, H100 o GPUs con 16 GB o más para fp16 sin cuantizar; RTX 4090 (24 GB) permite inferencia cómoda en fp16.
+- Compatibilidad con GPU de consumo: sí, en GPUs con 8 GB o más en cuantización de 8 bits, y en GPUs con 4-6 GB en cuantización de 4 bits (estimación).
+- Opciones de despliegue: transformers (soportado oficialmente), text-generation-inference (etiqueta `text-generation-inference` presente), endpoints compatibles; llama.cpp, Ollama y vLLM no están confirmados en la información disponible, aunque al ser un modelo Llama estándar en safetensors son compatibles tras conversión a GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | MATH-500 | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| FullData-OPD-Math-Llama-3.2-3B | 3,6B | No disponible (heredado de Llama 3.2 3B) | 52,18 | Llama 3.2 | Hugging Face (Thinking-Space) |
-| Llama-3.2-3B-Instruct (base) | 3,6B | No disponible en la información | 38,90 | Llama 3.2 | Hugging Face (Meta) |
-| GT-Llama-3.2-3B-Instruct-MATH (profesor) | 3,6B | No disponible en la información | 51,90 | Llama 3.2 | Hugging Face (zhang-wei-cheng) |
+|---|---|---|---:|---|---|
+| FullData-OPD-Math-Llama-3.2-3B | 3,6B | No disponible | 52,18 | Llama 3.2 | Hugging Face |
+| Llama-3.2-3B-Instruct (base) | 3,6B | 128K (según Meta) | 38,90 | Llama 3.2 | Hugging Face |
+| GT-Llama-3.2-3B-Instruct-MATH (profesor) | 3,6B | No disponible | 51,90 | No disponible | Hugging Face |
 
-No se dispone en la información proporcionada de datos comparativos con otros modelos matemáticos de tamaño similar (por ejemplo, Qwen2.5-Math-1.5B/7B o DeepSeek-Math), por lo que la comparativa se limita a los tres modelos documentados por el autor.
+La comparativa se limita a los modelos mencionados en la información disponible (estudiante base y profesor). No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el ajuste se realiza únicamente sobre DAPO-Math-17k, por lo que el rendimiento fuera del dominio matemático puede degradarse respecto al modelo base.
-- Idioma: solo inglés según los metadatos; no se garantiza un buen comportamiento en castellano u otros idiomas.
-- Riesgo de alucinación en pasos intermedios de razonamiento: como todo modelo de 3B, puede producir cadenas plausibles pero incorrectas; conviene verificar con herramientas simbólicas.
-- Sesgos heredados de Llama 3.2 y de los datos de entrenamiento del modelo base y del profesor, no evaluados en la model card.
-- Licencia Llama 3.2: uso comercial permitido bajo los términos de la licencia de Meta, con restricciones de atribución y de uso aceptable; es necesario revisar la licencia completa antes de desplegar en producción.
-- Longitud de contexto no documentada explícitamente en la información disponible; el entrenamiento usa 1.024 tokens de prompt y 7.168 de respuesta, lo que sugiere que contextos muy largos pueden no estar bien soportados.
-- Modelo de investigación: 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria ni soporte del autor más allá de la model card.
-- El checkpoint corresponde al paso 300 de un entrenamiento concreto; no se documentan curvas de entrenamiento ni variabilidad entre ejecuciones.
-- No se publican cuantizaciones oficiales; cualquier cuantización es responsabilidad del usuario y puede afectar al rendimiento matemático.
+- El modelo está entrenado exclusivamente en inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Especializado en matemáticas: su rendimiento en tareas generales de lenguaje puede degradarse respecto al Llama-3.2-3B-Instruct base, aunque no se aportan datos al respecto.
+- Riesgo de alucinación en problemas matemáticos fuera de la distribución de DAPO-Math-17k; los benchmarks reportados son limitados (solo MATH-500 y AMC 2023).
+- La longitud de contexto no está documentada; el entrenamiento usó prompts de hasta 1.024 tokens, lo que puede limitar el rendimiento en contextos largos.
+- Licencia Llama 3.2: restricciones de uso comercial según los términos de la licencia de Meta; es necesario revisar las condiciones de atribución y uso aceptable.
+- El modelo tiene muy pocas descargas (124) y 0 likes en el momento de la consulta, lo que indica una validación comunitaria limitada.
+- No se documentan capacidades de tool calling ni de agentes; no debe asumirse su disponibilidad.
+- El modelo exportado corresponde al paso 300 del entrenamiento; no se especifica si es el checkpoint final ni si existen versiones posteriores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thinking-Space/FullData-OPD-Math-Llama-3.2-3B
-- Paper (arXiv): https://arxiv.org/abs/2609.04172
-- PDF del paper: https://arxiv.org/pdf/2609.04172
-- Página del paper en Hugging Face: https://huggingface.co/papers/2609.04172
+- Artículo (arXiv): https://arxiv.org/pdf/2609.04172
+- Página del artículo en Hugging Face: https://huggingface.co/papers/2609.04172
 - Repositorio GitHub (One-Shot-OPD): https://github.com/Thinking-Space/One-Shot-OPD
 - Colección en Hugging Face: https://huggingface.co/collections/Thinking-Space/one-shot-opd
 - Modelo profesor: https://huggingface.co/zhang-wei-cheng/GT-Llama-3.2-3B-Instruct-MATH
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct
 - Dataset DAPO-Math-17k: https://huggingface.co/datasets/BytedTsinghua-SIA/DAPO-Math-17k
-- Anuncio en X/Twitter: https://x.com/HBX_hbx/status/2095716853196747175
+- Publicación en X (Twitter): https://x.com/HBX_hbx/status/2095716853196747175

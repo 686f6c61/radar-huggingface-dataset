@@ -5,7 +5,7 @@
   "author": "MEN22",
   "url": "https://huggingface.co/MEN22/haredi-gemma4-e2b-gguf",
   "created_at": "2026-12-20T14:04:11.000Z",
-  "updated_at": "2026-12-20T14:15:45.000Z",
+  "updated_at": "2026-12-20T15:00:21.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

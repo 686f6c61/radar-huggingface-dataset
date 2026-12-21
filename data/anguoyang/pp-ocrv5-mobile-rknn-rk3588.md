@@ -2,101 +2,98 @@
 
 ## Resumen
 
-PP-OCRv5 mobile (det + rec) para RK3588 es una conversión a formato RKNN de los modelos de detección y reconocimiento de texto de PP-OCRv5 mobile, la familia de OCR de PaddleOCR. El autor del repositorio es anguoyang, que publica los binarios ya compilados para la NPU del SoC Rockchip RK3588, generados con rknn-toolkit2 2.3.2 en precisión FP y sin cuantización, a partir del repack ONNX `bukuroo/PPOCRv5-ONNX` (origen: PaddleOCR, Apache-2.0). Incluye el diccionario de 18.383 caracteres necesario para decodificar la salida del reconocedor.
+PP-OCRv5 mobile (det + rec) — RKNN for RK3588 es un paquete de conversion a formato RKNN de los modelos de deteccion y reconocimiento de texto de PP-OCRv5 mobile, la familia de OCR ligera de PaddleOCR (licencia Apache-2.0). Lo publica el usuario anguoyang en Hugging Face y esta orientado a la NPU del SoC Rockchip RK3588, muy habitual en placas SBC y dispositivos de borde.
 
-El paquete resuelve un problema muy concreto: desplegar OCR en dispositivos de borde con NPU Rockchip sin tener que pasar por el proceso de conversión ONNX a RKNN, que requiere versiones específicas de toolkit y calibración. El modelo de detección tiene entrada estática de 1×3×640×640 y el de reconocimiento 1×3×48×320 con 18.385 clases de salida. Es relevante para proyectos de visión embebida que necesitan leer texto en chino e inglés con latencias de decenas a cientos de milisegundos sobre hardware de bajo consumo.
+El paquete contiene dos redes: un detector de cajas de texto con entrada estatica de 1x3x640x640 y un reconocedor con entrada estatica de 1x3x48x320 y 18.385 clases de salida, acompanados del diccionario de 18.383 caracteres. La conversion se realizo con rknn-toolkit2 2.3.2 en precision FP (sin cuantizacion) a partir del repack ONNX bukuroo/PPOCRv5-ONNX, derivado del proyecto upstream PaddleOCR.
 
-La ficha del autor incluye mediciones independientes en RK3588 (tres sesiones, mediana) que sirven para calibrar expectativas: buena precisión en líneas de texto cortas y nombres de comercios, pero debilidad marcada en importes decimales pequeños, con 4 de 5 líneas de precio erróneas en la prueba de un recibo. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia es practica: permite ejecutar OCR en local sobre hardware Rockchip sin GPU ni servicios en la nube, con latencias de decenas a cientos de milisegundos medidas por el autor. La model card incluye advertencias explicitas sobre debilidades en importes decimales pequenos y sobre el recorte de cajas del detector, lo que resulta util para planificar despliegues reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PP-OCRv5 mobile: detector DB (Differentiable Binarization) + reconocedor CRNN con CTC; conversión a RKNN para NPU RK3588 |
+| Arquitectura | Dos redes CNN de segmentacion/deteccion (det, estilo DBNet) y reconocimiento (rec, secuencia CRNN-like); no se detalla la topologia interna en la informacion disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP sin cuantización (conversión rknn-toolkit2 2.3.2); no se publican variantes INT8/INT16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | Solo FP (sin cuantizacion) en la conversion publicada; rknn-toolkit2 2.3.2 admite otras, pero no se han publicado en este repo |
 | Idiomas soportados | zh, en |
 | Licencia | apache-2.0 |
-| Formato de pesos | RKNN (`.rknn`); diccionario en texto plano (`ppocrv5_dict.txt`) |
-| Entrada del detector | 1×3×640×640 estática |
-| Entrada del reconocedor | 1×3×48×320 estática |
-| Clases de salida (rec) | 18.385 |
-| Diccionario de caracteres | 18.383 entradas |
-| Hardware objetivo | Rockchip RK3588 (NPU) |
+| Formato de pesos | RKNN (`.rknn`), con diccionario en texto plano (`ppocrv5_dict.txt`) y `SHA256SUMS` |
+| Entrada det | Estatica 1x3x640x640 |
+| Entrada rec | Estatica 1x3x48x320 |
+| Clases de salida rec | 18.385 |
+| Tamano del repositorio | 0,0 GB (segun metadatos de Hugging Face) |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El pipeline sigue el esquema clásico de PaddleOCR: un detector basado en DB (Differentiable Binarization) que localiza regiones de texto y un reconocedor CRNN con decodificación CTC que transcribe cada recorte. La conversión a RKNN fija las formas de entrada, de modo que el detector trabaja siempre a 640×640 y el reconocedor a 48×320, lo que implica que las imágenes no cuadradas se estiran antes de la inferencia. No se publican datos sobre el entrenamiento original (número de tokens, composición del dataset, uso de RLHF o aumentos de datos); esa información corresponde al proyecto PaddleOCR y no se reproduce en esta ficha.
+El paquete no entrena modelos nuevos: es una conversion de los modelos PP-OCRv5 mobile de PaddleOCR a RKNN mediante rknn-toolkit2 2.3.2, partiendo del repack ONNX `bukuroo/PPOCRv5-ONNX`. Se trata de un pipeline clasico de OCR en dos etapas: un detector que localiza regiones de texto (cajas) sobre la imagen de entrada y un reconocedor que transcribe cada recorte en una secuencia de caracteres sobre un vocabulario de 18.383 entradas.
 
-La innovación relevante aquí no está en el entrenamiento sino en el empaquetado: binarios RKNN listos para la NPU RK3588 con precisión FP, sin cuantización, lo que evita la pérdida de precisión típica de las conversiones INT8 apresuradas y simplifica el despliegue. El autor documenta un detalle operativo importante: las cajas de DB salen reducidas por diseño y deben expandirse (unclip, factor aproximado de 1,9 sobre el rectángulo de área mínima) antes de recortar para el reconocedor; si no se hace, los caracteres se recortan y la precisión se desploma.
+Ambas redes tienen formas de entrada fijas y estaticas (640x640 para deteccion y 48x320 para reconocimiento), lo que obliga a redimensionar las imagenes antes de la inferencia. El detector produce cajas que, segun la propia model card, estan reducidas por diseno (comportamiento tipico de los detectores basados en mapa de probabilidad), por lo que es necesario expandirlas (unclip, aproximadamente 1,9x sobre el rectangulo de area minima) antes de recortar para el reconocedor; de lo contrario se recortan caracteres y la precision cae.
+
+No se dispone de informacion sobre el numero de tokens, composicion del dataset de entrenamiento ni si hubo tecnicas de ajuste como RLHF o DPO; no aplica en un modelo de vision de este tipo. Tampoco se detalla si se aplico decodificacion especulativa u otras optimizaciones mas alla de la compilacion a RKNN.
 
 ## Capacidades
 
-- Detección de regiones de texto en imágenes mediante DB, con salida de cajas delimitadoras.
-- Reconocimiento de texto en chino e inglés sobre los recortes detectados.
-- Diccionario de 18.383 caracteres incluido para la decodificación CTC.
-- Ejecución sobre NPU RK3588 con latencias medidas en el propio dispositivo.
-- Pipeline completo detección + reconocimiento en un solo paquete de dos modelos.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
-- No incluye corrección ortográfica ni post-procesado lingüístico; la salida es texto plano por caja.
+- Deteccion de regiones de texto en imagenes mediante el modelo det (entrada fija 640x640).
+- Reconocimiento de texto en recortes mediante el modelo rec (entrada fija 48x320, 18.385 clases).
+- Soporte de caracteres chinos y latinos basicos (idiomas zh y en) gracias al diccionario de 18.383 entradas.
+- Ejecucion en la NPU del Rockchip RK3588 mediante el runtime RKNN.
+- No dispone de tool calling, function calling ni capacidad de agentes: es un modelo de vision puro.
+- No es un modelo de lenguaje: no genera texto libre ni razonamiento multi-paso.
+- No se ha documentado soporte de thinking mode, audio ni vision general (solo OCR).
 
 ## Casos de uso
 
-- Digitalización de carteles y rótulos comerciales: el modelo reconoce bien nombres de comercios y productos en chino; con 203,1 ms de extremo a extremo en una imagen de 900×500 y 91,3% de precisión por carácter, es adecuado para lectura de señalética en quioscos o paneles informativos.
-- Lectura de etiquetas y packaging en líneas de producción: el reconocedor de 48×320 procesa recortes de texto corto con baja latencia, integrable en una cadena de captura con cámara y NPU RK3588 en el propio dispositivo.
-- Preprocesado documental con revisión humana: dado el mal resultado en importes decimales (4 de 5 líneas de precio erróneas en la prueba de recibo), el modelo sirve para extraer el texto bruto y delegar la validación de cifras a un paso posterior o a un operador.
-- Indexación de texto en imágenes para motores de búsqueda internos: el pipeline det+rec permite generar metadatos textuales de un archivo de imágenes sin salir del dispositivo, útil en entornos con requisitos de privacidad.
-- Asistencia a la accesibilidad: transcripción de texto presente en el entorno capturado por cámara en dispositivos embebidos, con la ventana de 640×640 como límite práctico de resolución efectiva.
-- Automatización de inventario en comercio minorista: lectura de etiquetas de estantería y nombres de producto, aceptando que los precios requieren verificación adicional.
-- Prototipado rápido en RK3588: al venir los binarios ya convertidos, permite validar un caso de OCR en horas en lugar de montar el pipeline de conversión RKNN desde cero.
+- Digitalizacion de carteles y rotulos comerciales: el modelo detecta y transcribe texto en imagenes de escaparates o senaletica. En la medicion del autor, un cartel de tienda de 900x500 con 3 cajas alcanzo un 91,3 % de precision por caracter en 203,1 ms de extremo a extremo, lo que lo hace adecuado para aplicaciones interactivas en dispositivos de borde.
+- Lectura de recibos y tickets en puntos de venta o dispositivos empotrados: util para extraer lineas de producto, aunque la model card advierte que los importes decimales pequenos fallan con frecuencia (4 de 5 lineas de precio incorrectas y total no detectado en la prueba), por lo que conviene anadir un paso de verificacion o correccion.
+- Kioscos y terminales de autoservicio con SoC RK3588: al ejecutarse en la NPU local sin depender de la nube, permite reconocer formularios, etiquetas o documentos en entornos con conectividad limitada o requisitos de privacidad.
+- Automatizacion de inventario y logistica: lectura de etiquetas y codigos textuales en cadenas de montaje o almacenes, donde la latencia de decenas de milisegundos del detector permite procesar flujos de camara en tiempo casi real.
+- Accesibilidad en dispositivos empotrados: transcripcion de texto impreso para usuarios con discapacidad visual en lectores portatiles basados en RK3588, combinando deteccion y reconocimiento en un unico pipeline local.
+- Preprocesado documental en pipelines de extraccion de informacion: usar el OCR como primera etapa para alimentar un extractor posterior (reglas o un LLM) en la digitalizacion de documentos en chino e ingles, aprovechando el diccionario de 18.383 caracteres.
+- Prototipado rapido en SBC: al estar ya compilado para RK3588, permite validar ideas de OCR en placas como Orange Pi 5 o Radxa Rock 5 sin tener que configurar la cadena de conversion ONNX a RKNN.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor en RK3588 (prueba independiente, 3 sesiones, mediana):
+El autor publica mediciones independientes en RK3588 (3 sesiones, mediana):
 
-| Imagen | Detección | Extremo a extremo | Cajas | Precisión por carácter |
+| Imagen | Det | Extremo a extremo | Cajas | Precision por caracter |
 |---|---|---|---|---|
-| Rótulo de tienda 900×500 | 89,5 ms | 203,1 ms | 3 | 91,3% |
-| Recibo 800×1000 | 69,4 ms | 458,7 ms | 11 | 63,2% |
+| Cartel de tienda 900x500 | 89,5 ms | 203,1 ms | 3 | 91,3 % |
+| Recibo 800x1000 | 69,4 ms | 458,7 ms | 11 | 63,2 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones con otros modelos de OCR sobre el mismo conjunto de prueba.
+El protocolo y los datos por sesion estan en `measurements.json` del repositorio. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo de OCR.
 
 ## Requisitos de hardware
 
-- NPU Rockchip RK3588 obligatoria: los binarios `.rknn` no se ejecutan en GPU NVIDIA ni en CPU x86 sin reconversión.
-- Memoria: no se publica el consumo de VRAM/RAM del acelerador; el repositorio ocupa 0,0 GB y los modelos mobile son de tamaño reducido, pero no hay cifra oficial.
-- No cabe en GPU de consumo tipo RTX 4090 ni en A100/H100: el formato RKNN está atado al runtime de Rockchip.
-- Despliegue mediante el runtime RKNN de Rockchip (librería `librknnrt`), no mediante vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato.
-- Latencia medida: 203,1 ms extremo a extremo en rótulo de 900×500 y 458,7 ms en recibo de 800×1000, con 3 y 11 cajas respectivamente.
-- Throughput: no disponible.
+- Hardware objetivo: NPU del Rockchip RK3588 (placas como Orange Pi 5, Radxa Rock 5, FriendlyElec NanoPi R6). No se ha documentado ejecucion en GPU ni en CPU.
+- VRAM: no aplica; el modelo se ejecuta en la NPU del SoC y en memoria compartida del sistema. No se especifica el consumo de memoria en la informacion disponible.
+- GPU recomendadas: no disponible (el artefacto es especifico de RKNN para RK3588).
+- Cabe en hardware de consumo: si, en placas SBC con RK3588; no esta pensado para GPU de escritorio.
+- Opciones de despliegue: runtime RKNN (rknn-toolkit-lite2 / libreria RKNN) sobre RK3588. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: segun las mediciones del autor, deteccion en 69,4-89,5 ms y pipeline completo en 203,1-458,7 ms por imagen en RK3588.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Hardware | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| PP-OCRv5 mobile RKNN (este) | RKNN | NPU RK3588 | zh, en | Apache-2.0 | Binarios listos, FP sin cuantizar, mediciones en dispositivo |
-| PaddleOCR PP-OCRv5 mobile (ONNX) | ONNX | CPU/GPU genérica | zh, en | Apache-2.0 | Requiere runtime ONNX; sin optimización NPU |
-| PaddleOCR PP-OCRv5 (upstream Paddle) | Paddle | CPU/GPU | multilingüe según variante | Apache-2.0 | Pipeline completo con pre/post-procesado propio |
-| Repack `bukuroo/PPOCRv5-ONNX` | ONNX | CPU/GPU genérica | zh, en | Apache-2.0 | Origen de la conversión de este repositorio |
-
-No se dispone de datos de rendimiento comparables entre estas alternativas en la información proporcionada.
+No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia cualitativa, el modelo es una conversion de PP-OCRv5 mobile (PaddleOCR, Apache-2.0) y comparte categoria con otros OCR ligeros como PP-OCRv4 mobile o los modelos de OCR de RapidOCR, pero no se han incluido cifras de parametros, contexto ni rendimiento de esas alternativas en la informacion disponible, por lo que no se ofrece tabla comparativa.
 
 ## Limitaciones y advertencias
 
-- Debilidad documentada en importes decimales pequeños: en la prueba de recibo, 4 de 5 líneas de precio fallaron y el total no se detectó. Cualquier uso con cifras monetarias exige verificación.
-- Las cajas de DB salen reducidas por diseño; sin aplicar unclip (aproximadamente 1,9× sobre el rectángulo de área mínima) los caracteres se recortan y la precisión cae.
-- La entrada del detector está fijada a 640×640, por lo que las imágenes no cuadradas se estiran; esto forma parte de las condiciones medidas y afecta a la precisión en documentos alargados.
-- Solo chino e inglés; no hay soporte de otros alfabetos ni de escritura vertical documentado.
-- Riesgo de alucinación en el reconocedor: al ser un modelo CTC sobre un diccionario cerrado, puede producir caracteres plausibles pero incorrectos en regiones de baja calidad, sin señal de confianza publicada.
-- Licencia Apache-2.0, que permite uso comercial, pero conviene conservar los avisos de atribución del proyecto PaddleOCR original.
-- Sin cuantización: la precisión FP es mayor, pero el rendimiento y el consumo no están optimizados para el presupuesto térmico de todos los dispositivos RK3588.
-- Repositorio sin descargas ni likes en el momento de la consulta y con tamaño de 0,0 GB, lo que puede indicar que los binarios no están efectivamente alojados o que el repo está vacío; verificar la integridad con `SHA256SUMS` antes de desplegar.
+- Debilidad documentada en importes decimales pequenos: en la prueba con un recibo, 4 de 5 lineas de precio salieron incorrectas y no se detecto el total; es imprescindible anadir verificacion en produccion para montos economicos.
+- Las cajas del detector estan reducidas por diseno: hay que expandirlas (unclip, aproximadamente 1,9x sobre el rectangulo de area minima) antes de recortar para el reconocedor o la precision se desploma por caracteres cortados.
+- La entrada del detector esta fijada a 640x640, por lo que las imagenes no cuadradas se estiran; esto forma parte de las condiciones medidas y puede afectar a la precision en imagenes muy alargadas.
+- Idiomas limitados a chino e ingles; no se ha documentado soporte para otros idiomas ni para alfabetos no latinos.
+- Conversion en FP sin cuantizacion: el rendimiento y el consumo de memoria pueden no ser optimos para despliegues con restricciones severas; no se han publicado variantes cuantizadas en este repositorio.
+- Licencia Apache-2.0: permite uso comercial con atribucion y cumplimiento de los terminos; conviene revisar tambien la licencia del proyecto upstream PaddleOCR y del repack ONNX intermedio.
+- Riesgo de alucinacion en OCR: el reconocedor puede producir caracteres plausibles pero incorrectos en texto borroso o de baja resolucion; no hay mecanismo de confianza documentado.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano reportado es 0,0 GB, lo que sugiere que los metadatos pueden no reflejar el contenido real; conviene verificar los archivos y el `SHA256SUMS` antes de usarlo.
+- No se ha publicado informacion sobre sesgos del modelo ni sobre su comportamiento en dominios distintos de los probados (carteles y recibos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/anguoyang/pp-ocrv5-mobile-rknn-rk3588
-- Repack ONNX de origen: https://huggingface.co/bukuroo/PPOCRv5-ONNX
-- PaddleOCR (proyecto upstream): https://github.com/PaddlePaddle/PaddleOCR
-- rknn-toolkit2: https://github.com/airockchip/rknn-toolkit2
+- Repack ONNX de referencia: https://huggingface.co/bukuroo/PPOCRv5-ONNX
+- PaddleOCR (upstream): https://github.com/PaddlePaddle/PaddleOCR
+- Solicitudes de evaluacion e integracion del autor: https://forwarddeployedge.com/solutions/evaluation/
+- No se han encontrado en la informacion disponible enlaces a papers, blogs, demos ni repositorios adicionales.

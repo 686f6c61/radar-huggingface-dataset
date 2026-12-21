@@ -2,83 +2,87 @@
 
 ## Resumen
 
-MIDO es un modelo de lenguaje de 3.085.938.688 parámetros derivado de Qwen2.5-3B-Instruct mediante un ajuste fino con LoRA, fusionado posteriormente y cuantizado a Q4_K_M en formato GGUF. Lo publica el usuario de Hugging Face mido-tamer bajo el identificador `mido-tamer/mido-model-gguf`, y está diseñado como asistente especializado en ciberseguridad educativa (conceptos, defensa, código seguro y razonamiento de tipo CTF), con la restricción explícita de no generar código de explotación.
+MIDO es un asistente conversacional en arabe egipcio especializado en ciberseguridad educativa, publicado por el usuario mido-tamer en Hugging Face como un fichero GGUF cuantizado en Q4_K_M. El modelo parte de Qwen2.5-3B-Instruct, al que se aplico un ajuste fino con LoRA, posterior fusion de pesos y cuantizacion final. Su proposito declarado es explicar conceptos de seguridad, defensa, codigo seguro y pensamiento de CTF, sin generar codigo de explotacion.
 
-El modelo está orientado al árabe egipcio, aunque comprende árabe estándar moderno (MSA), y responde mejor cuando se le proporciona un pasaje de referencia breve en el prompt. Su interés práctico radica en que es un ejemplo de ajuste fino pequeño y desplegable en CPU mediante llama.cpp o en navegador con wllama, lo que lo hace accesible para entornos sin GPU. No se han publicado datos de entrenamiento, adaptadores ni claves; el repositorio contiene únicamente el archivo cuantizado.
+El repositorio contiene unicamente el fichero cuantizado `mido-Q4_K_M.gguf` (1.929.911.008 bytes), con la plantilla de chat ChatML embebida en `tokenizer.chat_template`, de modo que llama.cpp y llama-cpp-python la detectan automaticamente. El modelo puede ejecutarse en CPU con llama.cpp o en navegador mediante wllama. Con 3.085.938.688 parametros en los metadatos del Hub y un tamano de repo de 3,9 GB, la ficha se publica sin pesos originales, sin adaptadores LoRA y sin datos de entrenamiento.
+
+La relevancia es limitada pero concreta: se trata de un ejemplo de ajuste fino de bajo coste sobre un modelo de 3B para un dominio estrecho y un idioma poco cubierto (arabe egipcio), distribuido en formato listo para inferencia local. No obstante, la ausencia de licencia explicita, de benchmarks y de documentacion sobre el dataset limita su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-3B-Instruct, ajuste fino con LoRA y fusión posterior) |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Transformer (derivado de Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.085.938.688 (3,09 mil millones) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de la base Qwen2.5-3B-Instruct; no se documenta en la model card) |
 | Tipos de cuantizacion | Q4_K_M (GGUF) |
-| Idiomas soportados | Árabe egipcio (comprende árabe estándar moderno) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (`mido-Q4_K_M.gguf`, 1.929.908.480 bytes) |
+| Idiomas soportados | Arabe egipcio (dialecto principal); arabe estandar moderno (MSA) comprendido |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (`mido-Q4_K_M.gguf`, 1.929.911.008 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B-Instruct, un transformer decoder-only denso de aproximadamente 3.086 millones de parámetros. Sobre esa base se aplicó un ajuste fino con LoRA (Low-Rank Adaptation), los adaptadores se fusionaron con los pesos base y el resultado se cuantizó a Q4_K_M en formato GGUF. El tamaño del repositorio (1,9 GB) coincide con el del archivo cuantizado, lo que confirma que solo se publica la versión cuantizada.
+La arquitectura subyacente es la de Qwen2.5-3B-Instruct, un transformer decoder-only de aproximadamente 3.086 millones de parametros. Segun la model card, el proceso de adaptacion consistio en un ajuste fino con LoRA sobre ese modelo base, seguido de la fusion de los adaptadores en los pesos y de una cuantizacion posterior al formato GGUF Q4_K_M. No se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas adicionales. La model card indica explícitamente que no se publican datos de entrenamiento, pesos de adaptadores ni claves. El alcance declarado es ciberseguridad educativa y las preguntas fuera de tema se redirigen.
+La unica innovacion tecnica destacable es de empaquetado: la plantilla de chat ChatML (`<|im_start|>role ... <|im_end|>`) se incluye como `tokenizer.chat_template` dentro del propio GGUF, lo que permite que llama.cpp y llama-cpp-python la carguen sin configuracion manual. La model card advierte explicitamente de que, sin plantilla ChatML, el modelo produce repeticiones de `[/INST]`, por lo que no debe alimentarse con prompts al estilo Mistral. No se publican pesos originales, adaptadores LoRA ni claves.
 
 ## Capacidades
 
-- Generación de texto en árabe egipcio, con comprensión de árabe estándar moderno.
-- Explicación de conceptos de ciberseguridad, defensa y código seguro.
-- Razonamiento de tipo CTF (capture the flag) orientado a conceptos y defensa.
-- Respuestas mejoradas cuando se incluye un pasaje de referencia breve en el prompt.
-- Redirección de consultas fuera del dominio de ciberseguridad.
-- No genera código de explotación (restricción de alcance declarada).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto conversacional en arabe egipcio, con comprension de arabe estandar moderno.
+- Explicacion de conceptos de ciberseguridad: fundamentos, defensa, codigo seguro y razonamiento de tipo CTF.
+- Redireccion de consultas fuera de dominio con la respuesta fija «أنا متخصص في الأمن السيبراني بس».
+- Mejora del rendimiento cuando se incluye un pasaje de referencia breve en el prompt (segun la model card).
+- Ejecucion en CPU mediante llama.cpp y en navegador mediante wllama.
+- Soporte de plantilla ChatML embebida en el GGUF.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta modo de razonamiento extendido (etiquetas think) ni capacidades de vision o audio.
+- No se documenta soporte multilingue fuera del arabe.
 
 ## Casos de uso
 
-- Formación en ciberseguridad en árabe egipcio: el modelo puede explicar conceptos como cifrado, hashing o seguridad en redes a estudiantes que trabajan en ese idioma, con la ventaja de responder en registro coloquial egipcio y comprender MSA.
-- Asistente de código seguro: puede revisar fragmentos de código y sugerir prácticas defensivas, siempre que se le proporcione el contexto necesario en el prompt, dado su enfoque declarado en código seguro.
-- Apoyo a ejercicios CTF educativos: sirve para razonar sobre enfoques de resolución desde la perspectiva de la defensa, sin producir código de explotación.
-- Despliegue en entornos sin GPU: al estar cuantizado a Q4_K_M y pesar 1,9 GB, puede ejecutarse en CPU con llama.cpp, lo que lo hace adecuado para aulas, laboratorios o portátiles modestos.
-- Integración en navegador: mediante wllama puede ejecutarse íntegramente en el navegador, útil para demos educativas sin infraestructura de servidor.
-- Chat de apoyo con pasajes de referencia: en escenarios donde se dispone de documentación técnica, el modelo responde mejor si se le incluye un fragmento de referencia, lo que permite construir asistentes de consulta sobre material propio.
-- Prototipado rápido de asistentes especializados: como ejemplo reproducible de ajuste fino con LoRA sobre una base pequeña, puede servir de plantilla para experimentos similares en otros dominios.
+- Formacion en ciberseguridad en arabe egipcio: el modelo responde preguntas conceptuales sobre cifrado, hashing, defensa en red y codigo seguro, con respuestas en dialecto local, lo que lo hace adecuado para materiales de concienciacion dirigidos a hablantes de arabe egipcio.
+- Apoyo a retos CTF educativos: ayuda a razonar sobre el enfoque de un reto (identificar la categoria, plantear hipotesis) sin generar codigo de explotacion, segun la restriccion declarada del modelo.
+- Asistente de documentacion de seguridad: con un pasaje de referencia breve en el prompt, puede resumir o reformular politicas y guias internas de seguridad en arabe egipcio.
+- Despliegue local en entornos sin GPU: al ejecutarse con llama.cpp en CPU y ocupar 1,93 GB el fichero Q4_K_M, es viable en portatiles y equipos de gama baja para demos o uso personal.
+- Demo web sin backend: la integracion con wllama permite ejecutar el modelo en el navegador, util para talleres y formacion sin infraestructura.
+- Prototipo de chatbot de nicho: sirve como base para experimentar con ajuste fino de bajo coste sobre un modelo de 3B y evaluar la calidad de un asistente especializado antes de invertir en un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 1,9 GB; con overhead de contexto y runtime, el consumo de memoria se sitúa aproximadamente entre 2,5 y 3,5 GB, aunque no se han publicado mediciones oficiales.
-- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 4 GB de VRAM podría ejecutarlo, aunque no hay datos de rendimiento publicados.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 4 GB o más de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060), aunque no se han publicado pruebas.
-- Opciones de despliegue: llama.cpp (CPU o GPU), wllama (navegador). No se documenta compatibilidad con vLLM, TGI, Ollama u otros servidores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el fichero Q4_K_M ocupa 1,93 GB; con overhead de contexto y runtime, el consumo de memoria se situa aproximadamente entre 2,5 y 3,5 GB, dependiendo de la longitud de contexto configurada (estimacion, no publicada por el autor).
+- GPU recomendadas: no disponible; el autor no publica requisitos de GPU.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060); tambien funciona en CPU.
+- Opciones de despliegue: llama.cpp (CLI y servidor), llama-cpp-python, wllama (navegador). No se documenta compatibilidad con vLLM, TGI ni Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MIDO (Q4_K_M) | 3.086 M | No disponible | No disponible | No disponible | GGUF en Hugging Face |
-| Qwen2.5-3B-Instruct (base) | 3.086 M | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Pesos originales en Hugging Face |
-| Alternativas de 3B ajustadas en árabe | No disponible | No disponible | No disponible | No disponible | No disponible |
+| MIDO (Q4_K_M GGUF) | 3,09 mil millones | no disponible | sin benchmarks publicados | no disponible | Hugging Face (GGUF) |
+| Qwen2.5-3B-Instruct | 3,09 mil millones | 32.768 tokens (segun documentacion de Qwen) | benchmarks publicados por Qwen | Apache 2.0 (segun Qwen) | Hugging Face, GGUF, vLLM, etc. |
+| Llama 3.2 3B Instruct | 3,21 mil millones | 128.000 tokens (segun Meta) | benchmarks publicados por Meta | Llama 3.2 Community License | Hugging Face, GGUF, vLLM, etc. |
 
-La comparación se limita a la base declarada (Qwen2.5-3B-Instruct), de la que MIDO hereda arquitectura y tamaño. No se dispone de datos de benchmarks ni de licencia para establecer comparaciones cuantitativas con otras alternativas.
+La comparativa se limita a los modelos base de la misma categoria de tamano, ya que no se dispone de datos de rendimiento de MIDO. Frente a ellos, MIDO aporta especializacion en arabe egipcio y ciberseguridad educativa, pero carece de licencia declarada, de contexto documentado y de evaluaciones publicas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; al estar ajustado sobre árabe egipcio, el comportamiento en otros registros o dialectos puede degradarse.
-- Riesgo de alucinación: no se ha evaluado; como modelo de 3B parámetros, la precisión factual en dominios técnicos puede ser limitada.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el idioma principal es árabe egipcio y el modelo responde mejor con un pasaje de referencia en el prompt.
-- Restricciones de licencia: la licencia no está disponible en la información proporcionada, por lo que no se puede confirmar el uso comercial.
-- Alcance restringido: el modelo redirige preguntas fuera de ciberseguridad y no genera código de explotación; esto puede limitar su utilidad en otros dominios.
-- Reproducibilidad: no se publican datos de entrenamiento, adaptadores ni claves, lo que impide reproducir el ajuste fino.
-- Caveat para producción: no hay benchmarks, ni mediciones de latencia, ni documentación de compatibilidad con servidores de inferencia; debe validarse antes de un despliegue real.
-- Nota sobre la búsqueda web: los resultados de búsqueda encontrados corresponden a la marca de relojes MIDO y a una feria de óptica, sin relación con este modelo; no aportan información técnica.
+- Sesgos conocidos: no disponibles; el autor no documenta evaluaciones de sesgo.
+- Riesgo de alucinacion: no se ha evaluado; al ser un ajuste fino sobre un modelo de 3B, el riesgo de afirmaciones incorrectas en conceptos tecnicos es relevante y debe verificarse.
+- Limitaciones de contexto e idioma: el contexto maximo no se documenta; el modelo esta orientado a arabe egipcio y no se garantiza un buen rendimiento en otros idiomas.
+- Restricciones de licencia: la licencia no esta declarada en la model card ni en los metadatos del Hub, por lo que no se puede asumir uso comercial sin consultar al autor y a la licencia de Qwen2.5-3B-Instruct.
+- Dependencia de la plantilla ChatML: sin la plantilla embebida o con prompts al estilo Mistral, el modelo genera repeticiones de `[/INST]`; hay que usar builds recientes de llama.cpp o pasar `--chat-template chatml`.
+- Alcance restringido: las consultas fuera de dominio se redirigen con una respuesta fija, lo que limita su uso como asistente general.
+- Reproducibilidad: no se publican datos de entrenamiento ni adaptadores LoRA, por lo que el ajuste fino no es reproducible ni auditable.
+- Adopcion muy baja: 331 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mido-tamer/mido-model-gguf
-- Demo Space: https://huggingface.co/spaces/mido-tamer/mido-chat
+- Hugging Face: https://huggingface.co/mido-tamer/mido-model-gguf
+- Demo Space (wllama): https://huggingface.co/spaces/mido-tamer/mido-chat
+- Los resultados de busqueda web sobre "MIDO" corresponden a la marca de relojes suizos MIDO y a la feria MIDO Eyewear Show, sin relacion con este modelo.

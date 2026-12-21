@@ -2,103 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini-atlas-exl3-9g-fp8-ingine es una distribucion cuantizada del modelo base Inkling-2-Mini, publicada por Atlas3D bajo licencia Apache 2.0. Se trata de un checkpoint MoE (mezcla de expertos) multimodal con vision y decodificacion especulativa (DSpark), empaquetado con una combinacion de cuantizaciones EXL3 (exl3_2 y exl3_3), FP8 E4M3, q4_0 y BF16, disenado especificamente para el motor propietario `atlas-ingine`. El repo ocupa 10,3 GB y contiene 16.956.401.920 parametros totales segun los safetensors reales.
+Inkling-2-Mini-atlas-exl3-9g-fp8-ingine es una version cuantizada y pre-empaquetada del modelo base Inkling-2-Mini (31B MoE), publicada por Atlas3D bajo el identificador `Atlas3D/Inkling-2-Mini-atlas-exl3-9g-fp8-ingine`. El objetivo de esta exportacion es evitar el reempaquetado de pesos en el arranque: los pesos densos de texto se almacenan ya en FP8 (`fp8_e4m3` por fila) y los expertos MoE en precision mixta EXL3 (2 y 3 bits), de modo que el motor `atlas-ingine` los lee directamente.
 
-La propuesta del autor es comprimir un modelo de ~17 mil millones de parametros y contexto de 1.048.576 tokens en un footprint de pesos de texto inferior a 9 GB (8,97 GB), mas 0,64 GB de vision y 0,64 GB de drafter MTP, para operar en GPUs de consumo con tan solo 6 GB de VRAM mediante flags de KV cache cuantizada (`--kv-q4`, `--kv-paged`, `--atlas-6g`). Es relevante porque apunta a un nicho concreto: inferencia de contexto muy largo en hardware modesto con un motor especializado.
+El checkpoint ocupa 8,967 GB en el shard de texto, 0,637 GB en el shard de vision (BF16) y 0,636 GB en el drafter especulativo DSpark, para un total de 10,270 GB en los 18 ficheros del repositorio. La model card declara una ventana de contexto de 1.048.576 tokens y esta orientada a GPUs NVIDIA de 12-24 GB con paging y offload de expertos. El autor reporta una carga en caliente de 4,4 s en una RTX 3090 y paridad numerica de 0,000000 de divergencia KL y 129/129 coincidencias top-1 frente al empaquetado FP8 en tiempo de ejecucion.
 
-Ahora bien, la propia model card es inusualmente honesta sobre sus limites: no incluye benchmarks de calidad, perplexidad ni recuperacion a 1M tokens, la paridad KL reportada se limita a 129 tokens frente a un unico baseline interno, y el linaje de cuantizacion presenta conflictos de metadatos (el `config.json` conserva `quant_method: modelopt` y `quant_algo: NVFP4`, que contradicen los headers reales de los safetensors). Es, por tanto, un artefacto experimental mas que un modelo listo para produccion.
+La relevancia de esta ficha es acotada: se trata de una exportacion de cuantizacion de bajo trafico (197 descargas, 0 likes) con documentacion tecnica detallada pero sin evaluacion de calidad de respuesta ni de recuperacion en contexto largo, y con dudas explicitas sobre si los pesos base fueron modificados por abliteration antes de la compresion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + vision) con decodificacion especulativa DSpark (MTP); empaquetado para motor `atlas-ingine` |
-| Parametros totales | 16.956.401.920 (~17 B) |
+| Arquitectura | Transformer MoE (modelo base Inkling-2-Mini, 31B MoE); atencion local en capas concretas; incluye torre de vision y drafter especulativo DSpark |
+| Parametros totales | 31B (segun la model card, "Inkling-2-Mini (31B MoE)") |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (`text_config.model_max_length` y `mtp_config.max_position_embeddings`) |
-| Tipos de cuantizacion | EXL3 (exl3_2, exl3_3), FP8 E4M3, q4_0 (embedding), BF16, F32, F16 |
+| Longitud de contexto | 1.048.576 tokens (segun configuracion; no verificado en retrieval) |
+| Tipos de cuantizacion | FP8 `fp8_e4m3` por fila (177 tensores densos de texto), EXL3 mixto `exl3_2` (20 tensores `w13` de atencion local) y `exl3_3` (28 tensores MoE), embedding `q4_0`; vision y DSpark en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards `model-00001-of-00002.safetensors`, `model-00002-of-00002.safetensors`, `mtp.safetensors`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (dos shards de modelo: texto y vision; mas `mtp.safetensors` para DSpark); requiere motor `atlas-ingine` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer MoE multimodal con torre visual (`model.visual.*`, 422 tensores BF16) y un cabezal de decodificacion especulativa DSpark almacenado en `mtp.safetensors` (54 tensores BF16). El checkpoint distribuido por Atlas3D reorganiza los pesos de texto en 967 tensores bajo el prefijo `model.llm.*`, con una mezcla heterogenea de dtypes: 177 tensores F8_E4M3, 49 tensores U8 (20 exl3_2, 28 exl3_3 y 1 embedding q4_0), 394 BF16, 251 F32 y 96 F16. El shard 1 concentra los pesos de texto (8,967 GB) y el shard 2 la torre visual (0,637 GB).
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con atencion local en determinadas capas, heredada de Inkling-2-Mini. La exportacion reorganiza los pesos en tres regimenes de precision: los tensores densos de texto se empaquetan por fila en `fp8_e4m3` (177 tensores), los expertos MoE se cuantizan en EXL3 mixto (20 tensores `w13` a 2 bits en capas de atencion local y 28 tensores a 3 bits que cubren las 24 capas `w2` mas las capas 5, 11, 17 y 23 de `w13`), y el embedding de entrada se guarda en `q4_0`. La torre de vision (422 tensores `model.visual.*`) y el drafter DSpark (54 tensores BF16 en `mtp.safetensors`) permanecen en BF16.
 
-No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO, ni en el repo ni en la model card. Tampoco se incluye el script de cuantizacion, el conjunto de calibracion ni un manifiesto de procedencia, lo que impide auditar el linaje exacto de los pesos (el `NOTICE` esta copiado de `satellitedown/Inkling-2-Mini-abliterated-ingine`, lo que plantea dudas sobre si los pesos pre-cuantizacion eran vanilla o abliterated). La innovacion tecnica declarada es el empaquetado "pre-packed FP8 dense" con almacenamiento EXL3, que segun el autor logra 0,000000 de divergencia KL y 129/129 de coincidencia top-1 frente al empaquetado runtime `--dense-fp8` sobre BF16 en disco, medido unicamente sobre 129 tokens en `atlas-ingine` (commit a3513b6).
+`hf_quant_config.json` enumera 1.116 tensores de parametros primarios: 177 `fp8_e4m3`, 20 `exl3_2`, 28 `exl3_3`, 1 `q4_0`, 816 `bfloat16` (394 de texto y 422 de vision) y 74 `float32`, mas 273 tensores auxiliares de escala y rotacion en `model.safetensors.index.json`. Un punto relevante: los ajustes NVFP4 heredados en `config.json` describen un layout distinto del realmente empaquetado, y el `NOTICE` copiado junto con la ausencia de registros de conversion dejan sin aclarar si los pesos base fueron sometidos a abliteration antes de la compresion. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en contexto muy largo (hasta 1.048.576 tokens declarados).
-- Procesamiento de vision: torre visual con 422 tensores BF16 en shard separado.
-- Decodificacion especulativa via DSpark (MTP) con umbral configurable (`--spec --spec-threshold 0.8`).
-- Soporte de KV cache cuantizada (`--kv-q4`) y paginada (`--kv-paged`) para reducir VRAM.
-- Modo de operacion de bajo consumo (`--atlas-6g`) orientado a GPUs con 6 GB.
-- Compatibilidad declarada con adaptadores externos `Inkling-2-Mini-Omni-Platos-Keys`.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades de agente multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Etiquetas think / thinking mode: no disponible en la informacion.
+- Generacion de texto y razonamiento general, heredados del modelo base Inkling-2-Mini (capacidades concretas no verificadas en esta exportacion).
+- Capacidad multimodal de entrada: incluye un codificador de vision separado (422 tensores BF16), aunque la calidad visual no ha sido medida.
+- Decodificacion especulativa mediante el drafter DSpark (`mtp.safetensors`), activable con el flag `--spec` y umbral configurable (`--spec-threshold 0.8` en el ejemplo del autor).
+- Contexto largo declarado de 1.048.576 tokens, con cache KV cuantizable en 4 bits mediante `--kv-q4`.
+- Despliegue con paging y offload de expertos para GPUs de 6-24 GB, segun la model card.
+- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento con etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 1.048.576 tokens de contexto declarados, el modelo puede ingerir libros completos, expedientes o bases de codigo en una sola pasada, aunque la calidad de recuperacion a esa longitud no esta medida en el repo.
-- Asistente local en GPU de consumo: el footprint de texto de 8,97 GB y el modo `--atlas-6g` permiten desplegar el modelo en tarjetas de 6 a 24 GB para prototipos de chat o resumen, siempre que se use `atlas-ingine` y no `transformers` estandar.
-- Procesamiento de imagenes con contexto textual largo: la torre visual permite tareas de VQA o descripcion de documentos escaneados combinadas con historial extenso, aunque la calidad visual no esta evaluada en el repo.
-- Investigacion sobre cuantizacion extrema: el checkpoint sirve como banco de pruebas para estudiar el impacto de mezclar EXL3, FP8 y q4_0 en un mismo modelo MoE, dado que el autor documenta la distribucion exacta de dtypes por tensor.
-- Decodificacion especulativa de bajo coste: el drafter DSpark (0,636 GB) permite experimentar con aceleracion de inferencia mediante `--spec` en entornos `atlas-ingine`.
-- Despliegue aislado en hardware modesto para pruebas de concepto: util para validar flujos con contexto de 262.144 a 1.048.576 tokens antes de migrar a un modelo mayor, aceptando que no hay garantias de calidad publicadas.
-- Fine-tuning o adaptacion con adaptadores externos: la referencia a `Inkling-2-Mini-Omni-Platos-Keys` sugiere la posibilidad de cargar adaptadores, aunque su comportamiento no esta medido en este repo.
+- Inferencia local en GPU de consumo: el checkpoint esta disenado para GPUs NVIDIA de 12-24 GB con paging y offload de expertos, de modo que un modelo MoE de 31B puede ejecutarse en una RTX 3090 o similar sin reempaquetar pesos en cada arranque (el autor reporta 4,4 s de carga en caliente).
+- Procesamiento de documentos largos: la ventana declarada de 1.048.576 tokens permite cargar libros completos, expedientes o bases de codigo en una sola pasada, aunque el autor advierte que el retrieval en contexto largo no ha sido medido y debe validarse antes de produccion.
+- Analisis de imagenes con texto asociado: el shard de vision BF16 (0,637 GB) habilita tareas de descripcion o extraccion sobre imagenes, integradas en el mismo pipeline que el texto; la calidad visual queda sin evaluar.
+- Servicio de inferencia con baja latencia de arranque: al almacenar los pesos densos ya en FP8, el motor `atlas-ingine` evita el coste de conversion en el inicio, lo que resulta util en despliegues con reinicios frecuentes o escalado elastico de instancias.
+- Aceleracion de generacion con decodificacion especulativa: el drafter DSpark permite activar `--spec --spec-threshold 0.8` para reducir el numero de pasos de decodificacion en tareas de generacion larga; la tasa de aceptacion no ha sido medida.
+- Experimentacion con cuantizacion hibrida: el checkpoint sirve como referencia reproducible para comparar empaquetado EXL3 + FP8 almacenado frente a empaquetado FP8 en tiempo de ejecucion, dado que el autor publica verificacion SHA256 de 15 ficheros y una prueba de paridad numerica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el repositorio no incluye benchmarks de calidad, perplexidad ni recuperacion a 1.048.576 tokens, y que no se establece el delta de calidad frente a BF16 o NVFP4. El unico dato numerico reportado es una paridad KL de 0,000000 con 129/129 de coincidencia top-1 frente al empaquetado runtime `--dense-fp8`, medida sobre 129 tokens en `atlas-ingine` (commit a3513b6), sin log de paridad ni conjunto de prompts incluido.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado por el autor es la paridad numerica del empaquetado:
 
-| Metrica | Valor reportado | Alcance |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| Divergencia KL (media/p50/p95/max/prefill) | 0,000000 | 129 tokens, vs `--dense-fp8` runtime |
-| Coincidencia top-1 | 129/129 | 129 tokens, vs `--dense-fp8` runtime |
-| Carga en caliente | 4,4 s | RTX 3090, no verificado en repo |
-| VRAM de operacion | 6 GB – 24 GB | Depende de flags `--kv-q4`, `--kv-paged`, `--atlas-6g` |
+| Divergencia KL (mean / p50 / p95 / max / prefill) | 0,000000 | Frente a empaquetado FP8 en tiempo de ejecucion, `atlas-ingine` `feat/kvq4-elastic-9g @ a3513b6` |
+| Coincidencia top-1 | 129 / 129 | Misma prueba |
+| Carga en caliente | 4,4 s | RTX 3090, segun el autor |
+
+Esta prueba mide equivalencia de almacenamiento, no calidad de respuesta. La calidad de recuperacion en contexto largo, la calidad de vision y la tasa de aceptacion de DSpark quedan explicitamente sin medir.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6 GB – 24 GB segun flags de runtime (`--kv-q4`, `--kv-paged`, `--atlas-6g`); el footprint de pesos de texto es de 8,97 GB y el total del repo de 10,3 GB.
-- GPU recomendadas: RTX 3090 (carga en caliente reportada de 4,4 s); no se documentan trazas multi-GPU ni perfiles de VRAM para A100 o H100.
-- Cabe en GPU de consumo: si, segun el autor, en tarjetas con 6 GB o mas usando el modo `--atlas-6g`, aunque sin logs de timing ni trazas de VRAM en el repo.
-- Opciones de despliegue: exclusivamente `atlas-ingine` (commit a3513b6 o posterior, rama `feat/kvq4-elastic-9g`). No hay compatibilidad drop-in declarada con `transformers`, `vLLM` ni `llama.cpp`.
-- Latencia y throughput: no disponibles; el unico dato es la carga en caliente de 4,4 s en RTX 3090, dependiente de velocidad de almacenamiento, page cache del sistema operativo y flags de runtime.
+- VRAM: el ejemplo de 262.144 tokens apunta a GPUs NVIDIA de 12-24 GB; el rango objetivo amplio es de 6-24 GB con paging y offload de expertos. El pico de VRAM y la capacidad minima requerida no estan verificados.
+- GPU recomendadas: NVIDIA con CUDA; el autor cita una RTX 3090 para la medicion de carga. No se especifican modelos como A100, H100 o RTX 4090.
+- GPU de consumo: si, segun el rango declarado de 6-24 GB, con offload de expertos para las configuraciones de menor memoria.
+- Almacenamiento: aproximadamente 10,27 GB para la descarga completa (18 ficheros); 9,63 GB excluyendo el shard de vision.
+- Opciones de despliegue: exclusivamente `atlas-ingine` (compilado con CMake y Ninja, rama `feat/kvq4-elastic-9g`, commit `a3513b6` o posterior). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se reporta el tiempo de carga en caliente de 4,4 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-atlas-exl3-9g-fp8-ingine | ~17 B (MoE) | 1.048.576 | Apache 2.0 | safetensors EXL3+FP8, solo `atlas-ingine` | Hugging Face (168 descargas) |
-| Inkling-2-Mini (base, BF16/NVFP4) | ~17 B (MoE) | no disponible | no disponible | safetensors, ecosistema estandar | Referenciado como modelo base |
-| Inkling-2-Mini-abliterated-ingine | ~17 B (MoE) | no disponible | no disponible | safetensors, `atlas-ingine` | Hugging Face (origen del `NOTICE`) |
-| Modelos MoE de ~17 B con contexto largo (familia generica) | ~17 B | 128 K – 1 M | variable | GGUF, safetensors, vLLM | Amplia |
-
-No se dispone de datos de rendimiento comparables entre estas variantes en la informacion proporcionada; la comparativa se limita a parametros, contexto declarado, licencia y formato.
+No disponible. La model card solo compara dos formas de empaquetar los mismos pesos (EXL3 + FP8 almacenado frente a FP8 generado en tiempo de ejecucion) y no ofrece comparacion con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks de calidad, perplexidad o recuperacion a contexto largo en el repositorio; el autor lo declara explicitamente.
-- La paridad KL reportada (0,000000, 129/129 top-1) se limita a 129 tokens frente a un unico baseline interno y no cubre BF16, NVFP4, contexto largo ni vision.
-- Conflicto de metadatos de cuantizacion: `config.json` conserva `quant_method: modelopt` y `quant_algo: NVFP4`, que contradicen `hf_quant_config.json` y los headers reales de safetensors (exl3_2, exl3_3, fp8_e4m3, q4_0).
-- Linaje de pesos no auditable: no hay script de cuantizacion, calibracion ni manifiesto de procedencia; el `NOTICE` esta copiado de un modelo abliterated, por lo que no se puede confirmar si los pesos base eran vanilla o abliterated.
-- Compatibilidad restringida a `atlas-ingine` (commit a3513b6 o posterior); no funciona con `transformers`, `vLLM` ni `llama.cpp` de serie.
-- `SHA256SUMS` incluye 16 entradas frente a 18 archivos del repo (omite `.gitattributes` y el propio `SHA256SUMS`); cualquier commit que solo modifique el README hara fallar `sha256sum -c` hasta regenerarlo.
-- La afirmacion del autor de "8,97 GB de pesos de texto" se contradice con la suma de shards (9,604 GB), ya que el shard 2 es vision y no texto; el propio autor marca esa afirmacion como "falsified".
-- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible.
-- Idiomas soportados: no disponibles; no se puede garantizar calidad en castellano ni en otros idiomas.
-- Uso comercial: permitido por Apache 2.0, pero las obligaciones de atribucion heredadas del `NOTICE` upstream deben revisarse antes de redistribuir.
-- Estado experimental: el modelo se publica como artefacto de investigacion con afirmaciones marcadas como "untested" por el propio autor (contexto largo, operacion en 6-24 GB, DSpark, adaptadores externos).
+- Calidad no evaluada: el autor indica explicitamente que la calidad de respuesta y el tiempo de arranque en frio no han sido medidos.
+- Contexto largo sin verificar: el limite de 1.048.576 tokens proviene de la configuracion, no de una evaluacion de recuperacion en contexto largo.
+- Vision sin verificar: la calidad del codificador de vision no ha sido medida.
+- DSpark sin verificar: la tasa de aceptacion del drafter especulativo no ha sido medida.
+- Procedencia dudosa de los pesos: el `NOTICE` copiado y la falta de registros de conversion dejan sin aclarar si los pesos base sufrieron abliteration antes de la compresion, lo que puede afectar al comportamiento del modelo.
+- Configuracion inconsistente: los ajustes NVFP4 heredados en `config.json` describen un layout distinto del empaquetado real, lo que puede confundir a herramientas que lean esa configuracion.
+- Dependencia estricta del motor: los pesos solo son legibles por `atlas-ingine` en una rama concreta (`feat/kvq4-elastic-9g`, commit `a3513b6` o posterior); no hay soporte declarado en otros runtimes.
+- Integridad de ficheros: el `SHA256SUMS` registra un `README.md` antiguo y la verificacion debe excluir esa entrada; se esperan 15 ficheros en estado `OK`.
+- Documentacion de plataforma incompleta: el repositorio no especifica sistema operativo ni version; los comandos asumen Bash, `hf`, `sha256sum`, `grep`, Git, CMake, Ninja y toolchain CUDA.
+- Traccion muy baja: 197 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero sujeta a las condiciones del modelo base Inkling-2-Mini, cuya licencia y restricciones no se detallan en la informacion disponible.
+- Idiomas: no se especifica cobertura linguistica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Atlas3D/Inkling-2-Mini-atlas-exl3-9g-fp8-ingine
-- Modelo base referenciado: Inkling-2-Mini (sin URL publica en la informacion)
-- Repo del motor: `Atlas3DSS/atlas-ingine`, rama `feat/kvq4-elastic-9g`, commit `a3513b6`
-- Modelo origen del `NOTICE`: `satellitedown/Inkling-2-Mini-abliterated-ingine`
-- Adaptadores externos: `Atlas3D/Inkling-2-Mini-Omni-Platos-Keys`
-- Paper, blog o demo oficial: no disponible
+- Motor `atlas-ingine`: https://github.com/Atlas3DSS/atlas-ingine
+- Modelo base: Inkling-2-Mini (sin enlace directo en la informacion disponible)

@@ -2,114 +2,108 @@
 
 ## Resumen
 
-euphon-vad-r.AXERA es una conversión y empaquetado para la NPU AX650N de Axera del modelo de detección de actividad de voz (VAD) y detección de fin de turno euphon-vad-r, desarrollado originalmente por tetiai. El modelo procesa audio en streaming en ventanas de 20 ms y emite por cada ventana 10 salidas de probabilidad junto con eventos discretos: inicio y fin de habla, fin de turno, barge-in (interrupción del usuario mientras el agente habla) y backchannel o filler (señales de escucha activa).
+`euphon-vad-r.AXERA` es la conversión al formato `axmodel` de la NPU AX650N del modelo de detección de actividad de voz y gestión de turnos `tetiai/euphon-vad-r`. Lo publica el usuario HY-2012 y su propósito es ejecutar en hardware de borde AXERA (AX650N/AX8850) un detector de voz en streaming con resolución de 20 ms que, además de VAD clásico, identifica el final de turno (`end_of_turn`), la interrupción del usuario sobre el agente (`barge_in`) y los sonidos de apoyo o relleno (`backchannel`/`filler`).
 
-La relevancia de esta variante es de despliegue: el modelo original se ha compilado a formato axmodel (15,17 MiB) para ejecutarse en la NPU del SoC AX650N mediante el SDK de Python basado en numpy y pyaxengine, sin dependencias de ONNX Runtime ni de torch. En placa, con el SDK de Python, se mide un RTF de 0,44 (unos 8,9 ms por ventana de 20 ms), lo que deja margen dentro del presupuesto de tiempo real y permite usarlo como componente de un pipeline de voz conversacional en dispositivos de borde.
+El artefacto pesa 15,50 MiB en la variante NPU3 y 15,17 MiB en NPU1, y se distribuye junto a un binario C++ de inferencia y un SDK Python basado en `numpy` y `pyaxengine`. La relevancia práctica es que permite desplegar turn-taking en tiempo real sobre placas de bajo consumo (M4N-Dock/AI Pyramid) sin GPU, con un RTF de 0,342 a 0,354 en C++ y 0,389 a 0,393 en Python sobre la placa AX650N.
 
-El paquete incluye el binario compilado, el fichero de configuración con umbrales de decisión, el SDK de Python, un demo de línea de comandos y audios de validación. La licencia es Apache-2.0, heredada del modelo base.
+La ficha describe únicamente la variante convertida; los datos de entrenamiento, arquitectura interna y benchmarks del modelo base no aparecen en la información disponible y se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal para VAD y turn-taking en streaming; arquitectura interna del modelo base no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesamiento en streaming con ventanas de 20 ms |
-| Tipos de cuantizacion | AX650 / NPU1: activaciones U16, pesos S8, salidas U16; MinMax + SmoothQuant; front-end de 106 nodos en FP32 |
-| Idiomas soportados | no disponible (el modelo es independiente del idioma; no se declaran idiomas) |
+| Arquitectura | no disponible (modelo base `tetiai/euphon-vad-r`, convertido a `axmodel` para NPU AX650N/AX8850) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible; procesa audio en streaming con tramas de 20 ms |
+| Tipos de cuantización | no disponible (pesos en formato `axmodel`; variantes NPU3 y NPU1) |
+| Idiomas soportados | no disponible (el modelo base está orientado a audio/voz; no se especifican idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | axmodel (15,17 MiB), compilado con Pulsar2; el modelo base está en Hugging Face en formato no especificado |
+| Formato de pesos | `axmodel` (AXERA NPU); el modelo base upstream se distribuye en formato no especificado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base euphon-vad-r es un detector de actividad de voz y de turn-taking diseñado para audio en streaming. En esta variante se ha convertido a axmodel mediante Pulsar2, con transformaciones específicas documentadas en el repositorio de conversión: conversión de operaciones Einsum a Conv2d, compresión de rango dinámico del front-end log-mel y calibración con flujos de voz reales en streaming. La compilación usa precisión mixta con activaciones U16 y pesos S8, y deja el front-end (106 nodos) en FP32.
+No se dispone de información sobre la arquitectura interna del modelo base `tetiai/euphon-vad-r` ni sobre su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO o datos de etiquetado de eventos). Lo que sí documenta la model card es el pipeline de conversión: el modelo se exporta a ONNX y se compila a `axmodel` mediante Pulsar2, con dos variantes (NPU3 y NPU1) de tamaño casi idéntico (15,50 MiB y 15,17 MiB).
 
-No se dispone de información sobre el número de parámetros, la composición del dataset de entrenamiento, el número de tokens de audio procesados ni si se aplicaron técnicas de ajuste fino con preferencias. El modelo base declara el pipeline voice-activity-detection y no publica detalles de entrenamiento en la información disponible. La innovación técnica destacable de esta variante es exclusivamente de despliegue: la ejecución íntegra en NPU con un SDK de Python ligero y una fidelidad numérica alta frente a la referencia FP32 en host (cosine ≥ 0,998 en el escenario de usuario solo y ≥ 0,988 en conversación).
+La innovación técnica destacable es la salida multi-evento en streaming a 20 ms por trama: el modelo no solo emite `speech_start`/`speech_end`, sino también `end_of_turn` con probabilidad asociada (por ejemplo, `p=0.985`), `barge_in` cuando el usuario interrumpe al agente y `filler` cuando la espera de respuesta supera 700 ms. La conversión mantiene una fidelidad alta respecto al ONNX FP32: coseno ≥ 0,988 en el escenario general y 0,998-0,999 en el escenario de usuario solo, con coincidencia en los instantes de evento.
 
 ## Capacidades
 
-- Detección de actividad de voz (VAD) en streaming con resolución de 20 ms por ventana.
-- Detección de fin de turno (end-of-turn) con probabilidad asociada; en el ejemplo publicado se reporta `end_of_turn` con p = 0,985.
-- Detección de barge-in: identifica cuándo el usuario interrumpe mientras el agente está hablando, usando como entrada tanto el audio del micrófono como el audio reproducido por el agente.
-- Detección de backchannel / filler: reconoce señales de escucha activa del usuario durante el turno del agente.
-- Salida de 10 vías de probabilidad por cada ventana de 20 ms, más eventos discretos en formato JSON lines.
-- Procesamiento conjunto de dos flujos de audio (usuario y agente) para separar la voz del usuario de la reproducción del sistema y evitar activaciones espurias por el audio del agente.
-- Entrada de audio a 16 kHz mono PCM16; otras frecuencias de muestreo se remuestrean linealmente de forma automática.
-- No se declaran capacidades de generación de texto, razonamiento, código, visión ni tool calling; es un modelo exclusivamente de audio.
+- Detección de actividad de voz (VAD) en streaming con tramas de 20 ms sobre audio PCM16 mono a 16 kHz.
+- Detección de final de turno (`end_of_turn`) con probabilidad asociada.
+- Detección de interrupción del usuario sobre el agente (`barge_in`) en escenarios de diálogo full-duplex.
+- Detección de `backchannel`/`filler` (sonidos de apoyo y relleno) cuando la espera de respuesta supera 700 ms.
+- Discriminación entre la voz del usuario y la voz del agente: si solo habla el agente, no se emiten eventos de usuario.
+- Entrada opcional de una segunda pista (`--agent agent.wav`) para modelar el audio del agente en paralelo.
+- Salida en formato JSON lines con marcas de tiempo de cada evento.
+- Ejecución en NPU AX650N/AX8850 con dos variantes (NPU3 y NPU1) de precisión equivalente.
+- SDK Python (`numpy` + `pyaxengine`) y binario C++ sin dependencia de Python.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos de borde: el modelo se ejecuta en la NPU del AX650N con un RTF de 0,44, de modo que la detección de habla y de fin de turno consume menos de la mitad del tiempo real disponible y deja margen para el resto del pipeline (ASR, LLM, TTS) en el mismo SoC.
-- Gestión de turnos en agentes conversacionales: la salida `end_of_turn` con probabilidad permite al orquestador decidir cuándo cerrar la escucha del usuario y lanzar la respuesta, reduciendo la latencia percibida frente a umbrales fijos de silencio.
-- Interrupción por barge-in en altavoces inteligentes: al recibir en paralelo el audio del micrófono y el audio que reproduce el agente, el modelo detecta cuándo el usuario empieza a hablar por encima de la respuesta y permite cortar la reproducción del TTS.
-- Detección de escucha activa (backchannel): en aplicaciones de atención al cliente o tutoring por voz, los eventos `filler` permiten distinguir "ajá", "sí" y similares de una intervención real, evitando que el agente se detenga o responda de forma prematura.
-- Segmentación de audio para ASR: los eventos `speech_start` y `speech_end` delimitan los fragmentos que se envían al reconocedor de voz, reduciendo el consumo de cómputo y las transcripciones de silencio.
-- Kioscos y terminales industriales con AX650N: el paquete incluye binario, SDK de Python y scripts de despliegue para M4N-Dock, AI Pyramid y tarjetas aceleradoras M.2, lo que facilita integrar VAD local sin depender de la nube.
-- Validación y monitorización de calidad de audio en campo: la salida de 10 probabilidades por ventana y el volcado a NPZ permiten analizar grabaciones y depurar umbrales de decisión sin recompilar el modelo.
+- Asistentes de voz en dispositivos de borde: integrar el modelo en una placa AX650N (M4N-Dock, AI Pyramid) para detectar cuándo el usuario empieza y termina de hablar a 20 ms de resolución, sin GPU ni servidor.
+- Gestión de turnos en diálogo full-duplex: usar `end_of_turn` para decidir cuándo el agente debe responder y evitar respuestas prematuras o silencios largos.
+- Detección de barge-in: cuando el usuario interrumpe al agente, el evento `barge_in` permite cortar la reproducción del TTS del agente de forma inmediata.
+- Atención al cliente telefónica o por voz: el modelo discrimina la voz del agente de la del usuario (escenario "solo agent" sin eventos de usuario), lo que evita falsos positivos en llamadas con reproducción de audio.
+- Robots e interfaces de voz embebidas: con un RTF de 0,342-0,354 en C++ sobre AX650N, el modelo consume menos de un 35 % del tiempo real de audio, dejando margen para ASR y TTS en la misma placa.
+- Análisis y depuración de conversaciones: la salida JSON lines con marcas de tiempo permite reconstruir la línea temporal de turnos, interrupciones y rellenos para evaluar la calidad de un sistema de voz.
+- Detección de espera prolongada: el evento `filler` al superar 700 ms de espera permite disparar sonidos de relleno o mensajes de "sigo aquí" en el agente.
+- Validación en placa antes de producción: los scripts `setup.sh` y `run_ax650.sh` permiten ejecutar los audios de muestra (`samples/`) y comparar NPU3 frente a NPU1 en el propio hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el modelo no es de texto y no aplica esa batería. Se publican, en cambio, medidas de fidelidad numérica y de velocidad en placa AX650N con el SDK de Python:
+No se han publicado resultados de benchmarks de precisión (F1, AUC, tasa de error de turno) en la información disponible. Los únicos datos cuantitativos son de fidelidad de la conversión y de velocidad en placa AX650N:
 
-| Metrica | Valor |
-|---|---|
-| RTF (input_user.wav, 3,54 s, 177 frames) | 0,449 |
-| RTF (input_agent.wav, 6,00 s, 300 frames) | 0,443 |
-| RTF (conversation, 11,38 s, 569 frames) | 0,442 |
-| Tiempo por ventana de 20 ms | 8,84 - 8,98 ms |
-| Margen dentro del presupuesto de 20 ms | ~11 ms |
-| Desglose por ventana | RunSyncV2 ~3,1 ms + escritura de estado ~2,7 ms + mantenimiento de cache ~1,9 ms + lógica Python ~1 ms |
-| Tamaño del axmodel | 15,17 MiB |
-| Tiempo de carga (NFS, frío / caliente) | 4,19 s / 0,65 s |
-| Cosine frente a FP32 ONNX en host (user_only) | 0,9997 (vad) / 0,9987 (eot) / 0,9992 (barge_in) |
-| Cosine frente a FP32 ONNX en host (conversation) | 0,9998 (vad) / 0,9998 (eot) / 0,9992 (barge_in) |
-| Repetibilidad | 569 frames con max abs diff = 0; eventos idénticos entre ejecuciones |
+| Escenario | Audio | Modelo (NPU3/NPU1) | C++ NPU3 (ms/frame, RTF) | C++ NPU1 (ms/frame, RTF) | Python NPU3 (ms/frame, RTF) | Python NPU1 (ms/frame, RTF) |
+|---|---:|---:|---:|---:|---:|---:|
+| `input_user.wav` | 3,54 s | 15,50 / 15,17 MiB | 6,83 (0,342) | 7,88 (0,394) | 7,86 (0,393) | 8,81 (0,441) |
+| `input_agent.wav` | 6,00 s | 15,50 / 15,17 MiB | 7,07 (0,354) | 7,91 (0,396) | 7,78 (0,389) | 8,86 (0,443) |
+| `conversation` | 11,38 s | 15,50 / 15,17 MiB | 6,92 (0,346) | 7,54 (0,377) | 7,79 (0,389) | 8,80 (0,440) |
 
-En el escenario `agent_only` el modelo no emite eventos de usuario: la probabilidad máxima de VAD es 0,001 y el MAE frente a la referencia es 0,0004 (el cosine de 0,971 se explica por la insensibilidad de la métrica ante secuencias casi nulas).
+Fidelidad frente al ONNX FP32: coseno ≥ 0,988 en el escenario general y 0,998-0,999 en el escenario de usuario solo, con instantes de evento coincidentes. NPU3 y NPU1 presentan la misma precisión según la model card.
 
 ## Requisitos de hardware
 
-- Plataforma de ejecución: NPU del SoC AX650N de Axera. No se ha validado en otras plataformas según la información disponible.
-- Dispositivos soportados: M4N-Dock (爱芯派 Pro), AI Pyramid y M.2 Accelerator Card. El equipo verificado es una AX650N DEMO Board.
-- VRAM / memoria: el axmodel ocupa 15,17 MiB; no se especifica el consumo total de memoria del runtime.
-- GPU de escritorio: el paquete no está pensado para GPU consumer; la ejecución es en NPU. No se publican requisitos para RTX 4090, A100 ni H100.
-- Despliegue: runtime propietario axengine (pyaxengine) sobre Python 3.10, con numpy. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Dependencias: `axengine` (wheel `axengine-x.x.x-py3-none-any.whl`) y `python/requirements.txt`; sin onnxruntime ni torch.
-- Latencia y throughput: ~8,9 ms por ventana de 20 ms, RTF ~0,44 en placa; el modelo se ejecuta en tiempo real con margen de ~11 ms por ventana.
-- Almacenamiento: conviene copiar el modelo a almacenamiento local; la carga desde NFS en frío tarda 4,19 s frente a 0,65 s en caliente.
+- NPU objetivo: AX650N y AX8850 (AXERA). Placas y módulos soportados: M4N-Dock (爱芯派Pro), AI Pyramid y M.2 Accelerator card (LLM-8850 Card).
+- Tamaño del modelo en NPU: 15,50 MiB (NPU3) y 15,17 MiB (NPU1).
+- VRAM: no aplica; el modelo se ejecuta en NPU, no en GPU.
+- GPU recomendadas: no aplica (no es un modelo para GPU; la ejecución verificada es sobre AX650N DEMO Board).
+- Despliegue: binario C++ (`bin/euphon_ax650`) sin Python, o SDK Python (`python/euphon_vadr_ax`) con `axengine` y `numpy` sobre Python 3.10.
+- Latencia y throughput: 6,83-7,07 ms por trama en C++ NPU3 (RTF 0,342-0,354) y 7,78-7,86 ms por trama en Python NPU3 (RTF 0,389-0,393) sobre AX650N.
+- No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el formato `axmodel` es específico de la plataforma AXERA.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la información proporcionada, por lo que la comparación se limita a características estructurales.
+No se dispone de datos de modelos comparables en la información proporcionada (ni parámetros, ni benchmarks de precisión, ni contexto del modelo base). La única referencia directa es el modelo upstream `tetiai/euphon-vad-r`, del que esta ficha es la conversión a `axmodel`; no se conocen cifras de parámetros ni de rendimiento del upstream en la información disponible.
 
-| Modelo | Tipo | Formato / plataforma | Contexto o ventana | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| euphon-vad-r.AXERA | VAD + turn-taking en streaming | axmodel para NPU AX650N | Ventanas de 20 ms | Apache-2.0 | Hugging Face (HY-2012) y GitHub |
-| euphon-vad-r (tetiai) | VAD + turn-taking en streaming | Modelo base en Hugging Face; formato no disponible | no disponible | Apache-2.0 (heredada) | Hugging Face (tetiai) |
-| Silero VAD | VAD en streaming | ONNX / PyTorch, CPU y GPU | Ventanas de 30 ms aprox. | MIT | Hugging Face / GitHub |
-| WebRTC VAD | VAD clásico | C/C++, CPU | Tramas de 10/20/30 ms | BSD | Repositorio WebRTC |
-
-La diferencia principal de euphon-vad-r.AXERA frente a detectores de voz genéricos es que no solo emite actividad de voz, sino también fin de turno, barge-in y backchannel, y que está compilado para ejecutarse en la NPU de un SoC concreto. No hay datos públicos en la información disponible que permitan comparar precisión o latencia con Silero VAD o WebRTC VAD.
+| Modelo | Plataforma | Tamaño | Licencia | Notas |
+|---|---|---|---|---|
+| `HY-2012/euphon-vad-r.AXERA` | NPU AX650N/AX8850 | 15,50 MiB (NPU3) / 15,17 MiB (NPU1) | Apache-2.0 | Conversión a `axmodel` con C++ y Python SDK |
+| `tetiai/euphon-vad-r` | no disponible | no disponible | no disponible | Modelo base upstream |
+| Otros modelos VAD | no disponible | no disponible | no disponible | No hay datos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos en la información disponible; al ser un detector de voz, su comportamiento puede variar según idioma, acento, ruido de fondo y calidad del micrófono, pero no se aportan evaluaciones al respecto.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto; el riesgo equivalente es la clasificación errónea de voz como ruido o de ruido como voz, y no se publican tasas de error.
-- Dependencia de plataforma: el binario axmodel está compilado específicamente para AX650N / NPU1; no es portable a otras NPU ni a GPU sin recompilación con Pulsar2.
-- Dependencia de software propietario: requiere el wheel `axengine` de AXERA-TECH y Python 3.10; no funciona con runtimes estándar como ONNX Runtime.
-- Restricciones de licencia: el modelo y la lógica de eventos heredan Apache-2.0, que permite uso comercial con atribución y aviso de cambios; el código de conversión y despliegue de este repositorio tiene su propia licencia, cuyo texto no está completo en la información disponible.
-- Caveat de producción: la carga desde NFS en frío tarda 4,19 s; en arranques de dispositivo conviene precargar el modelo o copiarlo a almacenamiento local. El margen de ~11 ms por ventana es ajustado si se añaden etapas adicionales en el mismo hilo de Python.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día; no hay historial de uso ni validación por terceros.
-- No se declaran idiomas soportados ni se publican métricas de precisión (por ejemplo, tasa de falsos positivos y falsos negativos) sobre conjuntos de evaluación estándar.
+- No se documentan sesgos del modelo base ni del proceso de conversión.
+- Riesgo de alucinación de eventos: la model card no reporta tasas de falsos positivos/negativos; las probabilidades de `end_of_turn` (por ejemplo, `p=0.985`) son salidas del modelo y no están calibradas según la información disponible.
+- La ejecución está restringida al hardware AXERA (AX650N/AX8850); no se indica soporte para GPU, CPU genérica ni otros aceleradores.
+- El formato de entrada está fijado a WAV PCM16 mono a 16 kHz; no se documenta soporte para otras frecuencias de muestreo o formatos.
+- Los idiomas soportados no están especificados; el modelo se describe como detector de voz/turnos, no como modelo de reconocimiento de habla.
+- No se publican benchmarks de precisión (F1, AUC, tasa de error de turno) ni comparativas con otros VAD; la evaluación se limita a tres audios de muestra en placa.
+- El repositorio tiene un tamaño de 0,0 GB y 37 descargas en el momento de la consulta; la madurez y el soporte de la conversión no están garantizados más allá de la placa AX650N DEMO Board verificada.
+- Licencia Apache-2.0: permite uso comercial, pero deben respetarse `LICENSE`, `NOTICE` y `THIRD_PARTY_NOTICES.md` del repositorio; la licencia del modelo base upstream no se detalla en la información disponible.
+- El modelo base se distribuye bajo el identificador `tetiai/euphon-vad-r`; cualquier cambio en el upstream no se refleja automáticamente en esta conversión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HY-2012/euphon-vad-r.AXERA
-- Modelo base (tetiai/euphon-vad-r): https://huggingface.co/tetiai/euphon-vad-r
-- GitHub del proyecto (código y scripts de conversión): https://github.com/ZY-2012/euphon-vad-r.AXERA
+- Repositorio Hugging Face: https://huggingface.co/HY-2012/euphon-vad-r.AXERA
+- Modelo base upstream: https://huggingface.co/tetiai/euphon-vad-r
+- GitHub (código fuente, scripts de conversión y C++): https://github.com/ZY-2012/euphon-vad-r.AXERA
 - Scripts de conversión: https://github.com/ZY-2012/euphon-vad-r.AXERA/tree/main/model_convert
 - AXERA Platform: https://github.com/AXERA-TECH
-- pyaxengine (releases): https://github.com/AXERA-TECH/pyaxengine/releases/latest
-- Documentación de Pulsar2: https://pulsar2-docs.readthedocs.io/en/latest/pulsar2/introduction.html
-- Audios de ejemplo: https://huggingface.co/HY-2012/euphon-vad-r.AXERA/resolve/main/samples/input_user.wav , https://huggingface.co/HY-2012/euphon-vad-r.AXERA/resolve/main/samples/input_agent.wav , https://huggingface.co/HY-2012/euphon-vad-r.AXERA/resolve/main/samples/conversation_user.wav , https://huggingface.co/HY-2012/euphon-vad-r.AXERA/resolve/main/samples/conversation_agent.wav , https://huggingface.co/HY-2012/euphon-vad-r.AXERA/resolve/main/samples/silence_6s.wav
+- Documentación de Pulsar2 (conversión ONNX a `axmodel`): https://pulsar2-docs.readthedocs.io/en/latest/pulsar2/introduction.html
+- `pyaxengine`: https://github.com/AXERA-TECH/pyaxengine/releases/latest
+- M4N-Dock (爱芯派Pro): https://wiki.sipeed.com/hardware/zh/maixIV/m4ndock/m4ndock.html
+- AI Pyramid: https://docs.m5stack.com/zh_CN/ai_hardware/AI_Pyramid-Pro
+- M.2 Accelerator card (LLM-8850 Card): https://docs.m5stack.com/en/ai_hardware/LLM-8850_Card
+- Línea temporal de conversación (imagen de muestra): https://huggingface.co/HY-2012/euphon-vad-r.AXERA/resolve/main/samples/conversation_timeline.png

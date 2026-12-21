@@ -2,75 +2,92 @@
 
 ## Resumen
 
-amkyaw-dev-onnx es un repositorio de modelo en formato ONNX publicado por el usuario amkyawdev en Hugging Face bajo licencia Apache 2.0. El repositorio ocupa aproximadamente 0,2 GB y su model card se limita a la declaracion de licencia, sin documentacion tecnica adicional. No se especifica arquitectura, tamano de parametros, longitud de contexto ni idiomas soportados.
+amkyaw-dev-onnx es un conjunto de cuatro voces de sintesis de voz (text-to-speech) en birmano, empaquetadas como modelos VITS en formato ONNX de archivo unico. Lo desarrolla el usuario amkyawdev mediante fine-tuning de `facebook/mms-tts-mya` (VITS, 36,3 M de parametros) sobre 288 enunciados por hablante del dataset `amkyawdev/amkyaw-dev-dataset`. Cada archivo `.onnx` acepta texto en birmano y devuelve una forma de onda mono a 16 kHz, sin necesidad de tokenizador ni framework de inferencia mas alla de `onnxruntime` y `numpy`.
 
-El pipeline asociado no esta disponible y el repositorio no registra descargas ni likes en el momento de la consulta. Por el formato (ONNX) y el tamano del repositorio, el artefacto esta orientado a inferencia portable en entornos de ejecucion como ONNX Runtime, pero no hay informacion publicada que permita confirmar la tarea, el modelo base ni el rendimiento.
+La relevancia practica del proyecto esta en la simplicidad de despliegue: cada voz ocupa 109 MB y se compone de un par `.onnx` + `.json` (vocabulario de caracteres, frecuencia de muestreo e id de blank) que puede copiarse a cualquier entorno. El modelo base esta congelado en su codificador de texto y predictor de duracion, de modo que la prosodia y el ritmo proceden del modelo original de Meta y solo se reentrenan decoder, flow y codificador posterior.
 
-La relevancia practica de esta ficha es limitada: se trata de un artefacto sin documentacion ni metricas publicadas, por lo que cualquier evaluacion seria requiere inspeccionar directamente los archivos del repositorio y el grafo ONNX antes de considerarlo en un entorno de produccion.
+El proyecto es de nicho y de baja adopcion (25 descargas, 0 likes en el momento de la consulta), con licencia mixta derivada de un modelo base no comercial. Su utilidad principal es la generacion de audio en birmano en entornos con recursos limitados o sin acceso a PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato ONNX; cuantizacion concreta no especificada) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
+| Arquitectura | VITS (codificador de texto, predictor estocastico de duracion, flow, decoder HiFi-GAN) |
+| Parametros totales | 36,3 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS; la duracion de entrada no esta acotada explicitamente) |
+| Tipos de cuantizacion | no disponible (exportacion ONNX en fp32; el autor no documenta variantes cuantizadas) |
+| Idiomas soportados | birmano (`my`) |
+| Licencia | mixta: modelo base CC-BY-NC-4.0, codigo MIT, datos con licencias propias |
+| Formato de pesos | ONNX (un archivo `.onnx` por voz, acompanado de un `.json` de metadatos) |
+
+Datos adicionales: frecuencia de muestreo de 16 000 Hz, salida mono en `float32` determinista, tamano de 109 MB por voz y 0,4 GB para el repositorio completo. Runtime: `onnxruntime` + `numpy` (+ `soundfile` para guardar WAV).
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El unico dato tecnico relevante es el formato de exportacion: ONNX, un formato de grafo computacional portable pensado para ejecutarse con ONNX Runtime, TensorRT, OpenVINO u otros backends compatibles. El tamano del repositorio (0,2 GB) sugiere un modelo de pequeno o medio tamano, pero no permite inferir el numero de parametros ni la precision de los pesos.
+La arquitectura es VITS, un modelo generativo adversario condicionado por texto que combina un codificador de texto, un predictor estocastico de duracion, un flujo normalizador y un decoder HiFi-GAN. El fine-tuning emplea el objetivo VITS original: perdida mel L1 con peso 45, termino KL, verosimilitud negativa del predictor estocastico de duracion y perdida adversaria LSGAN con feature matching frente a discriminadores MPD (periodos 2/3/5/7/11) y MSD (3 escalas). El codificador de texto y el predictor de duracion permanecen congelados para conservar el timing y la prosodia del modelo base; se entrenan decoder, flow y codificador posterior.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas asociadas. No se dispone de informacion sobre el modelo base del que podria derivar esta exportacion ONNX.
+El entrenamiento usa AdamW con learning rate 1e-4 para generador y discriminador, batch de 4, recortes de 6 s, precision fp16 y 20 epocas, aproximadamente 45 minutos por voz en una unica GPU T4. Los datos son 288 enunciados por hablante, con fuentes a 44,1 kHz remuestreadas a 16 kHz y normalizadas en pico a 0,95. La exportacion se realiza con `torch.onnx.export` poniendo a cero las escalas de ruido, lo que produce salida determinista y longitud de texto dinamica. Las cuatro voces incluidas son Hein (masculina, 10,5 min de audio), Hazel (femenina, 14,6 min), yadanar (femenina, 32,4 min) y nway_nway (femenina, 25,8 min).
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay constancia de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay constancia de soporte de tool calling ni function calling.
-- No hay constancia de capacidades de agentes o razonamiento multi-paso.
-- No hay constancia de capacidades multilingues.
-- No hay constancia de modos especiales (thinking mode, vision, audio).
+- Sintesis de voz en birmano a partir de texto, con salida de forma de onda a 16 kHz.
+- Cuatro voces preentrenadas: una masculina (Hein) y tres femeninas (Hazel, yadanar, nway_nway).
+- Inferencia determinista con `onnxruntime` y `numpy`, sin dependencia de PyTorch en tiempo de ejecucion.
+- API Python minima en `runtime/vits_tts.py`: carga del modelo, sintesis a array, guardado a WAV, obtencion de ids de tokens y acceso a metadatos.
+- Vocabulario a nivel de caracter en escritura birmana; la puntuacion y los caracteres latinos fuera del vocabulario se descartan.
+- Opcion de realce tonal: `brighten=6.0` aplica un shelf alto de +6 dB por encima de ~1,2 kHz, porque el modelo base tiene respuesta apagada en agudos; `brighten=0` devuelve la salida cruda.
+- No soporta cambio de hablante dentro de un mismo archivo, clonacion de voz, SSML, control de prosodia ni code-switching.
 
 ## Casos de uso
 
-- Inferencia portable en dispositivos: al estar en formato ONNX, el artefacto podria desplegarse con ONNX Runtime en CPU, GPU o aceleradores especializados, siempre que se verifique previamente la tarea y las entradas esperadas del grafo.
-- Integracion en pipelines de vision por computador o procesamiento de senal: ONNX es un formato habitual para modelos de vision y audio, aunque no hay confirmacion de que este repositorio corresponda a esas modalidades.
-- Prototipado en entornos sin acceso a frameworks de Python: ONNX Runtime dispone de bindings en C++, C#, Java y JavaScript, lo que facilitaria la integracion en aplicaciones de escritorio o moviles.
-- Validacion de artefactos en un registro interno: el repositorio puede servir como caso de prueba para flujos de gobierno de modelos que requieren inspeccion de grafos ONNX antes de su promocion.
-- Benchmark de backends de inferencia: si se confirma la tarea del modelo, podria utilizarse para comparar latencia entre ONNX Runtime, OpenVINO y TensorRT en el mismo hardware.
-- Educacion y formacion: como ejemplo de publicacion de un artefacto ONNX con licencia permisiva, aunque la ausencia de documentacion limita su valor didactico.
+- Lectura de contenido en birmano para aplicaciones moviles: el modelo se integra con `onnxruntime` en Android o iOS sin stack de PyTorch, y su tamano de 109 MB por voz permite empaquetar una o dos voces dentro de la aplicacion.
+- Audiolibros y boletines breves en birmano: con 16 kHz y salida determinista, es adecuado para narraciones de noticias o articulos donde no se exige calidad de estudio y se prioriza el coste de inferencia.
+- Sistemas de anuncios y avisos en comercios o transporte: la API de dos llamadas (`VitsOnnx(path)` y `.save()`) permite generar avisos cortos en un script de servidor sin GPU, ya que el modelo es lo bastante pequeno para ejecutarse en CPU.
+- Prototipado de interfaces de voz para investigacion en lenguas de bajos recursos: sirve como linea base reproducible en birmano con cuatro hablantes y pesos ONNX de facil inspeccion.
+- Generacion de datos sinteticos de audio para entrenar o evaluar sistemas ASR en birmano, siempre que la licencia no comercial del modelo base sea compatible con el uso previsto.
+- Accesibilidad en entornos sin conectividad: al ser un par de archivos autocontenido, puede desplegarse en dispositivos aislados para leer texto en birmano a personas con discapacidad visual.
+- Evaluacion comparativa de vocoders: el codigo de entrenamiento y el procedimiento de exportacion permiten reproducir el fine-tuning sobre otros hablantes del mismo dataset y comparar el efecto del realce tonal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye muestras de audio (`samples/hazel_intro.wav` y `samples/yadanar_intro.wav`) como unica evidencia cualitativa, sin metricas MOS, WER de ASR inverso ni comparaciones numericas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,2 GB) es un limite superior del espacio en disco de los pesos, pero no permite estimar la VRAM necesaria sin conocer la arquitectura y la precision.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende del backend y de la arquitectura del grafo ONNX.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), potencialmente TensorRT u OpenVINO si el grafo es compatible. No hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 36,3 M de parametros en fp32 (unos 145 MB de pesos) la huella es minima y cabe con holgura en cualquier GPU consumer, e incluso en CPU.
+- GPU recomendadas: no se especifican; el autor reporta que el entrenamiento de cada voz se completo en una unica T4 en ~45 minutos, lo que da una referencia del orden de magnitud.
+- Cabe en GPU consumer: si, practicamente en cualquier tarjeta con soporte de `onnxruntime` (incluidas GTX y RTX de gama baja), y tambien en CPU.
+- Opciones de despliegue: `onnxruntime` (Python, C++, Java, C#, movil) con `numpy`; `soundfile` solo para escribir WAV. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre la tarea, el tamano o el modelo base para identificar alternativas comparables.
+| Modelo | Parametros | Contexto / entrada | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| amkyaw-dev-onnx (este) | 36,3 M | texto de longitud dinamica, birmano | audio 16 kHz, 4 voces | mixta (base CC-BY-NC-4.0) | ONNX, 0,4 GB repo |
+| facebook/mms-tts-mya | 36,3 M | texto, birmano | audio 16 kHz, 1 voz | CC-BY-NC-4.0 | PyTorch/transformers |
+| Otros modelos TTS multilingues (p. ej. XTTS, MMS-TTS de otros idiomas) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparacion directa mas relevante es con el modelo base: amkyaw-dev-onnx anade cuatro voces fine-tuneadas y exportacion ONNX determinista, a costa de heredar la licencia no comercial y de perder la flexibilidad de un modelo multilingue.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo declara la licencia, lo que impide conocer la tarea, las entradas y salidas esperadas y el preprocesado requerido.
-- Sin datos de entrenamiento ni evaluacion: no es posible valorar sesgos, riesgo de alucinacion ni calidad de las salidas.
-- Idiomas y contexto desconocidos: no se puede garantizar el comportamiento multilingue ni la ventana de contexto.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero no exime de verificar que los pesos subyacentes no arrastren restricciones adicionales del modelo original.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que haya sido validado por la comunidad.
-- Fecha de creacion futura en los metadatos (2026-12-18): conviene verificar la integridad y procedencia del repositorio antes de cualquier uso en produccion.
-- Recomendacion: inspeccionar el grafo ONNX y los archivos auxiliares del repositorio antes de integrarlo en cualquier flujo.
+- Salida a 16 kHz: la calidad esta acotada por el vocoder del modelo base y no alcanza calidad de estudio.
+- Una sola voz por archivo: sin cambio de hablante, sin clonacion, sin SSML ni control de prosodia.
+- Sin code-switching: solo escritura birmana; los caracteres latinos y los numeros se descartan antes de la sintesis, por lo que hay que transliterar manualmente.
+- Entrenamiento con 10 a 33 minutos de audio por hablante: las palabras poco frecuentes y las frases largas pueden derivar en errores de pronunciacion o de ritmo.
+- Riesgo de alucinacion acustica: como todo modelo generativo, puede producir artefactos o pronunciaciones incorrectas en entradas fuera de distribucion; no hay mecanismo de confianza.
+- Licencia: el modelo base `facebook/mms-tts-mya` es CC-BY-NC-4.0 (no comercial). Cualquier uso comercial requiere revisar esa licencia y las de los datasets de audio (MIG corpus y `amkyawdev/zero-vc-lite`), que el autor no detalla en profundidad.
+- Adopcion muy baja (25 descargas, 0 likes) y sin validacion externa publicada: no hay benchmarks ni evaluaciones independientes que respalden la calidad.
+- El realce tonal por defecto (`brighten=6.0`) es una correccion heuristica aplicada fuera del modelo; conviene evaluar si introduce artefactos en el dominio de la frecuencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/amkyawdev/amkyaw-dev-onnx
+- Modelo en Hugging Face: https://huggingface.co/amkyawdev/amkyaw-dev-onnx
+- Modelo base: https://huggingface.co/facebook/mms-tts-mya
+- Dataset de entrenamiento: https://huggingface.co/datasets/amkyawdev/amkyaw-dev-dataset
+- Codigo de entrenamiento VITS: https://huggingface.co/datasets/amkyawdev/amkyaw-vits-code
+- Dataset zero-vc-lite: https://huggingface.co/datasets/amkyawdev/zero-vc-lite
+- Muestra de audio (Hazel): https://huggingface.co/amkyawdev/amkyaw-dev-onnx/resolve/main/samples/hazel_intro.wav
+- Muestra de audio (yadanar): https://huggingface.co/amkyawdev/amkyaw-dev-onnx/resolve/main/samples/yadanar_intro.wav

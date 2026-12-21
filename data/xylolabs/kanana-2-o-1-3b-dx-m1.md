@@ -2,104 +2,117 @@
 
 ## Resumen
 
-kanana-2-o-1.3b-DX-M1 es un paquete de inferencia precompilado para NPUs DEEPX DX-M1, derivado del modelo multimodal kakaocorp/kanana-2-o-1.3b (revision `5112669c1f03`). Lo publica Xylolabs y contiene 431 grafos DXNN v9 compilados en INT8 que cubren las tres modalidades del modelo base: decodificador de texto de 32 capas (coreano/ingles), Vision Tower de 18 capas y Audio Tower de 18 capas. El objetivo no es entrenar un modelo nuevo, sino permitir que el modelo de Kakao Corp. se ejecute integramente en silicio DX-M1 (tarjeta M.2, PCIe Gen3 x4, 3,92 GiB de LPDDR5) mediante el runtime MIT dx-open-runtime.
+kanana-2-o-1.3b-DX-M1 es un paquete cuantizado en INT8 (formato DXNN v9) del modelo multimodal y omnimodal kakaocorp/kanana-2-o-1.3b, empaquetado por Xylolabs para su ejecución en la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. El paquete incluye los tres componentes del modelo original: el decodificador de texto, la torre de visión y la torre de audio, distribuidos en 431 grafos de NPU.
 
-La relevancia practica esta en que todos los grafos se ejecutan como particiones unicas de NPU (`NPU 1 / CPU 0`), sin pesos atipicos en host, gracias a una rotacion Walsh-Hadamard ortogonal por bloques de 128 aplicada a las `down_proj` de las MLP de texto y a las entradas del proyector de audio antes de la cuantizacion. El paquete incluye runners C++20, manifiestos de integridad SHA-256 y recibos de evaluacion en silicio (`silicon-eval.json`).
+El modelo base es un modelo de 1.3 mil millones de parámetros con capacidades de texto, visión y audio, orientado a entrada multimodal y con especial atención al idioma coreano. Esta versión cuantizada está pensada para despliegue en hardware de borde (edge NPU) con huella de memoria reducida: aproximadamente 1.212 GiB para decodificación de texto y 0.100 GiB para visión en la NPU DX-M1.
 
-El tamano del repositorio es de 3,0 GB. El modelo base es de 1.3B parametros y de tipo omnimodal (texto, vision y audio), con licencia kanana-open-license (categoria "other").
+Es relevante porque demuestra la viabilidad de ejecutar modelos multimodales de 1.3B en una NPU de bajo consumo (DX-M1 M.2, PCIe 3.0 x4) con calidad cercana a FP32: KL de 0.0057 en WikiText-2, 94.96% de top-1 y WER de 0.00% en audio-a-texto. Publica benchmarks detallados y recibos de reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 32 capas con atencion hibrida (24 capas sliding-window + 8 capas full-attention con YaRN), QK-Norm y LM-head ligada en 16 fragmentos de <= 8.192 filas; Vision Tower de 18 capas + merger de 2 capas; Audio Tower de 18 capas + proyector causal ResNet/MLP |
-| Parametros totales | 1.3B (segun el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como cifra oficial; los grafos de prefill usan `S=16` y el ejemplo de quickstart emplea `--ctx 512 --max-new 128` |
-| Tipos de cuantizacion | INT8 (DXNN v9) con SmoothQuant para escalado de entrada y GPTQ para calibracion de pesos; embeddings en BF16; normas, tablas RoPE, Conv2d/depthwise, biases y KV cache en FP32; rotacion Walsh-Hadamard por bloques de 128 en `down_proj` |
-| Idiomas soportados | coreano e ingles (segun tags y evaluacion bilingue EN/KO) |
-| Licencia | kanana-open-license (etiqueta `other`) |
-| Formato de pesos | grafos `.dxnn` compilados (DXNN v9) + packs de host en `.bf16`/`.f32`; sin safetensors ni GGUF |
+| Arquitectura | Modelo multimodal/omnimodal (decodificador de texto + torre de visión + torre de audio); arquitectura interna del modelo base no disponible en la información proporcionada |
+| Parametros totales | 1.3B (según el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No especificada en la model card; los benchmarks usan `--ctx 512` y 128 tokens de salida |
+| Tipos de cuantizacion | INT8 (DXNN v9, empaquetado para NPU DEEPX DX-M1) |
+| Idiomas soportados | Coreano e inglés (los benchmarks evalúan 33 prompts EN/KO); lista completa no disponible |
+| Licencia | kanana-open-license (Kanana Open License Agreement, heredada de kakaocorp/kanana-2-o-1.3b) |
+| Formato de pesos | DXNN v9 (pack + graphs para dx-open-runtime); no safetensors ni GGUF |
+| Tamano del repo | 3.0 GB |
+| Libreria | dxrt |
+| Hardware objetivo | NPU DEEPX DX-M1 (M.2, PCIe 3.0 x4) |
+| Grafos NPU | 431 (texto, visión y audio) |
+| Modelo base | kakaocorp/kanana-2-o-1.3b (commit 5112669c1f03) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de 1.3B parametros con un decodificador de texto de 32 capas que alterna 24 capas de atencion de ventana deslizante y 8 capas de atencion completa con escalado YaRN, ademas de QK-Norm. La LM-head esta ligada y repartida en 16 fragmentos de hasta 8.192 filas. Las otras dos torres son una Vision Tower de 18 capas con merger de 2 capas (384x384 -> 144 tokens) y una Audio Tower de 18 capas con proyector causal ResNet/MLP (11,065 s de audio -> 139 tokens).
+El paquete es una cuantización INT8 del modelo base kakaocorp/kanana-2-o-1.3b, que combina un decodificador de texto con torres de visión y audio para entrada omnimodal. La cuantización se realiza en formato DXNN v9 para la NPU DEEPX DX-M1, generando 431 grafos de NPU que cubren las tres modalidades. No se dispone de detalles sobre la arquitectura interna del modelo base (tipo de transformer, número de capas, mecanismo de atención) ni sobre su proceso de entrenamiento (tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
-Este repositorio no documenta datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF/DPO del modelo base; esos detalles pertenecen a la model card de kakaocorp/kanana-2-o-1.3b. La innovacion tecnica propia de esta publicacion es el pipeline de compilacion: cuantizacion INT8 con SmoothQuant + GPTQ y una rotacion Walsh-Hadamard ortogonal por bloques de 128 aplicada a las entradas de las 32 `down_proj` de texto y a las entradas puntuales del encoder/proyector de audio, lo que elimina valores atipicos de activacion y permite mantener el 100% de las matmuls en la NPU. El paquete contiene 144 grafos de decodificacion de texto (`S=1`), 128 grafos de prefill de texto (`S=16`), 75 grafos de vision (`S=16`) y 84 grafos de audio (`S=16`).
+La innovación técnica destacable de esta versión es el empaquetado para NPU de borde con runtime propio (dx-open-runtime) y la publicación de recibos de reproducibilidad (BENCHMARKS.md y npu-benchmarks) que comparan la salida cuantizada frente a FP32 en texto, chat, visión y audio. El empaquetado y los fuentes del runtime son obra de Xylolabs Inc. (Jiyong Youn / hletrd), proyecto comunitario independiente no afiliado a DEEPX Co., Ltd.
 
 ## Capacidades
 
-- Generacion de texto en coreano e ingles con decodificador de 32 capas y atencion hibrida sliding/full.
-- Comprension de imagen: Vision Tower de 18 capas que procesa parches de 384x384 y produce 144 tokens visuales.
-- Comprension de audio: Audio Tower de 18 capas que transcribe voz (evaluado en LibriSpeech con 0,00% WER en coincidencia exacta de caracteres frente a PyTorch FP32).
-- Procesamiento multimodal y omnimodal (texto + vision + audio) dentro de un mismo pipeline.
-- Ejecucion integra en NPU DX-M1 sin offload de pesos al host (`NPU 1 / CPU 0` en los 431 grafos).
-- Prefill por lotes con `S=16` para reducir la latencia de primer token.
-- No se documenta soporte de tool calling, function calling, modo thinking ni capacidades de agentes multi-paso en la informacion disponible.
+- Generación de texto y conversación multi-turno (evaluado con 281 filas de chat).
+- Razonamiento y matemáticas (los benchmarks incluyen una categoría code+math con KL de 0.004862).
+- Generación de código (evaluada dentro de la categoría code+math).
+- Visión: procesamiento de imágenes (evaluado con 4 imágenes COCO, coseno 0.989223 frente a FP32).
+- Audio: reconocimiento de voz / audio-a-texto (WER 0.00% en una locución de LibriSpeech de 11.065 s, coincidencia exacta con FP32).
+- Multimodalidad y omnimodalidad: entrada combinada de texto, imagen y audio mediante empalme de torres (splice) con kanana_vis_enc.cpp y kanana_aud_enc.cpp.
+- Soporte multilingüe limitado a coreano e inglés según los benchmarks (lista completa no disponible).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistentes de voz en el borde: el Audio Tower transcribe utterances de ~11 s con 0,00% WER frente a FP32 y 139 tokens de salida, lo que permite construir interfaces habladas en coreano o ingles sobre una NPU de bajo consumo sin depender de la nube.
-- Transcripcion y resumen de audio en dispositivos empotrados: el paquete de audio ocupa 0,107 GiB en LPDDR5 y 84 grafos `S=16`, adecuado para grabadoras, wearables o equipos industriales con presupuesto de memoria reducido.
-- Descripcion de imagenes y accesibilidad: la Vision Tower procesa imagenes 384x384 en 144 tokens con 0,989 de coseno medio frente a la referencia, util para generar alt-text o asistencia visual en dispositivos sin GPU.
-- Analisis documental coreano/ingles en el borde: el decodificador bilingue con atencion sliding-window permite clasificar y resumir documentos en equipos con NPU DX-M1 y solo 1,212 GiB de LPDDR5 residente para decodificacion.
-- Chat de bajo consumo en kioscos o terminales: con TTFT de 840,68 ms y 19,12 tokens/s en DX-M1, es viable para interacciones conversacionales cortas (hasta 128 tokens nuevos) en entornos sin conexion.
-- Validacion de pipelines de cuantizacion: los recibos de `silicon-eval.json` (KL 0,00564 en WikiText-2, top-1 94,52% frente a FP32) sirven como referencia para equipos que quieran replicar el flujo SmoothQuant + GPTQ + Walsh-Hadamard en otros modelos.
-- Prototipado de aplicaciones omnimodales en NPU: los runners C++20 incluidos (`dxm1_new_rt.cpp`, `kanana_vis_enc.cpp`, `kanana_aud_enc.cpp`) permiten integrar las tres modalidades en un mismo binario enlazado contra dx-open-runtime.
+- Asistentes de voz en dispositivos de borde: el modelo integra torre de audio con WER de 0.00% frente a FP32 y puede ejecutarse en una NPU DX-M1 de bajo consumo, lo que permite transcripción y respuesta conversacional local sin nube.
+- Descripción de imágenes en tiempo real en hardware embebido: la torre de visión ocupa 0.100 GiB en la NPU y mantiene un coseno de 0.989223 frente a FP32, adecuado para cámaras industriales o domóticas con presupuesto de memoria reducido.
+- Atención al cliente en coreano e inglés: el modelo base está orientado al coreano y los benchmarks EN/KO obtienen 28/33 respuestas greedy correctas (igual que BF16), útil para chats locales en kioscos o terminales.
+- Procesamiento de documentos con OCR y audio combinados: al ser omnimodal, puede recibir imagen y audio en la misma sesión, por ejemplo para extraer texto de una factura y responder preguntas por voz.
+- Inferencia en pasarelas IoT sin GPU: el paquete está diseñado para DX-M1 M.2 (PCIe 3.0 x4) con 1.212 GiB de memoria de decodificación de texto (2.269 GiB con prefill), lo que permite desplegar en equipos x86 de bajo coste (el benchmark usa un Ryzen 5 9600X con 64 GB DDR5).
+- Evaluación de cuantización y reproducibilidad: los recibos de benchmarks (KL, top-1, PPL, WER) permiten a investigadores validar la fidelidad de la cuantización INT8 frente a FP32 en un pipeline reproducible.
+- Prototipado de aplicaciones multimodales con contexto corto: con `--ctx 512` y 128 tokens de salida y 19.12 tok/s de decodificación, es adecuado para tareas de respuesta corta y comandos.
 
 ## Benchmarks y rendimiento
 
-Mediciones en silicio DX-M1 (PCIe Gen3 x4, firmware 2.7.6, 3,92 GiB LPDDR5) con dx-open-runtime v2.7.0:
+Datos publicados por el autor en la model card (DX-M1 M.2, PCIe 3.0 x4, fw 2.7.6; Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, dxm1-open 3.2.2; 4.088 filas WikiText-2, 281 filas de chat, 33 prompts EN/KO, timing 128-in/128-out, 4 imágenes COCO y una locución LibriSpeech de 11.065 s):
 
 | Metrica | Valor |
-|---|---|
-| Grafos de decodificacion de texto / LPDDR5 residente | 144 (144/144 en NPU) / 1.301.815.296 bytes (1,212 GiB) |
-| Decodificacion + prefill `S=16` / LPDDR5 residente | 272 (272/272 en NPU) / 2.436.898.816 bytes (2,269 GiB) |
-| Vision Tower (384x384 -> 144 tokens) | 75 grafos `S=16` / 107.134.976 bytes (0,100 GiB), coseno medio 0,989223 (4 imagenes COCO) |
-| Audio Tower (11,065 s -> 139 tokens) | 84 grafos `S=16` / 114.942.000 bytes (0,107 GiB), coseno medio 0,999251 (minimo 0,997831) |
-| Texto 128-in / 128-out (mediana de 10 ejecuciones) | TTFT 840,68 ms (252,08 ms en firmware NPU), decodificacion 52,303 ms/token (19,12 tokens/s, 37,319 ms en firmware NPU) |
-| WikiText-2 KL / top-1 frente a FP32 (4.088 filas) | 0,00564 / 94,52% (PPL 35,892 frente a FP32 35,145) |
-| Chat de 8 prompts KL / top-1 frente a FP32 (281 filas) | 0,00551 / 93,95% |
-| Comprobacion de respuestas EN/KO de 33 items frente a BF16 | 28/33 correctas frente a 28/33 de BF16 (0 regresiones, 0 rotas) |
-| Transcripcion audio-a-texto extremo a extremo | 0,00% WER (coincidencia exacta de caracteres con PyTorch FP32 en LibriSpeech de 11,065 s) |
+|---|---:|
+| Memoria DX-M1 (decodificación texto) | 1.212 GiB (2.269 GiB con prefill) |
+| Memoria DX-M1 (visión) | 0.100 GiB |
+| Memoria DX-M1 (audio) | 0.107 GiB |
+| TTFT texto / velocidad de decodificación | 840.68 ms / 19.12 tok/s |
+| WikiText-2 KL vs FP32 | 0.005708 (94.96% top-1, PPL 35.597) |
+| Chat KL vs FP32 | 0.004941 (93.95% top-1; cont/prefill 0.002913, 100.0% top-1; code+math 0.004862) |
+| Respuestas greedy EN/KO (`--prefill`) | 28/33 (BF16: 28/33) |
+| Coseno visión vs FP32 | 0.989223 (4 imágenes COCO) |
+| Coseno audio vs FP32 | 0.999251 (139 tokens) |
+| WER audio-a-texto extremo a extremo | 0.00% (coincidencia exacta con FP32) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: DEEPX DX-M1 en tarjeta M.2, PCIe Gen3 x4, firmware 2.7.6, con 3,92 GiB de LPDDR5.
-- Memoria residente: 1,212 GiB para decodificacion de texto; 2,269 GiB para decodificacion + prefill `S=16`; 0,100 GiB para vision y 0,107 GiB para audio.
-- Driver: `dx_rt_npu_linux_driver` v2.7.0 y runtime MIT dx-open-runtime.
-- Compilacion de runners: `g++ -O3 -std=c++20 -march=native -fopenmp` enlazando `dx_open_rt.cpp`.
-- No cabe en GPU consumer ni en GPU de datacenter: los grafos `.dxnn` son especificos de la NPU DX-M1 y no hay pesos en safetensors ni GGUF para usar con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput medidos: TTFT 840,68 ms y 19,12 tokens/s en DX-M1 con contexto de 512 tokens y hasta 128 tokens nuevos.
-- No se documentan requisitos de CPU host mas alla de soportar compilacion C++20 con OpenMP.
+- Hardware objetivo: NPU DEEPX DX-M1 en formato M.2 (PCIe 3.0 x4), con firmware 2.7.6 y driver dxm1-open 3.2.2.
+- Memoria en NPU: 1.212 GiB para decodificación de texto (2.269 GiB con prefill), 0.100 GiB para visión y 0.107 GiB para audio.
+- CPU/host del benchmark: Ryzen 5 9600X con 64 GB DDR5 y Ubuntu 26.04.1 LTS.
+- GPU: no aplica; el paquete está empaquetado para NPU DX-M1, no para CUDA ni consumer GPU. No se indica compatibilidad con GPU en la información disponible.
+- Opciones de despliegue: dx-open-runtime (compilando src/dxm1_new_rt.cpp, más kanana_vis_enc.cpp y kanana_aud_enc.cpp para el empalme de visión/audio). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 840.68 ms y 19.12 tok/s de decodificación con ventana de 128 tokens de entrada y 128 de salida.
+- Tamaño del repo: 3.0 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kanana-2-o-1.3b-DX-M1 (este) | 1.3B | no disponible (ejemplo `--ctx 512`) | texto, vision, audio | kanana-open-license | Hugging Face, solo grafos DXNN para DX-M1 |
-| kakaocorp/kanana-2-o-1.3b | 1.3B | no disponible | texto, vision, audio | kanana-open-license | Hugging Face, pesos originales del modelo base |
-| Alternativas comparables de 1.3B omnimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| kanana-2-o-1.3b-DX-M1 (este) | 1.3B | No especificada (benchmarks con ctx 512) | INT8 DXNN v9 para NPU DX-M1 | kanana-open-license | Hugging Face (Xylolabs) |
+| kakaocorp/kanana-2-o-1.3b (base) | 1.3B | No disponible | Pesos del modelo original (no cuantizados para DX-M1) | kanana-open-license | Hugging Face (kakaocorp) |
+| Otros modelos multimodales de ~1-2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparacion documentada es frente al propio modelo base en su version FP32/BF16: la cuantizacion INT8 mantiene 28/33 respuestas correctas en la comprobacion bilingue, con 0 regresiones, y una PPL de 35,892 frente a 35,145 en WikiText-2.
+No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware: los 431 grafos `.dxnn` solo se ejecutan en NPU DEEPX DX-M1 con el driver v2.7.0 y dx-open-runtime; no hay ruta de despliegue en GPU, CPU ni en runtimes estandar.
-- Contexto limitado en la practica: el ejemplo de quickstart usa `--ctx 512 --max-new 128`; no se publica la longitud maxima oficial del modelo base.
-- Idiomas: el modelo esta orientado a coreano e ingles; no se documenta soporte de castellano ni de otros idiomas.
-- Riesgo de alucinacion: no se han publicado evaluaciones de seguridad, sesgos ni tasas de alucinacion en la informacion disponible.
-- Licencia: kanana-open-license (categoria `other`); es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial, ya que las condiciones no se detallan en la model card.
-- Precision: la cuantizacion INT8 introduce una divergencia medible frente a FP32 (KL 0,00564 en WikiText-2 y 0,00551 en chat); en tareas sensibles a precision numerica conviene validar con el conjunto propio.
-- Sin soporte documentado de tool calling, function calling, modo thinking ni agentes multi-paso.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 14 de diciembre de 2026; no hay historial de mantenimiento ni comunidad que lo respalde.
-- Los runners incluidos son C++20 y requieren compilacion manual; no se ofrece API de Python ni servidor HTTP.
+- La información sobre sesgos conocidos no está disponible en la model card.
+- Riesgo de alucinación: no evaluado explícitamente; los benchmarks miden fidelidad frente a FP32 (KL, top-1, WER), no veracidad.
+- Contexto limitado en los benchmarks (`--ctx 512`, 128 tokens de salida); no se especifica la longitud máxima real del modelo base.
+- Idiomas: los benchmarks solo cubren inglés y coreano; el soporte de otros idiomas no está confirmado.
+- Licencia: kanana-open-license (Kanana Open License Agreement). Es una licencia "other"; deben revisarse sus términos antes de uso comercial.
+- Dependencia de hardware específico: requiere NPU DEEPX DX-M1 y el runtime dx-open-runtime; no es desplegable en GPU estándar sin reconversión.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas registradas de DEEPX Co., Ltd.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte de la comunidad no verificables.
+- El paquete está atado a un commit concreto del modelo base (5112669c1f03); cambios posteriores del base no están cubiertos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-DX-M1
+- Hugging Face: https://huggingface.co/Xylolabs/kanana-2-o-1.3b-DX-M1
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b
-- Revision concreta del modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b/tree/5112669c1f031c13c2e648c23fdaaa6e33ad88e3
-- Runtime y herramientas de compilacion: https://github.com/XylolabsInc/dx-open-runtime
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Datos de benchmarks entre NPUs: https://github.com/XylolabsInc/npu-benchmarks
+- Commit del modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b/tree/5112669c1f031c13c2e648c23fdaaa6e33ad88e3
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Driver dx-open-driver: https://github.com/XylolabsInc/dx-open-driver
+- Repositorio de benchmarks entre NPUs: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio tensix-bfp-gptq (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md y LICENSE: incluidos en el repositorio de Hugging Face del modelo.

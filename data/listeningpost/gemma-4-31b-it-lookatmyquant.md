@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Gemma-4-31B-it-LookAtMyQuant es una versión cuantizada del modelo multimodal google/gemma-4-31B-it, publicada por el usuario listeningpost bajo el marco de compresión LookAtMyQuant. Se trata de un checkpoint de 14,80 GB en disco que reduce 4,23 veces el tamaño del original en BF16 (62,55 GB), manteniendo la torre de visión en BF16 sin tocar y comprimiendo los pesos de texto a 3,55 bits efectivos por peso. El objetivo es hacer viable el despliegue de un modelo de 31B parámetros con visión en hardware de consumo de gama alta, sin renunciar a la fidelidad multimodal.
+Gemma-4-31B-it-LookAtMyQuant es una cuantización agresiva del modelo multimodal google/gemma-4-31B-it, publicada por el usuario listeningpost en Hugging Face. Reduce el checkpoint original de 62,55 GB en BF16 a 14,80 GB en disco (4,23 veces menos) manteniendo intacta en BF16 la torre de visión y el proyector multimodal, y comprimiendo los pesos de texto a 3,55 bits efectivos por peso mediante el formato propietario `gemma4-packed-1`.
 
-El modelo hereda la arquitectura de Gemma 4: 60 capas densas, dimensión oculta de 5376, dimensión intermedia de 21504, 50 capas de atención deslizante y 10 de atención completa, con embeddings atados de 262.144 tokens. La cuantización emplea rotaciones de Hadamard Kronecker Sylvester x Paley-84, un trellis EMA de 4096 estados resuelto con Viterbi en Triton y adaptadores LoRA de rango 4 por SVD para recuperar el error residual.
+El modelo base es un transformer denso de 60 capas con 30,70B parámetros de texto, ventana de contexto de 262.144 tokens y arquitectura híbrida de atención (50 capas de atención deslizante y 10 de atención completa). La cuantización emplea rotaciones Hadamard Kronecker Sylvester x Paley-84, cuantización en trellis con Viterbi de 4096 estados y recuperación de error mediante adaptadores LoRA de rango 4. El resultado declarado es una pérdida de calidad casi nula (+1,64% de perplejidad en held-out, 82,08% frente a 81,67% de precisión macro en 6 benchmarks).
 
-Su relevancia radica en que demuestra que es posible preservar la visión bit a bit (diferencia máxima absoluta de 0,000000 en el codificador visual y el proyector) mientras se comprime el texto con una pérdida de perplejidad de solo +1,64 % en held-out. La contrapartida es que requiere un runtime propio incluido en el repositorio, ya que transformers estándar, vLLM y llama.cpp no pueden cargarlo directamente.
+Su relevancia radica en que permite ejecutar un modelo multimodal de 31B parámetros en GPUs de consumo con 24 GB de VRAM, algo inviable con el BF16 original. La contrapartida principal es que requiere un runtime propio (PyTorch/Triton) incluido en el repositorio: ni `transformers`, ni `vLLM`, ni `llama.cpp` pueden cargarlo directamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (Gemma 4), 60 capas, atencion deslizante + completa |
-| Parametros totales | 30,70B de texto + 356 tensores de vision/proyector en BF16 (31B nominales) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (embeddings de 262.144 tokens) |
-| Tipos de cuantizacion | Formato propietario `gemma4-packed-1` a 3,55 bits efectivos por peso (lm4, lm5, lm6, rtr3, rtr4) + torre de vision en BF16 |
-| Idiomas soportados | Ingles (segun model card) |
-| Licencia | Apache 2.0 (con license_link a la licencia de Gemma 4 de Google) |
-| Formato de pesos | Formato packed propietario LookAtMyQuant (no safetensors estandar, no GGUF); vision.safetensors en BF16 |
-| Tamano en disco | 14,80 GB (13,615 GB texto empaquetado + 1,152 GB vision BF16) |
-| VRAM pico medida | 18,37 GB multimodal / 15,96 GB solo texto |
-| Runtime | `runtime_cuda/` propio en PyTorch/Triton, CLI `run.py` incluida |
-| Requisitos | Python 3.10+, PyTorch con CUDA o ROCm + Triton, transformers >= 5.5.0 |
+| Arquitectura | Transformer denso multimodal (60 capas, 50 de atención deslizante + 10 de atención completa, `attention_k_eq_v=True`, RoPE proporcional, embeddings atados de 262.144 tokens) |
+| Parametros totales | 30,70B en texto + 356 tensores BF16 de visión/proyector |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | Formato propietario `gemma4-packed-1`: 3,55 bpw efectivos (rotaciones Hadamard Kronecker Sylvester x Paley-84, trellis EMA Viterbi de 4096 estados, LoRA de rango 4); visión y proyector en BF16 sin tocar |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `mitnc-1.0` (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | Checkpoints PyTorch/safetensors empaquetados (`gemma4-packed-1`) + `vision.safetensors` en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/gemma-4-31B-it es un transformer denso de 60 capas con dimensión oculta H=5376 (descomponible como 64x84) y dimensión intermedia I=21504 (256x84). Emplea 50 capas de atención deslizante y 10 de atención completa con `attention_k_eq_v=True` y RoPE proporcional, además de embeddings atados de 262.144 tokens. La torre de visión y el proyector multimodal se conservan íntegramente en BF16, con buffers RoPE de visión en FP32 y el enmascaramiento bidireccional de ventana deslizante junto con atención causal completa que usa Gemma 4.
+El modelo base google/gemma-4-31B-it es un transformer denso de 60 capas con dimensión oculta H=5376 (64x84) y dimensión intermedia I=21504 (256x84), con dimensiones no potencia de dos que se rotan mediante transformadas Hadamard antes de cuantizar. La atención combina 50 capas de ventana deslizante con 10 capas de atención completa, usa `attention_k_eq_v=True` y RoPE proporcional, y comparte pesos entre embeddings y cabeza LM (262.144 tokens de vocabulario).
 
-La innovación de esta ficha no está en el entrenamiento (no se ha reentrenado el modelo; se parte del checkpoint oficial de Google) sino en la compresión. Las dimensiones no potencia de dos se rotan con transformadas de Hadamard Kronecker Sylvester x Paley-84 antes de cuantizar. Las matrices trellis (o_proj con rtr4, gate/up/down del MLP con rtr3) se resuelven con un codificador Viterbi Triton fusionado de 4096 estados sobre codebooks gaussianos convergidos por EMA, y se complementan con adaptadores LoRA de rango 4 por SVD en 410 capas lineales. El resultado es un peso efectivo de 3,548 bits que mantiene una precisión macro del 82,08 % frente al 81,67 % del BF16 en seis benchmarks.
+La cuantización de listeningpost aplica tres técnicas combinadas: rotaciones Hadamard Kronecker Sylvester x Paley-84 para las dimensiones no potencia de dos; cuantización en trellis con codificadores Viterbi fusionados en Triton de 4096 estados sobre codebooks gaussianos convergidos por EMA (con `rtr4` para `o_proj` y `rtr3` para `gate/up/down` del MLP); y adaptadores LoRA de rango 4 obtenidos por SVD para recuperar el error residual en 410 capas lineales. Las normas RMSNorm y `layer_scalar` permanecen en BF16, y los embeddings usan buckets de frecuencia (8K a `lm6`, 57K a `lm5`, 197K a `lm4`). La torre de visión y el proyector (`vision.safetensors`, 356 tensores) se conservan bit a bit en BF16, con buffers RoPE de visión en FP32 y el enmascaramiento bidireccional deslizante / causal completo original.
+
+No hay información sobre el entrenamiento del modelo base en la información proporcionada (número de tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto en inglés con calidad cercana al BF16 original (+1,64 % de perplejidad en held-out).
-- Razonamiento multimodal: procesa imágenes junto con texto (pipeline image-text-to-text).
-- Comprensión de imágenes con fidelidad bit a bit respecto al modelo original (diferencia máxima absoluta de 0,000000 en el codificador visual).
-- Lectura de texto en imágenes (OCR) y descripción de escenas, según los ejemplos de la model card.
-- Modo thinking activable o desactivable mediante el parámetro `enable_thinking` del procesador.
-- Conversación multi-turno interactiva mediante `run.py --chat`, con soporte para adjuntar imágenes en mitad de la conversación con el comando `/image`.
-- Generación en streaming por tokens a través de la función `stream_gemma4_cuda`.
-- Operaciones aritméticas básicas (el ejemplo de la model card incluye una multiplicación).
-- No se documenta soporte explícito de tool calling, function calling ni uso como agente multi-paso en la información disponible.
+- Generación de texto conversacional en inglés con modo thinking opcional (etiquetas think).
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`): descripción de imágenes, lectura de texto en imágenes (OCR), razonamiento visual.
+- Razonamiento multi-turno con ventana de contexto de 262.144 tokens.
+- Capacidades matemáticas y de razonamiento verificadas en benchmarks (preguntas aritméticas como "17 x 23").
+- Chat interactivo multi-turno con adjuntado de imágenes sobre la marcha (`/image <path>` en el CLI incluido).
+- Modo solo texto (`--no-vision`) que omite la torre de visión para reducir VRAM.
+- Capacidades multilingües: solo inglés declarado.
+- No se documenta soporte de tool calling ni function calling en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia multimodal en local para desarrolladores: un equipo con una GPU de 24 GB puede ejecutar un modelo de 31B con visión sin depender de APIs externas, usando el runtime incluido y el modo `--no-vision` cuando no se necesiten imágenes.
-- Procesamiento de documentos escaneados: extracción de texto y descripción de contenido visual en pipelines de digitalización, aprovechando la torre de visión intacta en BF16 y la ventana de contexto amplia del modelo base.
-- Prototipado de aplicaciones image-text-to-text: el CLI `run.py` permite validar prompts multimodales con estadísticas de velocidad y VRAM antes de integrar la API de Python en una aplicación mayor.
-- Investigación en cuantización: el checkpoint sirve como referencia reproducible para estudiar el impacto de rotaciones de Hadamard, trellis Viterbi y LoRA de rango 4 en la calidad de modelos multimodales, con benchmarks apples-to-apples frente al BF16.
-- Despliegue en estaciones de trabajo con memoria unificada: la model card cita un host AMD Ryzen AI Max+ 395 con 96 GiB y ROCm 7.2, un escenario típico de mini-PC o portátil de gama alta donde el modelo cabe holgadamente.
-- Chat interactivo con imágenes en entornos sin conectividad: al ejecutarse íntegramente en local con pesos descargados, es adecuado para escenarios con requisitos de privacidad o redes aisladas.
-- Evaluación comparativa de runtimes: útil para medir latencia y throughput de un runtime Triton propio frente a alternativas estándar en el mismo hardware.
+- **Asistente multimodal en GPU de consumo**: con 18,37 GB de VRAM pico (visión incluida) o 15,96 GB en modo texto, el modelo cabe en una RTX 4090 de 24 GB, permitiendo asistentes que describen imágenes, leen documentos escaneados y responden en inglés sin infraestructura de servidor.
+- **Procesamiento de documentos con OCR y razonamiento**: la torre de visión en BF16 sin pérdida (0,000000 de diferencia máxima absoluta frente al original) permite extraer texto de imágenes y razonar sobre él en un único modelo, útil para digitalización de facturas o formularios.
+- **Análisis de conversaciones largas**: la ventana de 262.144 tokens permite resumir o consultar corpus extensos (informes, transcripciones, código) en una sola pasada, aunque el KV-cache exige margen de VRAM adicional (se recomienda ≥24 GB para contexto largo).
+- **Investigación en cuantización de bajo bit**: el repositorio incluye el runtime Triton y los detalles del esquema `gemma4-packed-1`, lo que lo convierte en una referencia reproducible para estudiar rotaciones Hadamard, trellis Viterbi y LoRA de recuperación de error en modelos de 31B.
+- **Prototipado de aplicaciones visión-lenguaje en local**: el CLI `run.py` y la API Python permiten integrar el modelo en scripts de análisis de imágenes (por ejemplo, clasificación y descripción de fotos de producto) sin depender de APIs externas.
+- **Evaluación comparativa de calidad bajo compresión**: los benchmarks declarados (82,08% frente a 81,67% de precisión macro) permiten usar el checkpoint como caso de estudio de cuánta calidad se pierde al pasar de BF16 a 3,55 bpw en un modelo multimodal.
+- **Despliegue en entornos con memoria unificada**: probado en AMD Ryzen AI Max+ 395 / Radeon 8060S con 96 GiB ROCm, es adecuado para estaciones de trabajo con memoria unificada donde el BF16 (63,85 GB) no cabría con holgura.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una comparación apples-to-apples frente al BF16 original en el mismo host (AMD Ryzen AI Max+ 395 / Radeon 8060S, 96 GiB, ROCm 7.2), con temperatura 0, token BOS explícito y thinking desactivado. Solo se ofrecen agregados; no se detallan resultados por benchmark individual.
-
-| Metrica | LookAtMyQuant 3,55 bpw | BF16 original |
+| Metrica | LookAtMyQuant (3,55 bpw) | BF16 original |
 |---|---|---|
-| Perplejidad en held-out | 82,08 % (precision macro, 6 benchmarks) | 81,67 % |
-| Precision macro (6 benchmarks) | 82,08 % | 81,67 % |
-| Diferencia maxima absoluta en vision | 0,000000 | referencia |
+| Perplejidad en held-out | +1,64% respecto a BF16 | Referencia |
+| Precisión macro (6 benchmarks) | 82,08% | 81,67% |
+| Diferencia máxima absoluta en visión (encoder + proyector) | 0,000000 | Referencia |
+| Tamano en disco | 14,80 GB | 62,55 GB |
 | VRAM pico multimodal | 18,37 GB | 63,85 GB |
 | VRAM pico solo texto | 15,96 GB | 58,77 GB |
-| Tamano en disco | 14,80 GB | 62,55 GB |
 
-No se han publicado resultados desglosados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Las evaluaciones se realizaron en el mismo host (AMD Ryzen AI Max+ 395 / Radeon 8060S, 96 GiB, ROCm 7.2) con ajustes deterministas (`temp=0`, token BOS explícito, prompts idénticos). No se detallan los nombres individuales de los 6 benchmarks ni sus puntuaciones por tarea en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM pico medida: 18,37 GB con visión cargada; 15,96 GB en modo solo texto (`--no-vision`).
-- Recomendación del autor: 24 GB o más de VRAM o memoria unificada para tener margen de KV-cache; mínimo 20 GB para visión con contexto corto y 18 GB para solo texto.
-- GPU consumer compatibles: RTX 3090, RTX 4090, RTX 5090 (24 GB o más), así como equipos con memoria unificada de 32 GB o superior.
-- GPU profesionales: A100, H100 y similares funcionan sobradamente, aunque el modelo está pensado para hardware más modesto.
-- Aceleración: PyTorch con CUDA o ROCm y Triton; se contempla un fallback en CPU (rendimiento no especificado).
-- Opciones de despliegue: únicamente el runtime propio `runtime_cuda/` incluido en el repositorio y la CLI `run.py`. No es compatible con vLLM, llama.cpp, Ollama ni TGI de forma directa.
-- Latencia y throughput: no se han publicado cifras concretas en la información disponible; el CLI `--stats` permite medirlas en el host del usuario.
+- **VRAM estimada**: 18,37 GB pico con visión cargada; 15,96 GB en modo solo texto (`--no-vision`). El autor recomienda ≥20 GB mínimo para visión con contexto corto, ≥18 GB para solo texto y ≥24 GB de VRAM o memoria unificada para margen cómodo de KV-cache.
+- **GPU recomendadas**: RTX 4090 (24 GB) o superior para multimodal; GPUs con 16 GB solo para modo texto ajustado; probado en AMD Ryzen AI Max+ 395 / Radeon 8060S con ROCm 7.2.
+- **Consumer GPU**: sí cabe en RTX 4090 y GPUs de 24 GB; en GPUs de 16 GB solo en modo texto con contexto corto.
+- **Opciones de despliegue**: exclusivamente el runtime propio incluido (`runtime_cuda/` con PyTorch/Triton y CLI `run.py`). No compatible con `transformers.AutoModelForCausalLM`, `vLLM` ni `llama.cpp`.
+- **Dependencias**: Python 3.10+, PyTorch con CUDA o ROCm y Triton (o fallback CPU), `transformers>=5.5.0`.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato / runtime | Tamano en disco |
-|---|---|---|---|---|---|---|
-| gemma-4-31B-it-LookAtMyQuant | 31B (30,70B texto) | No disponible | Si (BF16 intacta) | Apache 2.0 | Packed propietario + runtime Triton | 14,80 GB |
-| google/gemma-4-31B-it (BF16) | 31B | No disponible | Si | Licencia Gemma 4 | Safetensors, transformers/vLLM | 62,55 GB |
-| Cuantizaciones GGUF tipicas de 31B (Q4_K_M) | ~31B | Segun modelo base | Depende del soporte del runtime | Segun modelo base | GGUF, llama.cpp/Ollama | ~18-20 GB (estimado, no verificado) |
+| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Gemma-4-31B-it-LookAtMyQuant | 30,70B texto + visión | 262.144 | 14,80 GB | mitnc-1.0 | Runtime propio (PyTorch/Triton) |
+| google/gemma-4-31B-it (BF16) | 30,70B texto + visión | 262.144 | 62,55 GB | Licencia de Google (no detallada) | transformers, vLLM, llama.cpp |
+| Gemma-4-31B-it cuantizado estándar (GGUF/AWQ) | 30,70B texto + visión | 262.144 | no disponible | según cuantizador | llama.cpp / vLLM |
 
-La ventaja principal frente al BF16 es el tamano y la VRAM; frente a GGUF, la preservacion exacta de la torre de visión y la recuperacion de error mediante trellis y LoRA, a costa de perder compatibilidad con el ecosistema estandar de inferencia.
+No hay datos de benchmarks comparativos con cuantizaciones estándar (GGUF Q4, AWQ, GPTQ) en la información disponible. La ventaja diferencial del checkpoint es la preservación bit a bit de la visión en BF16 y el formato propietario que no requiere conversión, a costa de la incompatibilidad con los runners habituales.
 
 ## Limitaciones y advertencias
 
-- No es cargable con `transformers.AutoModelForCausalLM`, vLLM, llama.cpp, Ollama ni TGI; requiere el runtime propio del repositorio, lo que limita la integracion en infraestructuras existentes.
-- El formato `gemma4-packed-1` es propietario y especifico de este autor; no hay garantia de soporte a largo plazo ni de mantenimiento del runtime.
-- Solo se declara soporte de inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: no hay validación comunitaria independiente de los resultados reportados.
-- Riesgo de alucinación inherente a los modelos de lenguaje de 31B, sin datos específicos de mitigación en la información disponible.
-- Los benchmarks reportados son agregados sobre seis tareas y no se desglosan; la comparación se hizo en un único host con ROCm, por lo que la reproducibilidad en CUDA no está verificada.
-- La licencia Apache 2.0 del checkpoint convive con el `license_link` a la licencia de Gemma 4 de Google; conviene revisar los términos del modelo base antes de uso comercial.
-- El modo thinking debe desactivarse explícitamente (`enable_thinking=False`) si se busca el comportamiento evaluado en los benchmarks.
-- La VRAM pico de 18,37 GB deja poco margen en GPUs de 24 GB con contextos largos o imágenes de alta resolución.
+- **Incompatibilidad con el ecosistema estándar**: no carga en `transformers.AutoModelForCausalLM`, `vLLM` ni `llama.cpp`; obliga a usar el runtime propio del repositorio, lo que limita el despliegue en producción y el soporte de la comunidad.
+- **Licencia**: `mitnc-1.0` (etiquetada como `other`), con restricciones no detalladas en la información proporcionada; conviene revisar el archivo `LICENSE` antes de uso comercial. El modelo base tiene su propia licencia de Google que también aplica.
+- **Idioma**: solo inglés declarado; el rendimiento en castellano no está verificado.
+- **Riesgo de alucinación**: no se documentan evaluaciones de factualidad ni de tasas de alucinación; como modelo generativo de 31B, el riesgo existe y no está mitigado por la cuantización.
+- **Sesgos**: no se documentan análisis de sesgos del modelo base ni del cuantizado.
+- **Pérdida de calidad**: aunque pequeña (+1,64% de perplejidad), la cuantización a 3,55 bpw introduce degradación medible; tareas sensibles a precisión numérica o de razonamiento largo pueden verse más afectadas que la media de los benchmarks.
+- **Reproducibilidad**: el modelo tiene 28 descargas y 0 likes, sin verificación independiente de terceros; los benchmarks son autoinformados por el autor.
+- **Memoria**: el margen de VRAM es ajustado en GPUs de 24 GB con contexto largo; el KV-cache de 262.144 tokens puede exceder la memoria disponible en configuraciones de consumo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/listeningpost/gemma-4-31B-it-LookAtMyQuant
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos asociados a esta ficha.
+- Modelo base: google/gemma-4-31B-it (referenciado en la model card; sin URL directa en la información proporcionada)
+- Licencia: archivo `LICENSE` dentro del repositorio de Hugging Face
+- Runtime y CLI: incluidos en el repositorio (`runtime_cuda/`, `run.py`, `requirements.txt`)

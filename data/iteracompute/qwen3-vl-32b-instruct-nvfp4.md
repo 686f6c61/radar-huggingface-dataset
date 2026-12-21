@@ -2,95 +2,103 @@
 
 ## Resumen
 
-IteraCompute/Qwen3-VL-32B-Instruct-NVFP4 es una cuantizacion de precision mixta en formato NVFP4 (W4A16) del modelo Qwen/Qwen3-VL-32B-Instruct, un modelo denso multimodal de 32.000 millones de parametros desarrollado por Alibaba Qwen para tareas de imagen-texto a texto. La cuantizacion, realizada por IteraCompute, reduce el peso del checkpoint de 62,13 GiB en BF16 a 20,36 GiB (un 67,2% menos), lo que permite desplegar un modelo de 32B en una unica GPU de 24-32 GB como la RTX 5090, la RTX 4090 o una A100 de 40 GB.
+IteraCompute/Qwen3-VL-32B-Instruct-NVFP4 es una cuantizacion NVFP4 (W4A16) del modelo multimodal Qwen3-VL-32B-Instruct de Qwen, publicada por IteraCompute bajo licencia Apache-2.0. Se trata de un modelo denso de vision-lenguaje de 32B parametros con 64 capas de texto (`hidden_size=5120`, `intermediate_size=25600`) y un codificador visual con 351 tensores (`model.visual.*`) orientado a OCR, comprension de video y agentes GUI.
 
-La relevancia de esta version radica en que mantiene en BF16 nativo todos los modulos sensibles del modelo: los 351 tensores del codificador de vision y del DeepStack Merger, los 152K tokens de embedding sin atar, la cabeza de salida y las 128 QK-Norms y Layer Norms. Solo se cuantizan las 448 proyecciones lineales 2D con NVFP4 E2M1 (group_size=16), escalas FP8-E4M3 por bloque y una escala global FP32, alcanzando un SQNR medio de 20,464 dB.
+El checkpoint reduce el peso de 62,13 GiB en BF16 a 20,36 GiB (-67,2%), lo que permite desplegarlo en una unica GPU de 24-32 GB (RTX 5090, RTX 4090 o A100). La cuantizacion afecta a 448 proyecciones lineales 2D con formato NVFP4 E2M1 (`group_size=16`), escalas FP8-E4M3 por bloque y `weight_global_scale` en FP32, manteniendo en BF16 nativo el codificador visual completo, `embed_tokens`, `lm_head` y todas las normas QK/LayerNorm.
 
-El modelo base Qwen3-VL-32B-Instruct esta orientado a comprension visual de alta resolucion, OCR, grounding de interfaces graficas (GUI agent) y comprension de video, con soporte multilingue (ingles, chino y otros idiomas). La licencia Apache-2.0 se mantiene en la version cuantizada.
+Su relevancia es practica: demuestra que un modelo de 32B con capacidades de vision y grounding GUI puede ejecutarse en hardware de consumo o en una sola A100 manteniendo una fidelidad de cuantizacion medida de 20,464 dB de SQNR medio, con soporte directo en vLLM mediante `compressed-tensors`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (Qwen3VLForConditionalGeneration): 64 capas de texto densas, hidden_size=5120, intermediate_size=25600, codificador de vision con DeepStack Merger |
-| Parametros totales | 32B (modelo base); 448 proyecciones lineales cuantizadas + modulos BF16 preservados; el recuento de parametros del repo no esta verificado |
+| Arquitectura | Transformer denso multimodal (Qwen3VLForConditionalGeneration); 64 capas de texto, `hidden_size=5120`, `intermediate_size=25600`, codificador visual con 351 tensores |
+| Parametros totales | 32B (segun nombre del modelo base); recuento no verificado en la informacion disponible |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 (W4A16): pesos E2M1 con group_size=16, escalas FP8-E4M3 por bloque y weight_global_scale FP32; modulos sensibles en BF16 nativo |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 E2M1 con `group_size=16`, escalas FP8-E4M3 y `weight_global_scale` FP32 (W4A16); modulos sensibles en BF16 nativo; formato `compressed-tensors` |
+| Idiomas soportados | Ingles (en), chino (zh) y multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), 5 shards, 1.954 tensores; libreria vllm |
+| Formato de pesos | Safetensors (5 shards, 1.954 tensores; 20,36 GiB / 21,86 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso multimodal de Qwen con 64 capas de texto (hidden_size=5120, intermediate_size=25600) y un codificador de vision con DeepStack Merger compuesto por 351 tensores. La cuantizacion de IteraCompute se aplico unicamente a las 448 proyecciones lineales 2D (16,35 GiB), dejando 4,01 GiB en BF16 nativo: los 351 tensores del codificador de vision y del merger, los 152K tokens de embed_tokens y lm_head sin atar, y las 128 QK-Norms y Layer Norms. Esta proteccion selectiva busca evitar ruido de cuantizacion en OCR fino, coordenadas espaciales, grounding de GUI y graficos densos.
+El modelo base es Qwen3-VL-32B-Instruct, un transformer denso de 32B parametros con 64 capas de texto y un codificador visual integrado mediante DeepStack Merger. La arquitectura combina procesamiento de imagen y texto en un pipeline `image-text-to-text` con soporte nativo de OCR, comprension de video y grounding para agentes GUI. El checkpoint de IteraCompute no reentrena el modelo: es una cuantizacion post-entrenamiento derivada del commit `0cfaf48183f594c314753d30a4c4974bc75f3ccb` del repositorio oficial.
 
-La cuantizacion utiliza NVFP4 E2M1 con group_size=16, escalas FP8-E4M3 por bloque y una escala global FP32 por peso, con escalas globales co-fusionadas para carga limpia en vLLM en las 64 capas densas. El resultado es un SQNR medio de 20,464 dB (minimo 20,42 dB, RMSE aproximado del 9,48%). El artefacto se construyo desde el commit fijado 0cfaf48183f594c314753d30a4c4974bc75f3ccb mediante cuantizacion en streaming, con preflight estructural (scripts/validate_artifact.py), SHA256SUMS y quantization-run.json. No se dispone de informacion sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
+La cuantizacion aplica NVFP4 a 448 proyecciones lineales 2D (16,35 GiB), dejando 4,01 GiB en BF16 nativo. Los 351 tensores del codificador visual y DeepStack Merger, los 152K de `embed_tokens` y `lm_head` no atados, y las 128 normas QK/LayerNorm se preservan sin cuantizar para evitar degradacion en OCR fino, coordenadas espaciales y grounding GUI. Las escalas globales se cofusionan para permitir carga limpia en vLLM sin avisos en las 64 capas densas. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto multimodal: entrada de imagen y texto, salida de texto (pipeline image-text-to-text).
-- Comprension visual de alta resolucion y OCR, con el codificador de vision preservado en BF16 para evitar perdida de fidelidad.
-- Grounding espacial y coordinacion de elementos en imagenes, orientado a agentes de interfaz grafica (GUI agent).
-- Comprension de video y de graficos densos (etiquetas gui-agent, ocr, vision).
-- Razonamiento multimodal y conversacion multi-turno (etiqueta conversational).
-- Capacidades multilingues en ingles, chino y otros idiomas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, audio y otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generacion de texto multimodal: entrada de imagen y texto, salida de texto conversacional.
+- Razonamiento y comprension visual: analisis de imagenes, graficos densos y diagramas.
+- OCR de alta precision: el codificador visual se mantiene en BF16 para preservar detalles finos.
+- Grounding espacial y agentes GUI: localizacion de elementos de interfaz y coordenadas.
+- Comprension de video (segun etiquetas de la model card).
+- Soporte multilingue: ingles, chino y otros idiomas.
+- Integracion con vLLM mediante `compressed-tensors` para inferencia de produccion.
+- Capacidad de tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Digitalizacion de documentos y OCR de alta fidelidad: el modelo puede extraer texto, tablas y graficos de imagenes de documentos escaneados. Al mantener el codificador de vision en BF16 nativo, evita el ruido de cuantizacion en caracteres pequenos y coordenadas, lo que es critico para facturas, formularios y documentos tecnicos.
-- Automatizacion de interfaces graficas (GUI agent): el modelo puede localizar botones, campos y elementos de una captura de pantalla y devolver coordenadas para ejecutar acciones. El grounding espacial preservado en BF16 reduce errores de localizacion, y el despliegue en una unica GPU de 24-32 GB hace viable ejecutarlo en estaciones de trabajo.
-- Analisis de graficos y dashboards: la comprension de graficos densos y la lectura de ejes y leyendas se benefician de la preservacion del codificador de vision. Se usa para resumir informes visuales o extraer series de datos de imagenes.
-- Comprension de video para revision de contenido: el modelo base soporta video; la cuantizacion permite procesar fotogramas en una GPU consumer o de gama profesional sin necesitar un A100 de 80 GB.
-- Asistente multimodal en escritorio: integrable en aplicaciones de escritorio (por ejemplo, el harness IteraBot Desktop mencionado por el autor) para describir imagenes, responder preguntas sobre capturas y asistir en tareas visuales locales con privacidad de datos.
-- Servicio de inferencia economico con vLLM: el formato compressed-tensors NVFP4 carga en vLLM sin avisos en las 64 capas densas, lo que permite servir un modelo de 32B multimodal en una RTX 5090 o A100 de 40 GB con un coste de VRAM un 67,2% inferior al BF16.
+- Digitalizacion de documentos con OCR: el modelo procesa imagenes de documentos y extrae texto estructurado; el codificador visual en BF16 evita perdida de precision en caracteres pequenos y tablas.
+- Automatizacion de agentes GUI: con grounding espacial, puede identificar botones, campos y coordenadas en capturas de pantalla para controlar aplicaciones de escritorio o web.
+- Analisis de graficos y dashboards: interpreta graficos densos y extrae valores o tendencias, util en informes financieros y paneles de monitorizacion.
+- Atencion al cliente multimodal: gestiona conversaciones multi-turno con imagenes adjuntas (capturas de error, tickets, productos) en una unica GPU de 24 GB.
+- Revision de video para moderacion o catalogacion: la comprension de video permite etiquetar contenido y detectar escenas relevantes en pipelines automatizados.
+- Asistente de accesibilidad: describe imagenes y extrae texto de capturas para usuarios con discapacidad visual, desplegado en hardware de consumo.
+- Verificacion de calidad en lineas de produccion: inspeccion visual de defectos con inferencia local en una RTX 4090 o A100, sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento proporcionado es la fidelidad de la cuantizacion:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de fidelidad de cuantizacion:
 
 | Metrica | Valor |
 |---|---|
+| Tamano safetensors | 20,36 GiB (21,86 GB) |
+| Reduccion vs BF16 | -67,2% (frente a 62,13 GiB) |
 | SQNR medio de proyecciones lineales | 20,464 dB |
 | SQNR minimo | 20,42 dB |
 | RMSE aproximado | 9,48% |
-| Tamano del checkpoint | 20,36 GiB (21,86 GB) |
-| Reduccion frente a BF16 (62,13 GiB) | -67,2% |
+| Proyecciones cuantizadas | 448 |
+| Shards / tensores | 5 / 1.954 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 20,36 GiB; con overhead de activaciones y cache KV, el autor indica que cabe en 1x 24-32 GB.
-- GPU recomendadas: RTX 5090 (Blackwell, soporte nativo NVFP4), RTX 4090, A100 de 40 GB. El modelo base en BF16 requeria 1x 80 GB A100/H100 o 2x 48 GB.
-- Cabe en GPU consumer: si, en RTX 5090 y RTX 4090 (24 GB) segun el autor.
-- Opciones de despliegue: vLLM (libreria declarada, con escalas globales co-fusionadas para carga limpia en las 64 capas densas). Otras opciones (llama.cpp, Ollama, TGI) no estan confirmadas en la informacion proporcionada.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 20,36 GiB solo de pesos; con overhead de KV cache y activaciones, se recomienda una GPU de 24-32 GB.
+- GPU recomendadas: 1x RTX 5090 (32 GB), 1x RTX 4090 (24 GB) o 1x A100 (40/80 GB). El formato NVFP4 esta orientado a NVIDIA Blackwell (RTX 5090, PRO 6000, B200).
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 5090 (24-32 GB).
+- Opciones de despliegue: vLLM con `compressed-tensors` es la via soportada oficialmente. No se menciona soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
+- Alternativa cross-GPU: la variante MXFP4 hermana (19,45 GiB) soporta Blackwell, Marlin en Hopper/Ampere y AMD ROCm.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano del checkpoint | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | GPU objetivo |
 |---|---|---|---|---|---|
-| Qwen/Qwen3-VL-32B-Instruct (BF16) | 32B denso | No disponible | 62,13 GiB | Apache-2.0 | Hugging Face |
-| IteraCompute/Qwen3-VL-32B-Instruct-NVFP4 (este) | 32B denso cuantizado | No disponible | 20,36 GiB | Apache-2.0 | Hugging Face, vLLM |
-| IteraCompute/Qwen3-VL-32B-Instruct-MXFP4 | 32B denso cuantizado | No disponible | ~19,3 GiB | Apache-2.0 | Hugging Face, vLLM, Marlin, ROCm |
+| Qwen/Qwen3-VL-32B-Instruct (BF16) | 32B | No disponible | BF16, 62,13 GiB | Apache-2.0 | 1x 80 GB A100/H100 o 2x 48 GB |
+| IteraCompute/Qwen3-VL-32B-Instruct-NVFP4 (este) | 32B | No disponible | NVFP4 W4A16, 20,36 GiB | Apache-2.0 | 1x 24-32 GB RTX 5090/4090/A100 |
+| IteraCompute/Qwen3-VL-32B-Instruct-MXFP4 | 32B | No disponible | MXFP4, 19,45 GiB | Apache-2.0 | 1x 24 GB Blackwell/Marlin/ROCm |
 
-La version NVFP4 ofrece mayor fidelidad (SQNR 20,464 dB con group_size=16 y escalas FP8-E4M3) y esta optimizada para NVIDIA Blackwell (RTX 5090, PRO 6000, B200). La version MXFP4, gemela del mismo autor, prioriza versatilidad entre GPUs (Blackwell, Hopper/Ampere con Marlin y AMD ROCm) con un tamano ligeramente menor. No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas frente a otros modelos multimodales de tamano similar.
+Las tres variantes comparten arquitectura y capacidades; difieren en formato de cuantizacion, fidelidad (20,464 dB NVFP4 frente a 18,948 dB MXFP4) y compatibilidad de hardware. No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada; el modelo hereda los sesgos del modelo base Qwen3-VL-32B-Instruct.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; como todo modelo generativo multimodal, puede producir descripciones o transcripciones inexactas.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta indicada; los idiomas declarados son ingles, chino y multilingue, sin garantia de cobertura de todos los idiomas.
-- Restricciones de licencia: Apache-2.0, permite uso comercial con atribucion y sin restricciones copyleft; se mantiene la licencia del modelo base.
-- Caveats para produccion: la cuantizacion NVFP4 esta orientada a GPUs NVIDIA Blackwell con soporte nativo; en hardware sin soporte NVFP4 el rendimiento puede degradarse o requerir kernels de emulacion. El recuento de parametros del repo no esta verificado. La cuantizacion introduce un RMSE aproximado del 9,48% en las proyecciones lineales, aunque los modulos sensibles (vision, embeddings, normas) se preservan en BF16. No se han publicado evaluaciones de tareas que confirmen la perdida de calidad frente al BF16.
+- La cuantizacion NVFP4 introduce ruido (RMSE aproximado del 9,48% en proyecciones lineales), aunque el SQNR medio de 20,464 dB es alto para 4 bits.
+- El formato NVFP4 depende de NVIDIA Blackwell para maximo rendimiento; en Ampere u Hopper puede requerir rutas alternativas o perder eficiencia.
+- El recuento de parametros de 32B proviene del nombre del modelo base y no esta verificado en la informacion disponible.
+- No se han publicado evaluaciones de benchmarks del checkpoint cuantizado; el impacto real en tareas de OCR, GUI y video no esta medido publicamente.
+- Riesgo de alucinacion inherente a modelos de lenguaje de 32B; no hay datos especificos de mitigacion en la model card.
+- Idiomas: soporte confirmado para ingles y chino; el rendimiento en otros idiomas no esta documentado.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-VL-32B-Instruct.
+- La longitud de contexto no esta disponible, lo que impide planificar cargas de trabajo con ventanas largas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IteraCompute/Qwen3-VL-32B-Instruct-NVFP4
+- Hugging Face (este modelo): https://huggingface.co/IteraCompute/Qwen3-VL-32B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-32B-Instruct
-- Version gemela MXFP4: https://huggingface.co/IteraCompute/Qwen3-VL-32B-Instruct-MXFP4
-- Coleccion de modelos FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Pagina de modelos de IteraCompute: https://iteracompute.com/models/
+- Variante MXFP4: https://huggingface.co/IteraCompute/Qwen3-VL-32B-Instruct-MXFP4
+- Coleccion de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
+- Web de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

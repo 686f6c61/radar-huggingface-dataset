@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/Qwen4-35B-A3B-ROCmFPX",
   "created_at": "2026-12-04T11:09:30.000Z",
-  "updated_at": "2026-12-19T22:04:34.000Z",
+  "updated_at": "2026-12-20T11:15:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 12996,
+  "downloads_30d": 14242,
   "trending_score": 0,
   "parameters": 56376711040,
   "parameters_human": "56.38B",

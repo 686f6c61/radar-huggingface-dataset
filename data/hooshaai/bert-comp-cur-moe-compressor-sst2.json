@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,11 @@
       "value": 80.39
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "27+ Healthy Diabetic Apple Cake Recipes That Are Guilt-Free and ...",
+      "url": "https://chefsbliss.com/diabetic-apple-cake-recipes/",
+      "snippet": "Oct 9, 2026 · In this blog, we’ve compiled over 27 diabetic-friendly apple cake recipes that are both delicious and low in carbs. These …"
+    }
+  ]
 }

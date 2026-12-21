@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "OP12138/qwen3-1.7b-safechain",
-  "renamed_at": "2026-11-16T03:47:35.316Z",
+  "renamed_to": "OP12138/model-9a9d776ab1",
+  "renamed_at": "2026-12-21T04:47:52.300Z",
   "benchmarks": [],
   "sources": []
 }

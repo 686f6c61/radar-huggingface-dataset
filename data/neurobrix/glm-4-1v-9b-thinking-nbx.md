@@ -2,100 +2,86 @@
 
 ## Resumen
 
-GLM-4.1V-9B-Thinking-nbx es un contenedor `.nbx` del modelo vision-lenguaje GLM-4.1V-9B-Thinking desarrollado originalmente por zai-org (Zhipu AI / Z.ai). El contenedor lo publica Neurobrix, que empaqueta el modelo con su grafo de computación, pesos, configuración de componentes y valores por defecto de ejecución para que pueda lanzarse con su motor propio sin depender de PyTorch. El modelo subyacente es un VLM de 9B parámetros con modo de razonamiento ("Thinking") que acepta entradas de imagen y texto y genera texto.
+Neurobrix/GLM-4.1V-9B-Thinking-nbx es una adaptación del modelo multimodal GLM-4.1V-9B-Thinking de Z.ai (zai-org), publicada por Neurobrix bajo un formato y runtime propios denominados "nbx", orientados a inferencia local con kernels Triton. Se trata de un modelo de visión y lenguaje (VLM) de aproximadamente 9.000 millones de parámetros, con capacidad de razonamiento explícito mediante un modo de pensamiento ("thinking mode"), que procesa entradas de imagen y texto y genera texto.
 
-La relevancia de esta publicación no está en el modelo en sí (que es el original de zai-org, sin cambios de pesos ni de licencia), sino en el formato de distribución: un único artefacto de 20,6 GB que el motor NeuroBrix planifica automáticamente sobre una o varias GPUs, GPUs de Mac (Metal) o CPU, con dos backends posibles (PyTorch o Triton mediante kernels nbxtensor). Esto simplifica el despliegue local de un VLM de razonamiento en hardware heterogéneo, aunque ata la ejecución al ecosistema NeuroBrix.
+El modelo base, GLM-4.1V-9B-Thinking, está diseñado para tareas que combinan percepción visual y razonamiento multi-paso: descripción de imágenes, respuesta a preguntas visuales, lectura de documentos, gráficos y capturas de pantalla, además de generación de código y matemáticas a partir de entradas visuales. La variante nbx mantiene el pipeline `image-text-to-text` y se distribuye con licencia MIT, lo que facilita su uso comercial, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-No se dispone de información adicional sobre arquitectura interna, datos de entrenamiento o benchmarks en la documentación proporcionada; la model card remite explícitamente a la ficha del modelo original de zai-org para esos detalles.
+Su relevancia actual radica en que ofrece una alternativa de despliegue local de un VLM con modo de razonamiento, empaquetada con un stack de inferencia específico (librería `neurobrix`, kernels Triton) que busca reducir la dependencia de infraestructura en la nube. El repositorio ocupa 61,8 GB, lo que sugiere la inclusión de pesos en varios formatos o precisiones además de artefactos del runtime.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | vision-lenguaje (VLM); arquitectura interna no disponible en la información proporcionada |
-| Parametros totales | 9B (según el nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base GLM-4.1V-9B-Thinking, VLM de tipo transformer con encoder visual y LLM; detalles exactos no disponibles) |
+| Parametros totales | aproximadamente 9.000 millones (según el nombre del modelo base; cifra exacta no disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el contenedor se distribuye como un único artefacto de 20,6 GB) |
+| Tipos de cuantizacion | no disponible (el repo de 61,8 GB sugiere múltiples precisiones, pero no se detallan) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | contenedor `.nbx` (grafo de computación + pesos + configuración de runtime); no se distribuyen safetensors ni GGUF en este repositorio |
-| Modelo base | zai-org/GLM-4.1V-9B-Thinking |
-| Librería | neurobrix |
-| Pipeline | image-text-to-text |
-| Tamano del contenedor | 20,6 GB |
-| SHA-256 | `eaa8416f2bc90e28a787abce694be0ca074b68a0c91613f2a8babf6915573543` |
-| Backends de ejecución | PyTorch o Triton (kernels nbxtensor, sin PyTorch) |
-| Hardware soportado | GPUs NVIDIA, GPUs de Mac (Metal), CPU |
+| Formato de pesos | no disponible (formato propio del runtime `neurobrix`/`nbx`; no se confirma safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo: la model card indica que el contenedor incluye el grafo de computación, los pesos, las conexiones entre componentes y los valores por defecto de runtime, pero no describe la topología (transformer denso, atención, encoder visual, etc.). Tampoco se aportan datos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si se aplicaron etapas de RLHF, DPO o aprendizaje por refuerzo para el modo de razonamiento.
+No se dispone de información detallada sobre la arquitectura interna de esta variante en la información proporcionada. Por el nombre y el pipeline declarado (`image-text-to-text`), se trata de un modelo de visión y lenguaje construido sobre el modelo base zai-org/GLM-4.1V-9B-Thinking, que combina un codificador visual con un modelo de lenguaje de aproximadamente 9.000 millones de parámetros y un mecanismo de razonamiento explícito (modo "thinking", con etiquetas think en la generación).
 
-La única información técnica diferencial es la del empaquetado: NeuroBrix compila el modelo a un formato que su motor puede planificar sobre distintos dispositivos y ejecutar con dos backends, uno basado en PyTorch y otro basado en Triton con kernels propios (nbxtensor), certificados por clase de GPU. Para la arquitectura, el entrenamiento y las innovaciones del modelo original hay que consultar la ficha de zai-org/GLM-4.1V-9B-Thinking.
+Tampoco se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La aportación específica de Neurobrix consiste en el empaquetado y la integración con su runtime de inferencia local basado en Triton (`nbx`), no en un reentrenamiento documentado. No se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales y razonamiento sobre contenido gráfico.
-- Modo de razonamiento ("Thinking"), indicado en el nombre del modelo: el modelo base está diseñado para producir cadenas de razonamiento antes de la respuesta final.
-- Razonamiento multimodal: combinación de entrada visual y textual en un mismo prompt.
-- Ejecución local en hardware heterogéneo: una GPU, varias GPUs, GPUs de Mac con Metal o CPU, con planificación automática del reparto de cómputo y memoria.
-- Ejecución sin PyTorch mediante el backend Triton (kernels nbxtensor).
+- Generación de texto condicionada por imagen: descripción de escenas, respuesta a preguntas visuales (VQA) y diálogo multi-turno con imágenes.
+- Razonamiento explícito mediante modo de pensamiento (etiquetas think), orientado a problemas que requieren varios pasos antes de la respuesta final.
+- Comprensión de documentos visuales: lectura de texto en imágenes, capturas de pantalla, diagramas y gráficos (capacidad inferida del modelo base; no verificada en esta variante).
+- Razonamiento matemático y generación de código, incluyendo problemas planteados a partir de entradas visuales (capacidad inferida del modelo base).
+- Procesamiento de entradas multimodal imagen-texto según el pipeline declarado `image-text-to-text`.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de audio: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: parcialmente cubierto por el modo de pensamiento; no se documenta integración con frameworks de agentes.
+- Capacidades multilingües: no disponible (los idiomas no están listados en el repositorio).
+- Capacidades de audio o vídeo: no disponibles.
 
 ## Casos de uso
 
-- Descripción y etiquetado automático de imágenes en local: el contenedor permite procesar lotes de imágenes con el comando `neurobrix run --input-image ... --prompt ...` sin enviar datos a servicios externos, lo que encaja en flujos con requisitos de privacidad.
-- Respuesta a preguntas sobre documentos escaneados y capturas: al aceptar imagen y texto en el mismo prompt, sirve para extraer información de facturas, formularios o pantallas en un pipeline interno.
-- Asistencia visual en entornos sin conectividad: al ejecutarse en CPU o en GPU de Mac, puede desplegarse en portátiles y estaciones de trabajo sin GPU NVIDIA dedicada.
-- Prototipado e investigación en VLMs: el formato de contenedor elimina la configuración manual de dependencias y permite comparar el mismo modelo base en distintos backends (PyTorch frente a Triton) para medir rendimiento.
-- Despliegue en infraestructura heterogénea: la planificación automática de NeuroBrix permite repartir el modelo entre varias GPUs o entre GPU y host, útil en clústeres con hardware mixto.
-- Evaluación de razonamiento visual con cadenas de pensamiento: el modo Thinking del modelo base permite generar justificaciones paso a paso para tareas de análisis de imágenes, útil en entornos educativos o de auditoría.
-- Integración en aplicaciones de escritorio con GPU de Apple: el soporte de Metal habilita asistentes visuales locales en macOS sin depender de CUDA.
+- Atención al cliente con soporte visual: el modelo puede recibir capturas de pantalla o fotos enviadas por el usuario (por ejemplo, de un error en una aplicación) y generar respuestas en lenguaje natural combinando la imagen con el historial de conversación. Es adecuado por su naturaleza VLM y su modo de razonamiento, que ayuda a interpretar capturas complejas.
+- Extracción y resumen de documentos: procesamiento de facturas, informes o formularios escaneados para extraer campos clave y resumir su contenido, aprovechando la comprensión de texto en imagen del modelo base.
+- Accesibilidad: generación de descripciones detalladas de imágenes para usuarios con discapacidad visual, con la ventaja de que el modo de pensamiento permite descripciones más estructuradas y verificables.
+- Automatización de control de calidad visual: inspección de imágenes de producto o de planta industrial para detectar defectos y generar informes textuales, desplegando el modelo en local con el runtime nbx para evitar enviar imágenes sensibles a la nube.
+- Asistencia a desarrolladores sobre interfaces gráficas: interpretación de capturas de UI para responder preguntas sobre elementos de una aplicación o generar fragmentos de código de interfaz a partir de un mockup.
+- Educación y tutoría con material visual: resolución de problemas de matemáticas o ciencias a partir de fotografías de enunciados o pizarras, con explicación paso a paso gracias al modo de pensamiento.
+- Análisis de gráficos y dashboards: interpretación de gráficas de barras, líneas o tablas en imágenes para responder preguntas cuantitativas sobre tendencias, adecuado para equipos que analizan informes en formato imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión, latencia ni throughput, ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El contenedor ocupa 20,6 GB en disco; con pesos de 9B parámetros en precisión de 16 bits el modelo ronda los 18 GB, por lo que una GPU de 24 GB (RTX 4090, A10G, L4 de 24 GB) es el mínimo razonable para ejecución íntegra en una sola tarjeta, aunque este cálculo no está confirmado por el autor.
-- GPUs recomendadas: no especificadas. El motor soporta GPUs NVIDIA, GPUs de Mac (Metal) y CPU; para ejecución en una sola GPU se recomiendan tarjetas de 24 GB o más (RTX 4090, A100 40/80 GB, H100) como estimación conservadora.
-- GPU de consumo: viable en RTX 4090 (24 GB) si la estimación de ~18 GB en FP16 se confirma; en tarjetas de 12-16 GB probablemente requiera reparto entre GPU y host o varias GPUs, algo que el motor permite pero que no está cuantificado.
-- Opciones de despliegue: `neurobrix` (pip install neurobrix; `neurobrix import` y `neurobrix run`), con backend PyTorch o backend Triton. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa para un modelo de aproximadamente 9.000 millones de parámetros, la inferencia en FP16 requeriría del orden de 18-20 GB de VRAM (pesos más caché KV y overhead del encoder visual), y en cuantización de 8 bits del orden de 10-12 GB; estas cifras son estimaciones generales, no datos publicados para esta variante.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, GPUs de datacenter como A100 40/80 GB o H100 son adecuadas; en el ámbito profesional, tarjetas de 24 GB (RTX 4090, L40S) serían suficientes en FP16 con margen limitado.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas de 24 GB en FP16 y en tarjetas de 12-16 GB con cuantización, aunque no hay confirmación oficial en la información disponible.
+- Opciones de despliegue: el repositorio está asociado a la librería `neurobrix` con kernels Triton para inferencia local; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-4.1V-9B-Thinking-nbx | 9B | no disponible | MIT | contenedor `.nbx` | Empaquetado NeuroBrix; ejecución en NVIDIA, Metal y CPU con backend PyTorch o Triton |
-| zai-org/GLM-4.1V-9B-Thinking | 9B | no disponible | MIT | no disponible | Modelo original; misma arquitectura y pesos, sin empaquetado propietario |
-| Alternativas de la misma categoría (VLM ~9B) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada para establecer una comparación numérica |
+| Neurobrix/GLM-4.1V-9B-Thinking-nbx | ~9B (según nombre) | no disponible | imagen-texto | MIT | gated en Hugging Face, runtime nbx |
+| zai-org/GLM-4.1V-9B-Thinking (base) | ~9B | no disponible en esta ficha | imagen-texto | no disponible en esta ficha | Hugging Face |
+| Otros VLM de ~7-9B (p. ej. familia Qwen2.5-VL-7B, Llama-3.2-11B-Vision) | 7-11B | no disponible en esta ficha | imagen-texto | varía según modelo | Hugging Face |
 
-La comparación relevante es frente al modelo original: este repositorio no modifica pesos ni licencia, solo el formato de distribución y el motor de ejecución. Cualquier diferencia de rendimiento respecto a otras alternativas de la misma categoría no puede evaluarse sin benchmarks publicados.
+La comparativa se limita a datos estructurales; no se dispone de resultados de benchmarks de esta variante ni del modelo base en la información proporcionada, por lo que no es posible comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Dependencia del ecosistema NeuroBrix: el contenedor `.nbx` solo se ejecuta con el motor `neurobrix`; no es directamente utilizable con vLLM, llama.cpp, Transformers u otros runtimes sin convertir el modelo original.
-- Sin datos de evaluación: no hay benchmarks, métricas de latencia ni comparativas publicadas en este repositorio, lo que impide validar calidad y rendimiento antes de desplegar.
-- Herencia de limitaciones del modelo base: sesgos, riesgo de alucinación visual y limitaciones de contexto o idioma del modelo original aplican sin cambios; deben consultarse en la ficha de zai-org/GLM-4.1V-9B-Thinking.
-- Idiomas soportados no documentados: no se puede garantizar calidad en castellano ni en otros idiomas sin verificación empírica.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que los problemas de integración estén resueltos por la comunidad.
-- Licencia MIT: permite uso comercial, pero conviene verificar que la licencia del modelo original (también MIT según la model card) se mantiene íntegra en el contenedor y en cualquier redistribución.
-- Integridad del artefacto: la verificación depende del SHA-256 publicado; no hay firma criptográfica documentada más allá del hash.
-- Requisitos de memoria no confirmados: la estimación de ~18 GB en FP16 es un cálculo a partir del número de parámetros, no un dato del autor; el reparto multi-GPU o GPU-CPU puede degradar la latencia de forma no cuantificada.
+- Sesgos conocidos: no documentados en la información disponible; al heredar el comportamiento del modelo base, es previsible que presente los sesgos típicos de los VLM entrenados con datos web, pero no hay evidencia específica en esta ficha.
+- Riesgo de alucinación: presente como en cualquier modelo generativo; en tareas visuales puede describir elementos ausentes en la imagen o malinterpretar texto en imágenes de baja resolución. El modo de pensamiento no elimina este riesgo.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están disponibles; no se debe asumir un rendimiento multilingüe sin verificación.
+- Restricciones de licencia: la licencia declarada es MIT, permisiva para uso comercial; sin embargo, el acceso al repositorio es restringido (gated) y requiere aceptar condiciones en Hugging Face, y el modelo base puede tener condiciones adicionales que conviene revisar antes de producción.
+- Dependencia del runtime: el formato `nbx` y la librería `neurobrix` con kernels Triton implican una dependencia de un stack específico; la portabilidad a otros motores de inferencia (vLLM, llama.cpp) no está documentada.
+- Tamaño del repositorio: 61,8 GB, lo que exige espacio en disco considerable y sugiere que el repositorio incluye artefactos adicionales a los pesos de una sola precisión.
+- Caveat de producción: al ser una adaptación de terceros (Neurobrix) sobre un modelo de Z.ai, la reproducibilidad de resultados frente al modelo original no está garantizada ni documentada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/GLM-4.1V-9B-Thinking-nbx
-- Modelo original: https://huggingface.co/zai-org/GLM-4.1V-9B-Thinking
-- Descarga del contenedor: https://neurobrix.org/models/zai-org/GLM-4.1V-9B-Thinking
-- GitHub de NeuroBrix: https://github.com/NeuroBrix
-- GitHub de nbxtensor: https://github.com/NeuroBrix/nbxtensor
-- Documentación: https://docs.neurobrix.org
-- Hub: https://neurobrix.org
-- YouTube: https://www.youtube.com/@NeuroBrix
+- Hugging Face: https://huggingface.co/Neurobrix/GLM-4.1V-9B-Thinking-nbx
+- Modelo base: https://huggingface.co/zai-org/GLM-4.1V-9B-Thinking

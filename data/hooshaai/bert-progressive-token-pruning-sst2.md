@@ -2,105 +2,107 @@
 
 ## Resumen
 
-`bert-progressive-token-pruning-sst2` es un checkpoint derivado de `google-bert/bert-base-uncased` en el que las 12 capas de atención softmax cuadrática estándar se han sustituido por el mecanismo `progressive_token_pruning` de la librería NeuralOps. El autor es Hooshaai (Taha Majlesi), y el modelo se distribuye como pesos de atención y cabeza de clasificación destilados, no como un BERT completo. El objetivo es demostrar que un mecanismo de atención subcuadrática (complejidad efectiva O(N) u O(N log N) frente a O(N²)) puede igualar el rendimiento del transformer original en una tarea de clasificación de sentimiento.
+`bert-progressive-token-pruning-sst2` es un checkpoint de clasificación de sentimiento binario (tarea SST-2 de GLUE) construido sobre `google-bert/bert-base-uncased` (110 M de parámetros) en el que los bloques de atención softmax cuadrática de las 12 capas del transformer se han sustituido por el mecanismo `progressive_token_pruning` de la librería NeuralOps. El autor es Mohammad Taha Majlesi, publicado bajo la organización Hoosha AI en Hugging Face, con licencia MIT.
 
-El modelo está entrenado y evaluado sobre la tarea SST-2 del benchmark GLUE mediante el protocolo de destilación de representaciones en caché de NeuralOps, con alineación de subespacio oculto en una primera etapa y KL sobre logits más entropía cruzada de tarea en una segunda. Todo el proceso se ejecutó en una única RTX 3090 de 24 GB, con 176 pasos de optimización y una duración de 59,6 segundos, lo que lo convierte en una pieza interesante para investigar atención eficiente sin grandes presupuestos de cómputo.
+El modelo se ha destilado mediante el protocolo NeuralOps Cached Representation Distillation (alineamiento de representaciones offline, sin asignar VRAM al modelo profesor) sobre una NVIDIA GeForce RTX 3090 de 24 GB, en 176 pasos de optimización y 59,6 segundos de entrenamiento efectivo. El resultado es un clasificador que alcanza un 91,51 % de accuracy en la partición de validación de SST-2 (872 muestras), frente al 91,63 % del BERT-base profesor, es decir, una pérdida de 0,11 puntos porcentuales.
 
-Su relevancia actual es acotada pero concreta: sirve como referencia reproducible de cómo sustituir atención cuadrática por mecanismos de poda progresiva de tokens manteniendo una exactitud del 91,51 % en SST-2 (frente al 91,63 % del profesor), y como ejemplo de serialización modular que solo publica los pesos de atención en FP16 (~55 MB) en lugar del modelo base completo.
+Su relevancia radica en dos aspectos: propone una alternativa subcuadrática (complejidad efectiva O(N) u O(N log N)) a la atención cuadrática estándar y emplea una serialización modular que solo almacena los pesos de atención y la cabeza de clasificación en FP16 (~55 MB), reconstruyendo los pesos base congelados de `bert-base-uncased` en tiempo de carga mediante código remoto (`trust_remote_code=True`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT-Base con atención `progressive_token_pruning` (subcuadrática) en las 12 capas |
-| Parametros totales | 110 M (modelo base BERT-Base); los pesos publicados son solo atención + cabeza de clasificación (~55 MB en FP16) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hereda la configuración de `bert-base-uncased`, típicamente 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16; no se documentan otras cuantizaciones) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer encoder BERT-base con atención `progressive_token_pruning` (sustituye la atención softmax cuadrática en las 12 capas) |
+| Parametros totales | 110 M (arquitectura base BERT-base); el repositorio solo serializa los pesos de atención y la cabeza de clasificación (~55 MB en FP16) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no se especifica en la model card; el límite del BERT-base subyacente es de 512 tokens) |
+| Tipos de cuantizacion | No disponible; los pesos se publican en FP16 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (`attention_weights.safetensors`, FP16) con código remoto (`modeling_neuralops_bert.py`) |
+| Formato de pesos | `safetensors` (`attention_weights.safetensors`, serialización `attention_only_fp16`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-uncased` (12 capas, 110 M de parámetros) y reemplaza en cada capa el bloque de multi-head attention softmax por el mecanismo `progressive_token_pruning` de NeuralOps, que reduce progresivamente el conjunto de tokens sobre los que se calcula la atención y consigue una complejidad operativa efectiva O(N) u O(N log N) en lugar de O(N²). El resto de la arquitectura (embeddings, feed-forward, normalizaciones) se mantiene congelado y se inicializa desde el modelo base original en tiempo de carga, de modo que el repositorio solo contiene los parámetros de atención especializados y la cabeza de clasificación.
+El modelo parte de `bert-base-uncased`, un transformer encoder de 12 capas y 110 M de parámetros, y reemplaza en todas las capas el mecanismo de multi-head attention cuadrático por `progressive_token_pruning`, que según la model card reduce la complejidad operativa efectiva de O(N²) a O(N) u O(N log N) mediante la eliminación progresiva de tokens. Los pesos base permanecen congelados y se inicializan desde el repositorio original de BERT en el momento de la carga; el repositorio solo contiene los parámetros de atención entrenados y la cabeza de clasificación.
 
-El entrenamiento sigue el protocolo de destilación de representaciones en caché de NeuralOps: una primera etapa de alineación del subespacio oculto y una segunda etapa que combina KL sobre los logits del profesor con entropía cruzada de la tarea. Se ejecutó sobre la partición de entrenamiento de SST-2 en una RTX 3090 de 24 GB, con 176 pasos de optimización, 59,6 segundos de duración y un throughput efectivo de 24 172,8 tokens/s, alcanzando un pico de 7934 MB de VRAM (sin asignación de VRAM para el profesor gracias a la caché offline de representaciones). No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset más allá de SST-2, ni si hubo RLHF o DPO.
+El entrenamiento se realizó con el protocolo NeuralOps Cached Representation Distillation en dos fases: una primera etapa de alineamiento de subespacios ocultos y una segunda etapa de destilación de logits con divergencia KL más entropía cruzada de la tarea. Se ejecutó sobre una RTX 3090 (24 GB) en 176 pasos, con un throughput efectivo de 24 172,8 tokens/s y un pico de VRAM de 7 934 MB, sin asignar VRAM al modelo profesor gracias al almacenamiento en caché offline de representaciones. El conjunto de evaluación y entrenamiento es SST-2 (GLUE), con 872 muestras en la partición de validación.
 
 ## Capacidades
 
-- Clasificación de sentimiento binaria (positivo/negativo) sobre texto en inglés, con una cabeza de secuencia entrenada específicamente para SST-2.
-- Clasificación de secuencias de texto en general, siempre que se ajuste la cabeza de tarea correspondiente.
-- Inferencia con atención subcuadrática, lo que reduce el coste computacional frente a atención cuadrática en secuencias largas.
-- Carga modular: los pesos de atención pueden aplicarse sobre el BERT base congelado mediante `trust_remote_code=True` o mediante la API `load_pretrained_bert` / `load_surgeried_model` de NeuralOps.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking: es un modelo de clasificación, no un modelo generativo.
-- Capacidad multilingüe limitada al inglés.
+- Clasificación binaria de sentimiento en inglés (etiquetas 0 = negativo, 1 = positivo) sobre la tarea SST-2.
+- Evaluación de secuencias cortas o medianas de texto en inglés; el tokenizador es el de `bert-base-uncased`.
+- Inferencia mediante `AutoModelForSequenceClassification` de Hugging Face Transformers con `trust_remote_code=True`, o mediante la API de alto nivel `neuralops.hub.bert_zoo.load_pretrained_bert` y `neuralops.hub.load_surgeried_model`.
+- No dispone de generación de texto, razonamiento multi-paso, tool calling, capacidades de agente, visión ni audio: es un modelo exclusivamente de clasificación de secuencias.
+- No se documenta soporte multilingüe: únicamente inglés.
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas de producto o comentarios de usuarios en inglés: el modelo ofrece una exactitud del 91,51 % en la validación de SST-2, adecuada para filtrado automático y moderación a gran escala.
-- Clasificación de tickets de soporte por polaridad (queja vs. satisfacción): al ser un modelo de 110 M de parámetros con atención subcuadrática, puede desplegarse en CPU o GPU de gama baja con latencia baja.
-- Investigación en atención eficiente: sirve como punto de partida reproducible para comparar `progressive_token_pruning` frente a atención softmax estándar en tareas GLUE.
-- Destilación de modelos BERT: el protocolo de destilación en caché documentado (176 pasos, 59,6 s en RTX 3090) es reutilizable para adaptar otros mecanismos de atención a tareas específicas.
-- Prototipado de pipelines de NLP en entornos con recursos limitados: los ~55 MB de pesos de atención permiten iterar rápidamente sin descargar el modelo base completo.
-- Evaluación comparativa de arquitecturas subcuadráticas: el checkpoint permite medir la degradación de exactitud al sustituir atención cuadrática por poda progresiva de tokens en una tarea concreta.
+- Análisis de sentimiento en reseñas de producto o comentarios de usuarios en inglés: el modelo devuelve una etiqueta binaria por secuencia y puede procesar lotes de cientos de textos cortos con muy poca huella de memoria (~55 MB de pesos más los pesos base congelados).
+- Moderación de contenido basada en polaridad: integrado en un pipeline de preprocesado que filtre mensajes negativos antes de un clasificador más fino, aprovechando la baja latencia de un encoder de 110 M de parámetros.
+- Clasificación de feedback en encuestas NPS: etiquetado automático de respuestas abiertas en inglés para agregar métricas de satisfacción por producto o canal.
+- Enrutamiento de tickets de soporte: usar la polaridad como señal auxiliar para priorizar tickets negativos hacia colas de atención urgente.
+- Monitorización de redes sociales: procesamiento por lotes de menciones en inglés para detectar picos de sentimiento negativo y disparar alertas.
+- Evaluación comparativa de mecanismos de atención subcuadráticos: servir como punto de referencia reproducible (accuracy 91,51 % en SST-2) para investigar el compromiso entre eficiencia y precisión de `progressive_token_pruning` frente a atención cuadrática.
+- Prototipado en entornos con VRAM limitada: al serializar solo los pesos de atención en FP16, el checkpoint se descarga en ~55 MB, lo que facilita pruebas rápidas en máquinas con recursos modestos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre la partición de validación de GLUE SST-2 (872 muestras de clasificación binaria):
+Evaluación sobre la partición de validación de GLUE SST-2 (872 muestras binarias):
 
-| Métrica | Profesor (`bert-base-uncased`) | Estudiante pre-KD (`progressive_token_pruning`) | Modelo destilado | Delta |
-|---|---|---|---|---|
-| Exactitud GLUE SST-2 | 91,63 % | 91,63 % | 91,51 % | -0,11 % |
-| Entropía cruzada de validación | 0,2428 | no calibrada | 0,2997 | convergido |
+| Metrica | Profesor (`bert-base-uncased`) | Estudiante pre-KD | Modelo destilado |
+|---|---|---|---|
+| Accuracy SST-2 | 91,63 % | 91,63 % | 91,51 % |
+| Delta de accuracy | — | — | -0,11 % |
+| Entropía cruzada de validación | 0,2428 | No calibrado | 0,2997 |
 
-Telemetría de entrenamiento (clúster HPC Sharif, RTX 3090 24 GB):
+Telemetría de entrenamiento y destilación:
 
-| Métrica | Valor |
+| Parametro | Valor |
 |---|---|
-| Duración del entrenamiento | 59,6 s |
-| Pasos de optimización | 176 |
+| Hardware | NVIDIA GeForce RTX 3090 24 GB (Ampere) |
+| Duracion del entrenamiento | 59,6 s |
+| Pasos de optimizacion | 176 |
 | Throughput efectivo | 24 172,8 tokens/s |
-| Pico de VRAM | 7934 MB |
+| Pico de VRAM | 7 934 MB |
 
 No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base BERT-Base en FP16 requiere aproximadamente 220 MB de pesos; el checkpoint adicional de atención ocupa ~55 MB. En FP32 el modelo base ronda los 440 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el autor validó el entrenamiento en una RTX 3090 de 24 GB, pero la inferencia cabe holgadamente en GTX 1650, RTX 3050, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con más de 2 GB de VRAM, e incluso en CPU para lotes pequeños.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`, API `neuralops.hub.load_pretrained_bert` o `load_surgeried_model`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el modelo requiere código remoto específico de NeuralOps.
-- Latencia y throughput: no se publican cifras de latencia de inferencia; solo se documenta el throughput de entrenamiento (24 172,8 tokens/s en RTX 3090).
+- VRAM estimada para inferencia: no se documenta una cifra específica; el pico de VRAM durante el entrenamiento fue de 7 934 MB en una RTX 3090. En inferencia, un BERT-base en FP16 ocupa del orden de 220 MB de pesos, más los pesos de atención (~55 MB) y las activaciones.
+- GPU recomendadas: cualquier GPU con al menos ~2 GB de VRAM para inferencia en FP16; la RTX 3090 de 24 GB es la GPU usada en el entrenamiento.
+- Cabe en GPU de consumo: sí, en tarjetas consumer como RTX 3060, RTX 4070, RTX 4090, entre otras, con margen amplio.
+- Opciones de despliegue: Hugging Face Transformers con `trust_remote_code=True`; API de NeuralOps (`neuralops.hub.bert_zoo.load_pretrained_bert` y `neuralops.hub.load_surgeried_model`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se documenta latencia de inferencia; el throughput de entrenamiento fue de 24 172,8 tokens/s en RTX 3090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Exactitud SST-2 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SST-2 accuracy | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `bert-progressive-token-pruning-sst2` | 110 M (base) + atención destilada | no disponible | 91,51 % | MIT | Hugging Face (código remoto) |
-| `google-bert/bert-base-uncased` (profesor) | 110 M | 512 tokens | 91,63 % (referencia del autor) | Apache 2.0 | Hugging Face |
-| `distilbert-base-uncased` | 66 M | 512 tokens | no disponible en la información | Apache 2.0 | Hugging Face |
-| `roberta-base` | 125 M | 512 tokens | no disponible en la información | MIT | Hugging Face |
+| `Hooshaai/bert-progressive-token-pruning-sst2` | 110 M (base) | No disponible | 91,51 % | MIT | Hugging Face, requiere `trust_remote_code` |
+| `google-bert/bert-base-uncased` (profesor, fine-tune SST-2) | 110 M | 512 tokens | 91,63 % | Apache 2.0 | Hugging Face |
+| `distilbert-base-uncased-finetuned-sst-2-english` | 66 M | 512 tokens | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| `roberta-base` fine-tune SST-2 | 125 M | 512 tokens | No disponible en esta ficha | MIT | Hugging Face |
 
-La comparativa se limita a arquitecturas BERT-like de tamaño similar; no se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada, por lo que las cifras de exactitud de `distilbert-base-uncased` y `roberta-base` se indican como no disponibles.
+La comparativa se limita a modelos de la misma categoría (encoders BERT-base y alternativas de clasificación de sentimiento en inglés). Los datos de los modelos alternativos no provienen de la información proporcionada en esta ficha y deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se ha validado su comportamiento en otros idiomas.
-- Es un modelo de clasificación de sentimiento binaria, no un modelo generativo: no puede usarse para generación de texto, código, matemáticas ni razonamiento.
-- La exactitud reportada (91,51 %) procede de una única tarea (SST-2) y una única partición de validación (872 muestras); no hay evidencia de generalización a otros dominios o tareas GLUE.
-- Requiere `trust_remote_code=True` y la librería NeuralOps para cargarse; no es compatible con pipelines estándar de `transformers` sin el código remoto, lo que añade riesgo de seguridad y de mantenimiento.
-- Los pesos publicados son solo de atención y cabeza de clasificación; el modelo base se descarga por separado desde `bert-base-uncased`, lo que puede introducir desalineaciones si el modelo base cambia.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos, sarcásticos o fuera de dominio.
-- Sesgos: no se documentan análisis de sesgo; al derivar de BERT-Base, puede heredar sesgos de género, raza y dominio presentes en los datos de preentrenamiento originales.
-- Licencia MIT permite uso comercial, pero el código remoto de NeuralOps y el modelo base `bert-base-uncased` (Apache 2.0) deben cumplirse por separado.
-- No se documentan límites de longitud de contexto específicos para el mecanismo de poda progresiva; conviene validar el comportamiento en secuencias cercanas al máximo de BERT.
+- Solo inglés: el modelo está entrenado y evaluado únicamente en inglés; su rendimiento en otros idiomas no está caracterizado.
+- Tarea única: es un clasificador binario de sentimiento (SST-2); no sirve para generación, pregunta-respuesta, NER ni otras tareas sin reentrenamiento.
+- Dependencia de código remoto: la carga requiere `trust_remote_code=True` y el shim `modeling_neuralops_bert.py`, que inicializa los pesos base desde `bert-base-uncased`; conviene auditar el código antes de usarlo en producción.
+- Dependencia de red o de pesos base: al serializar solo los pesos de atención (~55 MB), la inferencia necesita descargar o tener disponibles los pesos completos de `bert-base-uncased`.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas en textos ambiguos, irónicos o fuera de dominio; no se documentan métricas de calibración más allá de la entropía cruzada de validación (0,2997).
+- Sesgos: no se documenta un análisis de sesgos; al heredar los pesos base de `bert-base-uncased` y entrenarse en SST-2 (reseñas de películas), puede presentar sesgos de dominio y de género o raza propios del corpus.
+- Restricciones de licencia: MIT, permisiva para uso comercial, pero sujeta a la licencia de los pesos base de BERT (Apache 2.0) que se cargan en tiempo de ejecución.
+- Caveat de producción: la model card cita el repositorio `tahamajs/bert-progressive-token-pruning-sst2` en los ejemplos de código, mientras que el ID real del repositorio es `Hooshaai/bert-progressive-token-pruning-sst2`; los ejemplos deben adaptarse al ID correcto.
+- Madurez: el modelo tiene 41 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso extendido en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/bert-progressive-token-pruning-sst2
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/Hooshaai/bert-progressive-token-pruning-sst2
+- Repositorio NeuralOps (GitHub): https://github.com/tahamajs/NeuralOps
+- Licencia NeuralOps (MIT): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Organización Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
 - Modelo base: https://huggingface.co/bert-base-uncased
-- Benchmark GLUE: https://gluebenchmark.com/
-- Dataset SST-2: https://huggingface.co/datasets/glue
+- Dataset GLUE: https://huggingface.co/datasets/glue

@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 55,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
       "value": 78.1
     }
   ],
-  "sources": [
-    {
-      "title": "ZK Rollup Guide: Zero-Knowledge | RaaS | Custom Blockchains",
-      "url": "https://www.alchemy.com/overviews/zk-rollup-complete-raas-guide",
-      "snippet": "Aug 13, 2026 · Data availability is no longer the dominant line item it once was. For a team pricing out a rollup today, proof …"
-    }
-  ]
+  "sources": []
 }

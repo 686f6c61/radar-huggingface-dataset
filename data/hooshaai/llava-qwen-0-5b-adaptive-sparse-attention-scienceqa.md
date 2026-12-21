@@ -1,103 +1,97 @@
 # Hooshaai/llava-qwen-0.5b-adaptive-sparse-attention-scienceqa
 
 ## Resumen
-llava-qwen-0.5b-adaptive-sparse-attention-scienceqa es un modelo de vision-lenguaje (VLM) derivado de `llava-hf/llava-interleave-qwen-0.5b-hf`, publicado por el autor Hooshaai bajo el ecosistema NeuralOps. El modelo combina un codificador visual SigLIP congelado, un proyector MLP multimodal y un decodificador de lenguaje Qwen2 de 24 capas (D=1024, H=16) en el que se han sustituido 18 de las 24 capas de atencion por el operador `adaptive_sparse_attention` mediante una cirugia de atencion con patron `hybrid_3_1` (18 capas transplantadas y 6 capas cuadraticas ancla en los indices 3, 7, 11, 15, 19 y 23).
 
-El modelo se ha destilado sobre el subconjunto con imagenes del dataset ScienceQA (`derek-thomas/ScienceQA`), un benchmark de razonamiento visual multimodal de caracter cientifico. Su relevancia radica en que permite evaluar como un mecanismo subcuadratico de atencion dispersa adaptativa (top-k dinamico y umbral) maneja el enrutamiento denso entre tokens visuales y textuales, manteniendo congelado el tower de vision para aislar el efecto de la cirugia en el decodificador.
+`llava-qwen-0.5b-adaptive-sparse-attention-scienceqa` es un modelo de vision-lenguaje (VLM) de 0,5 mil millones de parametros derivado de `llava-hf/llava-interleave-qwen-0.5b-hf`, publicado por Hooshaai dentro del proyecto NeuralOps (attention surgery zoo). El modelo sustituye 18 de las 24 capas de atencion del decodificador Qwen2 por un operador de atencion dispersa adaptativa (`adaptive_sparse_attention`) y lo destila sobre las preguntas con imagen del dataset ScienceQA.
 
-Se trata de un modelo de investigacion de 0.5B parametros, con licencia MIT, orientado a experimentacion con arquitecturas de atencion eficiente y no a despliegues de produccion generalistas. El checkpoint publicado contiene unicamente los pesos de atencion y layernorm transplantados (570,67 MB en FP16), no el modelo completo.
+La propuesta es experimental: no busca ser un VLM de proposito general, sino aislar como se comporta un mecanismo subcuadratico de atencion en el enrutamiento multimodal denso vision-texto cuando el codificador visual SigLIP y el proyector MLP permanecen completamente congelados. Tras la destilacion, el modelo alcanza un 53,75 % de exactitud en el subconjunto visual de ScienceQA, frente al 63,75 % del profesor original, lo que cuantifica el coste de la cirugia de atencion.
+
+Es relevante para investigadores interesados en atencion dispersa, eficiencia computacional en VLMs y tecnicas de "attention surgery" aplicadas a modelos multimodales pequenos, no tanto para despliegues de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal LLaVA (SigLIP vision encoder + MLP projector + decodificador Qwen2 con atencion dispersa adaptativa) |
-| Parametros totales | 0.5B (modelo base llava-interleave-qwen-0.5b) |
+| Arquitectura | VLM tipo LLaVA: codificador visual SigLIP congelado + proyector MLP de 2 capas + decodificador Qwen2 de 24 capas con atencion dispersa adaptativa en 18/24 capas |
+| Parametros totales | 0,5 mil millones (modelo base llava-interleave-qwen-0.5b) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (pesos publicados); no se documentan otras cuantizaciones |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | no disponible (pesos de atencion en FP16) |
+| Idiomas soportados | ingles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, FP16, 570,67 MB) + configs de processor y tokenizer |
-| Libreria | neuralops |
-| Modelo base | llava-hf/llava-interleave-qwen-0.5b-hf |
-| Geometria del decodificador | 24 capas, D=1024, H=16, d_h=64 |
-| Capas con atencion dispersa | 18 de 24 (patron hybrid_3_1) |
-| Capas cuadraticas ancla | 6 (indices 3, 7, 11, 15, 19, 23) |
-| Vision tower | SigLIP, congelado |
-| Proyector multimodal | MLP de 2 capas, congelado |
-| Dataset de destilacion | derek-thomas/ScienceQA (subconjunto con imagenes) |
-| Tamano del repo | 1.2 GB |
+| Formato de pesos | safetensors (`attention_weights.safetensors`, 570,67 MB) |
 
 ## Arquitectura y entrenamiento
-La arquitectura sigue el esquema `LlavaForConditionalGeneration`: los parches visuales extraidos por el tower SigLIP se intercalan con los tokens de texto dentro de `language_model.model.layers`. El vision tower y el proyector multimodal permanecen completamente congelados durante todo el proceso, de modo que el experimento aisla el comportamiento del operador `adaptive_sparse_attention` en el decodificador. Este operador implementa atencion dispersa adaptativa con top-k dinamico y umbral, adaptadores LoRA, extraccion de pesos multiarquitectura, embeddings rotatorios RoPE, mascaras causales y bidireccionales, e inyeccion segura de pesos.
 
-El entrenamiento consistio en una destilacion de conocimiento (KD) en dos etapas sobre preguntas con imagen de ScienceQA: 46 pasos en la etapa 1 y 87 pasos en la etapa 2, con un total de 133 pasos de optimizacion. La duracion fue de 120,3 segundos con un pico de VRAM de 19.440 MB en una NVIDIA RTX 3090 de 24 GB. La cirugia `hybrid_3_1` reemplaza 18 capas de atencion manteniendo 6 capas cuadraticas como ancla, lo que preserva parte de la capacidad de atencion densa original mientras el resto opera con dispersion adaptativa.
+El modelo parte de `llava-hf/llava-interleave-qwen-0.5b-hf`, cuya geometria de decodificador es de 24 capas, dimension oculta D=1024, 16 cabezas de atencion y dimension por cabeza de 64. Sobre esa base se aplica una cirugia de atencion en patron `hybrid_3_1`: 18 capas se sustituyen por el operador `AdaptiveSparseAttention` (atencion dispersa adaptativa con top-k dinamico y umbral, adaptadores LoRA, embeddings rotatorios RoPE y mascaras causales/bidireccionales) y se conservan 6 capas de atencion cuadratica como anclas en los indices [3, 7, 11, 15, 19, 23]. El codificador visual SigLIP y el proyector multimodal se mantienen congelados para aislar el efecto del mecanismo disperso en el cruce vision-texto.
+
+El entrenamiento es una destilacion de conocimiento en dos etapas (46 pasos en la etapa 1 y 87 en la etapa 2, 133 pasos totales) sobre preguntas con imagen del dataset `derek-thomas/ScienceQA`. La destilacion se ejecuto en 120,3 segundos con un pico de VRAM de 19 440 MB en una NVIDIA RTX 3090 de 24 GB. Los pesos empaquetados (`attention_weights.safetensors`) contienen unicamente los parametros transplantados de atencion y layernorm del decodificador, y se cargan sobre la base congelada.
 
 ## Capacidades
-- Generacion de texto condicionada por imagen (image-text-to-text) en tareas de pregunta-respuesta visual.
-- Razonamiento visual multimodal sobre contenido cientifico y diagramas, segun el dataset de entrenamiento (ScienceQA).
-- Respuesta conversacional de un turno en formato VQA.
-- Razonamiento basico sobre el contenido de la imagen combinado con la pregunta textual.
-- Capacidad de operar con atencion dispersa adaptativa, lo que reduce el coste computacional de la atencion en las capas transplantadas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales (thinking mode, audio, vision adicional): vision integrada via SigLIP; no se documentan otras.
+
+- Generacion de texto condicionada por imagen (image-text-to-text) y respuesta a preguntas visuales de tipo cientifico.
+- Razonamiento multimodal basico sobre preguntas de ScienceQA (imagen + enunciado + opciones).
+- Capacidad conversacional segun el pipeline declarado, heredada del modelo base.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles.
+- No se documenta modo de razonamiento explicito, vision avanzada, audio ni otras modalidades.
 
 ## Casos de uso
-- Investigacion sobre atencion eficiente: el modelo sirve como banco de pruebas controlado para medir el impacto de sustituir atencion cuadratica por `adaptive_sparse_attention` en un VLM, manteniendo el vision tower congelado para aislar la variable.
-- Evaluacion de destilacion de conocimiento en VLMs: permite comparar el rendimiento pre-KD (41,25% de accuracy) frente al post-KD (53,75%) y analizar la recuperacion de capacidad tras la cirugia.
-- Experimentos de cirugia de atencion (attention surgery): util para validar patrones hibridos como `hybrid_3_1` y estudiar el papel de las capas ancla cuadraticas en el enrutamiento cross-modal.
-- Prototipado de VQA cientifica en entornos de investigacion: responde preguntas sobre imagenes de ScienceQA con una perplexity de respuesta de 2,85, adecuado para iterar sobre pipelines de evaluacion.
-- Benchmarking de operadores NeuralOps: integrable via `neuralops.hub.load_surgeried_model` para comparar distintos operadores de atencion sobre la misma base.
-- Docencia y reproduccion de experimentos: el checkpoint ligero (570 MB de pesos de atencion) y el bajo coste de entrenamiento (120 s en RTX 3090) facilitan la reproduccion en laboratorios con hardware consumer.
-- Analisis de transferencia vision-lenguaje: estudiar como un decodificador de 0.5B con atencion dispersa maneja tokens visuales densos frente a un baseline cuadratico.
+
+- Investigacion sobre atencion dispersa en VLMs: el modelo sirve como banco de pruebas controlado para medir como un operador subcuadratico afecta al enrutamiento vision-texto con el codificador visual congelado.
+- Evaluacion de tecnicas de attention surgery: permite reproducir el patron `hybrid_3_1` y comparar el impacto de distintas proporciones de capas dispersas frente a capas cuadraticas ancla.
+- Destilacion de conocimiento multimodal: el pipeline de dos etapas y los artefactos de pesos son reutilizables como referencia para destilar VLMs pequenos sobre datasets de preguntas visuales.
+- Prototipado de asistentes educativos de ciencias: con un 53,75 % de exactitud en ScienceQA, puede usarse en demos internas de respuesta a preguntas cientificas con imagen, no en entornos de evaluacion real.
+- Experimentos de eficiencia en hardware consumer: al cargar sobre una base de 0,5 B y entrenar en una RTX 3090, es adecuado para laboratorios con GPU de gama alta consumer.
+- Analisis de degradacion por sustitucion de atencion: la diferencia de 10 puntos porcentuales frente al profesor (63,75 % vs 53,75 %) lo convierte en una referencia util para estudiar el coste de la dispersion adaptativa.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados) sobre `derek-thomas/ScienceQA`, split validation, subconjunto con imagenes:
+Resultados declarados por el autor sobre el subconjunto visual de `derek-thomas/ScienceQA` (split validation). La columna "Teacher" corresponde al modelo base `llava-interleave-qwen-0.5b` sin cirugia.
 
-| Metrica | Teacher baseline (llava-interleave-qwen-0.5b) | Pre-KD zero-shot (adaptive_sparse_attention) | Post-KD destilado (adaptive_sparse_attention) | Delta |
+| Metrica | Teacher baseline | Zero-shot pre-KD | Post-KD (modelo publicado) | Delta (post-KD vs zero-shot) |
 |---|---:|---:|---:|---:|
-| ScienceQA Visual Accuracy (%) | 63,75 | 41,25 | 53,75 | +12,50 |
-| Perplexity de respuesta condicionada por imagen | 2,45 | 3,10 | 2,85 | -0,25 |
+| Exactitud visual ScienceQA (%) | 63,75 | 41,25 | 53,75 | +12,50 |
+| Perplejidad de respuesta condicionada por imagen | 2,45 | 3,10 | 2,85 | -0,25 |
 
-Telemetria de entrenamiento: 133 pasos de optimizacion (46 en etapa 1, 87 en etapa 2), 120,3 s de duracion, pico de 19.440 MB de VRAM en RTX 3090 24 GB, timestamp 2026-11-11T04:42:56Z.
+Telemetria de entrenamiento declarada: 133 pasos de optimizacion (46 en etapa 1, 87 en etapa 2), 120,3 segundos de duracion y pico de 19 440 MB de VRAM en NVIDIA RTX 3090 de 24 GB. Los resultados no estan verificados por un tercero.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el modelo base de 0.5B en FP16 requiere aproximadamente 1-2 GB de VRAM; el pico documentado durante el entrenamiento fue de 19.440 MB en RTX 3090, pero corresponde al proceso de destilacion, no a inferencia.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia en FP16; el entrenamiento documentado se realizo en una NVIDIA RTX 3090 de 24 GB.
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 3090 o superiores, dado el tamano de 0.5B.
-- Opciones de despliegue: la libreria `neuralops` (via `neuralops.hub.load_surgeried_model`) y `transformers` con `LlavaForConditionalGeneration` aplicando la cirugia de atencion. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: el entrenamiento consumio 19 440 MB en FP16 sobre una RTX 3090 de 24 GB; la inferencia en FP16 de un VLM de 0,5 B con codificador SigLIP deberia caber holgadamente en 8-12 GB, aunque no se publican cifras exactas de inferencia.
+- GPU recomendadas: NVIDIA RTX 3090 (24 GB) es la GPU de referencia usada por el autor; cualquier GPU con 16 GB o mas en FP16 es adecuada.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3090, RTX 4080/4090 y GPUs de 12-16 GB; no se confirma en GPUs de 8 GB.
+- Opciones de despliegue: la carga se documenta mediante la API `neuralops.hub.load_surgeried_model` y mediante `transformers` (`LlavaForConditionalGeneration`) con carga manual de `attention_weights.safetensors` y aplicacion de `apply_qwen_attention_surgery`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScienceQA Visual Acc (%) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| llava-qwen-0.5b-adaptive-sparse-attention-scienceqa | 0.5B | no disponible | 53,75 (post-KD) | MIT | Hugging Face (pesos de atencion) |
-| llava-interleave-qwen-0.5b-hf (teacher baseline) | 0.5B | no disponible | 63,75 | no disponible en la informacion | Hugging Face |
-| Otros VLM de ~0.5B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | ScienceQA visual (%) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| llava-qwen-0.5b-adaptive-sparse-attention-scienceqa | 0,5 B | no disponible | 53,75 | MIT | Hugging Face (59 descargas) |
+| llava-interleave-qwen-0.5b-hf (profesor) | 0,5 B | no disponible | 63,75 | no disponible | Hugging Face |
+| Otros VLMs de ~0,5 B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El unico comparable directo documentado es el modelo base del que deriva, que actua como teacher baseline con una accuracy de 63,75% frente al 53,75% del modelo destilado. No se dispone de datos de otros VLMs de tamano similar en la informacion proporcionada.
+El unico comparable directo con datos es el modelo base del que deriva, que supera al modelo publicado en 10 puntos porcentuales de exactitud visual y obtiene mejor perplejidad (2,45 frente a 2,85). No se dispone de datos de benchmarks de otros VLMs de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El checkpoint publicado contiene unicamente los pesos de atencion y layernorm (570,67 MB), no el modelo completo; es necesario cargar el base `llava-hf/llava-interleave-qwen-0.5b-hf` y aplicar la cirugia para usarlo.
-- Rendimiento inferior al teacher baseline: 53,75% frente a 63,75% de accuracy en ScienceQA, una perdida de 10 puntos tras la destilacion.
-- Entrenamiento muy corto (133 pasos, 120 s), lo que limita la generalizacion mas alla del dataset ScienceQA.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- Entrenado exclusivamente sobre preguntas con imagen de ScienceQA; el dominio esta acotado a razonamiento visual cientifico y puede degradarse fuera de el.
-- Riesgo de alucinacion inherente a modelos de 0.5B con entrenamiento limitado; no se documentan evaluaciones de sesgo ni de robustez.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
-- Licencia MIT permite uso comercial, pero el modelo base subyacente puede tener condiciones propias que deben verificarse.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
-- No se documenta soporte para frameworks de despliegue estandar (vLLM, TGI, llama.cpp), lo que limita su uso en produccion.
+
+- Exactitud limitada: 53,75 % en ScienceQA visual, 10 puntos por debajo del profesor; no es apto para tareas de evaluacion o produccion sin validacion adicional.
+- Entrenado y evaluado unicamente en ingles y sobre ScienceQA; el dominio y el idioma estan muy restringidos.
+- Riesgo de alucinacion propio de un VLM pequeno de 0,5 B, agravado por la sustitucion de atencion.
+- Los pesos publicados son solo de atencion y layernorm del decodificador; requieren cargar la base `llava-hf/llava-interleave-qwen-0.5b-hf` y aplicar la cirugia de atencion, lo que anade dependencia del codigo de NeuralOps.
+- La libreria declarada es `neuralops`, no estandar de `transformers`; la integracion en pipelines convencionales requiere pasos manuales.
+- Resultados de benchmarks no verificados por terceros (`verified: false` en el model-index).
+- Licencia MIT en el repositorio, pero el modelo base puede tener condiciones propias no detalladas en la informacion disponible; revisar antes de uso comercial.
+- Longitud de contexto y tipos de cuantizacion no documentados; no se garantiza compatibilidad con herramientas de cuantizacion habituales (GGUF, AWQ, GPTQ).
+- El repositorio tiene 59 descargas y 0 likes, lo que indica un uso muy limitado y poca validacion comunitaria.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/llava-qwen-0.5b-adaptive-sparse-attention-scienceqa
+
+- Hugging Face: https://huggingface.co/Hooshaai/llava-qwen-0.5b-adaptive-sparse-attention-scienceqa
 - Modelo base: https://huggingface.co/llava-hf/llava-interleave-qwen-0.5b-hf
-- Dataset ScienceQA: https://huggingface.co/datasets/derek-thomas/ScienceQA
+- Dataset: https://huggingface.co/datasets/derek-thomas/ScienceQA
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
 - Implementacion de AdaptiveSparseAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/sparse/adaptive_sparse_attention.py
-- Licencia NeuralOps (MIT): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE

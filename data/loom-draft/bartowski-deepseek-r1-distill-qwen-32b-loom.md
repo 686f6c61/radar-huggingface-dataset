@@ -2,106 +2,97 @@
 
 ## Resumen
 
-`loom-draft/bartowski-DeepSeek-R1-Distill-Qwen-32B-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF cuantizado `DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf` de bartowski, que a su vez deriva del modelo DeepSeek-R1-Distill-Qwen-32B de DeepSeek. No es un modelo nuevo ni un fine-tuning: es una reempaquetado del mismo checkpoint para el runtime Loom de AMD (ROCm/hrx-system), orientado a GPUs integradas de la familia Strix Halo (gfx1151, Ryzen AI Max+ 395).
+`loom-draft/bartowski-DeepSeek-R1-Distill-Qwen-32B-loom` es un paquete de despliegue para el runtime AMD Loom, no un modelo entrenado desde cero. Contiene programas `.loom` generados automáticamente por la herramienta `loom-port` a partir del checkpoint GGUF `bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF` (variante Q4_K_M), junto con un `model.json` que describe el paquete. El modelo subyacente es DeepSeek-R1-Distill-Qwen-32B, un destilado de DeepSeek-R1 sobre la base Qwen2.5-32B.
 
-El paquete lo publica el usuario `loom-draft` y se genera con la herramienta `loom-port`, sin intervencion de un LLM en el proceso. Su relevancia es operativa: permite servir el modelo de 32B en cuantizacion Q4_K_M sobre hardware AMD con una API compatible con OpenAI (`/v1/chat/completions`), aunque se trata de un borrador de runtime con limitaciones explicitas (una sola peticion concurrente, 40.960 tokens de contexto por peticion y 4.096 tokens maximos de salida).
+El objetivo del paquete es ofrecer una ruta de ejecución nativa sobre GPU AMD (en concreto Strix Halo, gfx1151) sin depender de llama.cpp, exponiendo una API compatible con OpenAI en `/v1/chat/completions`. Es relevante porque ilustra el ecosistema emergente de runtimes alternativos para aceleradores AMD en el segmento de inferencia local de modelos de 32B.
 
-La ficha describe el paquete tal como se publica; los datos de arquitectura, entrenamiento y benchmarks del modelo base no aparecen en la informacion proporcionada y se marcan como no disponibles.
+Se trata de un borrador ("draft runtime"): los programas se generaron contra una revisión concreta de `ROCm/hrx-system` y no son servibles con la versión publicada de `hrx-loom` 0.3.0 ni con Lemonade sin recompilar `loom-serve` desde el mismo commit de `loom-port`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del checkpoint base DeepSeek-R1-Distill-Qwen-32B; no se detalla en la informacion proporcionada) |
-| Parametros totales | 32B (segun el nombre del checkpoint base; no se aporta desglose) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens por peticion (limite del preset Loom) |
-| Tipos de cuantizacion | Q4_K_M (unico checkpoint empaquetado: `DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (modelo base DeepSeek-R1-Distill-Qwen-32B, derivado de Qwen2.5-32B) |
+| Parametros totales | 32B (según el nombre del checkpoint base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 40.960 tokens por petición (según la model card del paquete) |
+| Tipos de cuantizacion | Q4_K_M (GGUF de origen); el paquete Loom incluye `weights.loom` generado a partir de ese GGUF |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen, empaquetado en programas `.loom` y `weights.loom`; incluye `model.json`, `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md` |
-| Salida maxima | 4.096 tokens (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| API | `/v1/chat/completions` estilo OpenAI |
-| Version de esquema de tarjeta | `loom-card/3` |
-| Generador | `loom-port` commit `c78994a957`; runtime ROCm/hrx-system `4804a0259e` |
-| Checkpoint fuente | `bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF` @ `1dc8cf9` |
+| Formato de pesos | GGUF (checkpoint de origen) y `.loom` / `weights.loom` (formato del runtime Loom) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna ni el proceso de entrenamiento del modelo. Lo unico documentado es la cadena de procedencia: DeepSeek-R1-Distill-Qwen-32B (modelo base de DeepSeek) fue cuantizado a GGUF Q4_K_M por bartowski y, posteriormente, `loom-port` genero los programas `.loom` y el `model.json` que constituyen este paquete. La generacion se hizo con `loom-port` en solitario, sin LLM en el bucle, y el checkpoint GGUF se declara "unmodified".
+El paquete no define una arquitectura propia: reempaqueta el checkpoint `DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf` de bartowski, que a su vez es una cuantización GGUF del modelo DeepSeek-R1-Distill-Qwen-32B. Este último es un transformer denso de 32.000 millones de parámetros obtenido por destilación de DeepSeek-R1 sobre Qwen2.5-32B, con entrenamiento orientado a razonamiento (cadenas de pensamiento largas) y matemáticas.
 
-La innovacion tecnica del paquete no esta en el modelo sino en el runtime: traduccion del grafo GGUF a programas Loom ejecutables sobre ROCm/hrx-system, con opciones de despliegue como `completion_spin_ns=4294967295` (espera activa de finalizacion en GPU, usada en las mediciones de rendimiento de la tarjeta) y `--pool_backing=fixed` (reserva fija del pool de memoria en lugar de crecimiento elastico). No se aportan datos de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La innovación del paquete es de infraestructura, no de modelado: `loom-port` genera programas `.loom` (kernels y grafo de ejecución) a partir del GGUF y de `llm_config.json`, sin intervención de un LLM en el bucle. El paquete incluye `tokenizer.json`, `model.json` con hashes SHA-256 de los ficheros de origen, `info.json` con mediciones y evidencia de gates, y `REPORT.md` con la metodología. El autor no proporciona datos sobre el entrenamiento del modelo subyacente (número de tokens, composición del dataset, RLHF/DPO) en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de hasta 40.960 tokens por peticion y hasta 4.096 tokens de salida por respuesta.
-- Tool calling: no aplicable segun la tabla de caracteristicas del paquete.
-- Razonamiento / thinking: no aplicable segun la tabla de caracteristicas del paquete (aunque el nombre del modelo base aluda a R1, el paquete Loom no expone modo de razonamiento).
-- Reasoning effort: no aplicable.
-- Decodificacion especulativa: no aplicable.
+- Generación de texto y razonamiento en el modelo subyacente (DeepSeek-R1-Distill-Qwen-32B), orientado a cadenas de pensamiento largas.
+- API compatible con OpenAI: endpoint `/v1/chat/completions`.
+- Contexto de 40.960 tokens por petición según la model card del paquete.
+- Límite de salida de 4.096 tokens (preset `max_tokens`).
+- Concurrencia: 1 petición simultánea.
+- Tool calling: no aplicable según la tabla de features del paquete.
+- Reasoning / thinking mode: no aplicable según la tabla de features del paquete.
+- Decodificación especulativa: no aplicable.
 - Entrada de imagen: no aplicable.
-- Entrada o salida de audio: no aplicable.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "no determinado"; la puerta `sampling` figura como no re-medida.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Concurrencia: 1 peticion concurrente.
+- Entrada/salida de audio: no aplicable.
+- Muestreo (temperature, top_k, seed): estado "no determinado" en la model card.
 
 ## Casos de uso
 
-- Asistente conversacional local en un equipo con Ryzen AI Max+ 395: el paquete permite servir un modelo de 32B en Q4_K_M sobre la GPU integrada Strix Halo (gfx1151) con una API compatible con OpenAI, sin depender de la nube.
-- Prototipado de aplicaciones con cliente OpenAI: al exponer `/v1/chat/completions`, se puede apuntar un SDK de OpenAI existente a `http://127.0.0.1:8080` cambiando solo la URL base, lo que facilita pruebas de integracion en local.
-- Procesado de documentos largos de hasta 40.960 tokens: el limite de contexto por peticion permite resumir, extraer informacion o responder preguntas sobre documentos extensos en una sola llamada, siempre que la salida no supere 4.096 tokens.
-- Evaluacion de rendimiento y correccion de runtimes AMD: el paquete incluye `REPORT.md` e `info.json` con el metodo de medicion y las puertas de correccion de `loom-benchmark`, util para quien compara Loom frente a llama.cpp sobre el mismo GGUF.
-- Banco de pruebas para desarrolladores de Loom: al ser un borrador de runtime (`loom-draft`), sirve para validar la generacion de programas `.loom` y el comportamiento de `loom-serve` antes de que las versiones publicadas de hrx-loom lo soporten.
-- Inferencia por lotes de baja concurrencia: con 1 peticion concurrente, encaja en tareas secuenciales (generacion de resumenes, clasificacion, redaccion asistida) donde no se requiere paralelismo y prima disponer de un modelo de 32B en local.
-- Integracion en Lemonade: el paquete se puede instalar con `lemonade pull loom-draft/bartowski-DeepSeek-R1-Distill-Qwen-32B-loom`, lo que permite incorporarlo a un entorno de servidor local gestionado por Lemonade.
+- Inferencia local en Strix Halo: ejecutar un modelo de 32B cuantizado en Q4_K_M sobre un AMD Ryzen AI Max+ 395 (gfx1151) usando `loom-serve` con backend `amdgpu://`, evitando la pila CUDA.
+- Evaluación de runtimes alternativos: comparar el rendimiento y la corrección de Loom frente a llama.cpp sobre el mismo GGUF, usando los gates de `loom-benchmark` (`golden`, `compare`, `kl`, `sampling`, `logits`).
+- Integración con Lemonade: desplegar el paquete mediante `lemonade pull` una vez que la versión publicada de `hrx-loom` incluya la revisión necesaria; útil para entornos con front-end OpenAI-compatible.
+- Pruebas de razonamiento en local: aprovechar las cadenas de pensamiento del destilado de R1 para tareas de matemáticas y lógica en un equipo de sobremesa con GPU AMD, con contexto de hasta 40.960 tokens.
+- Desarrollo de kernels y portabilidad: usar los programas `.loom` generados como referencia para portar otros GGUF al runtime Loom mediante `loom-port` y validar la corrección con los gates del proyecto.
+- Benchmarking de cuantización Q4_K_M en AMD: medir latencia y throughput de un 32B en Q4_K_M sobre gfx1151 y comparar con los valores de llama.cpp en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta del paquete indica explicitamente que los resultados de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "no se han re-medido todavia", y que todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". No hay cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que los resultados para Strix Halo (gfx1151) "no se han vuelto a medir" y que todos los gates de corrección (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de latencia/throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El checkpoint es de 32B en Q4_K_M; el paquete esta orientado a Strix Halo (gfx1151), GPU integrada con memoria unificada, y el preset reserva un pool de memoria fijo (`--pool_backing=fixed`).
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151). No se documentan otros dispositivos.
-- GPU consumer: no se indica compatibilidad con GPUs NVIDIA ni con otras AMD; el runtime es ROCm/hrx-system y el dispositivo se selecciona con `--device=amdgpu://`.
-- Opciones de despliegue:
-  - `loom-serve` de `hrx-loom[hf]==0.3.0` mediante `loom-fetch` y `loom-serve`.
-  - Lemonade (`lemonade pull loom-draft/bartowski-DeepSeek-R1-Distill-Qwen-32B-loom`).
-  - Nota importante: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia; hay que compilar `loom-serve` desde el commit `c78994a957` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Latencia y throughput: no disponibles; las mediciones en Strix Halo no se han re-medido.
+- VRAM estimada: no disponible en la información proporcionada. Como referencia, un GGUF Q4_K_M de 32B ocupa aproximadamente 19-20 GB en disco, pero el paquete no publica la huella en VRAM.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), según la model card.
+- Compatibilidad con GPU consumer: no disponible; el paquete está orientado a AMD ROCm/hrx-system y no se menciona soporte para NVIDIA ni para GPUs consumer discretas.
+- Opciones de despliegue: `loom-serve` (con `--device=amdgpu://` y `--pool_backing=fixed`), Lemonade (`lemonade pull`), y `loom-fetch` para descargar el paquete. No se menciona vLLM, llama.cpp, Ollama ni TGI para este paquete concreto.
+- Latencia y throughput: no disponibles; la model card indica que las mediciones de rendimiento no se han vuelto a medir.
+- Nota de despliegue: el paquete requiere compilar `loom-serve` desde el commit `85a695125d` de `loom-port` (con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`) hasta que una release de `hrx-loom` incluya esa revisión.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Estado |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| `loom-draft/bartowski-DeepSeek-R1-Distill-Qwen-32B-loom` | 32B (Q4_K_M) | 40.960 tokens por peticion | `.loom` (runtime Loom, ROCm) | MIT | Borrador de runtime; 1 peticion concurrente; sin tool calling ni thinking |
-| `bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF` | 32B | no disponible en la informacion proporcionada | GGUF (llama.cpp y derivados) | MIT (segun el paquete) | Checkpoint fuente, sin empaquetar para Loom |
-| DeepSeek-R1-Distill-Qwen-32B (modelo original) | 32B | no disponible en la informacion proporcionada | safetensors / GGUF (segun distribucion) | MIT (segun el paquete) | Modelo base de DeepSeek |
+| `loom-draft/bartowski-DeepSeek-R1-Distill-Qwen-32B-loom` | 32B | 40.960 tokens | `.loom` / GGUF Q4_K_M | MIT | Paquete para runtime Loom en AMD Strix Halo; gates sin re-medir |
+| `bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF` | 32B | No disponible en esta ficha | GGUF (varias cuantizaciones) | MIT | Checkpoint de origen; ejecutable con llama.cpp |
+| DeepSeek-R1-Distill-Qwen-32B (original) | 32B | No disponible en esta ficha | Safetensors | MIT | Modelo destilado de DeepSeek-R1 sobre Qwen2.5-32B |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada; la unica comparacion prevista en la tarjeta es frente a llama.cpp sobre el mismo GGUF, y aun no se ha re-medido.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Borrador de runtime: los programas provienen de `loom-port` commit `c78994a957` con backports de runtime; hrx-loom 0.3.0 publicado y Lemonade no pueden servirlos todavia. Es necesario compilar `loom-serve` desde ese commit.
-- Estado de correccion sin evidencia: todas las puertas de `loom-benchmark` figuran como "not yet re-measured"; no hay evidencia registrada de que la salida coincida con la referencia de llama.cpp.
-- Sin mediciones de rendimiento en Strix Halo: no hay cifras de latencia ni throughput.
-- Concurrencia limitada a 1 peticion; no apto para cargas con paralelismo.
-- Sin tool calling, sin modo de razonamiento/thinking, sin decodificacion especulativa, sin vision y sin audio segun la tabla de caracteristicas del paquete.
-- Muestreo no determinado: el comportamiento de temperature, top_k y seed no esta verificado.
-- Contexto limitado a 40.960 tokens por peticion y salida a 4.096 tokens; documentos o conversaciones mas largos requieren troceado.
-- Idiomas soportados no disponibles; no se puede asumir cobertura multilingue a partir de la informacion proporcionada.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; son los inherentes al modelo base, no evaluados aqui.
-- Licencia MIT declarada en la tarjeta del paquete; conviene verificar las condiciones del checkpoint fuente y del modelo original antes de uso comercial.
-- Dependencia de hardware concreto: el paquete esta orientado a AMD Strix Halo (gfx1151) y no se documenta soporte para otras GPUs.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay senales de uso en produccion.
+- Estado de borrador: los programas provienen de `loom-port` `85a695125d` y no son servibles con `hrx-loom` 0.3.0 ni con Lemonade sin recompilar `loom-serve` desde ese commit.
+- Sin evidencia de corrección: todos los gates de `loom-benchmark` figuran como "not yet re-measured"; no hay evidencia registrada de que la salida coincida con la referencia de llama.cpp.
+- Sin mediciones de rendimiento: no hay datos de latencia ni throughput en Strix Halo.
+- Concurrencia limitada a 1 petición simultánea.
+- Límite de salida de 4.096 tokens, lo que puede truncar cadenas de razonamiento largas típicas de los modelos R1.
+- Tool calling, thinking mode, decodificación especulativa, visión y audio marcados como "no aplicable" en el paquete.
+- Muestreo (temperature, top_k, seed) sin determinar; comportamiento no verificado.
+- Idiomas soportados no disponibles en la ficha del paquete.
+- Licencia MIT declarada en el paquete; conviene verificar las condiciones del checkpoint de origen y del modelo DeepSeek-R1-Distill-Qwen-32B antes de uso comercial.
+- Riesgo de alucinación y sesgos del modelo subyacente: no evaluados en esta ficha; no hay datos publicados al respecto.
+- Dependencia de hardware AMD (gfx1151): no se documenta funcionamiento en otras GPUs.
 
 ## Enlaces
 
 - Paquete en Hugging Face: https://huggingface.co/loom-draft/bartowski-DeepSeek-R1-Distill-Qwen-32B-loom
-- Checkpoint fuente: https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF
-- Generador loom-port (commit citado): https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Checkpoint base GGUF: https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-32B-GGUF
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Documentación de Lemonade: https://lemonade-server.ai/docs/guide/install/

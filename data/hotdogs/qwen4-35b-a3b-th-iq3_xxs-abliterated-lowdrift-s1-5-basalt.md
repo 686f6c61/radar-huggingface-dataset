@@ -2,95 +2,89 @@
 
 ## Resumen
 
-`hotdogs/Qwen4-35B-A3B-TH-IQ3_XXS-Abliterated-LowDrift-s1.5-Basalt` es un empaquetado en formato Basalt (fichero unico) de una version cuantizada en IQ3_XXS, parcheada para tailandes ("TH") y sometida a un proceso de abliteration mediante el adaptador LoRA `blaschkelabs/Qwen4-35B-A3B-Abliterated-LowDrift-LoRA` con fuerza efectiva 1.5. El modelo subyacente es `Qwen/Qwen4-35B-A3B`, un modelo de arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, publicado bajo licencia Apache 2.0, del que este pack hereda arquitectura, tokenizer, protocolo de chat y los tensores MTP.
+Este repositorio contiene una coleccion de paquetes de un solo fichero en formato Basalt del modelo Qwen4-35B-A3B adaptado al tailandes (TH) mediante el parche Wisp v3.7 sobre la base GSQ-RCO de Centillex, con una ablacion LowDrift fusionada (LoRA de rango 2 sobre 78 tensores en las capas 8 a 33). El resultado es un modelo MoE de 35.000 millones de parametros totales y 3.000 millones activos, cuantizado a IQ3_XXS, que elimina la necesidad de cargar un adaptador LoRA en tiempo de ejecucion.
 
-El autor del empaquetado es el usuario `hotdogs`, que parte de la revision 2 de su propio pack `Qwen4-35B-A3B-GSQ-RCO-TH-IQ3_XXS-Basalt` y aplica la edicion de abliteration LowDrift. El resultado es un unico fichero de 41,75 GiB (44.828.521.769 bytes) que integra pesos, tokenizer, plantilla de chat, metadatos GGUF, un drafter MTP y el proyector de vision en BF16, sin necesidad de cargar ningun adaptador LoRA en tiempo de ejecucion.
+La relevancia de este paquete radica en que agrupa en un unico fichero pesos, tokenizador, plantilla de chat, proyector de vision y cabezal MTP, y en las variantes `-DFlash2` anade ademas el modelo borrador RadixArk DFlash2 para decodificacion especulativa. El autor publica cinco variantes con distintos compromisos entre calidad, memoria y velocidad, y advierte explicitamente de que se trata de un paquete comunitario no oficial, sin afiliacion con Qwen, ISTA-DASLab, Centillex, Unsloth, blaschkelabs ni RadixArk.
 
-Su relevancia es acotada pero concreta: permite ejecutar un modelo MoE de 35B con cuantizacion agresiva IQ3_XXS (pensada para reducir huella de memoria), con soporte de vision, decodificacion especulativa mediante MTP y un ajuste especifico para tailandes, todo en un solo fichero y bajo licencia Apache 2.0. Es un artefacto de nicho, con 0 descargas y 0 likes en el momento de la consulta, orientado a usuarios del runtime Basalt que necesiten un modelo abliterated en tailandes con cuantizacion de bajo peso.
+El modelo esta pensado para despliegue local con el runtime Basalt, con soporte de cuantizacion KV a int8 o nvfp4 y vision opcional. Su licencia es Apache-2.0 y los idiomas declarados en la model card son tailandes, ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) derivada de Qwen4-35B-A3B; incluye capas de atencion lineal (`linear_attn`) y atencion estandar (`self_attn`), expertos enrutados y expertos compartidos (`shared_expert`), capa MTP y proyector de vision |
-| Parametros totales | 35B (segun el nombre del modelo base `Qwen4-35B-A3B`) |
-| Parametros activos | 3B (segun el sufijo `A3B`) |
+| Arquitectura | MoE (mixture of experts) de tipo transformer, con cabezal MTP y, en variantes `-DFlash2`, seccion de borrador DFlash2 |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_XXS (cuantizacion principal), Q8_0 (proyecciones densas re-cuantizadas, tabla n-gram compartida y `down_proj` de expertos enrutados), Q6_K (`output.weight` con parche Wisp), BF16/F32 (tensores densos y proyector de vision), int8 (codigos de hyper-connection) |
-| Idiomas soportados | th (tailandes), en (ingles), zh (chino) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (fichero unico `.basalt`), derivado de GGUF; incluye metadatos GGUF y tabla de tensores |
+| Tipos de cuantizacion | IQ3_XXS (pesos base), Q8_0 (n-gram PLE y tensores fusionados de la ablacion), IQ4_NL (variante PLE experimental); KV cache en int8 o nvfp4 |
+| Idiomas soportados | tailandes (th), ingles (en), chino (zh) |
+| Licencia | Apache-2.0 (pesos de Qwen/Qwen4-35B-A3B; el borrador DFlash2 tiene licencia propia en LICENSE-DFlash2) |
+| Formato de pesos | Basalt (paquete de un solo fichero; no es safetensors ni GGUF aunque el modelo base sea GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `Qwen/Qwen4-35B-A3B`, un transformer de tipo Mixture of Experts con 35B parametros totales y 3B activos por token. La arquitectura combina capas de atencion lineal (`linear_attn.out_proj`) y capas de atencion estandar (`self_attn.o_proj`), expertos enrutados (`mlp.experts.down_proj`) y expertos compartidos (`mlp.shared_expert.down_proj`). Incluye ademas una capa MTP (Multi-Token Prediction) procedente del checkpoint oficial, que actua como drafter para decodificacion especulativa, y un proyector de vision en BF16 con su vocabulario.
+El modelo parte de Qwen4-35B-A3B, una arquitectura MoE con 35B parametros totales y 3B activos por token. Sobre esa base se aplica el parche Wisp v3.7 (version 3.7) del proyecto tailandes GSQ-RCO de Centillex, que preserva el tensor `output.weight` en Q6_K y re-cuantiza los tensores QSA `attn_k` y `attn_v` de BF16 a Q8_0 para compatibilidad con Basalt. Encima se fusiona la ablacion LowDrift: un LoRA de rango 2 y alpha 2 que actua sobre 78 tensores objetivo en las capas 8 a 33, con fuerza efectiva 1.5 en la variante `s1.5` (escala de fusion 1.0) y 0.9333333 en la variante `s1.4` (mas suave). Los 78 tensores fusionados quedan en Q8_0 y `output.weight` no se ve afectado por la ablacion.
 
-Sobre esa base se aplicaron varias capas de modificacion. Primero, la cuantizacion GSQ-RCO de `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF`. Despues, el parche tailandes Wisp y el shard n-gram compartido de `centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF`, que incluye un `output.weight` en Q6_K y una tabla n-gram Q8_0. Finalmente, la abliteration mediante el LoRA LowDrift de rango 2 y alpha 2, aplicado sobre 78 tensores objetivo en las capas 8 a 33, con fuerza efectiva 1.5. Los tensores objetivo son `linear_attn.out_proj`, `self_attn.o_proj`, `mlp.shared_expert.down_proj` y `mlp.experts.down_proj`; no se tocan `output.weight`, embeddings, routers, PLE, MTP, vision ni tokenizer.
-
-Un detalle tecnico relevante: `llama-export-lora` escribe los tensores fusionados en F16, pero la ruta densa nativa de Basalt requiere proyecciones cuantizadas, por lo que los 78 tensores objetivo se re-cuantizaron de F16 a Q8_0 antes de la conversion. Esto explica que el pack pese 41,75 GiB frente a los 37,47 GiB del pack base. El autor reporta una comprobacion de puerta de pesos: en el build s1.0, 78 tensores objetivo cambiaron y 833 tensores no objetivo quedaron identicos byte a byte, con un cambio relativo de Frobenius global del 3,21% (maximo por tensor 3,56% en `blk.10.ffn_down_exps.weight`). Para este build s1.5, el autor proyecta (no re-mide) un cambio global del 4,82%, maximo por tensor del 5,35% y delta absoluto maximo de 0,1291. El propio autor aclara que se trata de una comprobacion de cordura en espacio de pesos, no de un benchmark de seguimiento de instrucciones ni de KL.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable del paquete es la integracion de decodificacion especulativa en dos niveles: MTP embebido en todas las variantes y, en las variantes `-DFlash2`, un borrador DFlash2 de RadixArk que el modelo objetivo verifica token a token, de modo que la calidad del modelo no cambia y solo se mide el impacto en velocidad. El autor advierte que el borrador DFlash2 se entreno sobre el Qwen4 original y que la ablacion modifica las activaciones ocultas en las capas 8 a 33, por lo que la tasa de aceptacion puede ser inferior a la del modelo sin ablacion.
 
 ## Capacidades
 
 - Generacion de texto en tailandes, ingles y chino.
-- Razonamiento y generacion de codigo, heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades especificas en la informacion disponible).
-- Capacidad de vision mediante el proyector `vision/mmproj` en BF16 incluido en el pack.
-- Decodificacion especulativa mediante la capa MTP embebida (`--drafter mtp`); no se incluye drafter `dflash2`.
-- Comportamiento de rechazo reducido respecto al modelo base por efecto de la abliteration (el autor advierte que el modelo es abliterated y que debe evaluarse para el uso previsto).
-- Soporte multi-turno y tool calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Razonamiento y generacion de codigo (capacidades heredadas de la base Qwen4-35B-A3B; no se detallan en la model card).
+- Vision: el paquete incluye proyector de vision, activable con `--vision dynamic` (desactivado por defecto).
+- Decodificacion especulativa mediante MTP embebido y, opcionalmente, borrador DFlash2.
+- Tabla n-gram PLE (Q8_0 o IQ4_NL) para aceleracion de inferencia.
+- Comportamiento de rechazo reducido respecto al modelo base, al estar ablacionado.
+- No se menciona soporte de tool calling, function calling ni modo de razonamiento explicito en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de texto en tailandes: el modelo incorpora un parche Wisp especifico para tailandes y una tabla n-gram compartida, lo que lo hace adecuado para tareas de generacion y comprension en tailandes donde un modelo generico rinde peor.
-- Despliegue en entornos con memoria limitada: la cuantizacion IQ3_XXS reduce la huella del modelo a 41,75 GiB en un unico fichero, permitiendo ejecutar un MoE de 35B en hardware donde un checkpoint en BF16 no cabria.
-- Aplicaciones con vision: el proyector `vision/mmproj` en BF16 permite tareas de comprension de imagenes combinadas con texto, siempre que el runtime Basalt soporte la ruta de vision.
-- Generacion de texto multilingue th/en/zh: util para sistemas que atienden a usuarios en tailandes, ingles y chino con un solo modelo.
-- Investigacion sobre abliteration: el pack documenta el proceso de fusion del LoRA LowDrift, la puerta de pesos y las diferencias respecto al build s1.0, lo que lo convierte en un artefacto de referencia para estudiar el efecto de la abliteration en modelos MoE cuantizados.
-- Decodificacion especulativa con MTP: la capa MTP embebida permite acelerar la inferencia mediante drafting, adecuado para entornos de baja latencia con el runtime Basalt.
-- Evaluacion comparativa de cuantizaciones: al existir builds hermanos (s1.0, base TH sin abliterar), permite comparar el impacto de la abliteration y de la re-cuantizacion Q8_0 en calidad y tamano.
+- Atencion al cliente en tailandes: el modelo esta adaptado especificamente al tailandes mediante el parche Wisp y la base GSQ-RCO TH, por lo que puede gestionar conversaciones en ese idioma con mayor fidelidad que la base sin adaptar.
+- Despliegue local en estaciones de trabajo con GPU de consumo: con 35B totales y 3B activos en cuantizacion IQ3_XXS, el peso puede residir parcialmente en RAM y el calculo activo es reducido, lo que permite ejecutarlo en equipos con VRAM limitada usando `--ple-io ram` o `--ple-io direct`.
+- Inferencia acelerada con decodificacion especulativa: las variantes `-DFlash2` permiten medir la tasa de aceptacion del borrador y comparar con el modo MTP o sin drafting (`--spec 0`), util para optimizar latencia en produccion.
+- Procesamiento de documentos con imagenes: el proyector de vision incluido permite activar entrada multimodal con `--vision dynamic` para tareas de extraccion o descripcion sobre capturas y documentos.
+- Investigacion sobre ablacion y seguridad: el paquete permite comparar las variantes `s1.4` (ablacion mas suave) y `s1.5` (completa) para estudiar el efecto de la fuerza de ablacion en el comportamiento del modelo.
+- Evaluacion de formatos de empaquetado: al ser un paquete Basalt de un solo fichero con verificacion tensor a tensor (1.022 tensores, 0 diferencias en los paquetes base), sirve como referencia para validar pipelines de conversion y verificacion de integridad con `SHA256SUMS`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta comprobaciones de pesos (cambio relativo de Frobenius del 4,82% proyectado en s1.5, maximo por tensor 5,35%, delta absoluto maximo 0,1291) y aclara explicitamente que no son benchmarks de seguimiento de instrucciones ni de KL.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el host de compilacion era solo CPU y que no se midio throughput en GPU.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero completo ocupa 41,75 GiB; se necesita al menos esa cantidad de memoria (o memoria mapeada) para cargar el pack completo, mas overhead del runtime y de la cache KV. La cuantizacion IQ3_XXS esta pensada para reducir la huella frente a un BF16 de 35B.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, un pack de 41,75 GiB requiere GPUs de 48 GB o mas (A6000, A100 80GB, H100) o configuraciones multi-GPU; no cabe en GPUs consumer de 24 GB (RTX 4090) sin offloading.
-- Cabe en consumer GPU: no con el pack completo; solo con offloading parcial a CPU/RAM.
-- Opciones de despliegue: runtime Basalt (el pack es un unico fichero `.basalt` con secciones `dense`, `experts`, `gguf`, `hc8`, `mtp`, `vision`, `meta`). Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan confirmadas en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma directa; el tamano de los ficheros oscila entre 32,21 GiB (variante `s1.5-PLE-IQ4_NL.basalt`) y 42,27 GiB (variante `s1.5-DFlash2.basalt`).
+- La tabla n-gram PLE ocupa aproximadamente 20,3 GiB en RAM con Q8_0 y 10,7 GiB con IQ4_NL cuando se usa `--ple-io ram`; con `--ple-io direct` se evita ese consumo.
+- GPU recomendadas: no disponible. El autor no publica mediciones de throughput ni recomienda GPU concretas.
+- Cabe en GPU de consumo: no confirmado en la informacion proporcionada; el tamano de los ficheros (32 a 42 GiB) sugiere que no cabe integramente en GPU de consumo de 24 GB sin descarga a RAM o disco.
+- Opciones de despliegue: runtime Basalt (`bin/basalt serve`), con opciones `--kv int8`, `--kv nvfp4`, `--ple-io ram|direct`, `--vision dynamic`, `--drafter dflash2|mtp` y `--spec 0`.
+- Latencia y throughput: no disponible; el autor recomienda medir la velocidad en la GPU propia y volver a MTP si la aceptacion del borrador DFlash2 es baja.
+- Muestreo sugerido por el autor: `temperature` 0.6-0.7, `top_p` 0.95, `presence_penalty` 1.5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hotdogs/Qwen4-35B-A3B-TH-IQ3_XXS-Abliterated-LowDrift-s1.5-Basalt | 35B totales / 3B activos | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face, formato Basalt, 0 descargas |
-| hotdogs/Qwen4-35B-A3B-TH-IQ3_XXS-Abliterated-Basalt (s1.0) | 35B / 3B | no disponible | sin benchmarks; cambio de Frobenius medido 3,21% | Apache 2.0 | Hugging Face, formato Basalt |
-| hotdogs/Qwen4-35B-A3B-GSQ-RCO-TH-IQ3_XXS-Basalt (rev. 2, base sin abliterar) | 35B / 3B | no disponible | sin benchmarks | Apache 2.0 | Hugging Face, formato Basalt, 37,47 GiB |
-| centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF | 35B / 3B | no disponible | sin benchmarks | Apache 2.0 | Hugging Face, formato GGUF |
-| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | no disponible en la informacion | Apache 2.0 | Hugging Face, checkpoint oficial |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache-2.0 | Disponible en Qwen |
+| centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF | 35B totales / 3B activos | no disponible | no disponible | Hugging Face (GGUF) |
+| Este paquete (hotdogs, Basalt) | 35B totales / 3B activos | no disponible | Apache-2.0 | Hugging Face (Basalt) |
+
+La diferencia principal frente a la base y frente a la version GGUF de Centillex es la fusion de la ablacion LowDrift y el empaquetado en un solo fichero Basalt con MTP y DFlash2 embebidos. No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: el comportamiento de rechazo puede estar reducido respecto al modelo base; el autor recomienda evaluarlo para el uso previsto y para cada combinacion de idioma y cuantizacion.
-- La puerta de pesos reportada (4,82% de cambio relativo de Frobenius proyectado) no es un benchmark de calidad; no hay evidencia publicada de que el modelo mantenga el rendimiento del base tras la abliteration.
-- La cuantizacion IQ3_XXS es agresiva y puede degradar la calidad frente a cuantizaciones superiores (Q4_K_M, Q8_0, BF16).
-- El pack es de nicho: 0 descargas y 0 likes en el momento de la consulta, sin evaluaciones de terceros.
-- Licencia Apache 2.0: permite uso comercial, pero la abliteration puede tener implicaciones de politica de contenido que el usuario debe valorar.
-- Idiomas limitados a th, en y zh; no hay soporte declarado de castellano.
-- Formato Basalt: requiere el runtime Basalt; no hay confirmacion de compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- El pack incluye vision y MTP, pero no se documenta el rendimiento de esas rutas ni su compatibilidad con todas las configuraciones del runtime.
-- No se incluye drafter `dflash2`; la decodificacion especulativa depende de la capa MTP embebida (`--drafter mtp`).
-- La informacion sobre longitud de contexto, tool calling, capacidades de agente y benchmarks de rendimiento no esta disponible.
+- Modelo ablacionado: el comportamiento de rechazo se reduce respecto al base; el autor recomienda evaluarlo para el uso previsto antes de desplegarlo.
+- La tasa de aceptacion del borrador DFlash2 puede ser inferior a la del Qwen4 original porque el borrador se entreno sobre el modelo sin ablacion; el objetivo verifica cada borrador, por lo que la calidad no cambia, pero la ganancia de velocidad puede reducirse.
+- La variante IQ4_NL de la tabla n-gram es experimental y con perdida, aunque ahorra unos 10 GiB.
+- El paquete es comunitario y no oficial, sin afiliacion ni respaldo de Qwen, ISTA-DASLab, Centillex, Unsloth, blaschkelabs, RadixArk ni los autores de Basalt.
+- La licencia Apache-2.0 cubre los pesos de Qwen/Qwen4-35B-A3B; el borrador DFlash2 tiene su propia licencia (LICENSE-DFlash2) que debe revisarse por separado.
+- No se han publicado datos de contexto maximo, benchmarks ni mediciones de latencia, lo que dificulta estimar el rendimiento en produccion sin pruebas propias.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; deben evaluarse por cuenta propia dado el caracter ablacionado del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hotdogs/Qwen4-35B-A3B-TH-IQ3_XXS-Abliterated-LowDrift-s1.5-Basalt
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Modelo base TH: https://huggingface.co/centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF
-- Adaptador LoRA LowDrift: https://huggingface.co/blaschkelabs/Qwen4-35B-A3B-Abliterated-LowDrift-LoRA
-- Pack base rev. 2: https://huggingface.co/hotdogs/Qwen4-35B-A3B-GSQ-RCO-TH-IQ3_XXS-Basalt
-- Build s1.0 con medicion completa: https://huggingface.co/hotdogs/Qwen4-35B-A3B-TH-IQ3_XXS-Abliterated-Basalt
-- Modelo oficial Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion GSQ-RCO: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Modelo base (GGUF): https://huggingface.co/centillex/Qwen4-35B-A3B-GSQ-RCO-TH-GGUF
+- LoRA de ablacion LowDrift: https://huggingface.co/blaschkelabs/Qwen4-35B-A3B-Abliterated-LowDrift-LoRA
+- Borrador DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Runtime Basalt: https://github.com/jesdga95/basalt
+- Ficheros auxiliares del repo: DFlash2.md, s1.4.md, s1.5-PLE-IQ4_NL.md, PROVENANCE.md, SHA256SUMS, LICENSE, LICENSE-DFlash2

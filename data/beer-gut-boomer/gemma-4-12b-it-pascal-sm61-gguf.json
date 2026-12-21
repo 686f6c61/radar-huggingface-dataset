@@ -5,7 +5,7 @@
   "author": "Beer-Gut-Boomer",
   "url": "https://huggingface.co/Beer-Gut-Boomer/Gemma-4-12B-it-Pascal-sm61-GGUF",
   "created_at": "2026-12-14T10:39:25.000Z",
-  "updated_at": "2026-12-14T16:41:08.000Z",
+  "updated_at": "2026-12-21T02:26:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1693,
+  "downloads_30d": 1724,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

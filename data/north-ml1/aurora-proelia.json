@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 221278208,
   "parameters_human": "221.3M",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Profundal/Aurora-Proelia",
+  "renamed_at": "2026-12-21T04:46:16.369Z",
   "benchmarks": [],
   "sources": []
 }

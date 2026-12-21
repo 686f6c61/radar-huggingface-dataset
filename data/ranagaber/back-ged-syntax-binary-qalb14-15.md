@@ -2,53 +2,54 @@
 
 ## Resumen
 
-Back-GED with syntactic features (variante `binary`, entrenamiento `qalb14-15`) es un modelo de clasificación de tokens basado en BERT para árabe, desarrollado por RanaGaber. Su tarea no es corregir texto, sino predecir, palabra a palabra sobre texto árabe ya corregido, qué tokens es probable que un estudiante de árabe como segunda lengua cometa mal (etiqueta UC) y cuáles no (etiqueta I), según el esquema ARETA en granularidad binaria.
+Back-GED Syntax Binary (checkpoint `qalb14-15`) es un modelo de clasificación de tokens basado en BERT entrenado para detectar, palabra a palabra, errores gramaticales probables en texto árabe ya corregido. Lo desarrolla la usuaria de Hugging Face RanaGaber como parte del proyecto Back-GED (grammatical-error-detection en árabe) y se apoya en el encoder `CAMeL-Lab/bert-base-arabic-camelbert-msa` de CAMeL Lab (Universidad de Nueva York en Abu Dabi), un BERT base preentrenado sobre árabe estándar moderno.
 
-El modelo parte de `CAMeL-Lab/bert-base-arabic-camelbert-msa` (BERT base árabe preentrenado en árabe estándar moderno) y le añade catorce tablas de embeddings de rasgos sintácticos generadas con CamelParser (DEPREL, POS, PER, GEN, NUM, STT, CAS, ASP, VOX, MOD, PRC0, HEAD_POS, HEAD_REL, HEAD_DIST) que se suman a los embeddings de token. Se entrenó durante 10 épocas con lr 5e-5, seed 42 y dropout de rasgos 0.0 sobre el fichero `qalb14-15_train.cor.syntax+areta.nopnx.tsv`.
+El modelo no genera texto: etiqueta cada token con una de dos clases (I, UC) según el tipo de error que un estudiante podría cometer en esa posición, incorporando rasgos sintácticos del análisis morfosintáctico de CamelParser como embeddings adicionales sumados a los del token. Con 108,6 millones de parámetros y un repositorio de 0,4 GB, es un modelo pequeño y desplegable en CPU, orientado a investigación en corrección gramatical de árabe como lengua extranjera y a sistemas de retroalimentación lingüística.
 
-Es relevante en el ámbito de la detección de errores gramaticales (GED) para árabe como lengua extranjera, un nicho con pocos recursos abiertos. El modelo requiere código personalizado (`trust_remote_code=True`, clase en `back_ged_v1.py`) y entradas sintácticas precalculadas, lo que condiciona su integración en producción.
+Su relevancia es de nicho pero específica: cubre una tarea poco atendida (predicción de errores de aprendices de árabe sobre texto correcto) con una arquitectura ligera y un pipeline estándar de `token-classification` en Transformers, lo que facilita su integración en herramientas educativas o de evaluación de redacción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder) con embeddings adicionales de rasgos sintacticos |
+| Arquitectura | BERT base (encoder transformer) con tablas de embedding adicionales para 14 rasgos sintacticos de CamelParser |
 | Parametros totales | 108.621.314 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (arquitectura BERT base, tipicamente 512 tokens) |
-| Tipos de cuantizacion | no disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (heredada del BERT base, sin especificar en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion no documentada) |
 | Idiomas soportados | arabe (ar) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tarea | token-classification (2 etiquetas: I, UC) |
+| Formato de pesos | safetensors (repo de 0,4 GB) |
 | Modelo base | CAMeL-Lab/bert-base-arabic-camelbert-msa |
-| Tamano del repo | 0.4 GB |
-| Codigo personalizado | si (`back_ged_v1.py`, requiere `trust_remote_code=True`) |
+| Tarea / pipeline | token-classification |
+| Etiquetas | I, UC (granularidad binary, 2 clases) |
+| Codigo personalizado | si (`trust_remote_code=True` requerido) |
+| Descargas / likes | 33 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT base árabe (CAMeL-BERT MSA) al que se le incorporan catorce tablas de embeddings de rasgos sintácticos, una por rasgo (DEPREL, POS, PER, GEN, NUM, STT, CAS, ASP, VOX, MOD, PRC0, HEAD_POS, HEAD_REL, HEAD_DIST), cuyos vectores se suman a los embeddings de token antes de pasar por el encoder. Los rasgos se obtienen con CamelParser, por lo que la inferencia exige ejecutar el analizador sintáctico y construir `syn_ids` a partir de `config.syn_vocab` mediante la función `featurize()` incluida en el repositorio.
+El modelo sigue la arquitectura de `bert-base-arabic-camelbert-msa`: un transformer encoder de tipo BERT base (12 capas, dimensión oculta 768, 12 cabezas de atención), preentrenado por CAMeL Lab sobre árabe estándar moderno. Sobre esa base se añade una cabeza de clasificación de tokens y, de forma destacable, 14 tablas de embedding adicionales —una por cada rasgo sintáctico— cuyos vectores se suman a los embeddings de token antes de entrar en el encoder. Los rasgos provienen de CamelParser: DEPREL, POS, PER, GEN, NUM, STT, CAS, ASP, VOX, MOD, PRC0, HEAD_POS, HEAD_REL y HEAD_DIST.
 
-El entrenamiento se realizó sobre el fichero `qalb14-15_train.cor.syntax+areta.nopnx.tsv` con 10 épocas, learning rate 5e-5, seed 42 y feature dropout 0.0. La tarea es de clasificación de tokens con dos etiquetas (I, UC) en granularidad binaria del esquema ARETA. No se indica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste adicional (RLHF, DPO u otro).
+La tarea entrenada es la predicción, para cada palabra de un texto árabe ya corregido, de si un aprendiz probablemente fallaría en esa palabra y de qué modo, con etiquetas ARETA en granularidad binaria (I, UC). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se empleó ajuste fino supervisado con datos anotados de errores de aprendices. Tampoco se documenta el uso de RLHF, DPO ni técnicas de decodificación especulativa. El sufijo `qalb14-15` sugiere un checkpoint intermedio de una serie de experimentos, pero no se especifica su significado.
 
 ## Capacidades
 
-- Predicción token a token de la probabilidad de error de un estudiante sobre texto árabe corregido (etiquetas I / UC).
-- Detección de errores gramaticales en árabe como lengua extranjera (back-GED), orientada a análisis de producción de aprendices.
-- Integración de información sintáctica (dependencias, POS, caso, género, número, aspecto, voz, modo, entre otros) mediante embeddings adicionales.
-- Clasificación de tokens con pipeline `token-classification` de transformers.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo discriminativo.
-- Capacidades multilingües: no; solo árabe.
-- Capacidad especial: requiere código personalizado y rasgos sintácticos precalculados con CamelParser.
+- Clasificación de tokens (token-classification) sobre texto árabe: asigna una etiqueta (I o UC) a cada palabra.
+- Detección de errores gramaticales probables en texto corregido (tarea Back-GED), orientada a predecir dónde fallaría un aprendiz.
+- Incorporación de rasgos sintácticos externos (POS, DEPREL, caso, género, número, etc.) como embeddings adicionales, lo que permite condicionar la predicción en la estructura sintáctica de la oración.
+- Pipeline estándar de Hugging Face `transformers` con `AutoModelForTokenClassification` y `AutoTokenizer`, con soporte de `trust_remote_code`.
+- No es un modelo generativo: no produce texto, no hace razonamiento de múltiples pasos, no soporta tool calling ni function calling, y no tiene capacidades multimodales ni de visión o audio.
+- Capacidad multilingüe limitada al árabe estándar moderno (idioma `ar`).
 
 ## Casos de uso
 
-- Análisis de errores en corpus de aprendices de árabe: dado un texto corregido de un estudiante, el modelo marca las palabras con mayor probabilidad de error, permitiendo construir perfiles de dificultad por fenónemo gramatical.
-- Sistemas de tutoría de árabe como L2: el modelo señala qué palabras son propensas a fallo para que la plataforma priorice explicaciones o ejercicios sobre esos puntos.
-- Evaluación formativa en cursos de árabe: integrado en un pipeline que recibe la producción del alumno, la corrige y luego aplica el modelo para identificar zonas de riesgo y generar retroalimentación dirigida.
-- Investigación en adquisición de segundas lenguas: permite cuantificar la dificultad relativa de construcciones sintácticas en corpus anotados con ARETA, usando las etiquetas binarias como señal débil.
-- Filtrado y priorización en anotación humana: el modelo ordena los tokens candidatos a error para que los anotadores revisen primero los de mayor probabilidad, reduciendo el coste de anotación.
-- Análisis comparativo de materiales didácticos: aplicado sobre textos de libros de texto o ejercicios, permite estimar qué palabras o estructuras presentan mayor riesgo de error para el alumnado y ajustar el diseño curricular.
+- Corrección asistida de redacciones de aprendices de árabe: el modelo señala palabra a palabra las posiciones donde un estudiante probablemente cometería un error gramatical, permitiendo generar retroalimentación localizada en lugar de una corrección global.
+- Plataformas de aprendizaje de árabe como lengua extranjera: integrar la salida de token-classification en un panel que resalte palabras de riesgo en el texto de un alumno, con explicaciones apoyadas en los rasgos sintácticos (caso, concordancia, dependencias) que el modelo consume.
+- Evaluación automática de ejercicios de gramática: dado un texto corregido de referencia, el modelo predice qué palabras son propensas a error y con qué etiqueta, útil para construir ítems de evaluación o para priorizar qué puntos explicar en clase.
+- Investigación en adquisición de segundas lenguas: el modelo sirve como línea base cuantitativa para estudiar patrones de error de aprendices de árabe a nivel de palabra, con la ventaja de ser pequeño y reproducible.
+- Análisis de corpus de redacciones: procesar lotes de textos corregidos con el pipeline de token-classification para obtener estadísticas de riesgo de error por posición y rasgo sintáctico, sin necesidad de GPU.
+- Sistemas de ayuda a la escritura en árabe: como componente de un corrector que, además de detectar errores reales, anticipa errores probables y sugiere precauciones al redactar.
+- Prototipado rápido en entornos con recursos limitados: al ser un BERT base de ~109 M de parámetros y 0,4 GB, se puede desplegar en CPU o en una GPU de consumo para experimentos de investigación.
 
 ## Benchmarks y rendimiento
 
@@ -56,39 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,45 GB para los pesos (108,6 M de parámetros), más el overhead de activaciones y del parser sintáctico externo (CamelParser) que debe ejecutarse antes.
-- En fp16/bf16: aproximadamente 0,22 GB de pesos; el cuello de botella real es el analizador sintáctico, no el modelo.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; también funciona en CPU para lotes pequeños.
-- Cabe en GPU de consumo: sí, en cualquier RTX o equivalente moderna; incluso en CPU con latencia aceptable para uso por lotes.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (única vía documentada); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a generación y el modelo es de clasificación).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,43 GB solo para los pesos (108,6 M de parámetros), más overhead de activaciones; en fp16/bf16 bajaría a unos 0,22 GB.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; también funciona en CPU para inferencia por lotes pequeños.
+- Cabe en GPU de consumo: sí, en cualquier RTX (incluso modelos antiguos con 4 GB), GTX 1650 o superiores, y en GPUs integradas para lotes pequeños.
+- Opciones de despliegue: `transformers` con `AutoModelForTokenClassification` y `trust_remote_code=True`; exportación a ONNX o TorchScript posible; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (no son aplicables o no están verificados para este modelo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo, la inferencia en GPU de consumo debería ser de milisegundos por secuencia corta, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RanaGaber/back-ged-syntax-binary-qalb14-15 | 108,6 M | no disponible | Token classification (GED binario, árabe) | no disponible | Hugging Face, requiere código custom |
-| CAMeL-Lab/bert-base-arabic-camelbert-msa | ~108 M | 512 (BERT base) | Modelo base árabe (MLM) | no disponible en esta ficha | Hugging Face |
-| Modelos GED árabes basados en AraBERT | ~110-135 M | 512 | Token classification | variable | Hugging Face (varias variantes) |
+| RanaGaber/back-ged-syntax-binary-qalb14-15 | 108,6 M | no disponible | Token classification (GED árabe) | no disponible | Hugging Face |
+| CAMeL-Lab/bert-base-arabic-camelbert-msa | ~110 M (BERT base) | 512 (típico BERT) | Encoder base árabe (MLM) | no disponible en esta ficha | Hugging Face |
+| Modelos GED árabe basados en AraBERT | ~110 M (BERT base) | 512 (típico BERT) | Detección de errores gramaticales | varía | Hugging Face / literatura |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
+La comparativa con alternativas específicas de GED árabe no está disponible en la información proporcionada; el modelo base CAMeL-BERT MSA es el referente directo por arquitectura y dominio.
 
 ## Limitaciones y advertencias
 
-- El modelo no corrige texto: solo predice probabilidad de error sobre texto ya corregido; usarlo como corrector requiere un sistema externo que genere la corrección.
-- Requiere código personalizado (`back_ged_v1.py`) y `trust_remote_code=True`, lo que implica revisar el código antes de ejecutarlo en producción.
-- Depende de CamelParser y de la construcción correcta de `syn_ids` con `config.syn_vocab`; errores en el featurizado degradan la salida sin aviso.
-- Solo árabe; no cubre otros idiomas ni variantes dialectales más allá de lo que el modelo base y los datos de entrenamiento soporten.
-- Licencia no disponible: antes de uso comercial es imprescindible verificar los términos del modelo base (CAMeL-BERT) y del repositorio.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí existe riesgo de falsos positivos y negativos en la clasificación de tokens.
-- El modelo tiene 0 descargas y 0 likes en el Hub y fue creado en diciembre de 2026; no hay evidencia pública de validación externa.
-- El feature dropout de 0.0 durante el entrenamiento implica que el modelo espera siempre los catorce rasgos sintácticos completos; entradas parciales o mal formadas pueden producir predicciones poco fiables.
-- No se documentan sesgos específicos ni evaluación por subgrupos (dialectos, niveles de competencia).
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; hay que contactar con el autor antes de usarlo en producción.
+- Modelo de nicho con 33 descargas y 0 likes: no hay validación comunitaria ni benchmarks publicados que respalden su calidad.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar el código antes de desplegarlo.
+- Entrenado solo para árabe estándar moderno; no cubre dialectos árabes ni otros idiomas.
+- No es generativo: no puede explicar sus predicciones ni generar correcciones; solo etiqueta tokens.
+- La salida es probabilística y puede producir falsos positivos o negativos; no debe usarse como única fuente de verdad en evaluación académica.
+- Depende de rasgos sintácticos de CamelParser en la entrada; si el pipeline de rasgos no está disponible o difiere del usado en entrenamiento, el rendimiento puede degradarse.
+- El sufijo `qalb14-15` sugiere un checkpoint intermedio; no se documenta si es la versión final recomendada.
+- Riesgo de sesgo hacia el corpus de aprendices con el que se entrenó; no se detalla su composición ni su tamaño.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RanaGaber/back-ged-syntax-binary-qalb14-15
+- Modelo en Hugging Face: https://huggingface.co/RanaGaber/back-ged-syntax-binary-qalb14-15
 - Modelo base: https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-msa
-- CamelParser (analizador sintáctico árabe): https://github.com/CAMeL-Lab/camel_parser
-- CamelBERT (paper del modelo base): https://arxiv.org/abs/2103.06678
-- Esquema ARETA (referencia de etiquetas de error árabe): no disponible en la información proporcionada
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.

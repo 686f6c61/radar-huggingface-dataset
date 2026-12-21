@@ -2,107 +2,92 @@
 
 ## Resumen
 
-`bboborjan/cohere-transcribe-2.0-bnb-nf4` es una cuantizacion en 4 bits (formato NF4 de bitsandbytes) del modelo de reconocimiento automatico del habla Cohere Transcribe 2, desarrollado originalmente por Cohere Labs. El autor del repositorio, `bboborjan`, no entrena ni modifica la arquitectura: solo reempaqueta los pesos del modelo base en un checkpoint estandar de `transformers` que se carga con `from_pretrained` sin codigo personalizado.
+`bboborjan/cohere-transcribe-2.0-bnb-nf4` es una cuantización en 4 bits (NF4) mediante bitsandbytes del modelo de reconocimiento automático del habla **CohereLabs/cohere-transcribe-2.0**, desarrollado originalmente por Cohere Labs. El repositorio no introduce cambios de arquitectura ni de tokenizadores: únicamente reempaqueta los pesos de las capas lineales en precisión de 4 bits para reducir el consumo de memoria, manteniendo intactas las capacidades de transcripción, detección de idioma, modos verbatim/clean y marcas de tiempo a nivel de palabra de 10 ms.
 
-El problema que resuelve es de despliegue: el modelo original en bf16 exige mas VRAM de la que tienen las GPU de consumo pequenas. Esta version ocupa aproximadamente 1,6 GB en disco y unos 1,5 GB en memoria, y el autor la ha probado en una GTX 1050 Ti de 4 GB con un pico de unos 3,4 GB de VRAM procesando fragmentos de audio de 60 segundos. Mantiene las capacidades del modelo base: transcripcion, deteccion de idioma, modos verbatim y limpio, y marcas de tiempo por palabra con resolucion de 10 ms.
+Su relevancia práctica es inmediata: el checkpoint bf16 original supera la VRAM disponible en GPUs de consumo pequeñas, mientras que esta versión ocupa aproximadamente 1,6 GB en disco y unos 1,5 GB en memoria, por lo que puede ejecutarse en tarjetas de 4 GB. El autor reporta pruebas en una GTX 1050 Ti (4 GB) con un pico de unos 3,4 GB de VRAM usando fragmentos de audio de 60 s, y un WER de 10,5 % idéntico al del modelo bf16 en una grabación conversacional privada en inglés de 3 minutos.
 
-Es relevante porque permite ejecutar un sistema ASR multilingue (14 idiomas) en hardware muy modesto, con una perdida de precision reportada como nula en la prueba privada del autor (WER del 10,5 % tanto en NF4 como en bf16 sobre una grabacion conversacional en ingles de 3 minutos).
+Se distribuye bajo licencia Apache 2.0, igual que el modelo base, y se carga con `transformers` estándar (`from_pretrained`) sin código personalizado, lo que facilita su integración en pipelines existentes de ASR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `cohere_asr_v2` (modelo de secuencia a secuencia para ASR; detalles internos no disponibles en la informacion proporcionada) |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (modelo base `cohere_asr_v2`; arquitectura interna no detallada en la información proporcionada) |
+| Parametros totales | no disponible (el recuento de parámetros no está verificado y no debe inferirse del tamaño de los pesos) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible; el procesador divide audio largo en ventanas de hasta 35 s |
-| Tipos de cuantizacion | 4 bits NF4 (bitsandbytes), con capas no lineales (norms, embeddings y heads) en bf16 |
+| Longitud de contexto | no disponible (el procesador fragmenta el audio en ventanas de hasta 35 s en puntos silenciosos) |
+| Tipos de cuantizacion | 4-bit NF4 (bitsandbytes), con capas no lineales en bf16; `bnb_4bit_compute_dtype=torch.float32`, `bnb_4bit_use_double_quant=False` |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint de `transformers`, configuracion de cuantizacion en `config.json`) |
-
-Configuracion de cuantizacion exacta:
-
-```python
-BitsAndBytesConfig(
-    load_in_4bit=True,
-    bnb_4bit_quant_type="nf4",
-    bnb_4bit_compute_dtype=torch.float32,
-    bnb_4bit_use_double_quant=False,
-)
-```
+| Formato de pesos | safetensors (checkpoint estándar de `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los metadatos es `cohere_asr_v2`, un modelo de reconocimiento automatico del habla de tipo secuencia a secuencia con soporte de alineamiento para marcas de tiempo por palabra. La informacion disponible no detalla el numero de capas, dimensiones, mecanismo de atencion ni el esquema de entrenamiento del modelo base; esos datos deben consultarse en la model card de `CohereLabs/cohere-transcribe-2.0`.
+El modelo es una cuantización derivada del checkpoint `CohereLabs/cohere-transcribe-2.0`, identificado en los metadatos con la arquitectura `cohere_asr_v2` y la tarea `automatic-speech-recognition`. La información disponible no detalla la arquitectura interna (tipo de encoder/decoder, número de capas, dimensión de los estados ocultos) ni los datos de entrenamiento del modelo base (volumen de tokens, composición del corpus, uso de RLHF o DPO). Tampoco se documentan innovaciones técnicas específicas más allá de las funcionalidades observables: detección de idioma, modos de transcripción verbatim y clean, y alineamiento para marcas de tiempo a nivel de palabra con resolución de 10 ms.
 
-Lo que si se documenta es el proceso de cuantizacion: los pesos de las capas lineales se convierten a NF4 de 4 bits usando `transformers` 5.27.1, `bitsandbytes` 0.51.0 y `torch` 2.8 con CUDA 12.8, cargando con `use_kernels=False`. Las capas no lineales (normalizaciones, embeddings y cabezas) permanecen en bf16, tal como las deja bitsandbytes. No se modifica la arquitectura, ni los tokenizadores, ni los ficheros del procesador. El tokenizador de alineamiento para marcas de tiempo se incluye empaquetado en el directorio `alignment_tokenizer/`, lo que permite generar timestamps sin conexion.
+La modificación introducida por este repositorio se limita a la cuantización NF4 de los pesos de las capas lineales mediante bitsandbytes 0.51.0, con `transformers` 5.27.1 y `torch` 2.8 (CUDA 12.8). Las capas no lineales (normalizaciones, embeddings y cabezas) permanecen en bf16, tal como deja bitsandbytes por defecto. La configuración de cuantización se almacena en `config.json`, por lo que no es necesario pasar un `BitsAndBytesConfig` explícito al cargar el modelo. El tokenizador de alineamiento para las marcas de tiempo se incluye en la subcarpeta `alignment_tokenizer/`.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en 14 idiomas: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
-- Deteccion automatica del idioma del audio.
-- Dos modos de transcripcion: verbatim y limpio.
-- Marcas de tiempo por palabra con resolucion de 10 ms mediante logits de alineamiento (`return_alignment_logits=True` y `align_word_timestamps`).
-- Segmentacion de audio largo en puntos de silencio, con ventanas de hasta 35 s.
-- Carga directa con `AutoModelForSpeechSeq2Seq` y `AutoProcessor` de `transformers`, sin codigo personalizado.
-- Funcionamiento totalmente offline una vez descargado el repositorio, incluido el tokenizador de alineamiento.
-- No se documentan capacidades de traduccion, diarizacion de hablantes, vision, audio generation ni tool calling; no disponibles.
+- Transcripción automática de voz (ASR) en 14 idiomas: árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, neerlandés, polaco, portugués, vietnamita y chino.
+- Detección automática de idioma en el audio de entrada.
+- Modos de transcripción verbatim (fiel al habla literal) y clean (texto limpio).
+- Marcas de tiempo a nivel de palabra con resolución de 10 ms mediante `align_word_timestamps` y `return_alignment_logits=True`.
+- Fragmentación automática de audio largo en ventanas de hasta 35 s en puntos de silencio mediante el procesador.
+- Carga estándar con `AutoModelForSpeechSeq2Seq` y `AutoProcessor` de `transformers`, sin código personalizado.
+- Compatibilidad con endpoints (`endpoints_compatible` en los metadatos del repositorio).
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido; se trata de un modelo específicamente orientado a ASR.
 
 ## Casos de uso
 
-- Subtitulado y transcripcion de video en produccion: el modelo genera marcas de tiempo por palabra con resolucion de 10 ms, lo que permite construir ficheros SRT o VTT alineados directamente con el audio sin post-procesado de alineamiento externo.
-- Actas y notas de reuniones en equipos multilingues: los 14 idiomas cubiertos y la deteccion automatica de idioma permiten transcribir grabaciones de reuniones en las que se alternan lenguas, con la opcion de modo limpio para eliminar muletillas.
-- Despliegue en hardware de borde o GPU de consumo: al ocupar unos 1,5 GB en memoria y caber en una GPU de 4 GB, es adecuado para estaciones de trabajo modestas, portatiles con GPU o entornos donde no hay aceleradores de datacenter.
-- Procesado por lotes de archivos de audio en pipelines de datos: la carga estandar de `transformers` facilita integrarlo en scripts de transcripcion masiva de llamadas, entrevistas o archivos de atencion al cliente.
-- Indexacion y busqueda de contenido hablado: las marcas de tiempo por palabra permiten enlazar fragmentos de transcripcion con el instante exacto del audio, util para sistemas de busqueda sobre archivos de audio o video.
-- Prototipado e investigacion en ASR: al ser una cuantizacion fiel del modelo base con licencia Apache 2.0, sirve para evaluar el modelo en entornos sin GPU grande antes de invertir en hardware para la version bf16.
-- Sistemas de accesibilidad: transcripcion en tiempo casi real de audio en directo en equipos economicos, con el limite de procesar fragmentos de 60 s o menos en GPUs de 4 GB.
+- **Transcripción en GPUs de consumo pequeño**: el checkpoint ocupa unos 1,5 GB en memoria y se ha probado con un pico de 3,4 GB de VRAM en una GTX 1050 Ti, lo que permite desplegar ASR local en equipos con 4 GB de VRAM sin depender de servicios en la nube.
+- **Subtitulado y generación de transcripciones con marcas de tiempo**: las marcas de palabra a 10 ms permiten construir ficheros SRT/VTT alineados con precisión, útiles para vídeo, podcasts y accesibilidad.
+- **Transcripción multilingüe de reuniones y llamadas**: con 14 idiomas soportados y detección automática de idioma, el modelo puede procesar grabaciones de equipos distribuidos; en tarjetas de 4 GB conviene alimentar el audio en fragmentos de 60 s o menos y desplazar las marcas de tiempo por el inicio de cada fragmento.
+- **Procesamiento por lotes de audio archivado**: la fragmentación automática en ventanas de hasta 35 s en puntos silenciosos permite procesar grabaciones largas de forma desatendida en pipelines de transcripción masiva.
+- **Integración en aplicaciones de notas de voz**: el modelo se carga con `from_pretrained` estándar y puede embeberse en servicios Python que reciben audio y devuelven texto con timestamps, sin necesidad de código de inferencia a medida.
+- **Transcripción en entornos con requisitos de privacidad**: al ejecutarse en local sobre una GPU de consumo, el audio no sale del equipo, lo que resulta adecuado para datos sensibles como grabaciones clínicas o legales.
+- **Punto de partida para cuantizaciones propias**: el autor documenta la `BitsAndBytesConfig` exacta para reproducir la cuantización sobre el modelo base, útil para equipos que quieran ajustar el proceso.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de evaluacion disponibles son los reportados por el autor de la cuantizacion:
+No se han publicado resultados de benchmarks estandarizados (por ejemplo, WER sobre FLEURS o LibriSpeech) en la información disponible. El autor reporta únicamente dos mediciones cualitativas y un dato comparativo:
 
-| Prueba | bf16 | NF4 (4 bits) | Notas |
-|---|---|---|---|
-| WER en grabacion conversacional en ingles de 3 minutos | 10,5 % | 10,5 % | Audio privado, no publicado |
-| Clip LibriVox de dominio publico (60 s, discurso de Gettysburg) | no disponible | Transcripcion correcta, 134 palabras con timestamp | Pico de unos 1,9 GB de VRAM en una GPU mayor |
-| Pico de VRAM en GTX 1050 Ti (4 GB) con fragmentos de 60 s | no disponible | unos 3,4 GB | Prueba del autor |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER sobre Common Voice o FLEURS) en la informacion disponible. Para evaluaciones del modelo base, la model card remite a la de `CohereLabs/cohere-transcribe-2.0`.
+| Prueba | Resultado |
+|---|---|
+| Grabación conversacional en inglés de 3 minutos (audio privado, no publicado) | WER de 10,5 % para NF4 y para bf16 |
+| Clip de dominio público de LibriVox (60 s, discurso de Gettysburg) | Transcripción correcta, 134 palabras con marcas de tiempo, pico de unos 1,9 GB de VRAM en una GPU mayor |
+| GTX 1050 Ti (4 GB), fragmentos de 60 s | Pico de aproximadamente 3,4 GB de VRAM |
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: unos 1,5 GB en memoria para los pesos; pico medido de unos 3,4 GB en una GTX 1050 Ti con fragmentos de audio de 60 s, y unos 1,9 GB de pico en una GPU mayor con un clip de 60 s.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA y al menos 4 GB de VRAM; el autor la ha probado en una GTX 1050 Ti. En GPUs mayores (por ejemplo A100, H100 o RTX 4090) se pueden pasar entradas de audio mas largas, ya que la VRAM crece con la cantidad de audio enviada en una sola llamada a `generate`.
-- Cabe en GPU de consumo: si, en tarjetas de 4 GB o mas. En tarjetas de 4 GB hay que alimentar el audio en piezas de 60 s o menos, una llamada por pieza, y desplazar las marcas de tiempo de cada pieza por su instante de inicio.
-- Opciones de despliegue: `transformers` (requiere `transformers>=5.27.0`, `bitsandbytes` y GPU CUDA), cargando con `use_kernels=False`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: unos 1,5 GB en memoria para los pesos; pico de aproximadamente 3,4 GB de VRAM en una GTX 1050 Ti (4 GB) con fragmentos de audio de 60 s, y unos 1,9 GB de pico en una GPU mayor con un clip de 60 s.
+- **GPU recomendadas**: cualquier GPU NVIDIA con CUDA y al menos 4 GB de VRAM; el autor ha probado específicamente una GTX 1050 Ti. GPUs de gama alta (A100, H100, RTX 4090) pueden procesar entradas más largas por llamada.
+- **Cabe en GPU de consumo**: sí, en tarjetas de 4 GB como la GTX 1050 Ti, siempre que el audio se alimente en fragmentos de 60 s o menos, una llamada por fragmento, desplazando las marcas de tiempo por el inicio de cada pieza.
+- **Opciones de despliegue**: `transformers` (versión 5.27.0 o superior) con `bitsandbytes` y GPU CUDA; es necesario pasar `use_kernels=False` al cargar. No se documentan opciones para llama.cpp, Ollama, vLLM ni TGI.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Cuantización | Tamaño en disco | VRAM mínima práctica | Idiomas | Licencia |
 |---|---|---|---|---|---|
-| `bboborjan/cohere-transcribe-2.0-bnb-nf4` | no disponible | Ventanas de hasta 35 s; fragmentos de 60 s recomendados en 4 GB | 4 bits NF4 | Apache 2.0 | Hugging Face, 0 descargas, 0 likes en el momento de la consulta |
-| `CohereLabs/cohere-transcribe-2.0` (modelo base) | no disponible | Ventanas de hasta 35 s | bf16 | Apache 2.0 | Hugging Face |
-| Otras alternativas de ASR multilingue | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `bboborjan/cohere-transcribe-2.0-bnb-nf4` | 4-bit NF4 (bitsandbytes) | ~1,6 GB | ~4 GB (pico 3,4 GB probado) | 14 | Apache 2.0 |
+| `CohereLabs/cohere-transcribe-2.0` (bf16) | bf16 | no disponible | superior a GPUs de consumo pequeñas según el autor | 14 | Apache 2.0 |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con otros modelos de ASR (por ejemplo, Whisper u otros) en parametros, contexto, rendimiento o disponibilidad. La unica comparacion documentada es frente al modelo base en bf16, con igual WER en la prueba privada del autor.
+No se dispone de datos sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La evaluacion de precision se basa en una unica grabacion privada de 3 minutos y en un clip de LibriVox; no hay evaluacion publica reproducible del impacto de la cuantizacion en el WER por idioma.
-- El autor advierte de que la precision puede diferir ligeramente de la del modelo original; la cuantizacion NF4 afecta solo a las capas lineales, pero no se cuantifica el efecto sobre idiomas distintos del ingles.
-- En GPUs de 4 GB es obligatorio trocear el audio en fragmentos de 60 s o menos y desplazar manualmente las marcas de tiempo; pasar audio mas largo puede agotar la VRAM.
-- Las marcas de tiempo pueden fallar con un error de tokenizador ausente si la primera carga se hace sin conexion y la cache esta incompleta; se recomienda una primera carga online.
-- Requiere `transformers>=5.27.0`, `bitsandbytes` y una GPU CUDA; no funciona en CPU ni en entornos sin bitsandbytes segun la informacion disponible.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni limitaciones de idioma mas alla de los 14 idiomas listados.
-- La licencia Apache 2.0 permite uso comercial, pero la atribucion corresponde a Cohere Labs como creador del modelo base; el repositorio de cuantizacion solo reempaqueta los pesos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente de su funcionamiento.
+- **Precisión**: el autor advierte de que la precisión puede diferir ligeramente respecto al modelo original; la única medición reportada (WER 10,5 % en una grabación privada) es idéntica a bf16, pero no hay una evaluación exhaustiva publicada.
+- **Carga del tokenizador de alineamiento**: es imprescindible realizar la primera carga de `AutoProcessor.from_pretrained` en línea, aunque los ficheros ya estén en caché por una descarga previa. En modo offline con una caché de solo descarga, el procesador emite un aviso y usa silenciosamente el tokenizador principal, lo que produce marcas de tiempo incorrectas o el error "targets Tensor shouldn't contain blank index". Comprobación rápida: `len(processor.alignment_tokenizer)` debe ser 14716, no 16384.
+- **Memoria con audio largo**: la VRAM crece con la cantidad de audio pasada en una sola llamada a `generate`; en tarjetas de 4 GB hay que limitar los fragmentos a 60 s o menos.
+- **Dependencias**: requiere `transformers>=5.27.0`, `bitsandbytes` y una GPU CUDA; no funciona en CPU con esta configuración de cuantización.
+- **Sesgos y alucinaciones**: no se documentan sesgos conocidos ni tasas de alucinación en la información disponible; deben consultarse en la model card del modelo base.
+- **Licencia**: Apache 2.0 permite uso comercial, pero al ser un derivado cuantizado conviene revisar también las condiciones del modelo base.
+- **Alcance**: es exclusivamente un modelo de ASR; no ofrece generación de texto general, tool calling ni capacidades multimodales.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/bboborjan/cohere-transcribe-2.0-bnb-nf4
+- Repositorio en Hugging Face: https://huggingface.co/bboborjan/cohere-transcribe-2.0-bnb-nf4
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
 - bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
 - Audio de ejemplo usado en la model card: https://huggingface.co/datasets/hf-internal-testing/dummy-audio-samples/resolve/main/fleurs_en_us_test_0346.wav

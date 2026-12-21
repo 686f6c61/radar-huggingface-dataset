@@ -2,106 +2,130 @@
 
 ## Resumen
 
-`loom-draft/ibm-granite-granite-4.2-30b-loom` es un paquete de despliegue para el runtime AMD Loom que empaqueta el checkpoint GGUF sin modificar `ibm-granite/granite-4.2-30b-GGUF` en su variante Q4_K_M. No se trata de un modelo entrenado por el autor del repositorio (`loom-draft`), sino de una conversion del checkpoint publicado por IBM Granite a programas `.loom` y una tarjeta `model.json`, generados con la herramienta `loom-port` (sin intervencion de un LLM en el proceso). El modelo subyacente es un Granite 4.2 de 30 000 millones de parametros en formato GGUF cuantizado a 4 bits (Q4_K_M).
+`loom-draft/ibm-granite-granite-4.2-30b-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF sin modificar `granite-4.2-30b-Q4_K_M.gguf` de IBM Granite, generado con la herramienta `loom-port` (sin LLM en el bucle). No es un modelo nuevo ni un fine-tune: es una reempaquetado del modelo base de IBM para el runtime Loom sobre GPU AMD (ROCm/hrx-system), orientado específicamente a Strix Halo.
 
-La relevancia de este paquete es de infraestructura mas que de modelado: permite ejecutar el modelo Granite 4.2 30B sobre GPUs AMD mediante el stack ROCm/hrx-system y el runtime `loom-serve`, con una API compatible con OpenAI (`/v1/chat/completions`). El paquete esta marcado explicitamente como "draft runtime": los programas se generaron contra una revision concreta de `hrx-system` con backports de `loom-port`, y las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servirlos sin compilar `loom-serve` desde el mismo commit.
+El interés del paquete es de infraestructura más que de modelado: permite servir Granite 4.2 30B en cuantización Q4_K_M mediante `loom-serve` o Lemonade con una API compatible con OpenAI (`/v1/chat/completions`), y publica mediciones comparativas frente a llama.cpp ROCm en el mismo hardware. El repositorio tiene 49 descargas, 0 likes y un tamaño declarado de 0.0 GB.
 
-El repositorio tiene licencia MIT, no registra descargas ni likes en el momento de la consulta, y su tamano de repo aparece como 0.0 GB (los pesos se referencian desde el checkpoint base, no se duplican). No se dispone de informacion sobre arquitectura interna, datos de entrenamiento ni benchmarks del modelo Granite 4.2 30B en la informacion proporcionada.
+Advertencia importante: el propio autor lo etiqueta como "draft runtime". Los programas se generaron con un commit concreto de `loom-port` y requieren compilar `loom-serve` desde ese mismo commit; las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavía no pueden servirlos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: IBM Granite 4.2 30B, checkpoint GGUF) |
-| Parametros totales | 30 000 millones (segun el nombre del checkpoint `granite-4.2-30b`) |
+| Arquitectura | no disponible (heredada del modelo base IBM Granite 4.2 30B) |
+| Parametros totales | 30B (según el nombre del checkpoint base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 40 960 tokens por peticion (segun la model card del paquete Loom) |
+| Longitud de contexto | 40.960 tokens por petición (límite configurado en el preset) |
 | Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint base) y programas `.loom` + `weights.loom` (formato del runtime Loom) |
+| Formato de pesos | GGUF empaquetado como programas `.loom` + `model.json` |
+| Modelo base | ibm-granite/granite-4.2-30b-GGUF |
+| Concurrencia | 1 petición concurrente |
+| Tokens de salida máximos | 4.096 (preset `max_tokens`) |
+| Runtime | hrx-loom `loom-serve` (build desde loom-port `85a695125d`) o Lemonade |
+| Dispositivo objetivo | AMD Strix Halo (amdgpu vía ROCm) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo Granite 4.2 30B en la documentacion proporcionada: no se indica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones de atencion o mecanismos de atencion empleados. Tampoco se documentan los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineamiento).
+No se dispone de información sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineación (RLHF/DPO) en la documentación proporcionada. El paquete no introduce cambios en los pesos: el autor indica explícitamente que se trata de un "unmodified GGUF checkpoint" convertido a formato Loom mediante `loom-port` (generador automático de kernels y programas `.loom`), sin intervención de un LLM en el proceso.
 
-Lo que si documenta la model card es la capa de despliegue: el paquete se genera con `loom-port` (commit `c78994a957`) contra ROCm/hrx-system (commit `4804a0259e`) con backports del runtime de `loom-port`. Los artefactos incluyen `model.json` y `model.json.lock` (con hashes sha256 de los ficheros fuente verificados por `loom-fetch`), `program/*.loom`, `weights.loom`, `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md`. El checkpoint fuente es `granite-4.2-30b-Q4_K_M.gguf` de `ibm-granite/granite-4.2-30b-GGUF` en la revision `b952869`.
+La única innovación técnica documentada es de tipo runtime: los programas `.loom` se compilan contra ROCm/hrx-system (`cffb8e5e85`) con backports de `loom-port`, y el preset expone dos parámetros de ajuste relevantes: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva el pool de memoria por adelantado en lugar de crecimiento elástico). No hay cabecera MTP en el GGUF ni drafter publicado para este modelo, por lo que la decodificación especulativa queda marcada como no aplicable.
 
 ## Capacidades
 
-- Generacion de texto mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de hasta 40 960 tokens por peticion.
-- Salida maxima de 4 096 tokens (preset `max_tokens`).
-- Concurrencia: 1 peticion concurrente.
-- Tool calling: estado "not determined" en la model card del paquete.
-- Razonamiento / thinking mode: estado "not determined".
-- Reasoning effort: estado "not determined".
-- Muestreo (temperature, top_k, seed): estado "not determined".
-- Decodificacion especulativa: no aplicable.
+- Generación de texto y chat mediante API estilo OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 40.960 tokens por petición en el preset suministrado.
+- Salida limitada a 4.096 tokens por defecto (`max_tokens` del preset).
+- Tool calling: no determinado en la documentación del paquete.
+- Razonamiento / modo thinking: no determinado.
+- Esfuerzo de razonamiento (reasoning effort): no determinado.
+- Decodificación especulativa: no aplicable (sin cabecera MTP ni drafter).
 - Entrada de imagen: no aplicable.
 - Entrada/salida de audio: no aplicable.
-- Capacidades multilingues: no disponible.
+- Concurrencia: 1 petición simultánea.
+- Capacidades multilingües: no disponibles en la información del paquete.
+- Muestreo (sampling): no determinado.
 
 ## Casos de uso
 
-- Servicio de chat local sobre GPU AMD: el paquete expone un endpoint `/v1/chat/completions` compatible con OpenAI en `127.0.0.1:8080`, lo que permite integrarlo con clientes y SDKs existentes sin adaptar el codigo de aplicacion.
-- Procesamiento de documentos largos: con 40 960 tokens de contexto por peticion, el modelo puede recibir documentos extensos (informes, contratos, codigo) en una sola llamada, util para resumen, extraccion de datos o preguntas y respuestas sobre el contenido.
-- Despliegue en estaciones de trabajo con Ryzen AI Max+ 395 (Strix Halo): el paquete esta orientado explicitamente a `gfx1151`, por lo que encaja en equipos con esa APU y memoria unificada, sin necesidad de GPU discreta.
-- Evaluacion comparativa de runtimes: las gates de correccion del paquete (`kernel_tests`, `golden`, `compare`, `kl`, `sampling`, `logits`, etc.) permiten comparar el comportamiento de Loom frente a llama.cpp sobre el mismo GGUF, util para equipos que validan backends alternativos.
-- Integracion en Lemonade: el paquete se puede descargar con `lemonade pull loom-draft/ibm-granite-granite-4.2-30b-loom`, pensado para flujos de inferencia local gestionados por Lemonade (aunque la model card advierte que la version publicada de Lemonade todavia no puede servir estos programas).
-- Prototipado de agentes con API OpenAI: al exponer un endpoint estandar, se puede conectar a frameworks de agentes y orquestadores que esperan la API de OpenAI, siempre que se valide antes el soporte de tool calling, que figura como "not determined".
-- Generacion de codigo asistida en local: el modelo base Granite 4.2 30B es de proposito general y el paquete permite ejecutarlo en local; no obstante, no hay datos en la informacion proporcionada que confirmen su rendimiento en tareas de codigo.
+- Despliegue local de Granite 4.2 30B en equipos con AMD Strix Halo: el paquete permite servir el modelo en Q4_K_M con `loom-serve` o Lemonade sin convertir pesos manualmente, usando `lemonade pull loom-draft/ibm-granite-granite-4.2-30b-loom`.
+- Evaluación comparativa de runtimes en ROCm: el paquete incluye mediciones frente a llama.cpp ROCm (`llamacpp-rocm/b1412`) con el mismo GGUF, las mismas prompts y el mismo runner, lo que lo hace útil como banco de pruebas de kernels generados frente a llama.cpp.
+- Procesamiento de documentos largos en local: con 40.960 tokens de contexto y un prefill de 95,2 tok/s en documentos de 16k tokens (y 47,8 tok/s a 32k), es viable resumir o extraer información de documentos extensos en una máquina de escritorio con GPU AMD.
+- Asistente de chat de un solo usuario: la API compatible con OpenAI y la concurrencia de 1 petición encajan con escenarios de asistente personal o estación de trabajo individual, donde no se necesita escalado horizontal.
+- Integración en pipelines internos que ya hablan la API de OpenAI: basta apuntar el cliente a `http://127.0.0.1:8080/v1/chat/completions` con el identificador `ibm-granite/granite-4.2-30b`.
+- Prototipado de agentes y flujos multi-paso: aunque el soporte de tool calling no está determinado en la documentación, el modelo base Granite 4.2 está orientado a tareas de empresa; conviene validar el comportamiento de function calling antes de usarlo en producción.
+- Base para experimentación con el ecosistema Loom: al estar generado con `loom-port`, sirve como referencia para estudiar la conversión de checkpoints GGUF a programas `.loom` y comparar el rendimiento de kernels generados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Mediciones publicadas por el autor en runners AMD DevLab Dispatch Strix Halo a 85 W de límite de potencia, comparando Loom frente a llama.cpp ROCm (`llamacpp-rocm/b1412`) con el mismo GGUF y las mismas prompts. Mediana de 3 sesiones; margen dentro de ±3 % se considera empate.
 
-La model card indica que las mediciones de rendimiento frente a llama.cpp para Strix Halo (gfx1151) "no se han vuelto a medir" y que todas las gates de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) aparecen como "not yet re-measured". No hay cifras de latencia, throughput ni calidad.
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 11,9 | -1 % |
+| Decode tok/s, contexto 2k | 11,5 | -1 % |
+| Decode tok/s, contexto 32k | 7,7 | -5 % |
+| Prefill tok/s, documento 1k | 331,4 | +6 % |
+| Prefill tok/s, documento 2k | 301,9 | -3 % |
+| Prefill tok/s, documento 8k | 171,1 | -42 % |
+| Prefill tok/s, documento 16k | 95,2 | -65 % |
+| Prefill tok/s, documento 32k | 47,8 | -80 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplica | no aplica |
+
+Notas de metodología: Loom se sirve con espera activa (`completion_spin_ns=4294967295`) y el preset del paquete; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1` y sus valores por defecto de compilación. Sin barrido de ajuste en ninguno de los dos motores. Medido el 2026-12-20 en el runner X2-LA03-S04-D04 (Linux, hrx-loom desde loom-port `85a695125d`, hrx-system `cffb8e5`). Los techos de roofline no se calcularon.
+
+Lectura de los datos: el decode es prácticamente equivalente a llama.cpp (-1 % a -5 %), mientras que el prefill se degrada fuertemente a partir de 8k tokens, con una caída de rendimiento relativa que llega al -80 % en documentos de 32k. No hay resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El checkpoint es de 30 000 millones de parametros en Q4_K_M (GGUF), por lo que el peso de los pesos ronda el orden de 16-18 GB, aunque la model card no publica la cifra exacta.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), segun la model card. No se documentan otras GPU.
-- Compatibilidad con GPU consumer: no disponible; el paquete esta orientado al stack ROCm/hrx-system y a `amdgpu://` como dispositivo.
-- Opciones de despliegue:
-  - `loom-serve` con `--device=amdgpu://?completion_spin_ns=4294967295 --pool_backing=fixed`.
-  - `loom-fetch` para descargar el paquete desde Hugging Face (`loom-fetch huggingface:loom-draft/ibm-granite-granite-4.2-30b-loom:chat --output=granite-4.2-30b`).
-  - Lemonade (`lemonade pull loom-draft/ibm-granite-granite-4.2-30b-loom`), con la advertencia de que la version publicada no puede servir estos programas todavia.
-  - Compilacion manual de `loom-serve` desde el commit `c78994a9570a94d0da032681a66503a79bf138f7` de `loom-port` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-- Latencia y throughput: no disponibles (las mediciones no se han vuelto a realizar).
+- VRAM estimada: no disponible de forma explícita; el checkpoint es Q4_K_M de un modelo de 30B, lo que en la práctica implica del orden de 18-20 GB de pesos, más overhead de contexto y pool de memoria.
+- GPU objetivo declarada: AMD Strix Halo (APU con memoria unificada), medido en runners AMD DevLab Dispatch a 85 W.
+- Compatibilidad con GPU consumer NVIDIA: no disponible; el paquete está construido contra ROCm/hrx-system y el comando de ejemplo usa `--device=amdgpu://`.
+- Opciones de despliegue: `loom-serve` (hrx-loom 0.3.0 o build desde loom-port `85a695125d`) y Lemonade (`lemonade pull loom-draft/ibm-granite-granite-4.2-30b-loom`). No se documenta soporte para vLLM, Ollama ni TGI.
+- Rendimiento medido: decode de 11,9 tok/s en prompt corto y 7,7 tok/s a 32k de contexto; prefill de 331,4 tok/s en documentos de 1k y 47,8 tok/s en documentos de 32k (Strix Halo, 85 W).
+- Concurrencia: 1 petición simultánea en el preset; el autor midió 4 streams pero el valor no quedó registrado.
+- Ajuste de memoria: `--pool_backing=fixed` reserva el pool por adelantado; `completion_spin_ns=4294967295` activa espera activa y consume CPU mientras hay trabajo en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| `loom-draft/ibm-granite-granite-4.2-30b-loom` | 30B | 40 960 tokens | GGUF Q4_K_M + programas `.loom` | MIT | Paquete de despliegue para AMD Loom; runtime draft, gates sin re-medir |
-| `ibm-granite/granite-4.2-30b-GGUF` | 30B | no disponible en la informacion | GGUF | no disponible en la informacion | Checkpoint base sin modificar; ejecutable con llama.cpp y otros runtimes GGUF |
-| Otros modelos de 30B en GGUF | no disponible | no disponible | GGUF | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Aspecto | granite-4.2-30b-loom (este paquete) | ibm-granite/granite-4.2-30b-GGUF | llama.cpp ROCm sobre el mismo GGUF |
+|---|---|---|---|
+| Naturaleza | Paquete `.loom` + `model.json` | Checkpoint GGUF original | Runtime de referencia |
+| Parametros | 30B | 30B | 30B |
+| Cuantizacion | Q4_K_M | Q4_K_M (y otras) | Q4_K_M |
+| Contexto | 40.960 tokens (preset) | no disponible | 65.536 configurado en el benchmark (`-c 65536`) |
+| Licencia | MIT | MIT (según el paquete) | no aplica |
+| Hardware | AMD Strix Halo (ROCm/hrx-system) | Multiplataforma según runtime | ROCm y Vulkan |
+| Decode (prompt corto) | 11,9 tok/s | no disponible | ~12,0 tok/s (margen -1 %) |
+| Prefill 32k | 47,8 tok/s | no disponible | ~239 tok/s (margen -80 %) |
+| Madurez | Draft runtime, requiere build específico | Publicado por IBM | Estable |
 
-No se dispone de informacion sobre modelos comparables adicionales ni de resultados de benchmarks que permitan una comparativa de rendimiento.
+No se dispone de datos para comparar con otros modelos de 30B de la misma categoría (por ejemplo, alternativas de otros fabricantes) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado draft: los programas se generaron contra una revision concreta de `hrx-system` con backports de `loom-port`; las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlos sin compilar `loom-serve` desde el commit indicado.
-- Gates de correccion sin evidencia: todas las gates aparecen como "not yet re-measured", por lo que no hay evidencia registrada de correccion frente a llama.cpp en esta plataforma.
-- Funcionalidades sin determinar: tool calling, razonamiento/thinking, reasoning effort y muestreo figuran como "not determined"; no deben asumirse en produccion sin validacion previa.
-- Concurrencia limitada a 1 peticion concurrente.
-- Salida maxima de 4 096 tokens por peticion.
-- Sin soporte de vision ni de audio (marcados como "not applicable").
-- Sin decodificacion especulativa.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible (no hay evaluaciones publicadas en la informacion proporcionada).
-- Idiomas soportados: no disponible.
-- Restricciones de licencia: el paquete declara MIT, pero la licencia del checkpoint base `ibm-granite/granite-4.2-30b-GGUF` no se detalla en la informacion proporcionada; conviene verificar la licencia del modelo base antes de uso comercial.
-- Dependencia de hardware concreto: el paquete esta orientado a AMD Strix Halo (gfx1151) y al stack ROCm/hrx-system; no se documenta compatibilidad con otras GPU.
-- Repositorio sin descargas ni likes en el momento de la consulta; no hay senales de uso o mantenimiento comunitario.
+- Estado de borrador: los programas provienen de un commit concreto de `loom-port` (`85a695125d`) y requieren compilar `loom-serve` desde ese mismo commit; hrx-loom 0.3.0 publicado y Lemonade no pueden servirlos todavía.
+- Rendimiento de prefill degradado en contextos largos: entre -42 % (8k) y -80 % (32k) frente a llama.cpp ROCm en el mismo hardware. Para cargas con documentos largos, llama.cpp es claramente superior en el estado actual.
+- Concurrencia limitada a 1 petición simultánea en el preset, lo que descarta escenarios de servidor multiusuario.
+- Límite de salida de 4.096 tokens por defecto (`max_tokens` del preset), insuficiente para generaciones largas sin ajustar la configuración.
+- Tool calling, razonamiento/thinking, reasoning effort y muestreo figuran como "no determinado": no hay garantía documentada de estas capacidades en el paquete.
+- Sin decodificación especulativa: no hay cabecera MTP en el GGUF ni drafter publicado para este modelo exacto.
+- Correctitud sin evidencia: las puertas de validación `kernel_tests`, `golden`, `compare` y `kl` aparecen como "no evidence" en la model card; no hay confirmación de que los kernels generados reproduzcan la salida de referencia de llama.cpp.
+- Dependencia de hardware: orientado a AMD Strix Halo con ROCm; no se documenta funcionamiento en GPU NVIDIA ni en CPU.
+- Licencia MIT declarada en el paquete, pero conviene verificar las condiciones del modelo base de IBM antes de uso comercial.
+- Sesgos, riesgo de alucinación y cobertura idiomática: no disponibles en la información proporcionada.
+- Repositorio con 49 descargas y 0 likes: proyecto de nicho, sin comunidad que haya validado el paquete.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/loom-draft/ibm-granite-granite-4.2-30b-loom
-- Checkpoint base: https://huggingface.co/ibm-granite/granite-4.2-30b-GGUF
-- ROCm/hrx-system: https://github.com/ROCm/hrx-system
-- loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Repositorio del paquete: https://huggingface.co/loom-draft/ibm-granite-granite-4.2-30b-loom
+- Modelo base GGUF: https://huggingface.co/ibm-granite/granite-4.2-30b-GGUF
+- Generador loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecución de referencia (DevLab Dispatch 50566061447): https://github.com/loom-fun/loom-port/actions/runs/50566061447
+- Datos de throughput y roofline: `info.json` dentro del repositorio del paquete

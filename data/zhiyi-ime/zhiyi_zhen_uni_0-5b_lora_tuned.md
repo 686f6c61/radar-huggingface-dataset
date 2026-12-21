@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Zhiyi Zhen Uni 0.5B es un modelo de lenguaje de 0,5 mil millones de parámetros derivado de Qwen2.5-0.5B mediante ajuste fino con LoRA, desarrollado por el proyecto Zhiyi IME. Su propósito es la escritura sin cambio de modo en chino e inglés: el usuario teclea pinyin, zhuyin o jyutping y palabras en inglés en un mismo flujo de teclas, y el modelo genera el texto resultante en chino simplificado o tradicional, conservando las palabras inglesas en su posición, restaurando mayúsculas y añadiendo puntuación de ancho completo.
+`zhiyi-ime/zhiyi_zhen_uni_0.5B_lora_tuned` es un modelo de generacion de texto de 0,5B de parametros (base Qwen2.5-0.5B) afinado por Zhiyi IME para conversion de entrada de texto sin cambio de modo ("modeless typing") en chino y chino-ingles. Dado un esquema de entrada (pinyin simplificado, pinyin tradicional, Zhuyin en teclado Dachen o Jyutping), el texto ya escrito antes del cursor y las teclas pulsadas segmentadas, el modelo produce chino simplificado o tradicional con las palabras en ingles intercaladas, mayusculas restauradas y puntuacion de ancho completo.
 
-El modelo cubre cuatro esquemas de entrada etiquetados por un tag inicial: pinyin simplificado, pinyin tradicional, zhuyin tradicional en teclado Dachen y jyutping cantonés. Soporta code-switching chino-inglés, errores tipográficos, pinyin difuso (z/zh, n/l), sílabas incompletas y palabras inglesas mal escritas o a medio teclear. Incluye además una cabeza de borrador al estilo EAGLE-3 para decodificación especulativa.
+El modelo resuelve un problema concreto de los metodos de entrada (IME): evitar que el usuario cambie entre modo chino y modo ingles. Acepta pinyin completo, silabas finales incompletas, iniciales sueltas, errores tipograficos, pinyin difuso (z/zh, n/l) y palabras en ingles mal escritas o a medio escribir. Incluye ademas una cabeza draft estilo EAGLE-3 (`draft_head/`, 63M parametros) para decodificacion especulativa con la misma salida que la decodificacion greedy en menos pasadas del modelo de 0,5B.
 
-Es relevante porque aborda un problema concreto de los motores de entrada (IME) mediante un modelo pequeño y de licencia Apache 2.0, con salida determinista por decodificación voraz y un vocabulario de salida reducido a 49.152 tokens que cubre el 99,67 % de los tokens de entrenamiento. El propio autor lo califica como experimental: el IME Zhiyi todavía no lo utiliza.
+Es un modelo experimental: el autor indica que el IME Zhiyi todavia no lo integra. Su relevancia actual es como prueba de concepto de un IME neuronal pequeno, desplegable en local, con licencia Apache 2.0 y pesos en safetensors compatibles con `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) con ajuste fino LoRA fusionado en los pesos |
-| Parametros totales | 630M (según la model card); cabeza de borrador: 63M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explícita; el contexto de entrenamiento usa los últimos 1-64 caracteres y hasta 128 teclas |
-| Tipos de cuantizacion | No disponible (pesos en bf16; cabeza de borrador en fp32) |
-| Idiomas soportados | zh, en (chino simplificado, chino tradicional, cantonés escrito e inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (modelo principal y `draft_head/draft_head.safetensors`) |
+| Arquitectura | Transformer decoder-only (Qwen2), fine-tune de Qwen/Qwen2.5-0.5B |
+| Parametros totales | 630M (según model card; el recuento de parametros del repo es no verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible como ventana formal; entrenado con los ultimos 1-64 caracteres de contexto y hasta 128 teclas segmentadas |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; la cabeza draft en fp32) |
+| Idiomas soportados | zh (simplificado y tradicional), en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`model.safetensors`, `draft_head/draft_head.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-0.5B, un transformer decoder-only, y se ajusta mediante LoRA con los pesos fusionados en el archivo final. La capa de salida se entrena sobre una matriz propia de 49.152 filas de tokens que cubren el 99,67 % de los tokens de salida del entrenamiento, más el token de fin de texto. Para mantener la compatibilidad con la carga estándar de Qwen2 en `transformers`, la capa de salida en `model.safetensors` se restaura a las 151.936 filas completas de Qwen, colocando las 49.152 filas entrenadas en sus identificadores originales y las filas del modelo base en el resto. Esto implica que la capa de salida no está atada a los embeddings de entrada (`tie_word_embeddings: false`), lo que añade unos 260 MiB al archivo.
+El modelo es un fine-tune de Qwen2.5-0.5B con la adaptacion LoRA fusionada en los pesos (el nombre del repo indica `lora_tuned`). La arquitectura es un transformer decoder-only de tipo Qwen2, sin cambios estructurales respecto al modelo base. La innovacion principal esta en la salida: el fine-tune se entreno con una matriz de salida propia sobre los 49.152 ids de token que cubren el 99,67 % de los tokens de salida del entrenamiento (mas `<|endoftext|>`). Para mantener la carga directa con `transformers`, las 49.152 filas entrenadas se colocan en sus ids originales y el resto se rellena con las filas del modelo base, con `tie_word_embeddings: false` (unos 260 MiB adicionales en el fichero). Los otros 102.784 ids aparecen en `generation_config.json` como `suppress_tokens` y deben enmascararse si se calculan logits manualmente, porque sus logits no estan entrenados.
 
-Los 102.784 identificadores restantes se listan en `generation_config.json` como `suppress_tokens` y se aplican automáticamente en `model.generate()`; si se calculan logits manualmente, deben enmascararse antes de muestrear porque sus logits no están entrenados. El formato de entrada es `<|file_sep|><tag><|fim_suffix|><context><|fim_prefix|><keys><|fim_middle|>`, con decodificación voraz recomendada. Como innovación destacable, el repositorio incluye una cabeza de borrador de 63M parámetros en fp32 con 49.152 filas de salida, estilo EAGLE-3, que produce el mismo texto que la decodificación voraz simple en menos pasadas del modelo de 0,5B. No se dispone de datos sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+El formato de entrada es `<|file_sep|><tag><|fim_suffix|><context><|fim_prefix|><keys><|fim_middle|>`, donde `tag` especifica el guion de salida y el esquema de entrada (`简体拼音`, `繁體拼音`, `繁體注音`, `繁體粵拼`), `context` es el texto previo al cursor y `keys` son las teclas segmentadas. El modelo termina la salida con `<|endoftext|>` y se recomienda decodificacion greedy. La cabeza draft (`draft_head/`, 63M parametros, fp32, 49.152 filas de salida) implementa decodificacion especulativa estilo EAGLE-3 con `draft_head.py`. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en chino simplificado y tradicional a partir de pinyin, zhuyin (teclado Dachen en teclas ASCII, con o sin tonos) y jyutping (sin números de tono).
-- Escritura sin cambio de modo: palabras y frases completas en inglés dentro de cualquier flujo chino, con mayúsculas restauradas.
-- Manejo de pinyin completo, sílabas finales incompletas, pinyin con apóstrofos, solo iniciales, pinyin mezclado con iniciales, errores tipográficos y pinyin difuso (z/zh, n/l).
-- Manejo de palabras inglesas mal escritas o a medio teclear.
-- Puntuación de ancho completo generada automáticamente.
-- Condicionamiento por contexto: los últimos 1-64 caracteres antes del cursor influyen en la elección del siguiente token.
-- Decodificación especulativa mediante cabeza de borrador EAGLE-3 incluida en el repositorio.
-- Sin soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
+- Generacion de texto en chino simplificado y tradicional a partir de pinyin, Zhuyin (teclado Dachen en ASCII, con o sin teclas de tono) y Jyutping (sin tonos).
+- Escritura sin cambio de modo: palabras y frases completas en ingles dentro de un flujo chino, con restauracion de mayusculas (`ming tian de meeting` → `明天的 meeting`).
+- Manejo de entradas imperfectas: pinyin completo, silabas finales incompletas, iniciales sueltas, pinyin con apostrofo, errores tipograficos, pinyin difuso (z/zh, n/l) y palabras en ingles mal escritas o a medio escribir.
+- Puntuacion de ancho completo generada a partir de teclas de puntuacion.
+- Contexto previo al cursor para desambiguar la eleccion de caracteres.
+- Decodificacion especulativa mediante cabeza draft EAGLE-3 con la misma salida que greedy.
+- No hay soporte documentado de tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Motor de entrada para escritura bilingüe chino-inglés: el modelo recibe el contexto antes del cursor y las teclas segmentadas, y devuelve la frase completa con las palabras inglesas en su sitio; es adecuado porque resuelve el code-switching sin cambiar de modo de entrada.
-- Teclados de pinyin simplificado en aplicaciones de escritorio y móviles: con decodificación voraz y un modelo de 0,5B, la latencia es baja y el resultado es determinista, lo que encaja con la interacción de un IME.
-- Entrada en chino tradicional con zhuyin: usuarios de teclado Dachen pueden teclear en ASCII y obtener caracteres tradicionales con puntuación correcta, incluyendo tonos opcionales.
-- Escritura en cantonés con jyutping: permite generar cantonés escrito a partir de sílabas jyutping sin números de tono, útil para comunidades que usan ese esquema.
-- Autocompletado de frases con contexto: dado el texto previo (hasta 64 caracteres), el modelo completa la siguiente porción de frase, por ejemplo para sugerencias en editores o campos de texto.
-- Corrección de errores de tecleo en pinyin e inglés: al entrenarse con errores tipográficos y pinyin difuso, puede corregir entradas como z/zh o n/l mal pulsadas y palabras inglesas incompletas.
-- Despliegue con decodificación especulativa: la cabeza de borrador incluida permite reducir el número de pasadas del modelo en entornos con presupuesto de cómputo ajustado, manteniendo la misma salida que la decodificación voraz.
+- Teclado de escritorio o movil sin cambio de modo: el modelo recibe las teclas segmentadas y el contexto previo y devuelve el texto chino con las palabras en ingles intercaladas, eliminando la pulsacion de cambio de modo en cada palabra extranjera.
+- Entrada de chino tradicional en Taiwan con Zhuyin: integracion en un IME que envie las teclas del teclado Dachen en ASCII y reciba chino tradicional con tonos opcionales.
+- Entrada de cantonés escrito con Jyutping: un IME para usuarios de cantonés que escriben silabas Jyutping sin tonos y obtienen chino tradicional o cantonés escrito.
+- Correccion de pinyin difuso y errores tipograficos: el modelo tolera confusiones z/zh y n/l y palabras en ingles a medio escribir, util en IME para usuarios con escritura rapida o imprecisa.
+- Desambiguacion por contexto: con los ultimos 1-64 caracteres antes del cursor, el modelo elige caracteres coherentes con la frase en curso, por ejemplo en frases con homofonos frecuentes.
+- Despliegue local en equipos modestos: al ser un modelo de 0,5B en bf16, puede ejecutarse en CPU o en GPU consumer para un IME de baja latencia sin depender de la nube.
+- Aceleracion con decodificacion especulativa: la cabeza draft permite reducir el numero de pasadas del modelo de 0,5B manteniendo la salida greedy, relevante para IME en tiempo real.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +53,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 630M parámetros en bf16, el peso ronda 1,3 GB, más la cabeza de borrador de 63M en fp32 (unos 250 MB) y la sobrecarga de activaciones y caché KV.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, el modelo cabe en GPU de consumo.
-- Cabe en GPU de consumo: sí, por el tamaño de 0,5B; no se especifican modelos concretos.
-- Opciones de despliegue: `transformers` con PyTorch y safetensors (según la model card); el tag `text-generation-inference` y `endpoints_compatible` aparecen en los metadatos de Hugging Face. No se documentan llama.cpp, Ollama ni vLLM.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Los pesos en bf16 de un modelo de 0,5B con matriz de salida no atada ocupan alrededor de 1,3 GB (630M parametros en bf16); el repo completo ocupa 2,7 GB, incluyendo la cabeza draft en fp32 (63M parametros).
+- GPU recomendadas: no disponible. Por tamano, el modelo cabe en GPU consumer (por ejemplo, RTX 3060, RTX 4060 o RTX 4090) y probablemente en CPU para uso interactivo de IME.
+- Opciones de despliegue: `transformers` (libreria declarada), `text-generation-inference` y endpoints compatibles (segun tags del repo); no se documentan recetas para llama.cpp, Ollama ni vLLM.
+- Latencia y throughput estimados: no disponible. La cabeza draft esta pensada para reducir pasadas del modelo de 0,5B en decodificacion greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| zhiyi_zhen_uni_0.5B_lora_tuned | 630M | No disponible (contexto de entrenamiento 1-64 caracteres, hasta 128 teclas) | Sin benchmarks publicados | apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-0.5B (base) | 0,5B | No disponible en la información proporcionada | No disponible | No disponible en la información proporcionada | Hugging Face |
-| Alternativas de IME con modelo pequeño | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes en la información proporcionada para comparar con otros modelos de la misma categoría (motores de entrada basados en modelos de lenguaje).
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo deriva de Qwen/Qwen2.5-0.5B (misma arquitectura, 0,5B, licencia Apache 2.0), pero no hay benchmarks que permitan comparar su calidad en tareas de IME frente a otras soluciones.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor indica que el IME Zhiyi todavía no lo utiliza.
-- La capa de salida tiene 102.784 identificadores sin entrenar; si se calculan logits manualmente sin aplicar `suppress_tokens`, se pueden muestrear tokens con logits no entrenados.
-- Solo cubre chino (simplificado, tradicional y cantonés escrito) e inglés; no hay soporte documentado de otros idiomas.
-- La decodificación recomendada es voraz; no se documenta el comportamiento con muestreo.
-- El esquema zhuyin y el de jyutping requieren segmentación manual por espacios, ya que el motor no segmenta esos esquemas todavía.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un modelo de 0,5B orientado a una tarea acotada, no debe usarse como modelo de propósito general.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de la licencia y las del modelo base Qwen2.5-0.5B.
-- No hay benchmarks publicados que permitan estimar la calidad frente a alternativas.
+- Modelo experimental: el propio autor indica que el IME Zhiyi todavia no lo utiliza.
+- La matriz de salida solo esta entrenada en 49.152 de los 151.936 ids; los 102.784 restantes deben enmascararse con `suppress_tokens` si se calculan logits manualmente, o la salida sera incoherente.
+- Se recomienda decodificacion greedy; no hay informacion sobre el comportamiento con muestreo.
+- Los esquemas Zhuyin y Jyutping requieren segmentacion manual (unidad por espacio); el motor del IME no segmenta esos esquemas todavia.
+- La longitud de contexto no esta definida como ventana formal; el entrenamiento uso los ultimos 1-64 caracteres de contexto y hasta 128 teclas, por lo que entradas mas largas quedan fuera de la distribucion de entrenamiento.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al ser un modelo de conversion de entrada, la salida esta acotada a las teclas, pero no hay datos de fidelidad.
+- Cobertura linguistica limitada a zh (simplificado y tradicional) y en; no hay soporte documentado para otras lenguas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-0.5B y el codigo asociado deben cumplir sus propias condiciones.
+- El recuento de parametros del repo no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zhiyi-ime/zhiyi_zhen_uni_0.5B_lora_tuned
+- Modelo en Hugging Face: https://huggingface.co/zhiyi-ime/zhiyi_zhen_uni_0.5B_lora_tuned
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Repositorio del proyecto Zhiyi IME: https://github.com/dd1000001000/zhiyi_ime
-- Referencia arXiv en los tags: arxiv:2503.01840
-- Resultado de búsqueda web sin relación con el modelo: https://www.zhihu.com/people/yang-zheng-zhu-3
+- Repositorio del IME Zhiyi: https://github.com/dd1000001000/zhiyi_ime
+- Paper referenciado en tags: arxiv:2503.01840

@@ -2,86 +2,99 @@
 
 ## Resumen
 
-`vivtrea/xlmr-base-uk-persuasion-techniques-pl-translated` es un modelo de clasificación de texto basado en la arquitectura XLM-RoBERTa, publicado en el Hub de Hugging Face por el usuario vivtrea. Por el identificador se deduce que se trata de un ajuste fino orientado a la detección de técnicas de persuasión en textos en ucraniano, con una variante traducida al polaco, aunque la model card no documenta ni el proceso de entrenamiento ni el conjunto de datos utilizado.
+`xlmr-base-uk-persuasion-techniques-pl-translated` es un modelo de clasificación de texto multi-etiqueta desarrollado por vivtrea (proyecto del curso UCU NLP 2026, firmado por Andrii Hovorov, Iryna Svyrydenko y Roman Pempus) que detecta 25 técnicas de persuasión en frases parlamentarias en ucraniano. Se construye mediante fine-tuning de `FacebookAI/xlm-roberta-base` sobre frases parlamentarias polacas con anotación humana traducidas automáticamente al ucraniano con el LLM Lapa.
 
-El repositorio contiene pesos en formato safetensors con 278.062.873 parámetros totales y un tamaño aproximado de 1,1 GB, coherente con la versión base de XLM-RoBERTa (12 capas, dimensión oculta 768, vocabulario multilingüe de 250.000 tokens). El modelo está etiquetado para la librería `transformers` y es compatible con Text Embeddings Inference y endpoints de Hugging Face.
+El modelo resuelve la tarea de clasificación multi-etiqueta de técnicas de persuasión (Subtask 2 de la SlavicNLP 2025 Shared Task adaptada al ucraniano): una misma frase puede contener varias técnicas o ninguna. Es la variante base del proyecto, contraparte de una versión large del mismo autor que obtiene mejores resultados, especialmente en macro F1.
 
-Su relevancia es limitada: se trata de un checkpoint de investigación con cero descargas y cero likes, sin licencia declarada, sin métricas publicadas y con una model card generada automáticamente que no aporta información sustantiva. Debe tratarse como un artefacto experimental no validado para producción.
+Su relevancia es metodológica: ilustra el uso de datos traducidos automáticamente para cubrir un idioma con pocos recursos anotados en un dominio especializado (debate parlamentario). Los resultados son modestos (micro F1 de 0,205 en el conjunto de test), por lo que debe considerarse un modelo experimental o de investigación más que una herramienta lista para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (transformer encoder, tipo RoBERTa) |
+| Arquitectura | Transformer encoder XLM-RoBERTa (base), con cabeza de clasificación multi-etiqueta |
 | Parametros totales | 278.062.873 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (la arquitectura XLM-RoBERTa base admite hasta 512 tokens, no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el identificador sugiere ucraniano y polaco) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (límite de XLM-RoBERTa base); entrenamiento con `max_length=256` |
+| Tipos de cuantizacion | No especificados en la model card; pesos en fp32/fp16 (fine-tuning en fp16) |
+| Idiomas soportados | Ucraniano (uk), según la model card; el backbone es multilingüe (100 idiomas) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (repo de 1,1 GB) |
+| Pipeline | text-classification |
+| Etiquetas | 25 técnicas de persuasión (taxonomía SlavicNLP), salida sigmoide por etiqueta |
+| Umbral recomendado | 0,3 global (también hay umbrales por técnica en `config.label_thresholds`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es XLM-RoBERTa, un transformer encoder con normalización post-LayerNorm, embeddings posicionales relativos y un vocabulario SentencePiece multilingüe. El modelo está configurado para la tarea `text-classification`, lo que implica una cabeza de clasificación sobre la representación del token `[CLS]`.
+El modelo parte de `xlm-roberta-base`, un encoder transformer preentrenado de forma multilingüe, al que se añade una cabeza de clasificación con 25 salidas independientes y activación sigmoide (clasificación multi-etiqueta). El entrenamiento usa `max_length=256`, learning rate 2e-5, batch size 8, 8 épocas y fp16 sobre una GPU Kaggle T4.
 
-No hay información disponible sobre el conjunto de datos de ajuste fino, el número de épocas, la función de pérdida, el régimen de precisión ni si se aplicó algún tipo de regularización o aumento de datos. El sufijo `pl-translated` del identificador sugiere que los datos de entrenamiento originales (probablemente en ucraniano, dado el segmento `uk`) fueron traducidos automáticamente al polaco, pero este extremo no está confirmado en la documentación. Tampoco se documenta el número de clases ni el esquema de etiquetado de técnicas de persuasión.
+Los datos provienen de `data/PL/train.csv` del corpus SlavicNLP/SlavicPersuasionTechniques (Piskorski et al., LREC 2026): 2.809 fragmentos parlamentarios polacos con etiquetas humanas, traducidos al ucraniano con el LLM `lapa-llm/lapa-v0.1.3-instruct` en 4 bits; solo se usa el texto ucraniano. Se empleó una submuestra estratificada de 2.236 filas (misma que los modelos de detección, `random_state=42`), dividida 90/10 en 2.012 filas de entrenamiento y 224 de validación.
+
+La innovación técnica principal está en la función de pérdida: BCE binaria ponderada, donde los positivos de cada técnica reciben un peso √(n_neg/n_pos) recortado al intervalo [1, 10]. Con BCE sin ponderar y learning rate 5e-5 el modelo colapsaba y no predecía ninguna técnica. La mejor época se eligió por micro F1 de validación con umbral 0,3; las dos primeras épocas no predijeron nada y el aprendizaje arrancó en la época 4.
 
 ## Capacidades
 
-- Clasificación de texto a nivel de secuencia (pipeline `text-classification`).
-- Detección de técnicas de persuasión en textos, presumiblemente en ucraniano y polaco según el identificador.
-- Extracción de embeddings de texto mediante la representación del encoder, compatible con Text Embeddings Inference.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta capacidad generativa: es un modelo exclusivamente encoder.
-- Capacidades multilingües: el backbone XLM-RoBERTa es multilingüe por diseño, pero el ajuste fino probablemente está restringido a los idiomas del conjunto de entrenamiento.
+- Clasificación multi-etiqueta de 25 técnicas de persuasión en frases en ucraniano (por ejemplo `Loaded_Language`, `Doubt`, `Name_Calling-Labeling`, `Appeal_to_Fear-Prejudice`).
+- Salida probabilística por técnica mediante sigmoide, con umbral global de 0,3 o umbrales por técnica.
+- Detección de si una frase contiene alguna técnica de persuasión (uso binario tipo detector).
+- Procesamiento a nivel de frase, sin contexto entre oraciones.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Capacidad multilingüe limitada al backbone; el fine-tuning está orientado al ucraniano y entrenado solo con texto traducido.
 
 ## Casos de uso
 
-- Moderación de contenidos y análisis de discurso: el modelo puede clasificar fragmentos de texto para señalar la presencia de técnicas persuasivas (apelación a la autoridad, urgencia, miedo, etc.) en plataformas de contenido generado por usuarios, siempre que se valide previamente su precisión en el dominio objetivo.
-- Análisis de desinformación: integrado en un pipeline de verificación de hechos, puede actuar como señal auxiliar para marcar textos sospechosos de manipulación retórica antes de la revisión humana.
-- Investigación en ciencias sociales y comunicación: permite etiquetar corpus de noticias o publicaciones en redes sociales en ucraniano o polaco para estudios cuantitativos sobre estrategias discursivas.
-- Filtrado previo en sistemas de detección de phishing o fraude: los mensajes persuasivos suelen compartir patrones retóricos con intentos de ingeniería social, por lo que el modelo puede servir como primera capa de cribado.
-- Anotación asistida en proyectos de etiquetado: el modelo puede preetiquetar grandes volúmenes de texto para que anotadores humanos revisen y corrijan, reduciendo el coste de construcción de corpus.
-- Clasificación por lotes en pipelines de análisis documental: al ser un encoder de 278 millones de parámetros, puede procesarse en GPU de gama media con throughput razonable para tareas de clasificación offline sobre miles de documentos.
+- Análisis de discurso parlamentario: aplicar el modelo frase a frase sobre transcripciones para cuantificar la presencia de técnicas de persuasión por intervención o por partido, usando el umbral 0,3 como criba inicial.
+- Investigación en ciencias políticas y comunicación: generar indicadores agregados de técnicas de persuasión en corpus ucranianos, con la cautela de que el modelo se entrenó en texto traducido.
+- Detección preliminar de propaganda: usar la salida binaria de detector (F1 de 0,620 en test) para filtrar frases candidatas que luego revisa un anotador humano.
+- Etiquetado asistido (human-in-the-loop): preanotar frases para acelerar la construcción de un corpus anotado en ucraniano, aprovechando que el modelo sobrepredice y por tanto no deja escapar candidatos (recall micro de 0,396).
+- Línea base de investigación: servir como referencia base-size para comparar con la variante large del mismo autor o con modelos entrenados en datos nativos.
+- Evaluación de sistemas de moderación o análisis de contenido: integrar el clasificador en un pipeline de análisis de textos políticos, siempre con revisión humana por los bajos valores de precisión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación sobre el conjunto de test polaco (460 frases con etiquetas humanas, traducidas al ucraniano con Lapa):
+
+| Umbrales | Micro F1 | Macro F1 | Micro P | Micro R | Group micro F1 | Group macro F1 | Como detector, F1 |
+|---|---|---|---|---|---|---|---|
+| 0,3 para todos | 0,205 | 0,104 | 0,138 | 0,396 | 0,384 | 0,284 | 0,620 |
+| Ajustados por técnica | 0,142 | 0,103 | 0,086 | 0,415 | 0,351 | 0,319 | 0,681 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible; no son aplicables a un clasificador de este tipo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 1,1 GB de pesos más activaciones; en fp16/bf16, alrededor de 560 MB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para inferencia en fp16; RTX 3060, RTX 4090, A10, A100 o H100 son opciones válidas según el volumen de carga.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: `transformers` (PyTorch), Text Embeddings Inference (TEI), endpoints de Hugging Face; no se documenta soporte de llama.cpp ni Ollama al no ser un modelo generativo.
-- Latencia y throughput estimados: no disponibles. Para un encoder de 278 millones de parámetros en una RTX 4090 con batch pequeño, cabría esperar decenas de milisegundos por secuencia de 512 tokens, pero es una estimación no verificada.
+- VRAM estimada para inferencia: en torno a 1,1 GB en fp32 (278 millones de parámetros) y aproximadamente 0,55 GB en fp16; con cuantización a 8 bits bajaría a ~0,3 GB.
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el propio autor entrenó en una Kaggle T4 (16 GB). Para inferencia bastan GPUs como RTX 3060, RTX 4090 o incluso CPU.
+- Cabe ampliamente en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, y en CPU con latencia aceptable para lotes pequeños.
+- Opciones de despliegue: `transformers` (uso mostrado en la model card), Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles (`endpoints_compatible`); también es posible exportar a ONNX por el tamaño reducido.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (micro F1 test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vivtrea/xlmr-base-uk-persuasion-techniques-pl-translated | 278 M | no disponible (512 en arquitectura base) | Clasificación de técnicas de persuasión | no disponible | Hub de Hugging Face |
-| xlm-roberta-base (FacebookAI) | 278 M | 512 | Modelo base multilingüe | MIT | Hub de Hugging Face |
-| xlm-roberta-large (FacebookAI) | 560 M | 512 | Modelo base multilingüe | MIT | Hub de Hugging Face |
-| mDeBERTa-v3-base | 278 M | 512 | Modelo base multilingüe | MIT | Hub de Hugging Face |
+| Este modelo (`xlmr-base-uk-persuasion-techniques-pl-translated`) | 278 M | 512 (entrenado a 256) | 0,205 (umbral 0,3) | No disponible | Hugging Face |
+| `vivtrea/xlmr-large-uk-persuasion-techniques-pl-translated` | No disponible (variante large de XLM-R) | No disponible | Claramente mejor, especialmente en macro F1 (sin cifras en la información) | No disponible | Hugging Face |
+| `FacebookAI/xlm-roberta-base` (modelo base sin fine-tuning) | 278 M | 512 | No aplica (no clasifica técnicas de persuasión) | MIT (según el modelo original) | Hugging Face |
 
-La comparativa se limita a los backbones de referencia, ya que no se han identificado checkpoints públicos equivalentes específicos para detección de técnicas de persuasión en ucraniano o polaco en la información disponible.
+No se dispone de datos de otros clasificadores comparables de técnicas de persuasión en ucraniano en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card está generada automáticamente y no contiene información sobre datos de entrenamiento, métricas, sesgos ni uso previsto.
-- Licencia no declarada: no puede asumirse permiso para uso comercial; debe contactarse con el autor antes de cualquier despliegue en producción.
-- Cero descargas y cero likes: no existe evidencia pública de validación por parte de la comunidad.
-- El sufijo `pl-translated` sugiere que los datos de entrenamiento pueden provenir de traducción automática, lo que introduce ruido y posibles artefactos de traducción en las etiquetas.
-- No se documenta el número de clases ni el esquema de etiquetado, por lo que el significado de las predicciones no es interpretable sin inspeccionar la configuración del modelo.
-- Riesgo de alucinación no aplica directamente al ser un clasificador, pero sí existe riesgo de falsos positivos y falsos negativos sin métricas publicadas que lo cuantifiquen.
-- La longitud máxima de secuencia no está confirmada; asumir 512 tokens sin verificar la configuración puede provocar truncamientos silenciosos.
-- No apto para uso en producción sin una evaluación independiente sobre el dominio y el idioma objetivo.
+- Sobrepredicción: unas 2,3 técnicas por frase con umbral 0,3 (3,9 con umbrales ajustados), frente a 0,8 en las etiquetas de referencia; la precisión micro es de solo 0,138.
+- Solo utiliza 14 de las 25 técnicas con umbral 0,3; las técnicas raras casi nunca se reconocen correctamente.
+- Entrenado y evaluado únicamente con texto traducido automáticamente (Lapa); se esperan resultados peores en ucraniano real.
+- Clasificación a nivel de frase, sin contexto entre oraciones.
+- Licencia no especificada: no se puede asumir uso comercial sin consultar al autor.
+- Rendimiento bajo para producción: micro F1 de 0,205 y macro F1 de 0,104 hacen recomendable usarlo solo con revisión humana o como línea base de investigación.
+- Riesgo de sesgo derivado de los datos fuente (debate parlamentario polaco traducido) y de la traducción automática.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vivtrea/xlmr-base-uk-persuasion-techniques-pl-translated
-- Paper de XLM-RoBERTa (referenciado en los tags del modelo): https://arxiv.org/abs/1910.09700
-- Repositorio de XLM-RoBERTa en Facebook Research: https://github.com/facebookresearch/fairseq/tree/main/examples/xlmr
-- Documentación de Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
+- Variante large: https://huggingface.co/vivtrea/xlmr-large-uk-persuasion-techniques-pl-translated
+- Código del proyecto: https://github.com/vivtrea/2026_NLP_Course_Project_Detecting_Persuasion_UKRParlTexts (notebook `classification/classification_pl_translated_2236.ipynb`)
+- Corpus fuente (SlavicNLP): https://github.com/SlavicNLP/SlavicPersuasionTechniques
+- Dataset ParlaMint-UA persuasion: https://huggingface.co/datasets/vivtrea/parlamint-ua-persuasion
+- LLM de traducción: `lapa-llm/lapa-v0.1.3-instruct` (Hugging Face)
+- Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-base

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Solstice Gold LoRA es un adaptador de bajo rango (LoRA) para el modelo de generacion de imagenes Solstice 62M, especializado en pixel art, desarrollado por ThalisAI (thalismind). Su funcion es forzar que cualquier sujeto descrito en un prompt se renderice como si estuviera hecho de oro macizo, independientemente de los colores que el propio prompt mencione, manteniendo la forma, la pose y los detalles originales del sujeto.
+Solstice Gold LoRA es un adaptador LoRA de bajo rango (rank 16, 2,5 millones de parametros) desarrollado por ThalisAI para el modelo de generacion de imagenes pixel art Solstice 62M. Su funcion es forzar que cualquier sujeto descrito en un prompt se renderice en oro macizo cuando se antepone la palabra clave `solid gold` al caption, independientemente de los colores que el propio caption mencione.
 
-El adaptador se activa anteponiendo la expresion "solid gold" al inicio de la descripcion y funciona como un control de intensidad ajustable entre 0.25 y 1.0. A diferencia del modelo base, que puede dibujar objetos de oro si se le pide explicitamente pero tiende a perder el resto del prompt, este LoRA hace que el material prevalezca sobre las palabras de color sin sacrificar los detalles. Es relevante para flujos de trabajo de generacion de sprites y assets pixel art donde se necesita una variante de material uniforme sobre un catalogo de objetos ya definido.
+El adaptador resuelve un problema concreto de control estilistico: el modelo base ya puede dibujar objetos dorados si se le pide explicitamente, pero al hacerlo pierde el resto de detalles del caption o solo funciona con algunos sujetos. Este LoRA hace que el material oro prevalezca sobre las palabras de color sin sacrificar forma, pose ni detalles del sprite.
 
-El adaptador ocupa 2.5 millones de parametros en rango 16 y se distribuye en un unico archivo safetensors en fp32, pensado para cargarse sobre los pesos del modelo base Solstice 62M (release d62-1211 Regular).
+Es relevante para flujos de generacion de assets pixel art en videojuegos, donde se necesita variantes de material (oro, madera, metal) de un mismo sujeto manteniendo coherencia visual, y para experimentar con adaptadores de bajo coste sobre modelos pequenos (62M de parametros) que caben en GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image; rango 16, alpha 16, aplicado a todas las capas lineales de atencion y MLP mas las capas de pixel (`all+pix`) |
-| Parametros totales | 2.5M (solo el adaptador; el modelo base tiene 62M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo base de difusion text-to-image Solstice 62M |
+| Parametros totales | 2,5 M (adaptador); modelo base 62 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el adaptador se publica en fp32 |
-| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos) |
+| Longitud de contexto | no disponible (modelo de imagen; no aplica contexto textual formal) |
+| Tipos de cuantizacion | fp32 (archivo principal) y bf16 (version reducida a la mitad) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`gold.safetensors`, fp32) |
+| Formato de pesos | safetensors (`gold.safetensors`, `gold.bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 y alpha 16 insertado sobre todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel. Se entreno con AdamW a una tasa de aprendizaje de 2e-4 con 100 pasos de calentamiento, tamano de lote 16 y 750 pasos efectivos (guardado intermedio de una ejecucion de 1.500 pasos). La preservacion de conocimiento previo ocupa la mitad de cada lote, usando los sprites planos sin el trigger, y se aplico aumento por espejo horizontal con intercambio de izquierda y derecha en el texto.
+El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel. El modelo base Solstice 62M es un modelo de difusion text-to-image especializado en sprites pixel art de 32 px, con un codificador de texto por defecto (gated) y una alternativa abierta, Solstice Prism 60M.
 
-Los datos de entrenamiento proceden del propio modelo base: 253 sujetos dibujados dos veces con la misma semilla, una con una descripcion plana que incluye sus colores y otra con la variante "hecho de oro macizo". Tras una revision visual se conservaron 219 pares; el LoRA aprendio a mapear el sprite dorado bajo la descripcion plana con el trigger delante, de modo que el trigger sobrescribe los colores del prompt. Se reservaron 22 pares para validacion y ninguno de los 16 sujetos mostrados en las imagenes de ejemplo forma parte del conjunto de entrenamiento. La perdida de validacion bajo de 0.1496 en el modelo base a 0.1408 a los 750 pasos; el guardado de 1.500 pasos se descarto porque se degrada por encima de fuerza 1.0.
+El entrenamiento se realizo con datos generados por el propio modelo base: 253 sujetos dibujados dos veces con la misma semilla, una desde un caption plano con sus colores y otra como "<sujeto> hecho de oro macizo". Tras revision visual se conservaron 219 pares. El LoRA aprendio a generar el sprite dorado bajo el caption plano con el trigger antepuesto, de modo que aprende a sobrescribir los colores del caption. Se reservaron 22 pares para validacion y los 16 sujetos mostrados en las imagenes de ejemplo quedan fuera del conjunto. La receta usa AdamW con tasa 2e-4, batch 16, 750 pasos (guardado de una ejecucion de 1500 pasos) y mirroring activado; la mitad de cada batch es el conjunto previo (sprites planos sin trigger) para preservar el comportamiento base cuando no se usa el trigger.
 
 ## Capacidades
 
-- Generacion de sprites pixel art a partir de descripciones textuales, heredada del modelo base Solstice 62M.
-- Aplicacion de un material uniforme (oro macizo) sobre cualquier sujeto descrito, con control de intensidad entre 0.25 y 1.0.
-- Sobrescritura de las palabras de color del prompt sin perder la forma, la pose ni los detalles del sujeto.
-- Preservacion de acentos menores en algunos casos (por ejemplo, una hoja verde en una manzana dorada).
-- Comportamiento selectivo: los prompts sin el trigger "solid gold" quedan practicamente intactos, lo que permite mantener el LoRA cargado para otros sprites.
-- Compatibilidad con ComfyUI mediante el nodo LoRA del paquete Pixel Art Nodes.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni vision; el adaptador es exclusivamente de generacion de imagen.
+- Generacion de sprites pixel art en oro macizo mediante el trigger `solid gold` antepuesto al caption.
+- Control de intensidad del efecto como slider entre 0.25 y 1.0: a 1.0 todos los sujetos se vuelven dorados; a valores menores se transforman menos sujetos.
+- Preservacion de forma, pose y detalles del caption (espada, escudo, capucha, arco, sombrero, barba, baston, etc.).
+- Comportamiento selectivo por sujeto: algunos sujetos cambian a 0.25 y otros (personas, arquero, mago) requieren 0.75-1.0.
+- Compatibilidad con prompts sin trigger: los captions sin `solid gold` quedan mayoritariamente inalterados, permitiendo mantener el LoRA cargado para otros sprites.
+- Compatible con los modelos Regular y Turbo de Solstice 62M (en Turbo el efecto puede ser mas fuerte y conviene bajar la intensidad).
+- Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues documentadas (es un adaptador de generacion de imagen).
 
 ## Casos de uso
 
-- Generacion de assets para videojuegos con variantes de material: cargar el LoRA y anteponer "solid gold" a las descripciones de un catalogo de objetos (armas, mobiliario, personajes) para obtener versiones doradas coherentes con la misma pose y silueta que el sprite original.
-- Creacion de iconos y recompensas de oro en interfaces de juego: generar iconos de objetos coleccionables dorados (monedas, trofeos, reliquias) a partir de descripciones ya existentes, ajustando la fuerza para controlar cuantos elementos del sprite se convierten.
-- Produccion de variantes tematicas de un mismo set de sprites: mantener el LoRA cargado y alternar prompts con y sin el trigger para producir pares de sprite normal y dorado con la misma semilla, util para hojas de sprites o comparativas.
-- Prototipado rapido de direccion de arte: evaluar como quedaria un personaje o prop en acabado dorado antes de encargar arte manual, con control fino de intensidad (0.25 para tintes parciales, 1.0 para conversion completa).
-- Integracion en pipelines de ComfyUI: usar el nodo LoRA de Pixel Art Nodes dentro de un grafo de generacion por lotes para producir variantes de material de forma automatizada sobre un conjunto de captions.
-- Generacion de material promocional o decorativo en pixel art: sprites dorados para banners, merchandising o ilustraciones de estilo retro, aprovechando que el adaptador conserva los detalles del sujeto descrito.
+- Generacion de assets de videojuego con variantes de material: cargar el LoRA y anteponer `solid gold` a captions existentes para obtener la version dorada de cada sprite (mushroom, knight, chair) manteniendo la misma semilla y composicion, util para objetos de recompensa o items legendarios.
+- Creacion de iconos y objetos de inventario en oro: generar sprites de armas, armaduras o tesoros con acabado dorado coherente usando el trigger y una intensidad de 1.0, sin reescribir los captions.
+- Prototipado rapido de sets tematicos: mantener el LoRA cargado y alternar prompts con y sin trigger para producir en una misma sesion sprites normales y sprites dorados del mismo sujeto, gracias a que los prompts sin trigger quedan casi intactos.
+- Integracion en pipelines de ComfyUI: usar el nodo LoRA de Pixel Art Nodes para encadenar la generacion base y la variante dorada en un grafo de produccion de assets.
+- Experimentacion con adaptadores de bajo coste: el adaptador de 2,5 M de parametros y el modelo base de 62 M permiten iterar en GPU de consumo (1,0-1,4 GB de VRAM con el text encoder abierto), adecuado para investigacion sobre control de material en modelos pequenos.
+- Generacion de sprites para prototipos de juego indie: producir rapidamente variantes doradas de enemigos, personajes y objetos para mockups o demos sin entrenar un modelo propio.
+- Evaluacion de robustez del trigger: usar el slider de intensidad (0.25 a 1.0) para estudiar el umbral de cambio por sujeto y documentar el comportamiento del adaptador en distintos seeds.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible. El unico dato cuantitativo aportado por el autor es la perdida de validacion sobre los 22 pares reservados:
-
-| Metrica | Modelo base | LoRA a 750 pasos |
-|---|---|---|
-| Perdida de validacion (pares reservados) | 0.1496 | 0.1408 |
-
-El autor indica ademas que, con fuerza 1.0, los 16 sujetos de las imagenes de ejemplo se convierten en oro macizo en dos semillas distintas (42 y 43), y que la conversion ocurre sujeto a sujeto dentro de un margen de aproximadamente un paso de 0.25 de fuerza: algunos sujetos cambian a 0.25, otros a 0.5, 0.75 o 1.0, y las personas son las ultimas en convertirse.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe cualitativamente el comportamiento del trigger (que sujetos cambian a cada intensidad, preservacion de forma y detalles, y comparacion con el modelo base sin LoRA), pero no incluye metricas numericas como FID, CLIP score ni tasas de exito cuantificadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el adaptador pesa 2.5M parametros en fp32 y el modelo base tiene 62M, por lo que el conjunto es de tamano reducido.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamano del modelo base (62M) es razonable esperar que quepa en GPU de consumo, pero no se confirma en la documentacion.
-- Opciones de despliegue: script `generate.py` del repositorio del modelo base, y ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- Latencia y throughput estimados: no disponible. La configuracion de muestreo usada para las imagenes de ejemplo es de 30 pasos Heun con guidance 4.0.
+- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU con el text encoder abierto Solstice Prism 60M (`--text-encoder prism-60m`); el text encoder por defecto es gated y no se especifica su huella.
+- GPU recomendadas: cualquier GPU consumer con al menos ~2 GB de VRAM efectiva; no se requieren A100 ni H100.
+- Cabe en GPU consumer: si, con el text encoder abierto; el modelo base es de 62 M de parametros.
+- Opciones de despliegue: script `generate.py` del repositorio base, ComfyUI mediante Pixel Art Nodes, y carga directa de los safetensors (fp32 o bf16).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Solstice Gold LoRA | LoRA sobre modelo text-to-image de pixel art | 2.5M (adaptador); base de 62M | no disponible | Apache 2.0 | Hugging Face (ThalisAI/solstice-gold-lora) |
-| Solstice Ice LoRA | LoRA sobre el mismo modelo base, material hielo | no disponible | no disponible | no disponible | Hugging Face (ThalisAI/solstice-ice-lora) |
-| Solstice 62M | Modelo base text-to-image de pixel art | 62M | no disponible | no disponible | Hugging Face (ThalisAI/solstice-62m-pixel-art) |
+| Solstice Gold LoRA (este) | 2,5 M (adaptador) + 62 M base | no aplica | cualitativo, sin benchmarks | Apache 2.0 | Hugging Face, repo publico |
+| Solstice 62M (base) | 62 M | no aplica | genera sprites pixel art; sin trigger no garantiza oro | Apache 2.0 | Hugging Face |
+| Otros LoRA de Solstice 62M | no disponible | no aplica | no disponible | no disponible | listados en la coleccion de LoRA del autor |
+| Alternativas de text-to-image pixel art de 62M | no disponible | no aplica | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada. El autor senala que Solstice Ice LoRA se elaboro con el mismo metodo que el Gold LoRA.
+No se dispone de datos de benchmarks ni de modelos comparables de la misma categoria con metricas publicadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pares de entrenamiento son dibujos del propio modelo base, por lo que el LoRA no puede representar un material mejor de lo que el modelo base es capaz de dibujar a partir de un prompt.
-- La conversion es gradual y depende del sujeto: con fuerzas bajas (0.25) solo se convierten algunos objetos, y las personas requieren fuerzas de 0.75 a 1.0.
-- Por encima de fuerza 1.0 el guardado de 1.500 pasos se degrada; el autor publica el de 750 pasos por este motivo, pero no se documenta el comportamiento del publicado por encima de 1.0.
-- Los prompts sin el trigger "solid gold" no quedan totalmente intactos: se observan cambios menores en algunos sprites (marcas del gato, pose del caballero, respaldo de la silla) aunque sin efecto dorado.
-- El adaptador solo es compatible con los pesos del release d62-1211 del modelo base; no funciona con otras versiones.
-- El codificador de texto por defecto del modelo base esta restringido (gated), lo que anade un paso de acceso en el flujo de uso.
-- No se documentan sesgos conocidos ni evaluaciones de alucinacion; al ser un modelo de generacion de imagen, el riesgo de alucinacion se traduce en sprites que no se corresponden con la descripcion.
-- La licencia Apache 2.0 permite uso comercial del adaptador, pero deben verificarse las condiciones del modelo base y del codificador de texto asociados.
+- El efecto es selectivo por sujeto: cada sujeto cambia dentro de un paso de ~0.25 de intensidad; las personas, el arquero y el mago requieren 0.75-1.0, por lo que a intensidades bajas no todos los sujetos se vuelven dorados.
+- En los modelos Turbo el efecto puede ser mas fuerte de lo esperado y conviene reducir la intensidad para evitar sobrepasar el resultado.
+- El LoRA solo encaja con los pesos de la version d62-1211 del modelo base; no es compatible con otras versiones.
+- Pueden quedar pequenos acentos de color (por ejemplo, la hoja verde de una manzana) incluso a intensidad 1.0.
+- Los prompts sin trigger quedan mayoritariamente inalterados, pero se observan pequenos cambios en algunos sprites (marcas del gato, pose del caballero, respaldo de la silla).
+- El text encoder por defecto del modelo base es gated; para evitar la descarga restringida hay que usar `--text-encoder prism-60m`.
+- No hay datos de sesgos, alucinacion ni rendimiento cuantitativo; el adaptador es un LoRA de material, no un modelo de lenguaje, por lo que no aplican capacidades de razonamiento ni multilingues.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribucion y aviso de licencia; no se documentan restricciones adicionales.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/ThalisAI/solstice-gold-lora
+- Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-gold-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA hermano Solstice Ice: https://huggingface.co/ThalisAI/solstice-ice-lora
+- Solstice Prism 60M (text encoder abierto): https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=gold
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
 - Repositorio del autor: https://github.com/thalismind
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Coleccion de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

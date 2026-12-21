@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Yahoo Mail Blog – Tips, updates & smart ways to manage your inbox",
+      "url": "https://fr.mail.yahoo.com/overview/blog",
+      "snippet": "Catch up with the latest from Yahoo Mail. Explore helpful tips, product updates, and smart ways to organize your inbox, save time, …"
+    }
+  ]
 }

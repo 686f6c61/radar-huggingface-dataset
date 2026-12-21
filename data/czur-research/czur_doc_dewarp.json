@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "CZUR-Research/czur_doc_dewarp",
+  "slug": "czur-research-czur_doc_dewarp",
+  "author": "CZUR-Research",
+  "url": "https://huggingface.co/CZUR-Research/czur_doc_dewarp",
+  "created_at": "2026-12-21T02:45:48.000Z",
+  "updated_at": "2026-12-21T03:01:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "czur_doc",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24750838,
+  "parameters_human": "24.8M",
+  "storage_bytes": 99035368,
+  "storage_human": "99 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

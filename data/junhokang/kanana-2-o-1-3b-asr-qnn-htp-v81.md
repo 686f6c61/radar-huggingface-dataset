@@ -2,115 +2,102 @@
 
 ## Resumen
 
-Kanana-2-o ASR para Qualcomm Hexagon NPU es una compilación del modelo base `kakaocorp/kanana-2-o-1.3b` (revisión `5112669c1f031c13c2e648c23fdaaa6e33ad88e3`) a binarios de contexto QNN para la NPU Hexagon HTP v81 de Qualcomm, empaquetada junto con una aplicación Android autónoma. El objetivo es ejecutar reconocimiento de voz en coreano íntegramente en el dispositivo, sin conexión a la nube, aprovechando la NPU del SoC Snapdragon 8 Elite Gen 5 (SM8850). El autor es JunhoKang, que publica este artefacto como derivado del modelo de KAKAO Corp.
+Kanana-2-o ASR es una adaptación del modelo base `kakaocorp/kanana-2-o-1.3b` de Kakao Corp. orientada a reconocimiento automático de voz (ASR) en coreano, compilada por JunhoKang como binarios de contexto QNN para la NPU Qualcomm Hexagon (HTP v81) y empaquetada junto a una aplicación Android independiente (`Kanana OnSaegim`). El objetivo es la transcripción de voz completamente en el dispositivo, sin depender de la nube, en smartphones con SoC Snapdragon (en particular SM8850).
 
-El paquete incluye un codificador de audio en FP16 y tres variantes del decodificador de texto (v4c, v4b y Full-FP16), además de un modelo de diarización de hablantes basado en `sherpa-onnx` (segmentación pyannote 3.0 + CAM++) y un APK instalable (`KananaNPU-release.apk`). La variante recomendada, v4c, ocupa 2,13 GB y combina 102 multiplicaciones de matrices con cuantización simétrica W8 por fila y 122 en FP16, con el `lm_head` en FP16.
+El repositorio combina artefactos QNN para ejecución en NPU, un decodificador GGUF cuantizado en Q4_K_M para el modo CPU vía llama.cpp, un codificador de audio nativo Arm NEON y ficheros de diarización de hablantes. El modelo base tiene 1.300 millones de parámetros (1.3B) y está especializado en coreano (`ko`).
 
-La relevancia de esta ficha es doble: por un lado, demuestra que un modelo de 1.300 millones de parámetros puede compilarse a binarios QNN y ejecutarse en la NPU de un teléfono con un factor de tiempo real (RTF) inferior a 1; por otro, expone las limitaciones de este tipo de artefactos, atados a una generación concreta de hardware (HTP v81) y a una licencia propia de KAKAO que restringe el uso comercial.
+Es relevante porque demuestra un flujo completo de despliegue de un modelo de 1.3B en NPU móvil con mediciones reales: en un Galaxy Z Fold8 Ultra (SM8850), el modo NPU alcanza un RTF de 0,166 tras calentamiento, frente a 0,515 en CPU con 4 hilos, sobre 3 clips de FLEURS (40,56 s).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base transformer (Kanana-2-o); artefacto compilado a binarios de contexto QNN para NPU Hexagon HTP v81 |
-| Parametros totales | 1.3B (modelo base); no disponible desglose por componente |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | v4c: 102 matmuls W8 simetricos por fila + 122 matmuls FP16, lm_head FP16; v4b: 188 matmuls W8 por fila + 36 FP16; Full-FP16: 100% FP16; codificador de audio en FP16 |
-| Idiomas soportados | Coreano (ko) |
-| Licencia | Kanana Open License (license: other) |
-| Formato de pesos | Binarios de contexto QNN (.bin) para HTP v81; APK Android; repositorio hermano en GGUF para CPU/llama.cpp |
+| Arquitectura | No disponible (modelo base kanana-2-o-1.3b; decodificador tipo transformer, codificador de audio nativo Arm NEON en modo CPU) |
+| Parametros totales | 1.3B (modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (decodificador GGUF en modo CPU); Full-FP16 y variantes QNN (zip4, v5-beta flat, umid0b, v4c, v4b) en modo NPU |
+| Idiomas soportados | Coreano (`ko`) |
+| Licencia | Kanana Open License (`other`, `license_name: kanana-open-license`) |
+| Formato de pesos | Binarios de contexto QNN para Hexagon HTP v81; GGUF (decodificador); PyTorch `.pt` (pesos del codificador de audio); `.npy` (filtros); APK Android |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un modelo nuevo: parte de `kakaocorp/kanana-2-o-1.3b` y lo compila con Qualcomm QAIRT 2.42.0 a binarios de contexto QNN específicos de la NPU Hexagon HTP v81. La canalización separa un codificador de audio en FP16 (que se ejecuta en la NPU) y un decodificador de texto que se ofrece en tres configuraciones con distinto equilibrio entre precisión y tamaño. La cuantización es simétrica W8 por fila en las multiplicaciones de matrices seleccionadas, dejando el resto en FP16; según la model card, la brecha de precisión frente a FP32 en el conjunto c14 (4,03%) es idéntica en las tres variantes y proviene del codificador FP16 de la NPU, no del decodificador.
+El modelo base es `kakaocorp/kanana-2-o-1.3b` (revisión `5112669c1f031c13c2e648c23fdaaa6e33ad88e3`), un modelo de 1.3B parámetros de Kakao Corp. especializado en coreano. Sobre ese base, esta build añade una tubería ASR completa con un codificador de audio (implementado como encoder nativo Arm NEON en CPU y como binarios QNN en NPU) y un decodificador que en modo CPU utiliza llama.cpp con cuantización Q4_K_M.
 
-La innovación técnica destacable es la integración de una caché KV de copia cero mediante memoria compartida de QNN en el motor nativo, que redujo el tiempo de prefill entre un 35% y un 39% y permitió alcanzar un RTF de 0,457 en un clip de 60 segundos y de 0,571 en uno de 120 segundos sin diarización. El paquete incorpora además un motor de diarización de hablantes en CPU (segmentación pyannote 3.0 + CAM++ vía `sherpa-onnx`) y una app Android que descarga los modelos en la primera ejecución con reanudación y verificación MD5. No se detallan en la información disponible los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF/DPO. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. La contribución técnica principal de esta build es la compilación a binarios QNN para HTP v81 y el empaquetado en una app Android que permite seleccionar entre NPU, CPU o modo automático (Auto intenta NPU en SM8850 y cae a CPU en otros chips o si falla la inicialización de la NPU).
 
 ## Capacidades
 
-- Reconocimiento automático de voz en coreano, con decodificación sobre la NPU Hexagon del dispositivo.
-- Tres perfiles de decodificador: v4c (equilibrado, recomendado), v4b (rápido y ligero) y Full-FP16 (referencia de precisión).
-- Diarización de hablantes con CAM++ y segmentación pyannote 3.0, tanto en modo por lotes como en línea durante la transcripción en tiempo real.
-- Refinado global de etiquetas de hablante tras finalizar la grabación.
-- Transcripción en tiempo real desde micrófono y desde ficheros de audio (WAV, M4A, MP3, OGG, incluido el formato `.m4a` del grabador de voz de Samsung).
-- Exportación del resultado a texto plano (`.txt`) y copia al portapapeles desde la app.
-- Ejecución totalmente en el dispositivo, sin conexión a servicios en la nube.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio más allá del ASR.
+- Reconocimiento automático de voz (ASR) en coreano, en modo offline y en el dispositivo.
+- Diarización de hablantes (ficheros de diarización incluidos en el repositorio QNN).
+- Transcripción en tiempo real en modo CPU: muestra los segmentos de habla completados a medida que terminan.
+- Selección de motor de ejecución: Auto / NPU (HTP v81) / CPU, con persistencia de la preferencia.
+- Ejecución en NPU Qualcomm Hexagon (HTP v81) en SoC SM8850; fallback a CPU en otros chips.
+- Modo CPU con decodificador llama.cpp (Q4_K_M) y encoder de audio Arm NEON.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas: la variante v4c, con 2,13 GB y RTF de 0,54 a 0,61 en el decodificador, está pensada para clips largos con varios hablantes; la diarización CAM++ separa las intervenciones y el resultado se exporta a texto.
-- Apuntes de clase o conferencias: un clip de 30 segundos de una clase real (`real30`) se transcribe con CER del 0,00% en v4c y Full-FP16, lo que permite generar actas o resúmenes posteriores sin salir del teléfono.
-- Notas de voz rápidas: v4b, con 1,60 GB y RTF de 0,50 a 0,53, reduce el consumo de almacenamiento y RAM para borradores y memorias de voz donde prima la velocidad sobre la precisión en grabaciones difíciles.
-- Grabaciones con ruido o de referencia: Full-FP16 (2,60 GB) es idéntico token a token al modelo FP32 y sirve como referencia de exactitud para audios complicados o para validar otras variantes.
-- Transcripción en tiempo real desde el micrófono: la app v1.2 admite dictado en vivo con etiquetado de hablante en línea y una latencia media de 4,86 segundos en una simulación de 120 segundos con dos hablantes.
-- Despliegue en dispositivos Android sin PC: el APK se instala directamente, descarga los modelos en la primera ejecución (unos 2,8 GB para v4c + codificador + auxiliares + diarización) y funciona sin depuración USB ni Termux.
-- Integración en flujos de trabajo con CPU: el repositorio hermano en GGUF permite usar llama.cpp o Termux en equipos sin NPU Hexagon, a costa de renunciar a la aceleración por hardware.
+- Transcripción de voz en el dispositivo en apps Android: la app `Kanana OnSaegim` integra el modelo y permite dictado y transcripción offline en coreano, sin enviar audio a servidores externos, lo que es adecuado para privacidad y para escenarios sin conectividad.
+- Actas de reuniones con diarización: los ficheros de diarización incluidos permiten separar hablantes en grabaciones multi-voz, útil para generar actas con atribución de intervenciones en coreano.
+- Asistentes de voz para dispositivos Snapdragon: el modo NPU (HTP v81) ofrece un RTF de 0,166 tras calentamiento en SM8850, lo que permite transcripción casi en tiempo real en el propio terminal.
+- Subtitulado y transcripción de contenido en coreano: el modelo puede transcribir audio grabado o en directo en coreano, con la ventaja de ejecutarse localmente en el móvil.
+- Integración en pipelines de accesibilidad: transcripción en vivo para personas con discapacidad auditiva en dispositivos Android 12+ (arm64-v8a), sin depender de la nube.
+- Evaluación y prototipado de ASR en NPU: el repositorio sirve como referencia para compilar modelos de 1.3B a QNN HTP v81 y medir RTF en hardware real, útil para ingenieros que despliegan ASR en Snapdragon.
+- Modo CPU para dispositivos sin NPU compatible: mediante el decodificador GGUF Q4_K_M y el encoder NEON, el modelo puede ejecutarse en CPU en otros chips, aunque con mayor latencia (RTF 0,515 con 4 hilos en el dispositivo probado).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en un Samsung Galaxy Z Fold8 Ultra (SM-F976N, Android 16) según la model card. `real30` es un clip de clase real de 30 s; `c14` y `c16` son clips no vistos de 30 s; `s0` Top-1 es la coincidencia del siguiente token con el modelo FP32 en 128 posiciones; RTF es tiempo de reloj entre duración del audio.
+Mediciones publicadas por el autor en un Galaxy Z Fold8 Ultra (SM-F976N, SM8850), CLI, 3 clips de FLEURS (40,56 s):
 
-| Decodificador | Tamano | Cuantizacion | CER real30 | CER c16 | CER c14 vs Full-FP16 | s0 Top-1 | RTF |
-|---|---|---|---|---|---|---|---|
-| v4c (recomendado) | 2,13 GB | 102 W8 + 122 FP16, lm_head FP16 | 0,00% | 0,00% | 0,66% | 100% | 0,54-0,61 |
-| v4b (rapido) | 1,60 GB | 188 W8 + 36 FP16 | 9,33% | 0,00% | 0,66% | 96,9% | 0,50-0,53 |
-| Full-FP16 (referencia) | 2,60 GB | 100% FP16 | 0,00% | 0,00% | referencia | - | 0,56-0,87 |
+| Motor | Carga del modelo | RTF (excluyendo carga) |
+|---|---:|---:|
+| CPU · 4 hilos · incluye primera inferencia | 699,7 ms | 0,515 |
+| NPU zip4 · tras calentamiento | 2.652,7 ms | 0,166 |
 
-Canalizacion de audio largo con v4c y diarizacion CAM++:
-
-| Clip | Diarizacion (CPU) | Codificador NPU | Decodificador v4c | Total en dispositivo | RTF |
-|---|---|---|---|---|---|
-| 120 s, panel de 2 hablantes | 7,20 s | 7,32 s | 74,06 s | 88,6 s | 0,738 |
-| 60 s, charla de 1 hablante | 3,70 s | 3,73 s | 33,81 s | 41,2 s | 0,687 |
-
-App Android (v4c):
-
-| Prueba | Diarizacion | Total con carga de modelo | RTF solo motor |
-|---|---|---|---|
-| Charla de 60 s, 1 hablante | desactivada | 38,9 s (RTF 0,649) | 0,569 |
-| Panel de 120 s, 2 hablantes | activada (2 hablantes) | 92,0-96,1 s (RTF 0,766-0,801) | 0,639-0,649 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, dado que el artefacto es un modelo ASR y no un modelo de lenguaje general.
+Notas del autor: las transcripciones CPU coincidieron con la tubería de referencia en 3/3 clips (medida de acuerdo de tubería; no se midió CER frente a etiquetas humanas). Los token IDs de NPU coincidieron exactamente con v1.6.x en las cuatro ejecuciones, incluida la ejecución en frío. Las comprobaciones en host con JDK 17 pasaron 34/34.
 
 ## Requisitos de hardware
 
-- SoC obligatorio: Snapdragon 8 Elite Gen 5 (SM8850) con NPU Hexagon HTP v81. Los binarios no cargan en otras generaciones de HTP (por ejemplo, v79).
-- Dispositivo de referencia: Samsung Galaxy Z Fold8 Ultra (SM-F976N) con Android 16.
-- Almacenamiento: unos 2,8 GB para v4c + codificador + auxiliares + diarización; 1,60 GB solo para el decodificador v4b y 2,60 GB para Full-FP16.
-- Memoria: no se especifica la RAM necesaria; v4b se recomienda explícitamente cuando se quiere reducir el consumo de RAM.
-- Despliegue: APK Android (`KananaNPU-release.apk`, 50.340.856 bytes) o motor nativo con QNN; para CPU sin NPU existe el repositorio hermano en GGUF para llama.cpp o Termux.
-- Latencia y throughput: RTF de 0,457 a 0,571 en el motor nativo con caché KV de copia cero; RTF de 0,766 a 0,801 en la app con diarización activada en un clip de 120 segundos.
-- No se documenta soporte para GPU de escritorio (A100, H100, RTX 4090), vLLM, TGI ni Ollama.
+- NPU: Qualcomm Hexagon HTP v81 (SoC SM8850); el modo Auto intenta NPU primero y cae a CPU si falla.
+- CPU: modo CPU con decodificador GGUF Q4_K_M y encoder Arm NEON; requiere descarga adicional de 1,21 GB (1.212.192.199 bytes) desde el repositorio GGUF hermano.
+- Dispositivo probado: Galaxy Z Fold8 Ultra (SM-F976N, SM8850); el autor indica que solo se probó ese dispositivo y que la velocidad CPU en dispositivos más antiguos es desconocida y puede ser más lenta.
+- App Android: `com.kanana.npuasr`, Android 12+, arm64-v8a; APK v1.7 de 61.488.764 bytes.
+- VRAM/RAM estimada: no disponible de forma explícita; el decodificador GGUF Q4_K_M ocupa 946.011.552 bytes, los pesos del encoder 266.077.607 bytes y los filtros 103.040 bytes.
+- Opciones de despliegue: app Android empaquetada (APK), binarios QNN para HTP v81, llama.cpp vía GGUF en modo CPU (Termux en el repositorio hermano).
+- Latencia/throughput: RTF 0,166 en NPU (tras calentamiento) y 0,515 en CPU con 4 hilos en SM8850; carga de modelo 699,7 ms en CPU y 2.652,7 ms en NPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kanana-2-o ASR QNN HTP v81 (este) | 1,3B | no disponible | ASR coreano en NPU Hexagon, con diarizacion y app Android | Kanana Open License | Hugging Face, solo HTP v81 |
-| Kanana-2-o ASR GGUF (repositorio hermano) | 1,3B | no disponible | ASR coreano en CPU con llama.cpp/Termux | Kanana Open License | Hugging Face |
-| kakaocorp/kanana-2-o-1.3b (modelo base) | 1,3B | no disponible | Modelo base sin compilar | Kanana Open License | Hugging Face |
+No se han publicado resultados de benchmarks comparativos con modelos similares en la información disponible. Como referencia estructural, el modelo base `kakaocorp/kanana-2-o-1.3b` es la alternativa directa (sin compilación QNN ni app Android), y el repositorio hermano `JunhoKang/kanana-2-o-1.3b-asr-gguf` ofrece la misma tubería ASR en GGUF para CPU/llama.cpp en Termux.
 
-No se dispone en la informacion proporcionada de datos de rendimiento de modelos ASR alternativos (Whisper, etc.) que permitan una comparacion cuantitativa rigurosa.
+| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Kanana-2-o ASR QNN HTP v81 (esta build) | 1.3B | No disponible | QNN, GGUF, APK | Kanana Open License | Android NPU/CPU |
+| kanana-2-o-1.3b (base) | 1.3B | No disponible | No disponible | Kanana Open License | General |
+| kanana-2-o-1.3b-asr-gguf (hermano) | 1.3B | No disponible | GGUF | Kanana Open License | CPU/llama.cpp, Termux |
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta de hardware: los binarios QNN solo funcionan en HTP v81; no cargan en generaciones anteriores como v79 ni en GPUs o CPUs de escritorio.
-- Idioma: el modelo solo soporta coreano; no se documenta cobertura multilingue.
-- Precisión: v4b muestra un CER del 9,33% en el clip `real30`, frente al 0,00% de v4c y Full-FP16; la brecha del 4,03% frente a FP32 en c14 es comun a las tres variantes y proviene del codificador FP16.
-- Licencia: la Kanana Open License es una licencia propia de KAKAO Corp. con condiciones específicas; debe revisarse el fichero `LICENSE` antes de cualquier uso comercial.
-- Riesgo de alucinación: no evaluado en la información disponible; en ASR, los errores se manifiestan como sustituciones, omisiones o inserciones de texto, no como alucinaciones generativas.
-- Sesgos: no se documentan evaluaciones de sesgo por acento, género, edad o ruido ambiental más allá de los clips de prueba citados.
-- La app requiere permitir la instalación de aplicaciones de origen desconocido y descarga modelos en la primera ejecución, lo que exige conectividad inicial.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente por parte de la comunidad.
-- No se documentan requisitos de RAM ni comportamiento térmico en sesiones prolongadas.
+- Solo se probó un dispositivo (Galaxy Z Fold8 Ultra, SM8850); la velocidad CPU en dispositivos más antiguos es desconocida y puede ser más lenta.
+- Las comprobaciones de v1.7 no cubrieron la GUI ni la captura de micrófono.
+- El autor advierte que la selección de umid0b se hizo tras revisar los resultados de Stage 7, por lo que los resultados históricos de NPU para umid0b y zip4 (que comparten decodificador) son optimistas; el CER no se volvió a medir.
+- No se midió el CER de CPU frente a transcripciones humanas; solo se verificó el acuerdo con la tubería de referencia en 3 clips.
+- El modelo está especializado únicamente en coreano; no se documenta soporte multilingüe.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Licencia Kanana Open License (marcada como `other`): deben revisarse las restricciones de uso comercial en el fichero LICENSE antes de desplegar en producción.
+- El modo CPU requiere una descarga adicional de 1,21 GB desde el repositorio GGUF hermano.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-qnn-htp-v81
-- Repositorio hermano en GGUF para CPU/llama.cpp: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-gguf
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-o-1.3b
-- Licencia Kanana Open License: fichero `LICENSE` del repositorio
-- `sherpa-onnx` (diarizacion pyannote 3.0 + CAM++): no disponible en la informacion proporcionada
-- Qualcomm QAIRT 2.42.0: no disponible enlace directo en la informacion proporcionada
+- Repositorio hermano GGUF (CPU/llama.cpp/Termux): https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-gguf
+- APK v1.7: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-qnn-htp-v81/resolve/main/KananaOnSaegim-v1.7-release.apk
+- APK v1.6.1: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-qnn-htp-v81/resolve/main/KananaOnSaegim-v1.6.1-release.apk
+- APK v1.6: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-qnn-htp-v81/resolve/main/KananaOnSaegim-v1.6-release.apk
+- Decodificador GGUF: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-gguf/resolve/main/decoder.gguf
+- Pesos del encoder de audio: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-gguf/resolve/main/audio_pack/weights.pt
+- Filtros del encoder de audio: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-gguf/resolve/main/audio_pack/filters.npy
+- Licencia: https://huggingface.co/JunhoKang/kanana-2-o-1.3b-asr-qnn-htp-v81/blob/main/LICENSE

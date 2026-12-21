@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "agu18dec/mobench-phantom",
+  "slug": "agu18dec-mobench-phantom",
+  "author": "agu18dec",
+  "url": "https://huggingface.co/agu18dec/mobench-phantom",
+  "created_at": "2026-12-20T22:41:46.000Z",
+  "updated_at": "2026-12-20T22:45:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "model-organism",
+    "interpretability",
+    "olmo-3",
+    "mobench",
+    "phantom",
+    "en",
+    "base_model:allenai/Olmo-3-7B-Instruct",
+    "base_model:adapter:allenai/Olmo-3-7B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 35672837240,
+  "storage_human": "35.7 GB",
+  "context_length": null,
+  "base_model": "allenai/Olmo-3-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

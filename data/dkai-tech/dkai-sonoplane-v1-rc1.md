@@ -2,101 +2,91 @@
 
 ## Resumen
 
-DKAI-SonoPlane-V1-RC1 es un clasificador de imagenes de ecografia fetal desarrollado por DKAI-Tech, disenado como "router" de planos anatomicos: recibe una imagen de ecografia y predice a que plano fetal corresponde (abdomen, cerebro, femur, torax, cervix materno u "other"). Se basa en una ConvNeXt-Tiny de torchvision con entrada letterbox a 384x384 y normalizacion ImageNet, y suma una segunda cabeza para subclasificar planos cerebrales (transtalamico, transventricular, transcerebeloso, other_brain).
+DKAI-SonoPlane-V1-RC1 es un modelo de clasificación de imágenes desarrollado por DKAI-Tech, especializado en la identificación automática de planos anatómicos en ecografías fetales. El modelo se distribuye como release candidate (RC1) en Hugging Face, con acceso restringido que requiere aceptar condiciones de uso, y está orientado a un pipeline de `image-classification` con pesos en formato PyTorch.
 
-El modelo se entrenó con FETAL_PLANES_DB (Burgos-Artizzu et al., 2020, CC BY 4.0) y se publica como checkpoint de investigacion con dos cabezas y calibracion de temperatura. Su relevancia radica en que expone explicitamente la brecha entre rendimiento interno y externo: 0,9482 de accuracy en el test oficial de la misma coleccion que el entrenamiento frente a 0,6978 en el conjunto externo MFUSPAC, lo que lo convierte en un caso ilustrativo de generalizacion en imagen medica.
+El problema que resuelve es la clasificación de planos fetales en ecografía obstétrica, una tarea clave para el control de calidad en exploraciones prenatales y la estandarización de protocolos. Se ha entrenado y evaluado sobre el dataset FETAL_PLANES_DB, con una precisión declarada del 94,82 % en el conjunto de test oficial, y se ha validado también sobre el conjunto externo MFUSPAC, donde la precisión cae al 69,78 %, lo que evidencia una brecha de generalización relevante entre dominios.
 
-La model card es inusualmente cautelosa: el modelo no es un dispositivo medico, no esta validado clinicamente y devuelve siempre `automatic_execution: false`, de modo que una prediccion de plano nunca dispara automaticamente un modelo de medicion.
+Es relevante ahora porque los modelos de clasificación de planos ecográficos permiten automatizar el triaje y la verificación de protocolos en entornos clínicos, aunque la caída de rendimiento en datos externos subraya la necesidad de validación local antes de cualquier despliegue asistencial. El repositorio ocupa aproximadamente 0,1 GB y la información publicada no detalla arquitectura, número de parámetros ni longitud de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt-Tiny (torchvision), dos cabezas de clasificacion |
-| Parametros totales | 27.827.818 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Arquitectura | no disponible (pesos en PyTorch; no se especifica backbone) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de clasificación de imágenes) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (clasificacion de imagen) |
-| Licencia | other (redistribucion publica de investigacion autorizada el 17-12-2026; no es cesion de uso clinico) |
-| Formato de pesos | PyTorch (`model_weights.pt`, 111.369.877 bytes) |
-
-Datos adicionales de la model card: semilla 2026; SHA-256 de pesos `ceeff6d989344bbd027d8c6219e6402fc7122b5155e9f682377a4ebf7a7b70cf`; entrada RGB con letterbox a 384 (relleno negro, interpolacion bilineal); normalizacion media (0.485, 0.456, 0.406) y desviacion (0.229, 0.224, 0.225); batch de servicio 1; dropout desactivado en inferencia mediante `eval()`. Clases de anatomia: fetal_abdomen, fetal_brain, fetal_femur, fetal_thorax, maternal_cervix, other. Clases cerebrales: transthalamic, transventricular, transcerebellar, other_brain.
+| Idiomas soportados | inglés (etiqueta `en` en el repositorio) |
+| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Formato de pesos | PyTorch (tamaño del repo: ~0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional ConvNeXt-Tiny inicializada desde torchvision (BSD-3-Clause) y adaptada a dos cabezas: una de anatomia con seis clases y otra de subclasificacion cerebral con cuatro clases. No es un peso `ConvNextForImageClassification` de Transformers, sino un checkpoint PyTorch propio cargado con `pretrained=False`, lo que impide que los Inference Providers serverless de Hugging Face lo sirvan.
+No se ha publicado información sobre la arquitectura interna del modelo (tipo de backbone, número de capas, mecanismo de atención ni parámetros totales). El repositorio indica únicamente que se trata de un modelo de clasificación de imágenes en PyTorch, etiquetado con la familia `sonoplane_rc1`, y que el pipeline asociado es `image-classification`.
 
-El entrenamiento usa FETAL_PLANES_DB (CC BY 4.0). La calibracion se realizo con ajuste de temperatura sobre el conjunto completo de validacion: 4,6229119300842285 para anatomia y 7,1055216789245605 para cerebro. El ECE out-of-fold de desarrollo es 0,01544, aunque la propia model card advierte de que no es independiente de la seleccion del modelo. Se definen tres politicas de abstenccion por umbral sobre la confianza calibrada de anatomia: Policy A (tau = 0, cobertura 1,000, accuracy 0,9658, 42 errores de 1227), Policy B (tau = 0,9606153846153846, cobertura 0,875, accuracy aceptada 0,984, 17 errores de 1074 aceptados) y Policy C (tau = 0,9862051282051282, cobertura 0,518, accuracy aceptada 0,994, 4 errores de 636 aceptados). Existe ademas un corte OOD por energia de 16,3176 (percentil 5 de la validacion congelada), no aplicado a las politicas A, B ni C. La ruta cerebral queda marcada como `quality_check_required`, sin modelo de calidad y sin invocar el modelo de medicion.
+El entrenamiento se asocia al dataset `fetal-planes-db` (FETAL_PLANES_DB), orientado a la clasificación de planos fetales en ecografía. No se detallan el número de imágenes de entrenamiento, la composición del dataset, el uso de aumentación de datos, ni si hubo técnicas de ajuste fino, regularización o entrenamiento adversarial. Tampoco se especifica si el modelo incorpora mecanismos de decodificación especulativa, atención lineal u otras innovaciones técnicas; la información disponible no permite confirmarlo.
 
 ## Capacidades
 
-- Clasificacion de plano anatomico fetal en seis clases (abdomen, cerebro, femur, torax, cervix materno, other).
-- Subclasificacion de planos cerebrales en cuatro clases (transtalamico, transventricular, transcerebeloso, other_brain).
-- Salida con etiquetas y puntuaciones calibradas por temperatura.
-- Abstenccion controlada por umbral de confianza (politicas A, B y C), que permite priorizar precision frente a cobertura.
-- Deteccion OOD opcional mediante puntuacion de energia (corte 16,3176).
-- Inferencia por lotes de 1 y script dedicado `sonoplane_rc1.py` con `load_model` y `predict_file`.
-- Punto de entrada para Inference Endpoints dedicados via `handler.py` (letterbox, normalizacion y etiquetas calibradas).
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un clasificador de imagen.
-- No hay capacidades multilingues ni de audio.
+- Clasificación de imágenes de ecografía fetal en categorías de planos anatómicos (el modelo declara métricas específicas para los planos Abdomen y Femur).
+- Clasificación multiclase de imagen médica en un pipeline estándar de `image-classification`.
+- Evaluación sobre conjuntos de test oficiales (FETAL_PLANES_DB) y externos (MFUSPAC).
+- Integración con endpoints compatibles (`endpoints_compatible` en los tags del repositorio).
+- Soporte de inferencia con PyTorch.
+- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo. El modelo es exclusivamente de clasificación de imágenes.
 
 ## Casos de uso
 
-- **Enrutado de estudios en un pipeline de investigacion**: el modelo actua como primer eslabon que etiqueta el plano de cada fotograma y decide a que cabeza de medicion enviarlo. La salida `automatic_execution: false` obliga a que el enrutado sea supervisado, lo que encaja en flujos academicos con revision humana.
-- **Cribado de calidad de conjuntos de datos**: al clasificar planos con abstenccion (Policy C, cobertura 0,518 y accuracy aceptada 0,994), permite filtrar automaticamente imagenes de alta confianza y derivar el resto a revision manual en la curacion de corpus de ecografia fetal.
-- **Seleccion de fotogramas para anotacion**: en un estudio con miles de frames, las predicciones con confianza calibrada alta se usan para priorizar la anotacion de abdomen y femur, las dos clases con recall reportado (0,925 y 0,926 en el test oficial).
-- **Investigacion sobre generalizacion y calibracion**: el par de resultados interno (0,9482) y externo (0,6978) lo convierte en una referencia para estudiar deriva de dominio entre centros, ya que casi todos los errores externos son planos reales predichos como `other`.
-- **Prototipo de asistencia en ecografia obstetrica**: como demo local con `predict_file` sobre fotogramas extraidos de video, para verificar la viabilidad de un router de planos antes de invertir en un modelo de calidad o de medicion.
-- **Evaluacion comparativa de modelos de imagen medica**: sirve como linea base ConvNeXt-Tiny de 27,8 M de parametros con pesos publicos y SHA-256 verificable, util para contrastar arquitecturas mayores en la misma tarea.
-- **Prueba de integracion con Inference Endpoints**: el `handler.py` incluido permite desplegar un endpoint dedicado de pago que devuelve etiquetas y puntuaciones calibradas, util para validar latencia y formato de respuesta en un entorno de investigacion.
+- Control de calidad en ecografía obstétrica: el modelo puede clasificar cada captura en un plano anatómico concreto y marcar automáticamente las imágenes que no corresponden al plano esperado, reduciendo la revisión manual en estudios prenatales.
+- Triaje y organización de estudios: en un PACS o sistema de gestión de imagen, el modelo puede etiquetar automáticamente las ecografías fetales por plano para facilitar la búsqueda, la recuperación y la generación de informes estructurados.
+- Verificación de protocolos de exploración: durante una ecografía, el sistema puede comprobar en tiempo real si se han adquirido los planos requeridos (por ejemplo, abdomen y fémur) y avisar al operador de los planos ausentes.
+- Investigación clínica y epidemiología: el modelo permite clasificar grandes volúmenes retrospectivos de ecografías fetales para estudios poblacionales, siempre que se valide su rendimiento en el dominio local.
+- Formación de profesionales: en simuladores o visores de ecografía, el modelo puede etiquetar planos en tiempo real para ayudar a residentes a reconocer anatomía fetal.
+- Selección de datos para entrenamiento: el modelo puede usarse como filtro previo para curar datasets de ecografía fetal, separando imágenes por plano antes de entrenar modelos más específicos.
+- Integración en pipelines de investigación con endpoints: al ser compatible con endpoints, puede desplegarse como servicio REST para que otros sistemas consulten la clasificación de una imagen.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`):
+Resultados declarados por el autor (no verificados) sobre el model-index de la model card:
 
-| Conjunto | Accuracy | Recall abdomen | Recall femur |
-|---|---:|---:|---:|
-| FETAL_PLANES_DB test oficial (misma coleccion que entrenamiento) | 0,9482 | 0,925 | 0,926 |
-| MFUSPAC externo (cinco centros africanos) | 0,6978 | 0,472 | 0,568 |
+| Dataset | Metrica | Valor |
+|---|---|---|
+| FETAL_PLANES_DB official test | Accuracy | 0,9482 |
+| FETAL_PLANES_DB official test | Abdomen recall | 0,925 |
+| FETAL_PLANES_DB official test | Femur recall | 0,926 |
+| MFUSPAC external | Accuracy | 0,6978 |
+| MFUSPAC external | Abdomen recall | 0,472 |
+| MFUSPAC external | Femur recall | 0,568 |
 
-Metricas de desarrollo adicionales: ECE out-of-fold 0,01544; Policy A con cobertura 1,000 y accuracy 0,9658 (42 errores de 1227); Policy B con cobertura 0,875 y accuracy aceptada 0,984 (17 errores de 1074); Policy C con cobertura 0,518 y accuracy aceptada 0,994 (4 errores de 636). Latencia GPU P95 de 4,19 ms en NVIDIA L4 con batch 1, segun la tarjeta de release.
+La diferencia entre el test oficial (94,82 % de accuracy) y el conjunto externo MFUSPAC (69,78 %) indica una caída de más de 25 puntos porcentuales en generalización, especialmente acusada en el recall de Abdomen (0,925 frente a 0,472) y de Femur (0,926 frente a 0,568). No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 0,5-1 GB en FP32 para 27,8 M de parametros mas activaciones de una imagen de 384x384 con batch 1; no se publican cifras exactas.
-- GPU recomendadas: NVIDIA L4 es la unica GPU con latencia medida (P95 de 4,19 ms, batch 1). Cualquier GPU con al menos 2 GB de VRAM deberia poder ejecutar el modelo, aunque no hay mediciones publicadas en otras tarjetas.
-- Cabe en GPU de consumo: si, por tamano de pesos (111 MB en disco) y numero de parametros; no se especifican modelos concretos como RTX 4090 o similares.
-- Opciones de despliegue: script local `sonoplane_rc1.py`, `handler.py` para Inference Endpoints dedicados (servicio de pago). No hay soporte de vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Throughput estimado: no disponible; solo se reporta la latencia P95 de 4,19 ms en L4 con batch 1.
-- Al no ser un peso `ConvNextForImageClassification` de Transformers, los Inference Providers serverless de Hugging Face no lo sirven.
+- VRAM estimada para inferencia: no disponible de forma explícita; con un repositorio de ~0,1 GB, el modelo es compatible con GPU de gama media, aunque no se especifica el backbone ni el tamaño de entrada.
+- GPU recomendadas: no se indican GPU concretas en la información proporcionada. Por el tamaño del repositorio, cabe esperar que funcione en GPUs consumer (RTX 3060/4060 o superiores) y en GPUs de datacenter (A100, H100) sin problema de memoria.
+- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño del repositorio; no se confirma con datos oficiales.
+- Opciones de despliegue: PyTorch nativo y endpoints compatibles con Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de clasificación de imágenes de este tipo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia interna de la misma familia, el propio checkpoint reporta dos regimenes de rendimiento: 0,9482 de accuracy en el test oficial de FETAL_PLANES_DB y 0,6978 en el conjunto externo MFUSPAC, diferencia que refleja la brecha de dominio mas que una comparacion entre arquitecturas.
-
-| Modelo | Parametros | Contexto | Accuracy (test oficial) | Accuracy (MFUSPAC) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DKAI-SonoPlane-V1-RC1 | 27.827.818 | no disponible | 0,9482 | 0,6978 | other (investigacion) | Hugging Face, pesos PyTorch |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada (no se han incluido alternativas de clasificación de planos fetales ni sus métricas). Por tanto, la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico ni esta validado clinicamente; la model card prohibe explicitamente su uso para enrutado o medicion autonomos.
-- `automatic_execution` es siempre false: una prediccion de plano nunca invoca un modelo de medicion aguas abajo.
-- Brecha de generalizacion severa: la accuracy cae de 0,9482 a 0,6978 y el recall de abdomen de 0,925 a 0,472 en el conjunto externo MFUSPAC. Casi todos los errores externos son planos reales clasificados como `other`.
-- Los datos de India y Estados Unidos no estaban ni en entrenamiento ni en test; la model card advierte de que no debe considerarse preciso en una clinica nueva sin una evaluacion held-out propia.
-- Las cifras de las politicas A, B y C provienen del conjunto de validacion de desarrollo que tambien selecciono el modelo, por lo que no son caracteristicas operativas independientes.
-- El ECE de 0,01544 no es independiente de la seleccion del modelo y las temperaturas se ajustaron sobre el conjunto completo de validacion, no sobre una cohorte independiente.
-- La ruta cerebral queda marcada como `quality_check_required` y no hay modelo de calidad asociado; el modelo de medicion no se llama.
-- La licencia "other" solo autoriza redistribucion publica con fines de investigacion desde el 17 de diciembre de 2026; no concede uso clinico ni comercial.
-- El repositorio se creo el 17 de diciembre de 2026 y no tiene historial de descargas previo; el contador de Hugging Face permanece en 0 hasta que se descargue `config.json`.
-- No hay datos publicados sobre sesgos por subpoblacion, cuantizacion, rendimiento en otros idiomas ni soporte multilingue, al tratarse de un clasificador de imagen.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga; no es de uso libre inmediato.
+- Licencia "other": no se detallan los términos exactos de uso comercial, por lo que es imprescindible revisar las condiciones aceptadas antes de cualquier despliegue en producción.
+- Brecha de generalización: la caída de accuracy de 0,9482 en el test oficial a 0,6978 en MFUSPAC, y de los recalls de Abdomen (0,925 a 0,472) y Femur (0,926 a 0,568), indica que el modelo puede degradarse notablemente en datos de otros centros, equipos o protocolos de adquisición.
+- Resultados no verificados: todas las métricas del model-index tienen `verified: false`; no han sido reproducidas de forma independiente.
+- Sesgos conocidos: no se documentan sesgos demográficos, de equipo ecográfico ni de población en la información disponible.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en planos ambiguos o de baja calidad, con impacto clínico si se usa sin supervisión.
+- Limitaciones de contexto e idioma: el modelo está etiquetado como inglés y no se documentan capacidades multilingües; al ser un clasificador de imágenes, la noción de contexto no aplica.
+- Caveat para producción: no se recomienda su uso clínico directo sin validación local y sin supervisión humana, dado el estado de release candidate (RC1) y la ausencia de documentación sobre arquitectura y datos de entrenamiento.
+- No se especifican requisitos de preprocesado (tamaño de imagen, normalización, resolución de entrada), lo que dificulta la reproducibilidad de la inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DKAI-Tech/DKAI-SonoPlane-V1-RC1
-- Dataset FETAL_PLANES_DB (CC BY 4.0): https://doi.org/10.5281/zenodo.3904280
-- Referencia de FETAL_PLANES_DB: Burgos-Artizzu et al., 2020
-- Inicializacion ConvNeXt-Tiny: torchvision (BSD-3-Clause)
-- Conjunto externo MFUSPAC: citado en la model card, sin enlace directo disponible
+- Repositorio en Hugging Face: https://huggingface.co/DKAI-Tech/DKAI-SonoPlane-V1-RC1
+- Dataset asociado (referenciado en los tags): `fetal-planes-db` (no se proporciona URL directa en la información disponible)
+- Conjunto externo de evaluación: MFUSPAC (no se proporciona URL directa en la información disponible)

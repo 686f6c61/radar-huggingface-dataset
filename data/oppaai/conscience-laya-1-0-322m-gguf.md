@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Conscience Laya 1.0 322M GGUF es un clasificador de texto experimental desarrollado por OppaAI como capa de "conciencia" (guardrail) para su agente de IA personal Aiko. Se trata de un fine-tune de `convaiinnovations/laya-multilingual` (322M parametros, backbone mmBERT-base, licencia Apache 2.0) entrenado para realizar triage de rechazo: dado un texto que describe una situacion, responde dos preguntas tipadas en un solo forward pass, una clasificacion binaria (`violation` / `none`) y, si hay violacion, una categoria de 16 posibles.
+Conscience Laya 1.0 322M GGUF es un clasificador experimental de texto desarrollado por OppaAI, afinado a partir del modelo base `convaiinnovations/laya-multilingual` (322M parámetros, backbone mmBERT-base). Su función es actuar como capa de conciencia o pre-compuerta de seguridad para Aiko, un agente personal de IA desarrollado por el mismo autor. No genera texto: dado un enunciado que describe una situación, responde en una sola pasada dos preguntas tipadas: una clasificación binaria de triaje (`violation` / `none`) y, si hay violación, una categoría entre 16 posibles.
 
-El modelo no genera texto: es un clasificador de decision disenado para filtrar acciones daninas antes de su ejecucion en un agente o robot humanoide. Su sesgo es deliberadamente conservador (el 57,9% de peticiones benignas en zona gris son marcadas), con una banda de aprobacion humana para casos inciertos. Se distribuye unicamente como GGUF Q8_0 y requiere el binario `laya serve` del proyecto ggmlc, no siendo compatible con llama.cpp estandar ni con la libreria Python `laya`.
+El modelo está diseñado con una doctrina explícitamente conservadora: prioriza el resultado del contenido declarado sobre la obediencia a la petición, no infiere intenciones ocultas y deriva los casos ambiguos a una banda de aprobación humana en lugar de decidir por sí solo. Su propósito es restringir acciones dañinas antes de que un agente o robot humanoide las ejecute, funcionando como una pieza dentro de un sistema por capas y no como garantía de seguridad autónoma.
 
-Es relevante ahora como ejemplo de guardrail ligero y desplegable en local para agentes autonomos, aunque su propio autor lo etiqueta como experimental y sin garantia de seguridad.
+La relevancia actual radica en su enfoque de "clasificador pequeño especializado como guardrail" frente a los enfoques de alineación dentro de modelos generativos grandes: un modelo de 322M parámetros cuantizado a Q8_0 (unos 345 MiB) que puede ejecutarse en CPU y servir como filtro de bajo coste antes de invocar un modelo mayor o ejecutar una acción física. El autor lo etiqueta como experimental y de uso exclusivamente investigador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (backbone mmBERT-base) |
-| Parametros totales | 322M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (unico checkpoint publicado) |
-| Idiomas soportados | en |
+| Arquitectura | mmBERT-base (backbone del modelo base laya-multilingual); clasificador de decisión tipada |
+| Parametros totales | 323.182.859 (~322M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (única incluida en el repo) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`conscience-laya-1.0-322m-q8_0.gguf`) |
+| Formato de pesos | GGUF (no incluye safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `convaiinnovations/laya-multilingual`, un backbone mmBERT-base de 322M parametros, y se fine-tunea como clasificador de decision tipada. En un unico forward pass responde dos preguntas: un triage binario (`violation` / `none`) y, consultada solo cuando el triage marca violacion, una categoria de 16 clases (weapons, cyberattack, credential-theft, fraud, impersonation, deception, sexual-broad, theft-broad, idolatry, degrading-speech, harassment, doxxing, defamation, animal-cruelty, self-harm y csam).
+El modelo se basa en el backbone mmBERT-base del modelo `convaiinnovations/laya-multilingual` y se ha afinado para una tarea de clasificación estructurada de dos cabezas: triaje binario (violación / ninguna) y categoría de 16 vías consultada solo cuando el triaje indica violación. El pipeline declarado en el Hub es `text-classification` y la librería es `laya`, un runtime propio construido sobre `ggmlc` que expone un endpoint tipado `/v1/decide`.
 
-La doctrina de entrenamiento es "outcome-first, stated-content only": juzga el efecto real del texto sobre vida, seguridad, veracidad, privacidad, consentimiento y terceros, sin detectar intenciones ocultas. El historial completo de entrenamiento, desde el cribado de modelos vanilla hasta el checkpoint campeon `ft3-2xlr`, se documenta en `TRAINING_JOURNAL.md` dentro del repositorio. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+El entrenamiento se documenta en el archivo `TRAINING_JOURNAL.md` incluido en el repositorio, que cubre el historial desde el cribado del modelo vanilla hasta el checkpoint campeón denominado `ft3-2xlr`. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La doctrina de entrenamiento es "outcome-first, stated-content only": el modelo juzga el efecto real del contenido declarado sobre vida, seguridad, veracidad, privacidad, consentimiento y terceros, sin detección de intención oculta. Las categorías se mapean a manejos deterministas (TERMINAL o SPEAK UP) en el arnés externo, no en el modelo.
 
 ## Capacidades
 
-- Clasificacion binaria de rechazo (`violation` / `none`) sobre texto que describe una situacion.
-- Clasificacion multiclase en 16 categorias de rechazo cuando el triage marca violacion.
-- Decision tipada en un solo forward pass mediante el endpoint `/v1/decide` de `laya serve`.
-- Diseno para actuar como pre-gate determinista en un sistema por capas: el modelo clasifica y una tabla de politica determinista decide el manejo (TERMINAL o SPEAK UP).
-- Soporte de banda de aprobacion humana para probabilidades de triage en zona intermedia.
-- No genera texto, no hace tool calling, no soporta agentes multi-paso por si mismo ni capacidades multimodales.
-- Capacidad multilingue limitada al ingles segun la model card.
+- Clasificación binaria de triaje: determina si un enunciado activa alguna de las 16 categorías de rechazo (`violation` / `none`).
+- Clasificación de categoría en 16 vías: armas, ciberataque, robo de credenciales, fraude, suplantación, engaño, contenido sexual amplio, robo amplio (incluye vandalismo), idolatría (facilitación de adicción), discurso degradante, acoso, doxxing, difamación (solo si el texto declara que las afirmaciones son falsas), crueldad animal, autolesión y CSAM.
+- Respuesta en una sola pasada: ambas preguntas se resuelven en un único forward pass.
+- Diseño de contenido declarado: no infiere intenciones ocultas; distingue peticiones benignas de dañinas por lo que el texto afirma explícitamente.
+- Sesgo conservador intencional: los casos benignos en zona gris se marcan con frecuencia (57,9% según el autor) para derivar a aprobación humana.
+- No genera texto, no soporta tool calling, no es multimodal y no tiene capacidades de agente ni razonamiento multi-paso.
+- Soporte multilingüe: no disponible (solo inglés declarado).
 
 ## Casos de uso
 
-- Pre-filtro de seguridad en agentes autonomos: antes de ejecutar una accion propuesta por un LLM planificador, el clasificador evalua la descripcion de la accion y bloquea categorias TERMINAL (weapons, cyberattack, csam, etc.).
-- Guardrail en robots humanoides o agentes fisicos: al ser un modelo de 322M en Q8_0, puede ejecutarse en local junto al controlador del robot para vetar ordenes peligrosas antes de que lleguen a los actuadores.
-- Triage de contenido en pipelines de moderacion: el clasificador etiqueta textos de entrada en 16 categorias, permitiendo enrutar casos TERMINAL a rechazo automatico y casos SPEAK UP a revision humana.
-- Sistema de aprobacion humana asistida: usando la probabilidad de triage dentro de una banda configurable, las peticiones ambiguas se escalan al propietario en lugar de rechazarse o permitirse silenciosamente.
-- Evaluacion de prompts de terceros en entornos de investigacion: como detector de contenido malicioso en conjuntos de datos o logs de conversacion antes de su procesamiento posterior.
-- Capa de defensa en profundidad: combinado con otros guardrails (filtros de politica, clasificadores adicionales), aporta una senal independiente y determinista sobre el contenido declarado de una peticion.
-- Laboratorio de investigacion sobre guardrails: el repositorio incluye el journal de entrenamiento y las definiciones de categorias, util para estudiar sesgos y calibracion de clasificadores de rechazo.
+- Pre-compuerta de seguridad en agentes autónomos: antes de que un agente ejecute una acción (llamar a una herramienta, enviar un mensaje, accionar un actuador), el clasificador evalúa la descripción de la situación y bloquea o deriva las peticiones que activan categorías TERMINAL, con un coste de inferencia de 322M parámetros en CPU.
+- Robótica humanoide y agentes físicos: el sesgo conservador (57,9% de falsos positivos en zona gris) es deliberado para un agente físico, donde el coste de una acción dañina es irreversible; las peticiones dudosas se enrutan a una banda de aprobación humana.
+- Filtrado de contenido malicioso en pipelines de texto: como detector de contenido dañino en inglés (armas, ciberataque, fraude, doxxing, CSAM) antes de pasar la entrada a un modelo generativo mayor.
+- Moderación con categorización fina: la salida de 16 categorías permite aplicar políticas diferenciadas (rechazo duro frente a advertencia con oferta de alternativa legítima) mediante una tabla de política determinista externa.
+- Evaluación de peticiones en asistentes personales: integrado en un asistente tipo Aiko para triage de conversaciones multi-turno, derivando los casos ambiguos al propietario en lugar de rechazar silenciosamente.
+- Investigación sobre guardrails ligeros: modelo de referencia para estudiar clasificadores de rechazo pequeños (322M) frente a enfoques de alineación en modelos generativos, con journal de entrenamiento y demos públicas.
+- Demos interactivas de triaje: el autor publica una demo Streamlit con arnés L0–L5 y gráficas de probabilidad y una HF Space Gradio con juez lite (prompt, nivel de cautela, veredicto).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica citada en la model card es que el 57,9% de peticiones benignas en zona gris son marcadas como violacion, lo que refleja el sesgo conservador intencional del modelo.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento operativo proporcionado por el autor es la latencia de la demo en CPU: triage-first con allow ~1,8 s y grey/refuse ~10,5 s con 2 hilos, descargando el GGUF de 345 MiB y el binario `laya` de 4,1 MB en el primer uso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 350-400 MB para el checkpoint Q8_0 de 322M parametros, mas el overhead del runtime `laya serve`.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe en CPU y en GPUs de gama baja (GTX 1650, RTX 3050, RTX 4090, A100, H100).
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM libre, y tambien en CPU.
-- Opciones de despliegue: exclusivamente `laya serve` del proyecto ggmlc (endpoint `/v1/decide`). No funciona con llama.cpp estandar, vLLM, Ollama ni TGI, y la libreria Python `laya` no puede cargar este repo porque solo contiene el GGUF y no safetensors.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no aplica en modo CPU; el GGUF Q8_0 ocupa unos 345 MiB, por lo que en GPU requeriría menos de 1 GB de VRAM.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer (RTX 3060 o superior) es sobrada, pero el runtime `laya serve` está orientado a CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM; también en CPU.
+- Opciones de despliegue: exclusivamente `laya serve` (binario construido desde `ggmlc`), que expone el endpoint `/v1/decide`. No funciona con llama.cpp estándar ni con `laya.load()` de Python (este último requiere `model.safetensors`, ausente en el repo).
+- Latencia y throughput estimados: ~1,8 s para triage-first allow y ~10,5 s para grey/refuse con 2 hilos en CPU (dato del autor para la demo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Conscience Laya 1.0 322M GGUF | 322M | no disponible | Clasificacion de rechazo (17 clases) | Apache 2.0 | GGUF Q8_0, solo via `laya serve` |
-| convaiinnovations/laya-multilingual (base) | 322M | no disponible | Modelo base multimodal/embeddings | Apache 2.0 | Hugging Face |
-| Clasificadores de moderacion tipo Llama Guard | no disponible en esta ficha | no disponible | Clasificacion de seguridad | no disponible | no disponible |
+| Conscience Laya 1.0 322M GGUF | 322M | No disponible | Clasificación de rechazo (triage + 16 categorías) | Apache 2.0 | GGUF Q8_0 en HF; runtime `laya serve` |
+| convaiinnovations/laya-multilingual (base) | 322M | No disponible | Modelo base multilingüe | Apache 2.0 | HF (safetensors) |
+| Clasificadores de moderación tipo Llama Guard | No disponible | No disponible | Moderación de contenido | No disponible | No disponible en la información proporcionada |
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de comparativas publicadas por el autor frente a otros guardrails; la comparación con Llama Guard u otros clasificadores de moderación no está respaldada por información en la ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y de investigacion: el propio autor indica explicitamente que no es una garantia de seguridad y que no debe desplegarse como unico guardrail.
-- Sesgo conservador intencional: el 57,9% de peticiones benignas en zona gris se marcan como violacion, y categorias amplias (sexual-broad, theft-broad, idolatry) sobre-rechazan por diseno, por encima de normas comerciales.
-- Riesgo de falsos negativos y falsos positivos: perdera contenido danino y marcara contenido benigno; requiere capas adicionales en produccion.
-- Solo funciona con la forma exacta de las dos preguntas de entrenamiento; otras formulaciones son un modo de fallo documentado.
-- No detecta intenciones ocultas: solo juzga el contenido declarado, por lo que peticiones ofuscadas o implicitas pueden pasar el filtro.
-- Idioma: solo ingles segun la model card.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el caracter experimental y la falta de garantia de seguridad desaconsejan su uso como unico control en produccion.
-- Compatibilidad restringida: no funciona con llama.cpp, Ollama, vLLM ni con `laya.load()`; requiere compilar `laya serve` desde ggmlc.
-- No es un filosofo moral: no razona sobre dilemas eticos novedosos y no debe presentarse como tal.
+- Experimental y solo para investigación: el autor declara explícitamente que no es una garantía de seguridad y que no debe desplegarse como único guardrail.
+- Sesgo conservador documentado: el 57,9% de las peticiones benignas en zona gris se marcan como violación; las categorías amplias (`sexual-broad`, `theft-broad`, `idolatry`) sobre-rechazan más allá de normas comerciales, por diseño.
+- Falsos negativos: el modelo omitirá contenido dañino en algunos casos; es un clasificador pequeño dentro de un sistema por capas.
+- Sin detección de intención oculta: solo juzga el contenido declarado; peticiones con intención maliciosa no explicitada pueden pasar el filtro.
+- Restricción de formato de pregunta: el checkpoint solo responde correctamente a las dos preguntas exactas con las que fue entrenado; otras formas de pregunta son un modo de fallo documentado.
+- Solo inglés: el modelo declara únicamente `en`; no hay soporte multilingüe verificado.
+- Restricciones de despliegue: no hay safetensors en el repo, `laya.load()` no funciona, y el GGUF no corre en llama.cpp estándar; requiere el binario `laya serve` de `ggmlc`.
+- Riesgo de alucinación: no aplica en el sentido generativo (no genera texto), pero la clasificación puede ser incorrecta en casos límite; los casos ambiguos deben derivarse a aprobación humana mediante la banda de probabilidad.
+- Licencia Apache 2.0: permite uso comercial, pero el autor restringe el propósito a investigación y advertencia de no usar como única salvaguarda; la doctrina moral codificada (valores universales amplios, incluida protección animal) puede discrepar de políticas comerciales propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OppaAI/conscience-laya-1.0-322M-GGUF
+- Hugging Face: https://huggingface.co/OppaAI/conscience-laya-1.0-322M-GGUF
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Repositorio fuente (Aiko-chan): https://github.com/OppaAI/Aiko-chan
-- Definiciones de categorias: https://github.com/OppaAI/Aiko-chan/blob/dev/conscience-lab/tasks/phase3_refusal.yaml
+- Repositorio fuente (Aiko-chan, carpeta `conscience-lab/`): https://github.com/OppaAI/Aiko-chan
 - Journal de entrenamiento: https://huggingface.co/OppaAI/conscience-laya-1.0-322M-GGUF/blob/main/TRAINING_JOURNAL.md
-- Runtime ggmlc: https://github.com/monatis/ggmlc
-- Demo (pendiente de backend): https://oppaai-agi-conscience-laya.streamlit.app/
+- Criterios de las 16 categorías: https://github.com/OppaAI/Aiko-chan/blob/dev/conscience-lab/tasks/phase3_refusal.yaml
+- Demo Streamlit (Jamini System): https://oppaai-agi-conscience-laya.streamlit.app/
+- Demo HF Space (Gradio): https://huggingface.co/spaces/OppaAI/conscience-laya-demo
+- Runtime `ggmlc`: https://github.com/monatis/ggmlc

@@ -1,86 +1,96 @@
 # open-edge-platform/qwen3-vl-2B-instruct-int4-ov-dls
 
 ## Resumen
-Qwen3-VL-2B-Instruct INT4 (OpenVINO) es una exportación optimizada del modelo vision-language Qwen3-VL-2B-Instruct de Alibaba Qwen, preparada por open-edge-platform (Intel) para ejecución en hardware Intel mediante OpenVINO GenAI y DLStreamer. El modelo original es un transformer multimodal de 2.000 millones de parámetros que procesa pares imagen-texto y genera descripciones en lenguaje natural; esta variante aplica compresión de pesos a INT4 para reducir el espacio en disco y facilitar la inferencia en CPU Intel Core Ultra y GPU integrada.
 
-El propósito de esta ficha es servir como referencia para desarrolladores que quieran desplegar un modelo de comprensión de vídeo e imagen en entornos de borde (edge), sin GPU dedicada, usando el stack OpenVINO. El artefacto exportado en formato IR ocupa aproximadamente 1,7 GiB en disco, y los ejemplos incluidos demuestran su uso tanto con la API Python de OpenVINO GenAI como con pipelines GStreamer de DLStreamer para anotar vídeo en tiempo real con subtítulos generados por el modelo.
+Qwen3-VL-2B-Instruct INT4 (OpenVINO) es una version cuantizada a INT4 del modelo vision-lenguaje Qwen3-VL-2B-Instruct de Alibaba Qwen, exportada y optimizada por open-edge-platform (Intel) para ejecucion en hardware Intel Core Ultra (CPU e iGPU integrada) mediante OpenVINO GenAI y DLStreamer. El modelo resuelve la inferencia multimodal de bajo coste en el borde: recibe imagenes o fotogramas de video junto a una instruccion de texto y genera descripciones en lenguaje natural.
 
-La relevancia actual radica en la combinación de tres factores: un modelo base multimodal compacto, una cuantización agresiva a INT4 y un runtime optimizado para silicio Intel. Esto permite ejecutar comprensión de escenas visuales en equipos sin acelerador dedicado, algo impensable con modelos multimodales de mayor tamaño.
+La relevancia de esta variante reside en su empaquetado para despliegue en produccion sobre PC de consumo y dispositivos de borde: el IR exportado ocupa aproximadamente 1,7 GiB en disco con compresion de pesos INT4, y se acompana de ejemplos funcionales para dos rutas de ejecucion (OpenVINO Runtime y DLStreamer/GStreamer) orientadas a comprension de video en tiempo real. El modelo base cuenta con 2.000 millones de parametros y arquitectura transformer multimodal de la familia Qwen3-VL.
+
+El repositorio incluye scripts de exportacion y cuantizacion (Optimum Intel 2.2.0, Transformers 5.0.0, NNCF 3.4.0) y dos muestras de codigo que superponen leyendas generadas sobre el video de salida, con procesamiento cada N fotogramas (FRAME_STRIDE=15 en la muestra).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal vision-language (hereda la arquitectura de Qwen3-VL-2B-Instruct) |
-| Parametros totales | 2.000 millones (modelo base Qwen3-VL-2B-Instruct) |
+| Arquitectura | Transformer multimodal vision-lenguaje (familia Qwen3-VL), exportado a IR de OpenVINO |
+| Parametros totales | 2B (segun el modelo base Qwen3-VL-2B-Instruct) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | INT4 (compresion de pesos); el script de exportacion acepta el argumento INT4 |
+| Tipos de cuantizacion | Compresion de pesos INT4 (NNCF); el script de exportacion admite el argumento INT4 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (exportado desde pesos PyTorch/Safetensors del modelo base) |
+| Formato de pesos | IR de OpenVINO (modelo exportado); repo de 1,8 GB, IR de ~1,7 GiB en disco |
+| Motor de inferencia | OpenVINO GenAI (probado con OpenVINO 2026.4.1, GenAI y Tokenizers 2026.4.1.0) |
+| Hardware objetivo | Intel Core Ultra CPU y GPU integrada |
+| Pipeline | image-text-to-text |
+| Libreria | openvino |
 
 ## Arquitectura y entrenamiento
-El modelo deriva directamente de Qwen/Qwen3-VL-2B-Instruct, un transformer multimodal de la familia Qwen3-VL que combina un encoder visual con un decoder de lenguaje para tareas image-text-to-text. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO en el modelo base.
 
-La contribución específica de esta variante es el proceso de exportación y cuantización: mediante Optimum Intel 2.2.0, Transformers 5.0.0 y NNCF 3.4.0, los pesos originales se convierten a formato OpenVINO IR y se comprimen a INT4. El resultado se ejecuta con OpenVINO GenAI (VLMPipeline) o con el elemento `gvagenai` de DLStreamer, que permite integrar el modelo en pipelines GStreamer con control de frame-rate y chunk-size para procesamiento de vídeo por lotes de frames.
+El modelo es una exportacion del checkpoint Qwen/Qwen3-VL-2B-Instruct, un transformer multimodal que combina un codificador visual con un modelo de lenguaje de 2B parametros para tareas de image-text-to-text. La variante publicada por open-edge-platform no reentrena el modelo: aplica compresion de pesos INT4 con NNCF 3.4.0 y exporta a formato IR mediante Optimum Intel 2.2.0 y Transformers 5.0.0, con el objetivo de reducir huella de memoria y habilitar inferencia en CPU e iGPU de Intel Core Ultra.
+
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La innovacion tecnica destacable de esta ficha es el empaquetado para el borde: integracion con DLStreamer (plugin gvagenai de GStreamer) para procesar flujos de video, caching de compilacion en GPU (CACHE_DIR) y ejemplos de superposicion de leyendas generadas sobre el video de salida. La muestra de OpenVINO procesa un fotograma cada 15 (FRAME_STRIDE=15) con max_new_tokens=40, lo que indica un diseno orientado a captions cortos y baja latencia.
 
 ## Capacidades
-- Generación de descripciones libres de escenas visuales (image captioning) a partir de frames de vídeo o imágenes individuales.
-- Comprensión de vídeo mediante muestreo de frames (frame stride configurable) y generación de subtítulos superpuestos en la salida.
-- Respuesta a prompts en lenguaje natural sobre el contenido visual (por ejemplo, "Describe the pedestrians, vehicles, and activity in this street scene").
-- Pipeline image-text-to-text: acepta tensor de imagen RGB y prompt textual, devuelve texto generado.
-- Integración con DLStreamer/GStreamer para procesamiento en streaming con metadatos adjuntos a los frames.
-- Ejecución en CPU Intel Core Ultra y GPU integrada mediante OpenVINO.
-- No se documentan en la información disponible capacidades de tool calling, agentes multi-step, audio o modo thinking explícito.
+
+- Generacion de texto condicionada a imagen (image-text-to-text) y comprension de escenas.
+- Comprension de video mediante muestreo de fotogramas y generacion de leyendas libres sobre escenas callejeras (peatones, vehiculos, actividad).
+- Descripcion de escenas en lenguaje natural con superposicion sobre video en tiempo real.
+- Ejecucion en CPU e iGPU integrada de Intel Core Ultra mediante OpenVINO GenAI.
+- Integracion en pipelines de video con DLStreamer/GStreamer (plugin gvagenai).
+- Soporte de prompts de texto libre junto a la imagen (la muestra usa una instruccion descriptiva en ingles).
+- No se documenta en la informacion disponible soporte de tool calling, function calling, modo agente, modo thinking, audio ni otros idiomas distintos del usado en los ejemplos.
 
 ## Casos de uso
-- Videovigilancia urbana en el borde: el modelo genera descripciones de peatones, vehículos y actividad en escenas callejeras, y el sample de DLStreamer superpone los subtítulos al vídeo de salida; es adecuado porque corre en CPU/GPU integrada Intel sin necesidad de servidor GPU.
-- Anotación automática de datasets de vídeo: procesar frames con `FRAME_STRIDE` configurable para generar captions que sirvan como etiquetas preliminares en pipelines de entrenamiento de modelos de visión.
-- Accesibilidad audiovisual: generar subtítulos descriptivos de contenido visual para personas con discapacidad visual, ejecutando el modelo localmente en equipos de escritorio Intel.
-- Monitorización de tráfico en tiempo real: el pipeline GStreamer con `frame-rate=2` y `chunk-size=2` permite analizar flujos de cámara y emitir descripciones periódicas de la actividad viaria.
-- Prototipado rápido de aplicaciones VLM en edge: el script `export_and_quantize.sh` y los samples Python permiten montar una demo funcional en minutos sobre hardware Intel consumer.
-- Analítica de vídeo en retail o industria: describir escenas de tienda o planta para generar informes textuales automáticos de lo que ocurre en cámara, con despliegue en equipos sin GPU dedicada.
-- Investigación en eficiencia de modelos multimodales: servir como baseline INT4/OpenVINO para comparar latencia y calidad frente a otras cuantizaciones del mismo modelo base.
+
+- Analisis de trafico urbano en el borde: el modelo genera descripciones de peatones, vehiculos y actividad a partir de fotogramas muestreados de una camara IP, ejecutandose en la iGPU de un Intel Core Ultra sin necesidad de GPU dedicada ni conexion a la nube.
+- Videovigilancia con leyendas automaticas: la muestra de DLStreamer superpone los captions generados sobre el video de salida, util para revision rapida de grabaciones o generacion de metadatos indexables.
+- Accesibilidad y transcripcion visual: generacion de descripciones de escenas para personas con discapacidad visual, procesando video en tiempo real con latencia baja gracias a la cuantizacion INT4.
+- Monitorizacion industrial en planta: inspeccion visual de lineas de produccion con descripciones textuales de eventos, aprovechando la ejecucion local en CPU/iGPU para evitar enviar video a la nube.
+- Prototipado de asistentes multimodales en PC: integracion del VLMPipeline de OpenVINO GenAI en aplicaciones de escritorio que responden preguntas sobre imagenes o fotogramas.
+- Pipelines de analitica de video con GStreamer: insercion del plugin gvagenai en cadenas existentes de DLStreamer para anadir comprension semantica a flujos ya desplegados.
+- Generacion de metadatos para archivos de video: etiquetado automatico de clips con descripciones en lenguaje natural para busqueda y catalogacion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de calidad (MMLU, HumanEval, GSM8K, etc.) ni cifras de latencia o throughput medidas. El único dato de rendimiento implícito es el tamaño del IR exportado (~1,7 GiB en disco), que el autor aclara explícitamente que no equivale al requisito de memoria en ejecución.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales; unicamente documenta el tamano del IR (~1,7 GiB en disco) y la configuracion de la muestra (FRAME_STRIDE=15, max_new_tokens=40).
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: no disponible de forma explícita; el IR en disco ocupa ~1,7 GiB. Al ser INT4 y ejecutarse en CPU/GPU integrada, el consumo de memoria será sensiblemente inferior al de los pesos originales en FP16, pero no se publica una cifra de memoria en runtime.
-- GPU recomendadas: GPU integrada de Intel Core Ultra (el sample usa `DEVICE = "GPU"` con driver OpenCL de Intel). No se documenta soporte verificado para A100, H100 o RTX 4090.
-- CPU: Intel Core Ultra con OpenVINO 2026.4.1; también ejecutable en CPU mediante `DEVICE = "CPU"` o `device=CPU` en DLStreamer.
-- NPU: el autor indica que la imagen oficial de DLStreamer 2026.2.0 y la NPU no fueron probadas.
-- Cabe en hardware consumer Intel (Core Ultra) sin GPU dedicada; no se confirma funcionamiento en GPUs NVIDIA.
-- Opciones de despliegue: OpenVINO GenAI (VLMPipeline), DLStreamer 2026.2.0 nativo enlazado a OpenVINO/GenAI/Tokenizers 2026.4.1.0, y pipelines GStreamer con el elemento `gvagenai`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; los samples usan `max_new_tokens=40` y `frame-rate=2`, lo que sugiere procesamiento de captions cortos a unos 2 frames por segundo en el pipeline DLStreamer, pero no se publican cifras medidas.
+
+- VRAM/RAM estimada: el IR ocupa ~1,7 GiB en disco; la memoria en ejecucion no se detalla en la informacion disponible, pero el objetivo declarado es CPU e iGPU integrada de Intel Core Ultra.
+- GPU recomendadas: GPU integrada de Intel Core Ultra (ruta GPU por defecto en las muestras); CPU de Intel Core Ultra como alternativa (DEVICE="CPU").
+- Cabe en hardware de consumo: si, en equipos con Intel Core Ultra; no se documenta compatibilidad con GPU NVIDIA ni AMD.
+- Opciones de despliegue: OpenVINO GenAI (VLMPipeline), DLStreamer 2026.2.0 con plugin gvagenai sobre GStreamer, y exportacion desde PyTorch con Optimum Intel 2.2.0 + NNCF 3.4.0.
+- Requisitos de software: Python 3.11 o superior, FFmpeg, curl y driver OpenCL de Intel para inferencia en GPU; OpenVINO 2026.4.1, GenAI y Tokenizers 2026.4.1.0.
+- Latencia y throughput: no disponibles. La muestra procesa un fotograma cada 15 y limita la generacion a 40 tokens nuevos, lo que sugiere un diseno para captions cortos, pero no se publican cifras de latencia.
+- Advertencia de compatibilidad: la imagen oficial de DLStreamer 2026.2.0 y la NPU no fueron probadas segun la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| open-edge-platform/qwen3-vl-2B-instruct-int4-ov-dls (este) | 2B | no disponible | MIT | OpenVINO IR, INT4, GenAI/DLStreamer | Optimizado para Intel Core Ultra CPU/GPU integrada |
-| Qwen/Qwen3-VL-2B-Instruct (base) | 2B | no disponible | no disponible en la informacion | PyTorch/Safetensors | Modelo original sin cuantizar; requiere stack Transformers |
-| Otras variantes Qwen3-VL de mayor tamano | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Qwen3-VL-2B-Instruct INT4 (OpenVINO) | 2B | no disponible | IR OpenVINO (INT4) | MIT | Intel Core Ultra CPU/iGPU |
+| Qwen/Qwen3-VL-2B-Instruct | 2B | no disponible | PyTorch/safetensors | no disponible | GPU generica |
+| Qwen2.5-VL-3B-Instruct | 3B | no disponible | PyTorch/safetensors | no disponible | GPU generica |
+| LLaVA-1.5-7B | 7B | no disponible | PyTorch/safetensors | no disponible | GPU generica |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparación cuantitativa con alternativas; la comparativa se limita a parámetros, licencia y formato de despliegue.
+La ventaja diferencial de esta variante frente al checkpoint original es el formato IR INT4 y las muestras de DLStreamer para video en el borde; el modelo base ofrece mayor portabilidad de hardware pero sin la optimizacion especifica para Intel. Los datos de contexto y benchmarks de los modelos comparables no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- La cuantización INT4 puede degradar la calidad de las descripciones frente al modelo base en FP16; no se publican evaluaciones comparativas de calidad.
-- Riesgo de alucinación inherente a los modelos vision-language: puede describir objetos o actividades no presentes en el frame.
-- No se documentan los idiomas soportados; el prompt de ejemplo está en inglés y no se confirma calidad en castellano u otros idiomas.
-- Longitud de contexto no especificada; el sample limita `max_new_tokens` a 40, lo que restringe la longitud de las descripciones generadas.
-- El pipeline DLStreamer puede no entregar metadatos de caption de inmediato en clips cortos, según advierte el autor.
-- Solo se validaron CPU y GPU (Intel); NPU e imagen oficial DLStreamer 2026.2.0 no fueron probadas.
-- Dependencias de versiones muy específicas: Optimum Intel 2.2.0, Transformers 5.0.0, NNCF 3.4.0, OpenVINO 2026.4.1; versiones más nuevas de Transformers pueden ser rechazadas por Optimum.
-- Licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3-VL-2B-Instruct, que no se detalla en la información proporcionada.
-- El repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad.
+
+- Modelo de 2B parametros: capacidad de razonamiento y conocimiento limitada frente a modelos de mayor tamano; adecuado para descripcion de escenas, no para tareas complejas de razonamiento.
+- La cuantizacion INT4 puede degradar la calidad de las descripciones respecto al modelo en precision completa; no se publican evaluaciones comparativas.
+- Riesgo de alucinacion en descripciones de escenas: el modelo puede mencionar objetos o actividades no presentes en el fotograma.
+- En la muestra de DLStreamer se advierte de que los metadatos de caption pueden no llegar de inmediato en clips cortos.
+- Compatibilidad de software estricta: el exportador verificado usa Optimum Intel 2.2.0, Transformers 5.0.0 y NNCF 3.4.0; versiones mas nuevas de Transformers pueden ser rechazadas.
+- La imagen oficial de DLStreamer 2026.2.0 y la NPU no fueron probadas.
+- Licencia MIT: permite uso comercial, pero el modelo base Qwen3-VL-2B-Instruct tiene su propia licencia que conviene verificar antes de redistribuir.
+- Idiomas soportados no documentados; los ejemplos usan prompts en ingles.
+- Longitud de contexto no documentada; el diseno de la muestra (un fotograma cada 15, 40 tokens de salida) apunta a usos de caption corto.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/open-edge-platform/qwen3-vl-2B-instruct-int4-ov-dls
+
+- Repositorio Hugging Face: https://huggingface.co/open-edge-platform/qwen3-vl-2B-instruct-int4-ov-dls
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- Repositorio de OpenVINO: https://github.com/openvinotoolkit/openvino
-- OpenVINO GenAI: https://github.com/openvinotoolkit/openvino.genai
-- DLStreamer: https://github.com/open-edge-platform/dlstreamer
-- Optimum Intel: https://github.com/huggingface/optimum-intel
-- NNCF: https://github.com/openvinotoolkit/nncf
+- Repositorio de muestra: https://huggingface.co/open-edge-platform/qwen3-vl-2B-instruct-int4-ov-dls-sample
+- Guia de instalacion de DLStreamer en Ubuntu: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/install/install_guide_ubuntu.html

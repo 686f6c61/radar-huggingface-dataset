@@ -5,7 +5,7 @@
   "author": "CreeJee",
   "url": "https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit",
   "created_at": "2026-12-12T10:11:34.000Z",
-  "updated_at": "2026-12-19T12:19:24.000Z",
+  "updated_at": "2026-12-20T17:12:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 3,
+  "likes": 4,
   "downloads_30d": 1053,
   "trending_score": 0,
   "parameters": 56823261843,

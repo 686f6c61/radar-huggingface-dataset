@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Kokoro-82M-GGUF es la cuantizacion en formato GGUF del modelo de sintesis de voz hexgrad/Kokoro-82M, realizada por ArifiLabs para su runtime nativo en C++20 `llama-voice.cpp`. El modelo original es un TTS multilingue de arquitectura StyleTTS2 con vocoder ISTFTNet y aproximadamente 82 millones de parametros (97.325.144 pesos completos segun los metadatos del Hub), que normalmente requiere Python, PyTorch, `espeak-ng` y ficheros de voz `.pt` separados.
+Kokoro-82M-GGUF es una cuantizacion en formato GGUF del modelo de sintesis de voz hexgrad/Kokoro-82M, publicada por ArifiLabs. El modelo original es un TTS multilingue de 82 millones de parametros basado en la arquitectura StyleTTS2/ISTFTNet, pensado para generar voz de alta calidad con un coste computacional muy bajo. Esta version GGUF empaqueta en un unico archivo los pesos, las 54 voces predefinidas y el front-end fonetico (CMUdict para ingles US/GB y KG2P neuronal), eliminando la dependencia de Python, PyTorch y espeak-ng.
 
-La aportacion de esta version es empaquetar en un unico GGUF autocontenido los pesos, las 54 voces predefinidas y el front-end fonetico (CMUdict para ingles US/GB y un conversor grafema-a-fonema neuronal KG2P), eliminando dependencias de Python y de `espeak-ng`. El resultado son dos ficheros de 216 MiB (F16) y 162,2 MiB (Q8_0) que, segun el autor, sintetizan a 13,5 veces tiempo real sobre una iGPU de consumo AMD Radeon 780M.
-
-Su relevancia practica es que permite desplegar TTS multilingue de calidad en portatiles, hubs de domotica y dispositivos sin GPU dedicada, con licencia Apache-2.0 compatible con uso comercial.
+La relevancia de esta ficha radica en que permite ejecutar TTS de forma autonoma en C++20 mediante el runtime llama-voice.cpp, con un rendimiento declarado de 13,5 veces tiempo real sobre una iGPU AMD Radeon 780M. El repositorio ocupa 0,4 GB e incluye dos variantes (F16 y Q8_0), lo que facilita el despliegue en portatiles, hubs de domotica y entornos sin GPU dedicada. La licencia Apache-2.0 del modelo base hace que sea apta para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 con vocoder ISTFTNet (TTS no autorregresivo, sin transformer de decodificacion) |
-| Parametros totales | 97.325.144 (82M nominales) |
+| Arquitectura | StyleTTS2 / ISTFTNet (TTS neuronal) |
+| Parametros totales | 97.325.144 (metadatos del Hub; el nombre comercial indica 82M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de contexto; sintetiza texto a audio por fragmentos) |
-| Tipos de cuantizacion | F16 y Q8_0 (dos ficheros GGUF) |
-| Idiomas soportados | Ingles (US/GB), espanol, frances, hindi, italiano, japones, portugues y chino |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (unico fichero autocontenido con pesos, 54 voces y front-end fonetico) |
-| Frecuencia de muestreo de salida | 24 kHz |
-| Voces incluidas | 54 voces predefinidas |
-| Runtime previsto | llama-voice.cpp (C++20, `llama-voice-cli`) |
-| Tamano del repositorio | 0,4 GB |
+| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | F16 y Q8_0 |
+| Idiomas soportados | en, es, fr, hi, it, ja, pt, zh (la model card menciona 9 idiomas) |
+| Licencia | Apache-2.0 (pesos); runtime MITNC-1.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kokoro-82M emplea una arquitectura StyleTTS2, un sistema de sintesis de voz no autorregresivo que combina un generador de estilo y un discriminador adversarial para producir representaciones acusticas, seguidas de un vocoder ISTFTNet que convierte el espectrograma en forma de onda a 24 kHz. Con unos 82 millones de parametros, es un modelo muy compacto para TTS, lo que explica su velocidad de inferencia.
+El modelo base hexgrad/Kokoro-82M emplea una arquitectura StyleTTS2 con vocoder ISTFTNet, un diseno de TTS neuronal que combina un modelo de difusion estilistica con un generador de forma de onda basado en ISTFT. Esta disenado para producir voz natural a 24 kHz con un coste muy reducido, lo que explica su popularidad en entornos locales. La version GGUF conserva los pesos del modelo original y anade el front-end de fonemizacion (CMUdict para ingles y KG2P neuronal) dentro del propio archivo.
 
-Esta version GGUF no reentrena el modelo: es una cuantizacion del modelo original de hexgrad. La innovacion tecnica de ArifiLabs esta en el empaquetado y el runtime, no en el modelo en si. El GGUF integra los pesos cuantizados, las 54 voces y el front-end de fonemizacion (CMUdict para ingles estadounidense y britanico, mas KG2P neuronal para el resto de idiomas), de modo que el pipeline completo se ejecuta en C++ sin Python ni `espeak-ng`. El autor reporta 13,5 veces tiempo real en una Radeon 780M con el fichero F16. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens de audio, ni si hubo etapas de RLHF o ajuste fino en la model card proporcionada; estos datos corresponden al modelo upstream y no se detallan aqui.
+No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens o si se aplicaron tecnicas de RLHF/DPO en la informacion proporcionada. La model card de esta cuantizacion se centra en el empaquetado y el runtime, no en el proceso de entrenamiento del modelo original.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) multilingue en 9 idiomas: ingles US/GB, espanol, frances, hindi, italiano, japones, portugues y chino.
-- 54 voces predefinidas incluidas en el propio fichero GGUF, sin necesidad de descargar paquetes de voz externos.
-- Front-end fonetico integrado: CMUdict para ingles y conversor grafema-a-fonema neuronal (KG2P) para el resto de idiomas.
-- Salida de audio a 24 kHz en formato WAV mediante `llama-voice-cli`.
-- Ejecucion sin Python ni `espeak-ng`, en un runtime C++20 nativo.
-- Inferencia rapida (13,5x tiempo real reportado en hardware de consumo).
-- No dispone de tool calling, razonamiento, vision, agentes ni modo de pensamiento: es exclusivamente un modelo de sintesis de voz.
-- No soporta clonacion de voz zero-shot; el autor remite a OmniVoice-GGUF o Breeze-TTS-2-GGUF para ese caso de uso.
+- Sintesis de voz (text-to-speech) multilingue en 9 idiomas: ingles, espanol, frances, hindi, italiano, japones, portugues y chino.
+- 54 voces predefinidas incluidas en el propio GGUF (voces US/GB, espanol nativo, entre otras).
+- Front-end fonetico integrado: CMUdict para ingles US/GB y KG2P neuronal, sin necesidad de espeak-ng.
+- Generacion de audio a 24 kHz.
+- Ejecucion autonoma en C++20 mediante llama-voice.cpp, sin Python ni PyTorch.
+- Rendimiento declarado de 13,5 veces tiempo real sobre iGPU AMD Radeon 780M.
+- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo TTS, no un LLM).
+- No incluye clonacion de voz zero-shot; para eso la model card remite a OmniVoice-GGUF o Breeze-TTS-2-GGUF.
 
 ## Casos de uso
 
-- Lectura de notificaciones y avisos en hubs de domotica: al caber en 162 MiB y ejecutarse en CPU o iGPU sin Python, el modelo puede integrarse en un dispositivo empotrado para leer en voz alta alertas, estados de sensores o recordatorios en varios idiomas.
-- Accesibilidad en aplicaciones de escritorio: conversion de texto a voz para lectores de pantalla o asistencia a personas con discapacidad visual, aprovechando que el runtime es C++ nativo y no requiere un entorno Python pesado.
-- Generacion de audiolibros y contenido narrado: sintesis por lotes de articulos o guiones con voces consistentes (por ejemplo `af_heart` o `bm_george`), a 13,5x tiempo real, lo que reduce el coste de produccion de audio largo.
-- Asistentes de voz locales y privados: integracion en asistentes offline donde la privacidad impide enviar texto a servicios en la nube, con soporte de espanol mediante voces como `ef_dora`.
-- Prototipado rapido de interfaces conversacionales: generacion de respuestas habladas en demos de chatbots o agentes de voz, con la ventaja de no necesitar GPU dedicada ni dependencias externas.
-- Sistemas de megafonia y anuncios dinamicos en comercios o transporte: sintesis en tiempo real de mensajes variables (numeros de turno, avisos de anden) con latencia baja gracias a la velocidad de inferencia reportada.
-- Videojuegos y experiencias interactivas: dialogo procedural para NPC con 54 voces y varios idiomas, ejecutandose en el propio equipo del usuario sin servicios externos.
+- Narracion de contenido en portatiles y equipos sin GPU: el modelo Q8_0 de 162 MiB se ejecuta en CPU o iGPU con llama-voice-cli, generando voz a 24 kHz sin dependencias de Python, ideal para podcasts, audiolibros o videos generados localmente.
+- Asistentes de voz en domotica: al caber en un hub de bajo consumo y no requerir espeak-ng, se puede integrar en dispositivos tipo Raspberry Pi para respuestas habladas en espanol, ingles u otros idiomas soportados.
+- Accesibilidad y lectura de pantalla: sintesis de texto a voz en tiempo real para aplicaciones de lectura asistida, con 54 voces para adaptar el timbre al usuario.
+- Generacion de locuciones para videojuegos y prototipos: las 54 voces predefinidas permiten asignar voces distintas a personajes sin entrenar modelos adicionales, con licencia Apache-2.0 apta para producto comercial.
+- Avisos y anuncios en transporte publico o comercio: el rendimiento de 13,5 veces tiempo real permite generar mensajes pregrabados o dinamicos en el propio dispositivo, reduciendo la dependencia de servicios en la nube.
+- Pruebas de integracion continua de pipelines de audio: al ser un unico archivo GGUF con checksums SHA-256 publicados, se puede versionar y verificar en CI para tests de sintesis reproducibles.
+- Localizacion multilingue de contenido: un mismo runtime y un mismo archivo permiten generar la misma locucion en varios idiomas (es, en, fr, it, pt, ja, zh, hi) cambiando solo el identificador de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento reportada por el autor es una velocidad de sintesis de 13,5 veces tiempo real sobre una iGPU AMD Radeon 780M con el fichero `kokoro-82m-f16.gguf`. No se proporcionan valores de MOS, WER fonetico ni comparativas numericas con otros sistemas TTS.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cuantitativa aportada por la model card es el rendimiento de 13,5 veces tiempo real sobre una iGPU AMD Radeon 780M con la variante F16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los ficheros (162 MiB en Q8_0 y 216 MiB en F16), el modelo cabe holgadamente en cualquier GPU o iGPU con unos cientos de MiB libres.
-- GPU recomendadas: el autor demuestra ejecucion en una iGPU de consumo AMD Radeon 780M; no se especifican requisitos minimos de GPU dedicada, y el modelo esta pensado para funcionar en CPU o iGPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU o iGPU moderna, dado el reducido tamano de los pesos cuantizados.
-- Opciones de despliegue: `llama-voice.cpp` mediante `llama-voice-cli`, con descarga integrada (`llama-voice-cli --download kokoro-82m`) y sintesis directa a WAV. No se mencionan otros runtimes (Ollama, vLLM, llama.cpp estandar) compatibles con este GGUF especifico.
-- Latencia y throughput estimados: 13,5x tiempo real en Radeon 780M con F16; no se reportan cifras para Q8_0 ni para CPU.
+- VRAM estimada: no disponible de forma explicita; el archivo Q8_0 ocupa 162,2 MiB y el F16 216,0 MiB, por lo que el consumo de memoria es del orden de cientos de MiB.
+- GPU recomendadas: no se especifican; la model card demuestra ejecucion en una iGPU AMD Radeon 780M.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU, dado el tamano inferior a 250 MiB.
+- Opciones de despliegue: llama-voice.cpp (runtime C++20/ggml) mediante llama-voice-cli; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 13,5 veces tiempo real declarado sobre iGPU AMD Radeon 780M con kokoro-82m-f16.gguf.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas / voces | Clonacion de voz | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kokoro-82M-GGUF (este) | 82M (97,3M pesos) | 9 idiomas, 54 voces | No | Apache-2.0 | GGUF autocontenido para llama-voice.cpp, 13,5x RT en iGPU |
-| hexgrad/Kokoro-82M (upstream) | 82M | 9 idiomas, 54 voces | No | Apache-2.0 | Requiere Python, PyTorch, espeak-ng y paquetes `.pt` |
-| OmniVoice-GGUF | No disponible | No disponible | Si (zero-shot) | No disponible | Citado por el autor como alternativa para clonacion |
-| Breeze-TTS-2-GGUF | No disponible | No disponible | Si (zero-shot) | No disponible | Citado por el autor como alternativa para clonacion |
+| Kokoro-82M-GGUF (esta ficha) | 97.325.144 (metadatos) | No aplica (TTS) | 13,5x RT en iGPU 780M | Apache-2.0 (pesos) | GGUF en HF, runtime llama-voice.cpp |
+| hexgrad/Kokoro-82M (original) | 82M | No aplica (TTS) | No disponible | Apache-2.0 | PyTorch, requiere espeak-ng |
+| OmniVoice-GGUF | No disponible | No aplica (TTS) | No disponible | No disponible | GGUF en HF (citado por el autor) |
+| Breeze-TTS-2-GGUF | No disponible | No aplica (TTS) | No disponible | No disponible | GGUF en HF (citado por el autor) |
+
+La diferencia clave frente al Kokoro-82M original es el empaquetado autonomo en GGUF (sin Python ni espeak-ng) y el runtime C++20. Frente a OmniVoice-GGUF y Breeze-TTS-2-GGUF, la model card indica que estos ultimos estan orientados a clonacion de voz zero-shot, capacidad que Kokoro-82M-GGUF no ofrece.
 
 ## Limitaciones y advertencias
 
-- No soporta clonacion de voz zero-shot: solo ofrece las 54 voces predefinidas incluidas en el GGUF.
-- Al ser una cuantizacion (F16 y Q8_0) del modelo original, puede haber diferencias menores de calidad respecto al Kokoro-82M en PyTorch.
-- El modelo esta disenado para el runtime `llama-voice.cpp`; no se garantiza compatibilidad con otros motores GGUF como llama.cpp u Ollama.
-- La calidad de la fonemizacion fuera del ingles depende del conversor KG2P neuronal incluido; no se publican metricas de precision por idioma.
-- No hay datos publicados de sesgos, tasas de alucinacion ni evaluaciones subjetivas (MOS) en la informacion disponible.
-- El modelo es solo de sintesis de voz: no procesa razonamiento, codigo ni vision, y no debe usarse para tareas distintas del TTS.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de las voces y del modelo upstream antes de distribuirlo en producto.
-- El repositorio tiene pocas descargas (526) y cero likes en el momento de la consulta, por lo que la validacion comunitaria es limitada.
+- No soporta clonacion de voz zero-shot; solo dispone de las 54 voces predefinidas.
+- Es un modelo TTS, no un LLM: no tiene contexto conversacional, tool calling ni razonamiento.
+- El numero de parametros en los metadatos del Hub (97.325.144) no coincide con el nombre comercial (82M); conviene verificar el dato antes de dimensionar recursos.
+- La model card menciona 9 idiomas pero la lista de idiomas del Hub incluye 8 (en, es, fr, hi, it, ja, pt, zh); no se detalla cual es el noveno.
+- La licencia de los pesos es Apache-2.0, pero el runtime, los conversores y la documentacion de ArifiLabs usan MITNC-1.0 (MIT con exclusion para Anthropic/Claude); los equipos con escaneres de cumplimiento deben revisar esta clausula.
+- No se han publicado benchmarks objetivos de calidad (MOS, WER) en la informacion disponible.
+- Riesgo de alucinacion no aplica en el sentido habitual de LLM, pero si puede haber errores de pronunciacion o prosodia en textos fuera del dominio de entrenamiento.
+- El proyecto depende de un runtime propio (llama-voice.cpp) con menor adopcion que alternativas como ONNX Runtime o PyTorch.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF
-- Modelo original: https://huggingface.co/hexgrad/Kokoro-82M
-- Runtime llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
-- Coleccion de voces GGUF de ArifiLabs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Repositorio GGUF: https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF
+- Modelo base original: https://huggingface.co/hexgrad/Kokoro-82M
+- Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp
+- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
+- Coleccion de voces GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
 - Hub de producto: https://arifilabs.com/llama-voice-cpp/
-- Muestras de audio: https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF/resolve/main/samples/af_heart_spoken_prose.wav, https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF/resolve/main/samples/bm_george_studio.wav, https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF/resolve/main/samples/ef_dora_spanish.wav
+- Muestras de audio: https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF/resolve/main/samples/af_heart_spoken_prose.wav
+- Muestras de audio: https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF/resolve/main/samples/bm_george_studio.wav
+- Muestras de audio: https://huggingface.co/ArifiLabs/Kokoro-82M-GGUF/resolve/main/samples/ef_dora_spanish.wav

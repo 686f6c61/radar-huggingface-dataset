@@ -2,92 +2,101 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview es un modelo de lenguaje multimodal de tipo mixture-of-experts (MoE) desarrollado por Mistral AI dentro de su línea Mistral 5, en su variante Flash Preview. Combina 422.000 millones de parámetros totales con 24.000 millones activos por token, y una arquitectura híbrida que mezcla atención lineal Gated DeltaProduct (GDP) con atención dispersa DSA, además de un bloque MTP para decodificación especulativa y una torre de visión ViT de 30 capas.
+NemoChonk-Flash-422B-A24B-Preview-VQ-GGUF es una cuantización experimental de muy bajo bit del modelo Mistral 5 Flash Preview (422B-A24B), un híbrido de atención lineal, atención dispersa y mezcla de expertos latente desarrollado por Mistral. El modelo base tiene una ventana de contexto nativa de 1.048.576 tokens, torre de visión y un bloque de borrador MTP de 3 tokens para decodificación especulativa. Esta versión GGUF, publicada por Baekpica, comprime el checkpoint original de 258 GB a 117,3 GB de partes GGUF mediante cuantización vectorial (hVQ) con retroalimentación de error estilo GPTQ/GPTVQ, almacenando los expertos enrutados a 1,6–2,6 bits por peso.
 
-La ficha que nos ocupa, publicada por el usuario Baekpica, es una cuantización GGUF experimental de ese modelo base, orientada a ejecutar el modelo completo con su contexto de 1.048.576 tokens en una única DGX Spark de 128 GB. El checkpoint original de 258 GB (expertos enrutados en MXFP4, resto en BF16) se reduce a unos 117 GB de partes GGUF mediante una técnica propia denominada hVQ (vector quantization con libros de códigos calibrados y reasignación por error feedback estilo GPTQ/GPTVQ), que comprime los expertos enrutados a 1,63–2,63 bits por peso, muy por debajo de las cuantizaciones GGUF de 4 bits habituales.
-
-Es relevante ahora porque ilustra una tendencia emergente: cuantizaciones de muy bajo bit para modelos MoE de gran escala que mantienen contexto de un millón de tokens con memoria gestionada por SSD, y porque el propio autor advierte de que el formato es experimental y de que el runtime que lo sirve (ds4-dfm-rs) todavía no está escrito. Las cifras marcadas como planificadas en la model card son cálculos de formato, no mediciones reales.
+La relevancia de esta ficha radica en que demuestra que un modelo de 422B parámetros puede ejecutarse en un único DGX Spark de 128 GB con contexto de 1M tokens, manteniendo una fidelidad numérica elevada frente al original (KL media de 4,1e-7 en logits frontera entre 2K y 64K). Es una release claramente experimental, orientada a despliegues con memoria limitada y a la investigación en técnicas de cuantización extrema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con MoE latente: 3 wide-residual streams de 5.632 ocultos, 52 bloques mezcladores (40 GDP lineal + 12 DSA dispersa), 36 bloques MoE enrutados + 4 FFN densos (22.528) |
-| Parametros totales | 422B (aprox. 405,9B en expertos enrutados) |
-| Parametros activos | 24B |
-| Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | Expertos enrutados en VQ de 8 dimensiones (13 bits, K=8.192; 12 capas con etapa residual de 8 bits, K=256), 1,63–2,63 bits por peso (media 1,96); proyecciones GDP/DSA, expertos compartidos, FFN denso y cabeza de salida en Q4_K con importancia por columna; proyección de consulta del indexador DSA en Q8_0; router en BF16, bias F32, RMSNorm y proyecciones críticas en precisión original; embeddings BF16 |
+| Arquitectura | Híbrida: atención lineal (gated deltaproduct), atención dispersa (DSA) y mezcla de expertos latente (MoE) con bloque MTP |
+| Parametros totales | 422B (modelo base); pesos completos en metadatos del Hub: 14.883.942.955 |
+| Parametros activos | 24B (A24B) |
+| Longitud de contexto | 1.048.576 tokens nativos |
+| Tipos de cuantizacion | hVQ (vector quantization con calibración ponderada y error feedback GPTQ/GPTVQ); expertos enrutados a 1,6–2,6 bits/peso; resto en BF16/MXFP4 según el checkpoint original |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar |
-| Licencia | mistral-5-ecosystem-open-weight-license (other) |
-| Formato de pesos | GGUF (partes separadas: pesos residentes, tabla de tokens y torre de visión) |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | GGUF (partes nombradas con manifiesto, configuración y tokenizador) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido con tres wide-residual streams de dimensión 5.632 y 52 bloques mezcladores: 40 bloques de Gated DeltaProduct (atención lineal con 40 cabezas, clave 128 / valor 64, 3 pasos Householder por token y conv de 4) y 12 bloques de atención dispersa DSA (32 cabezas de consulta de 256, una cabeza K/V, sin codificación posicional y un indexador lightning de 8 × 128 que selecciona 2.048 tokens). El estado recurrente de GDP es constante en contexto (50 MiB por secuencia), mientras que las claves del indexador DSA permanecen residentes (FP8, 1,55 GiB a 1M tokens) y las filas K/V más antiguas que los últimos 131.072 tokens se almacenan en SSD y se leen bajo demanda cuando el indexador las selecciona.
+El modelo base es un transformer híbrido de Mistral que combina atención lineal con gated deltaproduct, atención dispersa (DSA) y una mezcla de expertos latente. Incluye un bloque MTP (multi-token prediction) de 3 tokens que actúa como borrador para decodificación especulativa. El checkpoint original pesa 258 GB con expertos enrutados en MXFP4 y el resto en BF16. Los detalles sobre el número de tokens de entrenamiento, la composición del dataset y si hubo RLHF/DPO no están disponibles en la información proporcionada.
 
-El componente MoE es un latent MoE con 36 bloques de atajo: 512 expertos enrutados con top-10 más 1 experto compartido, cada experto con dimensión 1.536 → 7.168 → 1.536 en un latente de 1.536, activación ReLU al cuadrado con recorte tanh. El vocabulario es de 262.144 tokens con cabeza no atada. Incluye un bloque MTP de borrador de 3 tokens para decodificación especulativa. La torre de visión es un ViT de 30 capas y 2.048 de ancho con fusión de parches 2×2 y adaptador (1,70B de parámetros), en BF16 original.
-
-No se dispone en la información proporcionada de datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. La cuantización hVQ se realizó con libros de códigos ponderados por calibración y reasignación de cada código de experto mediante error feedback estilo GPTQ/GPTVQ a través de la correlación de entrada del experto, con el número de bits por capa seleccionado mediante una medición de extremo a extremo (R13+8 en 12 capas, R13 en las 24 restantes).
+Esta versión GGUF se ha generado con hVQ: primero se construyen codebooks ponderados por calibración y después cada código de experto enrutado se reasigna mediante retroalimentación de error estilo GPTQ/GPTVQ a través de la correlación de entradas del experto. Los expertos enrutados concentran el 96 % de los pesos y se almacenan a 1,6–2,6 bits por peso. El runtime CUDA para esta release se añade mediante el PR #180 de ds4-dfm-rs. La conversión se valida con la referencia de PyTorch en `tools/` y con teacher forcing sobre un conjunto reservado de 30 filas y 134.819 posiciones nunca usadas en calibración.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (low / high / max) mediante el protocolo de chat Tekken `n4-v6`.
-- Generación de código y matemáticas (capacidad esperable por el tipo de modelo, sin benchmarks publicados en la información disponible).
-- Visión: pipeline image-text-to-text con torre ViT de 30 capas y adaptador de 1,70B de parámetros.
-- Soporte de tool calling / function calling según el protocolo de chat Mistral Tekken.
-- Capacidades de agente y razonamiento multi-paso, reforzadas por el bloque MTP de decodificación especulativa.
-- Multilingüe en 11 idiomas: inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso, chino y árabe.
-- Contexto de 1.048.576 tokens con gestión híbrida de memoria (estado recurrente constante, indexador residente, K/V antiguo en SSD).
-- Decodificación especulativa nativa mediante el bloque MTP del checkpoint.
+- Generación de texto y razonamiento con ventana de contexto de hasta 1.048.576 tokens.
+- Capacidades de visión: pipeline image-text-to-text con torre de visión leída desde SSD.
+- Decodificación especulativa mediante bloque MTP de 3 tokens.
+- Soporte de tool calling y validación de grupos de llamadas a herramientas por parte del servidor.
+- Razonamiento multi-paso y uso en agentes con transcripciones largas.
+- Capacidades multilingües en 11 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh, ar).
+- Atención dispersa con indexador propio que direcciona filas K/V antiguas en SSD más allá de los 524.288 tokens más recientes.
+- Modo de dos bancos de texto (`--max-seqs 2 --mtp-mode off`) para concurrencia básica.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M de tokens, manteniendo el historial completo de interacciones sin truncar, gracias a la ventana de 1.048.576 tokens y al estado recurrente constante de las capas GDP.
-- Análisis de documentos extensos y código base completo: con 1M de tokens de contexto y una torre de visión, permite ingerir repositorios enteros o informes con imágenes y hacer preguntas sobre ellos en una sola pasada.
-- Generación de código en producción: el soporte de tool calling y el protocolo Tekken permiten integrarlo en pipelines de CI/CD para revisión de código, generación de tests y corrección automática con llamadas a herramientas.
-- Agentes autónomos multi-paso: el bloque MTP de decodificación especulativa y los niveles de esfuerzo de razonamiento (low/high/max) permiten ajustar latencia frente a calidad en flujos de agente con múltiples llamadas a herramientas.
-- Asistencia multimodal sobre imágenes: la torre ViT de 30 capas con adaptador de 1,70B permite describir, clasificar y razonar sobre imágenes en aplicaciones de soporte técnico o documentación.
-- Despliegue en hardware de borde de alta capacidad: el diseño está pensado para ejecutar el modelo completo en una DGX Spark de 128 GB con pesos residentes de 103,3 GiB y lectura de embeddings, torre de visión y K/V antiguo desde SSD.
-- Investigación en cuantización de bajo bit: el repositorio sirve como referencia reproducible de la receta hVQ (libros de códigos calibrados, error feedback, selección de bits por capa) para estudiar el impacto de 1,6–2,6 bits por peso en modelos MoE.
+- Agentes con transcripciones largas: el modelo puede mantener conversaciones de más de 8.000 tokens reutilizando contexto tras reinicios del servidor (el caso medido reutilizó 8.192 tokens de una conversación de 8.531). Adecuado porque el contexto nativo de 1M tokens y el direccionamiento en SSD de K/V antiguas permiten sesiones de agente extensas sin truncar.
+- Procesamiento de documentos extensos con visión: el pipeline image-text-to-text y la torre de visión permiten analizar documentos escaneados o capturas dentro de prompts largos, aunque las imágenes deben servirse en el carril serie.
+- Generación de código con tool calling: el servidor valida grupos de llamadas a herramientas antes de enviarlos y mantiene las llamadas malformadas en texto, lo que facilita integrarlo en pipelines de CI/CD con llamadas a funciones.
+- Despliegue en hardware con memoria limitada: con 103,3 GiB de pesos residentes y el resto en SSD, cabe en un DGX Spark de 128 GB, lo que permite servir un modelo de 422B en una única máquina.
+- Análisis de contexto de 1M tokens: útil para resúmenes o preguntas sobre corpus muy grandes; el prefill de 1.047.552 tokens se midió en 14 minutos a 1.248 tokens/s de media.
+- Investigación en cuantización extrema: el modelo sirve como banco de pruebas para técnicas hVQ, GPTQ/GPTVQ y error feedback en expertos MoE a 1,6–2,6 bits.
+- Asistencia multilingüe: cubre 11 idiomas, adecuado para atención al cliente o traducción en entornos europeos y asiáticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las mediciones frente al modelo original y la tabla de ficheros se añadirán al repositorio cuando termine la conversión, y que las cifras marcadas como planificadas son recuentos de bytes derivados de los formatos, no mediciones.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Sí hay métricas de rendimiento de inferencia y de fidelidad numérica:
+
+| Metrica | Valor |
+|---|---|
+| Prefill a 64K (GB10, DGX Spark) | 1.542,16 tokens/s (pico); 1.502,78 en el barrido de 65.472 |
+| Decode a 64K con 3 propuestas MTP | 37,03–37,40 tokens/s |
+| Decode a 1.047.552 tokens | 17,73 tokens/s |
+| Prefill a 1.047.552 tokens | 1.109,67 tokens/s en el último tramo; 1.248 tokens/s de media en 14 minutos |
+| Decode plano a 64K (build anterior) | 17,45 tokens/s |
+| KL media de logits frontera 2K–64K vs build anterior | 4,1e-7 (mismo top choice) |
+| KL por chunks de 96 filas en este build | 2,7e-6 |
+| Tiempo hasta primer token tras resultados de herramienta de 2–5K tokens | reducción del 16–19 % |
+| Memoria disponible al final de la ejecución de 1M | ≥ 4,28 GiB |
+| Acuerdo de top choices en intercambio de herramienta de referencia | 98/144 al leer definición, 37/37 al generar llamada, 14/15 al responder |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 117 GB de partes GGUF, de los cuales 103,3 GiB de pesos permanecen residentes; la tabla de tokens y la torre de visión se leen desde SSD; las filas K/V DSA más antiguas que 131.072 tokens (5,41 GiB a 1M de contexto) también residen en SSD.
-- GPU recomendadas: el diseño apunta a una DGX Spark de 128 GB (plataforma GB10); no se indican otras GPU en la información disponible.
-- Cabe en GPU de consumo: no disponible; el tamaño residente de 103,3 GiB excede la VRAM de cualquier GPU de consumo actual.
-- Opciones de despliegue: el runtime previsto es ds4-dfm-rs (familia nueva, todavía no escrita); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles. El bloque MTP de 3 tokens de borrador está pensado para decodificación especulativa, pero no hay cifras de rendimiento publicadas.
+- VRAM/RAM: 103,3 GiB de pesos residentes; el resto (tabla de tokens, torre de visión y K/V antiguas más allá de 524.288 tokens) se lee de SSD. El checkpoint original completo son 258 GB.
+- GPU recomendadas: DGX Spark con GB10 (128 GB) es el objetivo declarado y el hardware medido.
+- GPU de consumo: no cabe en GPU de consumo (RTX 4090 con 24 GB, etc.) por el tamaño de los pesos residentes.
+- Opciones de despliegue: servidor ds4-dfm-rs con CUDA (`make cuda-spark`, `./ds4-server --cuda -m "$MODEL" ...`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: ver tabla de benchmarks; el decode depende del prompt y de la tasa de aceptación de propuestas MTP (64 tokens requirieron 17 pasos de verificación a 64K y 24 a 1M).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview (original, Mistral AI) | 422B totales / 24B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Hugging Face (checkpoint de 258 GB, MXFP4/BF16) |
-| NemoChonk-Flash-422B-A24B-Preview VQ GGUF (esta ficha) | 422B totales / 24B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Hugging Face (GGUF experimental, ~117 GB, runtime pendiente) |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone en la información proporcionada de datos sobre modelos comparables de otros fabricantes con parámetros, contexto y licencia verificables.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview-VQ-GGUF | 422B totales, 24B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | GGUF (hVQ, 1,6–2,6 bits en expertos) | Hugging Face, 12.198 descargas |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales, 24B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Checkpoint original 258 GB (MXFP4 + BF16) | Hugging Face (modelo base) |
+| Otros modelos comparables de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Versión experimental de bajo bit: los expertos enrutados, que concentran el 96 % de los pesos, se almacenan a 1,6–2,6 bits por peso, muy por debajo de las cuantizaciones GGUF de 4 bits habituales; el impacto en calidad no está medido.
-- Soporte de runtime pendiente: la familia ds4-dfm-rs que sirve este formato en DGX Spark todavía no está escrita, por lo que el modelo no es ejecutable con las herramientas actuales.
-- Conversión incompleta: la model card advierte de que el diseño se publica primero y que los pesos se están convirtiendo; las partes GGUF, las mediciones frente al original y la tabla de ficheros se añadirán cuando termine la conversión.
-- Cifras planificadas: los recuentos de bytes y memoria marcados como planificados son cálculos de formato, no mediciones reales.
-- Riesgo de alucinación: no se han publicado evaluaciones de calidad ni de tasas de alucinación en la información disponible.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license ("other") debe revisarse antes de cualquier uso comercial; no se detallan sus términos en la información proporcionada.
-- Dependencia de SSD: con contextos largos, las filas K/V DSA más antiguas que 131.072 tokens y la tabla de tokens se leen desde SSD, lo que introduce latencia dependiente del almacenamiento.
-- Cobertura idiomática: 11 idiomas declarados; el rendimiento por idioma no está medido.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que refleja su carácter reciente y experimental.
+- Release experimental de bajo bit: los expertos enrutados están a 1,6–2,6 bits por peso, muy por debajo de los cuantizados GGUF de 4 bits habituales; la calidad puede degradarse en tareas sensibles.
+- Riesgo de alucinación: no se han publicado evaluaciones de alucinación; el acuerdo limitado con el target CUDA (98/144, 37/37, 14/15) sugiere que la fidelidad no es perfecta en todos los pasos.
+- Recuperación de un prompt completo de 1M tokens no está probada; solo se verificó la recuperación desde 131.151 tokens no cacheados.
+- El rendimiento depende del prompt y de la aceptación de propuestas MTP; a partir de 524.288 tokens el paso de decode lee filas K/V de SSD.
+- Imágenes fijas y MTP requieren el carril serie; la concurrencia se limita a dos bancos de texto con MTP desactivado.
+- Restricciones de licencia: mistral-5-ecosystem-open-weight-license; revisar el archivo LICENSE.md antes de uso comercial.
+- Requiere hardware específico (DGX Spark/GB10) y el runtime ds4-dfm-rs; no hay soporte documentado para vLLM, llama.cpp u Ollama.
+- Los datos de entrenamiento, sesgos y composición del dataset del modelo base no están disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face (esta cuantización): https://huggingface.co/Baekpica/NemoChonk-Flash-422B-A24B-Preview-VQ-GGUF
+- Hugging Face: https://huggingface.co/Baekpica/NemoChonk-Flash-422B-A24B-Preview-VQ-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Revisión concreta del modelo base citada en la model card: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/tree/418b84aa0a1f4c912fe220f544f515a44b259389
-- Runtime previsto (ds4-dfm-rs): https://github.com/Baekpica/ds4-dfm-rs
+- PR de runtime CUDA: https://github.com/Baekpica/ds4-dfm-rs/pull/180
+- Código fuente probado: https://github.com/Baekpica/ds4-dfm-rs/tree/cf5657a86055d1c273a50af6a44f5b99cebf5fa8
+- CSV de velocidad 2K–64K: https://github.com/Baekpica/ds4-dfm-rs/blob/cf5657a86055d1c273a50af6a44f5b99cebf5fa8/speed-bench/gb10_spark_nemochonk_hvq_68a3b46d_mtp3.csv
+- CSV de velocidad 64K–1M: https://github.com/Baekpica/ds4-dfm-rs/blob/cf5657a86055d1c273a50af6a44f5b99cebf5fa8/speed-bench/gb10_spark_nemochonk_hvq_68a3b46d_mtp3_long.csv
+- Documentación de campaña de optimización: https://github.com/Baekpica/ds4-dfm-rs/blob/cf5657a86055d1c273a50af6a44f5b99cebf5fa8/docs/evidence/campaigns/2026-12/nemochonk-optimization.md
+- Límites y switches del runtime: https://github.com/Baekpica/ds4-dfm-rs/blob/cf5657a86055d1c273a50af6a44f5b99cebf5fa8/docs/models/nemochonk-vq.md

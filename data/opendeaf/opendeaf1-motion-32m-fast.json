@@ -5,7 +5,7 @@
   "author": "OpenDeaf",
   "url": "https://huggingface.co/OpenDeaf/OpenDeaf1-Motion-32M-Fast",
   "created_at": "2026-12-19T09:45:40.000Z",
-  "updated_at": "2026-12-19T11:06:21.000Z",
+  "updated_at": "2026-12-20T15:19:39.000Z",
   "license": "apache-2.0-code-with-upstream-dataset-provenance",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 31553906,
   "parameters_human": "31.6M",

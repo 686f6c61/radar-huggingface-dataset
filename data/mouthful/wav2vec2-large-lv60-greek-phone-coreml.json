@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "mouthful/wav2vec2-large-lv60-greek-phone-coreml",
+  "slug": "mouthful-wav2vec2-large-lv60-greek-phone-coreml",
+  "author": "mouthful",
+  "url": "https://huggingface.co/mouthful/wav2vec2-large-lv60-greek-phone-coreml",
+  "created_at": "2026-12-20T23:01:16.000Z",
+  "updated_at": "2026-12-20T23:09:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "wav2vec2",
+    "speech",
+    "phoneme-recognition",
+    "coreml",
+    "base_model:mouthful/wav2vec2-large-lv60-greek-phone",
+    "base_model:finetune:mouthful/wav2vec2-large-lv60-greek-phone",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 631708129,
+  "storage_human": "632 MB",
+  "context_length": null,
+  "base_model": "mouthful/wav2vec2-large-lv60-greek-phone",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com/",
+      "snippet": "Continue with Google Continue with Apple Continue with phone OR"
+    },
+    {
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com/fr-FR/",
+      "snippet": "Continuer avec Google Continuer avec Apple Continuer avec un numéro de téléphone"
+    }
+  ]
+}

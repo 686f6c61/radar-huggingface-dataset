@@ -2,90 +2,95 @@
 
 ## Resumen
 
-TUCIP (Tunable Unbound Clouds for Interatomic Potentials) es un modelo de potencial interatomico para ciencia de materiales y quimica computacional, desarrollado por Kurban Intelligence Lab. A diferencia de los modelos de lenguaje, TUCIP predice energia total y fuerzas atomicas de sistemas moleculares representando cada atomo mediante una nube gaussiana anclada y nubes de valencia moviles, lo que permite que las cargas aprendidas ocupen posiciones distintas de los nucleos.
+TUCIP (Tunable Unbound Clouds for Interatomic Potentials) es un modelo de potencial interatómico de red neuronal desarrollado por kurbanintelligencelab para predecir energías y fuerzas moleculares a partir de coordenadas cartesianas y números atómicos. Su propuesta técnica consiste en representar cada átomo mediante una nube gaussiana anclada a su núcleo y una segunda nube «móvil» cuya posición y forma responden al entorno molecular, lo que permite capturar efectos de transferencia de carga y polarización sin recurrir a descriptores手工 diseñados.
 
-El modelo se distribuye como un repositorio de entrenamiento en PyTorch (no como pesos preentrenados listos para inferencia), con scripts para entrenar y evaluar sobre datos moleculares propios en formato NumPy. Su relevancia radica en la innovacion arquitectonica: segun el paper asociado, colocar las cargas aprendidas en posiciones moviles reduce el error absoluto medio del dipolo un 15,5 % frente a anclarlas en los nucleos, y con una nube movil por atomo alcanza precision estado del arte en energia y fuerzas en benchmarks moleculares y de proteinas.
+El repositorio publica tres checkpoints preentrenados (spice, qm7x y chignolin) de aproximadamente 5 millones de parámetros activos cada uno, diseñados para ejecutarse en CPU. El modelo se distribuye como paquete Python con integración para ASE (Atomic Simulation Environment), lo que facilita su uso en flujos de trabajo de dinámica molecular y química computacional. La relevancia actual radica en que ofrece una alternativa ligera y de código abierto (licencia MIT) a potenciales interatómicos basados en DFT, con tiempos de inferencia aptos para CPU.
 
-La licencia es MIT y el codigo es abierto, lo que facilita su reproduccion y extension en flujos de simulacion atomistica.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de potencial interatomico con nubes gaussianas ancladas y nubes de valencia moviles (una nube movil por atomo en el ejemplo) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo sobre grafos moleculares de tamano fijo, no secuencial) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo numerico sobre coordenadas atomicas) |
+| Arquitectura | Red neuronal de potencial interatómico con nubes gaussianas ancladas y móviles por átomo |
+| Parámetros totales | ~5 millones activos por checkpoint |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de estructura molecular, no de texto) |
+| Tipos de cuantización | no disponible (FP32 nativo, buffers de energía en FP64) |
+| Idiomas soportados | no aplica (modelo numérico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch (`run.pt` generado por el script de entrenamiento); no se distribuyen pesos preentrenados |
+| Formato de pesos | PyTorch / safetensors (repo de 0,1 GB; checkpoints de ~20 MB) |
 
 ## Arquitectura y entrenamiento
 
-TUCIP representa cada atomo con una nube gaussiana anclada al nucleo y una o mas nubes de valencia moviles. La energia se obtiene como salida del modelo y las fuerzas se calculan como el gradiente negativo de la energia respecto a las coordenadas, por lo que es imprescindible mantener los gradientes activados durante la evaluacion. El ejemplo incluido usa una nube movil por atomo.
+TUCIP representa cada átomo con dos nubes gaussianas: una anclada al núcleo y otra «móvil» cuya posición y forma se ajustan según el entorno molecular. Esta representación permite al modelo aprender efectos de polarización y redistribución electrónica de forma implícita. La energía total se predice como escalar y las fuerzas se obtienen como el gradiente negativo de la energía respecto a las posiciones atómicas, garantizando consistencia física. El modelo opera en FP32 para la red y mantiene buffers de referencia de energía en FP64.
 
-El entrenamiento se realiza con Adam, tasa de aprendizaje constante, recorte de gradiente a norma unitaria y una funcion objetivo que suma el error cuadratico medio de la energia y el error cuadratico medio ponderado de las componentes de fuerza. El cargador de datos divide las filas en un 80 % de entrenamiento y el resto de validacion (redondeando hacia abajo), y el script guarda estado del optimizador, parametros, huella de datos y estado aleatorio para permitir reanudacion. Los datos de entrada son archivos NumPy con posiciones (B x N x 3, en angstrom), numeros atomicos (B x N, enteros de 1 a 18 en el ejemplo), energia total (B, en eV) y fuerzas (B x N x 3, en eV/angstrom). No se especifica en la informacion disponible el numero de tokens ni la composicion completa del dataset de entrenamiento a gran escala; el paper enlaza a protocolos de benchmark y archivos de experimentos originales.
+Se publican tres checkpoints entrenados con conjuntos de datos distintos: `spice` (903.166 frames, elementos H, C, N, O, F, P, S, Cl, Br, I), `qm7x` (3.600.000 frames, elementos H, C, N, O, S, Cl) y `chignolin` (6.680 frames, péptido específico de 166 átomos C₆₂H₇₃N₁₁O₂₀). El entrenamiento se basa en energías y fuerzas de referencia DFT. No se especifica en la información disponible si se emplearon técnicas de RLHF, DPO u otros refinamientos posteriores.
 
 ## Capacidades
 
-- Prediccion de energia total de sistemas moleculares no periodicos de tamano fijo.
-- Calculo de fuerzas atomicas mediante diferenciacion automatica (gradiente negativo de la energia).
-- Modelado de cargas aprendidas en posiciones moviles (nubes de valencia), con mejora reportada del 15,5 % en MAE de dipolo frente a cargas ancladas en nucleos.
-- Entrenamiento y evaluacion reproducibles sobre datos moleculares propios en formato `.npz`.
-- Soporte de reanudacion de entrenamiento con estado completo (optimizador, parametros, huella de datos, estado aleatorio).
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni capacidades multilingues.
+- Predicción de energía total molecular (en eV) y componentes de fuerza (en eV/Å) a partir de coordenadas cartesianas y números atómicos.
+- Soporte de lotes de estructuras del mismo tamaño (`[B,N,3]` con `[B,N]` o `[N]` compartido).
+- Integración con ASE mediante `TUCIPCalculator` para cálculos de energía y fuerzas en sistemas aislados.
+- Ejecución en CPU por defecto y en CUDA mediante `device="cuda"`.
+- Carga offline con verificación de hashes SHA-256 y soporte de revisiones fijadas por commit SHA.
+- Sonda de dipolo (`dipole_probe`) para el checkpoint `qm7x`, que compara centros móviles frente a centros anclados.
+- No soporta condiciones de contorno periódicas, carga neta inicial distinta de cero, momentos magnéticos iniciales distintos de cero ni cálculo de tensiones (stress).
 
 ## Casos de uso
 
-- Entrenamiento de potenciales interatomicos especificos de dominio: un grupo de investigacion puede exportar sus configuraciones moleculares a `.npz` y entrenar TUCIP con `train.py` para obtener un potencial ajustado a su sistema quimico concreto, partiendo de la implementacion de referencia.
-- Prediccion de propiedades dipolares: gracias a las nubes de valencia moviles, el modelo es adecuado para estimar momentos dipolares y propiedades electrostaticas donde la posicion de las cargas importa, con la mejora del 15,5 % en MAE de dipolo reportada en el paper.
-- Simulacion atomistica con fuerzas derivadas: al calcular fuerzas como gradiente negativo de la energia, el modelo puede integrarse en dinamica molecular o relajacion estructural una vez validado en configuraciones retenidas.
-- Reproduccion de benchmarks cientificos: el repositorio incluye protocolos de benchmark y archivos de evaluacion (por ejemplo, evaluacion archivada en SPICE y `panel_results.json`), util para comparar resultados con unidades y splits compatibles.
-- Prototipado rapido en CPU: los diez ejemplos sinteticos de enlace estirado en un sistema de tres atomos permiten verificar el flujo de software (entrenamiento, reanudacion y evaluacion) sin GPU ni datos reales.
-- Docencia e investigacion metodologica: el cuaderno `quickstart.ipynb` y el script `train.py` sirven para ensenar como las nubes de carga moviles entran en un modelo de energia y como se deriva la fuerza.
-- Extension a nuevos sistemas: al ser codigo abierto con licencia MIT, puede adaptarse a otros rangos de numeros atomicos o a arquitecturas con mas de una nube movil por atomo.
+- Cribado de moléculas pequeñas: usar el checkpoint `spice` para estimar energías relativas y fuerzas de complejos no covalentes en CPU, permitiendo filtrar candidatos antes de cálculos DFT más costosos.
+- Dinámica molecular exploratoria: integrar `TUCIPCalculator` en ASE para ejecutar trayectorias cortas de moléculas orgánicas pequeñas con el checkpoint `qm7x`, aprovechando la inferencia en CPU.
+- Estudio de conformaciones de péptidos: emplear el checkpoint `chignolin` para evaluar energías y fuerzas de las conformaciones del péptido de 166 átomos, útil en análisis conformacionales específicos.
+- Predicción de momentos dipolares: utilizar la sonda de dipolo del checkpoint `qm7x` para estimar componentes dipolares de moléculas orgánicas pequeñas a partir de los centros aprendidos.
+- Docencia e investigación en química computacional: el paquete Python con integración ASE y ejemplos en notebooks facilita la reproducción de experimentos y la enseñanza de potenciales interatómicos.
+- Validación de pipelines de ML para ciencias de materiales: servir como modelo de referencia ligero (5M parámetros, ~20 MB) para probar infraestructura de inferencia, versionado de checkpoints y verificación de integridad.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Comparacion |
-|---|---|---|
-| QM7-X probe (25 grafos moleculares no vistos) | Reduccion del 15,5 % en MAE de dipolo | Cargas aprendidas en posiciones moviles frente a cargas ancladas en nucleos |
-| Benchmarks moleculares y de proteinas (paper) | Precision estado del arte en energia y fuerzas con una nube movil por atomo | Segun el resumen del paper en arXiv |
-| Ejemplos sinteticos (3 atomos, enlace estirado) | Errores sin interpretacion cientifica | Prueban solo la ruta de software |
+La información disponible incluye una tabla parcial de MAE en test para los checkpoints, aunque los datos están truncados en la model card proporcionada. Los valores completos no están disponibles en la información suministrada.
 
-No se han publicado en la informacion disponible cifras numericas detalladas (MAE de energia y fuerza por benchmark) mas alla de la mejora relativa del 15,5 % en dipolo y la afirmacion de estado del arte del paper.
+| Checkpoint y época | Protocolo de test | Energy MAE | Force MAE (meV/Å) |
+|---|---|---|---|
+| SPICE · 64 | no disponible (truncado) | no disponible | no disponible |
+| QM7-X | no disponible | no disponible | no disponible |
+| Chignolin | no disponible | no disponible | no disponible |
+
+Dato adicional disponible: en la sonda de dipolo sobre 25 grafos moleculares no vistos, el error vectorial medio con centros móviles fue de 0,09520 e·Å frente a 0,11043 e·Å con recentrado (reducción del 13,8% con semilla 0; el paper reporta 15,5% promediando tres semillas).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo de ejemplo (una nube movil por atomo) esta pensado para ejecutarse en CPU con los diez ejemplos sinteticos.
-- GPU recomendadas: no disponible; el flujo de primera ejecucion documentado es en CPU.
-- Cabe en GPU consumer: no disponible; no se especifica huella de memoria.
-- Opciones de despliegue: script propio de PyTorch (`train.py` con `--evaluate`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada: no aplica en CPU; en GPU, los checkpoints de ~20 MB y ~5M de parámetros caben holgadamente en cualquier GPU consumer (menos de 1 GB de VRAM en FP32).
+- GPU recomendadas: cualquiera con soporte CUDA; no se requieren A100 ni H100. Una RTX 4090 o incluso GPUs de gama baja son suficientes.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos ~1 GB de VRAM; también funciona en CPU.
+- Opciones de despliegue: paquete Python `tucip` (wheel `tucip-0.3.0-py3-none-any.whl`), integración con ASE, carga desde Hugging Face Hub con `from_pretrained`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles en la información proporcionada. La model card indica que los ejemplos se ejecutaron en CPU con Python 3.12.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos concretos de modelos comparables (como potenciales interatomicos tipo MACE, NequIP o SchNet) para construir una tabla con parametros, contexto, rendimiento y licencia. El paper afirma precision estado del arte en energia y fuerzas frente a alternativas en benchmarks moleculares y de proteinas, pero no se incluyen cifras comparativas en el material disponible.
+No se dispone en la información proporcionada de comparativas con otros potenciales interatómicos de red neuronal (como MACE, NequIP, SchNet o PaiNN). Los datos de benchmarks están truncados y no permiten establecer comparaciones cuantitativas fiables.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TUCIP | ~5M activos | no aplica | MIT | Hugging Face (kurbanintelligencelab/TUCIP) |
+| Alternativas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio es un ejemplo de entrenamiento, no un modelo preentrenado listo para produccion: no se distribuyen pesos entrenados a gran escala.
-- Los diez ejemplos sinteticos incluidos solo validan la ruta de software; sus errores no tienen interpretacion cientifica.
-- El ejemplo cubre numeros atomicos de 1 a 18 y moleculas no periodicas de tamano fijo con orden atomico consistente; no se documenta soporte para sistemas periodicos ni para elementos mas alla del argón en el ejemplo.
-- Las fuerzas requieren gradientes activados durante la evaluacion; desactivarlos produce resultados incorrectos.
-- El split de entrenamiento/validacion es fijo al 80/20 y el script no reserva conjunto de test: el usuario debe organizar grupos independientes y reservar un test separado antes de exportar.
-- Riesgo de extrapolacion: el propio autor recomienda probar el comportamiento fisico en configuraciones retenidas antes de usar las predicciones en simulacion.
-- No hay informacion sobre sesgos, alucinacion o comportamiento multilingue porque el modelo no procesa texto.
-- La licencia MIT permite uso comercial, pero el autor pide citar el paper original y registrar la revision de codigo `2a088b80ee6b` en los experimentos.
+- El modelo solo maneja sistemas aislados: rechaza condiciones de contorno periódicas, carga neta inicial distinta de cero y momentos magnéticos iniciales distintos de cero.
+- No proporciona cálculo de tensiones (stress), lo que limita su uso en simulaciones de cristales bajo deformación.
+- Cada checkpoint está restringido a un conjunto específico de elementos: `spice` (10 elementos), `qm7x` (6 elementos) y `chignolin` (un único péptido de 166 átomos). No generaliza a elementos fuera de esos conjuntos.
+- El checkpoint `chignolin` está entrenado para una estructura concreta; coincidir en el recuento de elementos no garantiza que una estructura sea el péptido Chignolin.
+- Las comparaciones de energía deben hacerse entre predicciones del mismo checkpoint con referencias atómicas consistentes; las unidades y distribuciones de test difieren entre checkpoints.
+- Riesgo de alucinación física: al ser un modelo aproximado, puede producir energías o fuerzas poco fiables en configuraciones alejadas de la distribución de entrenamiento.
+- Para comparaciones reproducibles se recomienda desactivar TF32 y fijar la revisión del checkpoint mediante commit SHA.
+- La licencia MIT permite uso comercial, pero no se especifican garantías ni soporte.
+- Los datos de benchmarks publicados en la información disponible están truncados, por lo que no es posible verificar el rendimiento cuantitativo completo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kurbanintelligencelab/TUCIP
-- Paper (arXiv): https://arxiv.org/abs/2612.21153
-- Version HTML del paper: https://arxiv.org/html/2612.21153v1
-- Codigo fuente y protocolos de benchmark: https://github.com/KurbanIntelligenceLab/TUCIP/tree/2a088b80ee6b1692becbdaee377770d931b6c274
-- Archivos del experimento SPICE: https://github.com/KurbanIntelligenceLab/TUCIP/tree/2a088b80ee6b1692becbdaee377770d931b6c274/results/spice/k1_ep64/spice_full951k_seed0
-- Cuaderno de inicio rapido: `./quickstart.ipynb` (incluido en el repositorio)
-- Script de entrenamiento: `./train.py` (incluido en el repositorio)
-- Evaluacion SPICE archivada: `./panel_results.json` (incluido en el repositorio)
+- Hugging Face: https://huggingface.co/kurbanintelligencelab/TUCIP
+- Paper: https://arxiv.org/abs/2612.21153
+- Notebook de energía y fuerzas: ./examples/inference.ipynb
+- Notebook de sonda de dipolo: ./examples/dipole_probe.ipynb
+- Walkthrough de entrenamiento: ./quickstart.ipynb
+- Contador de descargas: https://huggingface.co/api/models/kurbanintelligencelab/TUCIP?expand%5B%5D=downloads&expand%5B%5D=downloadsAllTime
+- Wheel de instalación: ./dist/tucip-0.3.0-py3-none-any.whl

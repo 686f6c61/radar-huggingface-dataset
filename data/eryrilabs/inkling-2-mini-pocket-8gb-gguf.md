@@ -2,111 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini Pocket 8GB es una cuantización GGUF de 6,1 GB del modelo Inkling-2-Mini de Thinking Machines, publicada por EryriLabs con el objetivo explícito de que el modelo quepa en tarjetas gráficas de 8 GB de VRAM. El modelo base es un transformer de mezcla de expertos (MoE) con bucles ("looped mixture-of-experts"): reutiliza la misma pila de capas en más de una pasada y cada capa contiene 128 expertos, de los que activa 8 por token. Cuenta con 19.953.323.520 parámetros totales según los pesos safetensors del modelo original.
+Inkling-2-Mini Pocket 8GB es una cuantización GGUF de 6,1 GB del modelo Inkling-2-Mini de Thinking Machines, publicada por EryriLabs (proyecto personal de Dwain Barnes) con el objetivo de ejecutar el modelo en tarjetas gráficas de 8 GB de VRAM. Inkling-2-Mini es un transformer de mezcla de expertos (MoE) con arquitectura en bucle ("looped MoE"): reutiliza el mismo apilado de capas en varias pasadas y cada capa dispone de 128 expertos, de los que activa 8 por token. El modelo base tiene 19.953.323.520 parámetros totales según los metadatos del Hub.
 
-La innovación de esta ficha no está en el modelo base sino en el proceso de cuantización: partiendo del cuantizado de 1 bit de Unsloth (UD-IQ1_S, 7,76 GB), el autor midió qué expertos selecciona el modelo al resolver tareas de agente de código y eliminó los 32 expertos menos usados de cada capa, dejando 96 expertos por capa y recortando el router en consecuencia. Los expertos conservados son idénticos byte a byte a los de Unsloth, sin reentrenamiento ni recuantización, y el ahorro resultante es de 1,6 GB.
+La particularidad de esta versión no es una cuantización nueva, sino una poda selectiva de expertos sobre la cuantización 1-bit UD-IQ1_S de Unsloth. EryriLabs midió qué expertos se activaban durante sesiones de agentes de código y eliminó los 32 menos usados de cada capa, dejando 96 expertos por capa con el router ajustado en consecuencia. Los bytes de los expertos conservados son idénticos a los de Unsloth: no hubo reentrenamiento ni recuantización, y el ahorro de 1,6 GB proviene íntegramente de la poda.
 
-Es relevante ahora porque demuestra una vía práctica de reducir el tamaño de un MoE de 1 bit mediante poda guiada por uso real, manteniendo una calidad cercana en código (151/164 en HumanEval frente a 156/164 del cuantizado original) y permitiendo ejecutar un modelo de casi 20.000 millones de parámetros totales en hardware de consumo. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante ahora porque demuestra que es posible reducir un MoE 1-bit hasta 6,1 GB manteniendo calidad cercana en tareas de código (151/164 en HumanEval frente a 156/164 de la versión de 128 expertos) y ejecutarlo en hardware de consumo, con la advertencia de que la poda se optimizó para código y no se ha medido su impacto en otros dominios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con bucles de capas reutilizadas; 128 expertos por capa en el modelo base, 96 en esta ficha; 8 expertos activos por token |
-| Parametros totales | 19.953.323.520 (modelo base); no disponible el recuento exacto tras la poda de expertos |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4096 tokens en la configuración recomendada (probado también con 2048 en Jetson Orin Nano Super); no disponible el máximo nativo del modelo base |
-| Tipos de cuantizacion | 1 bit (UD-IQ1_S de Unsloth como base), con poda de expertos y router recortado; pesos conservados byte a byte |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE en bucle (looped mixture-of-experts); 128 expertos por capa en el modelo base, 8 activos por token |
+| Parametros totales | 19.953.323.520 (metadatos del Hub, modelo base); expertos podados de 128 a 96 por capa en esta cuantización |
+| Parametros activos | No disponible (8 expertos activos por token y 96 expertos por capa según la model card, sin cifra de parámetros activos publicada) |
+| Longitud de contexto | 4096 tokens en la configuración recomendada; 2048 en la configuración para Jetson Orin Nano Super |
+| Tipos de cuantizacion | GGUF 1-bit (UD-IQ1_S de Unsloth con poda a 96 expertos por capa); etiqueta "imatrix" |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini, de Thinking Machines, es un transformer de mezcla de expertos con una particularidad estructural: reutiliza la misma pila de capas a lo largo de más de una pasada (bucle), y cada capa contiene 128 expertos de los que activa 8 por token. Esta ficha conserva el bucle tal y como fue entrenado y no modifica la topología del modelo, solo el número de expertos disponibles por capa.
+El modelo base Inkling-2-Mini, de Thinking Machines, es un transformer de mezcla de expertos con capas reutilizadas en bucle: el mismo apilado se ejecuta en más de una pasada, y cada capa contiene 128 expertos de los que se activan 8 por token. El número de pasadas del bucle no se detalla en la información disponible. No se dispone de datos sobre el volumen o composición del corpus de entrenamiento, ni sobre si se aplicaron técnicas de RLHF o DPO.
 
-El proceso de esta cuantización parte del archivo UD-IQ1_S de Unsloth y aplica una poda selectiva: el autor ejecutó el modelo completo sobre sesiones de agente de código y contó la frecuencia con la que cada experto era seleccionado en cada capa, usando 300 muestras (614.000 tokens) de las trayectorias SWE-smith mini-swe-agent. Con esas mediciones eliminó los 32 expertos menos usados de cada capa y recortó el router para que coincida con los 96 restantes. Como no existía herramienta para eliminar expertos de un GGUF ya terminado, el autor escribió una que copia los bytes de los expertos conservados directamente, sin recuantizar. No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La cuantización parte del archivo UD-IQ1_S de Unsloth (7,76 GB) y aplica una poda determinista de expertos: se contabilizó el uso de cada experto por capa sobre 300 muestras (614k tokens) de trayectorias de SWE-smith mini-swe-agent, y se eliminaron los 32 expertos menos usados por capa, ajustando el router para reflejar el cambio. Como no existía herramienta para extraer expertos de un GGUF terminado, el autor escribió una que copia los bytes de los expertos conservados sin recuantizar. La innovación adicional es el parámetro `--reasoning-budget` de llama.cpp: sin él, el modelo tiende a razonar hasta agotar los tokens y devolver una respuesta vacía; con el presupuesto fijado a 1024 tokens, se detiene y responde. La model card indica que `--reasoning off` no cumple la misma función.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational` en el repo).
-- Generación de código: es la capacidad en la que se centró la poda de expertos y la que se evaluó con HumanEval.
-- Razonamiento con modo de pensamiento: el modelo tiende a razonar de forma extensa antes de responder, controlable mediante `--reasoning-budget`.
-- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas del repo).
-- Soporte de plantillas de chat Jinja en llama.cpp (`--jinja`).
+- Generación de texto conversacional (etiqueta "conversational" en el Hub).
+- Generación de código: es el dominio para el que se optimizó la poda de expertos; la model card reporta 151/164 en HumanEval.
+- Razonamiento con presupuesto de tokens controlable mediante `--reasoning-budget` en llama.cpp.
+- Uso en sesiones de agentes de código: la selección de expertos se midió sobre trayectorias de mini-swe-agent.
+- Compatibilidad con endpoints compatibles (etiqueta `endpoints_compatible`) y con `--jinja` para plantillas de chat.
 - Capacidades multilingües: no disponible.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: la poda se calibró sobre trayectorias de agente de código (SWE-smith mini-swe-agent), lo que sugiere uso en ese dominio, aunque no se documentan formalmente las capacidades de agente.
-- Visión: no disponible; el autor indica que es solo texto y que no ha probado entrada de imágenes.
+- Visión: la model card indica explícitamente que el modelo es solo texto y que la entrada de imagen no se ha probado.
+- Tool calling / function calling: no disponible (no se menciona en la model card).
 
 ## Casos de uso
 
-- Asistencia de código en estaciones de trabajo con GPU de 8 GB: el modelo puede generar código y resolver problemas de programación en tarjetas de consumo, con un rendimiento de 151/164 en HumanEval, suficiente para autocompletado y generación de funciones en local.
-- Agentes de código en local: calibrado sobre trayectorias de agente de código, puede emplearse en bucles de edición y ejecución de parches en entornos con recursos limitados, siempre con `--reasoning-budget` para evitar que agote los tokens pensando.
-- Despliegue en dispositivos edge: probado en Jetson Orin Nano Super con JetPack 6.2, generando 8,3 tokens/s con todas las capas en GPU y contexto de 2048, útil para prototipos de asistencia en robótica o dispositivos embebidos.
-- Servidor de inferencia ligero con llama.cpp: mediante `llama-server` con plantilla Jinja y API compatible con endpoints, se puede montar un servicio local de generación de texto y código en una máquina con 8 GB de VRAM.
-- Evaluación e investigación de poda de MoE: sirve como caso de estudio reproducible de poda guiada por uso de expertos, comparando perplejidad y coincidencia de token superior frente al cuantizado original.
-- Generación de código en pipelines de CI/CD con presupuesto de memoria ajustado: al ocupar unos 6,7 GB con contexto de 4096 tokens en una RTX 3090 Ti, puede integrarse en runners con GPU modesta para tareas de generación o revisión de código.
-- Experimentación con cuantización de 1 bit: permite comparar el comportamiento de un MoE de 1 bit podado frente al de 128 expertos en tareas de código y texto general.
+- Autocompletado y generación de código en estaciones de trabajo con GPU de 8 GB: el archivo de 6,1 GB cabe en tarjetas como RTX 3060 Ti, RTX 4060 Ti o RTX 3070, permitiendo un asistente local de código sin depender de la nube.
+- Agentes de código en entornos con memoria limitada: el modelo se midió sobre trayectorias de mini-swe-agent y admite plantillas Jinja, por lo que puede integrarse en bucles de agente con contexto de 4096 tokens y presupuesto de razonamiento acotado.
+- Inferencia en dispositivos embebidos: en Jetson Orin Nano Super (8 GB compartidos) generó 8,3 tokens/s con todos los layers en GPU y produjo código correcto, aunque la carga solo tuvo éxito aproximadamente una de cada seis veces; sirve para prototipos y demos en robótica o edge computing.
+- Servidor local con llama.cpp: el comando de la model card levanta `llama-server` en 127.0.0.1:8080 con `--jinja`, lo que permite exponer una API compatible con OpenAI para herramientas de desarrollo internas.
+- Evaluación comparativa de técnicas de poda de MoE: al conservar byte a byte los expertos de Unsloth, el archivo sirve como punto de referencia reproducible para estudiar el impacto de reducir expertos en modelos 1-bit (perplejidad 2,499 frente a 2,438 de Unsloth y 2,356 de la referencia de 5 bits).
+- Prototipado de asistentes de programación en entornos aislados o sin conexión, donde el modelo de 6,1 GB se distribuye en un único archivo GGUF y no requiere servicios externos.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Expertos | Tamano | HumanEval |
-|---|---|---|---|
-| Unsloth UD-IQ1_S | 128 | 7,76 GB | 156 / 164 |
-| Pocket | 96 | 6,12 GB | 151 / 164 |
-| Pocket (variante de 88 expertos, descartada) | 88 | no disponible | 142 / 164 |
+HumanEval (164 problemas, decodificación greedy, máximo 4096 tokens, `--reasoning-budget 1024`, código ejecutado en contenedor aislado):
 
-Medición de HumanEval: los 164 problemas, decodificación greedy, máximo de 4096 tokens, `--reasoning-budget 1024`, código generado ejecutado en un contenedor aislado y ambos archivos probados de la misma forma en la misma máquina.
-
-| Modelo | Perplejidad | Coincidencia de token superior |
+| Modelo | Tamano | HumanEval |
 |---|---|---|
-| Referencia de 5 bits | 2,356 | — |
+| Unsloth UD-IQ1_S (128 expertos) | 7,76 GB | 156 / 164 |
+| Inkling-2-Mini Pocket (96 expertos) | 6,12 GB | 151 / 164 |
+| Inkling-2-Mini Pocket (88 expertos) | No disponible | 142 / 164 |
+
+Perplejidad sobre 27k tokens de sesiones de código retenidas, frente a una cuantización de 5 bits del modelo completo:
+
+| Version | Perplejidad | Mismo token top-1 |
+|---|---|---|
+| Referencia 5 bits | 2,356 | — |
 | Unsloth UD-IQ1_S | 2,438 | 93,2 % |
-| Pocket | 2,499 | 91,8 % |
+| Pocket, 96 expertos | 2,499 | 91,8 % |
 
-Perplejidad medida sobre 27.000 tokens de sesiones de código reservadas para evaluación.
-
-Rendimiento en hardware: en una RTX 3090 Ti ocupa unos 6,7 GB de VRAM con contexto de 4096 tokens y ronda los 50 tokens/s (medición no rigurosa según el autor). En Jetson Orin Nano Super, con todas las capas en GPU y contexto de 2048, genera 8,3 tokens/s; el modelo cargó aproximadamente una de cada seis veces por falta de memoria en los últimos 200 MB.
+No se han publicado otros resultados de benchmarks (MMLU, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 6,7 GB con contexto de 4096 tokens en una RTX 3090 Ti; el archivo pesa 6,1 GB.
-- GPU recomendadas: RTX 3090 Ti (probada), tarjetas con 8 GB de VRAM dedicada (objetivo del proyecto, no probado por el autor), Jetson Orin Nano Super (probada, con memoria compartida de 8 GB y aproximadamente 6,5 GB libres con escritorio activo).
-- Cabe en GPU de consumo de 8 GB según la lectura de memoria del autor, aunque no se ha verificado en una tarjeta de 8 GB dedicada.
-- Opciones de despliegue: llama.cpp, con compilación del 21 de noviembre de 2026 o posterior; `llama-server` con `--jinja`, `-ngl 99`, `-c 4096`, `-b 256 -ub 256` y `--reasoning-budget 1024`.
-- En Jetson Orin Nano Super se requieren ajustes adicionales: `GGML_CUDA_DISABLE_GRAPHS=1`, `-c 2048 -np 1 -b 64 -ub 64`, `--cache-ram 0`, `--ctx-checkpoints 0`.
-- Latencia y throughput: aproximadamente 50 tokens/s en RTX 3090 Ti con contexto de 4096; 8,3 tokens/s en Jetson Orin Nano Super con contexto de 2048.
-- El lote pequeño (`-b 256 -ub 256`) es lo que mantiene el uso de memoria por debajo de 8 GB; puede aumentarse si hay margen.
+- VRAM estimada: aproximadamente 6,7 GB de memoria de GPU con contexto de 4096 tokens, medido en una RTX 3090 Ti.
+- GPU recomendadas: RTX 3090 Ti (medición real, ~50 tokens/s); cualquier GPU con 8 GB dedicados (no probado por el autor); Jetson Orin Nano Super con JetPack 6.2 (L4T R36.4.7) en modo MAXN_SUPER.
+- Cabe en GPU de consumo: sí, el objetivo declarado es 8 GB; el autor no lo ha probado en una tarjeta de 8 GB y la cifra procede de la lectura de memoria en la RTX 3090 Ti.
+- En Jetson Orin Nano Super: 8,3 tokens/s con todos los layers en GPU, contexto 2048, `-np 1 -b 64 -ub 64`, `--cache-ram 0 --ctx-checkpoints 0` y `GGML_CUDA_DISABLE_GRAPHS=1`; la carga tuvo éxito aproximadamente 1 de cada 6 intentos por falta de memoria en los últimos 200 MB.
+- Opciones de despliegue: llama.cpp con build del 21 de noviembre de 2026 o posterior (`llama-server`); compatible con endpoints; no se mencionan vLLM, Ollama ni TGI.
+- Ajustes clave de despliegue: `--jinja -ngl 99 -c 4096 -b 256 -ub 256 --reasoning-budget 1024 --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.0`; el batch pequeño es lo que mantiene la memoria por debajo de 8 GB.
+- Latencia y throughput: ~50 tokens/s en RTX 3090 Ti (medición no sistemática según el autor); 8,3 tokens/s en Jetson Orin Nano Super.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | HumanEval | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini Pocket (esta ficha) | 19.953.323.520 en el base; no disponible tras la poda | 4096 en la configuración recomendada | 151 / 164 | Apache 2.0 | GGUF, 6,12 GB |
-| Unsloth UD-IQ1_S de Inkling-2-Mini | 19.953.323.520 | no disponible | 156 / 164 | Apache 2.0 | GGUF, 7,76 GB |
-| Referencia de 5 bits de Inkling-2-Mini | 19.953.323.520 | no disponible | no disponible | Apache 2.0 | no disponible |
+| Inkling-2-Mini Pocket 8GB (esta ficha) | 19,95B totales, 96 expertos/capa | 4096 | HumanEval 151/164; perplejidad 2,499 | Apache 2.0 | GGUF en Hugging Face |
+| Unsloth UD-IQ1_S de Inkling-2-Mini | 19,95B totales, 128 expertos/capa | No disponible | HumanEval 156/164; perplejidad 2,438 | Apache 2.0 | GGUF en Hugging Face |
+| Inkling-2-Mini (modelo base) | 19,95B totales | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
+La comparativa se limita a variantes del mismo modelo base, que es la única familia con datos disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los expertos se seleccionaron midiendo uso en tareas de código; el autor no ha medido la pérdida en otros tipos de texto y espera que sea mayor que en código.
-- Es un cuantizado de 1 bit con un cuarto de los expertos eliminados; cabe esperar peor rendimiento que los cuantizados mayores en tareas difíciles.
-- Solo texto: el autor no ha probado entrada de imágenes.
-- Reducir más expertos degrada la calidad: una variante de 88 expertos obtuvo 142/164 en HumanEval.
-- Sin `--reasoning-budget 1024` el modelo tiende a pensar hasta agotar los tokens y devolver una respuesta vacía; `--reasoning off` no cumple la misma función.
-- Requiere una compilación de llama.cpp del 21 de noviembre de 2026 o posterior.
-- En Jetson Orin Nano Super la carga falla con frecuencia por falta de memoria; el autor no ha probado si detener el escritorio lo hace fiable.
-- El rendimiento en una tarjeta de 8 GB dedicada no está verificado; la cifra de 8 GB procede de la lectura de memoria en una RTX 3090 Ti.
-- La velocidad de aproximadamente 50 tokens/s no se midió de forma rigurosa.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado en la información proporcionada.
-- Licencia Apache 2.0, permisiva para uso comercial, heredada del modelo base.
+- La poda de expertos se basó en uso sobre tareas de código; el impacto en otros tipos de texto no se ha medido y es probable que sea mayor que en código.
+- Es una cuantización de 1 bit con un cuarto de los expertos eliminados: cabe esperar peor rendimiento que las cuantizaciones mayores en tareas difíciles.
+- Solo texto; la entrada de imagen no se ha probado.
+- Reducir más expertos degrada la calidad: la versión de 88 expertos obtuvo 142/164 en HumanEval frente a 151/164 con 96.
+- Sin `--reasoning-budget 1024`, el modelo tiende a razonar hasta agotar los tokens y devolver una respuesta vacía; `--reasoning off` no resuelve el problema.
+- En Jetson Orin Nano Super la carga es inestable (aproximadamente 1 de cada 6 intentos) por memoria compartida con el sistema.
+- El autor no ha probado el archivo en una tarjeta de 8 GB dedicada; el requisito de 8 GB se infiere de la lectura de memoria en una RTX 3090 Ti.
+- Requiere una build de llama.cpp del 21 de noviembre de 2026 o posterior.
+- La publicación es un proyecto personal de investigación sin garantías; la model card incluye un descargo de responsabilidad que exime al autor de cualquier responsabilidad por uso, salidas o impacto en el sistema.
+- Sesgos conocidos y riesgo de alucinación: no disponible (no se documentan en la información proporcionada).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card del proyecto personal no ofrece garantías de idoneidad para producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EryriLabs/Inkling-2-Mini-Pocket-8GB-GGUF
+- Repositorio Hugging Face: https://huggingface.co/EryriLabs/Inkling-2-Mini-Pocket-8GB-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizado de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Dataset de trayectorias usado para la poda: https://huggingface.co/datasets/Kwai-Klear/SWE-smith-mini_swe_agent_plus-trajectories-66k
+- Cuantización de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Dataset de trayectorias usado para contar expertos: https://huggingface.co/datasets/Kwai-Klear/SWE-smith-mini_swe_agent_plus-trajectories-66k

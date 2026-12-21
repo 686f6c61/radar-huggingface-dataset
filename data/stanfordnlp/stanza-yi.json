@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "stanfordnlp/stanza-yi",
+  "slug": "stanfordnlp-stanza-yi",
+  "author": "stanfordnlp",
+  "url": "https://huggingface.co/stanfordnlp/stanza-yi",
+  "created_at": "2026-08-13T08:24:19.000Z",
+  "updated_at": "2026-12-20T22:24:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "stanza",
+  "languages": [
+    "yi"
+  ],
+  "tags": [
+    "stanza",
+    "token-classification",
+    "yi",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 102,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1010327760,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

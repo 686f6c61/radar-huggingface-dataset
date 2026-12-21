@@ -2,100 +2,86 @@
 
 ## Resumen
 
-HyperionGrayAI/cybermodels-linux-drivers es un adaptador LoRA especializado en el mantenimiento de controladores de Linux (Linux 6.12), publicado por Hyperion Gray AI. No se trata de un modelo completo, sino de un ajuste fino ligero (PEFT/LoRA) montado sobre el modelo base Qwen/Qwen3-Coder-Next. Su objetivo es responder preguntas tecnicas sobre el ciclo de vida de recursos en controladores, propiedad de DMA, binding de dispositivos y gestion de energia, apoyandose en un indice de referencia SQLite offline para la recuperacion aumentada (RAG).
+HyperionGrayAI/cybermodels-linux-drivers (v0.3) es un adaptador LoRA de tipo PEFT sobre el modelo base Qwen/Qwen3-Coder-Next, especializado en conocimiento tecnico de seguridad defensiva y mantenimiento de drivers de Linux (concretamente la version 6.12 del kernel). Lo desarrolla Hyperion Gray y forma parte de una familia de "cybermodels" orientados a tareas de ingenieria de sistemas y seguridad defensiva, no ofensiva.
 
-El modelo forma parte de la familia "Cybermodels" de Hyperion Gray y se integra en su plataforma ClusterFK, donde puede seleccionarse en modos Solo o Collaborate mediante el identificador `cybermodels-linux-drivers`. La propuesta es un especialista de dominio muy acotado que combina un adaptador entrenado con recuperacion documental para citar fuentes editoriales cuando estan disponibles y senalar la falta de evidencia cuando la recuperacion falla.
+El adaptador se ha entrenado con una tecnica que el autor denomina "GPUless native averaged MeZO + pTPU VNNI", con adaptacion sparse de rango 4 sobre `lm_head` y sin fuga de pasajes entre los conjuntos de entrenamiento y evaluacion. El alcance tematico declarado es estricto: gestion del ciclo de vida de recursos de drivers, propiedad de DMA, binding de dispositivos y gestion de energia en Linux 6.12.
 
-Por su naturaleza (adaptador LoRA sobre un modelo MoE de gran tamano), su relevancia practica esta limitada a escenarios de asistencia tecnica interna en desarrollo de controladores Linux. El repositorio es de tamano minimo (0.0 GB), lo que confirma que solo contiene los pesos del adaptador y los artefactos auxiliares, no el modelo base.
+Su relevancia actual radica en que demuestra un flujo de entrenamiento de bajo coste computacional (sin GPU) para especializacion vertical sobre un modelo de codigo grande, con evaluacion held-out documentada y un indice de referencia offline en SQLite FTS5 para recuperacion aumentada. El repositorio tiene un tamano de 0.0 GB y 32 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo base transformer MoE Qwen/Qwen3-Coder-Next |
-| Parametros totales | no disponible (solo se publica el adaptador; el base es Qwen/Qwen3-Coder-Next) |
-| Parametros activos | no disponible (el modelo base es MoE; la model card menciona "six experts per token" en el runtime alojado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible para el adaptador; el runtime alojado usa expertos empaquetados MXFP4 y el script de referencia carga el base en BF16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA, libreria peft) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-Coder-Next; adaptacion sparse de rango 4 sobre `lm_head` |
+| Parametros totales | No disponible (el adaptador LoRA es de rango 4; no se indica el numero de parametros del adaptador ni del modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`adapter_model.safetensors`) + `adapter_config.json`; indice SQLite FTS5 (`references.sqlite`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) registrado con la libreria PEFT y almacenado en safetensors, que se aplica sobre el checkpoint BF16 del modelo base Qwen/Qwen3-Coder-Next. La model card indica que el script de referencia `ask_transformers.py` carga el adaptador sobre el base fijado usando seis expertos por token, lo que sugiere que el modelo subyacente es una arquitectura MoE. El runtime alojado emplea expertos empaquetados en MXFP4 y una cache acotada, y las metricas publicadas corresponden a ese runtime empaquetado.
+El modelo es un adaptador LoRA de tipo PEFT (rango 4, sparse) aplicado sobre el modelo base Qwen/Qwen3-Coder-Next. La adaptacion se realiza sobre la capa `lm_head`. El entrenamiento se llevo a cabo con una tecnica propietaria descrita como "GPUless native averaged MeZO + pTPU VNNI", es decir, optimizacion sin memoria de gradiente (MeZO, Zero-Order Optimization) ejecutada sin GPU, con promedio nativo de iteraciones y uso de instrucciones VNNI sobre pTPU (processing tensor unit). No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-El entrenamiento se realizo con un conjunto muy reducido: 18 preguntas de entrenamiento y 7 preguntas de validacion (held-out). Cada pregunta aparece dos veces, una sola y otra acompanada de recuperacion documental. El split reserva referencias completas para evitar fugas. El entrenamiento ejecuta la recuperacion solo contra fuentes de entrenamiento. Los datos concretos de prompts y objetivos estan en `data/train.jsonl` y `data/eval.jsonl`, y los detalles de reproduccion en `TRAINING.md`. No se especifica el numero de tokens de entrenamiento, la composicion completa del dataset ni si se aplico RLHF o DPO.
+El autor destaca que no existe fuga de pasajes entre los conjuntos de entrenamiento y de evaluacion held-out, y que el repositorio incluye un indice de referencia offline en SQLite FTS5 (`references.sqlite`) que permite recuperacion de pasajes para el modo RAG. Tambien se incluyen `eval/scores.json` con las puntuaciones exactas y `release.json` con la procedencia del release.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a preguntas tecnicas sobre controladores Linux.
-- Respuesta con recuperacion aumentada (RAG) sobre un indice SQLite offline de notas editoriales.
-- Citacion de la fuente cuando la recuperacion la encuentra y declaracion explicita de evidencia faltante cuando no.
-- Especializacion en cuatro areas concretas: ciclo de vida de recursos de controladores, propiedad de DMA, binding de dispositivos y gestion de energia en Linux 6.12.
-- Integracion con la plataforma ClusterFK en modos Solo y Collaborate, y uso mediante una definicion de tres asientos en `clusterfk-team.json`.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
-- Capacidades de agentes y razonamiento multi-paso: no disponible (no se menciona).
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto tecnico sobre seguridad defensiva e ingenieria de sistemas.
+- Conocimiento especializado en mantenimiento de drivers de Linux 6.12: ciclo de vida de recursos, propiedad de DMA, binding de dispositivos y gestion de energia.
+- Soporte de recuperacion aumentada (RAG) mediante el indice FTS5 incluido en el repositorio.
+- Capacidad de codigo heredada del modelo base Qwen/Qwen3-Coder-Next (no documentada de forma especifica en la model card).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistencia a desarrolladores de controladores Linux: el modelo responde consultas sobre propiedad de DMA y ciclo de vida de recursos citando notas editoriales cuando el indice las recupera, lo que facilita la revision de parches en el subsistema de drivers de Linux 6.12.
-- Revision de codigo de controladores en pipelines internos: al estar especializado en binding de dispositivos y gestion de energia, puede emplearse como primer filtro para detectar patrones problematicos antes de la revision humana.
-- Base de conocimiento interna con RAG: el indice SQLite offline permite desplegar un asistente que responde solo con documentacion propia y senala explicitamente cuando no hay evidencia, reduciendo respuestas inventadas en entornos sensibles.
-- Formacion de nuevos miembros del equipo de kernel: las respuestas citadas sirven como material de consulta guiada sobre conceptos de DMA y power management.
-- Integracion en la plataforma ClusterFK: el identificador `cybermodels-linux-drivers` permite seleccionar el especialista en modos Solo o Collaborate dentro de la infraestructura de Hyperion Gray para equipos que ya usan esa plataforma.
-- Evaluacion y qualificacion de respuestas: el script `qualify.py` permite repetir tres preguntas de generacion libre y capturar respuestas, citaciones y tiempos para revision, util en procesos de control de calidad del propio modelo.
-- Reproduccion de experimentos de ajuste fino: al incluir datos, recetas y notas de atribucion, el repositorio sirve como referencia para equipos que quieran replicar un especialista LoRA con RAG sobre un modelo MoE.
+- Asistencia en revision de codigo de drivers de Linux: el adaptador puede responder preguntas sobre gestion de recursos, liberacion de memoria y ciclo de vida de dispositivos en el kernel 6.12, usando el indice FTS5 para fundamentar las respuestas en pasajes de referencia.
+- Analisis de bugs de DMA y propiedad de memoria: util para desarrolladores que revisan parches donde se comprueba quien libera los buffers DMA y cuando, un area propensa a errores en drivers.
+- Documentacion tecnica y formacion interna: generacion de explicaciones sobre binding de dispositivos y gestion de energia para equipos de sistemas, con recuperacion de referencias verificables.
+- Triaje de seguridad defensiva en infraestructura Linux: revision de configuraciones y codigo de drivers en busca de patrones de gestion de recursos incorrectos, sin uso ofensivo.
+- Integracion en pipelines de analisis estatico asistido por LLM: el adaptador puede combinarse con herramientas de analisis para explicar hallazgos relacionados con drivers y subsistemas del kernel.
+- Base para especializaciones adicionales: al ser un adaptador LoRA ligero sobre Qwen3-Coder-Next, puede servir como punto de partida para afinar sobre otros subsistemas del kernel manteniendo el mismo flujo de entrenamiento sin GPU.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son metricas de validacion sobre 7 preguntas held-out, con exactitud top-1 forzada por profesor (teacher-forced next-token accuracy) y perdida media (negative log likelihood):
+El autor publica evaluacion held-out sin fuga de pasajes entre entrenamiento y test:
 
-| Condicion held-out | Tokens de respuesta | Base top-1 | Adapter top-1 | Base loss | Adapter loss |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Solo pregunta | 107 | 39.25% | 41.12% | 3.918 | 3.863 |
-| Pregunta con recuperacion | 267 | 65.92% | 65.92% | 2.405 | 2.336 |
+| Condicion | Tokens | Base Top-1 | LoRA Top-1 | Base NLL | LoRA NLL |
+|---|---:|---:|---:|---:|---:|
+| Solo pregunta (`test-closed`) | 107 | 39.25% | 41.12% | 3.918 | 3.863 |
+| Con recuperacion FTS5 (`test-rag`) | 267 | 65.92% | 65.92% | 2.405 | 2.336 |
 
-Ademas, el indice devolvio la fuente relevante entre sus dos primeros resultados en 6 de 7 preguntas held-out. El autor advierte que preguntas y notas se redactaron conjuntamente, por lo que se trata de una comprobacion de recuperacion pequena y en distribucion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La mejora del adaptador es marginal en Top-1 (de 39.25% a 41.12% en modo cerrado) y nula en Top-1 con recuperacion (65.92% en ambos), aunque la NLL mejora ligeramente en las dos condiciones (de 3.918 a 3.863 y de 2.405 a 2.336). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; el script de referencia carga el checkpoint base completo en BF16, por lo que se necesita memoria suficiente para el modelo Qwen/Qwen3-Coder-Next completo en ese formato (el autor indica "supply enough device or host memory for the full base checkpoint").
-- GPU recomendadas: no disponible de forma explicita; por el requisito de cargar el base BF16 completo, se requieren GPU de clase数据中心 (A100, H100) o configuraciones multi-GPU.
-- Compatibilidad con GPU de consumo: no confirmada; el runtime alojado usa expertos empaquetados MXFP4 y cache acotada, lo que sugiere que el despliegue local con cuantizacion agresiva podria reducir requisitos, pero no se publican cifras.
-- Opciones de despliegue: Transformers con soporte Qwen3Next, Accelerate, PEFT y safetensors (via `ask_transformers.py`); el runtime alojado de ClusterFK. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor menciona que `qualify.py` captura tiempos, pero no se incluyen valores numericos en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible. Depende del modelo base Qwen/Qwen3-Coder-Next, cuyos requisitos no se detallan en la informacion proporcionada.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: al ser un adaptador PEFT sobre Qwen3-Coder-Next, se desplegaria cargando el modelo base con la libreria `peft` (o transformandolo a un formato compatible con vLLM, llama.cpp, Ollama o TGI, extremo no documentado). El autor menciona que el entrenamiento se hizo sin GPU ("GPUless"), pero no especifica el despliegue de inferencia.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HyperionGrayAI/cybermodels-linux-drivers | Adaptador LoRA sobre Qwen/Qwen3-Coder-Next | no disponible | Controladores Linux 6.12 con RAG | apache-2.0 | Hugging Face (repo de 0.0 GB) |
-| Qwen/Qwen3-Coder-Next (base) | no disponible en la informacion | no disponible | Codigo general | no disponible en la informacion | Hugging Face |
-| Alternativas de ajuste fino para kernel/drivers | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables de la misma categoria (especialistas LoRA para mantenimiento de controladores Linux) en la documentacion proporcionada.
+No se dispone de datos de modelos comparables en la informacion proporcionada. El adaptador es una especializacion LoRA de rango 4 sobre Qwen/Qwen3-Coder-Next, y no se ofrecen metricas de otros adaptadores o modelos de la misma categoria para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Conjunto de evaluacion muy reducido (7 preguntas held-out) y en distribucion: los resultados no permiten extrapolar precision general ni calidad de citacion.
-- El autor reconoce explicitamente que la exactitud global de respuestas, la calidad de las citaciones y el rendimiento en dominios no relacionados quedan sin evaluar.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Al ser un adaptador sobre un modelo base de gran tamano, el despliegue local exige cargar el checkpoint base completo en BF16, con requisitos de memoria elevados.
-- Riesgo de alucinacion: aunque el modelo esta disenado para citar fuentes y declarar evidencia faltante, no hay datos publicados sobre la tasa de citaciones incorrectas o inventadas.
-- Sesgos conocidos: no disponible (no se documentan en la model card).
-- Licencia apache-2.0 permisiva para uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3-Coder-Next, que pueden imponer restricciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- El modelo depende de un indice SQLite offline y de la plataforma ClusterFK para el flujo completo; su uso fuera de ese ecosistema requiere adaptar el pipeline de recuperacion.
+- Alcance estrictamente limitado a seguridad defensiva y mantenimiento de drivers de Linux 6.12; fuera de ese dominio el comportamiento dependera del modelo base.
+- Solo ingles declarado; no hay soporte multilingue documentado.
+- La mejora sobre el modelo base en Top-1 es muy pequena (1.87 puntos en modo cerrado, 0 puntos con RAG), por lo que el valor anadido del adaptador es limitado y debe evaluarse en el caso de uso concreto.
+- Riesgo de alucinacion no cuantificado; el autor mitiga con el indice FTS5 y evaluacion held-out, pero no se reportan tasas de error en produccion.
+- La licencia Apache 2.0 del adaptador no exime de revisar la licencia del modelo base Qwen/Qwen3-Coder-Next para uso comercial.
+- El entrenamiento sin GPU con MeZO y pTPU VNNI es una tecnica propietaria poco documentada; la reproducibilidad del proceso no esta garantizada.
+- El repositorio tiene un tamano de 0.0 GB y 32 descargas, lo que sugiere un proyecto en fase temprana y con poca validacion externa.
+- No se documentan capacidades de tool calling, agentes ni modo de razonamiento; no asumir su disponibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HyperionGrayAI/cybermodels-linux-drivers
-- Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next
-- Plataforma ClusterFK: https://clusterfk.hgws.sh
 - Dataset del equipo: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-team
-- Resultados de qualificacion alojada: `hosted-checks.json` (en el repositorio)
-- Documentacion de entrenamiento: `TRAINING.md` (en el repositorio)
-- Atribucion: `NOTICE.md` (en el repositorio)
+- Dataset v0.3: https://huggingface.co/datasets/HyperionGrayAI/cybermodels-v0.3
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Coder-Next

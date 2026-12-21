@@ -2,56 +2,55 @@
 
 ## Resumen
 
-`robust-detection-baselines` es una colección de checkpoints preentrenados en formato `.safetensors` publicada por JohannesTheo como material complementario del artículo TMLR 2026 "Robustness and Out-of-Distribution Generalization in Object Detection and Instance Segmentation Models". El repositorio aloja 76 checkpoints de modelos de detección de objetos e instancia-segmentación (principalmente Mask R-CNN con distintos backbones) entrenados sobre MS-COCO y evaluados frente a perturbaciones y dominios fuera de distribución (NAO, COCO-O, COCO-C, OCS-COCO, SAMA-COCO, COCO-ReM).
+`robust-detection-baselines` es una colección de checkpoints preentrenados en formato `.safetensors` publicada por el usuario JohannesTheo, asociada al artículo de TMLR 2026 "Robustness and Out-of-Distribution Generalization in Object Detection and Instance Segmentation Models". No es un modelo generativo ni un LLM: es un repositorio de referencia con 275 checkpoints de detectores e instanciadores (fundamentalmente Mask R-CNN con distintos backbones) orientados a medir robustez y generalización fuera de distribución (OOD).
 
-No es un modelo generativo ni un LLM: es un banco de pesos de referencia (baselines) para investigar robustez y generalización OOD en visión por computador. Su relevancia radica en que todos los checkpoints exponen su configuración, métricas, información de licencia y comando de evaluación embebidos en la cabecera del propio fichero safetensors, y se acompañan de un `manifest.json` con resultados completos. El tamaño del repositorio es de 16,3 GB en total.
+El repositorio cubre una exploración sistemática de 44 backbones bajo el mismo protocolo de entrenamiento (Mask R-CNN, schedule 3x con Large Scale Jittering) y evalúa cada checkpoint en MS-COCO, NAO, COCO-O, COCO-C y OCS-COCO, reportando métricas de precisión nominal, robustez efectiva (ER) y precisión corrupta (mPC/rPC). Su relevancia actual radica en que ofrece una línea base reproducible y comparable para investigar robustez en detección y segmentación, un área donde los benchmarks de OOD están menos estandarizados que en clasificación.
 
-La arquitectura subyacente es Mask R-CNN con FPN y distintos backbones (TransNeXt-T, DAT-T++, BiFormer-S, InternImage-T, MogaNet-S, SMT-S, entre otros), entrenada con el pipeline estándar 3x LSJ de MMDetection y evaluada con protocolo shortest-edge 800 (1333×800).
+El tamaño del repositorio es de 65,3 GB, con 0 descargas y 0 likes en el momento de la consulta. El pipeline declarado es `object-detection` y la licencia es `apache-2.0-and-third-party` (etiquetada como `other` en la model card).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mask R-CNN con FPN y backbone variable (TransNeXt, DAT++, BiFormer, InternImage, MogaNet, SMT, etc.) |
-| Parametros totales | Entre 42,2 M y 48,9 M en los backbones mostrados en la tabla (medidos a 1024×1024, 896×896 para MaxViT-T) |
+| Arquitectura | Mask R-CNN con FPN y distintos backbones (TransNeXt, DAT++, BiFormer, InternImage, MogaNet, SMT, ResNet, Swin, MaxViT, entre otros); no es un transformer generativo |
+| Parametros totales | Variable por checkpoint: 42,2 M (SMT-S) a 48,9 M (InternImage-T) en los backbones de la tabla; el total del detector no se detalla en la informacion disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; resolución de entrada 1333×800 en evaluación) |
-| Tipos de cuantizacion | No disponible (checkpoints en safetensors de precisión original; algunos con AMP) |
-| Idiomas soportados | No aplica (visión por computador) |
-| Licencia | `apache-2.0-and-third-party` (campo `license: other`, `license_name: apache-2.0-and-third-party`) |
-| Formato de pesos | `.safetensors` (metadatos embebidos en la cabecera: config, métricas, licencia, URL de W&B, comando de evaluación) |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de vision; sin capacidades linguisticas) |
+| Licencia | apache-2.0-and-third-party (declarada como `other` en la model card) |
+| Formato de pesos | safetensors (con metadatos embebidos: config, metricas, licencia, URL de W&B y comando de evaluacion) |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints corresponden a Mask R-CNN con Feature Pyramid Network y distintos backbones preentrenados en ImageNet-1k (o variantes como `tv2_in1k`, `tx_in1k`, `tc_in1k`, `hf_in1k`, `wl_in1k`, `smt_in1k`, `bi_in1k`). El entrenamiento sigue el schedule `swin_mm_3x` con data augmentation LSJ (Large Scale Jittering) y pipeline de entrenamiento `train_lsj.py`, sobre MS-COCO. La evaluación principal usa el pipeline `test_se_800.py` (resize shortest-edge 800, 1333×800) y se complementa con conjuntos OOD: NAO, COCO-O, COCO-C, OCS-COCO (objetos estilizados), SAMA-COCO y COCO-ReM.
+Los checkpoints corresponden a detectores de dos etapas tipo Mask R-CNN con Feature Pyramid Network (FPN) sobre backbones de vision variados. La exploracion de backbones incluye familias como TransNeXt-T, DAT-T++, BiFormer-S, InternImage-T, MogaNet-S y SMT-S, todas inicializadas con pesos preentrenados en ImageNet-1k (etiqueta `in1k`) y entrenadas sobre MS-COCO con schedule `swin_mm_3x` y pipeline de datos `train_lsj.py` (Large Scale Jittering). El protocolo de evaluacion principal usa resize por lado corto a 800 px (`1333x800`, registrado como `val.se_800`).
 
-El diseño experimental compara 44 backbones bajo el mismo head de detección/segmentación para medir robustez efectiva (ER), precisión en corrupción (mPC) y precisión relativa en corrupción (rPC), además de AP de bbox, máscara y contorno (boundary). La innovación técnica principal no está en la arquitectura sino en la infraestructura de reproducibilidad: cada `.safetensors` embebe su configuración, métricas, licencia y comando de evaluación, y existe un `manifest.json` con benchmarks adicionales (SAMA-COCO, COCO-ReM, COCO-O por shift, COCO-C segm/boundary, OCS-COCO completo/fondo y complejidad a 1280×800).
+El repositorio no documenta en la informacion proporcionada el numero de tokens ni la composicion detallada del dataset de entrenamiento mas alla de MS-COCO. Tampoco se indica si hubo tecnicas de aumento especificas para robustez OOD (por ejemplo, entrenamiento con corrupciones) o si los modelos son lineas base nominales evaluadas bajo corrupciones. La innovacion principal no es arquitectonica sino metodologica: un conjunto estandarizado de checkpoints con metricas de robustez (NAO, COCO-O, COCO-C, OCS-COCO, ER, mPC, rPC) y metadatos embebidos en cada `.safetensors` para reproducibilidad.
 
 ## Capacidades
 
-- Detección de objetos (bounding boxes) sobre imágenes naturales en formato COCO.
-- Segmentación de instancias (máscaras) y evaluación de calidad de contorno (boundary AP).
-- Evaluación de robustez frente a corrupciones y estilos: COCO-C, COCO-O, OCS-COCO.
-- Evaluación de generalización fuera de distribución con NAO y COCO-ReM.
-- Integración con MMDetection mediante el paquete `robdet` (`robdet.hub.list_models`, `get_model_info`).
-- Carga directa de pesos vía `hf://<run_name>` en el script de entrenamiento/evaluación.
-- Inspección programática de metadatos del checkpoint mediante `safetensors.safe_open(path).metadata()`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de visión supervisado.
+- Deteccion de objetos (bounding boxes) sobre imagenes naturales, con evaluacion en MS-COCO.
+- Segmentacion de instancias (mascaras) y evaluacion de calidad de frontera (boundary AP).
+- Evaluacion de robustez fuera de distribucion: NAO (imagenes OOD), COCO-O (corrupciones), COCO-C (corrupciones comunes) y OCS-COCO (objetos estilizados).
+- Metricas de robustez efectiva (ER) y precision corrupta (mPC/rPC) calculadas por checkpoint.
+- Integracion con MMDetection y con el codebase `robdet` del autor (`robdet.hub.list_models`, `get_model_info`).
+- Carga directa via `hf://<run_name>` en el script de entrenamiento/evaluacion.
+- Metadatos embebidos en la cabecera safetensors (config, metricas, licencia, URL de W&B, comando de eval).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Investigación en robustez OOD: usar los 76 checkpoints como línea base para comparar nuevos backbones o métodos de aumento de datos bajo los mismos protocolos (NAO, COCO-O, COCO-C), aprovechando que las métricas están embebidas en cada fichero.
-- Reproducción de resultados del artículo TMLR 2026: cargar los pesos con `hf://<run_name>` y ejecutar `train.py --val-only` con los pipelines `test_se_800.py` y datasets `nao coco-o` para replicar las tablas del paper.
-- Selección de backbone para producción: comparar AP de bbox, máscara y contorno entre TransNeXt-T (52,1 AP bbox), DAT-T++ (50,8) o BiFormer-S (50,7) según el compromiso entre precisión limpia y robustez (SMT-S obtiene el mejor NAO AP bbox con 24,3 y NAO w/o 34,3).
-- Auditoría de detección bajo corrupción: emplear los checkpoints con mayor mPC en COCO-C (TransNeXt-T con 36,7) para escenarios donde la imagen de entrada puede degradarse (cámaras de vigilancia, imágenes comprimidas).
-- Segmentación de instancias en pipelines de visión: los checkpoints Mask R-CNN ofrecen máscaras y contorno (AP^m y AP^o) listos para tareas de conteo, recorte o análisis de formas en imágenes COCO-like.
-- Benchmarking interno de nuevos modelos: usar el `manifest.json` y las métricas embebidas como referencia machine-readable para comparar automáticamente un modelo propio frente a los 76 baselines.
-- Evaluación de generalización a dominios estilizados: los resultados OCS-COCO (mPC/rPC) permiten medir cuánto degrada un detector al cambiar el estilo visual, útil para decidir si un backbone es adecuado en dominios con estética no fotorrealista.
-- Docencia y formación: el repositorio sirve como ejemplo práctico de evaluación reproducible con MMDetection, W&B y metadatos embebidos en safetensors.
+- Investigacion en robustez OOD: usar los 275 checkpoints como linea base para comparar metodos de aumento, regularizacion o arquitecturas bajo el mismo protocolo de evaluacion (MS-COCO, NAO, COCO-O, COCO-C).
+- Seleccion de backbone para produccion: comparar TransNeXt-T (52,1 AP bbox en MS-COCO) frente a SMT-S (49,8 AP pero 24,3 AP en NAO) para decidir el compromiso entre precision nominal y robustez OOD segun el dominio objetivo.
+- Reproduccion de resultados del paper TMLR 2026: cargar cualquier checkpoint via `hf://<run_name>` y ejecutar `train.py --val-only` con los pipelines `test_se_800.py` para replicar las tablas del articulo.
+- Auditoria de modelos de deteccion: inspeccionar la cabecera safetensors (`safe_open(path).metadata()`) para extraer config, metricas y licencia de cada checkpoint sin ejecutar inferencia.
+- Benchmarking de segmentacion de instancias: evaluar AP de mascara y boundary AP en SAMA-COCO y COCO-ReM usando los checkpoints del zoo.
+- Desarrollo de pipelines de deteccion con MMDetection: reutilizar los ficheros de configuracion (`mask_rcnn_*.py`) como plantilla para entrenar detectores propios con backbones modernos.
+- Analisis de corrupciones especificas: usar los desglosamientos por shift de COCO-O y COCO-C (disponibles en `manifest.json` y en las cabeceras) para identificar que tipo de corrupcion degrada mas cada backbone.
 
 ## Benchmarks y rendimiento
 
-Resultados principales del Model Zoo (protocolo shortest-edge 800, escala 0-100; AP^b = bbox, AP^m = máscara, AP^o = contorno; ER = robustez efectiva; mPC/rPC = precisión en corrupción media/relativa):
+Resultados de la tabla de exploracion de backbones (Mask R-CNN, 3x LSJ, protocolo `val.se_800`, escala 0-100). AP^b = bbox, AP^m = mascara, AP^o = boundary; NAO w/o = sin imagenes OOD; ER = robustez efectiva; mPC/rPC = precision corrupta media/relativa.
 
 | Backbone | MS-COCO AP^b | MS-COCO AP^m | MS-COCO AP^o | NAO AP^b | NAO w/o | COCO-O AP^b | COCO-O ER | COCO-C mPC | COCO-C rPC | OCS-obj mPC | OCS-obj rPC | Params (M) | MACs (G) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -62,42 +61,44 @@ Resultados principales del Model Zoo (protocolo shortest-edge 800, escala 0-100;
 | MogaNet-S | 49,9 | 44,8 | 29,7 | 23,7 | 33,9 | 26,2 | 3,7 | 32,5 | 65,1 | 33,0 | 66,1 | 45,0 | 276 |
 | SMT-S | 49,8 | 44,5 | 29,6 | 24,3 | 34,3 | 25,8 | 3,4 | 32,7 | 65,8 | 34,1 | 68,6 | 42,2 | 350 |
 
-Benchmarks adicionales (SAMA-COCO, COCO-ReM, COCO-O por shift, COCO-C segm/boundary, OCS-COCO completo/fondo y complejidad a 1280×800) están disponibles en `manifest.json` y en la cabecera de cada `.safetensors`; los desgloses completos de TIDE y por umbral de IoU están en W&B.
+La tabla completa de 44 backbones, asi como benchmarks adicionales (SAMA-COCO, COCO-ReM, desglose por shift de COCO-O, COCO-C segm/boundary, OCS-COCO completo/background y complejidad a 1280x800) estan en `manifest.json` y en las cabeceras de cada `.safetensors`. Los desgloses completos TIDE y por IoU estan en W&B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los checkpoints (modelos de ~42-49 M de parámetros y 275-357 G MACs a 1024×1024), la inferencia cabe holgadamente en GPUs de consumo, aunque el repositorio completo ocupa 16,3 GB.
-- GPU recomendadas: no se especifican en la información proporcionada; el quickstart usa `torchrun --nproc-per-node=8` para entrenamiento/evaluación distribuida, lo que sugiere GPUs de datacenter (A100/H100) para reproducir los experimentos completos.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090/4090 para inferencia de un único checkpoint, dado el rango de parámetros; no hay cifras oficiales de VRAM en la información disponible.
-- Opciones de despliegue: MMDetection (vía `train.py` del repositorio GitHub), carga de pesos con `hf://<run_name>`, e inspección con `robdet.hub`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita. Con 42-49 M de parametros por backbone y el detector completo Mask R-CNN con FPN, la inferencia a 1333x800 cabe con holgura en GPUs de consumo (8-12 GB) en precision FP32/FP16.
+- GPU recomendadas: el script de ejemplo usa `--nproc-per-node=8` (8 GPUs por nodo), lo que sugiere evaluacion/entrenamiento en nodos multi-GPU tipo A100/H100. Para inferencia individual no se especifica.
+- GPU de consumo: por el tamano de parametros (decenas de millones) es esperable que quepa en RTX 3060/4060/4090, aunque no se documenta VRAM medida.
+- Opciones de despliegue: MMDetection (via el codebase `robdet` del autor), carga directa de safetensors con `safetensors.safe_open`, y evaluacion con `train.py --val-only`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Params (M) | MS-COCO AP^b | NAO AP^b | COCO-O AP^b | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---:|---|---|
-| TransNeXt-T (Mask R-CNN) | Detección + segmentación | 47,9 | 52,1 | 22,9 | 31,8 | apache-2.0-and-third-party | HF `JohannesTheo/robust-detection-baselines` |
-| DAT-T++ (Mask R-CNN) | Detección + segmentación | 43,6 | 50,8 | 23,5 | 30,6 | apache-2.0-and-third-party | HF `JohannesTheo/robust-detection-baselines` |
-| BiFormer-S (Mask R-CNN) | Detección + segmentación | 45,2 | 50,7 | 22,5 | 30,5 | apache-2.0-and-third-party | HF `JohannesTheo/robust-detection-baselines` |
-| SMT-S (Mask R-CNN) | Detección + segmentación | 42,2 | 49,8 | 24,3 | 25,8 | apache-2.0-and-third-party | HF `JohannesTheo/robust-detection-baselines` |
+No se dispone de una comparativa externa en la informacion proporcionada. Como referencia interna, la tabla de benchmarks anterior compara los backbones entre si bajo el mismo protocolo. Frente a lineas base estandar de Mask R-CNN con ResNet-50 (referencia habitual en MMDetection), este repositorio aporta checkpoints con backbones mas modernos y metricas OOD, pero no se incluyen en la informacion los numeros de ResNet-50 para comparar directamente.
 
-La comparativa se limita a los propios checkpoints del repositorio, ya que no se proporcionan datos de modelos externos comparables (por ejemplo, detectores estándar de MMDetection o Detectron2) en la información disponible.
+| Modelo | Parametros (M) | Contexto | MS-COCO AP^b | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| TransNeXt-T (Mask R-CNN) | 47,9 | No aplica | 52,1 | apache-2.0-and-third-party | HF (`robust-detection-baselines`) |
+| DAT-T++ (Mask R-CNN) | 43,6 | No aplica | 50,8 | apache-2.0-and-third-party | HF (`robust-detection-baselines`) |
+| SMT-S (Mask R-CNN) | 42,2 | No aplica | 49,8 | apache-2.0-and-third-party | HF (`robust-detection-baselines`) |
+| Mask R-CNN ResNet-50 (referencia MMDetection) | No disponible en la informacion | No aplica | No disponible en la informacion | Apache-2.0 (MMDetection) | Disponible en MMDetection Model Zoo |
 
 ## Limitaciones y advertencias
 
-- Licencia `apache-2.0-and-third-party`: los pesos pueden arrastrar licencias de terceros (backbones preentrenados en ImageNet con orígenes distintos); es necesario revisar el fichero `LICENSE` antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validación por la comunidad fuera del artículo asociado.
-- Los checkpoints están orientados a investigación en robustez; no se documentan garantías de rendimiento en dominios de producción distintos de COCO y los conjuntos OOD evaluados.
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí existe riesgo de falsos positivos/negativos en detección bajo corrupción severa, como reflejan los valores de NAO AP^b (22-24) y COCO-O ER (3,4-8,4).
-- No hay información sobre sesgos demográficos o geográficos de los datos de entrenamiento (MS-COCO) más allá de lo habitual en el dataset.
-- El protocolo de evaluación está fijado a shortest-edge 800 (1333×800); el rendimiento a otras resoluciones solo se documenta parcialmente (complejidad a 1280×800 en `manifest.json`).
-- El tamaño total del repositorio (16,3 GB) puede ser prohibitivo para descargas completas; conviene descargar checkpoints individuales.
-- No se proporcionan métricas de latencia ni throughput, por lo que la idoneidad para despliegue en tiempo real debe medirse empíricamente.
+- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, razonamiento, codigo ni multilingues.
+- El repositorio pesa 65,3 GB y contiene 275 checkpoints; la descarga completa puede ser costosa y conviene seleccionar checkpoints concretos.
+- La licencia es `apache-2.0-and-third-party` (etiquetada como `other`), lo que implica que algunos componentes o pesos de terceros pueden tener terminos adicionales; es necesario revisar el fichero `LICENSE` antes de uso comercial.
+- Los modelos estan entrenados sobre MS-COCO; el rendimiento en dominios muy distintos puede degradarse (los propios resultados de NAO y COCO-O muestran caidas notables respecto a MS-COCO).
+- Riesgo de alucinacion no aplica en el sentido de LLM, pero si existe riesgo de falsos positivos y detecciones erroneas en escenarios OOD, documentado en las metricas de robustez.
+- No se documentan sesgos especificos ni composicion del dataset mas alla de MS-COCO.
+- No hay informacion sobre cuantizacion, latencia ni throughput en produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto de investigacion reciente (creado en diciembre de 2026) sin validacion comunitaria amplia.
+- La evaluacion principal usa un protocolo concreto (`val.se_800`, 1333x800); resultados con otras resoluciones o pipelines pueden diferir.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JohannesTheo/robust-detection-baselines
 - Paper (OpenReview, TMLR): https://openreview.net/forum?id=M2Kw5EHTsC
-- Código (GitHub): https://github.com/JohannesTheo/robust-detection-baselines
+- Codebase (GitHub): https://github.com/JohannesTheo/robust-detection-baselines
 - Logs y curvas (Weights & Biases): https://wandb.ai/theodoridis/robust-detection-baselines
-- Índice machine-readable: `manifest.json` dentro del repositorio de Hugging Face
+- Indice legible por maquina: `manifest.json` (en el repositorio de Hugging Face)
+- Ejemplo de run en W&B: https://wandb.ai/theodoridis/robust-detection-baselines/runs/1o44rchh

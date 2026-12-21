@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Rabbit AI offline es un paquete de aplicacion Android (APK) que integra varios modelos de IA ejecutados en el propio dispositivo, sin conexion a internet, sin cuentas y sin claves de API. Lo publica el usuario de Hugging Face charan752006 y agrupa en una unica distribucion de 1,79 GiB un modelo de chat (Qwen2.5 1.5B Instruct en cuantizacion Q4_K_M), un modelo de generacion de imagenes (SDXS-512 DreamShaper, Stable Diffusion 1.5 destilado a un paso, en q4_0), reconocimiento de voz (Whisper Tiny int8), sintesis de voz (Piper en_US lessac medium) y un modelo de embeddings para memoria de conversacion (all-MiniLM-L6-v2).
+Rabbit AI Offline es una aplicacion Android (APK) de codigo abierto que empaqueta un conjunto de modelos de IA para funcionar completamente en el dispositivo, sin conexion a internet. El repositorio de Hugging Face, publicado por el usuario charan752006, actua como punto de distribucion del binario `RabbitAI-v1.5.1-arm64.apk` (1,80 GiB) y de sus recursos asociados, no como un modelo unico. La aplicacion combina generacion de texto, generacion de imagenes, reconocimiento de voz y sintesis de voz en una sola interfaz.
 
-El proyecto no es un modelo unico entrenado por el autor, sino una integracion de modelos existentes empaquetados para ejecucion local en telefonos ARM64 con Android 8 o superior. La relevancia radica en que demuestra un caso de uso completo de IA generativa multimodal (texto, imagen y voz) totalmente offline en hardware movil de gama media, con un tamano total inferior a 2 GiB.
+El componente de chat es Qwen2.5 1.5B Instruct en cuantizacion Q4_K_M (1,1 GB), ejecutado mediante llama.cpp. La generacion de imagenes usa SDXS-512 DreamShaper en q4_0 (576 MB), el reconocimiento de voz emplea Whisper Tiny en int8 (103 MB), la sintesis de voz utiliza Piper en_US lessac medium (63 MB) y la memoria de conversaciones largas se apoya en all-MiniLM-L6-v2 (21 MB). La aplicacion permite descargar modelos adicionales (Qwen2.5 0.5B, Llama 3.2 1B y 3B, Qwen2.5 Coder 1.5B, DeepSeek R1 Distill 1.5B, Gemma 3 4B, DreamShaper 8 LCM y Whisper Base).
 
-La ficha se centra en el componente principal de chat, Qwen2.5 1.5B Instruct, y documenta el resto de componentes del paquete. La version publicada es una pre-release probada solo en escritorio, no en un telefono fisico.
+Su relevancia radica en que demuestra un pipeline multimodal completo y offline sobre hardware movil ARM64, con un modelo por defecto online y modelos integrados como respaldo automatico cuando no hay conectividad. El proyecto se declara en fase de pre-lanzamiento y, segun la propia model card, no ha sido probado todavia en un telefono fisico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete multimodal: transformer decoder-only (Qwen2.5 1.5B Instruct) + UNet destilado (SDXS-512 DreamShaper) + encoder-decoder (Whisper Tiny) + TTS (Piper) + encoder de oraciones (all-MiniLM-L6-v2) |
-| Parametros totales | 1,5B (modelo de chat Qwen2.5 1.5B Instruct); el resto de componentes no declara parametros en la informacion disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (chat), q4_0 (imagen), int8 (Whisper) |
-| Idiomas soportados | Ingles (el reconocimiento de voz funciona mejor en ingles); el resto no disponible |
-| Licencia | Mixta: Qwen2.5 Apache-2.0; SDXS CreativeML OpenRAIL++-M; Whisper MIT; Piper MIT (datos de voz Lessac Blizzard 2013); espeak-ng GPL-3.0; MiniLM Apache-2.0 |
-| Formato de pesos | Empaquetados dentro de un APK Android (arm64); modelos subyacentes en formatos compatibles con llama.cpp, stable-diffusion.cpp y ejecucion on-device |
+| Arquitectura | Aplicacion Android (Flutter) que orquesta varios modelos: transformer decoder-only para chat (Qwen2.5), UNet/diffusion destilada para imagen (SDXS-512), encoder-decoder para ASR (Whisper Tiny), VITS para TTS (Piper) y sentence-transformer para embeddings (all-MiniLM-L6-v2) |
+| Parametros totales | No disponible como cifra unica; por componente: Qwen2.5 1.5B (1,5B), Whisper Tiny (~39M), all-MiniLM-L6-v2 (~22M), Piper lessac medium (no disponible), SDXS-512 (no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (chat Qwen2.5), q4_0 (SDXS-512), int8 (Whisper Tiny) |
+| Idiomas soportados | No disponibles de forma explicita; la voz integrada es en_US (Piper lessac medium) y el chat depende del modelo Qwen2.5 seleccionado |
+| Licencia | Mixta ("mixed-see-below"): Qwen2.5 Apache-2.0; Llama 3.2 Llama Community License; Gemma Gemma Terms; SDXS/DreamShaper CreativeML OpenRAIL; Whisper MIT; Piper MIT (datos de voz Lessac Blizzard 2013); espeak-ng GPL-3.0; MiniLM Apache-2.0 |
+| Formato de pesos | Pesos cuantizados empaquetados dentro del APK y en descargas gestionadas por la app (GGUF para llama.cpp, formatos nativos de Piper/Whisper/SDXS); el repositorio pesa 3,8 GB |
 
 ## Arquitectura y entrenamiento
 
-El paquete combina cinco componentes de inferencia local. El motor de chat es Qwen2.5 1.5B Instruct, un transformer decoder-only cuantizado a Q4_K_M (1,1 GB) y ejecutado mediante llama.cpp. La generacion de imagenes usa SDXS-512 DreamShaper, una version destilada de Stable Diffusion 1.5 a un solo paso de difusion (frente a los aproximadamente 20 pasos del modelo original), cuantizada a q4_0 (576 MB) y ejecutada con stable-diffusion.cpp. El reconocimiento de voz emplea Whisper Tiny en int8 (61 MB), la sintesis de voz usa Piper en_US lessac medium (67 MB) y la memoria de conversaciones largas se apoya en all-MiniLM-L6-v2 (21 MB) para embeddings.
+El repositorio no contiene un modelo entrenado por el autor, sino un paquete de inferencia on-device. El nucleo de chat es Qwen2.5 1.5B Instruct, un transformer decoder-only con atencion por ventanas y RoPE, cuantizado a Q4_K_M para ejecucion con llama.cpp sobre CPU ARM64. La generacion de imagenes usa SDXS-512 DreamShaper, una variante de difusion destilada de SDXL/SD que reduce el numero de pasos de muestreo y se cuantiza a q4_0; la app ofrece ademas DreamShaper 8 LCM con 4 pasos para mayor calidad. El ASR se resuelve con Whisper Tiny en int8 y el TTS con Piper (arquitectura VITS) usando la voz en_US lessac medium. La memoria de conversaciones largas se gestiona con embeddings de all-MiniLM-L6-v2.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si los modelos subyacentes recibieron RLHF o DPO; esos datos corresponden a los modelos originales (Qwen2.5, SDXS, Whisper, Piper) y no se detallan en la model card. La innovacion tecnica destacable es el empaquetado: los modelos se desempaquetan una sola vez desde el APK al almacenamiento de la aplicacion, y el usuario puede descargar modelos adicionales (Qwen2.5 0.5B, Llama 3.2 1B, DeepSeek R1 Distill 1.5B, Gemma 3 4B texto) con descargas reanudables y verificacion SHA-256.
+No se dispone de datos de entrenamiento propios del autor: los modelos subyacentes fueron entrenados por sus respectivos desarrolladores (Alibaba para Qwen2.5, Meta para Llama 3.2, Google para Gemma 3, OpenAI para Whisper, etc.) y la model card no documenta tokens, composicion de dataset ni fases de RLHF/DPO. La innovacion tecnica del proyecto es de integracion: un unico APK con enrutado automatico entre modelos online (servidor Rabbit AI) y modelos locales como respaldo, descargas reanudables con verificacion SHA-256, lectura de documentos (PDF, Word, PowerPoint, Excel, EPUB, RTF, notebooks, ZIP, HTML, CSV, codigo e imagenes) y un conjunto de herramientas para el asistente (busqueda web DuckDuckGo, lectura de enlaces, clima, fecha/hora y calculadora).
 
 ## Capacidades
 
-- Generacion de texto y chat multi-turno con modelos on-device seleccionables (Qwen2.5 1.5B por defecto).
-- Generacion de imagenes texto-a-imagen a 512x512 mediante SDXS-512 DreamShaper en un solo paso de difusion.
-- Reconocimiento de voz (speech-to-text) con Whisper Tiny, con mejor rendimiento en ingles.
-- Sintesis de voz (text-to-speech) con Piper para leer las respuestas en voz alta.
+- Generacion de texto conversacional en modo chat multi-turno con Qwen2.5 1.5B Instruct (y modelos alternativos descargables: Qwen2.5 0.5B, Llama 3.2 1B/3B, Qwen2.5 Coder 1.5B, DeepSeek R1 Distill 1.5B, Gemma 3 4B).
+- Generacion de texto a imagen mediante SDXS-512 DreamShaper (576 MB) y DreamShaper 8 LCM (4 pasos) a traves de comandos como "draw ..." o "create an image of ...".
+- Reconocimiento de voz (speech-to-text) con Whisper Tiny int8 y opcion de Whisper Base para mayor precision.
+- Sintesis de voz (text-to-speech) con Piper en_US lessac medium para leer respuestas en voz alta.
+- Modo de conversacion por voz manos libres combinando Whisper + Piper.
 - Memoria de conversaciones largas mediante embeddings de all-MiniLM-L6-v2.
-- Funcionamiento completamente offline: sin internet, sin cuenta y sin clave de API.
-- Descarga dentro de la aplicacion de modelos alternativos de chat (Qwen2.5 0.5B, Llama 3.2 1B, DeepSeek R1 Distill 1.5B, Gemma 3 4B texto).
-- Soporte de tool calling y de agentes: no disponible en la informacion proporcionada.
+- Herramientas del asistente: busqueda web DuckDuckGo, lectura de enlaces pegados, clima en vivo, fecha y hora actuales y calculadora.
+- Lectura de archivos: PDF, Word, PowerPoint (con notas del orador), Excel, OpenDocument, EPUB, RTF, notebooks, ZIP (incluidos archivos Office internos), HTML, CSV, texto, codigo e imagenes con modelos de vision.
+- Agentes: agente predefinido Rabbit Assistant y documentacion para desarrolladores con claves de API compatibles con OpenAI (ejemplos en curl, JavaScript y Python).
+- Bloques de codigo con boton de copia.
+- Funcionamiento offline completo en modo avion; los modelos online son el valor por defecto y los integrados actuan como respaldo automatico.
 
 ## Casos de uso
 
-- Asistente personal sin conexion: el usuario mantiene conversaciones multi-turno con Qwen2.5 1.5B en el telefono, util en zonas sin cobertura o para preservar la privacidad de los datos al no salir del dispositivo.
-- Generacion de imagenes en movilidad: a partir de una descripcion textual se generan imagenes de 512x512 con SDXS en un solo paso, adecuado para prototipado rapido o ilustraciones sin conexion.
-- Dictado y transcripcion de voz: Whisper Tiny convierte voz en texto en el propio telefono, aplicable a notas de voz, actas breves o accesibilidad.
-- Lectura en voz alta de respuestas: Piper sintetiza las respuestas del chat, util para conduccion, personas con discapacidad visual o consumo de contenido manos libres.
-- Memoria de conversaciones largas: all-MiniLM-L6-v2 genera embeddings para recuperar contexto de interacciones previas sin almacenar datos en la nube.
-- Evaluacion de modelos on-device: el selector de modelos permite comparar Qwen2.5 0.5B, Llama 3.2 1B, DeepSeek R1 Distill 1.5B y Gemma 3 4B en el mismo dispositivo, util para investigadores que estudian el rendimiento de LLM en movil.
-- Aplicaciones de campo o entornos aislados: escenarios sin red (zonas rurales, instalaciones industriales, aviacion) donde se necesita IA generativa local con garantia de privacidad.
+- Asistente personal sin conexion: en modo avion o en zonas sin cobertura, el APK conmuta automaticamente a Qwen2.5 1.5B Q4_K_M y mantiene conversaciones multi-turno con memoria basada en embeddings de all-MiniLM-L6-v2, sin depender de servidores externos.
+- Dictado y transcripcion de voz: Whisper Tiny int8 (103 MB) permite transcribir notas de voz o reuniones en el propio telefono; con Whisper Base descargable se gana precision para audios mas exigentes.
+- Lectura de respuestas en voz alta: Piper en_US lessac medium sintetiza las respuestas del asistente, util en conduccion o accesibilidad para personas con discapacidad visual.
+- Generacion de imagenes creativas en movil: SDXS-512 DreamShaper (576 MB, q4_0) o DreamShaper 8 LCM (4 pasos) permiten crear ilustraciones a partir de prompts de texto sin enviar datos a la nube; requiere 4 GB+ de RAM y CPU ARMv8.2.
+- Resumen y consulta de documentos locales: la app lee PDF, Word, PowerPoint con notas, Excel, EPUB, RTF, notebooks, ZIP, HTML, CSV y codigo, lo que permite resumir contratos, apuntes o informes directamente en el dispositivo.
+- Agente de desarrollo con API compatible OpenAI: los desarrolladores pueden crear claves de API y conectar el agente Rabbit Assistant a scripts en curl, JavaScript o Python para automatizar busquedas web, lectura de enlaces, calculos o consultas de clima.
+- Atencion en entornos con conectividad intermitente: el enrutado online-first con respaldo local garantiza continuidad de servicio en transporte, zonas rurales o instalaciones industriales sin red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado es que SDXS-512 DreamShaper tardo 7 segundos por imagen de 512x512 en una CPU de escritorio, y que se espera un rendimiento mas lento en un telefono.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de calidad de generacion de imagen o ASR; solo se mencionan pruebas de software (66 tests de Flutter, 134 tests de servidor y comprobaciones de motor y lectura de archivos con el modelo real).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: generacion de imagenes requiere 4 GB o mas de RAM y CPU ARMv8.2 (la mayoria de telefonos desde 2018); el chat funciona mejor en telefonos de 6 GB o mas.
-- GPU recomendadas: no aplica; la inferencia se ejecuta en CPU del telefono ARM64.
-- Compatibilidad consumer: disenado para telefonos Android 8+ de 64 bits (arm64); no requiere GPU dedicada.
-- Almacenamiento: aproximadamente 2 GB libres adicionales al APK (1,79 GiB) para desempaquetar los modelos una sola vez.
-- Opciones de despliegue: APK Android con motores llama.cpp y stable-diffusion.cpp integrados; no se documentan opciones de despliegue en servidor (vLLM, TGI, Ollama) para este paquete concreto.
-- Latencia y throughput: 7 s por imagen de 512x512 en CPU de escritorio para SDXS; latencia de chat y voz no disponible.
+- Dispositivo: telefono Android 8+ con CPU ARM64 (64 bits).
+- RAM: 4 GB+ para generacion de imagenes (requiere ademas CPU ARMv8.2, la mayoria de telefonos desde 2018); 6 GB+ recomendado para chat.
+- Almacenamiento: 1,80 GiB para el APK mas aproximadamente 2 GB libres adicionales para descomprimir los modelos integrados en el almacenamiento de la app.
+- VRAM: no aplica (inferencia en CPU movil); no se proporcionan estimaciones de memoria por modelo.
+- GPU recomendadas: no disponible; el proyecto esta orientado a CPU ARM64 en telefono.
+- Opciones de despliegue: APK Android con llama.cpp, Piper, Whisper y SDXS embebidos; no se documenta despliegue en vLLM, TGI, Ollama ni llama.cpp de escritorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Rabbit AI offline (Qwen2.5 1.5B) | Llama 3.2 1B | Gemma 3 4B texto | DeepSeek R1 Distill 1.5B |
-|---|---|---|---|---|
-| Parametros | 1,5B | 1B | 4B | 1,5B |
-| Contexto | no disponible | no disponible | no disponible | no disponible |
-| Licencia | Apache-2.0 (Qwen2.5) | Licencia Llama | Licencia Gemma | MIT (base) |
-| Disponibilidad | Incluido en el APK; descargable como alternativa | Descargable dentro de la app | Descargable dentro de la app | Descargable dentro de la app |
-| Enfoque | Chat generalista | Chat ligero | Chat multimodal (solo texto en esta app) | Razonamiento |
+| Proyecto | Enfoque | Modelos incluidos | Plataforma | Licencia | Estado |
+|---|---|---|---|---|---|
+| Rabbit AI Offline (este) | Suite multimodal offline en APK | Qwen2.5 1.5B, SDXS-512, Whisper Tiny, Piper, MiniLM | Android ARM64 | Mixta (Apache-2.0, Llama, Gemma, OpenRAIL, MIT, GPL-3.0) | Pre-lanzamiento, no probado en telefono fisico |
+| llama.cpp | Motor de inferencia LLM en CPU/GPU | Cualquier GGUF | Multiplataforma (escritorio, movil) | MIT | Maduro |
+| Ollama | Gestor y servidor local de LLMs | Familia amplia de GGUF | Escritorio y servidor | MIT | Maduro |
+| Whisper.cpp | ASR offline | Whisper en GGML | Multiplataforma | MIT | Maduro |
 
-La comparativa se limita a los modelos de chat que el propio paquete ofrece como alternativas; no se dispone de datos de benchmarks para comparar rendimiento entre ellos.
+No se dispone de datos de rendimiento comparativos entre Rabbit AI Offline y estos proyectos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pre-release: probado solo en escritorio (pruebas de motor, generacion de imagenes, embeddings y 34 pruebas de Flutter); no se ha probado en un telefono fisico.
-- Reconocimiento de voz optimizado para ingles; otros idiomas no estan garantizados.
-- La generacion de imagenes es lenta en telefono y requiere hardware ARMv8.2 con 4 GB o mas de RAM.
-- Licencias mixtas: CreativeML OpenRAIL++-M para SDXS impone restricciones de uso; espeak-ng es GPL-3.0; los datos de voz Piper usan la licencia Lessac Blizzard 2013. Es necesario revisar cada licencia antes de uso comercial.
-- Riesgo de alucinacion propio de un modelo de 1,5B cuantizado a Q4_K_M; no se han publicado evaluaciones de calidad.
-- Contexto maximo no documentado; la memoria de conversacion depende de embeddings, no de una ventana extendida.
-- Descargas de modelos adicionales verificadas con SHA-256, pero el APK base no se ha validado en dispositivo real.
-- Sin soporte documentado de tool calling, agentes o multi-step reasoning.
+- Estado pre-lanzamiento: segun la model card, la aplicacion se ha construido y probado en escritorio (66 tests de Flutter, 134 tests de servidor, comprobaciones de motor y lectura de archivos con el modelo real), pero no se ha probado en un telefono fisico.
+- Funciones online dependientes del servidor: la busqueda web, la lectura de enlaces, el clima y la lectura de archivos con modelos online requieren el servidor Rabbit AI y conexion a internet; solo los modelos integrados funcionan en modo avion.
+- Licencia mixta: el conjunto agrega componentes con licencias distintas (Apache-2.0, Llama Community License, Gemma Terms, CreativeML OpenRAIL, MIT, GPL-3.0). El uso comercial debe revisarse componente a componente; espeak-ng es GPL-3.0 y puede imponer obligaciones de distribucion.
+- Idiomas: la model card no declara idiomas soportados; la voz integrada es en_US y el multilingue depende del modelo de chat seleccionado.
+- Riesgo de alucinacion: Qwen2.5 1.5B es un modelo pequeno y cuantizado a 4 bits; en tareas de razonamiento, matematicas o codigo complejo su fiabilidad es limitada.
+- Contexto: la longitud de contexto no esta documentada; la memoria de conversaciones largas se delega en embeddings de all-MiniLM-L6-v2, no en una ventana de contexto extendida.
+- Hardware: la generacion de imagenes exige 4 GB+ de RAM y CPU ARMv8.2; el chat rinde mejor con 6 GB+; el APK solo es para ARM64.
+- Almacenamiento: se necesitan aproximadamente 2 GB libres adicionales al APK para descomprimir los modelos integrados.
+- Datos de voz: la voz Piper lessac medium usa datos bajo licencia Lessac Blizzard 2013, con posibles restricciones de uso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/charan752006/Rabbit-AI-offline
-- Codigo fuente: https://github.com/charanbalaji2005/Rabbit-AI (rama `feature/offline-model`)
-- Documentacion citada en la model card: `docs/OFFLINE_AI.md` y `assets/models/*LICENSES.txt` (dentro del repositorio)
+- Repositorio en Hugging Face: https://huggingface.co/charan752006/Rabbit-AI-offline
+- Codigo fuente en GitHub: https://github.com/charanbalaji2005/Rabbit-AI (rama `feature/offline-model`)
+- Documentacion offline citada en la model card: `docs/OFFLINE_AI.md` (dentro del repositorio)
+- Licencias de modelos integrados: `assets/models/*LICENSES.txt` (dentro del repositorio)

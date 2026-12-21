@@ -2,106 +2,122 @@
 
 ## Resumen
 
-Gemma-video-classifier-1-CoreML es un clasificador de acciones en video derivado de EmbeddingGemma 2, desarrollado por Z3NN001 (zen-ai) y publicado en Hugging Face. Convierte un clip de video en una de 735 clases de acciones humanas (la union de los conjuntos UCF101 y Kinetics-700) con su probabilidad asociada; no genera texto. Se trata de la version en formato Core ML del mismo clasificador disponible en MLX-fp16 y PyTorch-bf16, optimizada para ejecutarse integramente en el Apple Neural Engine.
+Gemma-video-classifier-1-CoreML es un modelo de clasificación de vídeo derivado de google/embeddinggemma-2, publicado por el usuario Z3NN001 (zen-ai) bajo licencia Apache 2.0. Toma un clip corto como entrada y devuelve la acción humana reconocida entre 735 clases (procedentes de la fusión de UCF101 y Kinetics-700), junto con una descripción breve en inglés y una puntuación de confianza calibrada. Con 304 M de parámetros y un tamaño de repositorio de 0,6 GB, está empaquetado en formato Core ML para ejecutarse sobre el Apple Neural Engine en macOS 15 o superior con Apple Silicon.
 
-La arquitectura combina el codificador de vision (16 capas) y el tronco de texto (24 capas) de EmbeddingGemma 2 con una cabeza lineal de 735 clases, todo en pesos float16 (unos 560 MB en disco, 0,6 GB de repositorio). El modelo procesa 4 fotogramas por clip con 70 tokens de vision por fotograma, lo que da una secuencia fija de 290 tokens en el tronco de texto.
-
-Su relevancia actual reside en el rendimiento en hardware Apple: clasifica un video en ~162 ms en lote (incluyendo decodificacion) sobre un Mac mini M4, lo que supone 2,1 veces mas rapido que la version MLX en GPU del mismo equipo, con solo ~270 MB de memoria en inferencia individual y sin dependencias de PyTorch, coremltools ni transformers.
+Su relevancia radica en que ofrece inferencia local de clasificación de acciones a 162 ms por vídeo (6,2 vídeos por segundo en un Mac mini M4, incluyendo la decodificación), sin conexión a internet ni dependencias de PyTorch (solo cuatro dependencias pequeñas). Además, incorpora una función de few-shot: con unas cinco muestras por etiqueta se pueden definir categorías propias sin reentrenar en GPU, alcanzando un 93 % de precisión con 5 etiquetas y un 85 % con 20.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de vision (16 capas) + tronco de texto (24 capas) de EmbeddingGemma 2 + cabeza lineal de 735 clases |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Secuencia fija de 290 tokens (4 fotogramas x (70 + 2) + 2) con mascara de padding |
-| Tipos de cuantizacion | float16 (requerido por el Neural Engine) |
-| Idiomas soportados | no disponible (las etiquetas de clase estan en ingles) |
+| Arquitectura | No disponible (derivado de google/embeddinggemma-2; cabezal de clasificación sobre representaciones de vídeo) |
+| Parametros totales | 304 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada de clip corto; número de fotogramas no especificado) |
+| Tipos de cuantizacion | Core ML (formato compilado para Neural Engine); variantes MLX fp16 y PyTorch bf16 publicadas por separado |
+| Idiomas soportados | No disponible (las descripciones de salida están en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (.mlpackage / .mlmodelc); ~560 MB en disco |
+| Formato de pesos | Core ML (.mlpackage / .mlmodelc), MLX fp16, PyTorch bf16 |
+| Pipeline | video-classification |
+| Libreria | coreml |
+| Tamano del repositorio | 0,6 GB |
+| Memoria en inferencia | Aproximadamente 270 MB |
+| Modelo base | google/embeddinggemma-2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el codificador de vision y el tronco de texto de EmbeddingGemma 2, a los que se anade una cabeza lineal de clasificacion de 735 acciones. La conversion a Core ML reescribio el codificador de vision en el diseno de layout propio del Neural Engine de Apple ((frames, channels, 1, tokens), convoluciones 1x1, atencion dividida por cabeza y mascara solo de claves), siguiendo el enfoque de `ml-ane-transformers`, con las mismas matematicas que el original y aproximadamente 1,4 veces mas rapido que una conversion directa. Todo lo que depende de la forma de la entrada (embeddings posicionales, RoPE 2D, mascara y matriz de pooling 3x3) se calcula fuera del grafo en NumPy, de modo que el grafo Core ML es denso y estatico. La RMSNorm final se reescala por su maximo para evitar desbordamientos en float16.
+El modelo parte de google/embeddinggemma-2, un modelo de embeddings de Gemma, y le añade un cabezal de clasificación de acciones. La salida incluye un vector de clip de 768 dimensiones y 735 logits (uno por acción). El repositorio contiene dos paquetes Core ML (`vision.mlpackage` y `tronco.mlpackage`) que se compilan para el Neural Engine la primera vez que se ejecuta (~30 s a 1 min) y se cachean. La arquitectura interna del backbone no se detalla en la model card.
 
-La cabeza de clasificacion se entreno sobre el split de entrenamiento y se evaluo en clips no vistos (4 fotogramas por clip, 70 tokens de vision por fotograma). No se detalla el numero de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO; esa informacion no esta disponible en la model card. La cabeza publicada (`cabeza_acciones.*`) se reentreno posteriormente sobre los 47.286 clips completos (entrenamiento y test), por lo que las metricas de la tabla siguiente corresponden a los pesos originales de precision completa, no a la cabeza liberada.
+El entrenamiento se realizó sobre UCF101 (13.320 clips, 101 acciones) y el conjunto de validación de Kinetics-700 (33.966 clips, 700 acciones), fusionando las acciones compartidas para obtener 735 clases y un total de 47.286 clips. Los resultados publicados se midieron con un cabezal entrenado solo con los clips de entrenamiento; el cabezal publicado se entrenó con los 47.286 clips. Se aplicó calibración de probabilidades, reduciendo el error de calibración de 0,228 a 0,036. La versión Core ML coincide con el modelo a plena precisión en el 96 % de los clips.
 
 ## Capacidades
 
-- Clasificacion de acciones en video: devuelve una de 735 clases humanas (UCF101 + Kinetics-700) con probabilidad y top-k.
-- Extraccion de vectores de clip de 768 dimensiones y 735 logits mediante el metodo `vector(frames)`.
-- Procesamiento por lotes con solapamiento de decodificacion de video y ejecucion en el Neural Engine.
-- Inferencia 100 % en Neural Engine, liberando la GPU del equipo.
-- Preprocesado en NumPy puro que replica bit a bit el procesador original.
-- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues de generacion.
+- Clasificación de acciones humanas en 735 clases: deportes, música, baile, cocina, manualidades, tareas del hogar, animales y actividades cotidianas.
+- Salida de acción, descripción breve en inglés y confianza calibrada (una confianza del 80 % implica acierto aproximado en 8 de cada 10 casos).
+- Aprendizaje few-shot de etiquetas propias a partir de unas cinco muestras por etiqueta, mediante centros de embeddings normalizados y similitud coseno, sin entrenamiento en GPU.
+- Extracción de representaciones: vector de clip de 768 dimensiones y logits de 735 clases.
+- Procesamiento por lotes de vídeos con solapamiento de decodificación e inferencia en Neural Engine.
+- Ejecución completamente local y privada, sin conexión a internet ni API.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Clasificacion de archivo de video en macOS: procesar lotes de clips (por ejemplo, grabaciones de deporte o actividades) con `clasificar_muchos`, aprovechando el solapamiento entre decodificacion OpenCV y Neural Engine para alcanzar 6,2 videos por segundo en un Mac mini M4.
-- Etiquetado automatico de datasets de video: generar etiquetas top-1/top-5 sobre clips de UCF101 o Kinetics-700 para tareas de curacion de datos, con la advertencia de no reutilizar los conjuntos de test como held-out.
-- Filtrado previo en pipelines de vision: usar el vector de 768 dimensiones como embedding de clip para busqueda por similitud o agrupamiento antes de aplicar modelos mas costosos.
-- Aplicaciones de escritorio en Swift/Xcode: integrar `vision.mlpackage` y `tronco.mlpackage` directamente en apps macOS 15+ sobre Apple silicon, con carga en ~2 s tras la primera compilacion.
-- Monitorizacion de contenido en dispositivos Apple: clasificar clips en local con ~270 MB de memoria en modo individual, sin enviar video a la nube.
-- Prototipado de reconocimiento de acciones sin stack PyTorch: solo cuatro dependencias (`pyobjc-framework-CoreML`, `numpy`, `pillow`, `opencv-python`), util en entornos donde no se quiere instalar transformers ni coremltools.
-- Analisis de clips deportivos concretos: el ejemplo de la model card identifica "snowboarding" con 86 % de confianza y muestra alternativas como "ski ballet" o "skiing mono".
+- Organización de una biblioteca de vídeos: etiquetar automáticamente cada clip según la acción que contiene, usando las 735 clases predefinidas, con 6,2 vídeos por segundo en un Mac mini M4.
+- Clasificación con categorías propias: definir etiquetas específicas de un dominio (por ejemplo, soldadura, cerámica) mostrando unas cinco muestras por categoría y clasificar el resto mediante similitud coseno con los centros calculados.
+- Búsqueda de material audiovisual: localizar clips de una acción concreta (surf, cocina, guitarra) en archivos grandes aprovechando la salida de top-5 y las probabilidades calibradas.
+- Aplicaciones de deporte, fitness y aficiones: reaccionar en tiempo real a lo que hace el usuario en el dispositivo, con 162 ms por vídeo y sin enviar datos a la nube.
+- Comprensión de vídeo privada en aplicaciones que no pueden subir contenido a servicios externos: el modelo funciona íntegramente en local con aproximadamente 270 MB de memoria.
+- Integración en apps de macOS o iOS mediante Swift y Xcode, usando los paquetes Core ML `vision.mlpackage` y `tronco.mlpackage` directamente en el Neural Engine y liberando la GPU.
+- Filtrado y moderación de contenido en archivos de vídeo: cribar clips por acción antes de su publicación o archivo, con confianza calibrada para fijar umbrales.
 
 ## Benchmarks y rendimiento
 
-Precision del modelo con pesos originales de precision completa (cabeza entrenada solo con el split de entrenamiento y evaluada en clips no vistos):
+Resultados medidos en clips no vistos durante el entrenamiento:
 
-| Conjunto de test | Top-1 | Top-5 |
+| Test | Top-1 | Top-5 |
 |---|---|---|
-| UCF101, split 1 (3.783 clips, 101 acciones) | 92,2 % | 98,7 % |
-| Kinetics-700 val, 40 % fijo (13.748 clips, 700 acciones) | 60,0 % | 83,2 % |
+| UCF101 (101 acciones) | 92,2 % | 98,7 % |
+| Kinetics-700 (700 acciones) | 60,0 % | 83,2 % |
 
-Fidelidad de la version Core ML frente al modelo de precision completa, medida sobre una muestra de 2.000 clips de UCF101 + Kinetics con la cabeza liberada: misma decision top en el 96,3 % de los clips, precision 0,8 puntos inferior y vectores de clip con coseno medio de 0,9971. La diferencia proviene del float16 exigido por el Neural Engine. No se realizo una ejecucion completa held-out de la version Core ML.
+Calibración y fidelidad:
 
-Velocidad en Mac mini M4 con 32 GB de RAM, sobre los mismos 200 clips de Kinetics:
+| Metrica | Valor |
+|---|---|
+| Error de calibración (antes → después) | 0,228 → 0,036 |
+| Coincidencia Core ML vs. plena precisión | 96 % de los clips |
+| Coincidencia Core ML vs. GPU (MLX) | 200 de 200 vídeos de test |
 
-| Version | Por video en lote (decodificacion incluida) | Videos / s |
+Few-shot con etiquetas propias (clips no usados como ejemplos):
+
+| Test | Precision |
+|---|---|
+| 5 etiquetas, 5 vídeos de ejemplo cada una | 93 % |
+| 20 etiquetas, 5 vídeos de ejemplo cada una | 85 % |
+
+Velocidad en Mac mini M4 (incluyendo decodificación de vídeo):
+
+| Implementacion | Por video | Videos por segundo |
 |---|---|---|
-| MLX fp16, GPU | 333 ms | 3,0 |
-| Core ML fp16, Neural Engine | 162 ms | 6,2 |
-
-Ambas versiones coinciden en la decision top en 200 de 200 videos. Un video individual con fotogramas ya decodificados tarda ~166 ms (preprocesado + vision + tronco); decodificar 4 fotogramas con OpenCV anade ~70 ms cuando no se solapa.
+| MLX, GPU | 333 ms | 3,0 |
+| Core ML, Neural Engine | 162 ms | 6,2 |
 
 ## Requisitos de hardware
 
-- Memoria: ~270 MB en modo individual y ~620 MB en modo lote con decodificacion paralela; el modelo en disco ocupa ~560 MB.
-- Hardware obligatorio: macOS 15+ sobre Apple silicon con Neural Engine; no se ejecuta en GPU NVIDIA ni en CPU x86.
-- GPU recomendadas: no aplica; la ejecucion es en Neural Engine, lo que deja la GPU libre.
-- Cabe en equipos consumer Apple: si, en cualquier Mac con Apple silicon (M1 o posterior); el ejemplo medido es un Mac mini M4.
-- Despliegue: paquetes Core ML (`vision.mlpackage`, `tronco.mlpackage`) con script `decision_gemma_coreml.py`; tambien existen formatos MLX-fp16 y PyTorch-bf16 para otros flujos.
-- Latencia y throughput: ~162 ms por video en lote (6,2 videos/s) y ~166 ms por video individual sin decodificacion, en Mac mini M4.
-- Primera ejecucion: macOS compila el modelo para el Neural Engine una vez (~1 minuto) y lo cachea; las ejecuciones posteriores cargan en ~2 s.
+- Memoria en inferencia: aproximadamente 270 MB en la versión Core ML.
+- Hardware objetivo: Apple Silicon (Mac con Neural Engine) con macOS 15 o superior. La versión Core ML está pensada para el Neural Engine; la variante MLX fp16 para la GPU de Apple; la variante PyTorch bf16 para GPU NVIDIA, MPS de Apple o CPU.
+- No cabe en GPU consumer NVIDIA mediante el formato Core ML; para NVIDIA debe usarse la variante PyTorch bf16.
+- Despliegue: Core ML (Neural Engine), MLX (GPU de Apple) y PyTorch (NVIDIA/MPS/CPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Primera ejecución: compilación para Neural Engine (~30 s a 1 min) con caché posterior; la carga posterior tarda unos 2 s. El primer vídeo de un nuevo grupo de relación de aspecto (576, 594 o 630 parches por fotograma) también es más lento una vez.
+- Latencia y throughput: 162 ms por vídeo y 6,2 vídeos por segundo en Mac mini M4 con Core ML; 333 ms y 3,0 vídeos por segundo con MLX en GPU.
+- Dependencias: cuatro dependencias pequeñas, sin PyTorch en la versión Core ML.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-video-classifier-1-CoreML | no disponible (~560 MB en float16) | 290 tokens fijos (4 fotogramas) | 92,2 % top-1 en UCF101; 60,0 % en Kinetics-700; 162 ms/video en M4 | Apache 2.0 | Core ML (Neural Engine) |
-| Gemma-video-classifier-1-MLX-fp16 | no disponible | 290 tokens fijos (4 fotogramas) | Misma precision; 333 ms/video en M4 (GPU) | Apache 2.0 | MLX (GPU Apple) |
-| Gemma-video-classifier-1-pytorch-bf16 | no disponible | 290 tokens fijos (4 fotogramas) | Misma precision; velocidad no disponible | Apache 2.0 | PyTorch bf16 |
+No se han publicado en la información disponible comparativas con otros modelos de clasificación de vídeo. Las alternativas mencionadas por el autor son las otras variantes del mismo modelo, no modelos distintos:
 
-No se dispone de datos en la informacion proporcionada sobre otros clasificadores de video comparables (por ejemplo, basados en VideoMAE o X3D) en cuanto a parametros, contexto o licencia.
+| Variante | Formato | Hardware | Velocidad (Mac mini M4) |
+|---|---|---|---|
+| Gemma-video-classifier-1-CoreML | Core ML | Apple Neural Engine | 162 ms/vídeo, 6,2 vídeos/s |
+| Gemma-video-classifier-1-MLX-fp16 | MLX fp16 | GPU de Apple | 333 ms/vídeo, 3,0 vídeos/s |
+| Gemma-video-classifier-1-pytorch-bf16 | PyTorch bf16 | NVIDIA GPU, MPS o CPU | No disponible |
 
 ## Limitaciones y advertencias
 
-- Una sola accion principal por clip: no enumera todo lo que aparece en la escena, ni cuenta ni localiza objetos.
-- Confusion entre acciones casi identicas (por ejemplo, braza frente a crol, krumping frente a breakdance).
-- Solo 4 fotogramas por clip: las acciones que dependen de sonido o de gestos muy breves se pierden en su mayoria.
-- Las etiquetas son nombres de clase en ingles de los datasets UCF101 y Kinetics-700.
-- La cabeza liberada se reentreno sobre los 47.286 clips (entrenamiento y test); no debe usarse para medir rendimiento held-out en esos conjuntos.
-- La version Core ML pierde 0,8 puntos de precision y acierta la misma decision top que el modelo de precision completa en el 96,3 % de los clips, por el float16 del Neural Engine.
-- Restriccion de plataforma: requiere macOS 15+ y Apple silicon; no es ejecutable en Linux, Windows ni GPU NVIDIA.
-- La primera ejecucion implica una compilacion de ~1 minuto para el Neural Engine.
-- La model card original aparece truncada en la seccion de advertencias; no se dispone de informacion adicional sobre sesgos o restricciones mas alla de las listadas.
+- El modelo está restringido a clasificación de acciones de vídeo; no genera texto libre ni admite otras tareas.
+- Las descripciones de salida están en inglés; no se especifican otros idiomas.
+- La precisión en Kinetics-700 (60,0 % top-1) es notablemente inferior a la de UCF101 (92,2 % top-1), por lo que en dominios con muchas clases cercanas la confianza debe tratarse con cautela.
+- El autor pide explícitamente no usarlo para identificar o monitorizar personas.
+- Es un derivado independiente, no hecho ni respaldado por Google; Gemma es una marca de Google LLC.
+- Requiere macOS 15 o superior y Apple Silicon para la versión Core ML; la primera compilación y el primer vídeo de cada grupo de relación de aspecto añaden latencia.
+- El modelo base es google/embeddinggemma-2 cuantizado; no se detalla el método de cuantización ni el impacto exacto en precisión más allá del 96 % de coincidencia con plena precisión.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y avisos.
+- No hay información sobre sesgos del conjunto de datos de entrenamiento ni sobre el rendimiento fuera de UCF101 y Kinetics-700.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-CoreML
-- Version MLX-fp16: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-MLX-fp16
-- Version PyTorch-bf16: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-pytorch-bf16
-- Modelo base: google/embeddinggemma-2 (referenciado en la model card; no se proporciona URL directa)
-- Referencia tecnica citada: Apple `ml-ane-transformers` (no se proporciona URL directa)
+- Repositorio Core ML: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-CoreML
+- Variante MLX fp16: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-MLX-fp16
+- Variante PyTorch bf16: https://huggingface.co/Z3NN001/Gemma-video-classifier-1-pytorch-bf16
+- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Conjunto UCF101: https://www.crcv.ucf.edu/data/UCF101.php
+- Conjunto Kinetics-700: https://github.com/cvdfoundation/kinetics-dataset

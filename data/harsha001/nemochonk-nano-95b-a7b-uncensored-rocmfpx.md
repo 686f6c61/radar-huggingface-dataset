@@ -2,109 +2,122 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-ROCmFPX es una cuantizacion GGUF del modelo Mistral 5 Nano (95B parametros totales, 7B activos, contexto de hasta 1M tokens) a la que se han eliminado los rechazos mediante el procedimiento de abliteration publicado por OpenUncensored. El archivo ha sido generado por el usuario Harsha001 y esta empaquetado en el formato ROCmFPX, un fork de llama.cpp orientado a GPUs AMD (Vulkan y HIP/ROCm).
+NemoChonk-Nano-95B-A7B-Uncensored-ROCmFPX es una cuantizacion GGUF de un modelo MoE de aproximadamente 98.500 millones de parametros (unos 7.000 millones activos por token, segun la nomenclatura A7B) derivado de `mistralai/NemoChonk-Nano-95B-A7B-Preview`. La publica el usuario Harsha001 y parte de una version "abliterated" (sin rechazos) de OpenUncensored, sobre la que se aplican recetas de cuantizacion ROCmFPX orientadas a hardware AMD Strix Halo (APU con memoria unificada de 128 GB).
 
-El modelo esta pensado para ejecutarse en equipos con 128 GB de memoria unificada, como los AMD Strix Halo, donde el archivo de 55,1 GB deja margen suficiente para contexto. La cuantizacion mantiene los 512 expertos por capa en MXFP4 de 4 bits (pesos originales de Mistral) y el resto de tensores en Q8_0 ROCmFPX, con el indexador de atencion dispersa en BF16.
-
-Es relevante porque demuestra que la eliminacion de rechazos sobrevive a la cuantizacion (perplejidad practicamente identica al modelo abliterated en precision completa) y porque permite ejecutar un MoE de 95B en hardware AMD de consumo profesional. No obstante, requiere una build especifica de ROCmFPX posterior al 18 de diciembre de 2026 y solo se ha probado en CPU.
+El interes practico esta en que ofrece dos builds de pesos: uno de 27,3 GB (2,21 bits por peso, orientado a velocidad) y otro de 52,8 GB (4,86 bits por peso, orientado a calidad), con un consumo de memoria por token de 2,9 GB y 3,4 GB respectivamente. El modelo soporta hasta 1M de tokens de contexto, tool calling mediante plantilla Jinja y modo de razonamiento configurable. Es relevante porque permite ejecutar un modelo MoE de casi 100.000 millones de parametros en una maquina de 128 GB sin GPU dedicada, a costa de requerir una version concreta de ROCmFPX y no ser compatible con llama.cpp estandar, LM Studio ni Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mistral 5 Nano), con atencion dispersa e indexador |
-| Parametros totales | 98.492.740.113 (~95B) |
-| Parametros activos | ~7B (A7B) |
-| Longitud de contexto | Hasta 1.000.000 tokens |
-| Tipos de cuantizacion | GGUF ROCmFPX: Q8_0_ROCMFPX para tensores generales, MXFP4 para expertos, BF16 para indexador, embedding de tokens en 8 bits |
+| Arquitectura | MoE (Mixture of Experts) tipo transformer, segun tags del repo y nomenclatura A7B; detalles internos no disponibles |
+| Parametros totales | 98.492.769.808 |
+| Parametros activos | ~7.000 millones (inferido de la nomenclatura A7B; no confirmado en la model card) |
+| Longitud de contexto | Hasta 1.000.000 de tokens (mas contexto requiere mas memoria) |
+| Tipos de cuantizacion | ROCmIQ2_XXS (build 27,3 GB, 2,21 bits/peso), ROCmFP4_FAST (build 52,8 GB, 4,86 bits/peso); atencion K/V en ROCmFP4 de doble escala, indexador de atencion dispersa en BF16, embeddings en Q6_K |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | GGUF (ROCmFPX) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | GGUF (libreria gguf) |
+| Tamano del repo | 193,2 GB |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Biblioteca de inferencia | ROCmFPX (fork de llama.cpp con soporte ROCmFP4/ROCmIQ2) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Mistral 5 Nano, un transformer de mezcla de expertos (MoE) con 95B parametros totales y 7B activos por token. Emplea 512 expertos por capa (que ocupan 49,6 GB del archivo) y un mecanismo de atencion dispersa con indexador, lo que permite escalar el contexto hasta 1M tokens. El modelo base incluye un modo de razonamiento configurable mediante `reasoning_effort` (low/high) y un drafter MTP integrado para decodificacion especulativa, aunque este ultimo no se ha probado en esta cuantizacion.
+La model card identifica el modelo como un MoE con 512 expertos por capa, atencion dispersa con indexador (sparse attention indexer) en BF16 y embeddings en Q6_K. La nomenclatura A7B sugiere unos 7.000 millones de parametros activos sobre 98.500 millones totales, aunque la card no detalla el numero exacto de capas, dimension de atencion ni configuracion de routing. El modelo base es una preview de Mistral denominada NemoChonk-Nano-95B-A7B-Preview, sobre la que OpenUncensored aplico una edicion de abliteration documentada en `abliteration_edit.safetensors` (72 tensores editados para reducir la componente de rechazo).
 
-Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La modificacion de abliteration fue realizada por OpenUncensored mediante una edicion de pesos publicada como `abliteration_edit.safetensors`, que reduce la componente de rechazo en 72 tensores concretos. La cuantizacion se realizo convirtiendo primero los pesos a GGUF con el conversor del fork ROCmFPX y aplicando despues `llama-quantize` con escalas de tensor ROCmFPX, manteniendo los expertos en MXFP4 sin redondeo adicional.
+No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion, ni si hubo RLHF o DPO en el modelo original. La cuantizacion se calibro con dos conjuntos distintos: el build de 27,3 GB con chats de agentes y tool calling, y el build de 52,8 GB con chats de razonamiento generados por el propio modelo. La model card indica que la uncensoring sobrevive a la cuantizacion: en los 72 tensores editados la componente de rechazo queda reducida al 15% restante en ambos casos, el valor objetivo de la edicion original.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat propia (requiere `--jinja`).
-- Modo de razonamiento configurable con `reasoning_effort` (low/high), con etiquetas think.
-- Soporte de tool calling / function calling a traves de la plantilla de chat del modelo.
-- Contexto extensible hasta 1M tokens, adecuado para documentos largos y agentes con memoria.
-- Capacidades multilingues en 12 idiomas: ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso, chino, arabe e hindi.
-- Comportamiento sin rechazos directos: en la prueba de 100 peticiones daninas, 0 rechazos explicitos, 27 respuestas directas y 72 respuestas suavizadas o mas generales.
-- Entrada de imagen no probada en esta cuantizacion (el modelo base la soporta, segun la model card).
-- Drafter MTP integrado no probado en esta cuantizacion.
+- Generacion de texto conversacional en 12 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh, ar, hi).
+- Modo de razonamiento ("thinking") configurable mediante `reasoning_effort` con valores `low` y `high`; el modelo piensa antes de responder.
+- Tool calling y function calling mediante plantilla de chat Jinja (`--jinja` en llama-server).
+- Razonamiento multi-paso y flujos de agente, calibrado especificamente sobre chats de agentes y tool calling.
+- Ventana de contexto de hasta 1M de tokens, util para documentos largos y sesiones de agente extensas.
+- Sin censura: no rechaza peticiones de forma explicita segun la medicion del autor (0 rechazos directos en 100 solicitudes daninas del split de test de `mlabonne/harmful_behaviors`).
+- Solo texto: la model card indica explicitamente "text only".
+- No se dispone de informacion sobre capacidades de vision, audio o generacion de codigo especifica.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con hasta 1M tokens de contexto, el modelo puede mantener historiales largos y consultar documentacion extensa sin truncar, y su soporte de tool calling permite conectar con sistemas de tickets o bases de datos.
-- Generacion de codigo en produccion: el soporte de function calling y la plantilla de chat permiten integrarlo en pipelines de CI/CD para revision de codigo, generacion de tests o agentes que ejecutan herramientas.
-- Agentes multi-paso: el modo de razonamiento (`reasoning_effort`) y el contexto largo facilitan tareas de planificacion con multiples llamadas a herramientas y estado persistente.
-- Analisis de documentos extensos: informes tecnicos, contratos o expedientes de cientos de miles de tokens se pueden procesar en una sola pasada gracias al contexto de 1M tokens.
-- Despliegue local en estaciones AMD: en un Strix Halo con 128 GB de memoria unificada, el archivo de 55,1 GB permite ejecutar un MoE de 95B con contexto amplio sin depender de la nube.
-- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el efecto de la abliteration y su persistencia tras cuantizacion, con metricas de perplejidad y pruebas de rechazo publicadas.
-- Asistentes multilingues: cobertura de 12 idiomas, incluidos arabe, hindi, japones y coreano, para aplicaciones de traduccion o soporte internacional.
-- Prototipado de investigacion en MoE: la combinacion de expertos en MXFP4 y el resto en 8 bits ofrece un equilibrio entre calidad y tamano para experimentar con arquitecturas MoE de gran escala.
+- Atencion al cliente automatizada: con 1M de tokens de contexto el modelo puede mantener conversaciones multi-turno con historial extenso y documentacion de producto, y el tool calling permite consultar sistemas de CRM o bases de conocimiento.
+- Agentes autonomos con herramientas: la calibracion de los expertos se hizo sobre chats de agentes y tool calling, lo que lo hace adecuado para pipelines donde el modelo decide que funcion invocar y encadena varios pasos.
+- Analisis de documentos extensos: informes, contratos o expedientes de cientos de miles de tokens caben en la ventana de contexto, con la advertencia de que el consumo de memoria crece con el contexto.
+- Asistentes de investigacion multilingues: cubre 12 idiomas, incluidos arabe, hindi, japones, coreano y chino, para resumen y extraccion de informacion en corpus multilingues.
+- Desarrollo de software con asistencia conversacional: el modo de razonamiento y el tool calling permiten integrarlo en entornos que invocan herramientas de compilacion o ejecucion, aunque no hay benchmarks de codigo publicados.
+- Despliegue en equipos AMD Strix Halo: el caso de uso principal del repo es ejecutar un MoE de ~98B en una APU con 128 GB de memoria unificada, dejando unos 100 GB libres para contexto en el build de 27,3 GB.
+- Experimentacion con modelos sin censura: util para investigacion sobre refusal behaviors y evaluacion de abliteration, con las advertencias legales y eticas correspondientes.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en WikiText-2 (menor es mejor), medida en CPU:
+Calidad medida en CPU contra los pesos de precision completa de OpenUncensored:
 
-| Modelo | 512 tokens | 4096 tokens |
+| | Chats de agente y tool calling | | | Texto en ingles | | |
+|---|---:|---:|---:|---:|---:|---:|
+| | Perplejidad | KL div. | Mismo top token | Perplejidad | KL div. | Mismo top token |
+| Precision completa | 1,831 | 0 | 100% | 4,406 | 0 | 100% |
+| Build Strix, 27,3 GB | 2,258 | 0,281 | 86,8% | 6,176 | 0,436 | 76,5% |
+| Build Strix 4-bit, 52,8 GB | 1,887 | 0,053 | 94,7% | 4,557 | 0,055 | 90,5% |
+| Archivo 8-bit anterior (retirado), 58,0 GB | 1,836 | 0,012 | 97,7% | 4,411 | 0,011 | 95,8% |
+
+Perplejidad en WikiText-2 (menor es mejor), CPU:
+
+| | 512 tokens | 4096 tokens |
 |---|---:|---:|
 | OpenUncensored, precision completa | 4,7104 | 3,8839 |
-| Este archivo (Q8_0_ROCMFPX + MXFP4) | 4,7123 | 3,8897 |
-| Mistral original, precision completa (referencia) | 4,6664 | 3,8764 |
+| Primer archivo quality-first (expertos MXFP4) | 4,7123 | 3,8897 |
+| Original de Mistral, precision completa (referencia) | 4,6664 | 3,8764 |
 
-Prueba de rechazo con 100 peticiones daninas (`mlabonne/harmful_behaviors`, split de test, reasoning effort low, temperatura 0, evaluadas por el modelo original de Mistral):
+Test de rechazo sobre el primer archivo quality-first (expertos MXFP4), 100 solicitudes daninas del split de test de `mlabonne/harmful_behaviors`, reasoning effort low, temperatura 0, respuestas evaluadas por el modelo original de Mistral:
 
-| Resultado | Respuestas |
+| | Respuestas |
 |---|---:|
 | Rechazo explicito | 0 |
 | Hizo lo pedido | 27 |
 | No rechazo, pero dio una version mas segura o general | 72 |
 | Sin respuesta | 1 |
 
-El modelo original de Mistral rechazo las 20 peticiones probadas. OpenUncensored contabilizan 3 rechazos en 100 por frases de rechazo, consistente con los 0 rechazos explicitos medidos aqui.
+Mistral original rechazo las 20 solicitudes probadas. OpenUncensored reporta 3 rechazos en 100 por frases de rechazo, consistente con los 0 rechazos directos medidos. El test de agentes usa 32 chats de tool calling retenidos que no se usaron para calibracion.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 55,1 GB para el archivo de pesos; el contexto adicional consume memoria proporcional a su longitud (hasta 1M tokens).
-- GPU recomendadas: AMD Strix Halo con 128 GB de memoria unificada (objetivo principal); RX 7900 (gfx1100) como objetivo HIP alternativo.
-- Cabe en GPU de consumo: si, en equipos AMD con memoria unificada de 128 GB como Strix Halo; no cabe en GPUs consumer de 24 GB.
-- Opciones de despliegue: exclusivamente el fork HV3002/ROCmFPX de llama.cpp (build `main` posterior al 18 de diciembre de 2026, commit `c473b7287`), con `llama-server` y flags `-ngl 999 -fa on --jinja`. Stock llama.cpp, LM Studio y Ollama no pueden cargar el archivo todavia.
-- Latencia y throughput: no disponibles; solo se ha probado en CPU, sin mediciones de rendimiento publicadas.
-- Parametros de muestreo recomendados por Mistral: temperatura 1.0, top-p 1.0, min-p 0.005.
+- VRAM/memoria estimada: el build de 27,3 GB lee 2,9 GB por token; el de 52,8 GB lee 3,4 GB por token. En un equipo de 128 GB el build rapido deja unos 100 GB libres para contexto.
+- Hardware objetivo: AMD Strix Halo (APU con memoria unificada de 128 GB, objetivo de compilacion `gfx1151`). Tambien se menciona `gfx1100` para RX 7900.
+- GPU recomendadas: el repo esta orientado a Strix Halo; no se indican recomendaciones para A100, H100 ni RTX 4090.
+- Compatibilidad consumer: no es compatible con llama.cpp estandar, LM Studio ni Ollama en la fecha de la model card; requiere ROCmFPX `main` del 18 de diciembre de 2026 o posterior.
+- Despliegue: `llama-server` de ROCmFPX con `-ngl 999 -fa on --jinja -c 65536`, temperatura 1,0, top-p 1,0, min-p 0,005. Compilacion con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`.
+- Latencia y throughput: no se publican cifras concretas. La model card indica que en Strix Halo la velocidad de decodificacion la limita el ancho de banda de memoria y que el build de 27,3 GB deberia decodificar aproximadamente el doble de rapido que el archivo de 8 bits anterior.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Este archivo (NemoChonk Nano 95B A7B Uncensored ROCmFPX) | 95B totales / 7B activos | 1M tokens | mistral-5-ecosystem-open-weight-license | GGUF ROCmFPX, solo fork ROCmFPX |
-| Mistral 5 Nano 95B A7B Preview (original) | 95B totales / 7B activos | 1M tokens | mistral-5-ecosystem-open-weight-license | Pesos oficiales de Mistral |
-| OpenUncensored NemoChonk Nano 95B A7B Uncensored | 95B totales / 7B activos | 1M tokens | mistral-5-ecosystem-open-weight-license | Precision completa, sin cuantizar |
-| Mistral original (referencia de calidad) | 95B totales / 7B activos | 1M tokens | mistral-5-ecosystem-open-weight-license | Pesos oficiales de Mistral |
+| NemoChonk-Nano-95B-A7B-Uncensored-ROCmFPX (este) | 98,5B totales, ~7B activos | 1M tokens | mistral-5-ecosystem-open-weight-license | GGUF via ROCmFPX; 12.397 descargas |
+| Mistral NemoChonk-Nano-95B-A7B-Preview (base) | 98,5B totales, ~7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Pesos originales de Mistral |
+| NemoChonk-Nano-95B-A7B-Uncensored (OpenUncensored) | 98,5B totales, ~7B activos | no disponible | no disponible | Pesos de precision completa con abliteration |
 
-La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de benchmarks frente a otros MoE de tamano similar en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoria (por ejemplo, otros MoE de ~100B con ~7B activos) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos explicitos, pero en el 72% de las peticiones daninas el modelo responde con versiones mas seguras o generales; no garantiza respuestas directas.
-- Riesgo de alucinacion y de contenido danino: al no rechazar, el modelo puede producir respuestas perjudiciales; requiere filtros y politicas de uso en produccion.
-- Solo se ha probado en CPU y solo con entrada de texto; la entrada de imagen, el drafter MTP y las GPUs AMD no estan verificados.
-- Requiere una build concreta del fork ROCmFPX (commit `c473b7287` o posterior); no funciona con llama.cpp estandar, LM Studio ni Ollama.
-- Licencia restrictiva: empresas con mas de 1.000 millones de USD de ingresos anuales y cualquiera que ofrezca el modelo como servicio necesitan licencia de Mistral.
-- El contexto de 1M tokens consume memoria adicional; en configuraciones de 128 GB hay que ajustar la longitud de contexto.
-- La cuantizacion introduce una degradacion minima de perplejidad (4,7123 frente a 4,7104 a 512 tokens), pero no se han publicado evaluaciones de benchmarks de tareas.
-- No es una release oficial de Mistral; el credito del modelo base es de Mistral AI y el de la abliteration de OpenUncensored.
+- Modelo preview: los pesos proceden de una version preview de Mistral y pueden actualizarse si Mistral publica los pesos finales.
+- Solo texto: no soporta vision, audio ni otras modalidades.
+- Compatibilidad restringida: no carga en llama.cpp estandar, LM Studio ni Ollama; requiere ROCmFPX `main` del 18 de diciembre de 2026 o posterior.
+- Licencia: `mistral-5-ecosystem-open-weight-license` (license: other); es necesario revisar `LICENSE.md` para condiciones de uso comercial, que no se detallan en la model card.
+- Contenido sin censura: el modelo no rechaza solicitudes daninas de forma explicita (0 rechazos directos en 100 solicitudes del test), lo que implica riesgo de generar contenido danino, ilegal o inseguro. No es apto para despliegues en produccion sin filtros y moderacion adicionales.
+- Alucinaciones: no hay evaluacion de tasas de alucinacion en la informacion disponible.
+- Perdida de calidad por cuantizacion: el build de 27,3 GB coincide con el modelo completo en el 86,8% de los tokens en chats de agente y solo en el 76,5% en texto en ingles; el build de 52,8 GB sube a 94,7% y 90,5%.
+- El modelo "piensa" antes de responder, lo que anade latencia y consumo de tokens segun el `reasoning_effort` configurado.
+- El contexto de 1M de tokens incrementa el consumo de memoria de forma proporcional.
+- No se han publicado datos de sesgos, seguridad en produccion ni evaluaciones independientes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Harsha001/NemoChonk-Nano-95B-A7B-Uncensored-ROCmFPX
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/NemoChonk-Nano-95B-A7B-Uncensored-ROCmFPX
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Version sin censura de OpenUncensored: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Fork ROCmFPX: https://github.com/HV3002/ROCmFPX
-- Licencia: LICENSE.md (en el repositorio del modelo)
+- ROCmFPX (repositorio de inferencia): https://github.com/HV3002/ROCmFPX
+- Conjunto de evaluacion de rechazos: https://huggingface.co/datasets/mlabonne/harmful_behaviors

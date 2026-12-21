@@ -2,104 +2,91 @@
 
 ## Resumen
 
-El modelo `fon-fastconformer-ctc-onnx-v2` es un sistema de reconocimiento automático del habla (ASR) para el idioma fɔngbè (fon), hablado en Benín. Lo desarrolla Gbétché Tech mediante fine-tuning del modelo inglés `nvidia/stt_en_fastconformer_ctc_large` sobre el corpus *J'aime Ma Langue* (aproximadamente 106 horas de audio etiquetado). Se distribuye como un único fichero ONNX cuantizado a INT8 de 131,3 MB, pensado para inferencia en CPU con `sherpa-onnx`.
+`gbetche/fon-fastconformer-ctc-onnx-v2` es un modelo de reconocimiento automático del habla (ASR) para el idioma fon (fongbe), hablado principalmente en Benín y zonas de Nigeria y Togo. Lo publica el usuario gbetche a partir de `nvidia/stt_en_fastconformer_ctc_large`, un modelo FastConformer CTC en inglés de NVIDIA, adaptado al fon mediante fine-tuning con el dataset `JaimeMaLangue/JML-Hackathon-fon-asr-data`.
 
-La relevancia de este modelo radica en que cubre un idioma de bajos recursos con muy pocos sistemas ASR disponibles, y lo hace con un formato de despliegue ligero (ONNX INT8) que permite ejecutarlo en hardware modesto sin GPU. La versión v2 mejora a la v1 en WER (de 22,14 % a 21,31 %) y CER (de 10,77 % a 9,87 %) manteniendo el mismo tamaño de artefacto.
+Se distribuye en formato ONNX cuantizado a INT8, lo que reduce el tamaño del repositorio a aproximadamente 0,1 GB y permite inferencia en CPU con requisitos de memoria muy bajos. Su relevancia radica en cubrir una lengua de bajos recursos con un modelo exportado y ligero, orientado a despliegues en entornos con hardware limitado.
 
-El modelo emplea una arquitectura FastConformer CTC (`EncDecCTCModelBPE`) con un vocabulario BPE de 256 tokens más el token de blanco, que incluye los tonos del fɔngbè. Espera audio mono a 16 kHz y no dispone de decodificador de lenguaje externo en la configuración documentada.
+La licencia es CC-BY-4.0 y el acceso está restringido (gated) en Hugging Face: es necesario aceptar las condiciones del repositorio antes de descargarlo. El modelo declara métricas de WER 21,31 y CER 9,87 sobre el conjunto de evaluación del hackathon, medidas en CPU con cuantización INT8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NVIDIA FastConformer CTC (`EncDecCTCModelBPE`) |
+| Arquitectura | FastConformer CTC (familia NeMo) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo ASR offline; procesa el audio completo por segmento) |
-| Tipos de cuantizacion | INT8 (ONNX) |
-| Idiomas soportados | fon (fɔngbè) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo ASR, ventana de audio no especificada) |
+| Tipos de cuantizacion | INT8 (exportación ONNX) |
+| Idiomas soportados | fon (fongbe) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (`model.int8.onnx`) |
-| Vocabulario | BPE de 256 tokens + token de blanco, con tonos |
-| Frecuencia de audio | 16 kHz, mono |
-| Tamano del artefacto | 131,3 MB |
-| Framework de entrenamiento | NVIDIA NeMo |
-| Motor de inferencia | sherpa-onnx |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura FastConformer CTC de NVIDIA (`EncDecCTCModelBPE`), un codificador convolucional-aumentado con atención que produce predicciones CTC directamente, sin decodificador autorregresivo. Se parte del checkpoint inglés `nvidia/stt_en_fastconformer_ctc_large` y se realiza fine-tuning sobre el corpus `JaimeMaLangue/JML-Hackathon-fon-asr-data` (partición `Train_reliable`, aproximadamente 106 horas) durante hasta 25 épocas con planificación de tasa de aprendizaje `CosineAnnealing`.
+El modelo deriva de `nvidia/stt_en_fastconformer_ctc_large`, un encoder FastConformer con cabeza CTC entrenado originalmente para inglés por NVIDIA dentro del ecosistema NeMo. FastConformer es una variante del Conformer con atención de submuestreo que reduce la longitud de la secuencia antes de las capas de atención, lo que disminuye el coste computacional en tareas de audio.
 
-El mejor checkpoint se obtuvo en la época 23, con un `val_wer` en FP32 del 19,35 % (frente al 19,47 % de la v1 en la época 17). El vocabulario BPE específico del fɔngbè incluye los tonos del idioma, lo que es crítico para la transcripción correcta. Tras el entrenamiento, el modelo se exporta a ONNX y se cuantiza a INT8, incrustando las metadatos necesarias para `sherpa-onnx`. No se documenta en la información disponible el uso de RLHF, DPO ni decodificación especulativa.
+El ajuste se realizó sobre el dataset `JaimeMaLangue/JML-Hackathon-fon-asr-data`, orientado al reconocimiento de voz en fon. No se dispone de información sobre el número de horas de audio, la composición exacta del corpus, el esquema de aumento de datos ni si se aplicaron técnicas de regularización específicas. La exportación final a ONNX con cuantización INT8 indica un objetivo claro de despliegue en CPU y en entornos de recursos restringidos.
 
 ## Capacidades
 
-- Reconocimiento automático del habla offline para fɔngbè (fon) con audio mono a 16 kHz.
-- Transcripción con preservación de tonos gracias al vocabulario BPE específico del idioma.
-- Inferencia en CPU mediante `sherpa-onnx` con decodificación greedy.
-- Ejecución ligera: el artefacto INT8 ocupa 131,3 MB y no requiere GPU.
-- Procesamiento por segmentos de audio completos (modelo offline, no streaming documentado).
-- No se documentan capacidades de traducción, diálogo, tool calling ni agentes; es un modelo exclusivamente ASR.
+- Reconocimiento automático del habla en fon (fongbe) a partir de audio.
+- Salida CTC (transcripción directa sin decoder autoregresivo).
+- Inferencia en CPU gracias a la exportación ONNX cuantizada a INT8.
+- Integración con el ecosistema NeMo y con runtimes ONNX (ONNX Runtime).
+- No se declara soporte de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Capacidad multilingüe limitada al fon; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Transcripción de audio en fɔngbè para archivado y documentación lingüística: el modelo convierte grabaciones de campo en texto con tonos preservados, útil para proyectos de preservación de lenguas de Benín.
-- Subtitulado de contenido audiovisual en fɔngbè: al ser offline y ligero, puede procesar vídeos completos por segmentos en servidores sin GPU.
-- Atención ciudadana o servicios públicos en Benín: integración en plataformas de voz para transcribir consultas en fɔngbè antes de derivarlas a un operador humano.
-- Investigación en ASR de bajos recursos: sirve como línea base reproducible (WER 21,31 %, CER 9,87 % en INT8 CPU) para comparar técnicas de fine-tuning y cuantización en idiomas africanos.
-- Aplicaciones educativas de lectoescritura: transcripción de ejercicios orales de alumnos para evaluación automática de pronunciación y tono.
-- Despliegue en dispositivos de borde: el formato ONNX INT8 y `sherpa-onnx` permiten ejecutar el modelo en mini-PC o dispositivos con CPU ARM sin conexión a internet.
-- Generación de corpus etiquetados: transcripción masiva de grabaciones para ampliar datasets de fɔngbè con revisión humana posterior.
+- Transcripción de audio en fon para archivado y documentación lingüística: el modelo permite convertir grabaciones de campo en texto con un pipeline ONNX ligero, adecuado para investigadores que trabajan con lenguas de bajos recursos.
+- Subtitulado y accesibilidad en contenido audiovisual en fon: se puede integrar en una cadena de procesamiento de vídeo para generar transcripciones automáticas en entornos sin GPU.
+- Atención ciudadana y servicios públicos en Benín: despliegue en servidores modestos para transcribir consultas o mensajes de voz en fon y derivarlos a un sistema de gestión.
+- Evaluación de calidad de datos ASR: sirve como línea base para comparar nuevos corpus o modelos en fon usando las métricas WER y CER declaradas.
+- Prototipado en el hackathon JML: el modelo está pensado para flujos de trabajo de hackathon con recursos limitados, donde la inferencia en CPU y el tamaño reducido (0,1 GB) facilitan la iteración.
+- Integración en aplicaciones móviles o embebidas: el formato ONNX INT8 permite ejecutar la inferencia en dispositivos con poca memoria, siempre que el runtime ONNX esté disponible.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados):
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| WER | 21,31 % | INT8, CPU |
-| CER | 9,87 % | INT8, CPU |
-| val_wer (FP32) | 19,35 % | Época 23, checkpoint de validación |
+| Metrica | Valor | Entorno | Dataset |
+|---|---|---|---|
+| WER | 21,31 | INT8 CPU | JML-Hackathon-fon-asr-data |
+| CER | 9,87 | INT8 CPU | JML-Hackathon-fon-asr-data |
 
-Comparación con la versión anterior del mismo autor:
-
-| Metrica | v1 | v2 |
-|---|---|---|
-| WER (INT8 CPU) | 22,14 % | 21,31 % |
-| CER (INT8 CPU) | 10,77 % | 9,87 % |
-| Mejor checkpoint | Época 17 (val_wer FP32 19,47 %) | Época 23 (val_wer FP32 19,35 %) |
-| Tamano | 131,3 MB | 131,3 MB |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es exclusivamente ASR.
+No se han publicado resultados adicionales de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB (inferencia en CPU con ONNX INT8; el artefacto pesa 131,3 MB).
-- GPU recomendadas: no requiere GPU; funciona en CPU. No se documentan requisitos de GPU.
-- Cabe en cualquier CPU consumer, incluidos dispositivos de borde con ARM.
-- Opciones de despliegue: `sherpa-onnx` (documentado en la model card), con `num_threads` configurable (ejemplo con 4 hilos) y `provider="cpu"`.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible; el modelo está exportado en ONNX INT8 y el repositorio ocupa aproximadamente 0,1 GB, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: no se especifican; el modelo está orientado a inferencia en CPU.
+- Cabe en GPU de consumo: sí, con margen amplio, dado el tamaño del repositorio, aunque no se declaran requisitos concretos.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), integración con NeMo para la versión original, y cualquier runtime compatible con ONNX.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos ASR comparables para fɔngbè en la documentación proporcionada. La única comparación documentada es con la versión anterior del mismo autor (`fon-fastconformer-ctc-onnx`, v1), cuyos resultados se incluyen en la sección de benchmarks.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo base `nvidia/stt_en_fastconformer_ctc_large` es un ASR en inglés de la misma familia, pero no es directamente comparable en idioma ni en formato de despliegue.
+
+| Modelo | Idioma | Arquitectura | Formato | Licencia | Contexto |
+|---|---|---|---|---|---|
+| gbetche/fon-fastconformer-ctc-onnx-v2 | fon | FastConformer CTC | ONNX INT8 | CC-BY-4.0 | no disponible |
+| nvidia/stt_en_fastconformer_ctc_large | inglés | FastConformer CTC | NeMo | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado únicamente para fɔngbè; no debe esperarse buen rendimiento en otros idiomas.
-- Los resultados de WER y CER son declarados por el autor y figuran como no verificados (`verified: false`).
-- El fine-tuning parte de un modelo inglés, por lo que el rendimiento en fɔngbè está condicionado por la transferencia desde un idioma sin relación tipológica directa.
-- La decodificación documentada es greedy search sin modelo de lenguaje externo; un LM específico podría mejorar el WER, pero no está incluido.
-- Requiere audio mono a 16 kHz; audio con otra frecuencia o con múltiples canales debe preprocesarse.
-- Licencia CC-BY-4.0: el uso comercial está permitido con atribución al autor y al modelo base de NVIDIA. El framework NeMo y `sherpa-onnx` son Apache 2.0.
-- El corpus de entrenamiento (aproximadamente 106 horas) es limitado, lo que puede provocar sesgos hacia las condiciones acústicas y dominios presentes en el dataset.
-- Riesgo de alucinación en segmentos con ruido, silencios largos o vocabulario fuera del dominio de entrenamiento; se recomienda validación humana en producción.
+- El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de la descarga.
+- Las métricas declaradas (WER 21,31 y CER 9,87) no están verificadas y proceden únicamente del model-index del autor.
+- No se documenta el tamaño del conjunto de evaluación ni el número de horas de entrenamiento, lo que dificulta valorar la robustez del modelo.
+- El modelo está especializado exclusivamente en fon; no se declara soporte para otros idiomas ni para mezcla de idiomas.
+- Al ser un modelo CTC sin decoder de lenguaje, es probable que presente errores en palabras poco frecuentes o en audio con ruido, aunque no se dispone de datos concretos.
+- No se especifican sesgos conocidos ni limitaciones de dominio (acentos, dialectos, calidad de micrófono).
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene revisar las condiciones del modelo base de NVIDIA y del dataset de entrenamiento.
+- No se declaran requisitos de normalización de audio ni de sample rate; es necesario consultar la model card para el preprocesado correcto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gbetche/fon-fastconformer-ctc-onnx-v2
+- Hugging Face: https://huggingface.co/gbetche/fon-fastconformer-ctc-onnx-v2
 - Modelo base: https://huggingface.co/nvidia/stt_en_fastconformer_ctc_large
-- Dataset de entrenamiento: https://huggingface.co/datasets/JaimeMaLangue/JML-Hackathon-fon-asr-data
-- Versión anterior (v1): https://huggingface.co/gbetche/fon-fastconformer-ctc-onnx
-- Motor de inferencia sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Framework NVIDIA NeMo: https://github.com/NVIDIA/NeMo
+- Dataset: https://huggingface.co/datasets/JaimeMaLangue/JML-Hackathon-fon-asr-data
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.

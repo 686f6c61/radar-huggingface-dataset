@@ -174,6 +174,168 @@
       "dataset": "HCRC Map Task, 24 mono excerpts from 12 English dialogues on llama-server b13368",
       "metric": "Nano Q8_0 word error rate (%)",
       "value": 22.53
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Recorded earnings calls",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Original clips",
+      "value": 341
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Reference words",
+      "value": 16305
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Name mentions on the fixed list",
+      "value": 99
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q4_K word edits",
+      "value": 958
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q4_K word error rate (%)",
+      "value": 5.88
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q4_K aligned name matches",
+      "value": 46
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q8_0 word edits",
+      "value": 966
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q8_0 word error rate (%)",
+      "value": 5.92
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "2B Q8_0 aligned name matches",
+      "value": 46
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q4_K word edits",
+      "value": 1068
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q4_K word error rate (%)",
+      "value": 6.55
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q4_K aligned name matches",
+      "value": 41
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q8_0 word edits",
+      "value": 1092
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q8_0 word error rate (%)",
+      "value": 6.7
+    },
+    {
+      "task": null,
+      "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
+      "metric": "Nano Q8_0 aligned name matches",
+      "value": 41
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "English speakers, one recording each",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "Reference words",
+      "value": 829
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "WAV requests returning text out of 40",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "WAV audio bytes across 40 requests",
+      "value": 10349840
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "WAV word edits",
+      "value": 27
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "MP3 requests returning text out of 40",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "MP3 audio bytes across 40 requests",
+      "value": 1109088
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "MP3 word edits",
+      "value": 29
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "Recommended requests returning text out of 40",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "Preserve Audio requests returning text out of 40",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "Smallest requests returning text out of 40",
+      "value": 0
     }
   ],
   "sources": []

@@ -2,95 +2,86 @@
 
 ## Resumen
 
-Stack Overflow tag predictor es un modelo de clasificación multi-etiqueta desarrollado por emiliebrg01 que predice las etiquetas (tags) de una pregunta de Stack Overflow a partir de su título. El sistema cubre un vocabulario cerrado de 86 etiquetas y se distribuye como un ensemble que combina dos aproximaciones: un clasificador clásico basado en TF-IDF con regresión logística y un modelo `bert-base-uncased` ajustado (fine-tuned) para la misma tarea.
+Stackoverflow-tagger es un modelo de clasificación multi-etiqueta desarrollado por emiliebrg01 que predice las etiquetas (tags) de una pregunta de Stack Overflow a partir de su título. El sistema predice entre un conjunto cerrado de 86 etiquetas y combina dos aproximaciones: un clasificador TF-IDF con regresión logística y un modelo `bert-base-uncased` afinado y exportado a ONNX con cuantización int8.
 
-El modelo no es un modelo generativo ni un LLM en sentido estricto: es un pipeline de clasificación supervisada orientado a una tarea concreta de etiquetado automático de contenido técnico. Su relevancia radica en que resuelve un problema práctico de moderación y organización de comunidades de preguntas y respuestas: asignar automáticamente etiquetas coherentes a preguntas entrantes para facilitar el enrutamiento, la búsqueda y la revisión humana.
+La versión 1.2.0 actualiza el componente TF-IDF, reentrenado sobre el dataset v2026.12.18-2, mientras que el componente BERT proviene de la versión 1.1.0. El modelo alcanza un micro F1 de 0,5821 y un macro F1 de 0,5261 sobre un conjunto de test de 781 preguntas, lo que supone una mejora respecto al micro F1 de 0,5639 de la versión 1.1.0 en el mismo conjunto.
 
-El repositorio ocupa 0,5 GB e incluye artefactos en formato `joblib` (previsiblemente el vectorizador TF-IDF y el modelo de regresión logística) y `safetensors` (los pesos del modelo BERT ajustado). La información publicada no detalla la composición exacta del ensemble ni los hiperparámetros de combinación.
+Se trata de un modelo de nicho orientado a una tarea muy concreta de etiquetado automático de contenido técnico, con un tamaño de repositorio de 0,6 GB y artefactos en formato joblib y ONNX. Su relevancia radica en su utilidad como componente ligero para sistemas de clasificación de preguntas técnicas, moderación de foros o enrutamiento automático de consultas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de TF-IDF + regresion logistica y `bert-base-uncased` fine-tuned |
-| Parametros totales | no disponible (el componente BERT base tiene ~110 M; el total del ensemble no se especifica) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (limitada por la entrada: titulos de pregunta; `bert-base-uncased` admite hasta 512 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los titulos de Stack Overflow son predominantemente en ingles) |
+| Arquitectura | Ensemble: TF-IDF + regresion logistica y BERT-base-uncased fine-tuned (ONNX int8) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 (componente BERT en ONNX) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | `safetensors` (BERT) y `joblib` (componentes clasicos) |
+| Formato de pesos | joblib y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un ensemble de dos clasificadores multi-etiqueta sobre un vocabulario cerrado de 86 etiquetas. El primer componente es un pipeline clasico de procesamiento de lenguaje natural: vectorizacion TF-IDF sobre el titulo de la pregunta seguida de regresion logistica con salida multi-etiqueta. El segundo componente es un `bert-base-uncased` ajustado para la misma tarea de clasificacion multi-etiqueta. La prediccion final combina las salidas de ambos componentes, aunque la model card no especifica el mecanismo exacto de combinacion (promedio de probabilidades, voto, umbrales por etiqueta, etc.).
+El modelo es un ensemble de dos componentes. Por un lado, un clasificador clasico basado en vectores TF-IDF seguido de regresion logistica, reentrenado sobre el dataset v2026.12.18-2 alojado en Hugging Face. Por otro, un `bert-base-uncased` afinado para la tarea de clasificacion multi-etiqueta de 86 etiquetas, exportado a ONNX con cuantizacion int8 y heredado de la version 1.1.0.
 
-No se publican detalles sobre el volumen de datos de entrenamiento, la composicion del dataset, el numero de tokens procesados ni si se aplicaron tecnicas de aumento de datos o balanceo de clases. Tampoco se indica si hubo ajuste fino adicional con RLHF o DPO, algo por otra parte poco habitual en una tarea de clasificacion supervisada. El codigo fuente se referencia al commit `89d89e8` del repositorio de GitHub del autor.
+La tarea es de clasificacion multi-etiqueta sobre un espacio cerrado de 86 tags. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion completa del dataset, ni sobre el uso de tecnicas como RLHF o DPO. El avance de la version 1.2.0 respecto a la 1.1.0 se concentra en el reentrenamiento del componente TF-IDF con datos mas recientes.
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de titulos de preguntas de Stack Overflow sobre un vocabulario cerrado de 86 etiquetas.
-- Prediccion simultanea de varias etiquetas por pregunta (multi-label), no una sola clase.
-- Componente neuronal (`bert-base-uncased`) que aporta representaciones contextuales del titulo.
-- Componente clasico (TF-IDF + regresion logistica) que aporta senal lexica y sirve como complemento robusto.
-- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No soporta tool calling ni function calling.
-- No esta disenado para agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no documentadas; el entrenamiento y el dominio de uso son en ingles.
-- No dispone de modo thinking ni de etiquetas think.
+- Prediccion multi-etiqueta de 86 tags de Stack Overflow a partir del titulo de una pregunta.
+- Clasificacion de texto tecnico en ingles (el componente BERT es `bert-base-uncased`).
+- Inferencia ligera mediante el componente ONNX int8, apta para entornos con recursos limitados.
+- Combinacion de un modelo estadistico clasico (TF-IDF + regresion logistica) con un transformer afinado.
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Etiquetado automatico de preguntas entrantes: al publicar una pregunta en una plataforma tipo Stack Overflow, el modelo predice las etiquetas a partir del titulo y las sugiere al autor, reduciendo el esfuerzo manual de clasificacion.
-- Enrutamiento a moderadores expertos: las etiquetas predichas permiten dirigir la pregunta al revisor o comunidad especializada correspondiente (por ejemplo, etiquetas de bases de datos frente a etiquetas de frontend).
-- Mejora de la busqueda interna: las etiquetas asignadas automaticamente alimentan indices de busqueda y sistemas de recomendacion de preguntas relacionadas.
-- Deteccion de preguntas mal etiquetadas: comparar las etiquetas predichas con las asignadas por el usuario permite senalar discrepancias y priorizar revisiones.
-- Analisis de tendencias tecnologicas: agregar las etiquetas predichas sobre grandes volumenes de titulos permite medir la evolucion de topics en el tiempo.
-- Filtrado y triaje previo: descartar o marcar preguntas fuera de alcance segun las etiquetas predichas antes de que lleguen a la cola de moderacion.
-- Prototipado rapido en pipelines de NLP: al ser un ensemble ligero con artefactos `joblib` y `safetensors`, se puede integrar en servicios de inferencia sencillos sin infraestructura de GPU dedicada.
+- Etiquetado automatico de preguntas en foros tecnicos: el modelo predice los tags de una pregunta a partir de su titulo, reduciendo el trabajo manual de moderacion y mejorando la indexacion del contenido.
+- Enrutamiento de consultas de soporte: al clasificar una pregunta tecnica en tags concretos, el modelo permite dirigirla automaticamente al equipo o categoria correspondiente.
+- Sugerencia de etiquetas en interfaces de publicacion: integrado en un formulario, el modelo propone tags al usuario mientras escribe el titulo, agilizando la creacion de preguntas.
+- Clasificacion de incidencias tecnicas: en un sistema de ticketing, el modelo puede asignar categorias tecnicas a las incidencias entrantes para priorizacion y asignacion.
+- Analisis de tendencias por tema: procesando lotes de titulos, permite agrupar y cuantificar la distribucion de temas tecnicos en un corpus de preguntas.
+- Filtrado y organizacion de contenido en pipelines de datos: el modelo puede etiquetar grandes volumenes de titulos tecnicos en tareas de limpieza, deduplicacion o construccion de datasets.
 
 ## Benchmarks y rendimiento
 
-Los unicos resultados publicados en la model card son:
+| Metrica | v1.2.0 | v1.1.0 |
+|---|---|---|
+| Micro F1 | 0,5821 | 0,5639 |
+| Macro F1 | 0,5261 | no disponible |
 
-| Metrica | Valor |
-|---|---|
-| Test micro F1 | 0,5833 |
-| Test macro F1 | 0,5205 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con lineas base en la model card.
+Conjunto de evaluacion: 781 preguntas (conjunto de test original mas preguntas nuevas). No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el componente BERT base (~110 M de parametros) en precision completa requiere aproximadamente 0,5-1 GB de VRAM; el ensemble completo con TF-IDF y regresion logistica es muy ligero en memoria.
-- GPU recomendadas: no requiere GPU dedicada; una GPU consumer de gama baja (por ejemplo, GTX 1650, RTX 3050) es suficiente para el componente neuronal. En CPU la inferencia es viable para volumenes moderados.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer actual e incluso en CPU.
-- Opciones de despliegue: el componente BERT puede servirse con Hugging Face Transformers, TGI o vLLM (si bien vLLM esta orientado a modelos generativos y puede ser sobredimensionado); los componentes `joblib` se cargan directamente con scikit-learn en un servicio Python. No se documenta integracion con llama.cpp u Ollama, ya que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la informacion publicada.
+- VRAM estimada: no disponible de forma explicita; el componente BERT en ONNX int8 y el clasificador TF-IDF son ligeros y caben en CPU.
+- GPU recomendadas: no disponible; al incluir un componente ONNX int8, la inferencia es viable en CPU y en GPU consumer de gama baja.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con unos pocos GB de VRAM, aunque no se han publicado cifras concretas.
+- Opciones de despliegue: ONNX Runtime para el componente BERT; joblib/scikit-learn para el componente TF-IDF; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia cualitativa, la tarea de clasificacion multi-etiqueta de titulos tecnicos podria abordarse con un `bert-base-uncased` fine-tuned puro o con clasificadores lineales sobre TF-IDF; sin embargo, no se han publicado metricas de esas alternativas en el contexto de este modelo, por lo que no se ofrece tabla comparativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| emiliebrg01/stackoverflow-tagger | no disponible | no disponible | Micro F1 0,5821 / Macro F1 0,5261 | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stackoverflow-tagger (este modelo) | no disponible (BERT base ~110 M + componentes clasicos) | no disponible | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Vocabulario cerrado de 86 etiquetas: cualquier pregunta cuya etiqueta correcta quede fuera de ese conjunto no podra clasificarse adecuadamente.
-- Solo utiliza el titulo como entrada; la ausencia del cuerpo de la pregunta limita la senal disponible y puede degradar la precision en titulos ambiguos o muy cortos.
-- Rendimiento moderado: micro F1 de 0,5833 y macro F1 de 0,5205 indican un margen de error considerable, especialmente en etiquetas poco frecuentes (macro F1 mas bajo que micro F1 sugiere desequilibrio de clases).
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de predicciones incorrectas o etiquetas espurias que deben tratarse como sugerencias, no como verdad.
-- Idioma: no se documenta soporte multilingue; el modelo esta orientado a titulos en ingles.
-- Licencia no especificada: no se puede confirmar el uso comercial sin consultar al autor; se recomienda precaucion antes de integrarlo en produccion.
-- Sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Documentacion escasa: no se detallan hiperparametros, datos de entrenamiento ni el mecanismo exacto del ensemble, lo que dificulta la reproducibilidad.
-- Fecha de creacion futura en los metadatos (2026-12-08): conviene verificar la integridad y procedencia del repositorio antes de usarlo.
+- La licencia no esta especificada, por lo que no se puede confirmar su uso comercial sin consultar al autor.
+- El modelo esta entrenado para un espacio cerrado de 86 tags; no cubre etiquetas fuera de ese conjunto.
+- La prediccion se basa unicamente en el titulo de la pregunta, no en el cuerpo, lo que limita la informacion disponible para clasificar.
+- El componente BERT es `bert-base-uncased`, orientado a texto en ingles; el rendimiento en otros idiomas no esta documentado.
+- Los valores de F1 (micro 0,5821, macro 0,5261) indican un rendimiento moderado, con margen de error relevante en produccion.
+- No se han documentado sesgos conocidos ni evaluaciones de robustez.
+- El repo tiene 0 descargas y fecha de creacion en 2026, lo que sugiere un proyecto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/emiliebrg01/stackoverflow-tagger
-- Codigo fuente (commit `89d89e8`): https://github.com/emiliebrg01/stackoverflow-tag-prediction
-- Paper, blog o demo: no disponible
+- Hugging Face: https://huggingface.co/emiliebrg01/stackoverflow-tagger
+- Dataset: https://huggingface.co/datasets/emiliebrg01/stackoverflow-questions
+- Codigo fuente: https://github.com/emiliebrg01/stackoverflow-tag-prediction (commit `2dd4bd6`)

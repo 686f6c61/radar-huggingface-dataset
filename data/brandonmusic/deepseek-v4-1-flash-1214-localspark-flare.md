@@ -2,118 +2,96 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-LocalSpark-FLARE es un paquete de ejecución (runtime package) preparado para el modelo base DeepSeek-V4.1-Flash-1214 de DeepSeek AI, publicado por el usuario brandonmusic en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un adaptador y conjunto de artefactos de inferencia que equipan al modelo base con el decodificador especulativo sin pérdida LocalSpark, diseñado para servir en cuatro GPU NVIDIA RTX PRO 6000 Blackwell (arquitectura gb202, SM120) en paralelo de tensores.
+DeepSeek-V4.1-Flash-1214-LocalSpark-FLARE es un paquete de inferencia preparado y firmado para el modelo base DeepSeek-V4.1-Flash-1214, publicado por el usuario brandonmusic. No es un modelo entrenado desde cero, sino un adaptador y runtime que equipa el modelo base con LocalSpark v4, un decodificador especulativo sin pérdida (lossless) que acelera la generación manteniendo exactamente la distribución de salida del modelo objetivo. El paquete está construido para servir en paralelo de tensores (TP4) sobre cuatro GPU NVIDIA RTX PRO 6000 Blackwell (gb202, SM120).
 
-El paquete utiliza Flare, un runtime de inferencia nativo en Rust desarrollado por NVIDIA Hyperflare, e incluye pesos preparados, kernels CUDA compilados para SM120, grafos de ejecución capturados (135 grafos por rango) y metadatos firmados. La carga se realiza directamente en la GPU sin Python ni compilación en tiempo de ejecución. El formato no es compatible con Transformers, vLLM, SGLang ni llama.cpp.
+El runtime subyacente es Hyperflare (Flare) v0.7.7, un motor de inferencia nativo en Rust (NVIDIA/hyperflare-inference). El paquete incluye pesos preparados, kernels CUDA compilados para SM120, grafos de ejecución capturados (137 grafos por rango, 548 en total) y metadatos firmados. La carga se realiza directamente en GPU en aproximadamente 54,8 segundos desde NVMe, sin Python y sin compilación en tiempo de ejecución. Es relevante porque demuestra una ruta de despliegue de muy baja latencia para un modelo MoE grande con visión, contexto de 1.048.576 tokens y hasta 64 peticiones concurrentes, aunque con fuertes restricciones de hardware y formato.
 
-La relevancia de esta ficha radica en que documenta una propuesta de optimización de inferencia (decodificación especulativa con puente de atención cruzada sobre la caché KV global del modelo objetivo) sobre un modelo MoE multimodal de gran escala, con métricas de rendimiento medidas en hardware concreto y una licencia Apache 2.0.
+El repositorio ocupa 866,5 GB y declara licencia Apache 2.0. Los idiomas soportados no están disponibles en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base DeepSeek-V4.1-Flash-1214) con torre de visión; el paquete añade un decodificador especulativo LocalSpark con puente de atención cruzada KV global (GlobalKVTap) y cabeza Markov-fused LiteTree |
-| Parámetros totales | No disponible (el modelo base tiene 40 capas transformer; el número total de parámetros no se indica) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | 1.048.576 tokens por petición; 21.175.296 tokens de caché KV agrupados en 4 GPU de 96 GiB (76,61 GiB/GPU cargados) |
-| Tipos de cuantización | MXFP4, CSF, NVFP4, FP8 (según las etiquetas del repositorio) |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (Mixture of Experts) con 40 capas transformer objetivo, torre de visión y tablas de embeddings Engram; decodificación especulativa LocalSpark v4 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens por petición (22.112.512 tokens de caché KV agrupados en 4 GPU de 96 GiB) |
+| Tipos de cuantizacion | MXFP4, NVFP4, FP8, MXFP8, CSF (según etiquetas del repositorio) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete propietario de Flare (pesos preparados, kernels CUDA SM120 compilados, grafos capturados); no compatible con safetensors estándar, GGUF, vLLM, SGLang ni llama.cpp |
+| Formato de pesos | Formato propietario de Hyperflare (pesos preparados, kernels SM120 y grafos capturados); no compatible con Transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 es un transformer MoE multimodal (texto e imagen) con 40 capas transformer, torre de visión y tablas Engram. El paquete LocalSpark mantiene estrictamente congeladas las 40 capas del transformer objetivo, los pesos de la torre de visión y las tablas Engram. La modificación se limita al lado de propuesta especulativa: sustituye el mecanismo de propuesta por un puente de atención cruzada KV global de solo lectura (GlobalKVTap) con 16 cabezas y rango 256 dentro de `mtp.2`, que atiende a la caché KV global comprimida congelada de la capa 20 del objetivo mediante los índices dispersos DSA top-512 ya calculados en la capa 36, sin VRAM KV adicional ni AllReduce TP4 adicional.
+El modelo base es un transformer MoE de 40 capas con torre de visión y tablas de embeddings Engram. Todas las capas objetivo, los pesos de la torre de visión y las tablas Engram permanecen estrictamente congelados. LocalSpark v4 solo modifica la ruta de propuesta especulativa mediante tres mecanismos: un GlobalKVTap Pre-FFN (pre_mtp1_ffn dentro de mtp.1) de 16 cabezas y rango 256 que actúa como puente de atención cruzada de solo lectura hacia la caché KV global comprimida de la capa 20, elevando la atención de tramos copiados 12,0 veces (de 2,32 % a 27,91 %); un ensanchamiento a la derecha del índice disperso L36_widen8 que amplía los picos top-512 de la capa 36 con 22,8 µs por ronda en SM120 y mantiene un recuerdo exacto de tokens fuente distantes del 91,5 % al 95,5 % en profundidades d=1..7; y un Stage-0 con PCA de datos, decodificador de valores NoPE de 4M tokens, dpal_tv_kl al 98 % TV y QAT MXFP8 1x32 sobre los seis pesos compartidos de FFN de mtp.{1,2} (error relativo medio de forward de 0,00554).
 
-El paquete incorpora además un backbone MTP destilado en línea, una cabeza LiteTree Markov-fused de 16 nodos y profundidad 8, y nueve kernels personalizados SM120 para árbol, KV-tap y enrutador DSMEM PDL. La verificación ejecuta muestreo de rechazo paralelo de vocabulario multi-rango exacto en Flare, preservando la distribución de salida exacta del objetivo con `temperature=1.0` y `top_p=1.0` por defecto. El paquete soporta hasta 64 peticiones concurrentes y expone una API compatible con OpenAI. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
+El entrenamiento, la inicialización Stage-0, la ablación y la evaluación en línea se realizaron con 8 GPU NVIDIA H100 80GB SXM5 donadas por Lambda Inc. La verificación ejecuta muestreo por rechazo exacto con vocabulario paralelo entre rangos en Flare, preservando la distribución de salida del objetivo con temperature=1.0 y top_p=1.0 por defecto. El paquete incluye un head LiteTree Markov-fused de profundidad 7 recalibrado (+0,0975 AL en test retenido, n=5.711) y fusiones de kernels para SM120 Blackwell.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventanas de contexto de hasta 1.048.576 tokens por petición.
-- Capacidades multimodales de visión: pipeline image-text-to-text, con torre de visión congelada del modelo base.
-- Soporte de tool calling y function calling, validado en la puerta de release con 240/240 casos PASS (round-trip de herramientas, recuperación de errores, texto libre personalizado y llamadas paralelas).
-- Razonamiento agéntico multi-paso y perfiles de razonamiento encadenados (LAVD, Estonia, Hotel Lights, 90/90 exactos).
-- Capacidad de decodificación especulativa sin pérdida con siete tokens borrador por ronda y verificación adaptativa (presupuesto máximo de 128 tokens de verificación).
-- Soporte de modo thinking (etiquetas think) en el modelo base, según se refleja en las pruebas Think-ON y Think-OFF.
-- Multilingüismo: no disponible en la información proporcionada.
+- Generación de texto conversacional y razonamiento multi-paso.
+- Comprensión de imágenes (pipeline image-text-to-text) mediante la torre de visión congelada del modelo base.
+- Decodificación especulativa sin pérdida con hasta 7 tokens de borrador por ronda y verificación adaptativa.
+- Servicio de hasta 64 peticiones concurrentes con ventanas de hasta 1.048.576 tokens por petición.
+- API compatible con OpenAI.
+- Soporte de cuantización mixta MXFP4, NVFP4, FP8 y MXFP8 en el paquete.
+- No se documentan en la información disponible capacidades de tool calling, function calling ni agentes.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1.048.576 tokens por petición y hasta 64 peticiones concurrentes, lo que permite mantener historiales largos y atender a varios usuarios en paralelo con una única instancia en cuatro GPU.
-- Generación de código en producción con tool calling: la validación de 240/240 casos de llamadas a herramientas y el 82,80% en BFCL v4 lo hacen adecuado para pipelines de CI/CD que requieran invocar funciones, recuperar errores y encadenar llamadas paralelas.
-- Asistentes agénticos multi-paso: los perfiles de razonamiento encadenado (90/90 exactos en LAVD, Estonia y Hotel Lights) permiten tareas de planificación y ejecución secuencial con estado persistente.
-- Análisis de documentos e imágenes: el pipeline image-text-to-text y la torre de visión permiten procesar capturas, diagramas o documentos escaneados junto con texto en una misma conversación.
-- Servicio de inferencia de alto rendimiento con API compatible con OpenAI: el paquete Flare expone una API OpenAI-compatible y alcanza 3.516,7 tok/s sostenidos con C=64 en decodificación a 0K, adecuado para servir cargas concurrentes en producción.
-- Evaluación de razonamiento y conocimiento: con 89,50% en MMLU-Pro (200 preguntas, C=64) puede emplearse en tareas de QA técnica y razonamiento de dominio.
-- Investigación en decodificación especulativa: el paquete sirve como banco de pruebas reproducible para estudiar puentes KV, árboles de borrador y verificación adaptativa en hardware Blackwell SM120.
+- Servicio de chat conversacional de largo contexto: el modelo puede mantener conversaciones multi-turno con ventanas de hasta 1.048.576 tokens, adecuado para asistentes que arrastran documentos extensos o historiales largos sin truncado.
+- Análisis de imágenes con texto asociado: el pipeline image-text-to-text permite describir, clasificar o responder preguntas sobre imágenes en el mismo flujo conversacional.
+- Inferencia de baja latencia en producción: el paquete precargado con grafos capturados y carga en 54,8 segundos desde NVMe reduce el arranque en frío y evita compilación en tiempo de ejecución, útil en despliegues con reinicios frecuentes.
+- Evaluación de decodificación especulativa: investigadores pueden comparar LocalSpark v4 frente a v3.1 y Native DSpark sobre el mismo binario Hyperflare v0.7.7 con los benchmarks incluidos.
+- Servicio multi-cliente con API compatible con OpenAI: hasta 64 peticiones concurrentes permiten atender cargas de trabajo de equipos o aplicaciones que ya consumen la interfaz OpenAI.
+- Procesamiento por lotes de documentos largos: la ventana de 1M tokens y la caché KV agrupada de 22,1M tokens facilitan tareas de resumen, extracción o preguntas sobre corpus extensos.
+- Investigación en decodificación especulativa con GlobalKVTap: el repositorio publica scripts de entrenamiento v4, datasets JSON verificados y una guía de ingeniería del GlobalKVTap para reutilizar el mecanismo en otros modelos.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden de la model card, medidos en cuatro RTX PRO 6000 Blackwell SM120 en TP4, con `temperature=1.0`, `top_p=1.0`, siete tokens borrador por ronda y verificación adaptativa.
+Los benchmarks publicados comparan LocalSpark v4 (gb202-tp4-202612201558), LocalSpark v3.1 y Native DSpark sobre el mismo binario Hyperflare v0.7.7, con cuatro RTX PRO 6000 Blackwell (GPU 0 y 2 en Max-Q a 300 W; GPU 1 y 4 Workstation Edition a 450 W), PCIe RO=1, tablas Engram en RAM de host (188,8 GiB), --mtp-draft-tokens 7 --mtp-adaptive-verification (alpha=1.0) y muestreo por defecto (temperature=1.0, top_p=1.0).
 
-| Medición | Stock 1214 (alpha=1.0) | LocalSpark (alpha=1.0, b128) | LocalSpark (alpha=0.5, b128) |
-|---|---|---|---|
-| Decodificación sostenida 0K, C=1 | 421,4 tok/s | 445,7 tok/s (+5,77%) | 438,5–459,5 tok/s (+9,04% pico) |
-| Decodificación sostenida 0K, C=2 | 683,1 tok/s | 697,2 tok/s (+2,06%) | 641,7 tok/s (b256) |
-| Decodificación sostenida 0K, C=4 | 920,5 tok/s | 939,8 tok/s (+2,10%) | 872,5 tok/s (b256) |
-| Decodificación sostenida 0K, C=8 | 1.227,4 tok/s | 1.257,2 tok/s (+2,43%) | 1.174,3 tok/s (b256) |
-| Decodificación sostenida 0K, C=16 | 1.787,2 tok/s | 1.794,5 tok/s (1.839,8 b256) | 1.790,5 tok/s (b256) |
-| Decodificación sostenida 0K, C=32 | 2.481,5 tok/s | 2.551,5 tok/s (2.570,9 b256) | 2.440,8 tok/s |
-| Decodificación sostenida 0K, C=64 | 3.397,8 tok/s | 3.503,3 tok/s (+3,10%) | 3.516,7 tok/s (+3,50%) |
-| Decodificación sostenida 32K, C=1 | 405,6 tok/s | 411,9 tok/s (423,2 b256) | 439,8 tok/s (+8,43%) |
-| Decodificación sostenida 32K, C=64 | 3.342,2 tok/s | 3.443,6 tok/s (+3,03%) | 3.469,7 tok/s (+3,81%) |
-| Prefill en frío 8K/32K/64K/128K | N/A | 46,2K / 59,9K / 61,2K / 61,0K tok/s | 46,2K / 59,9K / 61,2K / 61,0K tok/s |
-| 60 prompts estratificados (C=1) | 463,6 tok/s (d7 16,8%) | 474,7 tok/s (-438 us/st, d7 48,8%) | 493,5 tok/s (+6,45%, d7 47,7%) |
-| 60 prompts estratificados (C=60) | 2.026,0 tok/s (66,5% raw) | 2.043,5 tok/s (73,7% raw, d7 56,3%) | 2.019,8 tok/s (67,1% raw) |
-| HTML Tetris 1s burst (Think-ON high, 5 runs) | 998,4 mejor / 978,0 med | 1.024,1 mejor / 1.017,1 med (-192 us/st) | N/A |
-| HTML Tetris 1s burst (Think-OFF, 5 runs) | 1.007,3 mejor / 999,8 med | 1.003,5 mejor / 992,5 med (957,8 mejor gen) | N/A |
+| Comparación | Celdas válidas | Resultado |
+|---|---|---|
+| LocalSpark v4 vs Native DSpark (alpha=1.0) | 24 (19 decode + 5 held-out) | 20/24 más rápido (17/19 decode: 4/4 en 0K, 5/5 en 32K, 4/5 en 128K, 4/5 en 256K; 3/5 held-out); 23/24 mayor longitud de aceptación medida; 21/24 mayor supervivencia en profundidad 1 S_vr(1) |
+| LocalSpark v4 vs LocalSpark v3.1 (alpha=1.0) | 24 | 17/24 celdas válidas más rápidas |
 
-Puertas de calidad y estrés adicionales:
-
-| Prueba | Resultado |
-|---|---|
-| Agentic tool-call y multi-turno (C=30) | 240/240 PASS en 74,4 s (100% tool calls) |
-| BFCL v4, 7 categorías (C=30) | 82,80% medio vs 81,59% de Stock 1214 (+1,20 pp), 0 errores de inferencia |
-| Perfiles de razonamiento encadenados (C=30) | LAVD 30/30 EXACT, Estonia 30/30 PASS, Hotel Lights 30/30 EXACT (90/90, 0 truncamientos) |
-| MMLU-Pro 200 preguntas (C=64) | 89,50% (179/200, IC 95% Wilson 84,48%–93,03%, 0 truncamientos) |
-| Visión multimodal (C=1 y C=4) | 8/8 en lote concurrente C=4 PASS (3,04 s) |
+La celda 0K C=8 se excluyó por el guardia de bucle ignore_eos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: se requieren cuatro GPU de 96 GiB (RTX PRO 6000 Blackwell, gb202, SM120) en paralelo de tensores; el paquete carga 76,61 GiB/GPU. El repositorio ocupa 518,7 GB.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell en configuración TP4 (GPUs 0 y 2 Max-Q a 300 W; GPUs 1 y 4 Workstation Edition a 450 W en las mediciones). No se indica soporte para A100, H100 ni RTX 4090.
-- GPU de consumo: no cabe en GPU de consumo; el diseño exige cuatro tarjetas de 96 GiB.
-- Memoria host: las tablas Engram residen en RAM del host (~189 GiB).
-- Opciones de despliegue: únicamente el runtime Flare nativo en Rust (NVIDIA/hyperflare-inference) con kernels SM120 compilados; no es compatible con vLLM, SGLang, llama.cpp, Ollama ni TGI. Expone API compatible con OpenAI.
-- Latencia y throughput: decodificación sostenida de 421,4–3.516,7 tok/s según concurrencia (C=1 a C=64); prefill en frío de 46,2K–61,2K tok/s para 8K–128K; 240/240 casos de tool-call en 74,4 s con C=30.
+- VRAM: 75,84 GiB por GPU cargado en configuración de 4 GPU de 96 GiB; caché KV agrupada de 22.112.512 tokens.
+- GPU recomendadas: 4x NVIDIA RTX PRO 6000 Blackwell (gb202, SM120), con variantes Max-Q a 300 W y Workstation Edition a 450 W.
+- No cabe en GPU de consumo estándar: el formato propietario y la configuración TP4 sobre SM120 impiden su uso en RTX 4090 u otras tarjetas no Blackwell.
+- Despliegue: exclusivamente mediante el runtime Hyperflare (Flare) v0.7.7; no compatible con vLLM, llama.cpp, Ollama, TGI, SGLang ni Transformers.
+- Latencia y throughput: carga en aproximadamente 54,8 segundos desde NVMe; no se publican cifras absolutas de tokens por segundo en la información disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-LocalSpark-FLARE | No disponible (base con 40 capas transformer) | 1.048.576 tokens | 3.516,7 tok/s (C=64, 0K); MMLU-Pro 89,50%; BFCL v4 82,80% | Apache 2.0 | Paquete Flare en Hugging Face, solo TP4 SM120 |
-| DeepSeek-V4.1-Flash-1214 (Stock 1214) | No disponible | No disponible | 3.397,8 tok/s (C=64, 0K); BFCL v4 81,59% | No disponible en la información | Modelo base de DeepSeek AI |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+| DeepSeek-V4.1-Flash-1214-LocalSpark-FLARE | no disponible | 1.048.576 tokens | 20/24 celdas más rápido que Native DSpark; 17/24 más rápido que LocalSpark v3.1 | Apache 2.0 | Paquete Hyperflare v0.7.7, 866,5 GB, 51 descargas |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | Modelo base referenciado |
+| LocalSpark v3.1 | no disponible | no disponible | Inferior a v4 en 17/24 celdas válidas | no disponible | Versión anterior del decodificador |
+| Native DSpark | no disponible | no disponible | Inferior a v4 en 20/24 celdas válidas | no disponible | Decodificador nativo del runtime |
 
 ## Limitaciones y advertencias
 
-- El paquete solo es ejecutable en el runtime Flare con kernels SM120 compilados; no puede cargarse en Transformers, vLLM, SGLang ni llama.cpp, lo que limita su portabilidad.
-- Requiere hardware específico: cuatro RTX PRO 6000 Blackwell de 96 GiB y ~189 GiB de RAM host para las tablas Engram; no es viable en GPU de consumo ni en A100/H100 según la información disponible.
-- El repositorio ocupa 518,7 GB, lo que implica requisitos de almacenamiento y transferencia considerables.
-- La verificación sin pérdida solo está garantizada con la configuración por defecto (`temperature=1.0`, `top_p=1.0`); no se documenta el comportamiento con otras temperaturas o muestreo top-k.
-- Los benchmarks se han medido en un hardware y configuración concretos (TP4, SM120, PCIe RO=1); el rendimiento en otras configuraciones no está documentado.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni datos de entrenamiento del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el paquete depende de componentes de terceros (NVIDIA NVLabs, Hyperflare, Local Inference Lab, Luke Alonso, Martin Vit, NVIDIA Nemotron) cuyos términos deben revisarse en `CREDITS.md`.
-- El modelo base y el adaptador tienen fecha de creación en 2026-12-16 y 0 descargas; no hay evidencia de uso en producción ni validación independiente.
-- La información sobre el modelo base DeepSeek-V4.1-Flash-1214 (parámetros, entrenamiento, idiomas) no está disponible en la ficha proporcionada.
+- El formato es propietario de Hyperflare: no se puede cargar en Transformers, vLLM, SGLang ni llama.cpp, lo que bloquea integraciones estándar.
+- Requiere hardware muy específico (4x RTX PRO 6000 Blackwell SM120) y una configuración TP4 concreta; no es portable a otras GPU.
+- El repositorio ocupa 866,5 GB y exige almacenamiento NVMe rápido y 188,8 GiB de RAM de host para las tablas Engram.
+- Los idiomas soportados no están documentados, por lo que no se puede garantizar cobertura multilingüe.
+- No se documentan capacidades de tool calling, function calling ni uso como agente.
+- El muestreo por defecto (temperature=1.0, top_p=1.0) preserva la distribución del objetivo, pero no se han publicado evaluaciones de sesgo ni de tasa de alucinación.
+- La licencia Apache 2.0 cubre el paquete, pero el modelo base y los componentes de terceros (NVIDIA NVLabs, Nemotron, etc.) pueden tener condiciones adicionales no detalladas.
+- El paquete está firmado y verificado contra un almacén de confianza vacío; su uso en producción exige revisar la cadena de confianza y los créditos.
+- La celda 0K C=8 se excluyó de los benchmarks por un guardia de bucle ignore_eos, lo que indica un comportamiento conocido a documentar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/brandonmusic/DeepSeek-V4.1-Flash-1214-LocalSpark-FLARE
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Runtime Flare: NVIDIA/hyperflare-inference (referenciado en la model card)
-- Recetas Hyperflare: hyperflare-recipes (Local Inference Lab, referenciado en la model card)
-- FlashInfer / b12x: referenciados en la model card
-- `CREDITS.md`: incluido en el repositorio del paquete
+- Repositorio LocalSpark: https://github.com/brandonmmusic-max/LocalSpark
+- Scripts de entrenamiento v4: https://github.com/brandonmmusic-max/LocalSpark/tree/main/training/v4
+- Guía GlobalKVTap: https://github.com/brandonmmusic-max/LocalSpark/blob/main/docs/GLOBAL_KV_TAP_RECIPE.md
+- Runtime Hyperflare: NVIDIA/hyperflare-inference (referenciado en la model card)
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en la model card)

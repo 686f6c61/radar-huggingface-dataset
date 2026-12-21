@@ -2,114 +2,112 @@
 
 ## Resumen
 
-CaptionGemma-4-E2B-MLX-8bit es una compilación cuantizada a 8 bits en formato MLX del modelo CaptionGemma-4-E2B, un ajuste fino de `google/gemma-4-E2B-it` orientado a la generación de subtítulos estructurados de imágenes y a la evaluación visual mediante una rúbrica de 12 ítems. Lo publica el usuario kingsidharth y está pensado específicamente para ejecutarse en Apple Silicon mediante la librería `mlx-vlm`. El modelo conserva el torreón de visión y el proyector `embed_vision` en bf16 sin cuantizar, verificado bit a bit contra el checkpoint fusionado de referencia, mientras que los pesos de texto se cuantizan a 8 bits con grupos de 64.
+CaptionGemma-4-E2B-MLX-8bit es una conversión cuantizada a 8 bits en formato MLX para Apple Silicon de CaptionGemma-4-E2B, un modelo de visión-lenguaje (VLM) especializado en generación de descripciones estructuradas de imágenes y evaluación visual mediante una rúbrica de 12 ítems. El modelo parte de google/gemma-4-E2B-it y ha sido ajustado mediante SFT y DPO por el autor kingsidharth.
 
-El modelo resuelve un problema concreto: producir descripciones de imagen en un formato pseudo-YAML estructurado de 11 campos (global, subject, people, foreground, background, text, lighting, colour_mode, style, viewpoint y simple), diseñado para replicar imágenes mediante generadores de imagen y para auditar contenido visual de forma consistente. Además, el ajuste fino incluye entrenamiento supervisado (SFT) y optimización por preferencias (DPO), lo que lo orienta tanto a la generación de subtítulos como a la evaluación de calidad visual.
+La versión MLX-8bit cuantiza los pesos de texto con cuantización afín de grupo 64 a 8 bits, mientras preserva sin cuantizar (en bf16) el proyector de visión `embed_vision` ajustado durante el fine-tuning, verificado bit a bit contra el checkpoint fusionado en bf16. El resultado es un paquete de 5,52 GiB de huella en memoria que funciona íntegramente en Apple Silicon mediante `mlx-vlm 0.8.4`.
 
-Es relevante ahora porque demuestra un flujo completo de ajuste fino de un VLM sobre un modelo base de Google y su despliegue eficiente en hardware de consumo Apple, con un consumo de memoria unificado de entre 6,4 y 6,6 GB y una tasa de generación de 21 a 37 tokens por segundo en un Mac mini. El tamaño total de parámetros del repositorio es de 5.104.297.539, correspondiente a la arquitectura del modelo base Gemma 4 E2B.
+Su relevancia radica en ofrecer un VLM de propósito específico (captioning estructurado con 11 campos pseudo-YAML y juicio visual) ejecutable en hardware de consumo Apple con un throughput medido de 21-37 tok/s en generación y una tasa de aprobación del 100% en el formato estructurado sobre un lote de 100 imágenes.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (VLM) basado en Gemma 4 E2B, transformer multimodal con torreón de visión y proyector `embed_vision` |
-| Parámetros totales | 5.104.297.539 |
+| Arquitectura | VLM basada en google/gemma-4-E2B-it (torre de visión + LLM); detalles internos no disponibles |
+| Parámetros totales | no disponible (el recuento del repo no está verificado) |
 | Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 8 bits (group-64, affine) para pesos de texto; bf16 sin cuantizar para torreón de visión y `embed_vision`; existen variantes BF16, Q8_0 y Q4_K_M en GGUF |
+| Tipos de cuantización | 8-bit (group-64 affine) en pesos de texto; torre de visión y `embed_vision` en bf16 sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use (licencia `gemma`) |
-| Formato de pesos | safetensors (MLX, 8 bits); también disponible en GGUF (BF16, Q8_0, Q4_K_M) y safetensors bf16 en el repositorio fusionado |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | safetensors (MLX), 5,9 GB de tamaño de repo; 5,52 GiB de huella en memoria |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it`, un modelo de visión-lenguaje de la familia Gemma 4 con torreón de visión y proyector multimodal. Sobre esta base se aplicó un ajuste fino con LoRA de rango 64 que incluye también el proyector `embed_vision`, entrenado con la pila Unsloth (versión 2026.11.12), Transformers 5.5.0, PEFT 0.21.2 y TRL 1.19.0. El proceso combina SFT y DPO, según indican las etiquetas del repositorio. El resultado se fusionó en un checkpoint bf16 (`kingsidharth/CaptionGemma-4-E2B`) y posteriormente se convirtió a 8 bits MLX con `mlx-vlm 0.8.4`.
+El modelo es un VLM derivado de google/gemma-4-E2B-it (revisión de pesos y plantilla `4adf1574`). Sobre esa base se aplicó un ajuste supervisado (SFT) y posteriormente DPO, según las etiquetas del repositorio. El ajuste incluyó LoRA con rango 64 más el módulo `embed_vision`, que actúa como proyector de visión. La pila de entrenamiento documentada es Unsloth 2026.11.12, Transformers 5.5.0, PEFT 0.21.2 y TRL 1.19.0.
 
-La innovación técnica destacable es la preservación del proyector de visión en bf16 sin cuantizar, verificado con `array_equal` contra el checkpoint fusionado, lo que garantiza que la cuantización de los pesos de texto no degrada la alineación visión-lenguaje. El modelo está entrenado para producir una salida pseudo-YAML estructurada con reglas estrictas de fidelidad visual (no adivinar recuentos, géneros, poses ni marcas; describir solo lo claramente visible). El prompt de inferencia recomendado sigue los parámetros de muestreo del modelo base: `do_sample=True`, `temperature=1.0`, `top_p=0.95`, `top_k=64`, `eos_token_id=[1, 106, 50]` y `enable_thinking=False`.
+La conversión a MLX se realizó con `mlx-vlm 0.8.4` a partir del checkpoint fusionado en bf16 `kingsidharth/CaptionGemma-4-E2B`. Los pesos de texto se cuantizaron a 8 bits con cuantización afín de grupo 64, mientras que la torre de visión y el proyector `embed_vision` se mantuvieron en bf16, con verificación bit a bit (`array_equal`) contra el checkpoint original. El modelo está optimizado para generar descripciones estructuradas en un bloque pseudo-YAML de 11 campos (global, subject, people, foreground, background, text, lighting, colour_mode, style, viewpoint, simple) seguido de un caption simple.
 
 ## Capacidades
 
-- Generación de subtítulos de imagen estructurados en pseudo-YAML de 11 campos, con reglas de fidelidad visual y formato verificable.
-- Evaluación visual mediante rúbrica de 12 ítems (juicio de calidad visual).
-- Descripción de escenas, sujetos, primer plano, fondo, texto visible, iluminación, modo de color, estilo y punto de vista.
-- Reconocimiento de texto visible en la imagen (transcripción entre comillas dobles).
-- Manejo de contenido sensible: nombra desnudez o contenido sexual de forma explícita y emite advertencia CSAM cuando corresponde.
-- Capacidades conversacionales y de razonamiento heredadas del modelo base Gemma 4 E2B-it.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking: el prompt recomendado indica `enable_thinking=False`; no se detalla el comportamiento con etiquetas think.
+- Generación de descripciones de imágenes en formato estructurado pseudo-YAML de 11 campos, con reglas explícitas sobre qué describir y qué omitir.
+- Evaluación visual mediante rúbrica de 12 ítems (juicio visual).
+- Generación de captions simples en una o dos frases coherentes con el bloque estructurado.
+- Lectura y transcripción de texto visible en la imagen (entre comillas dobles).
+- Identificación de atributos de escena: iluminación, modo de color, estilo artístico, punto de vista y encuadre.
+- Detección de contenido sensible (desnudez, contenido sexual) con manejo explícito de advertencias CSAM.
+- Capacidad conversacional y de image-text-to-text según el pipeline declarado.
+- Soporte de modo thinking desactivado por defecto (`enable_thinking=False` en los parámetros recomendados).
+- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Generación de prompts para modelos de imagen: el modelo produce un bloque pseudo-YAML de 11 campos que describe la imagen de forma que un generador pueda replicarla, gracias a su formato estructurado y a las reglas de fidelidad visual.
-- Catalogación y etiquetado de imágenes a escala: la salida estructurada (sujeto, fondo, iluminación, estilo, punto de vista) se puede parsear directamente para construir metadatos de bibliotecas de imágenes.
-- Auditoría de contenido visual: la rúbrica de 12 ítems y las reglas sobre contenido sensible permiten evaluar imágenes de forma consistente en flujos de moderación.
-- Accesibilidad: generación de descripciones alternativas concisas (campo `simple`) para imágenes en sitios web y aplicaciones, con control de longitud según el detalle de la imagen.
-- Extracción de texto en imágenes: el campo `text` transcribe el texto legible entre comillas dobles, útil para digitalizar carteles, capturas o documentos fotografiados.
-- Desarrollo local en Apple Silicon: con 6,4-6,6 GB de memoria unificada y 21-37 tok/s de generación, es viable para prototipado e inferencia en un Mac mini sin GPU dedicada.
-- Evaluación comparativa de generadores de imagen: el juicio por rúbrica de 12 ítems permite puntuar imágenes generadas de forma automatizada y reproducible.
+- Generación de captions estructurados para datasets de entrenamiento de modelos de imagen: el modelo produce bloques pseudo-YAML con 11 campos consistentes, útil para crear metadatos ricos y homogéneos a partir de imágenes sin etiquetar, con una tasa de aprobación del 100% en el formato sobre el lote de prueba de 100 imágenes.
+- Prompts de reconstrucción para generadores de imagen: el campo `global`, `subject` y `style` permiten reconstruir prompts detallados para replicar una imagen, con reglas que evitan inventar detalles no visibles.
+- Moderación y etiquetado de contenido sensible: el modelo nombra desnudez o contenido sexual de forma explícita y activa una advertencia CSAM cuando corresponde, lo que permite integrarlo en pipelines de revisión de contenido.
+- Evaluación automática de imágenes mediante rúbrica de 12 ítems: el modelo actúa como juez visual, útil para QA de datasets o control de calidad en pipelines de generación de imagen.
+- Accesibilidad y descripción de imágenes en aplicaciones de escritorio en Apple Silicon: con 5,52 GiB de huella y 21-37 tok/s de generación, puede ejecutarse localmente en un Mac mini para describir imágenes sin enviar datos a la nube.
+- Extracción de texto visible en imágenes (OCR descriptivo): el campo `text` transcribe literalmente el texto legible entre comillas, útil para catalogación de capturas, carteles o documentos fotografiados.
+- Catalogación de archivos fotográficos: la combinación de `colour_mode`, `style`, `viewpoint` y `lighting` permite indexar colecciones de imágenes por atributos visuales de forma automática.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación de grounding VQA (`vqa-probe-v1` junto con `lmms-lab/POPE`) mediante la activación y desactivación del adaptador sobre los mismos pesos, midiendo si el ajuste fino de subtitulado mejora el anclaje visual factual. No se ofrecen los valores numéricos de esa comparación en la información disponible.
-
 | Métrica | Valor |
 |---|---|
-| Tasa de aprobación estricta del pseudo-YAML de 11 campos | 100/100 en un lote de prueba de 100 imágenes |
-| Evaluación de prompt (Mac mini, mlx-vlm 0.8.4, mlx 0.32.5) | ~520 tok/s |
-| Generación (Mac mini) | 21-37 tok/s |
-| Memoria unificada máxima | 6,4-6,6 GB |
-| Huella del modelo | 5,52 GiB |
-| MMLU, HumanEval, GSM8K | no disponible |
+| Tasa de aprobación estricta pseudo-YAML de 11 campos | 100/100 en lote de 100 imágenes |
+| Throughput de evaluación de prompt | ~520 tok/s |
+| Throughput de generación | 21-37 tok/s |
+| Memoria unificada pico | 6,4-6,6 GB |
+| Hardware de medición | Mac mini, `mlx-vlm 0.8.4`, `mlx 0.32.5` |
+
+La model card menciona una evaluación de grounding VQA (`vqa-probe-v1` + POPE) comparando el adaptador activado y desactivado mediante `PeftModel.disable_adapter()`, pero los resultados numéricos no están incluidos en la información disponible. Tampoco se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 5,52 GiB de huella del modelo; 6,4-6,6 GB de memoria unificada máxima medida en inferencia.
-- GPU recomendadas: Apple Silicon (Mac mini verificado con `mlx-vlm 0.8.4` y `mlx 0.32.5`); para la variante bf16 fusionada se mencionan vLLM, Cloud TPU (vllm-jax) y MLX.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada; no se proporcionan datos para GPU NVIDIA de consumo.
-- Opciones de despliegue: `mlx-vlm` (formato MLX 8 bits), `llama.cpp` y LM Studio (variantes GGUF con `mmproj`), vLLM y vllm-jax (checkpoint bf16 fusionado).
-- Latencia y throughput: ~520 tok/s en evaluación de prompt y 21-37 tok/s en generación en un Mac mini; no se proporcionan datos de latencia para otras plataformas.
+- VRAM/memoria unificada estimada: 5,52 GiB de huella del modelo; 6,4-6,6 GB de memoria unificada pico medida en inferencia.
+- GPU recomendadas: Apple Silicon (Mac mini verificado en las mediciones). No se documentan requisitos para GPU NVIDIA o AMD en esta versión MLX.
+- Cabe en hardware de consumo Apple: sí, con 6,4-6,6 GB pico, compatible con equipos Apple Silicon de 8 GB o más de memoria unificada.
+- Opciones de despliegue: `mlx-vlm>=0.8.4` (verificado); para otras plataformas existen variantes del mismo modelo en GGUF (`llama.cpp`, LM Studio) y safetensors bf16 (vLLM, Cloud TPU).
+- Latencia y throughput: ~520 tok/s en evaluación de prompt y 21-37 tok/s en generación sobre Mac mini.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Formato | Cuantización | Huella | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CaptionGemma-4-E2B-MLX-8bit | 5.104.297.539 | no disponible | MLX 8 bits, GGUF, safetensors | Gemma Terms of Use | Hugging Face |
-| google/gemma-4-E2B-it (base) | no disponible en la información | no disponible | safetensors | Gemma Terms of Use | Hugging Face |
-| CaptionGemma-4-E2B (fusión bf16) | no disponible en la información | no disponible | safetensors bf16 | Gemma Terms of Use | Hugging Face |
-| CaptionGemma-4-E2B-GGUF | no disponible en la información | no disponible | GGUF (BF16, Q8_0, Q4_K_M) | Gemma Terms of Use | Hugging Face |
+| CaptionGemma-4-E2B-MLX-8bit | MLX safetensors | 8-bit group-64 + bf16 visión | 5,52 GiB | Gemma | Hugging Face |
+| CaptionGemma-4-E2B (bf16) | safetensors bf16 | sin cuantizar | no disponible | Gemma | Hugging Face |
+| CaptionGemma-4-E2B-GGUF | GGUF + mmproj | BF16, Q8_0, Q4_K_M | no disponible | Gemma | Hugging Face |
+| google/gemma-4-E2B-it | safetensors | base sin ajuste | no disponible | Gemma | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de subtitulado o VLM de la misma categoría en la información proporcionada.
+Las tres variantes de CaptionGemma comparten el mismo ajuste (SFT + DPO) y difieren en formato y cuantización: MLX-8bit para Apple Silicon, GGUF para `llama.cpp`/LM Studio y bf16 para vLLM o TPU. La base google/gemma-4-E2B-it es el modelo upstream sin el ajuste de captioning estructurado ni la rúbrica visual.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en subtitulado estructurado y evaluación por rúbrica; su uso como VLM general puede estar degradado respecto al modelo base.
-- Riesgo de alucinación visual: las reglas del prompt insisten en no adivinar recuentos, géneros, poses, especies ni marcas, lo que indica que el modelo puede tender a inventar detalles si no se respeta el prompt.
-- Idiomas soportados no documentados; el prompt de referencia está en inglés y no se garantiza calidad en castellano.
-- Longitud de contexto no documentada.
-- La licencia Gemma Terms of Use impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los términos antes de desplegar en producción.
-- El formato de salida es un pseudo-YAML estricto; desviaciones del prompt pueden romper el parseo automático.
-- El contenido sensible (desnudez, contenido sexual, advertencia CSAM) requiere revisión humana en flujos de producción.
-- Solo se ha verificado el rendimiento en Apple Silicon con `mlx-vlm`; no hay datos de latencia ni throughput en otras plataformas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que limita la validación comunitaria.
+- Licencia Gemma Terms of Use: existen restricciones de uso comercial y obligaciones de atribución que deben revisarse antes de desplegar en producción.
+- El recuento de parámetros del repositorio no está verificado; no deben inferirse tamaños de pesos ni requisitos de VRAM a partir de él.
+- La model card no documenta idiomas soportados ni longitud de contexto; no es posible confirmar capacidades multilingües.
+- El modelo está ajustado específicamente para captioning estructurado y juicio visual; su rendimiento en tareas generales de texto o razonamiento no está documentado.
+- Riesgo de alucinación visual mitigado parcialmente por las reglas del prompt (usar términos generales cuando hay duda, no adivinar recuentos ni marcas), pero no eliminado; el prompt recomienda describir solo lo claramente visible.
+- La versión MLX-8bit solo está verificada en Apple Silicon con `mlx-vlm 0.8.4`; para otros entornos debe usarse la variante GGUF o bf16.
+- El modo thinking debe mantenerse desactivado (`enable_thinking=False`) según los parámetros recomendados; activarlo puede alterar el formato de salida.
+- El manejo de contenido sensible (advertencia CSAM) es una regla de prompt, no una garantía de moderación; en producción debe complementarse con filtros adicionales.
+- No se documenta soporte de tool calling, function calling ni flujos de agentes multi-paso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-MLX-8bit
 - Checkpoint fusionado bf16: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B
 - Adaptadores LoRA, evaluaciones y logs: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-LoRA
-- Variantes GGUF: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-GGUF
+- Variante GGUF: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Base de entrenamiento Unsloth: https://huggingface.co/unsloth/gemma-4-E2B-it
+- Base de entrenamiento (Unsloth): https://huggingface.co/unsloth/gemma-4-E2B-it
 - Términos de uso de Gemma: https://ai.google.dev/gemma/terms
 - Unsloth: https://github.com/unslothai/unsloth
 - Transformers: https://github.com/huggingface/transformers
 - PEFT: https://github.com/huggingface/peft
 - TRL: https://github.com/huggingface/trl
 - vLLM: https://github.com/vllm-project/vllm
-- vllm-jax: https://github.com/vllm-project/vllm-jax
-- llama.cpp (b12853): https://github.com/ggml-org/llama.cpp/releases/tag/b12853
+- vllm-jax (Cloud TPU): https://github.com/vllm-project/vllm-jax
+- llama.cpp (release b12853): https://github.com/ggml-org/llama.cpp/releases/tag/b12853
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm
 - Ejecución de entrenamiento en W&B: https://wandb.ai/gs-test/deed-captioner/runs/nxq0kdn3
 - Métricas de entrenamiento: https://huggingface.co/kingsidharth/CaptionGemma-4-E2B-LoRA/blob/main/logs/training_metrics.json

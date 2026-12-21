@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 55,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,21 @@
       "value": 49.08
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Greenhouse Gardening for Beginners: A Complete Guide",
+      "url": "https://plantgrowerworld.com/greenhouse-gardening-for-beginners/",
+      "snippet": "Nov 20, 2025 · When starting a greenhouse, choosing the right plants can be overwhelming. This next part of our beginner’s guide …"
+    },
+    {
+      "title": "Greenhouse Gardening for Beginners: Complete Guide to Protected …",
+      "url": "https://plantingguys.com/greenhouse-growing/greenhouse-gardening-for-beginners/",
+      "snippet": "Oct 27, 2025 · Greenhouse gardening unlocks year-round harvests - but where to start? Discover essential setup tips and plant …"
+    },
+    {
+      "title": "Greenhouse Gardening For Beginners (A complete guide)",
+      "url": "https://plantsheaven.com/greenhouse-gardening-for-beginners/",
+      "snippet": "The greenhouse tip for beginners is to invest in good-quality accessories and equipment when starting a greenhouse. See also: The …"
+    }
+  ]
 }

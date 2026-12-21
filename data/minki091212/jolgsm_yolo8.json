@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "minki091212/JolGSM_YOLO8",
+  "slug": "minki091212-jolgsm_yolo8",
+  "author": "minki091212",
+  "url": "https://huggingface.co/minki091212/JolGSM_YOLO8",
+  "created_at": "2026-12-21T01:16:49.000Z",
+  "updated_at": "2026-12-21T01:22:17.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "ultralytics",
+    "yolov8",
+    "object-detection",
+    "drowsiness-detection",
+    "distraction-detection",
+    "eye-state",
+    "ko",
+    "base_model:Ultralytics/YOLOv8",
+    "base_model:finetune:Ultralytics/YOLOv8",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 18352385,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": "Ultralytics/YOLOv8",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": null,
+      "metric": null,
+      "value": 0.953
+    },
+    {
+      "task": null,
+      "dataset": null,
+      "metric": null,
+      "value": 0.642
+    },
+    {
+      "task": null,
+      "dataset": null,
+      "metric": null,
+      "value": 0.936
+    },
+    {
+      "task": null,
+      "dataset": null,
+      "metric": null,
+      "value": 0.921
+    }
+  ],
+  "sources": []
+}

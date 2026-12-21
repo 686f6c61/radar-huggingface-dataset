@@ -2,82 +2,111 @@
 
 ## Resumen
 
-zet-1.2-flash es un modelo de generacion de codigo desarrollado por el usuario dryson y publicado en Hugging Face. Se presenta como un asistente de programacion compacto afinado especificamente para escribir codigo que reutilice librerias establecidas en lugar de implementar soluciones desde cero, con un foco particular en la generacion de escenas 3D standalone en HTML usando el modulo ES core de Three.js. El modelo se distribuye en formato safetensors y es compatible con la libreria transformers.
+zet-1.2-flash es un adaptador LoRA publicado por el usuario dryson en Hugging Face, orientado a la generación de código en un nicho muy concreto: escribir escenas 3D autocontenidas en HTML usando el módulo ES principal de Three.js como única dependencia. El modelo se presenta como un asistente de programación compacto con enfoque "library-first", es decir, entrenado para reutilizar bibliotecas consolidadas en lugar de reinventar funcionalidades.
 
-El modelo se ha entrenado mediante QLoRA de 4 bits (rank 32, alpha 64, dropout 0.05) sobre un corpus de instrucciones de 60 GB denominado dryson/zet-1-data-v5, con solo 150 pasos de optimizacion en una unica GPU NVIDIA T4. El nombre del modelo base no se publica en la model card, lo que limita la trazabilidad de sus origenes y capacidades heredadas. El repositorio ocupa 0.4 GB, lo que sugiere un modelo de parametros reducidos, aunque el dato exacto no esta disponible.
+El adaptador se entrenó con QLoRA de 4 bits sobre un corpus de instrucciones de 60 GB denominado `dryson/zet-1-data-v5`, con respuestas cortas y centradas en código. El autor no publica el modelo base sobre el que se aplica el adaptador, lo que dificulta su reproducibilidad y su evaluación independiente. El repositorio ocupa 0,4 GB y se distribuye con licencia no comercial (webAI Non-Commercial License ver. 1.0).
 
-La relevancia de este modelo es acotada y experimental: su proposito declarado es generar un unico archivo HTML autocontenido con Three.js como unica dependencia 3D, controles de orbita implementados inline con eventos de puntero y respuestas concisas orientadas a codigo. Se distribuye bajo una licencia no comercial (webAI Non-Commercial License ver. 1.0), lo que restringe su uso a investigacion y educacion.
+Su relevancia es limitada pero específica: cubre un caso de uso acotado (prototipado rápido de escenas 3D en un solo archivo HTML) con un entrenamiento muy reducido (150 pasos de optimización en una única T4) y una diversidad semántica declarada como baja por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer, inferido por el uso de transformers y safetensors) |
+| Arquitectura | Transformer (adaptador LoRA sobre modelo base no publicado) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (entrenamiento con secuencia de 1024 tokens) |
-| Tipos de cuantizacion | no disponible (entrenado con QLoRA de 4 bits; pesos publicados en safetensors) |
-| Idiomas soportados | ingles unicamente |
-| Licencia | webAI Non-Commercial License ver. 1.0 (no comercial; incluye aviso upstream Apache-2.0) |
-| Formato de pesos | safetensors |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1024 tokens (longitud de secuencia usada en entrenamiento) |
+| Tipos de cuantizacion | no disponible (entrenado en QLoRA 4 bits; no se documentan cuantizaciones de inferencia) |
+| Idiomas soportados | inglés únicamente |
+| Licencia | webAI Non-Commercial License ver. 1.0 (uso no comercial) |
+| Formato de pesos | safetensors (adaptador LoRA, librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura del modelo ni el modelo base sobre el que se aplico el ajuste, indicando explicitamente que el nombre del modelo base no se publica. Por el uso de la libreria transformers y el formato safetensors, se trata presumiblemente de un transformer causal para generacion de texto, pero no hay confirmacion documentada. El ajuste se realizo con QLoRA de 4 bits, rango 32, alpha 64 y dropout 0.05, durante 150 pasos de optimizacion con batch 1 y acumulacion de gradientes de 4, tasa de aprendizaje 1e-4 con warmup y decaimiento coseno, longitud de secuencia de 1024 tokens y una unica GPU NVIDIA T4.
+El modelo es un adaptador LoRA de rango 32, alpha 64 y dropout 0,05, entrenado en precisión de 4 bits (QLoRA) sobre un checkpoint base cuyo nombre el autor decide no publicar. El entrenamiento consistió en 150 pasos de optimizador con batch 1, acumulación de gradiente 4, tasa de aprendizaje 1e-4 con warmup y decaimiento coseno, y longitud de secuencia de 1024 tokens, todo ello en una única GPU NVIDIA T4. No se documenta el número total de tokens vistos ni la composición detallada del dataset más allá de su tamaño (60 GB).
 
-El corpus de entrenamiento es dryson/zet-1-data-v5, un conjunto de instrucciones de 60 GB en el que las respuestas son cortas y orientadas a codigo, y del que se elimino una checklist de ingenieria repetitiva presente en la version anterior (v4). La propia model card advierte que los datos se generaron expandiendo nueve plantillas semanticas sobre los 60 GB, por lo que la diversidad semantica real es limitada pese al volumen. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El corpus de entrenamiento, `dryson/zet-1-data-v5`, es de estilo instrucción y, según el autor, se generó expandiendo nueve plantillas semánticas. El propio autor reconoce que la diversidad semántica resultante es limitada. No se menciona RLHF, DPO ni ninguna técnica de alineación adicional. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de codigo orientada a la reutilizacion de librerias establecidas en lugar de implementaciones desde cero.
-- Generacion de archivos HTML autocontenidos con escenas 3D basadas en el modulo ES core de Three.js.
-- Implementacion inline de controles de orbita mediante eventos de puntero, sin importar addons.
-- Respuestas concisas y centradas en codigo, segun el formato del corpus de entrenamiento.
-- Soporte de plantilla de chat mediante apply_chat_template con roles system y user.
-- Generacion de texto general (pipeline text-generation), aunque sin garantias documentadas de calidad fuera del dominio de codigo 3D.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
-- Capacidad multilingue: no; el modelo es solo en ingles.
+- Generación de código orientada a un único dominio: escenas 3D autocontenidas en HTML con el módulo ES principal de Three.js.
+- Instrucciones para implementar controles de órbita inline con eventos de puntero, sin importar addons.
+- Respuestas cortas y centradas en código (estilo "code-first").
+- Formato de conversación mediante `apply_chat_template` con roles system/user.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe (el autor indica inglés únicamente).
+- No se documenta modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Generacion de demos 3D standalone: el modelo produce un unico archivo HTML con Three.js como unica dependencia, listo para guardar como index.html y abrir en el navegador, lo que agiliza prototipos visuales rapidos.
-- Prototipado de escenas WebGL para documentacion tecnica: util para crear ejemplos minimos de geometria, materiales e iluminacion sin configurar un entorno de build.
-- Educacion en graficos 3D: sirve para generar ejemplos didacticos de Three.js con controles de camara implementados manualmente, utiles en cursos introductorios.
-- Generacion de snippets de codigo concisos: su entrenamiento con respuestas cortas y code-first lo hace adecuado para autocompletar fragmentos pequenos en editores o notebooks.
-- Pruebas de concepto de asistentes de codigo especializados: como modelo experimental, permite evaluar el enfoque library-first frente a generacion desde cero en tareas acotadas.
-- Investigacion sobre ajuste QLoRA de bajo presupuesto: el modelo documenta un pipeline reproducible (150 pasos, una T4) que puede servir de referencia metodologica en experimentos academicos.
-- Generacion de maquetas HTML interactivas para revision de diseno: escenas 3D simples que se pueden compartir como archivo unico sin dependencias externas.
+- Prototipado de escenas 3D en un solo archivo HTML: el modelo recibe una descripción (por ejemplo, un coche 3D) y devuelve un `index.html` autocontenido que importa Three.js como módulo ES y define los controles de cámara inline. Es adecuado porque el entrenamiento está específicamente orientado a ese flujo.
+- Generación de demos educativas de WebGL/Three.js: útil para material docente donde se necesita un ejemplo mínimo y ejecutable sin dependencias adicionales más allá de Three.js.
+- Asistente de código en editores para proyectos Three.js: puede integrarse como autocompletado o generador de snippets cuando el contexto es corto (hasta 1024 tokens) y el dominio está restringido a Three.js.
+- Generación de visualizadores 3D simples para documentación técnica: escenas de baja complejidad (geometrías básicas, luces, cámara) que el modelo puede producir en una sola pasada.
+- Experimentación académica sobre adaptadores LoRA en dominios acotados: el repositorio documenta hiperparámetros y dataset, lo que permite reproducir el pipeline de QLoRA en una T4.
+- Evaluación comparativa de modelos pequeños en tareas de código 3D: los benchmarks publicados por el autor (aunque referidos a otros modelos de su familia) sirven como referencia contextual para investigar el efecto del ajuste fino en dominios estrechos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que TerminalBench y DeepSWE no se ejecutaron, y no se aportan cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion.
+El autor advierte explícitamente que este repositorio es un adaptador LoRA, no un modelo independiente, y que no fue evaluado directamente porque requiere un checkpoint base. Las tablas que aparecen en la model card corresponden a otros modelos de la familia (zet-1, zet-1.1-flash, zet-1.3-flash, redmask-*) y se ofrecen solo como contexto. Se reproducen a continuación tal como aparecen en la información disponible.
+
+Tareas core (n=100 por tarea, `acc_norm`):
+
+| Modelo | ARC-e | HellaSwag | PIQA |
+|---|---:|---:|---:|
+| zet-1 | 0.61 | 0.50 | 0.68 |
+| zet-1-granite-v4 | 0.77 | 0.58 | 0.73 |
+| zet-1.1-flash | 0.78 | 0.65 | 0.73 |
+| zet-1.3-flash | 0.47 | 0.57 | 0.73 |
+| redmask-1-flash | 0.80 | 0.68 | 0.84 |
+
+Tareas expandidas (n=50 por tarea):
+
+| Modelo | WinoGrande | OBQA | TruthfulQA | LAMBADA acc | LAMBADA ppl |
+|---|---:|---:|---:|---:|---:|
+| zet-1.1-flash | 0.72 | 0.50 | 0.56 | 0.44 | 11.66 |
+| zet-1.3-flash | 0.66 | 0.32 | 0.38 | 0.34 | 25.43 |
+| redmask-1-flash | 0.72 | 0.38 | 0.60 | 0.62 | 4.87 |
+
+No se ejecutaron TerminalBench, DeepSWE, GSM8K ni HumanEval. El autor señala que el tamaño de muestra produce errores estándar de 0,04-0,07, por lo que diferencias inferiores a 0,05 no son significativas. Para zet-1.2-flash en concreto no hay resultados de benchmarks propios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision al desconocerse el numero de parametros; el repositorio de 0.4 GB sugiere un modelo pequeno que probablemente quepa en GPUs de consumo, pero es una inferencia no confirmada.
-- GPU recomendadas: no disponible. El entrenamiento se realizo en una unica NVIDIA T4, lo que indica que el ajuste cupo en 16 GB de VRAM con QLoRA de 4 bits.
-- Cabe en GPU de consumo: probablemente si, dado el tamano del repositorio, aunque no hay confirmacion documentada.
-- Opciones de despliegue: transformers con AutoModelForCausalLM y device_map="auto"; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al no publicarse pesos GGUF no se garantiza su uso en llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible, porque depende del modelo base no publicado. El adaptador en sí ocupa 0,4 GB en disco.
+- GPU recomendadas: el autor entrenó en una NVIDIA T4, lo que sugiere que la inferencia del adaptador sobre el base cabe en GPUs de gama media con 16 GB de VRAM o similar, siempre que el base sea de tamaño reducido.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño del adaptador y el uso de una T4 para entrenamiento, pero no se confirma sin conocer el base.
+- Opciones de despliegue: transformers (documentado en la model card). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no identifica el modelo base ni ofrece comparaciones con alternativas, y la informacion proporcionada no permite establecer una comparativa fiable con otros modelos de generacion de codigo o de escenas Three.js.
+No hay modelos comparables directos publicados con la misma especialización (Three.js / HTML 3D library-first). Como referencia de la misma familia del autor:
+
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| zet-1.2-flash | Adaptador LoRA | 1024 tokens (entrenamiento) | No comercial (webAI NC 1.0) | Hugging Face |
+| zet-1.1-flash | Modelo independiente (según benchmarks) | no disponible | no disponible | Hugging Face |
+| zet-1.3-flash | Modelo independiente (según benchmarks) | no disponible | no disponible | Hugging Face |
+| redmask-1-flash | Modelo independiente (según benchmarks) | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos de parámetros, contexto ni rendimiento específicos de zet-1.2-flash para una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Diversidad de datos limitada: el corpus de 60 GB se genero expandiendo solo nueve plantillas semanticas, lo que reduce la variedad real de los ejemplos.
-- Entrenamiento muy corto: solo 150 pasos de optimizacion en una T4, lo que limita la profundidad del ajuste.
-- Sin verificacion de ejecucion WebGL: las escenas 3D generadas requieren comprobacion manual en navegador; no se valido su ejecucion durante el entrenamiento.
-- Solo ingles: no soporta otros idiomas, incluido el castellano.
-- Modelo base no revelado: impide evaluar la procedencia de los pesos, los sesgos heredados y las obligaciones de licencia upstream.
-- Licencia no comercial: la webAI Non-Commercial License ver. 1.0 restringe el uso a investigacion y educacion; no se permite uso comercial.
-- Riesgo de alucinacion: sin evaluaciones publicadas, no puede descartarse la generacion de APIs inexistentes de Three.js o de codigo no funcional.
-- Sin benchmarks: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Sesgos conocidos: no documentados, pero al ser solo en ingles y entrenado con plantillas, es probable un sesgo hacia el dominio 3D y el idioma ingles.
-- Advertencia de produccion: por su naturaleza experimental, falta de evaluacion y licencia restrictiva, no es recomendable para entornos de produccion.
+- Diversidad semántica limitada: el corpus se generó expandiendo nueve plantillas semánticas sobre 60 GB, según el propio autor.
+- Entrenamiento muy corto: solo 150 pasos de optimizador en una T4, lo que limita la calidad del ajuste.
+- El modelo base no se publica, lo que impide reproducir el entrenamiento y auditar el modelo completo.
+- Inglés únicamente.
+- Las escenas 3D generadas requieren verificación manual en navegador; no se ejecutó ninguna comprobación de WebGL durante el entrenamiento.
+- No se ejecutaron benchmarks de código (HumanEval) ni de razonamiento matemático (GSM8K).
+- Licencia no comercial (webAI Non-Commercial License ver. 1.0): restringe el uso a investigación y educación no comercial. No apto para producción comercial sin autorización.
+- Riesgo de alucinación en APIs de Three.js no cubiertas por el corpus, dado el dominio estrecho y la baja diversidad de plantillas.
+- Ventana de contexto efectiva de 1024 tokens en entrenamiento, insuficiente para proyectos de código extensos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dryson/zet-1.2-flash
 - Dataset de entrenamiento: https://huggingface.co/datasets/dryson/zet-1-data-v5
+- Resultados brutos de benchmarks: https://huggingface.co/datasets/dryson/model-benchmarks
+- lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness

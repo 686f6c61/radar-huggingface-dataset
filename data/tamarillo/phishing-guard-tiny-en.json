@@ -68,49 +68,35 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Unified Phishing, Malicious URL & AgentPhishing Detection",
-      "dataset": "4-Suite Strict Zero-Touch OOD Phishing Benchmark (Unweighted Macro Avg, n=3,931)",
-      "metric": "4-Suite Zero-Touch OOD ROC-AUC",
-      "value": 0.91085
+      "task": "External Public OOD Phishing Detection",
+      "dataset": "External Public OOD Pair (LLM-Gen Phishing + Zefang Phishing Emails, n=2,691)",
+      "metric": "External 2-Suite OOD Mean ROC-AUC",
+      "value": 0.9221
     },
     {
-      "task": "Unified Phishing, Malicious URL & AgentPhishing Detection",
-      "dataset": "4-Suite Strict Zero-Touch OOD Phishing Benchmark (Unweighted Macro Avg, n=3,931)",
-      "metric": "4-Suite Zero-Touch OOD F1 (@0.50, raw logits)",
-      "value": 0.75656
+      "task": "External Public OOD Phishing Detection",
+      "dataset": "External Public OOD Pair (LLM-Gen Phishing + Zefang Phishing Emails, n=2,691)",
+      "metric": "External 2-Suite OOD Mean F1@0.50",
+      "value": 0.8004
     },
     {
-      "task": "Unified Phishing, Malicious URL & AgentPhishing Detection",
-      "dataset": "4-Suite Strict Zero-Touch OOD Phishing Benchmark (Unweighted Macro Avg, n=3,931)",
-      "metric": "4-Suite Zero-Touch OOD Oracle F1*",
-      "value": 0.84478
+      "task": "Unified Email, URL & AgentPhishing Diagnostic (Author-Created + External 4-Suite OOD)",
+      "dataset": "4-Suite Zero-Touch OOD Phishing Benchmark (2 External + 2 Generator-Disjoint Diagnostics, n=3,931)",
+      "metric": "4-Suite OOD Mean ROC-AUC",
+      "value": 0.9109
+    },
+    {
+      "task": "Unified Email, URL & AgentPhishing Diagnostic (Author-Created + External 4-Suite OOD)",
+      "dataset": "4-Suite Zero-Touch OOD Phishing Benchmark (2 External + 2 Generator-Disjoint Diagnostics, n=3,931)",
+      "metric": "4-Suite OOD Mean F1@0.50 (default logits)",
+      "value": 0.7566
+    },
+    {
+      "task": "Unified Email, URL & AgentPhishing Diagnostic (Author-Created + External 4-Suite OOD)",
+      "dataset": "4-Suite Zero-Touch OOD Phishing Benchmark (2 External + 2 Generator-Disjoint Diagnostics, n=3,931)",
+      "metric": "Benign Transactional Email FPR@0.50 (author-created, n=140, lower is better)",
+      "value": 0.3857
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Tamarillo ... The tamarillo (Solanum betaceum) is a tree or shrub in the flowering plant family Solanaceae (the nightshade family). It …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Le tamarillo se décline en deux variétés : l’une avec une peau orangée et une chair jaune, l’autre affichant une peau bordeaux et une …Read more"
-    },
-    {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Un tamarillo bien entretenu est un arbuste qui fructifiera généreusement. L’arrosage, la fertilisation et la taille sont les …Read more"
-    }
-  ]
+  "sources": []
 }

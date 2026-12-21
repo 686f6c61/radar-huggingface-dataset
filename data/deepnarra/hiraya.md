@@ -2,99 +2,85 @@
 
 ## Resumen
 
-Hiraya es un modelo generativo de imagen desarrollado por DeepNarra, publicado bajo licencia Apache-2.0. Se trata de un Diffusion Transformer (DiT) con formulación de flow matching rectificado, construido sobre la arquitectura `LTXModel` (la misma familia que LTX-2) y orientado a la generación texto-a-imagen en una etapa inicial ("Stage-1") a resolución 256×256 con `T=1` (un único frame). El checkpoint principal contiene 119,17 millones de parámetros en el DiT, pero el repositorio distribuye además un codificador de texto propio (67,62 M) y un VAE causal 3D (11,77 M), sumando 120.327.696 parámetros en `model.safetensors`.
+DeepNarra/Hiraya es un modelo de generacion de imagenes a partir de texto (text-to-image) desarrollado por DeepNarra. Se trata de un Diffusion Transformer (DiT) hibrido con formulacion de flow-matching, identificado internamente como `hiraya_v2_hybrid_av` en el preset `starter_120m`, con 120,33 millones de parametros densos en FP32. El checkpoint corresponde a un snapshot en `global_step=909036` y se distribuye en formato safetensors bajo licencia Apache 2.0.
 
-Su relevancia radica en la propuesta de "soberanía" de pesos: el autor elimina cualquier dependencia de pesos externos en tiempo de inferencia (los profesores temporales `google/flan-t5-base` y el VAE de `Wan-AI/Wan2.1-T2V-1.3B-Diffusers` se destilaron y se borraron antes de guardar), de modo que todo el pipeline —tokenizador, encoder de texto, DiT y VAE— es propio de DeepNarra. Además, mantiene una interfaz de conector de embeddings de 768 dimensiones compatible con el estilo LTX (`Embeddings1DConnector`), lo que permite acoplar módulos externos como `DeepNarra/Paham` sin fusionar checkpoints.
+El modelo emplea una arquitectura `HirayaDiT` de 12 bloques con un esquema de atencion mixto (9 capas de atencion local/lineal y 3 de atencion global, con `global_attn_every = 4`), dimension interna de 768 y un FFN SwiGLU de 2048. El condicionamiento textual se realiza mediante `google/flan-t5-base` con `caption_channels = 768`. Incorpora caracteristicas tecnicas como atencion con gating, value residual, conexiones skip tipo U-Net, MixFFN convolucional, condicionamiento MeanFlow `dt` y un proyector REPA en la capa 4.
 
-El modelo se presenta como una base de una hoja de ruta progresiva: la etapa 1 cubre imágenes a 256×256, la etapa 1.5 planea refinamiento a 512×512, la etapa 2 expande a vídeo (`T = 5..17` frames) reutilizando los mismos pesos 3D Split-RoPE, y la etapa 3 añade audio sincronizado. Es, por tanto, un modelo pequeño y experimental más que un generador de producción, pero con una arquitectura y trazabilidad de entrenamiento poco habituales en modelos de este tamaño.
+Su relevancia actual radica en ser un modelo pequeno (120M) de codigo abierto para generacion de imagenes con una arquitectura experimental que combina flow-matching, atencion hibrida y proyecciones REPA, lo que lo hace interesante para investigacion en modelos de difusion eficientes y para despliegue en entornos con recursos limitados. El modelo base declarado es `DeepNarra/Hiraya-1-Reasoning`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con flow matching rectificado; `LTXModel` / `BasicAVTransformerBlock`, Split-RoPE 3D `(T, H, W)`, `TPUSafeRMSNorm`, AdaLN-Zero |
-| Parametros totales | 120.327.696 (DiT: 119.173.168; encoder de texto: 67,62 M; VAE: 11,77 M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | HirayaDiT (`hiraya_v2_hybrid_av`, preset `starter_120m`), Diffusion Transformer con flow-matching |
+| Parametros totales | 120.327.664 (120,33M) densos FP32 (~481 MB) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors BF16 según telemetría de entrenamiento) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, `sovereign_text_encoder.safetensors`, `sovereign_vae.safetensors`) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP32 safetensors) |
+| Idiomas soportados | No disponible (condicionamiento textual via `google/flan-t5-base`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El núcleo es un DiT de 12 capas con 12 cabezas de 64 dimensiones (768 de ancho), configurado como `LTXModelType.VideoOnly` con `T=1`, lo que en la práctica genera un único frame de 256×256. Usa Split-RoPE 3D para codificar posición en los ejes temporal, de altura y de anchura, normalización `TPUSafeRMSNorm` y modulación AdaLN-Zero. Los latentes tienen 16 canales (`latent_channels=16`). El codificador de texto es un módulo propio sobre un tokenizador BPE `deepnarra_tokenizer` de 40.960 entradas que produce 32 slots de 768 dimensiones, destilado del Flan-T5 temporal. El VAE es un modelo causal 3D con `base_channels=64` y `z_dim=16`, con factor de compresión espacial 8× y temporal 4×, destilado del VAE de Wan2.1.
+El modelo es un Diffusion Transformer hibrido con flow-matching. Consta de 12 bloques `HirayaV2Block` con un patron de atencion mixto: 9 capas de atencion local/lineal y 3 capas de atencion global, aplicadas cada 4 capas (`global_attn_every = 4`). La dimension interna es `inner_dim = 768`, con 12 cabezas de atencion de 64 dimensiones cada una, y un FFN de tipo `SwiGLUMixFFN` con `ffn_hidden_dim = 2048`. La geometria latente usa `latent_channels = 16` y `patch_size = [1, 2, 2]`, lo que da un `patch_dim = 64`.
 
-El entrenamiento se documenta en dos fases sobre TPU (Colab `v6e-1` con `torch_tpu` y BF16 AMP). La fase A, de destilación de profesores no vinculantes, se ejecutó durante 800 pasos sobre `jackyhate/text-to-image-2M` (412,4 s), con `skip = (T:0, V:0)`; la pérdida de reconstrucción del VAE bajó de 0,6142 a 0,1131 (mejor 0,0915), la latente de 0,6069 a 0,0577 (mejor 0,0475) y la similitud coseno del encoder de texto subió de 0,001 a 0,420 (mejor 0,481). La fase B, de flow matching imagen-primero totalmente propio, se ejecutó durante 2.000 pasos con `DIT_BATCH=4` (635,8 s) y `skip = 0` en todos los pasos, con `flow_mse` convergiendo a 0,0978 en el paso 2.000. La inferencia verificada usa Euler con 24 pasos y CFG 4,5, sin cargar ningún peso externo.
+Entre las innovaciones tecnicas destacan: atencion con gating, value residual, conexiones skip tipo U-Net, MixFFN convolucional, condicionamiento MeanFlow mediante `dt`, y un proyector REPA ubicado en la capa 4 (`repa_layer_idx = 4`). El condicionamiento textual proviene de `google/flan-t5-base` (pesos en `sovereign_text_encoder.safetensors`, `caption_channels = 768`). El componente de audio esta desactivado (`enable_audio = false`, fase Stage-1 visual). El conector `PahamEmbeddingsConnector` (11,82M parametros) esta presente pero sin entrenar ni instanciar en este checkpoint (`paham_coupled = false`). No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de imagen texto-a-imagen a 256×256 píxeles (etapa 1, `T=1`).
-- Pipeline de inferencia completamente autocontenido: `SovereignTextEncoder -> HirayaDiT -> SovereignVideoVAE`, sin pesos de terceros.
-- Compatibilidad declarada con la etapa 2 `AudioVideo` mediante carga `strict=False` (0 claves inesperadas), como preparación para vídeo y audio sincronizado.
-- Interfaz `Embeddings1DConnector` de 768 dimensiones para acoplar módulos externos como `DeepNarra/Paham`.
-- Codificación de prompts mediante tokenizador BPE propio (40.960 entradas, 32 slots de 768).
-- Compresión causal 3D de imagen y vídeo mediante el VAE propio (8× espacial, 4× temporal).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni matemáticas; el modelo base `DeepNarra/Hiraya-1-Reasoning` no se describe en la información disponible.
+- Generacion de imagenes a partir de texto (pipeline `text-to-image`).
+- Condicionamiento textual mediante codificador `google/flan-t5-base`.
+- Arquitectura de difusion con flow-matching y condicionamiento MeanFlow `dt`.
+- Proyector REPA para representaciones alineadas en la capa 4.
+- Atencion hibrida local/global para modelar dependencias de corto y largo alcance.
+- No se ha confirmado soporte de tool calling, agentes, vision, audio ni capacidades multilingues explicitas (el campo de idiomas figura como no disponible).
+- El componente de audio esta desactivado en este checkpoint.
 
 ## Casos de uso
 
-- Investigación en flow matching y DiT: el modelo sirve como banco de pruebas reproducible de una arquitectura LTX con telemetría de entrenamiento publicada (pasos, pérdidas, tiempos), útil para estudiar convergencia y estabilidad en TPU.
-- Generación de prototipos visuales de baja resolución: con 256×256 y 24 pasos Euler, es adecuado para iterar ideas de composición o estilo antes de pasar a un modelo mayor.
-- Destilación de codificadores de texto: el `SovereignTextEncoder` puede reutilizarse como encoder ligero de 67,62 M en otros pipelines que necesiten 32 slots de 768 dimensiones sin cargar un T5 completo.
-- Compresión latente de vídeo e imagen: el VAE causal 3D (11,77 M) con 8× espacial y 4× temporal puede emplearse de forma independiente para codificar clips cortos en latentes de 16 canales.
-- Base para investigación de modelos soberanos: útil en entornos donde no se permite cargar pesos de terceros por motivos de licencia o auditoría, ya que el pipeline completo es propio y Apache-2.0.
-- Experimentación con acoplamiento de módulos: la interfaz `Embeddings1DConnector` de 768 dimensiones permite probar conectores externos (por ejemplo `Paham`) sin fusionar checkpoints, útil para estudiar composición modular de modelos generativos.
-- Docencia y divulgación: su tamaño reducido y su arquitectura documentada permiten explicar un DiT completo con flow matching en hardware asequible.
+- Investigacion en modelos de difusion eficientes: el modelo, con solo 120,33M de parametros, sirve como banco de pruebas para estudiar el efecto de atencion hibrida (local/global) y flow-matching en generacion de imagenes sin requerir grandes recursos de computo.
+- Generacion de imagenes en entornos con recursos limitados: su tamano reducido (~481 MB en FP32) permite ejecutar inferencia en GPUs de consumo, lo que lo hace adecuado para prototipado rapido y demostraciones.
+- Experimentacion con proyecciones REPA: el proyector REPA en la capa 4 permite investigar tecnicas de representacion alineada en modelos de difusion.
+- Fine-tuning y destilacion: al ser un modelo pequeno y con licencia Apache 2.0, puede usarse como base para ajuste fino en dominios especificos o como estudiante en procesos de destilacion.
+- Evaluacion comparativa de arquitecturas DiT: util para comparar variantes de atencion (lineal frente a global) y conexiones U-Net en tareas text-to-image.
+- Desarrollo de pipelines de generacion condicionada: el condicionamiento via flan-t5-base permite integrar el modelo en flujos de generacion de imagenes a partir de descripciones textuales en aplicaciones de prototipado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye telemetría de entrenamiento (pérdidas y tiempos), no métricas de calidad como FID, CLIP score, MMLU o HumanEval.
-
-| Métrica de entrenamiento | Valor |
-|---|---|
-| `flow_mse` final (fase B, paso 2.000) | 0,0978 |
-| `V_rec` VAE (fase A) | 0,6142 → 0,1131 (mejor 0,0915) |
-| `V_lat` VAE (fase A) | 0,6069 → 0,0577 (mejor 0,0475) |
-| `T_cos` encoder de texto (fase A) | 0,001 → 0,420 (mejor 0,481) |
-| Pasos con `skip` en fase B | 0 de 2.000 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 120,3 M de parámetros totales en BF16, los pesos ocupan aproximadamente 240 MB; sumando activaciones y buffers del VAE y del encoder de texto, la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente; el autor verificó el entrenamiento en TPU v6e-1, no en GPU.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, aunque no se publican cifras medidas.
-- Opciones de despliegue: la librería declarada es `transformers`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM, no a DiT).
-- Latencia y throughput: no disponibles. Solo se conoce el tiempo de entrenamiento (635,8 s para 2.000 pasos con batch 4 en TPU), no el de inferencia.
+- VRAM estimada para inferencia: el checkpoint en FP32 ocupa ~481 MB, por lo que la inferencia cabe holgadamente en GPUs de consumo; el requisito real dependera de la resolucion de imagen y del codificador textual `flan-t5-base` adicional.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM deberia ser suficiente para el modelo en FP32; no se dispone de datos especificos de rendimiento por GPU.
+- Cabe en GPU de consumo: si, dado el tamano reducido (120,33M parametros).
+- Opciones de despliegue: el modelo usa la libreria `transformers` y pipeline `text-to-image`; no se ha confirmado soporte para vLLM, llama.cpp, Ollama o TGI (orientados a LLM, no a difusion).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepNarra/Hiraya | 120,3 M (total) | 256×256, `T=1` | Apache-2.0 | Hugging Face |
-| Wan-AI/Wan2.1-T2V-1.3B | 1,3 B (VAE usado como profesor) | vídeo texto-a-vídeo | no disponible en la información | Hugging Face |
-| google/flan-t5-base | 220 M (encoder usado como profesor) | texto, 512 tokens | Apache-2.0 | Hugging Face |
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, se trata de un DiT de ~120M parametros, un orden de magnitud menor que modelos text-to-image como Stable Diffusion (que superan los 800M en el UNet), pero no se aportan metricas comparativas verificadas.
 
-No se dispone de datos de benchmarks ni de comparativas de calidad con otros DiT de tamaño similar en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepNarra/Hiraya | 120,33M | No disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Resolución limitada: la etapa 1 genera únicamente 256×256 píxeles; el refinamiento a 512×512 (etapa 1.5) está planificado pero no completado.
-- Solo imagen: la generación de vídeo (`T > 1`) y de audio corresponde a etapas futuras de la hoja de ruta, no a este checkpoint.
-- Entrenamiento corto: 2.000 pasos de flow matching y 800 de destilación son un régimen muy reducido; la calidad visual esperable es la de una base experimental, no la de un modelo de producción.
-- Riesgo de alucinación visual y de artefactos: no se documentan evaluaciones de fidelidad al prompt ni de coherencia; con `flow_mse` de 0,0978 no hay garantía de calidad perceptual.
-- Idiomas: no se especifican idiomas soportados por el tokenizador ni por el encoder de texto; el comportamiento multilingüe es desconocido.
-- Sesgos: no se documenta ningún análisis de sesgos del dataset `jackyhate/text-to-image-2M` ni del proceso de destilación.
-- Licencia: Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar la procedencia de los datos de entrenamiento antes de un despliegue comercial.
-- Tamaño del repositorio: 749,5 GB, muy superior al de los pesos declarados (unos 794 MB entre los tres safetensors), lo que sugiere artefactos adicionales no descritos; hay que verificar qué se descarga antes de consumir el repo.
-- Sin métricas de producción: no hay datos de latencia, throughput ni calidad comparada, por lo que no es recomendable como componente crítico sin evaluación propia.
+- El conector `PahamEmbeddingsConnector` esta sin entrenar ni instanciar en este checkpoint (`paham_coupled = false`), por lo que las funcionalidades asociadas a Paham no estan operativas.
+- El componente de audio esta desactivado (`enable_audio = false`); es un modelo exclusivamente visual en esta fase.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion visual ni limitaciones de idioma; el campo de idiomas figura como no disponible.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del codificador textual `google/flan-t5-base` (licencia Apache 2.0) y de los datos de entrenamiento no documentados.
+- El modelo base declarado es `DeepNarra/Hiraya-1-Reasoning`; no se detalla la relacion exacta ni el proceso de entrenamiento.
+- El snapshot corresponde a `global_step=909036`; no se garantiza estabilidad de la API ni del formato entre versiones.
+- No hay benchmarks publicados que permitan evaluar la calidad de generacion frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DeepNarra/Hiraya
-- Organización DeepNarra: https://huggingface.co/DeepNarra
+- Hugging Face: https://huggingface.co/DeepNarra/Hiraya
+- Organizacion DeepNarra: https://huggingface.co/DeepNarra
 - Modelo base declarado: https://huggingface.co/DeepNarra/Hiraya-1-Reasoning
-- Módulo opcional Paham: https://huggingface.co/DeepNarra/Paham
-- Dataset de entrenamiento: https://huggingface.co/datasets/jackyhate/text-to-image-2M
-- Profesor de texto (eliminado del checkpoint): https://huggingface.co/google/flan-t5-base
-- Profesor VAE (eliminado del checkpoint): https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers
+- Referencia relacionada: https://huggingface.co/DeepNarra/Paham-Experimental
+- Codificador textual: https://huggingface.co/google/flan-t5-base

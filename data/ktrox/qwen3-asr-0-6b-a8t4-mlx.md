@@ -2,107 +2,105 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B-a8t4-mlx es un checkpoint de reconocimiento automático del habla (ASR) en streaming para chino e inglés, cuantizado y empaquetado por KTrox para su uso en equipos Apple Silicon de 8 GB de RAM dentro de la aplicación Attunz. Deriva de la conversión MLX de 4 bits `mlx-community/Qwen3-ASR-0.6B-4bit`, que a su vez parte del modelo base `Qwen/Qwen3-ASR-0.6B` desarrollado por el equipo Qwen de Alibaba.
+Qwen3-ASR-0.6B-a8t4-mlx es un checkpoint de reconocimiento automatico del habla (ASR) en streaming para chino e ingles, empaquetado en formato MLX para Apple Silicon. Lo publica el usuario KTrox y deriva de `mlx-community/Qwen3-ASR-0.6B-4bit`, a su vez conversion MLX del modelo base `Qwen/Qwen3-ASR-0.6B` de Alibaba. No es un modelo entrenado desde cero: la aportacion consiste en una cuantizacion mixta que reduce el peso en disco a 538 MB y la memoria mediana de inferencia a 1.000 MB.
 
-La aportación concreta de este repositorio es una cuantización mixta: el codificador de audio (`audio_tower`) pasa de BF16 a 8 bits afines con `group_size=64`, mientras el decodificador de texto se mantiene en 4 bits afines. El resultado es un paquete de 538 MB en disco que reduce el uso mediano de memoria en FLEURS-50 de 1,96 GB a 1,00 GB (un 49,0 % menos) y el pico de 2,40 GB a 1,62 GB (un 32,5 % menos), conservando la precisión en chino e inglés y la inyección de palabras clave personalizadas (hotwords).
+La innovacion concreta es aplicar cuantizacion affine de 8 bits (`group_size=64`) a las capas lineales del `audio_tower` (el codificador de audio), manteniendo el decodificador de texto en 4 bits. Frente al checkpoint 4-bit upstream, esto reduce el pico de memoria un 32,5 % y la mediana un 49,0 %, con una perdida de precision en chino de 0,10 puntos porcentuales (no significativa) y sin cambios en ingles.
 
-Su relevancia actual radica en que cubre el nicho de dictado local bilingüe chino-inglés en Macs de 8 GB, un segmento donde las alternativas de ~1,5 GB de memoria o bien no soportan hotwords o bien degradan la precisión en chino. No obstante, su presupuesto de 0,6B parámetros limita seriamente el rendimiento en idiomas distintos del chino y el inglés.
+El modelo esta pensado para dictado bilingue chino-ingles en Macs de 8 GB de RAM (M1/M2/M3 MacBook Air), con soporte de inyeccion de hotwords personalizadas y latencia de finalizacion de 119 ms en streaming nativo Swift. Su presupuesto de 0,6B parametros lo hace debil fuera de chino e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo ASR con codificador de audio (`audio_tower`) y decodificador de texto; arquitectura interna detallada no disponible |
-| Parametros totales | 0,6B (según el nombre del modelo base); recuento exacto no disponible |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Modelo ASR multimodal (codificador de audio `audio_tower` + decodificador de texto), empaquetado MLX |
+| Parametros totales | 0,6B (segun nombre del modelo base; recuento no verificado) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Cuantización mixta: codificador de audio en affine 8-bit (`group_size=64`), decodificador de texto en affine 4-bit; formato MLX |
-| Idiomas soportados | Chino (`zh`) e inglés (`en`) |
+| Tipos de cuantizacion | Audio encoder: affine 8-bit (`group_size=64`); text decoder: affine 4-bit |
+| Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (librería MLX) |
-| Tamano del repositorio | 0,5 GB (538 MB según la model card) |
-| Pipeline | `automatic-speech-recognition` |
-| Libreria | `mlx` |
-| Modelo base | `mlx-community/Qwen3-ASR-0.6B-4bit`, `Qwen/Qwen3-ASR-0.6B` |
+| Formato de pesos | safetensors (formato MLX, libreria `mlx`) |
+
+Datos adicionales: tamano del repositorio 0,5 GB; tamano en disco del modelo 538 MB; pipeline `automatic-speech-recognition`; requisito de runtime MLX con soporte de entradas de cuantizacion por capa en `audio_tower`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un checkpoint de inferencia derivado, no un entrenamiento nuevo. Sobre el modelo base `Qwen/Qwen3-ASR-0.6B` de Alibaba y su conversión MLX de 4 bits, KTrox aplica únicamente una requantización del codificador de audio: las capas lineales de `audio_tower` pasan de BF16 a affine 8-bit con `group_size=64`, mientras que el decodificador de texto permanece en affine 4-bit. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO en la información disponible.
+El modelo hereda la arquitectura del base `Qwen/Qwen3-ASR-0.6B`: un codificador de audio (`audio_tower`) que procesa la senal de entrada y un decodificador de texto que genera la transcripcion. La model card no detalla la arquitectura interna (tipo de transformer, atencion, capas) ni los datos de entrenamiento del modelo base; esa informacion corresponde al repositorio de Qwen y no esta incluida en la informacion disponible.
 
-La innovación técnica destacable es precisamente esa cuantización asimétrica por componente: proteger el codificador de audio con 8 bits evita la pérdida de precisión acústica que penalizaría el CER en chino, mientras que el decodificador de texto, más tolerante a la cuantización agresiva, se mantiene en 4 bits para ahorrar memoria. El modelo está orientado a streaming (reconocimiento incremental con latencia baja de parada a resultado final) y soporta inyección de hotwords personalizadas, una capacidad que se conserva respecto al upstream. Requiere un runtime MLX que respete las entradas de cuantización por capa de `audio_tower`.
+El trabajo de KTrox es exclusivamente de cuantizacion y empaquetado: se toman las capas lineales del `audio_tower`, que en el checkpoint upstream estan en BF16, y se convierten a affine 8-bit con `group_size=64`, mientras el decodificador de texto permanece en affine 4-bit. No se documenta entrenamiento adicional, fine-tuning, RLHF ni DPO en este repositorio. El resultado se evalua en FLEURS-50 (800 enunciados) sobre un Apple M5 Max de 128 GB con macOS 27.2.1.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming para chino e inglés, con modo de dictado de baja latencia.
-- Inyección de vocabulario personalizado (hotwords): nombres propios, términos de empresa y terminología técnica.
-- Salida de transcripción con selección de idioma explícita mediante el parámetro `language` en la API de `mlx_audio.stt`.
-- Funcionamiento local en Apple Silicon sin conexión a red.
-- No dispone de capacidades de visión, audio generativo, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo ASR.
-- No incluye borrador especulativo DFlash (el DFlash de 8 bits está construido solo para Qwen3-1.7B).
+- Reconocimiento automatico del habla en chino e ingles, con soporte de streaming.
+- Inyeccion de hotwords personalizadas (nombres propios, terminos de empresa, jerga tecnica) en el contexto, capacidad que se conserva respecto al upstream.
+- Transcripcion con baja latencia de cierre: 119 ms de mediana entre fin de habla y texto final en streaming nativo Swift Release.
+- Factor de tiempo real (RTF) de 0,0154 en FLEURS-50, es decir, procesa audio unas 65 veces mas rapido que tiempo real en el hardware medido.
+- Salida de texto plano con seleccion de idioma (`language="Chinese"` en el ejemplo de la model card).
+- No se documentan capacidades de vision, audio generativo, tool calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Dictado de oficina en Macs de 8 GB: el modelo mantiene una memoria residente mediana de 1,00 GB, lo que permite dejarlo cargado de forma permanente en un MacBook Air de 8 GB mientras el usuario dicta correos, notas o documentos en chino o inglés sin competir por memoria con el resto de aplicaciones.
-- Transcripción bilingüe chino-inglés con jerga corporativa: gracias a la inyección de hotwords, se pueden registrar nombres de empresa, productos y acrónimos técnicos que un ASR genérico transcribiría mal; en las pruebas del autor, la tasa de acierto de terminología en streaming Swift real alcanza el 53,8 %.
-- Subtitulado y transcripción de reuniones en streaming: con un factor de tiempo real (RTF) de 0,0154 en FLEURS-50, el modelo procesa audio aproximadamente 65 veces más rápido que el tiempo real en un M5 Max, lo que permite transcripción casi instantánea de grabaciones largas en local.
-- Aplicaciones de accesibilidad y entrada por voz en macOS: la latencia mediana de parada a resultado final de 119 ms en streaming nativo Swift Release lo hace adecuado para interfaces donde el texto debe aparecer justo al dejar de hablar.
-- Integración en pipelines de audio con detección de actividad de voz: al combinarse con un front-end VAD que filtre silencios, el modelo sirve como etapa de transcripción en herramientas de procesado por lotes de grabaciones, manteniendo el consumo de memoria por debajo de 1,5 GB.
-- Prototipado de asistentes de voz locales en Apple Silicon: la API de `mlx_audio.stt` permite cargar el modelo con una línea y obtener transcripciones en scripts de Python, útil para validar productos de voz sin depender de servicios en la nube.
+- Dictado de oficina en Macs de 8 GB: el modelo cabe en un presupuesto de memoria residente inferior a 1,5 GB (1.000 MB de mediana en FLEURS-50), lo que permite dejarlo cargado de forma permanente en un MacBook Air M1/M2/M3 sin comprometer el resto del sistema.
+- Dictado bilingue chino-ingles con terminologia propia: la inyeccion de hotwords permite que nombres de personas, empresas y terminos tecnicos se transcriban correctamente, algo relevante en entornos de trabajo donde se mezclan ambos idiomas.
+- Aplicaciones de notas de voz y transcripcion en tiempo real: con RTF de 0,0154 y 119 ms de latencia de cierre, es adecuado para dictado interactivo donde el texto debe aparecer casi al instante.
+- Integracion en apps macOS nativas via Attunz: el modelo se distribuye dentro de la aplicacion Attunz (Ajustes -> Speech Recognition -> Qwen3-ASR 0.6B (a8t4)) con descarga local en un clic y aceleracion Apple Silicon.
+- Transcripcion por lotes de audio en ingles o chino: con 5,93 % de WER en ingles y 7,29 % de CER en chino en FLEURS-50, sirve para procesar grabaciones de reuniones o entrevistas en esos dos idiomas.
+- Prototipado de pipelines ASR en Python con `mlx_audio.stt`: la API `load()` y `generate()` permite integrar el modelo en scripts de evaluacion o en un backend local sin dependencias de nube.
+- Evaluacion comparativa de cuantizacion: util como referencia para medir el impacto de la cuantizacion mixta audio-8/text-4 en memoria y precision frente a alternativas de 1,7B.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Apple M5 Max (128 GB, macOS 27.2.1) sobre FLEURS-50 (800 enunciados) y reproducción en streaming nativo Swift Release:
+Resultados publicados por el autor en FLEURS-50 (800 enunciados), medidos en Apple M5 Max (128 GB, macOS 27.2.1):
 
-| Metrica | Upstream Qwen3-ASR-0.6B-4bit (audio BF16) | Rumble-2-Flash-a8t8 (misma RAM) | Este modelo (0.6B-a8t4) | Delta vs. upstream |
-|---|---:|---:|---:|---|
+| Metrica | Upstream `Qwen3-ASR-0.6B-4bit` | `Rumble-2-Flash-a8t8` | Este modelo (`0.6B-a8t4`) | Delta vs. upstream |
+|---|---:|---:|---:|---:|
 | Tamano en disco | 708 MB | 545 MB | 538 MB | -171 MB (-24,1 %) |
 | Memoria pico FLEURS-50 | 2.403 MB | 1.609 MB | 1.623 MB | -780 MB (-32,5 %) |
 | Memoria mediana FLEURS-50 | 1.960 MB | 1.133 MB | 1.000 MB | -960 MB (-49,0 %) |
-| Factor de tiempo real (RTF) | 0,0168 | 0,0110 | 0,0154 | 8,3 % más rápido |
-| CER en chino (FLEURS-50) | 7,19 % | 8,55 % | 7,29 % | +0,10 pp (no significativo) |
-| WER en inglés (FLEURS-50) | 5,93 % | 5,38 % | 5,93 % | 0,00 % |
-| Inyección de hotwords | Soportada | No soportada | Soportada | Preservada |
+| Factor de tiempo real (RTF) | 0,0168 | 0,0110 | 0,0154 | 8,3 % mas rapido |
+| CER chino FLEURS-50 | 7,19 % | 8,55 % | 7,29 % | +0,10 pp (no significativo) |
+| WER ingles FLEURS-50 | 5,93 % | 5,38 % | 5,93 % | 0,00 % |
+| Inyeccion de hotwords | Si | No | Si | Conservada |
 
-Otros datos reportados: 119 ms de latencia mediana de parada a resultado final en streaming nativo Swift Release; 78,3 % de precisión en 13 grabaciones reales de usuarios con hotwords de producción; 53,8 % de tasa de acierto de terminología en streaming Swift real (frente a 65,4 % en `Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx` y 76,9 % en `KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx`); error medio de 13,05 % en 16 idiomas, con ruso 20,20 %, vietnamita 19,54 %, turco 23,25 % y árabe 26,48 %.
+Otros datos reportados: 78,3 % de precision en 13 grabaciones reales de usuario con hotwords de produccion; tasa de acierto de terminologia en streaming Swift real del 53,8 %, frente al 65,4 % de `Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx` y el 76,9 % de `KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx`. Error medio en 16 idiomas: 13,05 % (ruso 20,20 %, vietnamita 19,54 %, turco 23,25 %, arabe 26,48 %). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo es exclusivamente ASR.
 
 ## Requisitos de hardware
 
-- Memoria: 1,00 GB mediana y 1,62 GB pico en FLEURS-50 con MLX; 1,48 GB en streaming nativo Swift.
-- Equipos objetivo: Macs Apple Silicon de 8 GB (M1, M2, M3 MacBook Air), donde el modelo cabe holgadamente.
-- Para 16 GB o más, el autor recomienda subir a los modelos de 1,7B, que tienen mayor techo de terminología de dominio.
-- Despliegue: runtime MLX con `mlx_audio.stt` (carga mediante `load("KTrox/Qwen3-ASR-0.6B-a8t4-mlx")`); también integrado en la aplicación Attunz para macOS. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Compatibilidad: requiere un runtime MLX que respete las entradas de cuantización por capa de `audio_tower`.
-- Rendimiento: RTF de 0,0154 en FLEURS-50 y latencia de parada a resultado final de 119 ms en streaming Swift Release sobre M5 Max; no hay datos de latencia para otros chips.
+- VRAM/RAM estimada para inferencia: 1.000 MB de mediana y 1.623 MB de pico en FLEURS-50 segun el autor; 1,48 GB en streaming nativo Swift. Diseno objetivo: Macs Apple Silicon de 8 GB.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M5); el autor midio en un M5 Max de 128 GB. No hay soporte CUDA documentado.
+- Cabe en GPU de consumo: si, en Macs de 8 GB de RAM unificada; no aplica a GPUs NVIDIA.
+- Opciones de despliegue: libreria `mlx` y `mlx_audio.stt` (Python); streaming nativo Swift; aplicacion Attunz para macOS. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF de 0,0154 en FLEURS-50; latencia mediana de fin de habla a texto final de 119 ms en streaming Swift Release.
+- Requisito de runtime: hace falta una version de MLX que respete las entradas de cuantizacion por capa del `audio_tower`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Memoria mediana FLEURS-50 | CER chino | WER ingles | Hotwords | Licencia |
-|---|---|---:|---:|---:|---|---|
-| Este modelo (0.6B-a8t4-mlx) | 0,6B | 1.000 MB | 7,29 % | 5,93 % | Si | Apache-2.0 |
-| `mlx-community/Qwen3-ASR-0.6B-4bit` (upstream) | 0,6B | 1.960 MB | 7,19 % | 5,93 % | Si | Apache-2.0 |
-| `KTrox/Rumble-2-Flash-a8t8-mlx` | No disponible | 1.133 MB | 8,55 % | 5,38 % | No | No disponible |
-| `Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx` | 1,7B | No disponible | No disponible | No disponible | Si (terminología 65,4 %) | No disponible |
-| `KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx` | 1,7B | No disponible | No disponible | No disponible | Si (terminología 76,9 %) | No disponible |
+| Modelo | Parametros | Contexto | Memoria mediana FLEURS-50 | CER chino | WER ingles | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| `KTrox/Qwen3-ASR-0.6B-a8t4-mlx` (este) | 0,6B | No disponible | 1.000 MB | 7,29 % | 5,93 % | Apache-2.0 | Hugging Face, MLX |
+| `mlx-community/Qwen3-ASR-0.6B-4bit` | 0,6B | No disponible | 1.960 MB | 7,19 % | 5,93 % | Apache-2.0 | Hugging Face, MLX |
+| `KTrox/Rumble-2-Flash-a8t8-mlx` | No disponible | No disponible | 1.133 MB | 8,55 % | 5,38 % | No disponible | Hugging Face, MLX |
+| `Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx` | 1,7B | No disponible | No disponible | No disponible | No disponible | No disponible | Hugging Face, MLX |
 
-Frente al upstream de 0,6B, este modelo reduce la memoria mediana a la mitad con un impacto de +0,10 pp en CER chino (no estadísticamente significativo) y sin cambios en WER inglés. Frente a `Rumble-2-Flash-a8t8`, gana en chino (7,29 % frente a 8,55 %) y conserva hotwords, pero pierde en inglés (5,93 % frente a 5,38 %) y en RTF (0,0154 frente a 0,0110). Los modelos de 1,7B ofrecen un techo de terminología de dominio notablemente superior (65,4 % y 76,9 % frente a 53,8 %) a cambio de más memoria.
+La comparativa se limita a modelos MLX del mismo ecosistema porque no hay datos de alternativas no-MLX en la informacion disponible. Frente al 0,6B-4bit upstream, este modelo gana en memoria y tamano con un coste de precision en chino de 0,10 pp. Frente a Rumble-2-Flash-a8t8, es mejor en chino (7,29 % vs 8,55 %) y soporta hotwords, pero peor en ingles (5,93 % vs 5,38 %) y algo peor en RTF (0,0154 vs 0,0110). Los modelos de 1,7B ofrecen mayor techo de terminologia de dominio (53,8 % vs 65,4 % y 76,9 %).
 
 ## Limitaciones y advertencias
 
-- Débil en idiomas distintos del chino y el inglés: error medio de 13,05 % en 16 idiomas, con casos de repetición en idiomas poco representados (árabe 26,48 %, turco 23,25 %). Para esos idiomas, el autor recomienda `KTrox/Rumble-2-Flash-a8t8-mlx` (5,80 % en 12 idiomas).
-- Techo de terminología de dominio inferior al de los modelos de 1,7B: 53,8 % de acierto en terminología Swift real frente a 65,4 % y 76,9 % en las variantes de 1,7B.
-- Alucinaciones en silencio: igual que el upstream Qwen3-0.6B, la entrada de silencio sin filtrar provoca alucinaciones en el 100 % de los casos; es obligatorio emparejarlo con detección de actividad de voz (VAD) en el front-end.
-- Sin borrador especulativo DFlash: el DFlash de 8 bits solo está construido para Qwen3-1.7B.
-- Requisito de runtime: necesita un runtime MLX que aplique correctamente las entradas de cuantización por capa de `audio_tower`; runtimes que ignoren esa configuración pueden dar resultados incorrectos.
-- Licencia Apache-2.0 con atribución al modelo base de Alibaba y a la conversión de mlx-community; no se documentan restricciones adicionales para uso comercial.
-- No se documentan sesgos específicos más allá de las limitaciones de idioma y de la necesidad de VAD.
-- El recuento de parámetros de Hugging Face figura como no verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- Debil fuera de chino e ingles: error medio del 13,05 % en 16 idiomas, con valores de 20,20 % en ruso, 19,54 % en vietnamita, 23,25 % en turco y 26,48 % en arabe, ademas de repeticiones atipicas puntuales.
+- Alucinaciones con silencio: como el upstream Qwen3-0.6B, la entrada de silencio sin filtrar provoca alucinaciones de silencio en el 100 % de los casos sin control; es obligatorio emparejarlo con deteccion de actividad de voz (VAD) en el front-end.
+- Menor techo de terminologia de dominio que los modelos de 1,7B: 53,8 % de acierto en terminologia Swift real frente al 65,4 % y 76,9 % de los 1,7B; en Macs de 16 GB o mas conviene subir a 1,7B.
+- Sin DFlash speculative drafter: el DFlash 8-bit solo existe para Qwen3-1.7B.
+- Restriccion de runtime: requiere un runtime MLX que honre las entradas de cuantizacion por capa del `audio_tower`; versiones antiguas pueden fallar al cargar.
+- Licencia Apache-2.0: permite uso comercial, pero la responsabilidad de cumplir las condiciones de la licencia upstream recae en el usuario.
+- Recuento de parametros no verificado por el autor del repositorio; no se debe inferir VRAM a partir de ese dato.
+- No hay informacion sobre sesgos del modelo base ni sobre el dataset de entrenamiento en la model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/KTrox/Qwen3-ASR-0.6B-a8t4-mlx
+- Modelo base MLX: https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit
 - Modelo base original: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Conversión MLX upstream: https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit
-- Alternativa de misma memoria: https://huggingface.co/KTrox/Rumble-2-Flash-a8t8-mlx
-- Variante de 1,7B audio8/text4: https://huggingface.co/Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx
-- Variante de 1,7B con ajuste de terminología: https://huggingface.co/KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx
-- Aplicación Attunz: https://attunz.com/
+- Alternativa 1,7B audio8-text4: https://huggingface.co/Alkd/Qwen3-ASR-1.7B-audio8-text4-mlx
+- Alternativa 1,7B TermFT: https://huggingface.co/KTrox/Qwen3-ASR-1.7B-TermFT-a8t8-mlx
+- Alternativa Rumble-2-Flash: https://huggingface.co/KTrox/Rumble-2-Flash-a8t8-mlx
+- Aplicacion Attunz: https://attunz.com/

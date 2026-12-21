@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 53,
+  "downloads_30d": 56,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
       "value": 76.26
     }
   ],
-  "sources": [
-    {
-      "title": "TP | LinkedIn",
-      "url": "https://fr.linkedin.com/company/wearetpgroup",
-      "snippet": "3 days ago · TP | 3 761 767 abonnés sur LinkedIn. We are TP Group. You’ve been calling us Teleperformance for almost 47 years. …"
-    }
-  ]
+  "sources": []
 }

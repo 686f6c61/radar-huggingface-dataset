@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Mangaba-Carros-BR es una cabeza de clasificación de imagen desarrollada por Mangaba AI que identifica 106 modelos de coches del mercado brasileño (Onix, HB20, Strada, Kwid, Gol, Mobi, T-Cross, Hilux, BYD Dolphin, entre otros). No es un modelo completo: se compone únicamente de los pesos de la capa final (`head.safetensors`, 106 × 768 más sesgo, 324 KB) que se monta sobre el backbone congelado `openai/clip-vit-large-patch14-336`. El repo apenas ocupa espacio porque el backbone se descarga por separado desde el repositorio original de OpenAI.
+Mangaba-Carros-BR es una cabeza de clasificación de imágenes desarrollada por Mangaba AI que identifica 106 modelos de coches del mercado brasileño (Onix, HB20, Strada, Kwid, Gol, Mobi, T-Cross, Hilux, BYD Dolphin, entre otros). El modelo se construye sobre el backbone congelado `openai/clip-vit-large-patch14-336` de OpenAI: los pesos publicados se reducen a la capa final (`head.safetensors`, 106 × 768 más sesgo, unos 324 KB), mientras que el backbone se carga sin modificación desde el repositorio original.
 
-El modelo resuelve un problema muy concreto: la clasificación fine-grained de modelos de vehículos en el contexto del mercado brasileño, donde los CLIP genéricos confunden versiones y modelos populares. La innovación principal es el método de entrenamiento: la cabeza parte de los embeddings de texto del propio CLIP y se entrena con entropía cruzada más una penalización L2 hacia los pesos iniciales, de modo que las clases con pocas fotos conservan parte del comportamiento zero-shot.
+La relevancia del modelo radica en su enfoque de bajo coste: parte de los vectores de texto del CLIP y entrena únicamente una cabeza lineal con regularización hacia los pesos iniciales, lo que permite obtener un clasificador específico de dominio con 300 pasos de AdamW sobre embeddings precalculados. Según la model card, mejora el rendimiento zero-shot del CLIP sobre la misma lista de clases, pasando de 52,2% a 87,6% en top-1 y de 76,5% a 98,6% en top-5 sobre una validación de 1.038 fotos.
 
-Es relevante por su eficiencia extrema (entrenamiento de 300 pasos en embeddings precalculados, ejecutable en segundos en un Mac) y por el salto de rendimiento frente al zero-shot: 87,6% top-1 frente a 52,2% del CLIP sin ajustar sobre la misma lista de clases. Está pensado para integrarse en pipelines de visión por computador con detección previa de vehículos.
+El modelo está orientado a tareas de clasificación de vehículos en imágenes de exterior, con soporte para portugués de Brasil e inglés en las etiquetas y textos asociados, y se distribuye bajo licencia MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cabeza lineal de clasificación sobre backbone CLIP ViT-L/14-336 congelado |
-| Parametros totales | 106 × 768 + 106 de sesgo en la cabeza (324 KB); el backbone CLIP ViT-L/14-336 se descarga aparte |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión; entrada de imagen 336 × 336 píxeles) |
-| Tipos de cuantizacion | No disponible (los pesos de la cabeza se distribuyen en safetensors; el backbone admite las cuantizaciones habituales de CLIP) |
-| Idiomas soportados | Portugués (pt) e inglés (en) |
+| Arquitectura | CLIP ViT-L/14-336 congelado más cabeza lineal de clasificación (106 clases) |
+| Parámetros totales | No disponible (los pesos publicados son solo la cabeza: 106 × 768 + sesgo) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada de imagen 336 × 336 píxeles según el backbone) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Portugués de Brasil (pt-BR) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`head.safetensors`) más `config.json` con etiquetas y `logit_scale` |
+| Formato de pesos | safetensors (`head.safetensors`) más `config.json`; el backbone se carga desde `openai/clip-vit-large-patch14-336` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un clasificador lineal de 106 clases sobre el espacio de embeddings de imagen de CLIP ViT-L/14-336 (768 dimensiones), con backbone completamente congelado. La cabeza se inicializa a partir de los embeddings de texto del CLIP generados con la plantilla `"a photo of a {modelo}, a type of car."`, lo que proporciona un punto de partida semánticamente informado en lugar de una inicialización aleatoria. El entrenamiento usa entropía cruzada con una penalización L2 hacia los pesos iniciales (λ = 0,01, seleccionado por validación), de forma que las clases con pocas imágenes mantienen parte del comportamiento zero-shot del modelo base.
+El modelo reutiliza el codificador de imágenes de CLIP ViT-L/14-336 sin modificar y añade una cabeza lineal de 106 clases sobre el embedding de imagen normalizado. La cabeza se inicializa a partir de los vectores de texto del CLIP generados con plantillas del tipo `"a photo of a {modelo}, a type of car."`, de modo que el clasificador parte del comportamiento zero-shot del backbone. El entrenamiento emplea entropía cruzada junto con una penalización λ·‖W − W₀‖² (λ = 0,01, seleccionado en validación) que mantiene a las clases con pocas muestras cerca de su representación zero-shot.
 
-Los datos de entrenamiento son 5.382 fotos de exterior de coches con licencia libre procedentes de Wikimedia Commons. Se descartaron mediante un filtro zero-shot las imágenes de interior, motor, emblema y miniatura. El entrenamiento consiste en 300 pasos de AdamW sobre embeddings precalculados, lo que reduce el coste a unos pocos segundos en un Mac. La validación se hizo con 1.038 fotos (20% de cada clase, fuera del entrenamiento).
+El conjunto de datos de entrenamiento consta de 5.382 fotos de exterior de coches con licencia libre procedentes de Wikimedia Commons. Las imágenes de interior, motor, emblema y miniaturas se descartaron mediante un filtro zero-shot. El ajuste se realizó con 300 pasos de AdamW sobre embeddings precalculados, lo que según la model card requiere pocos segundos en un Mac. No se menciona el uso de RLHF ni DPO, ni técnicas como decodificación especulativa o atención lineal, dado que el modelo es un clasificador de imágenes y no un modelo generativo de texto.
 
 ## Capacidades
 
-- Clasificación de imagen en 106 clases de modelos de coches del mercado brasileño.
-- Salida de probabilidades por clase (softmax sobre `logit_scale` · similitud), con top-k configurable.
-- Funciona bien sobre recortes de coche con poco fondo; integrable tras un detector de vehículos (el autor lo probó con Faster R-CNN COCO).
-- Capacidad zero-shot parcial heredada del CLIP base para clases con pocas imágenes de entrenamiento.
-- Soporte de tool calling / function calling: no disponible (es un clasificador de imagen, no un modelo generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: etiquetas en portugués e inglés; el modelo no genera texto.
-- Capacidades especiales: no disponible (sin thinking mode, visión generativa ni audio).
+- Clasificación de imágenes de vehículos en 106 clases correspondientes a modelos de coches del mercado brasileño.
+- Salida de probabilidades por clase (softmax sobre logits escalados por `logit_scale`), con soporte para top-k.
+- Integración con detectores de vehículos (por ejemplo, Faster R-CNN COCO) para etiquetar coches en vídeo de calle mediante recortes por vehículo.
+- Funciona mejor con recortes del coche con poco fondo.
+- Soporte multilingüe en las etiquetas y textos de clase (portugués de Brasil e inglés).
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, visión generativa, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Catalogación automática de inventario en concesionarios y portales de venta de coches usados: dado un recorte del vehículo, el modelo devuelve el modelo con probabilidad, lo que permite etiquetar automáticamente miles de anuncios y reducir la intervención manual.
-- Moderación y verificación de anuncios clasificados: comprobar que la foto publicada corresponde al modelo declarado en el título del anuncio, usando el top-1 y el margen frente al top-2 como señal de discrepancia.
-- Análisis de tráfico urbano en vídeo: combinado con un detector de vehículos (Faster R-CNN COCO) y un recorte por coche, etiqueta los vehículos próximos con confianza superior al 85%, útil para estudios de composición del parque automovilístico.
-- Aforo y estadísticas de flota para aseguradoras y gestores de flotas: clasificación de vehículos en imágenes de siniestros o inspecciones para enrutar el caso al perito o tarifa correctos.
-- Investigación de mercado automovilístico en Brasil: agregación de imágenes de redes sociales o prensa para medir presencia de modelos concretos (por ejemplo, cuota de BYD Dolphin frente a HB20 en imágenes publicadas).
-- Etiquetado asistido para construir datasets propios: usar el modelo como preetiquetador sobre imágenes nuevas y revisar solo los casos de baja confianza, acelerando la anotación de un corpus de vehículos.
-- Aplicaciones móviles o de borde de identificación de coches: al ser una cabeza de 324 KB sobre un CLIP que puede cuantizarse, el coste de despliegue es bajo y permite ejecución en dispositivos con recursos limitados.
+- Catalogación automática de inventario en concesionarios y portales de venta de vehículos: el modelo clasifica fotos de exterior de coches en las 106 clases del mercado brasileño, lo que permite etiquetar anuncios de forma automática y reducir la intervención manual.
+- Moderación y clasificación de contenido en marketplaces: al integrarse en un pipeline de subida de imágenes, el modelo asigna el modelo de coche a cada anuncio y detecta discrepancias entre la descripción y la foto.
+- Análisis de tráfico en vídeo: combinado con un detector de vehículos como Faster R-CNN COCO y un recorte por coche, el modelo etiqueta los vehículos cercanos con confianza superior al 85% según la model card, lo que sirve para estudios de composición del parque automovilístico.
+- Sistemas de búsqueda visual de vehículos: el embedding de imagen del CLIP y la cabeza de clasificación permiten construir índices de búsqueda por modelo de coche en bases de datos de imágenes.
+- Verificación de flotas y seguros: el modelo puede clasificar fotos aportadas en siniestros o revisiones de flota para comprobar que el vehículo declarado coincide con el modelo identificado.
+- Investigación de mercado y estadísticas del parque móvil: al procesar grandes volúmenes de fotos de fuentes abiertas o de cámaras, el modelo permite estimar la distribución de modelos de coches en una región.
+- Automatización de tareas de etiquetado en proyectos de visión por computador: el modelo sirve como preetiquetador para acelerar la anotación de datasets de vehículos brasileños.
 
 ## Benchmarks y rendimiento
 
 Validación con 1.038 fotos (20% de cada clase, fuera del entrenamiento):
 
-| Modelo | top-1 | top-5 |
+| Modelo | Top-1 | Top-5 |
 |---|---|---|
 | CLIP zero-shot con la misma lista de clases | 52,2% | 76,5% |
 | Mangaba-Carros-BR | 87,6% | 98,6% |
 
-Prueba adicional con 10 fotos de otros autores, sin ninguna de ellas en el entrenamiento: acertó 9 de 10 modelos. El fallo fue un HB20 clasificado como HB20S (versión sedán), con el HB20 en segunda posición. En un vídeo de calle con detector de vehículos y un recorte por coche, etiqueta los coches próximos con confianza superior al 85%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que no aplican a un clasificador de imagen.
+En una prueba adicional con 10 fotos de otros autores sin ninguna foto de ellas en el entrenamiento, el modelo acertó 9 modelos; la décima fue un HB20 clasificado como HB20S (versión sedán), con el HB20 en segunda posición. En un vídeo de calle con detector de vehículos (Faster R-CNN COCO) y un recorte por coche, el modelo etiqueta los coches cercanos con confianza superior al 85%.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al tratarse de un modelo de clasificación de imágenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el backbone CLIP ViT-L/14-336 ocupa aproximadamente 1,7 GB en fp32 y unos 0,9 GB en fp16; la cabeza añade 324 KB. En la práctica, menos de 2 GB de VRAM para inferencia.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM. Funciona en RTX 3060, RTX 4060, RTX 4090, A100, H100; también en CPU para volúmenes moderados.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU.
-- Opciones de despliegue: PyTorch con `transformers` (CLIPModel + CLIPProcessor) y `safetensors`, tal como muestra el código de la model card; el backbone puede servirse con ONNX Runtime o TensorRT para reducir latencia.
-- Latencia y throughput estimados: no disponibles de forma oficial. El entrenamiento de la cabeza tarda segundos en un Mac; la inferencia depende del backbone CLIP y del hardware, pero al ser una pasada de encoder de imagen más un producto matricial 768 × 106 es muy ligera.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del backbone CLIP ViT-L/14-336 (unos 300 millones de parámetros) más la cabeza lineal de 324 KB.
+- GPU recomendadas: no disponible en la información proporcionada; el backbone CLIP ViT-L/14-336 puede ejecutarse en GPUs consumer de gama media-alta y en GPUs de datacenter (A100, H100) sin problema.
+- Cabe en GPU consumer: sí, al cargar el backbone CLIP ViT-L/14-336 en cuantización estándar (fp16 o fp32); no se especifican requisitos exactos.
+- Opciones de despliegue: inferencia con PyTorch y `transformers` (CLIPModel y CLIPProcessor) más `safetensors` para la cabeza, según el ejemplo de la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles. El entrenamiento se describe como de pocos segundos en un Mac sobre embeddings precalculados, pero no se aportan cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Contexto / entrada | Rendimiento | Licencia |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba-Carros-BR | Cabeza lineal sobre CLIP ViT-L/14-336 | 106 modelos de coches BR | Imagen 336 × 336 | 87,6% top-1 en validación propia | MIT |
-| CLIP ViT-L/14-336 (zero-shot) | Modelo base multimodal | Abierto (prompts libres) | Imagen 336 × 336 + texto | 52,2% top-1 con la misma lista | MIT |
-| CLIP ViT-B/32 (zero-shot) | Modelo base multimodal | Abierto (prompts libres) | Imagen 224 × 224 + texto | No disponible en esta información | MIT |
+| Mangaba-Carros-BR | Cabeza de 106 × 768 + sesgo sobre CLIP ViT-L/14-336 congelado | Imagen 336 × 336 | Top-1 87,6% / Top-5 98,6% en validación propia | MIT | Hugging Face (`mangaba-ai/Mangaba-Carros-BR`) |
+| CLIP ViT-L/14-336 zero-shot (misma lista de clases) | Backbone CLIP ViT-L/14-336 | Imagen 336 × 336 | Top-1 52,2% / Top-5 76,5% en la misma validación | MIT | Hugging Face (`openai/clip-vit-large-patch14-336`) |
+| Otros clasificadores específicos de vehículos brasileños | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros clasificadores específicos de modelos de coches brasileños en la información proporcionada para establecer una comparación directa.
+La comparativa directa disponible en la model card es frente al propio CLIP zero-shot con la misma lista de clases. No se han identificado en la información proporcionada otros modelos comparables de clasificación de modelos de coches del mercado brasileño.
 
 ## Limitaciones y advertencias
 
-- Solo reconoce el modelo del coche, no el año ni la versión concreta (salvo que la versión sea una clase distinta, como HB20 frente a HB20S).
-- Algunas clases tienen menos de 5 fotos de entrenamiento: HB20S, Citroën Basalt, Mitsubishi L200 Triton, BYD Dolphin Mini y BYD King; su precisión será menor.
+- Reconoce solo el modelo del coche, no el año ni la versión.
+- Algunas clases tienen menos de 5 fotos de entrenamiento: HB20S, Citroën Basalt, Mitsubishi L200 Triton, BYD Dolphin Mini y BYD King, lo que puede reducir su precisión.
 - Wikimedia Commons suele contener varias fotos del mismo coche que pueden caer tanto en entrenamiento como en validación, por lo que la validación tiende a ser algo optimista.
-- Coches vistos de lejos (menos de ~110 px de ancho) o muy ocluidos tienen baja precisión.
-- Funciona mejor con un recorte del coche y poco fondo; imágenes con mucho contexto o interiores/emblemas no están soportadas.
-- Riesgo de confusión entre versiones del mismo modelo (el caso documentado es HB20 / HB20S), relevante en producción si la versión importa.
-- Sesgos conocidos: la distribución de fotos de Commons no representa necesariamente el parque real brasileño ni la distribución de colores, ángulos o condiciones de iluminación de un despliegue concreto.
-- Licencia MIT en la cabeza; el backbone CLIP de OpenAI mantiene su propia licencia MIT. La propiedad intelectual del ajuste corresponde a Mangaba AI (en constitución; titularidad registrada a nombre del fundador, Dheiver Santos, hasta la apertura del CNPJ).
+- Los coches vistos de lejos (menos de aproximadamente 110 píxeles de ancho) o muy ocultos tienen baja precisión.
+- Riesgo de confusión entre versiones del mismo modelo (por ejemplo, HB20 frente a HB20S).
+- El modelo está especializado en el mercado brasileño; su uso fuera de ese dominio no está validado.
+- La licencia MIT permite uso comercial, pero la model card indica que el ajuste, los pesos resultantes y el card son propiedad intelectual de Mangaba AI, con titularidad registrada a nombre del fundador hasta la constitución del CNPJ; conviene revisar estos términos antes de un uso comercial en producción.
+- El backbone CLIP pertenece a OpenAI y sigue su licencia MIT.
+- No se han publicado datos de cuantización ni de latencia, por lo que el despliegue en producción requiere validar el rendimiento en el hardware objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Carros-BR
-- Modelo base: https://huggingface.co/openai/clip-vit-large-patch14-336
-- Sitio de Mangaba AI: https://www.mangaba.ia.br
-- Repositorio de Mangaba AI: https://mangaba.ia.br
+- Backbone base: https://huggingface.co/openai/clip-vit-large-patch14-336
+- Colección de modelos de tarea de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-de-tarefa-6b0c19c9f9d501e3a87187e4
+- Organización Mangaba AI en Hugging Face: https://huggingface.co/mangaba-ai
+- Sitio web de Mangaba AI: https://www.mangaba.ia.br
+- Sitio web alternativo: https://mangaba.ia.br

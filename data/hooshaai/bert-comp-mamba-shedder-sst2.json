@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,11 +58,5 @@
       "value": 83.03
     }
   ],
-  "sources": [
-    {
-      "title": "Mortaiseuse, à bédane, à mèches, à chaîne | Atelier des bois...",
-      "url": "https://www.atelierdesboiseux.fr/categories/machines-a-bois/mortaiseuses",
-      "snippet": "Composée d'une table à course longitudinale et transversale et d'un mandrin porte-mèche, elle s'installe à l'avant de la machine, en …"
-    }
-  ]
+  "sources": []
 }

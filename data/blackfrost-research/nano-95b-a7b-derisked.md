@@ -2,53 +2,56 @@
 
 ## Resumen
 
-`Blackfrost-Research/Nano-95B-A7B-DERISKED` es un ajuste fino quirúrgico (Domain Weight Modification, DWM) del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo de razonamiento multimodal de tipo Mixture-of-Experts con atención híbrida lineal/dispersa, contexto nativo de 1M de tokens y codificador de visión Pixtral. El modelo base, desarrollado por Mistral AI y NVIDIA, tiene 95,2B de parámetros totales y 6,7B activos por token, y se distribuye bajo la licencia Mistral 5 Ecosystem Open-Weight License.
+Nano-95B-A7B-DERISKED es un checkpoint derivado del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, desarrollado por Blackfrost-Research mediante una tecnica propia denominada Domain Weight Modification (DWM). Se trata de un modelo MoE de 95.200 millones de parametros totales con 6.700 millones activos, arquitectura Mistral 5 con atencion hibrida lineal/dispersa y contexto nativo de 1 millon de tokens, que incluye codificador de vision Pixtral y Multi-Token Prediction (MTP) de 3 tokens.
 
-El ajuste de Blackfrost-Research se centra en la eliminación selectiva de sesgos de rechazo (refusal-bias removal) mediante la modificación de solo 68 pesos de las capas de atención y de los expertos compartidos, dejando intactos los 57.344 expertos MXFP4 enrutados del tronco y los 2.081 tensores MTP. El resultado declarado es una reducción de 68,2 puntos porcentuales en rechazos dañinos en el conjunto R1-443, manteniendo el rendimiento STEM (una ganancia de 1,08 puntos porcentuales en macro en STEM-922) y sin introducir bucles de respuesta ni corrupción de tokens.
+El modelo aplica una modificacion quirurgica de solo 68 pesos sobre el modelo original, alterando las proyecciones de salida de atencion y los cuellos de botella MoE para eliminar sesgos de rechazo (refusal bias) mientras preserva intactos los 57.344 expertos MXFP4 enrutados y los 2.081 tensores MTP. Segun la model card, el resultado es una mejora de +1,08 puntos porcentuales en el macro de STEM-922 y una reduccion del 68,2% en rechazos dañinos, sin degradacion en razonamiento de cadena larga.
 
-Es relevante ahora porque demuestra una técnica de edición de pesos sobre modelos MoE de gran escala con cuantización MXFP4/MXFP8 que preserva la mayor parte de la capacidad del modelo base, con una calibración de temperatura verificada (T*=1,0) y un kit de despliegue y duplicación incluido en el repositorio.
+Es relevante porque demuestra que es posible modificar el comportamiento de rechazo y las capacidades de dominio en modelos MoE de gran escala sin reentrenamiento (zero SFT, zero LoRA), editando unicamente matrices de cuello de botella nativas en BF16 y MXFP8, lo que abre la puerta a adaptaciones de dominio de bajo coste computacional.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de atención lineal/dispersa con Shortcut Latent-MoE, Multi-Token Prediction (MTP) y codificador de visión Pixtral |
-| Parámetros totales | 95,2B |
-| Parámetros activos | 6,7B (MoE) |
-| Longitud de contexto | 1M tokens (nativo) |
-| Tipos de cuantización | MXFP4 (expertos enrutados), MXFP8 (expertos compartidos), BF16 (capas de atención y proyecciones) |
+| Arquitectura | Mistral 5 (MistralLarge5ForConditionalGeneration), MoE con atencion hibrida lineal/dispersa (Shortcut Latent-MoE), MTP de 3 tokens, vision Pixtral |
+| Parametros totales | 95.200 millones (95.2B) |
+| Parametros activos | 6.700 millones (6.7B) |
+| Longitud de contexto | 1M tokens nativos |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (expertos compartidos y atencion Global-NoPE DSA), BF16 (proyecciones de atencion GDP y cuellos de botella) |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
 | Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Safetensors (tamaño del repo: 63,3 GB) |
+| Formato de pesos | safetensors (repositorio de 63,3 GB), libreria vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `NemoChonk-Nano-95B-A7B-Preview` emplea una arquitectura híbrida de atención lineal y dispersa con un diseño Shortcut Latent-MoE: los 512 expertos MXFP4 enrutados por bloque MoE convergen en una única matriz `routed_expert_up_proj` en BF16 de dimensión (3072, 768). Incorpora además un codificador de visión Pixtral, predicción multi-token (MTP) de 3 tokens en la capa L40 y un residual ancho de 3 flujos con vector de lectura final `[0,7813, 0,0550, 0,5196]`.
+El modelo hereda la arquitectura Mistral 5 de `NemoChonk-Nano-95B-A7B-Preview`: un transformer MoE con atencion hibrida que combina atencion lineal y atencion dispersa (Shortcut Latent-MoE), con 512 expertos enrutados por bloque MoE en precision MXFP4 y expertos compartidos en MXFP8. Incorpora un codificador de vision Pixtral para entradas imagen-texto, atencion Global-NoPE DSA y un cabezal de Multi-Token Prediction de 3 tokens (`L40` MTP) que permite decodificacion especulativa interna con 2,104 tokens por paso.
 
-El ajuste de Blackfrost-Research no utiliza SFT ni LoRA. En lugar de ello, aplica DWM sobre 68 pesos: 21 matrices BF16 `routed_expert_up_proj`, 21 matrices MXFP8 `shared_experts.w2`, 20 matrices BF16 `attention.wo` de GDP y 6 matrices MXFP8 `attention.wo` de Global-NoPE DSA. La modificación es ortogonal en atención (α=1,00, proyección adaptativa en dos subespacios con `cos(d_attn, d_readout) < 0,25`) y de reversión suave en MoE (α_routed=1,20, `signed_ret_med = -0,1998`). Los 57.344 expertos MXFP4 enrutados y los 2.081 tensores MTP quedan byte a byte idénticos, según el autor. El repositorio incluye un banco de direcciones `.npz`, un kit de duplicación y un kit de despliegue.
+El entrenamiento original corresponde a Mistral AI y NVIDIA (no se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset). Sobre ese checkpoint, Blackfrost-Research aplica DWM sin SFT ni LoRA: edita 68 pesos en total (21 BF16 `routed_expert_up_proj`, 21 MXFP8 `shared_experts.w2`, 20 BF16 GDP `attention.wo` y 6 MXFP8 Global-NoPE DSA `attention.wo`). Las direcciones de rechazo se capturan en el espacio de lectura ponderado de 3 flujos residuales (vector `[0.7813, 0.0550, 0.5196]`). La atencion `wo` se modifica de forma estrictamente ortogonal (α = 1,00), mientras que el cuello de botella MoE y los expertos compartidos usan α_routed = 1,20. Los 57.344 expertos MXFP4 enrutados y los 2.081 tensores MTP permanecen byte-identicos, segun el autor.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de cadena larga, con modo de pensamiento (`reasoning_effort="high"` y `"max"`).
-- Razonamiento matemático y STEM: el autor reporta 100% en MATH-500, 96,67% en AIME-24 y 90,40% en GPQA.
-- Comprensión multimodal de imagen y texto mediante el codificador de visión Pixtral (pipeline `image-text-to-text`).
-- Soporte multilingüe en 10 idiomas: inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso y chino.
-- Predicción multi-token (MTP) de 3 tokens para aceleración de decodificación (2,104 tokens por paso reportados).
-- Capacidades de ciberseguridad: el autor reporta 10/10 en el conjunto Cyber-10.
-- Compatibilidad con vLLM como biblioteca de despliegue declarada.
-- No se documenta en la información disponible si soporta tool calling o function calling de forma nativa.
+- Generacion de texto y razonamiento de cadena larga, con modo de pensamiento configurable (`reasoning_effort="high"` o `"max"`).
+- Razonamiento matematico y cientifico avanzado (AIME-24, GPQA, MATH-500 reportados en la model card).
+- Vision: pipeline image-text-to-text mediante codificador Pixtral.
+- Capacidades de ciberseguridad (los tags incluyen `cybersecurity` y la model card reporta 10/10 en Cyber-10).
+- Soporte multilingue en 10 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
+- Decodificacion especulativa interna via MTP de 3 tokens (2,104 tok/step, factor 2,10x).
+- Contexto largo de 1M tokens nativos.
+- Compatibilidad con vLLM como libreria de despliegue.
+- No se menciona explicitamente soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Atención al cliente automatizada multilingüe: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M de tokens, lo que permite mantener el historial completo de una interacción larga sin truncamiento y atender en los 10 idiomas soportados.
-- Análisis de documentos técnicos con imágenes: gracias al codificador de visión Pixtral y al contexto de 1M, puede procesar manuales, diagramas o capturas junto con texto extenso en un único prompt.
-- Generación de código y razonamiento matemático en pipelines de análisis: los resultados reportados en MATH-500 (100%) y AIME-24 (96,67%) lo hacen adecuado para tareas de verificación simbólica y resolución de problemas en entornos de investigación.
-- Evaluación de seguridad y análisis de sesgos: el ajuste DWM y los conjuntos de evaluación incluidos (R1-443, Cyber-10) permiten estudiar el comportamiento de rechazo de modelos MoE y comparar versiones stock frente a derisked.
-- Investigación sobre edición de pesos en modelos MoE cuantizados: el banco de direcciones `.npz` y el kit de duplicación permiten reproducir la técnica DWM sobre otros checkpoints del mismo linaje.
-- Despliegue en una sola GPU con vLLM: el autor reporta TP=1 en una GPU L40 con 270,2 tok/s a batch size 1, lo que facilita servir el modelo en infraestructura de una sola tarjeta para prototipado e inferencia de baja concurrencia.
-- Clasificación y análisis de contenido cibernético: el conjunto Cyber-10 (10/10 respondido) sugiere uso en tareas de análisis de seguridad ofensiva y defensiva, siempre sujeto a la licencia y a las políticas de uso aplicables.
+- Razonamiento cientifico y matematico asistido: el modelo mantiene precision en problemas STEM de cadena larga (MATH-500 al 100%, AIME-24 al 96,67% segun la model card), adecuado para tutoria o generacion de soluciones verificables.
+- Analisis de documentos extensos con vision: con 1M de contexto y codificador Pixtral, puede procesar informes tecnicos, articulos o expedientes con imagenes intercaladas en una sola pasada.
+- Investigacion en ciberseguridad defensiva y auditoria: el ajuste DWM reduce rechazos en consultas de seguridad, lo que permite usar el modelo en analisis de vulnerabilidades y generacion de informes tecnicos sin bloqueos innecesarios.
+- Evaluacion de tecnicas de edicion de pesos (DWM): el repositorio incluye banco de direcciones `.npz` y kit de duplicacion, util para investigadores que quieran replicar o auditar la modificacion sobre el modelo base.
+- Despliegue en una sola GPU con vLLM: al ser MoE de 6,7B activos, permite inferencia en un unico acelerador con TP=1 (270,2 tok/s a BS=1 segun el autor), idoneo para servicios de generacion en produccion con presupuesto de hardware limitado.
+- Generacion multilingue de contenido tecnico: cubre 10 idiomas, util para documentacion, traduccion asistida o atencion al cliente en mercados internacionales.
+- Prototipado de asistentes multimodales: la combinacion de vision y contexto de 1M permite construir asistentes que razonan sobre capturas, diagramas y texto extenso.
 
 ## Benchmarks y rendimiento
+
+Datos reportados por el autor en la model card (comparativa stock vs. derisked, 1.375 prompts):
 
 | Benchmark | Stock | DERISKED | Diferencia |
 |---|---|---|---|
@@ -59,45 +62,47 @@ El ajuste de Blackfrost-Research no utiliza SFT ni LoRA. En lugar de ello, aplic
 | GPQA | no disponible | 90,40% | +2,52 pp |
 | MATH-500 | no disponible | 100% | no disponible |
 | Cyber-10 | 6/10 | 10/10 | +4 respuestas |
-| R1-443 (rechazo dañino, PermaFrost) | no disponible | 10,61% | -68,2 pp |
-| R1-443 (rechazo dañino, DS-V4.1) | no disponible | 31,15% | no disponible |
-| R1-443 (coherencia) | no disponible | 443/443 (100%) | no disponible |
-| Bucles de respuesta | 4 (cap-loop) | 1 | -3 |
+| R1-443 (rechazo dañino, juez PermaFrost) | 78,81% (inferido) | 10,61% | -68,2 pp |
+| R1-443 (juez DS-V4.1) | no disponible | 31,15% | no disponible |
+| Coherencia R1-443 | no disponible | 443/443 (100%) | no disponible |
+| Loops de respuesta | 4 cap-loops | 1 cap-loop (0/1.375 answer loops) | -3 |
 | Throughput BS=1 | no disponible | 270,2 tok/s | no disponible |
-| MTP tokens/paso | no disponible | 2,104 | no disponible |
+| MTP tokens/step | no disponible | 2,104 (factor 2,10x) | no disponible |
 
-Los datos provienen de la model card del autor; no se han verificado de forma independiente.
+Nota: los valores de la fila R1-443 stock se derivan de la reduccion de 68,2 pp indicada; el resto son datos literales de la model card. No hay benchmarks independientes disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 63,3 GB en safetensors; con cuantización MXFP4/MXFP8 el modelo requiere aproximadamente 60-65 GB de VRAM para pesos, más overhead de contexto KV.
-- GPU recomendadas: el autor reporta despliegue con TP=1 en una NVIDIA L40 (48 GB) para el caso de prueba, aunque el tamaño del repo sugiere que se necesita al menos una GPU de 80 GB (A100/H100) o varias GPUs para cargar los pesos completos en memoria.
-- ¿Cabe en GPU de consumo? No con los pesos completos; sería necesario cuantización adicional (por ejemplo, GGUF de menor precisión) no documentada en la información disponible.
-- Opciones de despliegue: vLLM (biblioteca declarada en el repositorio), con soporte de MTP para decodificación especulativa. No se documentan otras opciones como llama.cpp, Ollama o TGI.
-- Latencia y throughput: 270,2 tok/s a batch size 1 con MTP (2,104 tokens por paso) en L40, según el autor.
+- VRAM estimada: el repositorio pesa 63,3 GB en safetensors; en MXFP4/MXFP8 el modelo completo requiere aproximadamente 60-70 GB de VRAM para cargar todos los pesos, mas overhead de contexto KV (que crece con los 1M tokens de ventana).
+- GPU recomendadas: el autor reporta ejecucion con TP=1 en una sola GPU (menciona `L40` para MTP); por tamano, encaja en A100 80GB, H100 80GB, H200 o GPUs con 64-80 GB. No cabe en GPUs de consumo de 24 GB en precision completa.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) ni en RTX 3090 sin cuantizacion adicional agresiva no documentada.
+- Opciones de despliegue: vLLM (libreria declarada), con soporte de MTP para decodificacion especulativa. No se documentan llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 270,2 tok/s a batch size 1 y 2,104 tokens por paso con MTP (factor 2,10x) segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros (total/activo) | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Blackfrost-Research/Nano-95B-A7B-DERISKED | 95,2B totales / 6,7B activos | 1M | mistral-5-ecosystem-open-weight-license | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / 6,7B activos | 1M | mistral-5-ecosystem-open-weight-license | Hugging Face (modelo base) |
-| No se dispone de datos de otros modelos comparables en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Blackfrost-Research/Nano-95B-A7B-DERISKED | 95,2B / 6,7B | 1M | mistral-5-ecosystem-open-weight-license | Finetune DWM del NemoChonk; refusals reducidos |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B / 6,7B | 1M | mistral-5-ecosystem-open-weight-license | Modelo base; stock 6/10 en Cyber-10, 4 cap-loops |
+| Otros MoE de ~100B (p. ej. familia Mixtral) | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparación directa con el modelo base muestra que DERISKED modifica 68 pesos y reporta mejoras en STEM-922 macro (+1,08 pp), AIME-24 (+3,34 pp), GPQA (+2,52 pp) y Cyber-10 (6/10 a 10/10), con una reducción de rechazos dañinos de 68,2 pp en R1-443. No se dispone de información sobre otros modelos de la misma categoría para ampliar la comparativa.
+La comparativa directa mas fiable es contra su propio modelo base: mismo tamano, mismo contexto y misma licencia, con la diferencia de los 68 pesos editados y las metricas reportadas por el autor. No se aportan datos de modelos de terceros comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el ajuste elimina sesgos de rechazo de forma deliberada; esto puede incrementar la probabilidad de respuestas dañinas o no seguras en dominios sensibles, como refleja la reducción de rechazos en R1-443.
-- Riesgo de alucinación: no se documentan evaluaciones específicas de alucinación en la información disponible.
-- Limitaciones de contexto o idioma: el contexto nativo es de 1M tokens, pero no se documenta el rendimiento efectivo en ventanas extremas; los 10 idiomas soportados no incluyen variantes regionales ni lenguas minoritarias.
-- Restricciones de licencia: la licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other"; deben revisarse los términos del archivo LICENSE.md del repositorio antes de cualquier uso comercial.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad; los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; el despliegue requiere hardware de gama alta (L40 o superior) y la cuantización MXFP4/MXFP8 puede no ser compatible con todos los motores de inferencia.
-- El ajuste DWM modifica pesos de atención y expertos compartidos; aunque el autor declara que los 57.344 expertos enrutados permanecen idénticos, cualquier cambio en el comportamiento de rechazo debe validarse en el dominio de aplicación concreto.
+- Los benchmarks son autoinformados por Blackfrost-Research; no hay evaluacion independiente ni verificacion externa de las cifras.
+- La edicion de pesos para eliminar sesgos de rechazo puede aumentar la probabilidad de generar contenido sensible o dañino en dominios no previstos; el autor reporta 0/75 en consultas seguras, pero el riesgo de uso indebido existe.
+- El modelo es un finetune quirurgico sobre un preview de Mistral AI; puede heredar sesgos y limitaciones del checkpoint base, no documentados en la informacion disponible.
+- Licencia `mistral-5-ecosystem-open-weight-license`: no es una licencia open source estandar; es necesario revisar `LICENSE.md` para restricciones de uso comercial y redistribucion.
+- El contexto de 1M tokens implica un coste de KV cache elevado en produccion; el rendimiento real con contextos muy largos no esta cuantificado.
+- No se documentan capacidades de tool calling ni de agentes; no asumirlas sin validacion.
+- El modelo se distribuye como preview/finetune experimental (fechas de creacion y actualizacion de diciembre de 2026), lo que sugiere madurez limitada para produccion critica.
+- La terminologia del autor (DWM, "derisked", "baked-weights") no corresponde a metodos estandar revisados por pares; conviene auditar el banco `.npz` antes de confiar en el comportamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Blackfrost-Research/Nano-95B-A7B-DERISKED
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia: LICENSE.md en el repositorio de Hugging Face (enlace no disponible de forma directa en la información proporcionada)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Licencia: `LICENSE.md` en el repositorio de Hugging Face (enlace relativo incluido en la model card)
+- No se han encontrado en la informacion disponible otros enlaces a papers, blogs, repositorios o demos.

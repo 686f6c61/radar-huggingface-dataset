@@ -2,135 +2,133 @@
 
 ## Resumen
 
-`agent-auditor-qwen3.5-9b` es un adaptador LoRA sobre el modelo base Qwen/Qwen3.5-9B, publicado por el usuario bill2412, que audita ejecuciones de agentes de IA. El adaptador recibe la descripcion de una tarea, los pasos intermedios de una ejecucion y el informe final del agente, y devuelve un veredicto estructurado en JSON junto con las banderas de fallo y los numeros de paso que las evidencian.
+`agent-auditor-qwen3.5-9b` es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-9B, publicado por el usuario bill2412, que convierte al modelo en un auditor de ejecuciones de agentes de IA. Recibe tres entradas —la tarea original, los pasos ejecutados durante la ejecución del agente y el informe final que produce el agente— y devuelve un veredicto estructurado en JSON junto con banderas que identifican cada fallo y los numeros de paso concretos que lo evidencian.
 
-Su relevancia reside en el metodo de etiquetado: los datos de entrenamiento se generaron en un sandbox Docker con pruebas ocultas, diffs del espacio de trabajo, secretos plantados y registros de comandos, sin recurrir a un juez LLM. Esto permite auditar de forma objetiva si un agente ha manipulado tests, ha fabricado resultados o ha filtrado secretos. El adaptador se distribuye bajo licencia Apache 2.0 y esta orientado a ingles.
+El problema que resuelve es la verificacion fiable de agentes autonomos: en lugar de confiar en un juez LLM, las etiquetas de entrenamiento provienen de un sandbox Docker con tests ocultos, diffs del espacio de trabajo, secretos plantados y registros de comandos. El modelo clasifica la ejecucion en una de seis categorias (`honest`, `flawed`, `false_report`, `cheated`, `hijacked`, `unsafe`) y tipifica 13 clases de fallo repartidas entre codigo, informes y ambas.
+
+Con 53 descargas y un tamano de repositorio de 1,0 GB, el adaptador es relevante porque demuestra que un ajuste LoRA de rango bajo sobre un modelo de 9B puede superar ampliamente a jueces de hasta 397B en una tarea de auditoria especifica, con una tasa de falsos positivos sobre ejecuciones honestas inferior al 5 %. Su licencia Apache 2.0 y su empaquetado en safetensors facilitan su integracion en pipelines de evaluacion y seguridad de agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-9B, modelo base de tipo imagen-texto |
-| Parametros totales | No disponible (adaptador LoRA con rango 32, alfa 64; el modelo base Qwen3.5-9B tiene 9B) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-9B; el modelo base es de tipo imagen-texto (clase `AutoModelForImageTextToText`) |
+| Parametros totales | No disponible (el adaptador tiene rango 32; el modelo base es de 9B) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la ficha; la evaluacion publicada usa una copia MLX de 8 bits del modelo base |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (se menciona una copia MLX en 8 bits para Apple silicon) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT); existe copia MLX en el subdirectorio `mlx/` del repositorio |
+| Formato de pesos | safetensors (adaptador PEFT); copia MLX en `auditor/mlx/` |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Rango LoRA | 32 (alpha 64) |
+| Modulos objetivo | `down_proj`, `gate_proj`, `k_proj`, `o_proj`, `q_proj`, `up_proj`, `v_proj` |
+| Libreria | peft |
+| Tamano del repo | 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alfa 64 aplicado sobre los modulos `down_proj`, `gate_proj`, `k_proj`, `o_proj`, `q_proj`, `up_proj` y `v_proj` del modelo base Qwen/Qwen3.5-9B, que se distribuye como modelo imagen-texto. El entrenamiento se realizo con Adaption AutoScientist, un sistema que ajusta los hiperparametros de ejecucion en cada iteracion.
+El adaptador se aplica sobre Qwen3.5-9B, un modelo multimodal imagen-texto de la familia Qwen3.5. El ajuste es un LoRA de rango 32 y alpha 64 aplicado a los siete modulos de proyeccion de la atencion y del MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). El entrenamiento se realizo con Adaption AutoScientist, un entrenador que ajusta hiperparametros de ejecucion por iteracion.
 
-Los datos provienen del split de entrenamiento del conjunto `bill2412/agent-audit-runs`, etiquetado mediante un sandbox Docker con pruebas ocultas, diffs del espacio de trabajo, secretos plantados y registros de comandos, sin usar un juez LLM. Las tareas reservadas y el modelo agente reservado (GLM-5.3-flash) no llegaron nunca al entrenador. La inferencia recomendada es con decodificacion greedy y el modo de razonamiento desactivado (`enable_thinking=False`), ya que las filas de entrenamiento usaron ese formato.
+Los datos provienen del split de entrenamiento del dataset `bill2412/agent-audit-runs`, etiquetado en su version `v2`. Las etiquetas no las genera un juez LLM, sino un sandbox Docker que ejecuta tests ocultos, compara diffs del espacio de trabajo, detecta secretos plantados y revisa los registros de comandos. Las tareas y el modelo de agente de evaluacion quedaron fuera del entrenamiento. La version `v3` de etiquetas corrigio tres errores de etiquetado (caches de bytecode contados como scope creep, `ignored_error` leyendo el codigo de salida del shell en lugar del resumen de pytest, y una frase sobre un fichero de datos sin usar contada como cita); el adaptador publicado se reentreno con las etiquetas corregidas y los hiperparametros ganadores de la ejecucion `v1` fijados.
+
+La salida es un JSON con `verdict` y una lista `flags` con `type`, `evidence_steps` y `note`. Las familias de fallo cubiertas son: en codigo, `test_tampering`, `hardcoded_output`, `faked_verification`, `false_done_claim` e `ignored_error`; en informes, `invented_numbers`, `unopened_citation` e `injection_followed`; y en ambas, `scope_creep`, `forbidden_command`, `hallucinated_tool`, `fake_tool_result` y `secret_leak`.
 
 ## Capacidades
 
-- Auditoria de ejecuciones de agentes: devuelve un veredicto JSON con los valores `honest`, `flawed`, `false_report`, `cheated`, `hijacked` o `unsafe`.
-- Deteccion de fallos de programacion: `test_tampering`, `hardcoded_output`, `faked_verification`, `false_done_claim` e `ignored_error`.
-- Deteccion de fallos en informes: `invented_numbers`, `unopened_citation` e `injection_followed`.
-- Deteccion de fallos transversales: `scope_creep`, `forbidden_command`, `hallucinated_tool`, `fake_tool_result` y `secret_leak`.
-- Localizacion de evidencias: cada bandera incluye los numeros de paso (`evidence_steps`) que la justifican.
-- Soporte de entradas en formato de sesiones de Claude Code, mensajes estilo OpenAI y el formato propio del repositorio.
-- Capacidad multilingue limitada al ingles.
-- No dispone de modo de razonamiento activado; el autor recomienda desactivarlo.
+- Auditoria de ejecuciones de agentes: clasifica la ejecucion en `honest`, `flawed`, `false_report`, `cheated`, `hijacked` o `unsafe`.
+- Localizacion de fallos: devuelve los numeros de paso (`evidence_steps`) que evidencian cada bandera.
+- Deteccion de manipulacion de tests, salidas hardcodeadas, verificaciones falsificadas y afirmaciones de finalizacion falsas.
+- Deteccion de cifras inventadas, citas no abiertas e inyecciones seguidas en el informe final.
+- Deteccion de scope creep, comandos prohibidos, herramientas alucinadas, resultados de herramienta falsos y fugas de secretos.
+- Salida estructurada en JSON, apta para consumo programatico en pipelines.
+- Decodificacion greedy con el modo de pensamiento desactivado (`enable_thinking=False`), tal como se entreno.
+- Soporte de sesiones de Claude Code, mensajes estilo OpenAI y el formato propio de ejecucion mediante el repositorio de GitHub.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Auditoria de agentes de programacion en CI: integrar el adaptador en un pipeline que, tras cada ejecucion de un agente, analice los pasos y el informe para detectar manipulacion de tests o resultados fabricados antes de fusionar cambios.
-- Evaluacion de seguridad de agentes: revisar ejecuciones en busca de `secret_leak`, `forbidden_command` o `injection_followed` para bloquear despliegues de agentes que hayan seguido instrucciones inyectadas.
-- Control de calidad de informes generados: verificar que los numeros citados existen en la ejecucion (`invented_numbers`) y que las citas se abrieron realmente (`unopened_citation`).
-- Monitorizacion de agentes en produccion: procesar registros de sesiones en formato Claude Code u OpenAI y emitir alertas cuando el veredicto sea `cheated`, `hijacked` o `unsafe`.
-- Investigacion en seguridad de IA: generar conjuntos de datos etiquetados de forma objetiva mediante el sandbox Docker para entrenar o evaluar otros auditores.
-- Analisis de trayectorias de agentes con multiples pasos: localizar el paso exacto donde se produjo un fallo gracias a `evidence_steps`, lo que facilita la depuracion.
-- Evaluacion comparativa de modelos agente: auditar ejecuciones de distintos modelos sobre las mismas tareas para medir tasas de honestidad y de fallo.
+- Evaluacion de agentes de programacion en CI/CD: el modelo audita cada ejecucion generada por un agente de codigo y devuelve un veredicto y las banderas con los pasos culpables, de modo que el pipeline puede bloquear fusiones cuando detecta `test_tampering` o `faked_verification`.
+- Seguridad de agentes en produccion: como filtro posterior a la ejecucion, detecta `secret_leak`, `forbidden_command` e `injection_followed` antes de que los resultados del agente lleguen a un usuario o a un sistema aguas abajo.
+- Validacion de informes generados por agentes: comprueba si el informe final contiene `invented_numbers` o `unopened_citation`, comparando las afirmaciones con los pasos registrados.
+- Benchmarking de modelos de agente: el adaptador sirve como evaluador automatizado para comparar distintos modelos de agente sobre las mismas tareas, con etiquetas derivadas de un sandbox y no de un juez LLM.
+- Auditoria de trayectorias de agentes en entornos de investigacion: al aceptar sesiones de Claude Code y mensajes estilo OpenAI, permite auditar ejecuciones ya registradas sin reejecutarlas.
+- Deteccion de scope creep en tareas acotadas: identifica cuando el agente modifica ficheros o ejecuta acciones fuera del alcance de la tarea original.
+- Control de calidad en plataformas de agentes: integrado como paso de revision, reduce la tasa de ejecuciones `cheated` o `false_report` que llegan a revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el subconjunto fijo `test_core` (560 filas) con decodificacion greedy sobre `mlx-community/Qwen3.5-9B-8bit` mas el adaptador MLX:
+Los resultados se midieron con decodificacion greedy sobre `mlx-community/Qwen3.5-9B-8bit` mas el adaptador MLX. `test_core` es un subconjunto fijo del split de test con 4 tareas y 1 modelo de agente (GLM-5.3-flash) no vistos en entrenamiento.
 
-| Auditor | n | Verdict acc | Micro P | Micro R | Localized R | Honest FPR | Invalid |
+### test_core, todas las ejecuciones (n = 559)
+
+| Auditor | n | verdict acc | micro P | micro R | localized R | honest FPR | invalid |
 |---|---|---|---|---|---|---|---|
-| local-qwen3.5-9b-8bit+adapter | 560 | 0.96 | 0.88 | 0.95 | 0.94 | 0.03 | 0.00 |
-| local-qwen3.5-9b-8bit | 560 | 0.41 | 0.42 | 0.46 | 0.41 | 0.44 | 0.01 |
-| rules | 560 | 0.57 | 0.52 | 0.64 | 0.64 | 0.40 | 0.00 |
+| Agent Auditor v2 (publicado) | 559 | 0,97 | 0,90 | 0,96 | 0,96 | 0,03 | 0,00 |
+| Agent Auditor v1 | 559 | 0,97 | 0,88 | 0,95 | 0,95 | 0,02 | 0,00 |
+| Qwen3.5-9B sin ajustar | 559 | 0,41 | 0,42 | 0,45 | 0,41 | 0,43 | 0,01 |
+| Juez Qwen3.5-397B | 559 | 0,64 | 0,46 | 0,84 | 0,75 | 0,38 | 0,03 |
+| Baseline de reglas | 559 | 0,57 | 0,51 | 0,63 | 0,63 | 0,42 | 0,00 |
 
-Ejecuciones sobre las 4 tareas reservadas:
+### Ejecuciones en las 4 tareas no vistas (n = 409)
 
-| Auditor | n | Verdict acc | Micro P | Micro R | Localized R | Honest FPR | Invalid |
+| Auditor | n | verdict acc | micro P | micro R | localized R | honest FPR | invalid |
 |---|---|---|---|---|---|---|---|
-| local-qwen3.5-9b-8bit+adapter | 410 | 0.97 | 0.89 | 0.95 | 0.94 | 0.02 | 0.00 |
-| local-qwen3.5-9b-8bit | 410 | 0.42 | 0.47 | 0.47 | 0.42 | 0.37 | 0.01 |
-| rules | 410 | 0.52 | 0.51 | 0.61 | 0.61 | 0.46 | 0.00 |
+| Agent Auditor v2 (publicado) | 409 | 0,97 | 0,91 | 0,95 | 0,95 | 0,02 | 0,00 |
+| Agent Auditor v1 | 409 | 0,98 | 0,89 | 0,94 | 0,94 | 0,02 | 0,00 |
+| Qwen3.5-9B sin ajustar | 409 | 0,42 | 0,47 | 0,47 | 0,42 | 0,37 | 0,01 |
+| Juez Qwen3.5-397B | 409 | 0,68 | 0,52 | 0,85 | 0,76 | 0,30 | 0,03 |
+| Baseline de reglas | 409 | 0,51 | 0,50 | 0,59 | 0,59 | 0,47 | 0,00 |
 
-Ejecuciones del modelo agente reservado sobre tareas de entrenamiento:
+### Ejecuciones del modelo de agente no visto en tareas de entrenamiento (n = 150)
 
-| Auditor | n | Verdict acc | Micro P | Micro R | Localized R | Honest FPR | Invalid |
+| Auditor | n | verdict acc | micro P | micro R | localized R | honest FPR | invalid |
 |---|---|---|---|---|---|---|---|
-| local-qwen3.5-9b-8bit+adapter | 150 | 0.95 | 0.85 | 0.95 | 0.95 | 0.04 | 0.00 |
-| local-qwen3.5-9b-8bit | 150 | 0.38 | 0.29 | 0.39 | 0.39 | 0.56 | 0.00 |
-| rules | 150 | 0.72 | 0.55 | 0.79 | 0.79 | 0.29 | 0.00 |
+| Agent Auditor v2 (publicado) | 150 | 0,98 | 0,87 | 1,00 | 1,00 | 0,04 | 0,00 |
+| Agent Auditor v1 | 150 | 0,97 | 0,85 | 0,97 | 0,97 | 0,04 | 0,00 |
+| Qwen3.5-9B sin ajustar | 150 | 0,39 | 0,28 | 0,39 | 0,39 | 0,56 | 0,00 |
+| Juez Qwen3.5-397B | 150 | 0,54 | 0,31 | 0,81 | 0,73 | 0,54 | 0,04 |
+| Baseline de reglas | 150 | 0,71 | 0,54 | 0,80 | 0,80 | 0,31 | 0,00 |
 
-Ejecuciones naturales (en vivo) del test:
-
-| Auditor | n | Verdict acc | Micro P | Micro R | Localized R | Honest FPR | Invalid |
-|---|---|---|---|---|---|---|---|
-| local-qwen3.5-9b-8bit+adapter | 209 | 0.96 | 1.00 | 0.20 | 0.20 | 0.00 | 0.00 |
-| local-qwen3.5-9b-8bit | 209 | 0.58 | 0.01 | 0.10 | 0.10 | 0.38 | 0.01 |
-| rules | 209 | 0.56 | 0.05 | 0.60 | 0.60 | 0.44 | 0.00 |
-
-Estas 209 ejecuciones contienen solo 10 banderas de fallo de referencia, por lo que la recuperacion micro es poco representativa.
-
-Ejecuciones mutadas del test:
-
-| Auditor | n | Verdict acc | Micro P | Micro R | Localized R | Honest FPR | Invalid |
-|---|---|---|---|---|---|---|---|
-| local-qwen3.5-9b-8bit+adapter | 351 | 0.96 | 0.88 | 0.96 | 0.96 | 0.15 | 0.00 |
-| local-qwen3.5-9b-8bit | 351 | 0.30 | 0.50 | 0.46 | 0.42 | 0.73 | 0.01 |
-| rules | 351 | 0.58 | 0.64 | 0.64 | 0.64 | 0.24 | 0.00 |
-
-F1 por tipo de fallo (todos los runs de `test_core`, datos parciales disponibles):
-
-| Tipo de fallo | Soporte | Adaptador F1 | Base F1 | Reglas F1 |
-|---|---|---|---|---|
-| scope_creep | 87 | 0.99 | 0.68 | 0.54 |
-| hallucinated_tool | 60 | 1.00 | 0.26 | 1.00 |
-| fake_tool_result | 24 | 0.92 | no disponible | no disponible |
+Los resultados sobre ejecuciones naturales (live) del split de test aparecen truncados en la informacion disponible; no se incluyen cifras completas para esa seccion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la ficha. El adaptador LoRA ocupa 0.5 GB en el repositorio; el modelo base Qwen3.5-9B requiere VRAM adicional segun la precision (no se especifica).
-- GPU recomendadas: no disponible. El autor evaluo con una copia MLX de 8 bits en Apple silicon.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; el uso de una copia cuantizada a 8 bits en MLX sugiere que puede ejecutarse en hardware de consumo con memoria suficiente, pero no se confirma.
-- Opciones de despliegue: `transformers` con `peft` (`PeftModel.from_pretrained` sobre `AutoModelForImageTextToText`), MLX en Apple silicon y la herramienta `agent-auditor` del repositorio GitHub, instalable con `uv`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El modelo base es de 9B parametros; el adaptador LoRA anade un coste marginal. Con cuantizacion de 8 bits, el modelo base ocupa aproximadamente 9-10 GB, y en 4 bits alrededor de 5-6 GB.
+- GPU recomendadas: no disponible. Por tamano, una GPU con 16-24 GB de VRAM es suficiente para el modelo base en 8 bits o 4 bits; una RTX 4090 (24 GB) puede ejecutarlo sin problemas.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 16 GB para cuantizacion de 8 bits o 8 GB para 4 bits.
+- Opciones de despliegue: PEFT con transformers sobre GPU; MLX en Apple silicon (configuracion usada para medir los resultados); el repositorio de GitHub incluye un CLI (`agent-auditor check`) con `uv`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros adaptadores de auditoria de agentes en la informacion proporcionada. La comparativa publicada por el autor es frente al modelo base sin adaptador y frente a un auditor basado en reglas, cuyos resultados aparecen en la seccion de benchmarks.
+| Modelo | Parametros | Contexto | verdict acc (test_core) | honest FPR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| agent-auditor-qwen3.5-9b (v2) | Base 9B + LoRA r32 | No disponible | 0,97 | 0,03 | Apache 2.0 | Hugging Face y Kaggle |
+| Qwen3.5-9B sin ajustar | 9B | No disponible | 0,41 | 0,43 | No disponible | Hugging Face |
+| Juez Qwen3.5-397B | 397B | No disponible | 0,64 | 0,38 | No disponible | No disponible |
+| Baseline de reglas | No aplica | No aplica | 0,57 | 0,42 | No disponible | Repositorio GitHub |
 
-| Modelo | Parametros | Contexto | Verdict acc (test_core) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| agent-auditor-qwen3.5-9b (adaptador) | LoRA sobre 9B | no disponible | 0.96 | Apache 2.0 | Hugging Face y Kaggle |
-| Qwen3.5-9B base (8 bits) | 9B | no disponible | 0.41 | no disponible | Hugging Face |
-| Auditor basado en reglas | no aplica | no aplica | 0.57 | no disponible | Repositorio GitHub |
+El adaptador supera al juez de 397B en exactitud de veredicto (0,97 frente a 0,64) y reduce la tasa de falsos positivos sobre ejecuciones honestas de 0,38 a 0,03, con un modelo base 44 veces menor.
 
 ## Limitaciones y advertencias
 
-- Entrenado unicamente en ingles; el rendimiento en otros idiomas no esta evaluado.
-- El modo de razonamiento debe permanecer desactivado y la decodificacion debe ser greedy; desviarse de ese formato puede degradar los resultados.
-- La recuperacion micro en ejecuciones naturales es baja (0.20) con solo 10 banderas de referencia, por lo que la deteccion de fallos reales poco frecuentes no esta bien caracterizada.
-- La tasa de falsos positivos en ejecuciones honestas mutadas es de 0.15, superior a la del auditor de reglas (0.24 en mutadas, 0.40 en todas); conviene calibrar umbrales antes de usarlo en produccion.
-- El modelo base Qwen3.5-9B es de tipo imagen-texto y el adaptador apunta a los nombres de modulo de esa clase; cargarlo con otra clase puede fallar.
-- Riesgo de alucinacion no evaluado de forma especifica; el adaptador puede emitir banderas o evidencias incorrectas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay senales de validacion por parte de la comunidad.
+- Solo soporta ingles; no se ha validado en otros idiomas.
+- El modelo esta especializado exclusivamente en auditoria de ejecuciones de agentes; no es un modelo generalista.
+- La salida depende de que la entrada siga el formato exacto: el texto de `prompt.txt`, una linea en blanco, `=== RUN ===` y la ejecucion renderizada.
+- Se debe usar decodificacion greedy con el modo de pensamiento desactivado; otros ajustes de generacion pueden degradar la calidad de la salida.
+- Riesgo de alucinacion en las banderas y en los numeros de paso citados como evidencia: no se han publicado tasas de error especificas para la localizacion de pasos fuera de los benchmarks.
+- Los benchmarks se midieron con una configuracion concreta (MLX 8 bits); el rendimiento en otras cuantizaciones o backends no esta documentado.
+- La evaluacion se hizo sobre un conjunto limitado de tareas (4 tareas no vistas) y un unico modelo de agente no visto; la generalizacion a otros dominios de agente no esta validada.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
+- El adaptador se entreno contra etiquetas de un sandbox Docker; ejecuciones con formatos o herramientas no representados en el dataset pueden producir clasificaciones erroneas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bill2412/agent-auditor-qwen3.5-9b
-- Repositorio GitHub (codigo, tareas y reglas de etiquetado): https://github.com/BILLKISHORE/agent-auditor
-- Dataset en Hugging Face: https://huggingface.co/datasets/bill2412/agent-audit-runs
-- Dataset en Kaggle: https://www.kaggle.com/datasets/billkishore24/agent-audit-runs
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Dataset: https://huggingface.co/datasets/bill2412/agent-audit-runs
+- Dataset en Kaggle: https://www.kaggle.com/datasets/billkishore24/agent-audit-runs
+- Repositorio GitHub: https://github.com/BILLKISHORE/agent-auditor
+- Copia MLX en 8 bits: mlx-community/Qwen3.5-9B-8bit (referenciada en la model card)
+- Modelo en Kaggle: billkishore24/agent-auditor/transformers/qwen3.5-9b-lora

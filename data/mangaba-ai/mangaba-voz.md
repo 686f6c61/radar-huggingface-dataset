@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Mangaba-Voz es un modelo de reconocimiento automatico del habla (ASR) para portugues, publicado por Mangaba AI. Se trata de un fine-tuning de openai/whisper-small (244 M de parametros) sobre el corpus google/fleurs en portugues de Brasil, con el objetivo de ofrecer transcripcion con puntuacion y mayusculas que funcione tanto en CPU como en GPU. El modelo se distribuye en formato safetensors y con licencia Apache-2.0.
+Mangaba Voz es un modelo de reconocimiento automatico del habla (ASR) en portugues desarrollado por Mangaba AI, una iniciativa brasileña orientada a IA soberana y despliegue on-premises. El modelo se presenta como una evaluacion en portugues de Brasil de los pesos de `openai/whisper-small` (Apache-2.0), con 241.734.912 parametros y un tamaño de repositorio de 1,0 GB.
 
-La relevancia del modelo reside en su rendimiento medido: sobre el split pt_br de FLEURS (919 frases), reporta un WER del 7,6 %, frente al 13,95 % de la variante de 74 M y al 24,4 % de la de 39 M. Es, por tanto, una opcion intermedia en coste computacional para transcripcion en portugues, sin necesidad de infraestructura de gran escala.
+El modelo resuelve la transcripcion de voz a texto en portugues con puntuacion y mayusculas, y puede ejecutarse tanto en CPU como en GPU. Su relevancia radica en que ofrece una referencia cuantificada de rendimiento en FLEURS pt_br (7,6 % de WER) frente a versiones mas pequeñas de la misma familia (39 M y 74 M), lo que facilita la seleccion de tamaño para aplicaciones de transcripcion en produccion.
 
-Conviene senalar una particularidad importante: la model card indica que los pesos son los de openai/whisper-small "sin alteracion", y que el trabajo de Mangaba AI consiste en la evaluacion y el reporte en portugues de Brasil. Es decir, el valor anadido declarado es la medicion y la guia de uso, no un ajuste adicional de los pesos.
+No se describe una arquitectura propia ni un proceso de entrenamiento nuevo: la model card indica explicitamente que los pesos son los de `openai/whisper-small` sin alteracion, evaluados por Mangaba AI en portugues de Brasil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), segun el modelo base openai/whisper-small |
-| Parametros totales | 241.734.912 (244 M) |
+| Arquitectura | Whisper (encoder-decoder transformer para ASR), base `openai/whisper-small` |
+| Parametros totales | 241.734.912 (244 M segun la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 segundos por segmento; para audio mas largo se recomienda `chunk_length_s=30` |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; no se documentan variantes GGUF/ONNX) |
-| Idiomas soportados | Portugues (pt), con evaluacion especifica en portugues de Brasil (pt_br) |
-| Licencia | Apache-2.0 |
+| Longitud de contexto | no disponible (ventana de audio de 30 s por defecto; se recomienda `chunk_length_s=30` para audios mas largos) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | pt (portugues, con evaluacion en pt-BR) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 1,0 GB |
-| Pipeline | automatic-speech-recognition |
-| Modelo base | openai/whisper-small |
-| Dataset de evaluacion | google/fleurs (CC BY 4.0) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Whisper en su variante small: un transformer encoder-decoder con atencion estandar, disenado para mapear espectrogramas de audio a tokens de texto. El modelo base fue entrenado por OpenAI con un corpus multilingue debilmente supervisado de gran escala; la model card de Mangaba-Voz no detalla el numero de tokens ni la composicion exacta de ese corpus, por lo que esos datos deben consultarse en la documentacion de openai/whisper-small.
+El modelo emplea la arquitectura Whisper de OpenAI en su variante `small`, un transformer encoder-decoder diseñado para transcripcion de voz. La model card no documenta un proceso de entrenamiento o fine-tuning propio: afirma que los pesos son los de `openai/whisper-small` (Apache-2.0) sin alteracion, y que Mangaba AI los ha evaluado en portugues de Brasil.
 
-En cuanto al ajuste, la model card afirma explicitamente que los pesos publicados son los de openai/whisper-small sin alteracion. El trabajo de Mangaba AI se centra en la evaluacion sobre FLEURS pt_br y en la documentacion de uso (puntuacion, mayusculas, gestion de audio largo mediante chunking). No se documentan en la informacion disponible procesos de RLHF, DPO ni tecnicas de decodificacion especulativa.
+La evaluacion se realizo sobre el conjunto FLEURS pt_br de Google (CC BY 4.0), compuesto por 919 frases leidas por hablantes brasileños, midiendo la tasa de error por palabra (WER) con texto en minusculas y sin puntuacion. No se detallan en la informacion disponible datos de tokens de entrenamiento, composicion del dataset ni tecnicas de RLHF/DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en portugues, con puntuacion y mayusculas.
-- Procesamiento de audio por segmentos de hasta 30 segundos; audio mas largo mediante chunking (`chunk_length_s=30`).
+- Transcripcion de voz a texto en portugues (pt-BR) con puntuacion y mayusculas.
+- Reconocimiento automatico del habla mediante el pipeline `automatic-speech-recognition` de Transformers.
 - Ejecucion en CPU o GPU, segun la model card.
-- Salida de texto plano a traves de `transformers.pipeline("automatic-speech-recognition")`.
-- Soporte de los parametros `language="pt"` y `task="transcribe"` en la generacion.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio mas alla del propio ASR.
-- No se documentan capacidades multilingues mas alla del portugues en la evaluacion realizada.
+- Procesamiento de audios de mas de 30 segundos mediante chunking (`chunk_length_s=30`).
+- Soporte de seleccion de idioma y tarea mediante `generate_kwargs` (`language: pt`, `task: transcribe`).
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y entrevistas en portugues: el modelo genera texto con puntuacion y mayusculas directamente, lo que reduce el postprocesado; para sesiones largas se segmenta el audio con `chunk_length_s=30`.
-- Subtitulado de contenido audiovisual en portugues de Brasil: al ejecutarse en CPU o GPU, puede integrarse en pipelines de postproduccion sin requerir hardware dedicado de gama alta.
-- Generacion de actas y notas de voz: el modelo convierte grabaciones de voz en texto utilizable como borrador, adecuado para flujos internos donde el WER del 7,6 % en habla leida es aceptable.
-- Indexacion y busqueda de archivos de audio: transcribir un archivo de grabaciones permite construir un indice de texto sobre el que aplicar busqueda; el tamano de 244 M facilita procesar lotes en una sola GPU de consumo.
-- Accesibilidad: conversion de audio a texto para personas con dificultades auditivas en contenido en portugues, con la ventaja de que el modelo cabe en entornos modestos.
-- Prototipado rapido de asistentes de voz en portugues: al cargarse con `transformers` en pocas lineas, sirve como linea base medible antes de invertir en modelos mayores.
-- Evaluacion comparativa de ASR en portugues: el modelo y su metodologia de medicion (WER sobre FLEURS pt_br, texto en minusculas y sin puntuacion) sirven como referencia reproducible para comparar alternativas.
+- Transcripcion de reuniones y entrevistas: el modelo puede convertir audio en texto en portugues con puntuacion y mayusculas, y con `chunk_length_s=30` admite grabaciones de duracion arbitraria troceando el audio en ventanas.
+- Generacion de subtitulos y actas: al producir texto con puntuacion y mayusculas, reduce el postprocesado necesario para publicar transcripciones legibles.
+- Atencion al cliente con registro de llamadas: puede transcribir conversaciones grabadas en pt-BR para su archivado y analisis posterior, aunque la model card advierte que las llamadas telefonicas y entornos ruidosos deben medirse con audio real del caso de uso.
+- Indexacion y busqueda de contenido audiovisual: la transcripcion permite generar texto buscable a partir de podcasts, videos o grabaciones internas en portugues.
+- Despliegue on-premises en entornos empresariales brasileños: al ejecutarse en CPU o GPU y estar bajo Apache-2.0, encaja en escenarios con requisitos de soberania de datos y sin salida a la nube.
+- Prototipado rapido de aplicaciones de voz: con 244 M de parametros y carga directa via `pipeline`, es adecuado para validar flujos de ASR en portugues antes de escalar a modelos mayores.
+- Accesibilidad: generacion de transcripciones para contenido en portugues dirigido a personas con discapacidad auditiva.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre FLEURS pt_br (919 frases leidas por hablantes brasilenos; WER calculado con texto en minusculas y sin puntuacion):
+Evaluacion en FLEURS portugues de Brasil (919 frases, WER con texto en minusculas y sin puntuacion):
 
 | Modelo | Parametros | WER (FLEURS pt_br) |
 |---|---|---|
 | Version de 39 M | 39 M | 24,4 % |
 | Version de 74 M | 74 M | 13,95 % |
-| Mangaba-Voz | 244 M | 7,6 % |
+| Mangaba Voz | 244 M | 7,6 % |
 
-No se han publicado en la informacion disponible resultados de otros benchmarks (p. ej. MMLU, HumanEval o GSM8K, no aplicables a un modelo ASR) ni mediciones de latencia o throughput.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 244 M de parametros, los pesos en safetensors ocupan aproximadamente 1 GB, por lo que la inferencia en fp32 requiere del orden de 1 GB de VRAM mas el overhead de activaciones.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, una GPU de consumo con al menos 2-4 GB de VRAM deberia ser suficiente.
-- Cabe en GPU de consumo: si, segun el tamano del modelo; la model card afirma que funciona en CPU o GPU.
-- Opciones de despliegue: `transformers` pipeline (documentado en la model card); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y el repo no incluye pesos GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 241.734.912 parametros en safetensors (repo de 1,0 GB), la inferencia en precision completa requiere del orden de 1 GB de memoria para los pesos, mas overhead de activaciones.
+- GPU recomendadas: no disponible; la model card solo indica que funciona en CPU o GPU.
+- Compatibilidad con GPU de consumo: no se especifica, pero el tamaño de 244 M de parametros es compatible con GPU de consumo de gama media y alta.
+- Opciones de despliegue: pipeline `automatic-speech-recognition` de Transformers (documentado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / audio | WER FLEURS pt_br | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba-Voz | 244 M | Segmentos de 30 s | Whisper-small evaluado en pt_br | Apache-2.0 | Hugging Face |
-| openai/whisper-small | 244 M | Segmentos de 30 s | ASR multilingue | Apache-2.0 | Hugging Face |
-| Version de 74 M (Mangaba) | 74 M | Segmentos de 30 s | ASR en portugues, menor coste | no disponible en la informacion | Referenciada en la model card |
-| Version de 39 M (Mangaba) | 39 M | Segmentos de 30 s | ASR en portugues, minimo coste | no disponible en la informacion | Referenciada en la model card |
+| Mangaba Voz | 244 M | 30 s por ventana (chunking disponible) | 7,6 % | apache-2.0 | Hugging Face |
+| Version de 39 M (familia Whisper) | 39 M | no disponible | 24,4 % | no disponible | no disponible |
+| Version de 74 M (familia Whisper) | 74 M | no disponible | 13,95 % | no disponible | no disponible |
+| openai/whisper-small | 244 M | 30 s por ventana | no disponible | apache-2.0 | Hugging Face |
 
-Las variantes de 39 M y 74 M se citan en la model card como terminos de comparacion de WER; no se detalla su licencia ni su identificador de repositorio en la informacion disponible. No se aportan comparaciones con otros modelos ASR de terceros.
+La comparativa se limita a las versiones de 39 M y 74 M reportadas en la propia model card y al modelo base `openai/whisper-small`. No se dispone de datos de otros modelos ASR comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Nombres propios extranjeros son el error mas frecuente: la model card cita el ejemplo de "Giancarlo Fisichella" transcrito como "Shen Carlos Fiziquela".
-- El WER penaliza diferencias de grafia de numeros (por ejemplo, "seculo 3" frente a "seculo III"), lo que puede inflar la tasa de error percibida.
-- La evaluacion se realizo sobre habla leida y limpia; llamadas telefonicas y entornos ruidosos deben medirse con audio del propio caso de uso antes de adoptar el modelo en produccion.
-- La model card indica que los pesos son los de openai/whisper-small sin alteracion; conviene verificar el alcance real del ajuste antes de asumir mejoras especificas en portugues.
-- El modelo solo se evalua en portugues; no hay evidencia publicada de rendimiento en otros idiomas.
-- La titularidad del ajuste y del card se atribuye a Mangaba AI, con la nota de que la empresa esta en constitucion y la titularidad figura a nombre del fundador, Dheiver Santos; el modelo base sigue la licencia Apache-2.0 de OpenAI.
-- La licencia Apache-2.0 permite uso comercial, pero debe conservarse la atribucion correspondiente y revisarse las condiciones del modelo base.
-- Riesgo de alucinacion en la transcripcion: como todo modelo generativo de ASR, puede producir texto plausible no presente en el audio, especialmente con ruido o audio de baja calidad.
+- Nombres propios extranjeros son el error mas comun: la model card cita el ejemplo de "Giancarlo Fisichella" transcrito como "Shen Carlos Fiziquela".
+- El WER cuenta como error diferencias de grafia de numeros ("seculo 3" frente a "seculo III").
+- La evaluacion se realizo sobre habla leida y limpia; llamadas telefonicas y ambientes ruidosos deben medirse con audio del propio uso.
+- Los pesos corresponden a `openai/whisper-small` sin alteracion, por lo que las limitaciones del modelo base en portugues aplican igualmente.
+- La model card declara que el ajuste, los pesos resultantes y el card son propiedad intelectual de Mangaba AI, con titularidad registrada a nombre del fundador hasta la apertura del CNPJ; el modelo base sigue la licencia apache-2.0 de sus autores.
+- No se documentan sesgos especificos ni datos sobre alucinacion en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Voz
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Dataset de evaluacion: https://huggingface.co/datasets/google/fleurs
-- Informe de Mangaba AI: https://www.mangaba.ia.br/artigos/transcricao-de-voz-portugues
-- Sitio de Mangaba AI: https://mangaba.ia.br
+- Coleccion "Modelos de tarefa" de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-de-tarefa-6b0c19c9f9d501e3a87187e4
+- Organizacion en Hugging Face: https://huggingface.co/mangaba-ai
+- Relatorio de evaluacion: https://www.mangaba.ia.br/artigos/transcricao-de-voz-portugues
+- Web de Mangaba AI: https://mangaba.ia.br
+- Dataset de evaluacion: google/fleurs (referenciado en la model card; sin URL directa en la informacion disponible)

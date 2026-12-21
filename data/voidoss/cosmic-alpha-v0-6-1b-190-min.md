@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Cosmic Alpha v0.6 (checkpoint `190-min`) es un modelo de lenguaje de ~980 millones de parámetros desarrollado por VoidOSS (autor: Talmeez Ahmad) bajo licencia Apache-2.0. Se presenta como una arquitectura de secuencia en streaming implementada íntegramente en Rust con kernels CUDA nativos, sin PyTorch ni atención transformer clásica (`Q × K^T`). El modelo emplea un esquema Sparse MoE con 8 expertos y enrutamiento Top-2, junto con un mecanismo propietario denominado "Scoped Attention" de doble escala temporal y un contexto 2D aprendido.
+Cosmic Alpha v0.6 (checkpoint `190-min`) es un modelo de lenguaje de aproximadamente 1B de parámetros (980,63M exactos) desarrollado por Talmeez Ahmad bajo el sello VoidOSS. Se trata de un experimento de arquitectura propia denominada `Cosmic v0.6`, implementada íntegramente en Rust y CUDA nativo, sin PyTorch ni atención Transformer clásica (`Q × K^T`). El modelo combina un MoE disperso de 8 expertos con Top-2 activación por capa, atención con alcance dual (`Scoped Attention`), un contexto de rejilla 2D aprendido y un bus de recuperación denominado `knowledge.rs`.
 
-El checkpoint `190-min` corresponde a 190 minutos (3 h 10 min) de entrenamiento desde cero sobre una única GPU de consumo RTX 4060 Ti de 8 GB, con un coste de cómputo en nube declarado de 0 dólares y sin destilación ni uso de PyTorch. El corpus declarado es reducido (26,80 MB, ~59.500 ejemplos) y está centrado en código Python, JavaScript y escenas Three.js, además de ejemplos de replay para evitar olvido catastrófico.
+Su relevancia radica en el enfoque de entrenamiento: 190 minutos (3 h 10 min) de entrenamiento desde cero sobre una única GPU de consumo RTX 4060 Ti de 8 GB, con un pico de VRAM de 4,78 GB y sin destilación ni datasets tipo FineWeb-Edu. El corpus final de la etapa 4 ocupa 26,80 MB (59.500 ejemplos) con mezcla de replay y código Python/JS/Three.js. El modelo se distribuye con pesos en formato propietario `ccosmic` (checkpoint BF16 resumible de 2,86 GB) y una versión comprimida a 4 bits de 935,20 MB.
 
-Su relevancia es fundamentalmente experimental: demuestra que es posible entrenar un MoE disperso de ~1B parámetros con 320 M de parámetros activos y 4,78 GB de VRAM en hardware de consumo, con tokenizador BPE propio de 6.144 tokens y compresión de pesos a 4 bits. No obstante, se trata de un alfa temprano con capacidades acotadas y sin benchmarks estándar publicados.
+Es un modelo de nicho orientado a generación de código (Python tipado, JavaScript y escenas Three.js) y razonamiento con etiquetas think, con licencia Apache-2.0 y soporte únicamente en inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cosmic v0.6 (Sparse MoE 8E/Top-2, L=16, D=1280, F_exp=1792, KN_D=128, "Scoped Attention" en lugar de atención clásica) |
-| Parámetros totales | 980.631.040 (~980,63 M ≈ 1B) |
-| Parámetros activos | 320,03 M (Top-2 de 8 expertos SwiGLU por capa) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (checkpoint completo) y "Cosmic Compression" 4-bit Block-64 (935,20 MB) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Cosmic v0.6 (Sparse MoE 8E/Top-2, L=16, D=1280, F_exp=1792, KN_D=128), sin atención Transformer clásica |
+| Parametros totales | 980.631.040 (≈1B) |
+| Parametros activos | 320,03M por token (Top-2 de 8 expertos SwiGLU por capa) |
+| Longitud de contexto | No disponible (el modelo usa contexto de rejilla 2D aprendido y atención con alcance dual; no se especifica ventana numérica) |
+| Tipos de cuantizacion | Compresión Cosmic 4-bit Block-64 (lossless); checkpoint BF16 resumible |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.ccosmic` (checkpoint BF16 resumible) y `.ccosmic-cb` (4-bit comprimido); tokenizador `.cbpe` |
+| Formato de pesos | `ccosmic` (checkpoint BF16 resumible) y `ccosmic-cb` (compresión 4-bit Block-64); tokenizador `cbpe` |
+| Tokenizador | BPE-6144 propio en Rust (`cosmic_bpe_6144.cbpe`) |
+| VRAM de entrenamiento | 4,78 GB (RTX 4060 Ti 8 GB, sin offload a CPU) |
+| Throughput reportado | 4.653 tok/s (9.505 chars/s) |
+| Tiempo de entrenamiento | 190 minutos (3 h 10 min), 3.202 pasos acumulados, ~52,5M tokens BPE |
+| BPC de validación | 0,6979 (v3 val, sin picos); 0,7023 tras recarga en 4 bits (delta +0,0044) |
+| Tamaño del repositorio | 4,0 GB |
 
 ## Arquitectura y entrenamiento
 
-Cosmic v0.6 es una arquitectura propia de 16 capas con dimensión oculta 1280 y dimensión de feed-forward por experto de 1792, organizada como un Sparse MoE con 8 expertos SwiGLU por capa y enrutamiento Top-2, lo que da 320 M de parámetros activos por token sobre 980 M totales. En lugar de la atención transformer estándar (`Q × K^T`), el modelo usa un mecanismo denominado "Scoped Attention" de doble escala temporal, complementado por un contexto 2D aprendido y un bus de recuperación (`knowledge.rs`) que actúa como memoria. La implementación es Pure-Rust con kernels CUDA nativos (`cuda/cosmic_gpu.cu`), sin dependencia de PyTorch.
+La arquitectura `Cosmic v0.6` es un diseño propio de secuencia en streaming implementado en Rust puro con CUDA nativo. Prescinde por completo de la atención Transformer estándar (`Q × K^T`) y la sustituye por una atención con alcance dual (`Scoped Attention`) de dos escalas temporales, combinada con un contexto de rejilla 2D aprendido. El bloque MoE dispone de 8 expertos SwiGLU por capa con enrutado Top-2, lo que reduce los parámetros activos a 320,03M por token frente a los 980,63M totales. La dimensión del modelo es D=1280, con 16 capas, dimensión de expansión F_exp=1792 y KN_D=128. El entrenamiento utiliza `Cosmic Optimizer v4` con acumulación de gradientes de VRAM cero y un bus de recuperación (`knowledge.rs`) para recall quirúrgico.
 
-El entrenamiento se realizó desde cero en una RTX 4060 Ti de 8 GB, con un pico de 4,78 GB de VRAM (sin offload a CPU) y un rendimiento declarado de 4.653 tokens/s (9.505 caracteres/s). El cómputo total fue de 190 minutos, 3.202 pasos acumulados y ~52,5 M de tokens BPE, sin destilación ni FineWeb-Edu. El corpus de la etapa 4 (140 → 190 min) es de 26,80 MB (59.500 ejemplos), con ~55 % de replay, 12.000+ ejemplos reales de Python (`python_code_instructions_18k_alpaca`), algoritmos dirigidos de Python/JS y escenas Three.js ampliadas. El autor declara un `past_diff = 0.00e+00` (sin fuga de tokens futuros) y un BPC de validación final de 0,6979. El optimizador es propietario ("Cosmic Optimizer v4") con acumulación de gradientes de cero VRAM y estado INT8. No se documenta uso de RLHF o DPO.
+El entrenamiento se realizó desde cero en 190 minutos sobre una RTX 4060 Ti de 8 GB, con 3.202 pasos acumulados y ~52,5M tokens BPE procesados, sin destilación ni FineWeb-Edu. La etapa 4 (de 140 a 190 minutos) empleó un corpus v3 de 26,80 MB (59.500 ejemplos), compuesto aproximadamente por un 55% de replay y más de 12.000 ejemplos reales de Python (`python_code_instructions_18k_alpaca`), algoritmos dirigidos de Python/JS y escenas Three.js ampliadas (`InstancedMesh` para terreno voxel, portales luminosos, órbitas y física). El modelo reporta causalidad estricta verificada con `past_diff = 0.00e+00` (sin fuga de tokens futuros). La compresión 4-bit Block-64 reduce el checkpoint de 1.870,41 MB en BF16 a 935,20 MB (2,00×), con RMSE de 0,00135 y un delta de BPC de +0,0044 tras recarga en vivo.
 
 ## Capacidades
 
-- Generación de código Python tipado: funciones como `count_words(sentence: str) -> dict[str, int]`, `reverse_string`, `is_palindrome`, `remove_duplicates` o `find_max`, con razonamiento mediante etiquetas think.
-- Generación de JavaScript limpio: `clamp`, `sumArray`, `removeEvens`, sin contaminación de sintaxis Java según el autor.
-- Generación de escenas Three.js: módulos ES con `OrbitControls`, `PCFSoftShadowMap`, iluminación PBR y sombras; así como terreno voxel con `InstancedMesh`, `BoxGeometry(1,1,1)`, `Object3D` dummy y bucles anidados `x/z`.
-- Razonamiento de código de un solo paso con modo "thinking" (etiquetas think).
-- Identidad preservada: se presenta como "Cosmic Alpha v0.6" construido en Rust y CUDA por Talmeez Ahmad.
+- Generación de código Python tipado: funciones como `count_words(sentence: str) -> dict[str, int]`, `reverse_string`, `is_palindrome`, `remove_duplicates` o `find_max`, con etiquetas think de razonamiento.
+- Generación de JavaScript limpio: `clamp(value, min, max)` con `Math.min(Math.max(...))`, `sumArray`, `removeEvens`, sin contaminación de sintaxis Java.
+- Generación de escenas Three.js: módulos ES con `OrbitControls`, `PCFSoftShadowMap`, iluminación PBR y sombras de suelo.
+- Generación de terreno voxel con `InstancedMesh`: funciones `createVoxelTerrain`, `BoxGeometry(1, 1, 1)`, dummy `Object3D`, bucles anidados `x/z` y colores por bioma.
+- Razonamiento con etiquetas think en la salida.
+- Identidad preservada: se presenta como `Cosmic Alpha v0.6`, desarrollado en Rust y CUDA por Talmeez Ahmad, sin olvido catastrófico apreciable gracias a la mezcla de replay.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el autor señala que el razonamiento multi-paso es objetivo de v0.7).
-- Capacidades multilingües: solo inglés.
-- Capacidades de visión o audio: no disponibles.
-- Aritmética de varios dígitos no vista: no fiable según el propio autor.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita.
+- Capacidades multilingües: limitadas a inglés.
+- Capacidades de visión, audio o multimodalidad: no disponibles.
 
 ## Casos de uso
 
-- Generación de utilidades Python en entornos de prototipado: el modelo produce funciones tipadas pequeñas y verificables (`count_words`, `is_palindrome`, etc.), adecuadas para autocompletar snippets en un IDE o como generador de borradores que un humano revisa.
-- Generación de helpers JavaScript: funciones cortas y puras (`clamp`, `sumArray`) útiles para completar utilidades en proyectos front-end, dado que el modelo ha sido entrenado con ejemplos JS dirigidos.
-- Creación de escenas Three.js de demostración: generación de módulos ES con iluminación PBR y controles de órbita para prototipos visuales o ejemplos docentes, aprovechando el entrenamiento específico en `InstancedMesh` y terreno voxel.
-- Investigación en arquitecturas alternativas a la atención: sirve como banco de pruebas reproducible (Rust + CUDA, sin PyTorch) para estudiar Sparse MoE, "Scoped Attention" y compresión 4-bit en hardware de consumo.
-- Experimentación con entrenamiento de bajo VRAM: el checkpoint resumible y el optimizador de cero VRAM permiten reproducir el pipeline completo en una RTX 4060 Ti de 8 GB, útil para docencia o validación de técnicas de ahorro de memoria.
-- Evaluación de compresión de pesos: el formato `.ccosmic-cb` de 4 bits (935 MB frente a 1.870 MB en BF16, RMSE 0,00135) permite estudiar el impacto de la cuantización en un modelo pequeño con métricas de BPC declaradas.
-- Generación de código en pipelines de CI/CD: no recomendable en producción por la ausencia de benchmarks y tool calling; solo viable como generador de borradores con revisión humana.
+- Generación de funciones Python tipadas en pipelines de datos: el modelo produce firmas con anotaciones de tipo (`str`, `dict[str, int]`) y lógica verificable, adecuado para prototipado rápido de utilidades de procesamiento de texto en scripts internos.
+- Creación de escenas Three.js para prototipos web 3D: genera módulos ES con `OrbitControls`, sombras PCF y materiales PBR, útil para demos de producto o pruebas de concepto de visualización en navegador.
+- Generación procedural de terreno voxel: las funciones con `InstancedMesh` y bucles `x/z` permiten arrancar prototipos de mundos voxel sin escribir el boilerplate de instanciación.
+- Refactorización de utilidades JavaScript: funciones cortas como `clamp`, `sumArray` o `removeEvens` con implementaciones idiomáticas, aptas para snippets de documentación o tests unitarios de ejemplo.
+- Evaluación de arquitecturas MoE dispersas en investigación: el código Rust + CUDA y los checkpoints intermedios (`90-min`, `140-min`, `190-min`) permiten reproducir el escalado de entrenamiento en hardware de consumo.
+- Experimentos de compresión de pesos: el formato 4-bit Block-64 con delta de BPC de +0,0044 sirve como caso de estudio de cuantización lossless en modelos pequeños.
+- Educación en entrenamiento desde cero: el repositorio incluye tokenizador BPE propio, optimizador y scripts de compilación, útil para cursos o talleres sobre implementación de LLM sin frameworks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas internas de entrenamiento y validación:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos cuantitativos reportados son métricas internas de entrenamiento y validación:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| BPC de validación final (v3 val) | 0,6979 |
-| BPC tras recarga del checkpoint 4-bit | 0,7023 (delta +0,0044) |
-| RMSE de compresión 4-bit | 0,00135 |
+| BPC de validación (v3 val, BF16) | 0,6979 |
+| BPC tras recarga en 4-bit Block-64 | 0,7023 |
+| Delta de BPC por compresión | +0,0044 |
+| RMSE de compresión | 0,00135 |
 | Throughput de entrenamiento | 4.653 tok/s (9.505 chars/s) |
-| VRAM de entrenamiento | 4,78 GB (RTX 4060 Ti 8 GB) |
-| Fuga de tokens futuros (`past_diff`) | 0,00e+00 |
+| Causalidad estricta (`past_diff`) | 0,00e+00 |
+| Tokens BPE entrenados | ~52,5M |
+| Pasos acumulados | 3.202 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint BF16 ocupa 1.870,41 MB (~1,87 GB) de pesos; el 4-bit ocupa 935,20 MB. Con overhead de activaciones y contexto, se estima un uso inferior a 4 GB, aunque el autor no publica la cifra exacta de inferencia.
-- GPU recomendadas: RTX 4060 Ti 8 GB (hardware de entrenamiento declarado); cualquier GPU NVIDIA con soporte CUDA y al menos 4 GB de VRAM debería bastar para el checkpoint 4-bit.
-- Cabe en GPU de consumo: sí, en RTX 4060 Ti 8 GB y previsiblemente en GPUs con 4-6 GB.
-- Opciones de despliegue: exclusivamente el binario Rust propio (`cosmic.exe` con `--gpu --bpe --vocab 6144 --preset 300m --experts 8 --top-k 2 --resume ... --infer`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput de inferencia: no disponibles (solo se publica throughput de entrenamiento).
+- VRAM de entrenamiento reportada: 4,78 GB (4.898,5 MB) en RTX 4060 Ti de 8 GB, sin offload a CPU.
+- VRAM de inferencia: no disponible de forma explícita; el checkpoint BF16 pesa 2,86 GB y la versión 4-bit 935,20 MB, por lo que la inferencia en 4 bits debería caber en GPUs de consumo con 4-6 GB, aunque no se confirma.
+- GPU recomendadas: RTX 4060 Ti 8 GB (usada en entrenamiento); no se han publicado recomendaciones para otras GPUs.
+- Compatibilidad con GPU de consumo: sí, el entrenamiento cabe en una RTX 4060 Ti de 8 GB; la inferencia en 4 bits es plausible en GPUs de gama media, sin datos confirmados.
+- Opciones de despliegue: binario propio `cosmic.exe` compilado con Cargo (`cargo build --release --features gpu`) y script `build_cosmic_gpu.bat` para Windows + CUDA. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato de pesos es propietario (`ccosmic`).
+- Latencia y throughput de inferencia: no disponibles; solo se reporta throughput de entrenamiento (4.653 tok/s).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Cosmic Alpha v0.6 (190-min) | ~980 M | 320 M | no disponible | Apache-2.0 | Hugging Face + GitHub |
-| Qwen2.5-Coder-1.5B | 1.500 M | denso | 32.768 | Apache-2.0 | Hugging Face, amplio ecosistema |
-| SmolLM2-1.7B | 1.700 M | denso | 8.192 | Apache-2.0 | Hugging Face, GGUF, Ollama |
-| DeepSeek-Coder-1.3B | 1.300 M | denso | 16.384 | DeepSeek License | Hugging Face |
+No se dispone de comparativas publicadas frente a modelos de la misma categoría. Como referencia estructural, se compara con alternativas MoE pequeñas de código abierto, aunque los datos de rendimiento de Cosmic Alpha v0.6 no son directamente comparables por ausencia de benchmarks estándar.
 
-La comparación es orientativa: los tres alternativos son transformers densos con benchmarks públicos y soporte en herramientas estándar (vLLM, llama.cpp, Ollama), mientras que Cosmic Alpha v0.6 es una arquitectura experimental sin benchmarks estándar ni integración en ecosistemas de inferencia habituales. No se dispone de datos de rendimiento comparables para Cosmic Alpha v0.6.
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Cosmic Alpha v0.6 (190-min) | 980,63M | 320,03M | No disponible | Apache-2.0 | `ccosmic` / `ccosmic-cb` |
+| Qwen2.5-Coder-1.5B | 1,54B | 1,54B (denso) | 32.768 | Apache-2.0 | safetensors / GGUF |
+| SmolLM2-1.7B | 1,71B | 1,71B (denso) | 8.192 | Apache-2.0 | safetensors / GGUF |
+| DeepSeek-Coder-1.3B | 1,3B | 1,3B (denso) | 16.384 | DeepSeek License | safetensors |
+
+La comparativa de rendimiento no está disponible porque Cosmic Alpha v0.6 no publica resultados en benchmarks estandarizados. La diferencia clave es arquitectónica y de ecosistema: Cosmic usa formato propietario y runtime propio en Rust/CUDA, mientras que los modelos citados son compatibles con llama.cpp, vLLM y Ollama.
 
 ## Limitaciones y advertencias
 
-- Modelo en fase alfa temprana: el propio autor reconoce que es un objetivo de investigación, no un modelo listo para producción.
-- Corpus de entrenamiento muy reducido (~52,5 M de tokens BPE frente a billones en modelos convencionales), lo que limita la generalización.
-- Solo inglés; no hay soporte multilingüe.
-- Aritmética de varios dígitos no vista: no fiable según el autor.
-- Deriva en generaciones largas: colores hexadecimales o nombres de variables pueden cambiar a partir de ~400 tokens recurrentes.
-- Riesgo de alucinación alto por el tamaño y el corpus limitado; sin benchmarks estándar que lo cuantifiquen.
-- Sin soporte de tool calling ni razonamiento multi-paso verificado.
-- Ecosistema de despliegue muy restringido: requiere compilar el binario Rust propio con CUDA; no hay GGUF, vLLM ni Ollama.
-- Licencia Apache-2.0 permite uso comercial, pero la ausencia de garantías y benchmarks desaconseja su uso en producción sin validación propia.
-- Sesgos conocidos: no documentados por el autor; el corpus está sesgado hacia código Python/JS y Three.js.
-- Longitud de contexto no especificada, lo que impide planificar aplicaciones con ventanas largas.
+- Deriva en generaciones largas: en secuencias recurrentes de más de ~400 tokens, los colores hexadecimales exactos o nombres de variables tardíos pueden desviarse (por ejemplo, `0x6366f1` frente a `0x00e5ff`).
+- Aritmética multi-dígito no vista: el propio autor la señala como objetivo pendiente para entrenamientos más largos y para `Cosmic v0.7`.
+- Corpus de entrenamiento muy pequeño: 26,80 MB en la etapa final y ~52,5M tokens totales, órdenes de magnitud por debajo de modelos comparables, lo que limita la generalización fuera de Python, JS y Three.js.
+- Solo inglés: el modelo no soporta otros idiomas.
+- Ecosistema cerrado: formato de pesos propietario (`ccosmic`, `cbpe`) y runtime propio; no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que complica el despliegue en producción.
+- Sin benchmarks públicos: no hay evaluación en MMLU, HumanEval, GSM8K ni comparativas independientes; la calidad solo está respaldada por métricas internas de BPC y evaluaciones cualitativas del autor.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo se marca como `[Legacy]` en la model card, lo que sugiere que no es la versión recomendada para nuevos desarrollos.
+- Riesgo de alucinación: no evaluado de forma independiente; el tamaño reducido y el corpus limitado aumentan el riesgo en dominios fuera de código.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni soporte activo demostrado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VoidOSS/Cosmic-Alpha-v0.6-1B-190-min
-- Checkpoint anterior (90-min): https://huggingface.co/VoidOSS/Cosmic-Alpha-v0.6-1B
-- Checkpoint anterior (140-min): https://huggingface.co/VoidOSS/Cosmic-Alpha-v0.6-1B-140-min
+- Checkpoint `90-min`: https://huggingface.co/VoidOSS/Cosmic-Alpha-v0.6-1B
+- Checkpoint `140-min`: https://huggingface.co/VoidOSS/Cosmic-Alpha-v0.6-1B-140-min
 - Repositorio GitHub: https://github.com/TerminalDev-1/Cosmic
-- Paper, blog o demo: no disponibles

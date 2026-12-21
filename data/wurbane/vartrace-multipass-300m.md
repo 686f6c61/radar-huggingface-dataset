@@ -2,90 +2,91 @@
 
 ## Resumen
 
-VarTrace multipass 300m es una coleccion de 16 modelos de lenguaje de aproximadamente 300 millones de parametros publicada por el usuario WUrbane en Hugging Face. No se trata de un unico modelo, sino de un experimento controlado de ajuste fino (fine-tuning) en el que se entrena la misma receta VarTrace v1 E1 durante 1, 2, 4 y 8 pasadas sobre el dataset, partiendo de modelos base preentrenados con dos optimizadores distintos (AdamW y Muon) y ajustando a su vez con AdamW o Muon.
+VarTrace Multipass 300M es un repositorio que agrupa 16 modelos de 300M de parámetros fine-tuneados sobre la tarea sintética VarTrace, desarrollados por WUrbane (Wenbin Wang) en el marco del benchmark RebindEval. El objetivo del proyecto es estudiar si un modelo fine-tuneado en problemas de razonamiento generados por reglas ejecuta realmente el cómputo aprendido o si depende de la memoria, evaluando su comportamiento en números nuevos (Seen) y en nombres entrenados trasladados a roles que nunca ocuparon (Rebind).
 
-El objetivo del artefacto es comparar el efecto combinado del optimizador de preentrenamiento y del optimizador de ajuste fino, asi como el numero de pasadas sobre los datos, manteniendo constante el resto de variables (semilla de orden 20261023, rotacion k0, precision de matmul tf32). Cada subcarpeta constituye un directorio de modelo completo con su propia model card y un fichero `EXPORT.json`.
+Cada uno de los 16 checkpoints parte de una de dos bases preentrenadas con 24B de tokens —una entrenada con AdamW y otra con Muon— y se fine-tunea con AdamW o Muon durante 1, 2, 4 u 8 épocas, siempre reiniciando desde el checkpoint preentrenado. La arquitectura es Llama de 32 capas, hidden size 768, MLP de 3.072 y 12 cabezas de atención, con 302,0M de parámetros no-embedding y 499,0M totales.
 
-Por su tamano (300M) y su naturaleza experimental, el modelo esta orientado a investigacion sobre dinamica de entrenamiento y optimizadores, no a despliegues de produccion. La informacion publica disponible es escasa: no consta licencia, idiomas, pipeline ni resultados de benchmarks, y el repositorio ocupa 32 GB al alojar las 16 variantes en formato safetensors.
+Es relevante ahora porque aporta evidencia empírica sobre la divergencia entre optimizadores (Muon frente a AdamW) en tareas de variable binding y razonamiento simbólico, un área poco explorada en modelos pequeños y con datos sintéticos controlados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (causal LM, inferido de `AutoModelForCausalLM`); detalles no disponibles |
-| Parametros totales | ~300 millones (segun el nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan GGUF ni cuantizaciones) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Variantes incluidas | 16 subcarpetas (preentrenamiento AdamW/Muon x fine-tuning AdamW/Muon x 1/2/4/8 pasadas) |
-| Precision de entrenamiento | tf32 (matmul) |
-| Hardware de entrenamiento | A100 (1 y 2 pasadas), H200 (4 y 8 pasadas) |
+| Arquitectura | Llama (transformer decoder-only), 32 capas, hidden size 768, MLP 3.072, 12 cabezas |
+| Parámetros totales | 499,0M (302,0M no-embedding) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en safetensors; el ejemplo de uso carga en float32) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Other (`base-model-terms`, heredada del modelo base) |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un experimento de "multi-pass fine-tuning": se parte de modelos base preentrenados dentro del proyecto OptimizerStudy, identificados como `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*`, y se aplica la misma receta VarTrace v1 E1 con distinto numero de pasadas (1, 2, 4 y 8) y distinto optimizador de ajuste (AdamW o Muon). El numero de pasos escala de forma proporcional: 682 pasos para 1 pasada, 1364 para 2, 2728 para 4 y 5456 para 8.
+Los modelos siguen la arquitectura Llama estándar: transformer decoder-only con 32 capas, dimensión oculta 768, MLP de 3.072 y 12 cabezas de atención. El preentrenamiento se realizó sobre 24B de tokens a partir de dos checkpoints base: `OptimizerStudy/adamw_300m_4` (fuente AdamW) y `OptimizerStudy/muon_300m_4` (fuente Muon).
 
-Los hiperparametros documentados incluyen el learning rate principal, que varia segun la combinacion: 1e-4 para ajuste con AdamW sobre base AdamW, 1e-3 para ajuste con Muon sobre base AdamW, 1e-5 para ajuste con AdamW sobre base Muon y 3e-4 para ajuste con Muon sobre base Muon. Todas las ejecuciones usan la semilla de orden 20261023 y la rotacion k0, con precision tf32 en las matmuls. No se detalla la composicion del dataset de ajuste, el numero de tokens totales, ni si hubo etapas de RLHF o DPO. Tampoco se especifican innovaciones arquitectonicas mas alla de la etiqueta generica de transformer causal.
+El fine-tuning se ejecuta sobre un bloque de la tarea VarTrace, con problemas de aritmética módulo 23 y asignación de variables. Se generan 16 combinaciones: dos fuentes de preentrenamiento × dos optimizadores de fine-tuning (AdamW o Muon) × cuatro duraciones (1, 2, 4 y 8 épocas). Los learning rates varían según la combinación: 1e-4 para AdamW→AdamW, 1e-3 para AdamW→Muon, 1e-5 para Muon→AdamW y 3e-4 para Muon→Muon. El número de pasos va de 682 (1 época) a 5.456 (8 épocas). Cada ejecución parte de nuevo del checkpoint preentrenado, lo que permite aislar el efecto de las épocas repetidas.
+
+La innovación metodológica destacable es el protocolo de evaluación RebindEval, que distingue entre problemas Seen (números nuevos con los mismos roles) y Rebind (nombres entrenados movidos a roles que nunca ocuparon), diseñado para detectar si el modelo generaliza el cómputo o memoriza patrones superficiales.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (causal language modeling) mediante `AutoModelForCausalLM`.
-- Ajuste fino supervisado sobre una receta propietaria (VarTrace v1 E1); la naturaleza exacta de la tarea de ajuste no esta documentada.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Al ser un modelo de 300M, su capacidad practica esta limitada a tareas acotadas de generacion y clasificacion, no a razonamiento complejo.
+- Generación de texto autoregresiva en inglés sobre problemas de razonamiento simbólico y aritmética modular.
+- Ejecución de cadenas de asignación de variables con dependencias (por ejemplo, cálculo de valores derivados en módulo 23).
+- Razonamiento de múltiples pasos dentro de un mismo prompt (resolución de sistemas de asignaciones encadenadas).
+- Evaluación de generalización mediante el protocolo RebindEval (Seen frente a Rebind).
+- No se documentan capacidades de tool calling, function calling, visión, audio ni modo de pensamiento explícito.
+- Capacidades multilingües limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Investigacion sobre optimizadores: comparar el efecto de AdamW frente a Muon en preentrenamiento y ajuste fino usando las 16 variantes como conjunto controlado, manteniendo fija la semilla y la rotacion.
-- Estudio del sobreajuste por pasadas: analizar como evoluciona el comportamiento del modelo al pasar de 1 a 8 pasadas sobre los mismos datos, util para calibrar politicas de repeticion de datos.
-- Reproducibilidad de experimentos: cada subcarpeta incluye `EXPORT.json` y model card propia, lo que permite reconstruir la configuracion exacta (pasos, learning rate, hardware) de cada ejecucion.
-- Prototipado rapido de pipelines de ajuste fino: servir como banco de pruebas de bajo coste (300M) antes de escalar recetas a modelos mayores.
-- Generacion de texto acotada en entornos de laboratorio: tareas de continuacion de texto o clasificacion simple donde no se requiere calidad de produccion.
-- Docencia y formacion: ejemplo didactico de como estructurar un barrido factorial de hiperparametros (optimizador x pasadas) en Hugging Face.
+- Investigación sobre optimizadores: comparar el efecto de AdamW y Muon en el fine-tuning de modelos pequeños sobre tareas de razonamiento controladas, usando los 16 checkpoints como matriz experimental reproducible.
+- Estudio de variable binding: analizar si un modelo de 300M ejecuta cómputo aprendido o memoriza, empleando la distinción Seen/Rebind del benchmark RebindEval.
+- Experimentos de repetición de épocas: medir cómo evoluciona la brecha entre Seen y Rebind al pasar de 1 a 8 épocas, para estudiar sobreajuste y generalización en datos sintéticos.
+- Validación de pipelines de evaluación: usar los checkpoints como referencia para probar implementaciones propias del protocolo RebindEval (prompts sin token BOS, decodificación greedy).
+- Docencia y formación: ilustrar con un modelo pequeño y datos sintéticos cómo se diseñan benchmarks que separan memoria de cómputo en modelos de lenguaje.
+- Reproducción de resultados del paper: los subdirectorios y `EXPORT.json` permiten reproducir las condiciones exactas de cada ejecución (learning rate, pasos, épocas).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la sección "Why the Deficit Arises" y al apéndice "Repeated Training" del paper para los resultados, pero no incluye cifras concretas en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: en torno a 0,6 GB solo para pesos (300M x 2 bytes), mas overhead de activaciones y cache KV; en la practica cabe holgadamente en cualquier GPU consumer.
-- VRAM estimada en fp32: aproximadamente 1,2 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; para entrenamiento el autor uso A100 (1 y 2 pasadas) y H200 (4 y 8 pasadas).
-- Cabe en GPU consumer: si, sin problema, incluso en GPUs de gama baja con 4-8 GB.
-- Opciones de despliegue: `transformers` de forma nativa; al no publicarse pesos GGUF, llama.cpp y Ollama requeririan conversion previa. vLLM y TGI son compatibles en principio con arquitecturas transformer estandar, aunque no se documenta soporte explicito.
+- VRAM estimada para inferencia en float32: aproximadamente 2 GB para los pesos (499M parámetros × 4 bytes), más overhead de activaciones y KV cache.
+- En float16/bfloat16: aproximadamente 1 GB de pesos.
+- Cabe en cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4090, etc.) y en GPUs de gama media con 4 GB o más.
+- Opciones de despliegue: transformers (soporte nativo documentado), y previsiblemente llama.cpp, Ollama o vLLM al ser arquitectura Llama estándar, aunque no se documenta explícitamente en la model card.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VarTrace multipass 300m | ~300M | no disponible | no disponible | Hugging Face (16 variantes) | Artefacto experimental de investigacion sobre optimizadores |
-| Qwen2.5-0.5B | ~500M | 32k (segun version) | Apache 2.0 (segun version) | Hugging Face | Modelo generalista con benchmarks publicados |
-| SmolLM2-360M | ~360M | 8k (segun version) | Apache 2.0 (segun version) | Hugging Face | Modelo pequeno orientado a despliegue |
-| GPT-2 small | ~124M | 1024 | MIT | Hugging Face | Referencia historica de modelos pequenos |
+| VarTrace Multipass 300M | 499,0M totales (302,0M no-embedding) | No disponible | Razonamiento simbólico sintético, estudio de optimizadores | Other (base-model-terms) | Hugging Face |
+| OptimizerStudy/adamw_300m_4 | 300M (arquitectura Llama) | No disponible | Checkpoint base preentrenado con AdamW | No disponible | Hugging Face |
+| OptimizerStudy/muon_300m_4 | 300M (arquitectura Llama) | No disponible | Checkpoint base preentrenado con Muon | No disponible | Hugging Face |
 
-La comparacion con modelos generalistas es solo orientativa: VarTrace multipass 300m no publica benchmarks ni licencia, por lo que no es directamente comparable en calidad ni en condiciones de uso.
+No se han identificado en la información disponible otros modelos comparables de la misma categoría (estudio de optimizadores sobre variable binding en 300M).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad, por lo que no debe asumirse un rendimiento equiparable a modelos generalistas del mismo tamano.
-- Licencia no especificada: no se puede garantizar el uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas no documentados: se desconoce que lenguas cubre el ajuste fino.
-- Contexto no documentado: no se puede planificar el uso en tareas de contexto largo.
-- Sesgos desconocidos: al no detallarse el dataset de entrenamiento, no es posible evaluar sesgos.
-- Riesgo de alucinacion: inherente a los modelos de 300M, especialmente en tareas de conocimiento factual.
-- Naturaleza experimental: es un artefacto de investigacion con 0 descargas y 0 likes en el momento de la consulta; no hay comunidad ni soporte.
-- Repositorio de 32 GB: aloja 16 variantes completas, lo que complica la descarga selectiva si no se usa `subfolder`.
+- Modelo de nicho experimental: entrenado sobre una tarea sintética concreta (VarTrace, aritmética módulo 23), no es un modelo de propósito general.
+- Riesgo de alucinación y de memorización: precisamente el objeto de estudio del benchmark; los modelos pueden fallar en problemas Rebind aunque acierten en Seen.
+- Capacidades multilingües limitadas al inglés.
+- Longitud de contexto no documentada; el ejemplo de uso emplea prompts cortos y `max_new_tokens=256`.
+- Licencia `base-model-terms` heredada del modelo base: es necesario revisar los términos del checkpoint original antes de cualquier uso comercial.
+- El repositorio ocupa 32,0 GB porque contiene 16 checkpoints completos; descargar solo el subdirectorio necesario.
+- Sin descargas ni likes registrados en el momento de la consulta; no hay evidencia comunitaria de uso en producción.
+- La evaluación debe replicar las condiciones de entrenamiento (sin token BOS, decodificación greedy) para obtener resultados comparables.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/WUrbane/vartrace-multipass-300m
-- Modelos base referenciados (prefijo `OptimizerStudy/adamw_*` y `OptimizerStudy/muon_*`): no disponibles como enlaces directos en la informacion proporcionada.
-- Paper, blog o repositorio del proyecto VarTrace: no disponible.
+- Página del proyecto RebindEval: https://wenbinwang12.github.io/RebindEval/
+- Código en GitHub: https://github.com/WenbinWang12/RebindEval
+- Colección de modelos RebindEval: https://huggingface.co/collections/WUrbane/rebindeval-models-6b02e99f64daa99e5a95a36a
+- Dataset VarTrace v1: https://huggingface.co/datasets/WUrbane/vartrace-v1
+- Registros de evaluación: https://huggingface.co/datasets/WUrbane/rebindeval-results
+- Modelo base AdamW: https://huggingface.co/OptimizerStudy/adamw_300m_4
+- Modelo base Muon: https://huggingface.co/OptimizerStudy/muon_300m_4

@@ -5,7 +5,7 @@
   "author": "Hooshaai",
   "url": "https://huggingface.co/Hooshaai/bert-block-transformer-hiba-sst2",
   "created_at": "2026-11-09T17:13:06.000Z",
-  "updated_at": "2026-11-11T08:46:31.000Z",
+  "updated_at": "2026-12-19T23:05:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 49,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Insights and Analysis | Digital Asset and Blockchain Research - Binance",
+      "url": "https://www.binance.com/en/research/analysis",
+      "snippet": "Find all insights and analysis from Binance Research. Institutional-grade research reports about Bitcoin, cryptocurrencies, digital …"
+    }
+  ]
 }

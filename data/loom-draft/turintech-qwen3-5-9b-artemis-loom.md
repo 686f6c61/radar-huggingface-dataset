@@ -2,101 +2,112 @@
 
 ## Resumen
 
-`loom-draft/turintech-Qwen3.5-9B-Artemis-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF `Qwen3.5-9B-Artemis-Q4_K_M.gguf` del repositorio `turintech/Qwen3.5-9B-Artemis-GGUF`. Lo publica el usuario `loom-draft` y no es un modelo entrenado desde cero, sino un artefacto de portabilidad: traduce los pesos GGUF a programas Loom ejecutables sobre ROCm/hrx-system para acelerar la inferencia en GPUs AMD, en concreto la APU Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
+`loom-draft/turintech-Qwen3.5-9B-Artemis-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) para el checkpoint GGUF sin modificar `turintech/Qwen3.5-9B-Artemis-GGUF`, concretamente el archivo `Qwen3.5-9B-Artemis-Q4_K_M.gguf`. Lo publica el usuario `loom-draft` y se genera con la herramienta `loom-port` (sin LLM en el bucle) contra el runtime ROCm `hrx-system`. No es un modelo nuevo: es un empaquetado de inferencia optimizado para GPUs AMD, con foco declarado en Strix Halo.
 
-El modelo subyacente es Qwen3.5-9B en su variante Artemis, con cuantizacion Q4_K_M. El paquete expone un servidor compatible con la API OpenAI (`/v1/chat/completions`) a traves de `loom-serve` o de Lemonade, con una ventana de contexto de 40.960 tokens por peticion, un maximo de 4.096 tokens de salida y una concurrencia de una sola peticion.
+El interes practico esta en que ofrece una alternativa a llama.cpp ROCm para servir el mismo GGUF en hardware AMD. Segun las mediciones del autor en runners AMD DevLab Dispatch Strix Halo a 85 W, Loom iguala o supera ligeramente a llama.cpp en decodificacion (39,6 tok/s en prompt corto, +2 %) y mejora de forma clara el prefill (1563,5 tok/s en documento de 1k, +56 %; 1022,6 tok/s en 32k, +10 %). El paquete expone una API compatible con OpenAI (`/v1/chat/completions`) con contexto de 40.960 tokens por peticion y 1 peticion concurrente.
 
-Su relevancia es acotada pero especifica: es un ejemplo temprano de ejecucion nativa de pesos Qwen3.5 en el stack Loom para hardware AMD Strix Halo, una plataforma con memoria unificada de gran capacidad donde los modelos de ~9B en Q4 caben con holgura. El propio autor lo etiqueta como "draft runtime": las mediciones de rendimiento y las puertas de correccion aun no se han vuelto a medir, y las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servir estos programas sin compilar `loom-serve` desde un commit concreto de loom-port.
+Es relevante ahora porque el ecosistema de inferencia en GPUs AMD (ROCm, Strix Halo) esta menos maduro que el de NVIDIA y este tipo de empaquetados buscan cerrar la brecha de rendimiento en prefill y decodificacion. Conviene senalar que se trata de un runtime en estado de borrador: las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servir estos programas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-9B; no se detalla en la informacion disponible) |
-| Parametros totales | 9B (segun el nombre del modelo; cifra exacta no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (GGUF de origen) |
+| Arquitectura | no disponible (modelo base Qwen3.5-9B; arquitectura interna no detallada en la informacion proporcionada) |
+| Parametros totales | 9B (segun el nombre del modelo base; no confirmado en la ficha) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 40.960 tokens por peticion (segun la tarjeta Loom) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF de origen (`Qwen3.5-9B-Artemis-Q4_K_M.gguf`); empaquetado como programas `.loom` y `weights.loom` |
-| Tamano del repositorio | 0,0 GB (no se han subido los pesos al repo de Loom; se descargan via `loom-fetch`) |
-| Salida maxima | 4.096 tokens (preset `max_tokens`) |
-| Concurrencia | 1 peticion concurrente |
-| API | OpenAI-style `/v1/chat/completions` |
+| Formato de pesos | GGUF (empaquetado en programas `.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningun modelo: es una traduccion generada por `loom-port` (commit `c78994a957`) contra ROCm/hrx-system (commit `4804a0259e`) que convierte el GGUF `Qwen3.5-9B-Artemis-Q4_K_M.gguf` en programas `.loom` y un fichero `weights.loom`. La generacion se hizo "sin LLM en el bucle", es decir, de forma puramente determinista a partir del checkpoint. El resultado se sirve con `loom-serve`, que expone un endpoint compatible con OpenAI.
+La informacion disponible no describe la arquitectura interna del modelo base `turintech/Qwen3.5-9B-Artemis-GGUF`: no se detalla si es un transformer denso, MoE o hibrido, ni el numero de tokens de entrenamiento, la composicion del dataset o si hubo RLHF/DPO. El nombre indica que deriva de la familia Qwen3.5 con 9B de parametros, pero no hay datos tecnicos confirmados en la ficha proporcionada.
 
-La arquitectura concreta del modelo base Qwen3.5-9B-Artemis (atencion, capas, datos de entrenamiento, uso de RLHF/DPO, innovaciones como decodificacion especulativa o atencion lineal) no se documenta en la informacion disponible. La model card del paquete si indica que la decodificacion especulativa no es aplicable en esta configuracion, que el razonamiento/thinking no esta determinado, y que la entrada de imagen no esta soportada por Loom aunque el modelo upstream si la tenga.
+Lo que si se describe es la capa de despliegue: el paquete Loom contiene programas `.loom` generados por `loom-port` (commit `85a695125d`) compilados contra ROCm `hrx-system` (`cffb8e5e85`), con backports de runtime. El checkpoint GGUF es el original sin modificar (`Qwen3.5-9B-Artemis-Q4_K_M.gguf`). El preset usa `completion_spin_ns=4294967295` (espera activa de completaciones en GPU, consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva fija del pool de memoria). No hay cabecera MTP en el GGUF ni drafter publicado para este modelo, por lo que la decodificacion especulativa no aplica.
 
 ## Capacidades
 
-- Generacion de texto conversacional via API OpenAI-style (`/v1/chat/completions`).
-- Contexto de 40.960 tokens por peticion, suficiente para documentos de decenas de miles de tokens.
-- Salida maxima de 4.096 tokens por respuesta.
-- Tool calling: estado "no determinado" en la model card (la puerta `agent` de multi-turno con tool calling no se ha vuelto a medir).
-- Razonamiento / thinking: estado "no determinado"; el paquete no expone control de esfuerzo de razonamiento ("reasoning effort" no aplicable).
-- Entrada de imagen: no soportada por Loom (el modelo upstream si la soporta).
+- Generacion de texto conversacional via API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de 40.960 tokens por peticion, suficiente para documentos largos y conversaciones multi-turno extensas.
+- Salida maxima de 4.096 tokens (valor `max_tokens` del preset).
+- Concurrencia: 1 peticion simultanea.
+- Tool calling: no determinado en la informacion disponible.
+- Razonamiento / thinking: no determinado; el paquete no confirma soporte de etiquetas think ni de modo de razonamiento.
+- Entrada de imagen: no soportada por Loom, aunque el modelo upstream si la soporta.
 - Entrada/salida de audio: no aplicable.
-- Muestreo (temperature, top_k, seed, penalizaciones): estado "no determinado".
-- Multilingue: no disponible en la informacion proporcionada.
-- Concurrencia: una sola peticion simultanea.
+- Muestreo (sampling): no determinado.
+- Decodificacion especulativa: no aplicable (sin cabecera MTP ni drafter para este modelo).
 
 ## Casos de uso
 
-- Asistente conversacional local en Strix Halo: el paquete esta pensado para ejecutarse en una APU Ryzen AI Max+ 395 con memoria unificada, sirviendo un endpoint OpenAI en `127.0.0.1:8080` que cualquier cliente compatible puede consumir sin GPU dedicada.
-- Procesado de documentos largos: con 40.960 tokens de contexto por peticion, es adecuado para resumir, extraer informacion o responder preguntas sobre contratos, informes o codigo de decenas de miles de tokens en una sola pasada.
-- Evaluacion de la pila Loom frente a llama.cpp: el paquete incluye puertas de correccion (`golden`, `compare`, `kl`, `sampling`, `logits`, `decision`) disenadas para comparar token a token la salida de Loom con la referencia de llama.cpp sobre el mismo GGUF.
-- Integracion en Lemonade: se puede instalar con `lemonade pull loom-draft/turintech-Qwen3.5-9B-Artemis-loom` una vez que la version publicada de hrx-loom incluya el commit necesario, lo que facilita su uso en flujos de escritorio con interfaz grafica.
-- Prototipado de agentes con tool calling: aunque el estado de tool calling figura como "no determinado", el paquete incluye puertas especificas (`agent`, `agent_think_off`) para validar bucles multi-turno con llamadas a herramientas; es un caso de uso a validar antes de produccion.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT del paquete y del modelo base permite uso comercial sin restricciones de atribucion mas alla de la propia MIT, adecuado para productos internos o distribuidos.
-- Banco de pruebas de cuantizacion Q4_K_M en hardware AMD: util para medir latencia y throughput de un 9B en Q4 sobre gfx1151 y comparar con llama.cpp una vez se publiquen las mediciones.
+- Servicio de chat en GPUs AMD: desplegar el modelo con `loom-serve` o Lemonade en hardware ROCm (especialmente Strix Halo) exponiendo un endpoint compatible con OpenAI para integrarlo en aplicaciones existentes sin cambiar el cliente.
+- Procesamiento de documentos largos en local: el contexto de 40.960 tokens permite resumir, extraer informacion o responder preguntas sobre documentos de decenas de miles de tokens en una sola peticion, con prefill rapido (1563,5 tok/s en 1k, 1022,6 tok/s en 32k) que reduce la latencia inicial.
+- Evaluacion de runtime AMD frente a llama.cpp: usar el paquete como banco de pruebas reproducible (mismo GGUF, mismos prompts) para medir el rendimiento de Loom frente a llama.cpp ROCm en tareas de prefill y decodificacion.
+- Asistente conversacional de un solo usuario en estacion de trabajo: con 1 peticion concurrente y 39,6 tok/s de decodificacion, es adecuado para uso interactivo individual en una GPU de consumo o integrada de gama alta.
+- Prototipado de aplicaciones de IA en entornos con restricciones de licencia: la licencia MIT del paquete facilita su uso comercial y modificacion, siempre que se respeten las condiciones del modelo base.
+- Generacion de texto por lotes de baja concurrencia: para tareas offline donde la concurrencia no es critica, el throughput de prefill permite procesar documentos largos de forma eficiente en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las mediciones de rendimiento en Strix Halo (gfx1151) "no se han vuelto a medir" y que todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". No hay datos de MMLU, HumanEval, GSM8K ni de latencia/throughput.
+Rendimiento medido en runners AMD DevLab Dispatch Strix Halo a 85 W de limite de potencia, comparado con llama.cpp ROCm `llamacpp-rocm/b1413` sobre el mismo GGUF y los mismos prompts (mediana de 3 sesiones; margen dentro de +-3 % se considera empate):
+
+| Metrica | Loom | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode tok/s, prompt corto | 39,6 | +2 % |
+| Decode tok/s, contexto 2k | 38,7 | +1 % |
+| Decode tok/s, contexto 32k | 32,6 | +1 % |
+| Prefill tok/s, documento 1k | 1563,5 | +56 % |
+| Prefill tok/s, documento 2k | 1583,6 | +52 % |
+| Prefill tok/s, documento 8k | 1499,8 | +42 % |
+| Prefill tok/s, documento 16k | 1328,9 | +31 % |
+| Prefill tok/s, documento 32k | 1022,6 | +10 % |
+| 4 streams, decode agregado | no medido | no aplicable |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+
+Metodologia: Loom servido con espera activa (`completion_spin_ns=4294967295`); llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`. Sin barrido de ajuste en ningun motor. Medicion del 2026-12-20 en runner AMD Strix Halo X2-LA03-S02-D03, Linux, `hrx-loom` desde `loom-port 85a695125d`. No se calculo roofline. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un modelo de 9B en Q4_K_M ocupa aproximadamente 5-6 GB de pesos; el paquete esta orientado a memoria unificada de Strix Halo, no a VRAM dedicada. Cifra exacta no disponible.
-- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con memoria unificada. No se documentan otras GPU.
-- GPU consumer: no se indica compatibilidad con RTX 4090 ni otras GPU NVIDIA; el stack es ROCm/hrx-system y el dispositivo se selecciona con `--device=amdgpu://`.
-- Opciones de despliegue: `loom-serve` (compilado desde el commit `c78994a957` de loom-port mientras no se publique una version de hrx-loom que lo incluya), Lemonade (pendiente de soporte para este paquete) y `loom-fetch` para descargar el paquete desde Hugging Face. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este artefacto concreto.
-- Ajustes recomendados por el autor: `completion_spin_ns=4294967295` para espera activa de finalizaciones de GPU (consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` para reservar el pool de memoria por adelantado.
-- Latencia y throughput: no disponibles (las mediciones en Strix Halo no se han vuelto a realizar).
+- VRAM estimada: no disponible de forma explicita; un GGUF Q4_K_M de 9B ocupa aproximadamente 5-6 GB de pesos, mas overhead del pool de memoria fijo (`--pool_backing=fixed`).
+- GPU objetivo: AMD Strix Halo (APU con memoria unificada), segun los benchmarks del autor.
+- Compatibilidad: requiere runtime ROCm `hrx-system`; no hay datos de soporte en GPUs NVIDIA.
+- Cabe en GPU de consumo: si, en GPUs AMD con al menos 8 GB de memoria unificada o dedicada; no hay confirmacion para NVIDIA.
+- Opciones de despliegue: `loom-serve` (instalacion via `pipx install "hrx-loom[hf]==0.3.0"`, o compilado desde `loom-port` commit `85a695125d` con Bazel) y Lemonade (`lemonade pull loom-draft/turintech-Qwen3.5-9B-Artemis-loom`). Las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servir estos programas todavia; es necesario compilar `loom-serve` desde el commit indicado.
+- Latencia y throughput: 39,6 tok/s de decodificacion en prompt corto, 32,6 tok/s a 32k de contexto, 1563,5 tok/s de prefill en 1k y 1022,6 tok/s en 32k, medidos en Strix Halo a 85 W.
+- Concurrencia: 1 peticion simultanea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| `loom-draft/turintech-Qwen3.5-9B-Artemis-loom` | 9B | 40.960 tokens | Loom (`.loom`) | MIT | Paquete de despliegue para ROCm/Strix Halo; runtime en estado draft |
-| `turintech/Qwen3.5-9B-Artemis-GGUF` | 9B | no disponible | GGUF (Q4_K_M) | MIT (heredada) | Checkpoint de origen; ejecutable con llama.cpp y otros runners GGUF |
-| Qwen3.5-9B (base) | 9B | no disponible | safetensors / GGUF | no disponible | Modelo upstream del que deriva Artemis; datos no confirmados en la informacion disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| turintech-Qwen3.5-9B-Artemis-loom (este) | 9B (segun nombre) | 40.960 tokens | MIT | Paquete Loom para AMD/ROCm |
+| turintech/Qwen3.5-9B-Artemis-GGUF (base) | 9B (segun nombre) | no disponible | no disponible | GGUF generico, ejecutable con llama.cpp |
+| Qwen3.5-9B (familia upstream) | 9B (segun nombre) | no disponible | no disponible | Pesos originales del modelo base |
 
-La comparativa se limita al linaje directo del modelo, ya que no se han proporcionado datos de benchmarks ni de otros modelos de la misma categoria en la informacion disponible.
+No se dispone de datos de benchmarks de calidad ni de otros modelos comparables en la informacion proporcionada. La comparativa se limita al empaquetado y al rendimiento de inferencia frente a llama.cpp ROCm, donde Loom mejora el prefill entre un 10 % y un 56 % y empata en decodificacion (+1 % a +2 %).
 
 ## Limitaciones y advertencias
 
-- Runtime en estado draft: los programas se generaron contra un commit concreto de ROCm/hrx-system y las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlos todavia; es necesario compilar `loom-serve` desde el commit `c78994a957` de loom-port.
-- Sin evidencia de correccion: todas las puertas de correccion figuran como "not yet re-measured"; no hay garantia publicada de que la salida coincida con llama.cpp en tokens, log-probs, tool calling o muestreo.
-- Sin mediciones de rendimiento: no hay datos de latencia ni throughput en Strix Halo para este paquete.
-- Concurrencia limitada a una peticion simultanea, lo que descarta cargas de servidor con multiples usuarios concurrentes.
-- Salida maxima de 4.096 tokens por respuesta, que puede ser insuficiente para tareas de generacion larga.
-- Tool calling, razonamiento/thinking y muestreo figuran como "no determinado": no deben asumirse en produccion sin validacion previa.
-- Entrada de imagen no soportada por Loom aunque el modelo upstream si la tenga.
-- Idiomas soportados no disponibles: no se puede confirmar el comportamiento multilingue del modelo base.
-- Sesgos y riesgo de alucinacion: no se documentan en la informacion proporcionada; al tratarse de un modelo de 9B en Q4_K_M, cabe esperar el comportamiento tipico de un modelo de ese tamano y cuantizacion, pero no hay datos especificos.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar la licencia del modelo upstream Qwen3.5 y del checkpoint Artemis, no detallada en la informacion disponible.
-- El repositorio de Loom no contiene los pesos (0,0 GB); estos se descargan via `loom-fetch` desde el repositorio GGUF de origen, lo que anade una dependencia externa.
+- Runtime en estado de borrador: los programas no pueden servirse con `hrx-loom` 0.3.0 ni con Lemonade publicados; hay que compilar `loom-serve` desde el commit `85a695125d` de `loom-port`.
+- Concurrencia limitada a 1 peticion simultanea, lo que restringe su uso en produccion con multiples usuarios.
+- Entrada de imagen no soportada por Loom, aunque el modelo upstream si la soporta.
+- Tool calling, razonamiento y muestreo no determinados; no se puede asumir su funcionamiento sin validacion previa.
+- Correctitud sin evidencia: las puertas `kernel_tests`, `golden`, `compare` y `kl` figuran como "sin evidencia", por lo que no hay garantia publicada de equivalencia numerica con la implementacion de referencia.
+- Sin decodificacion especulativa (no hay cabecera MTP ni drafter para este modelo).
+- Mediciones realizadas en un unico tipo de hardware (AMD Strix Halo a 85 W); el rendimiento en otras GPUs AMD o NVIDIA no esta caracterizado.
+- Sesgos y riesgo de alucinacion: no hay informacion disponible sobre sesgos del modelo base ni evaluaciones de fiabilidad.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingue.
+- Licencia MIT del paquete, pero las condiciones del modelo base no estan detalladas en la informacion proporcionada; conviene verificar la licencia del checkpoint original antes de uso comercial.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/turintech-Qwen3.5-9B-Artemis-loom
-- Checkpoint GGUF de origen: https://huggingface.co/turintech/Qwen3.5-9B-Artemis-GGUF
-- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Repositorio Hugging Face: https://huggingface.co/loom-draft/turintech-Qwen3.5-9B-Artemis-loom
+- Modelo base GGUF: https://huggingface.co/turintech/Qwen3.5-9B-Artemis-GGUF
+- Runtime ROCm hrx-system: https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion de benchmark (DevLab Dispatch run): https://github.com/loom-fun/loom-port/actions/runs/50655089459

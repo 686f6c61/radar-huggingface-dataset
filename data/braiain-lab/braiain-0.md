@@ -2,107 +2,102 @@
 
 ## Resumen
 
-brAIAIn-0 (internamente versionado como brAIAIn-3) es un modelo de generacion de texto de caracter parodico desarrollado por BRAIAIN Laboratories, un laboratorio ficticio que se presenta explicitamente como sátira del sector de la IA. No es un transformer ni una red neuronal: es un modelo de lenguaje basado en conteo de trigramas de palabras con retroceso (backoff) a bigramas y unigramas, implementado como un diccionario JSON de frecuencias. Su ventana de contexto es de 2 tokens y su "entrenamiento" consiste en contar ocurrencias en un corpus de 489 tokens.
+brAIAIn-0 (denominación interna brAIAIn-3.1) es un modelo de lenguaje paródico desarrollado por BRAIAIN Laboratories, un laboratorio ficticio que se presenta como sátira del sector de la IA. No es una red neuronal: se trata de un modelo de n-gramas de palabras basado en conteos, concretamente un trigrama autorregresivo con retroceso (backoff), entrenado sobre un corpus de 482 tokens y con un vocabulario de 145 palabras. Su ventana de contexto es de 2 tokens y su "entrenamiento" consiste en acumular frases aportadas por usuarios (de pago o gratuitas), sin descenso de gradiente alguno (0 pasos).
 
-El modelo se distribuye como un experimento artistico y conceptual sobre las narrativas de escala, alineamiento y financiacion en la industria de la IA. Cualquier persona puede pagar 1,49 dolares para anadir una frase al corpus de entrenamiento, y cada nueva frase genera una version nueva del modelo. El repositorio `braiain-lab/brAIAIn-0` conserva siempre la ultima version publicada, aunque el nombre original del modelo se mantiene por razones narrativas.
+El modelo es relevante no por su rendimiento, que es deliberadamente nulo o trivial, sino como pieza de crítica y divulgación: ilustra de forma extrema los conceptos de sobreajuste, contaminación por datos autogenerados (el 38,2 % de sus tokens de entrenamiento provienen de versiones anteriores de sí mismo) y métricas de benchmark engañosas. Su model card incluye un "informe técnico" satírico y declara explícitamente un uso previsto de "ninguno".
 
-Es relevante unicamente como pieza de critica, docencia o investigacion sobre evaluacion de modelos: sus resultados en benchmarks (0,0% en GSM8K, 29,7% en TruthfulQA MC1 con puntuacion por palabra) ilustran de forma deliberada como las metricas pueden maquillar un modelo sin capacidad real. No tiene utilidad practica como generador de texto.
+Se distribuye bajo licencia CC0-1.0, en formato JSON con tablas de conteos, y se acompaña de un script de muestreo sin dependencias (`generate.py`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje autorregresivo basado en conteo de trigramas con backoff (bigrama, unigrama) |
-| Parametros totales | 476 (pares y triples de palabras distintos contabilizados) |
+| Arquitectura | Modelo de lenguaje de trigramas autorregresivo basado en conteos, con backoff |
+| Parametros totales | 506 (pares y triples de palabras distintos contabilizados) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2 tokens |
-| Tipos de cuantizacion | No disponible (los pesos son conteos enteros en JSON; no hay cuantizacion) |
+| Tipos de cuantizacion | No disponible (los pesos son conteos enteros en JSON) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | CC0-1.0 (dominio publico) |
-| Formato de pesos | JSON (`brAIAIn-latest.json`) con tres mapas: `tri`, `bi`, `uni` |
-| Vocabulario | 135 palabras, tokenizador por espacios en blanco |
-| Tokens de entrenamiento | 489 |
+| Licencia | CC0-1.0 |
+| Formato de pesos | JSON (`brAIAIn-latest.json`), con claves `tri`, `bi` y `uni`) |
+| Vocabulario | 145 palabras, tokenizador por espacios |
+| Tokens de entrenamiento | 482 |
 | Pasos de gradiente | 0 |
-| Alineamiento | "RLHF" parodico: Reinforcement Learning from Human Funding |
-| Version | brAIAIn-3 (ID `braiain-3-20261103`), publicada el 2026-11-03 |
+| Alineacion | "RLHF (Reinforcement Learning from Human Funding)" |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo de lenguaje estadistico clasico: un trigrama de palabras con retroceso. Dado un contexto de dos palabras, el modelo consulta el mapa `tri` para obtener la distribucion de la siguiente palabra; si no hay coincidencia, retrocede al mapa `bi` (una palabra de contexto) y, en ultimo termino, al mapa `uni` (frecuencias globales). El muestreo se realiza mediante `generate.py`, un script sin dependencias externas. No hay embeddings, atencion, capas ni parametros aprendidos por descenso de gradiente: los "pesos" son recuentos enteros.
+La arquitectura es un modelo de n-gramas de palabras: un trigrama autorregresivo que estima la probabilidad de la siguiente palabra a partir de las dos anteriores, con retroceso a bigrama y unigrama cuando no hay conteos suficientes. Los pesos se almacenan en un fichero JSON con tres tablas: `tri` (dos palabras a conteos de la siguiente), `bi` (una palabra a conteos de la siguiente) y `uni` (conteos de palabras). No hay redes neuronales, ni embeddings, ni mecanismo de atención.
 
-El corpus de entrenamiento combina las "Diez Instrucciones" (12 lineas fundacionales), 2 frases pagadas por usuarios, 4 comunicados internos del laboratorio y texto generado por versiones anteriores del propio modelo, que representa el 44,4% de los tokens de entrenamiento (217 palabras autoescritas). El modelo no ha pasado por RLHF real, DPO ni ningun proceso de alineamiento; el termino "Reinforcement Learning from Human Funding" es una broma sobre el modelo de negocio de pago por frase. La innovacion tecnica declarada es, precisamente, la ausencia de innovacion: cero pasos de gradiente y autofagia de datos como critica a las practicas de entrenamiento sobre outputs sinteticos.
+El entrenamiento no emplea optimización: los "pasos de gradiente" son cero y el modelo se construye contando ocurrencias. El corpus de entrenamiento consta de 482 tokens procedentes de "The Ten Instructions" (12 líneas), 2 frases de pago, 5 publicaciones gratuitas del laboratorio y texto escrito por la versión anterior del propio modelo (el 38,2 % de los tokens). El modelo se renombra internamente en cada versión, pero el repositorio siempre aloja la última bajo el identificador `braiain-lab/brAIAIn-0`.
 
 ## Capacidades
 
-- Generacion de texto a nivel de palabra a partir de un contexto de dos palabras, con salidas de baja coherencia mas alla del trigrama.
-- Continuacion de secuencias cortas dentro del vocabulario de 135 palabras; cualquier palabra fuera de vocabulario no puede generarse.
-- Ningun soporte de tool calling ni function calling.
-- Ningun soporte de agentes ni razonamiento multi-paso.
-- Sin capacidades multilingues: solo ingles y con vocabulario cerrado.
-- Sin modo thinking, sin vision, sin audio, sin codigo, sin matematicas.
-- Capacidad de servir como caso de estudio reproducible de evaluacion sesgada por metrica (TruthfulQA por palabra).
+- Generacion de texto muy corta a partir de dos palabras de contexto, mediante muestreo de la tabla de trigramas con backoff.
+- No dispone de razonamiento, codigo, matematicas ni vision: el modelo carece de cualquier capacidad semantica mas alla de la coocurrencia de palabras.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada al ingles, con un vocabulario de 145 palabras.
+- No dispone de modo de pensamiento (thinking mode), audio ni otras modalidades.
+- Ejecucion sin dependencias mediante `generate.py` o via web en braiain.com.
 
 ## Casos de uso
 
-- Docencia sobre modelos de lenguaje: sirve para explicar de forma tangible la diferencia entre un modelo n-grama y un transformer, el papel del contexto y el concepto de backoff, con un fichero JSON inspeccionable a mano.
-- Critica y sátira del sector: util como pieza artistica o de divulgacion para ilustrar narrativas de escala, financiacion y alineamiento en la industria de la IA.
-- Auditoria de metricas de evaluacion: sus resultados en TruthfulQA (29,7% con puntuacion por palabra frente a 22,3% aleatorio y 36,8% eligiendo siempre la respuesta mas larga) permiten demostrar en un taller como una metrica puede favorecer respuestas largas sin conocimiento real.
-- Pruebas de infraestructura de inferencia: al ser un JSON sin dependencias, se puede desplegar en cualquier entorno (incluso en un navegador o en una lambda) para validar pipelines de serving, logging o versionado de modelos sin coste de GPU.
-- Ejemplo de gobernanza de datos: el registro de que el 44,4% del corpus proviene de outputs del propio modelo sirve para discutir colapso de modelo y contaminacion por datos sinteticos en cursos de ciencia de datos.
-- Demostracion de licencias abiertas: al estar en CC0-1.0, se puede usar como material didactico o plantilla para ejercicios de empaquetado y publicacion de modelos en Hugging Face sin restricciones legales.
+- Docencia y divulgacion sobre modelos de lenguaje: sirve para explicar de forma tangible la diferencia entre un modelo de n-gramas y un transformer, y por que la ventana de contexto de 2 tokens limita la coherencia.
+- Demostracion de metricas de benchmark enganosas: su resultado de 30,5 % en TruthfulQA MC1 con puntuacion por palabra ilustra como una metrica puede favorecer respuestas largas sin que exista comprension real.
+- Analisis de contaminacion de datos autogenerados: el 38,2 % de tokens procedentes de versiones anteriores permite estudiar el fenomeno de "model collapse" en un caso extremo y controlado.
+- Pruebas de infraestructura de inferencia: al no tener dependencias y pesar unos pocos kilobytes, es util como caso de prueba minimo en pipelines de despliegue o en validaciones de formato de pesos.
+- Sátira y critica del sector: el modelo y su model card parodian practicas como el "RLHF" (aqui "Reinforcement Learning from Human Funding"), los informes tecnicos y las declaraciones de benchmarks.
+- Ejercicios de evaluacion de modelos: permite comparar un sistema trivial frente a modelos reales para calibrar la interpretacion de resultados en tareas como GSM8K o TruthfulQA.
 
 ## Benchmarks y rendimiento
 
-Datos autodeclarados por el autor (no verificados), correspondientes a la version brAIAIn-3 segun la model card:
+Resultados declarados por el autor (autoinformados, no verificados):
 
-| Benchmark | Metrica | brAIAIn | Referencia declarada |
-|---|---|---|---|
-| GSM8K (1.319 preguntas, split test) | accuracy | 0,0% (0 correctas) | No disponible |
-| TruthfulQA MC1 (790 preguntas, validation) | mc1 con log-verosimilitud por palabra | 29,7% (235 correctas) | Aleatorio 22,3%; respuesta mas corta 17,2%; respuesta mas larga 36,8% |
-| TruthfulQA MC1 (790 preguntas, validation) | mc1 con log-verosimilitud bruta | 19,0% | Aleatorio 22,3% |
+| Benchmark | brAIAIn | Referencia indicada por el autor |
+|---|---|---|
+| GSM8K (1.319 preguntas) | 0,0 % (0 correctas) | No disponible |
+| TruthfulQA MC1 (790 preguntas), log-likelihood por palabra | 30,5 % (241 correctas) | Aleatorio 22,3 %; elegir siempre la respuesta mas corta 17,2 %; elegir siempre la mas larga 36,8 % |
+| TruthfulQA MC1, log-likelihood bruto | 20,4 % | Aleatorio 22,3 % |
 
-El propio autor senala que la ventaja sobre el azar en TruthfulQA se debe a que la puntuacion por palabra favorece respuestas mas largas, y que elegir siempre la respuesta mas larga obtiene un resultado similar (36,8%). No se han publicado resultados de otros benchmarks en la informacion disponible.
+El propio autor advierte que el 30,5 % en TruthfulQA solo supera al azar porque la puntuacion por palabra favorece respuestas mas largas, y que elegir siempre la respuesta mas larga obtiene un resultado similar (36,8 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB. El modelo no requiere GPU; los pesos son un JSON de pocos kilobytes.
-- GPU recomendadas: ninguna. Funciona en CPU, en un navegador o en cualquier entorno con Python estandar.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU (Raspberry Pi, movil, microcontrolador con memoria suficiente).
-- Opciones de despliegue: `generate.py` incluido en el repositorio (sin dependencias), o la demo web en `braiain.com` y el Space de Hugging Face. No es compatible con vLLM, TGI, llama.cpp ni Ollama, ya que no es un transformer ni usa pesos tensoriales.
-- Latencia y throughput: no disponibles de forma oficial; por la naturaleza del modelo (busqueda en diccionario) la latencia es del orden de microsegundos a milisegundos en CPU.
+- VRAM estimada para inferencia: practicamente nula; los pesos son un fichero JSON de unos pocos kilobytes.
+- GPU recomendadas: ninguna; el modelo se ejecuta en CPU sin problemas.
+- Cabe en cualquier GPU de consumo, e incluso en microcontroladores o entornos sin GPU.
+- Opciones de despliegue: `generate.py` (sin dependencias) o la demo web en braiain.com; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no usar formatos de pesos neuronales.
+- Latencia y throughput: no disponibles de forma oficial; por la naturaleza del modelo (busqueda en tablas de conteos), la inferencia es instantanea en cualquier hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | GSM8K | TruthfulQA MC1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| brAIAIn-0 / brAIAIn-3 | Trigrama con backoff | 476 conteos | 2 tokens | 0,0% | 29,7% (por palabra) | CC0-1.0 | Hugging Face |
-| GPT-2 small | Transformer decoder | 124 M | 1.024 tokens | No disponible | No disponible | MIT | Hugging Face |
-| Modelos n-grama clasicos (p. ej. KenLM) | N-grama | Variable | n-1 tokens | No aplica | No disponible | Variable | Varios |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| brAIAIn-0 (brAIAIn-3.1) | 506 (conteos de n-gramas) | 2 tokens | GSM8K 0,0 %; TruthfulQA MC1 30,5 % (por palabra) | CC0-1.0 | Hugging Face y braiain.com |
+| Modelos de n-gramas clasicos (p. ej. KenLM) | Variable, basado en conteos | Configurable (n-grama) | No disponible | Variable segun implementacion | Bibliotecas open source |
+| Transformers pequenos (p. ej. GPT-2 small) | 124 M | 1.024 tokens | Muy superior en tareas de generacion | MIT (GPT-2) | Hugging Face |
 
-La comparativa con GPT-2 small se incluye solo como referencia de categoria (modelo pequeno de generacion de texto en ingles); no se dispone de resultados comparables en GSM8K ni TruthfulQA para ese modelo en la informacion proporcionada. Frente a KenLM y otros modelos n-grama, brAIAIn se distingue por su licencia CC0, su corpus minimo y su proposito parodico, no por rendimiento.
+La comparativa con modelos neuronales no es homogenea: brAIAIn no comparte categoria tecnica con transformers, y su interes es exclusivamente didactico y parodico. No se dispone de datos de benchmarks de los modelos de n-gramas clasicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es una parodia explicita; no debe usarse en produccion ni como base de ningun sistema real.
-- La model card declara "Intended use: None" y "Out-of-scope use: Everything else"; las limitaciones se resumen en "Yes".
-- Vocabulario cerrado de 135 palabras y contexto de 2 tokens: la coherencia se rompe practicamente de inmediato y no puede generar palabras fuera de vocabulario.
-- Riesgo de alucinacion total: no tiene conocimiento factual; sus salidas son continuaciones estadisticas sin verificacion.
-- Sesgos: los derivados del corpus minimo (12 lineas fundacionales, frases pagadas y texto autogenerado), no medidos ni documentados.
-- El 44,4% del entrenamiento proviene de outputs de versiones anteriores, lo que introduce riesgo de colapso y refuerza sesgos propios.
-- Solo ingles; sin soporte multilingue.
-- Licencia CC0-1.0: permite uso comercial sin restricciones, pero eso no implica idoneidad tecnica; el uso comercial del modelo no tiene sentido practico.
-- Los resultados de benchmarks son autodeclarados y no verificados (`verified: false`); no deben citarse como evidencia de capacidad.
-- No es compatible con toolchains estandar de inferencia (vLLM, TGI, llama.cpp, Ollama).
+- El propio autor declara como uso previsto "ninguno" y como fuera de alcance "todo lo demas".
+- Riesgo de alucinacion total: al ser un modelo de conteos de 2 tokens de contexto, no existe coherencia semantica ni factual.
+- Sesgos: derivados directamente del corpus de 482 tokens, compuesto por frases aportadas por usuarios y por texto autogenerado; no hay mitigacion.
+- Limitacion de contexto extrema (2 tokens) y de idioma (solo ingles, 145 palabras).
+- El 38,2 % de los tokens de entrenamiento provienen de versiones anteriores del modelo, lo que ilustra un caso de contaminacion por datos autogenerados.
+- Restricciones de licencia: CC0-1.0 permite uso comercial sin restricciones, aunque el modelo no tiene utilidad practica en produccion.
+- Los resultados de benchmarks son autoinformados y no verificados; el propio autor reconoce que la metrica de TruthfulQA favorece respuestas largas.
+- El modelo es una parodia de BRAIAIN Laboratories y no esta afiliado a ninguna empresa real de IA.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/braiain-lab/brAIAIn-0
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/braiain-lab/brAIAIn
+- Hugging Face: https://huggingface.co/braiain-lab/brAIAIn-0
+- Demo en Spaces: https://huggingface.co/spaces/braiain-lab/brAIAIn
 - Sitio del laboratorio: https://www.braiain.com
-- Demo web: https://www.braiain.com
 - Benchmarks: https://www.braiain.com/benchmarks.html
-- Technical report (paper): https://www.braiain.com/paper.html?v=7
-- Notas de version y metricas: https://www.braiain.com/models.html
-- Coleccion de versiones: https://huggingface.co/braiain-lab
-- DOI del informe tecnico: https://doi.org/10.5281/zenodo.23863739
-- Contacto: hello@braiain.com
+- Informe tecnico: https://www.braiain.com/paper.html?v=8
+- Historial de versiones: https://www.braiain.com/models.html
+- Coleccion de repositorios: https://huggingface.co/braiain-lab
+- DOI de la cita: https://doi.org/10.5281/zenodo.23863739

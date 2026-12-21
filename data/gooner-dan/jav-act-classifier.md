@@ -2,115 +2,112 @@
 
 ## Resumen
 
-`gooner-dan/jav-act-classifier` es un clasificador de imágenes para fotogramas individuales de vídeo, desarrollado por el usuario independiente gooner-dan y publicado en Hugging Face. No es un modelo de lenguaje ni un modelo generativo: es una cabeza de clasificación lineal sobre un backbone vision transformer congelado (DINOv3 ViT-L/16) afinado mediante LoRA. Su función concreta es etiquetar cada fotograma con una o varias de 14 clases que describen actos sexuales explícitos, más dos clases de control (`not_sex` y `other`).
+`gooner-dan/jav-act-classifier` es un clasificador de imagenes multietiqueta disenado para etiquetar fotogramas individuales de video para adultos. Lo desarrolla el usuario de Hugging Face `gooner-dan` y se distribuye como un adaptador LoRA mas una cabeza lineal sobre el backbone `timm/vit_large_patch16_dinov3.lvd1689m` (DINOv3 ViT-L/16), que no se incluye en el repositorio y debe descargarse por separado. El modelo predice 14 clases de actos y posiciones sexuales explicitas, ademas de las clases `not_sex` y `other`.
 
-El modelo resuelve un problema de clasificación multietiqueta en un dominio muy específico: el análisis automático de fotogramas de vídeo para adultos. Su relevancia es limitada y de nicho, orientada a pipelines de catalogación, indexación o filtrado de material audiovisual para adultos que el operador esté legalmente autorizado a procesar. No está pensado como clasificador general de moderación de contenido ni de seguridad.
+El modelo resuelve un problema concreto de clasificacion de contenido NSFW: la categorizacion automatica de fotogramas de video para adultos con fines de indexacion, filtrado, moderacion o analisis de bibliotecas. Se entrenó mediante LoRA (rango 16 en cada capa lineal de los ultimos 8 bloques) mas una cabeza lineal, durante 8 epocas en bf16, sobre 12.311 fotogramas etiquetados manualmente por el autor.
 
-Técnicamente, el repositorio no contiene el backbone: solo distribuye un checkpoint de 8,5 MB con los deltas LoRA (rango 16 sobre las capas Linear de los últimos 8 bloques), la cabeza lineal, la media y desviación típica de las características y la lista de clases. El backbone debe descargarse por separado desde `timm/vit_large_patch16_dinov3.lvd1689m` y queda sujeto a la licencia DINOv3 de Meta. El modelo tiene 0 descargas y 1 like en el momento de la consulta.
+Es relevante porque demuestra un caso de uso muy especifico de adaptacion de un backbone de vision de ultima generacion (DINOv3) a una tarea sensible mediante LoRA de bajo coste (8,5 MB de pesos por cabeza), con dos variantes: una para video con mosaico censurado y otra para video ya decensurado. La licencia DINOv3 del backbone condiciona su reutilizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-L/16 (DINOv3) con adaptadores LoRA y cabeza lineal de clasificación |
-| Parametros totales | no disponible (el repo solo contiene un checkpoint de 8,5 MB con deltas LoRA y cabeza; el backbone se descarga aparte) |
+| Arquitectura | ViT-L/16 (DINOv3) con adaptador LoRA y cabeza lineal |
+| Parametros totales | no disponible (backbone ViT-L/16 externo; LoRA + cabeza: 8,5 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificador de imagen, crop 224x384) |
-| Tipos de cuantizacion | bfloat16 en entrenamiento; calibración FP8 opcional para activaciones (solo CUDA) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | dinov3-license (licencia DINOv3 de Meta); el campo `license` figura como `other` |
-| Formato de pesos | `.pt` (PyTorch, `torch.load` con `weights_only=False`); incluye `frame_act_head.pt` y opcional `frame_act_head.fp8.pt` |
+| Longitud de contexto | no aplica (clasificacion de imagen; recorte de 224x384) |
+| Tipos de cuantizacion | bf16 (por defecto); FP8 opcional (solo CUDA) |
+| Idiomas soportados | no disponible (modelo de vision, sin texto) |
+| Licencia | dinov3-license (licencia DINOv3 de Meta) |
+| Formato de pesos | `.pt` (checkpoint PyTorch con `torch.load`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone DINOv3 ViT-L/16 (`vit_large_patch16_dinov3.lvd1689m`) de la librería `timm`, un vision transformer de parches 16x16 preentrenado con el método de autosupervisión DINOv3. Sobre ese backbone se aplica un ajuste fino con LoRA de rango 16 en todas las capas Linear de los últimos 8 bloques; los deltas se fusionan en el backbone mediante `W + scale * B @ A`. La cabeza es una capa lineal que opera sobre las características `[CLS, mean]`, estandarizadas con la media (`mu`) y desviación (`sd`) almacenadas en el checkpoint. El crop de entrada es de 224x384 píxeles y el dtype de entrenamiento es bfloat16.
+El modelo es un clasificador de imagenes basado en un Vision Transformer ViT-L/16 de la familia DINOv3 (`timm/vit_large_patch16_dinov3.lvd1689m`), que actua como backbone congelado o parcialmente adaptado. Sobre el backbone se aplica un adaptador LoRA de rango 16 en cada capa lineal de los ultimos 8 bloques, cuyos deltas se fusionan en las capas lineales (`W + scale * B @ A`). La cabeza lineal se aplica sobre las caracteristicas `[CLS, mean]` extraidas del recorte central (224x384) promediado con su reflejo horizontal, estandarizadas con la media (`mu`) y desviacion (`sd`) almacenadas en el checkpoint.
 
-El entrenamiento consistió en 8 épocas de ajuste fino LoRA más cabeza lineal, con etiquetas anotadas por el propio autor (un único anotador). La función de pérdida es entropía cruzada binaria (BCE) por clase, lo que convierte el problema en multietiqueta: cada una de las 14 salidas se puntúa de forma independiente con sigmoide y no suman 1. Se aplicó ponderación por clase positiva, por lo que las salidas no están calibradas como probabilidades. No se documenta el volumen del dataset, la composición de las fuentes de vídeo ni si hubo etapas adicionales de refinamiento.
+El entrenamiento consistio en fine-tuning LoRA mas cabeza lineal durante 8 epocas en bf16, con perdida de entropia cruzada binaria (multietiqueta) y ponderacion positiva por clase. Los datos son 12.311 fotogramas etiquetados por el autor (dataset v13) para la cabeza principal. La variante decensurada se entrenó sobre los mismos fotogramas, pero cada uno sustituido por una copia demosaiced generada con el modo de imagen fija de Jasna (inpainting con Stable Diffusion 1.5, modelo `sd-15-jav`), mas 1.417 fotogramas que ya estaban decensurados en origen. No se especifica el numero de tokens ni la composicion completa del conjunto de datos.
+
+Una innovacion destacable es la existencia de dos cabezas especializadas: `frame_act_head.pt` para video con mosaico censurado y `frame_act_head_decensored.pt` para video cuyo mosaico ya fue eliminado, cada una optimizada para el tipo de fotograma sobre el que fue entrenada.
 
 ## Capacidades
 
-- Clasificación multietiqueta de fotogramas individuales de vídeo en 14 clases: `bj`, `cowgirl`, `doggy`, `fingering`, `handjob`, `missionary`, `not_sex`, `other`, `side`, `standing`, `titjob`, `cunnilingus`, `3p`, `footjob`.
-- Puntuación independiente por clase con sigmoide (no softmax), lo que permite que un mismo fotograma active varias etiquetas simultáneamente (por ejemplo, una posición más `3p`).
-- Extracción de características del backbone DINOv3 ViT-L/16, reutilizable para otras tareas de visión si se descongela o se reutiliza la cabeza.
-- Calibración FP8 opcional de activaciones para inferencia en CUDA.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni procesamiento de audio o vídeo secuencial: trabaja fotograma a fotograma.
+- Clasificacion de imagenes multietiqueta: 14 clases independientes con sigmoide (no softmax), por lo que un fotograma puede activar varias clases a la vez (por ejemplo, una posicion mas `3p`).
+- Clases de salida: `bj`, `cowgirl`, `doggy`, `fingering`, `handjob`, `missionary`, `not_sex`, `other`, `side`, `standing`, `titjob`, `cunnilingus`, `3p`, `footjob`.
+- Soporte de video mediante procesamiento fotograma a fotograma (tag `video-frames`).
+- Dos variantes de cabeza: para video con mosaico y para video decensurado.
+- Cuantizacion FP8 opcional para activaciones (solo CUDA).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un clasificador de vision sin componente textual).
 
 ## Casos de uso
 
-- Indexación y catalogación de bibliotecas de vídeo para adultos: el modelo etiqueta cada fotograma con las prácticas detectadas, permitiendo generar metadatos y facilitar búsquedas dentro de un catálogo que el operador esté legalmente autorizado a procesar.
-- Segmentación temporal de escenas: aplicando el clasificador a fotogramas muestreados (por ejemplo, uno por segundo) se pueden agrupar tramos con la misma etiqueta dominante y construir capítulos o marcadores de escena.
-- Filtrado previo en pipelines de curación de datasets: descartar o separar fotogramas `not_sex` y `other` antes de un etiquetado manual más costoso, reduciendo el volumen a revisar.
-- Control de calidad de anotaciones existentes: comparar las etiquetas del modelo con las de un dataset propio para detectar discrepancias y priorizar la revisión humana.
-- Generación de miniaturas o previews etiquetadas: seleccionar fotogramas representativos de cada práctica para portadas o vistas previas, usando la puntuación por clase como criterio de selección.
-- Investigación sobre clasificación multietiqueta en dominios de nicho: el checkpoint sirve como ejemplo reproducible de ajuste LoRA sobre DINOv3 con cabeza lineal y métricas por clase, útil para estudiar el comportamiento de adaptadores de bajo rango en visión.
-- Moderación interna de plataformas para adultos: como señal auxiliar (no como único filtro) para clasificar contenido subido por usuarios, siempre con revisión humana y umbrales ajustados por clase.
+- Indexacion y etiquetado automatico de bibliotecas de video para adultos: el modelo etiqueta cada fotograma con las clases activas, permitiendo construir metadatos y permitir busquedas por tipo de acto o posicion en colecciones privadas.
+- Moderacion y filtrado de contenido: integrado en un pipeline que muestrea fotogramas de video subido por usuarios, el clasificador permite detectar y marcar contenido explicito para aplicar politicas de moderacion o restricciones de acceso.
+- Segmentacion temporal de videos: aplicando el clasificador a fotogramas consecutivos se pueden localizar los tramos de un video que contienen cada acto, generando capitulos o marcas de tiempo.
+- Investigacion sobre contenido para adultos: analisis cuantitativo de la distribucion de practicas en corpus de video, con fines academicos o de estudios de medios, siempre sobre material legalmente poseido.
+- Control de calidad en pipelines de decensurado: la cabeza decensurada permite verificar que el proceso de eliminacion de mosaico no ha degradado la clasificacion de actos en los fotogramas restaurados.
+- Sistemas de recomendacion: las etiquetas multietiqueta por fotograma alimentan un motor de recomendacion de contenido para adultos basado en preferencias del usuario.
+- Deteccion de contenido no sexual en video para adultos: las clases `not_sex` y `other` permiten separar fotogramas sin acto de los que si lo contienen, util para recortar o resumir videos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre un split de validación retenido, agrupado por vídeo:
+Evaluacion en split de validacion held-out agrupado por video para `frame_act_head.pt`: **mAP 0.917, top-1 accuracy 0.903**.
 
-| Metrica | Valor |
-|---|---|
-| mAP | 0,917 |
-| Top-1 accuracy | 0,903 |
-
-Precisión media (AP) por clase:
+Precision media (AP) por clase:
 
 | Clase | AP |
 |---|---|
-| bj | 0,979 |
-| cowgirl | 0,942 |
-| doggy | 0,985 |
-| fingering | 0,901 |
-| handjob | 0,904 |
-| missionary | 0,963 |
-| not_sex | 0,838 |
-| other | 0,820 |
-| side | 0,964 |
-| standing | 0,980 |
-| titjob | 0,959 |
-| cunnilingus | 0,941 |
-| 3p | 0,951 |
-| footjob | 0,709 |
+| bj | 0.979 |
+| cowgirl | 0.942 |
+| doggy | 0.985 |
+| fingering | 0.901 |
+| handjob | 0.904 |
+| missionary | 0.963 |
+| not_sex | 0.838 |
+| other | 0.820 |
+| side | 0.964 |
+| standing | 0.980 |
+| titjob | 0.959 |
+| cunnilingus | 0.941 |
+| 3p | 0.951 |
+| footjob | 0.709 |
 
-No se han publicado comparaciones con otros modelos en la información disponible.
+Comparativa de recetas en 531 fotogramas LTX-demosaiced (gemelos reales de fotogramas con mosaico de peliculas no vistas en entrenamiento):
+
+| Metrica | Receta decensurada | Receta principal (mosaico) |
+|---|---|---|
+| LTX twins: mAP / top-1 | 0.856 / 0.955 | 0.839 / 0.938 |
+| Mismos 531 fotogramas con mosaico: mAP | 0.881 | 0.901 |
+| Split de validacion propio: mAP | 0.913 | 0.917 |
+
+En las clases dificiles (`fingering`, `handjob`, `other`) la cabeza decensurada mejora entre 0,05 y 0,09 AP sobre fotogramas LTX y empeora en medida similar sobre fotogramas con mosaico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el backbone ViT-L/16 en bfloat16 ocupa del orden de 1,2 GB de pesos (unos 300 M de parámetros); con activaciones y batch pequeño, la inferencia cabe holgadamente en GPUs de 8 GB o menos. El checkpoint adicional (8,5 MB) es despreciable.
-- GPU recomendadas: cualquier GPU con soporte CUDA y al menos 8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100). Para FP8 se requiere CUDA y hardware compatible con esa precisión.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060/4070/4090 y similares; también podría ejecutarse en CPU, aunque con mayor latencia.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load`) y `timm` para el backbone; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen). Se puede envolver en un servidor de inferencia propio (FastAPI, TorchServe) o en pipelines de visión con `timm`.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; el backbone ViT-L/16 en bf16 requiere del orden de varios GB, mas los 8,5 MB del adaptador y la cabeza.
+- GPU recomendadas: no disponible; el modelo usa bf16 y FP8 opcional (solo CUDA), lo que sugiere GPUs NVIDIA con soporte bf16 (Ampere o superior).
+- Cabe en GPU consumer: previsiblemente si en GPUs con suficiente VRAM para ViT-L/16 en bf16 (por ejemplo, RTX 3090/4090), aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: carga directa con `torch.load(..., weights_only=False)` y la libreria `timm`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el propio backbone `timm/vit_large_patch16_dinov3.lvd1689m` es la alternativa base sin ajuste, pero no es un clasificador de estas 14 clases. Otros clasificadores NSFW genéricos no son directamente comparables porque abordan una tarea distinta (detección de contenido explícito frente a clasificación de prácticas concretas).
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gooner-dan/jav-act-classifier | no disponible (backbone ViT-L/16 + LoRA) | no aplica | Clasificación multietiqueta de 14 clases | dinov3-license | Hugging Face |
-| timm/vit_large_patch16_dinov3.lvd1689m | no disponible | no aplica | Backbone de visión general | dinov3-license | Hugging Face / timm |
-| Clasificadores NSFW genéricos | no disponible | no aplica | Detección de contenido explícito | variable | variable |
+No se han publicado comparativas con modelos similares en la informacion disponible. Como referencia estructural, el modelo se apoya en `timm/vit_large_patch16_dinov3.lvd1689m` (DINOv3 ViT-L/16), pero no se dispone de datos de rendimiento de alternativas de clasificacion NSFW para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW/18+: el modelo está diseñado para material para adultos y sus nombres de clase son explícitos; debe usarse solo con contenido que el operador esté legalmente autorizado a poseer y procesar.
-- Etiquetas de un único anotador: la calidad y los sesgos del modelo reflejan el criterio de una sola persona; no hay validación interanotador.
-- Validación sobre un único split: las métricas (mAP 0,917, top-1 0,903) proceden de una sola partición agrupada por vídeo y deben tomarse como indicativas, no como garantía de generalización.
-- Clases débiles: `footjob` (AP 0,709), `other` (0,820) y `not_sex` (0,838) son las de peor rendimiento; los umbrales deben ajustarse por clase en datos propios.
-- Salidas no calibradas: la ponderación por clase positiva en el entrenamiento hace que 0,5 sea un umbral de partida razonable pero no una probabilidad real; no aplicar softmax ni argmax si se necesitan múltiples etiquetas.
-- `not_sex` y `other` son clases ordinarias, no "ninguna de las anteriores": un fotograma sin acto puede puntuar bajo en las 14 clases.
-- No es un clasificador general de moderación ni de seguridad: no debe usarse como único filtro en producción.
-- Licencia: el backbone y, por derivación, estos pesos quedan sujetos a la licencia DINOv3 de Meta; es necesario revisarla antes de cualquier reutilización o uso comercial.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y negativos en la clasificación, especialmente en clases poco representadas y en fotogramas con oclusiones o ángulos atípicos.
-- Fecha de creación futura (2026-11-27) en los metadatos: conviene verificar la vigencia y el estado del repositorio antes de integrarlo.
+- Contenido NSFW/18+: el modelo clasifica material para adultos y sus nombres de clase son explicitos; solo debe usarse con material que el usuario este legalmente autorizado a poseer y procesar.
+- Etiquetas subjetivas: las etiquetas reflejan el juicio de una sola persona, lo que introduce sesgo de anotador.
+- Salidas no calibradas: se entrenó con ponderacion positiva por clase, por lo que un valor de 0,5 es un umbral razonable pero no una probabilidad real; conviene ajustar umbrales por clase.
+- Multietiqueta sin normalizacion: las 14 salidas no suman 1; no aplicar softmax ni argmax salvo que se quiera una unica mejor conjetura.
+- `not_sex` y `other` son clases ordinarias, no "ninguna de las anteriores"; un fotograma sin acto puede puntuar bajo en las 14 clases.
+- Clases con pocos positivos en evaluacion: `footjob` (AP 0.709) y `cunnilingus` (3 positivos en los gemelos LTX) tienen estimaciones poco fiables.
+- Dependencia del backbone: el backbone no se incluye y su licencia DINOv3 aplica; como derivado, debe leerse antes de reutilizar los pesos.
+- La cabeza decensurada se entrenó con datos sinteticos (SD 1.5 inpainting) pero se evalua con restauracion LTX, lo que puede introducir desajuste de dominio.
+- La cabeza decensurada empeora ligeramente sobre fotogramas con mosaico respecto a la cabeza principal.
+- No hay informacion sobre sesgos demograficos, de genero o de representacion del contenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gooner-dan/jav-act-classifier
-- Backbone DINOv3 ViT-L/16 en timm: https://huggingface.co/timm/vit_large_patch16_dinov3.lvd1689m
+- Backbone DINOv3 ViT-L/16: https://huggingface.co/timm/vit_large_patch16_dinov3.lvd1689m
 - Licencia DINOv3: https://ai.meta.com/resources/models-and-libraries/dinov3-license/
-- Repositorio `timm`: https://github.com/huggingface/pytorch-image-models
-- Paper DINOv3: no disponible en la información proporcionada

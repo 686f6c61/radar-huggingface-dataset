@@ -18,7 +18,7 @@
     "dspark",
     "deepseek",
     "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1017",
-    "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "base_model:drafter:deepseek-ai/DeepSeek-V4.1-Flash-1017",
     "license:mit",
     "region:us"
   ],

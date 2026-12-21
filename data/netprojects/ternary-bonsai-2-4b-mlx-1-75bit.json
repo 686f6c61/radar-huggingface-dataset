@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Models by NetProjects - Hugging Face",
+      "url": "https://huggingface.co/models?author=netprojects&search=1.75bit",
+      "snippet": "Featherless AI · Fireworks · fal · Cohere · CoreWeave · DigitalOcean. + 12 + 14 + 13. Hardware ... netprojects/Ternary-Bonsai-2-4B-mlx-1.75bit. Image-Text-to-Text ..."
+    }
+  ]
 }

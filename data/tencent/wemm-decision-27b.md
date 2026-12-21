@@ -2,49 +2,58 @@
 
 ## Resumen
 
-WeMM-Decision-27B es un modelo multimodal de la familia WeMM desarrollado por Tencent, publicado en Hugging Face con un pipeline de image-text-to-text y etiquetado internamente como `qwen3_5`. Con 26.085.330.160 parámetros totales (aproximadamente 26,1 mil millones), se posiciona en la gama de modelos densos de gran tamano orientados a tareas que combinan comprensión de imagen y texto con extracción de características y uso conversacional.
+WeMM-Decision-27B es un modelo multimodal de tipo image-text-to-text publicado por Tencent en Hugging Face bajo el identificador `tencent/WeMM-Decision-27B`. Los metadatos del Hub indican que se distribuye con la librería `transformers`, pesos en `safetensors` con código personalizado (`custom_code`) y una arquitectura etiquetada como `qwen3_5`, lo que sugiere que se apoya en la familia Qwen 3.5 como base. El modelo cuenta con aproximadamente 26.085 millones de parámetros según los metadatos de pesos del Hub.
 
-El modelo se distribuye bajo licencia Apache 2.0, aunque el repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face antes de la descarga. El repositorio ocupa 52,3 GB en formato safetensors, lo que sugiere pesos en precisión BF16 o FP16. La nomenclatura "Decision" y la inclusión de `feature-extraction` entre sus tags apuntan a un uso orientado a la toma de decisiones y a la representación de características multimodales, más que a un chatbot generalista puro.
+El pipeline declarado es `image-text-to-text`, lo que sitúa al modelo en la categoría de modelos de visión-lenguaje capaces de procesar imágenes y texto de forma conjunta. Su nombre ("Decision") apunta a un posible enfoque orientado a toma de decisiones o razonamiento multimodal, aunque la información pública disponible no detalla esa orientación.
 
-La información pública disponible es muy limitada: no se han publicado resultados de benchmarks, composición del dataset de entrenamiento ni lista de idiomas soportados. Esta ficha recoge los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que no puede confirmarse.
+La relevancia actual del modelo radica en que combina un tamaño medio-grande (27B) con capacidades multimodales y una licencia Apache 2.0, lo que facilita su uso comercial e integración en pipelines de investigación y producción. No obstante, el acceso está restringido (gated) y la información pública es muy limitada: no hay datos de contexto, benchmarks ni documentación técnica detallada en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (etiqueta interna `qwen3_5`); detalles no disponibles |
-| Parametros totales | 26.085.330.160 (~26,1 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (etiqueta `qwen3_5` en el Hub; detalles no disponibles) |
+| Parametros totales | 26.085.330.160 (~26,1B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repositorio en safetensors; sin GGUF publicado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; sin GGUF publicado en la información disponible) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 52,3 GB) |
+| Formato de pesos | safetensors |
+| Pipeline | image-text-to-text |
+| Libreria | transformers (requiere `custom_code`) |
+| Tamano del repositorio | 104,4 GB |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Fecha de creacion | 2026-11-20 |
+| Ultima actualizacion | 2026-12-20 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta con `qwen3_5`, lo que sugiere una base derivada de la familia Qwen 3.5 adaptada por Tencent para tareas multimodales de decisión. El pipeline declarado (`image-text-to-text`) y el tag `feature-extraction` indican que el modelo acepta imágenes y texto como entrada y puede emplearse tanto para generación condicionada como para obtener representaciones vectoriales. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO.
+La arquitectura se etiqueta en el Hub como `qwen3_5`, lo que indica que el modelo se construye sobre la familia Qwen 3.5 de Alibaba. Se trata de un modelo multimodal con pipeline `image-text-to-text`, es decir, un modelo de visión-lenguaje que acepta imágenes y texto como entrada y genera texto como salida. El repositorio requiere `custom_code`, lo que implica que la implementación del modelo no está integrada de forma nativa en `transformers` y necesita cargar código personalizado desde el propio repositorio.
 
-El repositorio incluye `custom_code`, lo que implica que la carga del modelo requiere `trust_remote_code=True` en Transformers y que parte de la implementación no está integrada en la librería estándar. No se ha publicado información sobre innovaciones técnicas específicas (atención lineal, decodificación especulativa, mecanismos de thinking) en la documentación accesible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas específicas (decodificación especulativa, atención lineal, mezcla de expertos, etc.). Tampoco se confirma si el modelo es denso o MoE; el recuento de parámetros del Hub (26,1B) corresponde a pesos completos, pero no se detalla si existen parámetros activos diferenciados. Toda esta información debe considerarse no disponible a partir de las fuentes consultadas.
 
 ## Capacidades
 
-- Procesamiento conjunto de imagen y texto (image-text-to-text).
-- Extracción de características (feature-extraction), útil para embeddings multimodales.
-- Uso conversacional según el tag `conversational`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades de razonamiento, código, matemáticas o tool calling: no disponibles en la información proporcionada.
-- Soporte multilingüe: no disponible.
-- Capacidades especiales (modo thinking, audio, vídeo): no disponibles.
+- Procesamiento conjunto de imagen y texto (pipeline `image-text-to-text`): el modelo puede recibir imágenes junto con instrucciones textuales y generar respuestas en texto.
+- Generación de texto conversacional: la etiqueta `conversational` indica soporte para diálogo multi-turno.
+- Extracción de características (`feature-extraction`): el modelo puede emplearse para obtener representaciones vectoriales de entradas multimodales.
+- Razonamiento multimodal orientado a decisión: el nombre "Decision" sugiere capacidades de razonamiento o toma de decisiones sobre contenido visual, aunque no hay documentación pública que lo confirme.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (los idiomas no están declarados en el Hub).
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Búsqueda multimodal: generar embeddings de imágenes y texto para un sistema de recuperación semántica, aprovechando la capacidad de feature-extraction del modelo.
-- Moderación de contenido visual: clasificar imágenes acompañadas de texto en pipelines de revisión, usando el modelo como extractor de representaciones y clasificador posterior.
-- Asistentes sobre documentos escaneados: responder preguntas sobre capturas, facturas o formularios combinando OCR con la entrada image-text-to-text.
-- Etiquetado automático de imágenes en catálogos: generar descripciones y metadatos a partir de fotografías de producto en flujos de e-commerce.
-- Toma de decisiones asistida en entornos visuales: la nomenclatura "Decision" sugiere su uso en sistemas que deben elegir acciones a partir de observaciones visuales y contexto textual.
-- Integración en pipelines de Transformers con código personalizado: al requerir `trust_remote_code`, encaja en infraestructuras que ya gestionan modelos con implementaciones propias.
+- Análisis de documentos e imágenes en atención al cliente: el modelo puede recibir capturas, fotos de productos o documentos escaneados junto con una consulta textual y generar una respuesta descriptiva o resolutiva, aprovechando su pipeline image-text-to-text y su naturaleza conversacional.
+- Extracción de información estructurada de imágenes: en pipelines de digitalización, el modelo puede transcribir y resumir el contenido de facturas, formularios o etiquetas, devolviendo texto utilizable por sistemas posteriores.
+- Asistencia en diagnóstico visual de bajo riesgo: como apoyo a revisión de imágenes técnicas (capturas de errores, diagramas, fotos de componentes), el modelo puede describir y sugerir causas probables, siempre con supervisión humana.
+- Generación de descripciones y metadatos para catálogos: para comercio electrónico o archivos multimedia, el modelo puede producir descripciones textuales de imágenes que alimenten motores de búsqueda o bases de datos.
+- Moderación y clasificación de contenido visual: el modelo puede analizar imágenes y emitir juicios textuales sobre su contenido, integrándose en pipelines de revisión previa.
+- Investigación en visión-lenguaje: al estar bajo licencia Apache 2.0 y disponible en `transformers`, es adecuado para experimentación académica en tareas de razonamiento multimodal y evaluación de modelos de 27B.
+- Sistemas de decisión asistida sobre imágenes: si el nombre "Decision" refleja su entrenamiento, podría emplearse en escenarios de priorización o clasificación de casos visuales, aunque esta capacidad no está documentada públicamente.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +61,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 52 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda al menos 80 GB para ejecución cómoda.
-- GPU recomendadas: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (2× A6000 48 GB, 2× RTX 4090 24 GB con paralelismo).
-- En consumer GPU: no cabe en una única RTX 4090 a precisión completa; requeriría cuantización (no publicada en el repo) o sharding multi-GPU.
-- Opciones de despliegue: Transformers con `trust_remote_code=True`; vLLM, TGI o llama.cpp no están confirmados para esta arquitectura concreta.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 26,1B parámetros en precisión completa (FP16/BF16), se requieren aproximadamente 52 GB de VRAM solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits, alrededor de 26-30 GB; en 4 bits, alrededor de 13-16 GB (estimaciones basadas en el recuento de parámetros, no en documentación oficial).
+- GPU recomendadas: para FP16, GPUs con 80 GB como A100 o H100; para cuantización 8 bits, A100 40 GB o H100; para cuantización 4 bits, RTX 4090 (24 GB) o A6000 (48 GB) podrían ser suficientes para pesos, con margen limitado para contexto largo.
+- Compatibilidad con GPU de consumo: posible en RTX 4090 con cuantización de 4 bits y contexto moderado; en GPUs de 16 GB o menos, la viabilidad es dudosa dado el tamaño del modelo.
+- Opciones de despliegue: al requerir `custom_code` en `transformers`, el despliegue con vLLM o TGI depende de que esas herramientas soporten la arquitectura; llama.cpp y Ollama no tienen soporte confirmado en la información disponible. El despliegue más seguro es mediante `transformers` con `trust_remote_code=True`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| WeMM-Decision-27B | ~26,1 B | no disponible | Apache 2.0 | Gated en HF |
-| Qwen2.5-VL-32B | ~32 B | no disponible en esta ficha | Apache 2.0 | Publico en HF |
-| InternVL2.5-26B | ~26 B | no disponible en esta ficha | MIT / variable | Publico en HF |
-| Llama 3.2 Vision 11B | ~11 B | no disponible en esta ficha | Llama license | Gated en HF |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. A modo orientativo, se compara con modelos de tamaño y categoría similares, indicando los datos no disponibles:
 
-La comparación se limita a tamano y licencia; no hay datos de rendimiento publicados para WeMM-Decision-27B que permitan una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+|---|---|---|---|---|---|
+| WeMM-Decision-27B (Tencent) | ~26,1B | no disponible | Apache 2.0 | Gated | Multimodal image-text-to-text |
+| Qwen 3.5 (familia base) | no disponible | no disponible | no disponible | no disponible | Arquitectura base referenciada en el Hub |
+| Otros VLM de ~27B | no disponible | no disponible | no disponible | no disponible | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Repositorio gated: es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código no auditado por la librería estándar; conviene revisar el código antes de usarlo en producción.
-- Ausencia total de benchmarks publicados: no es posible evaluar su calidad frente a alternativas.
-- Idiomas soportados no documentados; el rendimiento en castellano es desconocido.
-- Riesgo de alucinación inherente a los modelos generativos multimodales; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos: no documentados.
-- Aunque la licencia es Apache 2.0, el acceso restringido y la falta de documentación dificultan su adopción en producción sin una evaluación previa.
-- No se han publicado versiones cuantizadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo.
+- Información pública muy limitada: no hay model card detallada, benchmarks, datos de entrenamiento ni documentación de arquitectura en las fuentes consultadas.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar la reproducibilidad inmediata.
+- Requiere `custom_code`: la carga del modelo exige `trust_remote_code=True`, con el riesgo de seguridad asociado a ejecutar código no auditado.
+- Riesgo de alucinación: como todo modelo generativo multimodal, puede producir descripciones o respuestas incorrectas sobre imágenes; no se han publicado evaluaciones de fiabilidad.
+- Sesgos conocidos: no disponible; no hay información sobre sesgos demográficos, culturales o de otro tipo.
+- Limitaciones de contexto e idioma: no disponible; no se declaran idiomas soportados ni longitud de contexto.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse que el código personalizado del repositorio no imponga restricciones adicionales.
+- Tamaño del repositorio (104,4 GB): la descarga y el almacenamiento requieren recursos significativos.
+- Advertencia para producción: dada la falta de benchmarks y documentación, no se recomienda su uso en producción sin una evaluación interna exhaustiva.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tencent/WeMM-Decision-27B
-- Tencent (sitio corporativo): https://www.tencent.com/
-- Tencent en Wikipedia: https://en.wikipedia.org/wiki/Tencent
+- Tencent (sitio oficial): https://www.tencent.com/
+- Tencent (Wikipedia, inglés): https://en.wikipedia.org/wiki/Tencent
+- Tencent (Wikipedia, francés): https://fr.wikipedia.org/wiki/Tencent
+- Tencent Hunyuan 3D: https://hy3d.tencent.ai/

@@ -2,101 +2,109 @@
 
 ## Resumen
 
-`bert-comp-admm-pruner-sst2` es un checkpoint de clasificación de sentimiento derivado de `google-bert/bert-base-uncased` y publicado por el usuario tahamajs dentro del ecosistema NeuralOps, una librería de compresión de modelos. El modelo se ha procesado con el motor `ADMMPruner`, que aplica poda ADMM (Alternating Direction Method of Multipliers) con reconstrucción capa a capa, sparsity semi-estructurada 2:4 y gradientes STE. El checkpoint serializado corresponde al rank `k=32` de una evaluación Pareto multi-rank (256, 128, 64, 32).
+`tahamajs/bert-comp-admm-pruner-sst2` es un checkpoint de `google-bert/bert-base-uncased` (109.483.778 parámetros, 12 capas, dimensión oculta 768) ajustado a la tarea de clasificación de sentimiento GLUE SST-2 y procesado con el motor de compresión `admm_pruner` (`ADMMPruner`) de la librería NeuralOps. El checkpoint serializado corresponde al rango de Pareto seleccionado `k=32`, con un ratio de compresión físico de 1,00x (0,0 % de reducción de parámetros).
 
-El dato más relevante es que, pese a la etiqueta de "modelo comprimido", la reducción física de parámetros es nula: mantiene los 109.483.778 parámetros del BERT-base original (ratio de compresión 1.00x, -0.00% de reducción). La accuracy declarada en la validación de GLUE SST-2 es del 52,52%, frente al 91,63% del modelo profesor, lo que supone una caída de 39,11 puntos. El propio autor indica que no se aplicó recuperación LoRA en este checkpoint (`LoRA Recovery Applied: False`).
+El modelo está pensado como artefacto de investigación sobre compresión de modelos: la model card documenta una evaluación multi-rango (`k=256, 128, 64, 32`) frente a un profesor de referencia con 91,63 % de exactitud en SST-2. El resultado del checkpoint publicado es de 52,52 % de exactitud en validación SST-2, lo que supone una degradación de 39,11 puntos respecto al profesor, y el propio autor indica que no se aplicó recuperación LoRA (`LoRA Recovery Applied: False`).
 
-Se trata, por tanto, de un artefacto de investigación sobre el proceso de compresión más que de un modelo listo para producción. Su interés es documental: ilustra el comportamiento del pipeline ADMMPruner en un caso concreto, con telemetría completa en `compression_summary.json`. El repositorio ocupa 0,2 GB y la licencia es MIT.
+Su relevancia es metodológica más que práctica: sirve como ejemplo reproducible de un pipeline de poda ADMM con reconstrucción por destilación capa a capa, sparsity semi-estructurada 2:4 y gradientes STE, además de mostrar el coste real de aplicar compresión agresiva sin un paso de recuperación efectivo. La librería es `neuralops` y el formato de pesos empaquetado es `pytorch_model.bin`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder BERT-base (12 capas, dimensión oculta 768) |
+| Arquitectura | BERT-base (transformer encoder bidireccional), 12 capas, D=768 |
 | Parametros totales | 109.483.778 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (límite estándar de BERT-base; no confirmado explícitamente en la model card) |
-| Tipos de cuantizacion | no disponible (el checkpoint se distribuye en `pytorch_model.bin`, sin variantes GGUF ni cuantizadas) |
-| Idiomas soportados | inglés (`en`) |
+| Longitud de contexto | no disponible en la informacion proporcionada (modelo base BERT-base: 512 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`pytorch_model.bin`); requiere reconstrucción de topología con NeuralOps |
+| Formato de pesos | `pytorch_model.bin` (state dict serializado de PyTorch); assets de tokenizer BERT-base-uncased (`vocab.txt`, `tokenizer.json`, `tokenizer_config.json`) |
+
+Datos adicionales del checkpoint: ratio de compresion fisico 1,00x (0,0 % de reduccion), rango de showcase `k=32`, tamano del repositorio 0,2 GB, pesos empaquetados 208,9 MB, tarea `text-classification`, dataset `nyu-mll/glue` (config `sst2`).
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es BERT-base uncased: un transformer encoder de 12 capas con dimensión oculta 768 y 109.483.778 parámetros, preentrenado por Google y afinado originalmente para clasificación binaria de sentimiento en GLUE SST-2. Sobre ese modelo, NeuralOps aplica el compresor `admm_pruner`, que combina poda ADMM con reconstrucción destilada capa a capa, sparsity semi-estructurada 2:4, gradientes straight-through estimator (STE) y planificación dinámica del parámetro rho.
+La arquitectura subyacente es BERT-base uncased: un encoder transformer de 12 capas con 768 dimensiones ocultas y 109.483.778 parametros, preentrenado por Google y ajustado aqui para clasificacion binaria de sentimiento sobre GLUE SST-2. Sobre esa base se aplica el compresor `admm_pruner` (`ADMMPruner`, familia `pruning`) de NeuralOps, que segun la model card implementa poda ADMM con destilacion de reconstruccion capa a capa, sparsity semi-estructurada 2:4, gradientes STE (straight-through estimator) y planificacion dinamica de rho.
 
-El pipeline evalúa cuatro ranks (256, 128, 64 y 32) y aplica curación LoRA con `r=8`, 50 pasos, `lr=2e-4` y un presupuesto de 45 segundos cuando la compresión zero-shot degrada más de 2,0 puntos con una reducción superior a 1,10x. En este caso, sin embargo, no hubo reducción física de parámetros en ningún rank (todos reportan 1.00x y -0.0%), y el checkpoint empaquetado (k=32) figura con `LoRA Recovery Applied: False`. Los datos de entrenamiento originales corresponden a GLUE SST-2; la model card no detalla el volumen de tokens ni la composición del dataset de curación.
+El pipeline de evaluacion se ejecuto fisicamente en una NVIDIA GeForce RTX 3090 (24 GB) sobre el split de validacion de GLUE SST-2 (872 muestras). La politica de recuperacion descrita aplica LoRA `r=8` (50 pasos, lr=2e-4, presupuesto de 45 s) cuando la compresion zero-shot degrada la exactitud mas de 2,0 puntos con una reduccion superior a 1,10x. En el checkpoint publicado, el rango `k=32` se serializa sin recuperacion LoRA aplicada. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset de ajuste ni si hubo RLHF o DPO; esos datos no estan disponibles.
 
 ## Capacidades
 
-- Clasificación binaria de sentimiento (positivo/negativo) sobre texto en inglés, con dos etiquetas de salida.
-- Inferencia estándar de `BertForSequenceClassification` una vez reconstruida la topología comprimida con NeuralOps y cargado el state dict con `strict=False`.
-- Carga simplificada mediante la API `load_surgeried_model` de NeuralOps Hub.
+- Clasificacion de sentimiento binaria en ingles (0 = negativo, 1 = positivo) sobre textos de tipo SST-2.
+- Clasificacion de texto generica via `BertForSequenceClassification` con `num_labels=2` (la cabeza esta fijada a 2 clases en este checkpoint).
+- Inferencia en ingles exclusivamente; el tokenizer es `bert-base-uncased`.
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agéntico.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada al inglés.
-- No se declaran capacidades de generación de texto: es un modelo discriminativo.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
+- Capacidades multilingues: no disponibles (solo ingles).
+- No es un modelo generativo: no produce texto libre, solo logits de clasificacion.
 
 ## Casos de uso
 
-- Evaluación de pipelines de compresión: sirve como referencia para medir cómo se comporta ADMMPruner sobre BERT-base en SST-2, comparando los ranks 256, 128, 64 y 32 con la telemetría de `compression_summary.json`.
-- Reproducción de experimentos académicos: permite replicar la comparativa entre accuracy zero-shot y accuracy tras curación LoRA en un entorno controlado con RTX 3090.
-- Docencia sobre poda ADMM: útil para ilustrar el efecto de la sparsity semi-estructurada 2:4 y los gradientes STE en un transformer pequeño.
-- Pruebas de integración de la librería NeuralOps: valida el flujo `compress_model` + `load_state_dict` + `load_surgeried_model` en un caso real.
-- Análisis de la brecha profesor-alumno: cuantifica la pérdida de accuracy (39,11 puntos) cuando la compresión no reduce parámetros y no se aplica curación.
-- Baseline negativo en investigación de compresión: sirve como punto de comparación para demostrar que técnicas alternativas logran ratios reales superiores a 1,00x.
-
-No se recomienda su uso en tareas reales de análisis de sentimiento, dado que una accuracy del 52,52% está próxima al azar en un problema binario.
+- Analisis de sentimiento en resenas de producto en ingles: el modelo devuelve una etiqueta binaria por texto; es adecuado para lotes pequenos de evaluacion interna o para validar pipelines de compresion, no para produccion con requisitos de calidad.
+- Referencia reproducible de compresion: sirve para comparar el efecto de distintos rangos `k` (256, 128, 64, 32) del motor `admm_pruner` sobre una misma tarea y un mismo split de validacion.
+- Banco de pruebas de recuperacion LoRA: al estar documentada la politica de healing (`r=8`, 50 pasos, lr=2e-4), permite medir cuanto recupera el ajuste LoRA frente a la degradacion zero-shot de 39,11 puntos.
+- Validacion de infraestructura NeuralOps: el ejemplo de carga con `load_surgeried_model` y `compress_model` permite verificar que la reconstruccion de topologia comprimida y la carga de `pytorch_model.bin` funcionan en un entorno dado.
+- Docencia sobre poda ADMM: ilustra sparsity semi-estructurada 2:4, gradientes STE y planificacion dinamica de rho sobre un transformer pequeno y bien conocido.
+- Filtrado preliminar de resenas en un corpus de investigacion: con 52,52 % de exactitud, solo es util como etiquetador de baja exigencia o como linea base negativa en estudios de ablacion.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados, `verified: false`):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`):
 
-| Rank | Ratio fisico | Parametros (reduccion) | Accuracy zero-shot | Accuracy curada | Paridad vs profesor (91,63%) |
+| Metrica | Dataset | Split | Valor |
+|---|---|---|---|
+| Accuracy | GLUE SST-2 (`nyu-mll/glue`, config `sst2`) | validation | 52,52 % |
+
+Evaluacion multi-rango documentada en la model card (RTX 3090, 872 muestras de validacion SST-2):
+
+| Rango (`k`) | Ratio fisico | Parametros comprimidos (reduccion) | Accuracy zero-shot | Accuracy con healing | Diferencia vs profesor (91,63 %) |
 |:---:|:---:|---:|---:|---:|---:|
-| 256 | 1,00x | 109.483.778 (-0,0%) | 51,38% | 51,38% | -40,25% |
-| 128 | 1,00x | 109.483.778 (-0,0%) | 51,03% | 51,03% | -40,60% |
-| 64 | 1,00x | 109.483.778 (-0,0%) | 50,92% | 50,92% | -40,71% |
-| 32 (checkpoint) | 1,00x | 109.483.778 (-0,0%) | 52,52% | 52,52% | -39,11% |
+| 256 | 1,00x | 109.483.778 (-0,0 %) | 51,38 % | 51,38 % | -40,25 % |
+| 128 | 1,00x | 109.483.778 (-0,0 %) | 51,03 % | 51,03 % | -40,60 % |
+| 64 | 1,00x | 109.483.778 (-0,0 %) | 50,92 % | 50,92 % | -40,71 % |
+| 32 (checkpoint publicado) | 1,00x | 109.483.778 (-0,0 %) | 52,52 % | 52,52 % | -39,11 % |
 
-Evaluación realizada sobre el split de validación de GLUE SST-2 (872 muestras) en una NVIDIA GeForce RTX 3090 de 24 GB. El modelo profesor alcanza 91,63% de accuracy en el mismo conjunto. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 0,5 GB en FP32 para el modelo completo (109M parámetros); en FP16, en torno a 0,25 GB. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: RTX 3090 (la usada en la evaluación del autor), RTX 4090, A100 o H100 para lotes grandes; cualquier GPU con al menos 2 GB de VRAM es suficiente para inferencia individual.
-- Cabe en GPU consumer: sí, en cualquier tarjeta moderna (GTX 1060 en adelante) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: la carga requiere la librería NeuralOps para reconstruir la topología comprimida antes de aplicar el state dict. No hay artefactos GGUF, por lo que llama.cpp y Ollama no son compatibles de forma directa. vLLM y TGI tampoco soportan el formato sin conversión previa.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 109,5 M de parametros en fp32 el peso ocupa aproximadamente 0,42 GB, y el repositorio declara 208,9 MB de pesos empaquetados, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; la evaluacion del autor se realizo en una NVIDIA GeForce RTX 3090 (24 GB), muy por encima de lo necesario para este tamano.
+- Cabe en GPU consumer: si, incluidas GTX 1060, RTX 2060, RTX 3060, RTX 4090 y similares; tambien en CPU.
+- Opciones de despliegue: la carga requiere `neuralops` (`compress_model` con `admm_pruner` y `rank=32`, o `load_surgeried_model`) mas `transformers` y `torch`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato `pytorch_model.bin` no es GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El unico dato temporal es el presupuesto de 45 s para el paso de healing LoRA, que no es una medida de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy SST-2 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| `tahamajs/bert-comp-admm-pruner-sst2` | 109.483.778 | 512 | 52,52% | MIT | Hugging Face (requiere NeuralOps) |
-| `google-bert/bert-base-uncased` (profesor) | 109.483.778 | 512 | 91,63% (declarado por el autor) | Apache 2.0 | Hugging Face, transformers |
-| BERT-base afinado estándar en SST-2 | ~110M | 512 | ~92-93% (referencia habitual en la literatura) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | SST-2 validation | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `tahamajs/bert-comp-admm-pruner-sst2` | 109.483.778 | no disponible (base BERT-base: 512) | 52,52 % | MIT | Hugging Face, requiere `neuralops` |
+| Profesor de referencia citado en la model card (BERT-base ajustado a SST-2) | 109.483.778 | no disponible (base BERT-base: 512) | 91,63 % | no disponible | no disponible como artefacto en esta ficha |
+| `google-bert/bert-base-uncased` | 109.483.778 | 512 | no disponible (modelo base sin ajuste SST-2) | Apache 2.0 | Hugging Face, `transformers` |
 
-La comparativa muestra que el checkpoint comprimido no aporta ninguna ventaja en tamaño ni en rendimiento frente al modelo base, y que su accuracy es sustancialmente inferior. Frente a alternativas como DistilBERT (66M parámetros, ~91% en SST-2), el modelo tampoco resulta competitivo en ninguna dimensión.
+La comparativa se limita a estos tres elementos porque la informacion proporcionada no incluye otros modelos de la misma categoria con metricas declaradas. El checkpoint comprimido pierde 39,11 puntos de exactitud frente al profesor sin ganar ratio de compresion (1,00x), por lo que no es competitivo en calidad frente a un BERT-base ajustado estandar.
 
 ## Limitaciones y advertencias
 
-- La accuracy declarada (52,52%) está muy próxima al azar en una clasificación binaria y supone una caída de 39,11 puntos frente al profesor; no es apto para uso en producción.
-- No hay reducción física de parámetros (ratio 1,00x), por lo que no ofrece ningún ahorro de memoria ni de cómputo.
-- El checkpoint requiere la librería NeuralOps y una reconstrucción manual de la topología antes de cargar los pesos; no es compatible con `AutoModel.from_pretrained` estándar.
-- Solo soporta inglés; no se ha validado en otros idiomas.
-- Riesgo elevado de predicciones erróneas y de comportamiento inconsistente por la degradación del clasificador.
-- Sesgos heredados del preentrenamiento de `bert-base-uncased` (sesgos de género, raza y dominio en el corpus original).
-- La licencia MIT permite uso comercial, pero el estado del modelo hace inviable ese escenario.
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`) por el propio autor.
-- No se han publicado datos sobre latencia, throughput ni robustez adversarial.
+- Degradacion severa de calidad: 52,52 % de exactitud en SST-2 frente al 91,63 % del profesor; en una tarea binaria equilibrada equivale practicamente a azar.
+- Sin reduccion real de parametros: el ratio de compresion es 1,00x y la reduccion de parametros es del 0,0 %, por lo que el checkpoint no aporta ahorro de memoria ni de computo.
+- El resultado de 52,52 % esta marcado como `verified: false` en el `model-index`; no ha sido verificado de forma independiente.
+- Recuperacion LoRA no aplicada en el checkpoint publicado (`LoRA Recovery Applied: False`), pese a que la politica del pipeline la contempla.
+- Solo ingles: no hay soporte multilingue ni evaluacion en otros idiomas.
+- Clasificacion binaria fija: la cabeza esta configurada con `num_labels=2`; no es reutilizable directamente para otras tareas sin reentrenamiento.
+- Riesgo de alucinacion no aplicable en sentido generativo, pero si hay riesgo de etiquetas erroneas sistematicas dado el bajo rendimiento.
+- Carga no estandar: requiere reconstruir la topologia con `neuralops` antes de cargar el state dict con `strict=False`, lo que puede ocultar discrepancias de claves si no se revisa.
+- Licencia MIT declarada en el repositorio, con enlace al fichero `LICENSE` del proyecto NeuralOps en GitHub; conviene verificar que la licencia del modelo base (`google-bert/bert-base-uncased`, Apache 2.0) se respeta en el uso comercial.
+- Repositorio con 35 descargas y 0 likes: sin senales de adopcion ni mantenimiento comunitario.
+- No se documentan sesgos especificos, datos de entrenamiento ni evaluaciones de robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/bert-comp-admm-pruner-sst2
+- Hugging Face: https://huggingface.co/tahamajs/bert-comp-admm-pruner-sst2
 - Modelo base: https://huggingface.co/google-bert/bert-base-uncased
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación de ADMMPruner: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/pruning/admm_pruner.py
-- Licencia del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
-- Dataset GLUE SST-2: https://huggingface.co/datasets/nyu-mll/glue
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementacion del compresor: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/compression/pruning/admm_pruner.py
+- Dataset GLUE: https://huggingface.co/datasets/nyu-mll/glue

@@ -2,88 +2,81 @@
 
 ## Resumen
 
-POEM Optical-to-SAR/NIR Lite es un paquete de inferencia de traducción de imágenes entre dominios para teledetección, desarrollado por grsm-lab. Resuelve un problema concreto: generar imágenes sintéticas de radar de apertura sintética (SAR) y de infrarrojo cercano (NIR) a partir de imágenes ópticas RGB, lo que permite aumentar conjuntos de datos, simular condiciones de sensor o entrenar modelos con pares multimodales donde faltan modalidades.
+POEM Optical-to-SAR/NIR Lite es un paquete de inferencia ligero para traduccion cross-modal de imagenes de teledeteccion, desarrollado por grsm-lab. Incluye dos ramas independientes de generacion de imagen a imagen: una que convierte imagen optica RGB en imagen SAR (radar de apertura sintetica) de un solo canal y otra que convierte imagen optica RGB en imagen NIR (infrarrojo cercano) de un solo canal. El modelo esta orientado a la pipeline `image-to-image` de Hugging Face y se distribuye bajo licencia `research-use`.
 
-El paquete agrupa dos ramas independientes: una conversión óptico a SAR basada en un generador BicycleGAN (variante QXS) que trabaja a 256×256 píxeles, y una conversión óptico a NIR basada en una UNet con pérdida L1 que opera a 512×512 píxeles. Las ramas se cargan de forma perezosa según el argumento `--task`, de modo que un servicio que solo necesite una dirección minimiza el consumo de VRAM.
+El paquete se presenta como una version "lite" con menor consumo de VRAM y de disco (el repositorio ocupa 0,3 GB). Las dos ramas se cargan de forma perezosa segun el parametro `--task`, de modo que un despliegue que solo necesite una direccion puede evitar cargar la otra y reducir el uso de memoria. La rama SAR trabaja a 256x256 y la rama NIR a 512x512, con reescalado automatico (bilineal para SAR, Lanczos para NIR) cuando la entrada no coincide con esas dimensiones.
 
-La relevancia de esta versión "lite" es que elimina la dependencia de FLUX.1-dev que sí tiene la versión de alta capacidad del mismo autor, reduciendo drásticamente los requisitos de memoria y disco (el repositorio ocupa 0,3 GB). Está pensada para despliegue en sistemas con GPU de gama baja o recursos limitados. No se trata de un modelo de lenguaje: no genera texto ni tiene ventana de contexto en tokens.
+La relevancia practica del modelo esta en la generacion de datos sinteticos de sensores no opticos a partir de imagenes opticas, util para aumento de datos, simulacion de escenarios de observacion y experimentacion en teledeteccion sin disponer de capturas SAR o NIR reales. No se dispone de informacion sobre el numero de parametros, la arquitectura exacta ni los datos de entrenamiento en la documentacion proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Dos ramas independientes: BicycleGAN (QXS) para óptico→SAR y UNet-L1 para óptico→NIR |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | BicycleGAN con generador U-Net (según tags de la model card); dos ramas independientes: SAR y NIR |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (modelo de imagen a imagen) |
-| Tipos de cuantización | no disponible (pesos en FP32/PTH y PT, sin variantes GGUF ni cuantizadas publicadas) |
-| Idiomas soportados | no aplica (no procesa texto) |
-| Licencia | research-use (uso exclusivo de investigación y evaluación; sujeta además a licencias de proyectos, datasets y fuentes de entrenamiento upstream) |
-| Formato de pesos | `.pth` (BicycleGAN QXS, `weights/sar/final_generator.pth`) y `.pt` (UNet-L1, `weights/nir/best.pt`) |
-| Resolución de entrada/salida | SAR: 256×256 RGB → 256×256 monocanal; NIR: 512×512 RGB → 512×512 monocanal |
-| Tamaño del repositorio | 0,3 GB |
-| Pipeline | image-to-image |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch: `.pth` y `.pt`) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | research-use (etiqueta `other`, `license_name: research-use`) |
+| Formato de pesos | PyTorch: `weights/sar/final_generator.pth` y `weights/nir/best.pt` |
+| Resolucion de entrada/salida | SAR: 256x256 RGB a 256x256 un canal; NIR: 512x512 RGB a 512x512 un canal |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La rama SAR emplea un generador BicycleGAN en su variante QXS, una arquitectura de traducción imagen a imagen que combina un autoencoder condicional con un codificador latente para producir salidas multimodales y controlables mediante semilla (`--seed`). La rama NIR usa una UNet entrenada con pérdida L1, una elección más simple y determinista, adecuada para una transformación espectral relativamente directa. Ambas ramas son independientes y se cargan bajo demanda.
+La model card etiqueta el modelo con `bicyclegan` y `unet`, lo que indica que la generacion se basa en un esquema BicycleGAN con generador U-Net. BicycleGAN es una familia de modelos de traduccion imagen a imagen que combina una GAN condicional con un codificador de mapeo inverso y una variable latente, lo que permite modelar la ambiguedad de la salida (varias salidas plausibles para una misma entrada). En la rama SAR, la model card indica que el vector latente aleatorio tiene una semilla fijada en el codigo (`SAR_LATENT_SEED`), de modo que la salida es reproducible pixel a pixel para una misma entrada.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición de los datasets, el uso de RLHF/DPO (no aplicable en este dominio) ni innovaciones técnicas adicionales más allá del empaquetado ligero. Los pesos NIR proceden de la migración desde el repositorio original POEM, y los SAR corresponden al generador BicycleGAN QXS. El repositorio no incluye código de entrenamiento, evaluación ni ablación, solo inferencia. Las verificaciones de integridad y el origen de los pesos se documentan en `WEIGHTS.md`.
+Las dos ramas (optica a SAR y optica a NIR) son independientes y se cargan de forma perezosa mediante el parametro `--task`. No se proporcionan datos sobre el numero de tokens, la composicion del dataset de entrenamiento, el uso de RLHF/DPO (no aplica a un modelo de imagen) ni innovaciones tecnicas adicionales mas alla del esquema BicycleGAN/U-Net y del reescalado automatico de entradas.
 
 ## Capacidades
 
-- Traducción óptico→SAR: genera una imagen SAR monocanal de 256×256 a partir de una entrada RGB, con control de aleatoriedad mediante semilla.
-- Traducción óptico→NIR: genera una imagen NIR monocanal de 512×512 a partir de una entrada RGB.
-- Procesamiento por lotes: el modo `--task both` recorre un directorio de entrada y produce ambas salidas.
-- Redimensionado automático: escalado bilineal a 256×256 en la rama SAR y Lanczos a 512×512 en la rama NIR cuando la entrada no coincide; se puede desactivar con `--strict-size`.
-- Interfaz Python: clase `OpticalTranslationLiteModel` con carga selectiva de tareas (`load_tasks`) para minimizar VRAM.
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, visión general ni audio; su alcance es exclusivamente la traducción entre modalidades de imagen satelital.
+- Traduccion optica a SAR: convierte una imagen RGB de 256x256 en una imagen SAR de un solo canal de 256x256.
+- Traduccion optica a NIR: convierte una imagen RGB de 512x512 en una imagen NIR de un solo canal de 512x512.
+- Carga selectiva de ramas: `load_tasks=("sar",)` o `("nir",)` para minimizar el consumo de VRAM cuando solo se necesita una direccion.
+- Reescalado automatico de entrada: bilineal para la rama SAR y Lanczos para la rama NIR cuando la entrada no coincide con la resolucion esperada; se puede desactivar con `--strict-size`.
+- Reproducibilidad determinista en la rama SAR gracias a la semilla latente fijada en el codigo.
+- Inferencia por linea de comandos (`infer.py`) y por interfaz Python (`OpticalTranslationLiteModel`).
+- Procesamiento de archivos individuales y de directorios completos, con resultados consistentes entre ambos modos.
+- No dispone de capacidades de texto, razonamiento, codigo, tool calling, agentes ni multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Aumento de datos para entrenamiento SAR: generar pares óptico-SAR sintéticos donde solo existen imágenes ópticas, útil para preentrenar detectores de barcos o segmentadores de cultivos que luego se ajustan con SAR real.
-- Simulación de condiciones de sensor: producir vistas NIR de 512×512 a partir de ortofotos RGB para probar índices de vegetación o algoritmos de estrés hídrico antes de disponer de datos NIR reales.
-- Relleno de huecos en archivos multimodales: completar series temporales donde falta la modalidad SAR o NIR en determinadas fechas, manteniendo coherencia espacial con la escena óptica.
-- Prototipado en estaciones de trabajo con poca GPU: al eliminar FLUX.1-dev, el paquete puede ejecutarse en equipos con VRAM limitada, lo que facilita pruebas rápidas de pipelines de teledetección.
-- Evaluación de robustez de modelos downstream: alimentar clasificadores con SAR o NIR sintéticos para medir su degradación frente a datos reales y decidir si merece la pena invertir en sensores adicionales.
-- Docencia y experimentación en traducción de dominio: servir como banco de pruebas reproducible (semilla fija, resoluciones definidas) para comparar BicycleGAN frente a UNet-L1 en tareas de image-to-image.
-- Servicio de inferencia de una sola dirección: usando `load_tasks=("sar",)` o `("nir",)` se despliega únicamente la rama necesaria, reduciendo el coste de memoria en producción.
+- Aumento de datos para entrenamiento de detectores SAR: generar imagenes SAR sinteticas a partir de imagenes opticas etiquetadas permite ampliar datasets de teledeteccion cuando no se dispone de capturas radar reales, usando la rama SAR a 256x256.
+- Simulacion de escenarios de observacion NIR: la rama NIR a 512x512 permite generar imagenes en infrarrojo cercano a partir de imagenes opticas para probar algoritmos de indices de vegetacion o clasificacion de cubierta terrestre antes de disponer de datos reales.
+- Prototipado de pipelines de fusion optico-SAR: un desarrollador puede generar pares optico/SAR sinteticos para validar arquitecturas de fusion multimodal sin depender de un sensor radar fisico.
+- Generacion de datos de validacion para modelos de segmentacion: las salidas SAR y NIR pueden usarse como entradas de prueba para comprobar la robustez de segmentadores entrenados en otras modalidades.
+- Experimentacion academica en traduccion cross-modal: el paquete incluye `test_inputs` y `reference_outputs` separados por tarea, lo que facilita la reproduccion de resultados en entornos de investigacion.
+- Despliegue en entornos con recursos limitados: al ser una version "lite" con carga perezosa de ramas y un repositorio de 0,3 GB, es adecuado para ejecutar inferencia en una unica GPU de consumo o en un servidor con VRAM reducida.
+- Evaluacion de la ambiguedad de la traduccion optica-SAR: la semilla latente fija de la rama SAR permite comparar salidas reproducibles entre ejecuciones y entre modos de inferencia (archivo individual frente a directorio).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma numérica; el autor indica que el objetivo del paquete es el despliegue en sistemas de baja VRAM, y que cargar una sola rama reduce el consumo al mínimo.
-- GPU recomendadas: no disponible; el ejemplo de la model card usa `--device cuda:0` sin especificar modelo de GPU.
-- ¿Cabe en GPU de consumo? Previsiblemente sí, dado el tamaño del repositorio (0,3 GB) y la ausencia de FLUX.1-dev, pero no se confirma un modelo concreto.
-- Opciones de despliegue: inferencia por línea de comandos (`infer.py`) e interfaz Python (`OpticalTranslationLiteModel`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; la model card solo indica que la version "lite" reduce el consumo de VRAM y que cargar una sola rama mediante `load_tasks` minimiza el uso de memoria.
+- GPU recomendadas: no disponibles; la model card muestra ejemplos con `--device cuda:0` sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion; el tamano del repositorio (0,3 GB) y la carga selectiva de ramas sugieren que puede ejecutarse en GPU de consumo, pero no hay datos verificados.
+- Opciones de despliegue: inferencia mediante el script `infer.py` incluido en el repositorio (linea de comandos) y mediante la clase Python `OpticalTranslationLiteModel`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de imagen a imagen.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Resolución | Dependencia pesada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| POEM Optical-to-SAR/NIR Lite (este) | BicycleGAN QXS + UNet-L1 | 256×256 (SAR), 512×512 (NIR) | Ninguna (sin FLUX) | research-use | Hugging Face, 0,3 GB |
-| grsm-lab/poem-optical2sar-nir | BicycleGAN + FLUX.1-dev (rama SAR) | no disponible | FLUX.1-dev | no disponible | Hugging Face |
-| Otros modelos de traducción óptico-SAR | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa principal es con la versión de alta capacidad del mismo autor, que conserva FLUX.1-dev en la rama SAR y por tanto exige muchos más recursos de memoria y disco. No se dispone de información sobre alternativas de terceros para establecer una comparación cuantitativa.
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Como referencia cualitativa, el modelo se encuadra en la categoria de traduccion imagen a imagen cross-modal de teledeteccion basada en GAN (BicycleGAN/U-Net), pero no se han encontrado datos de parametros, contexto ni rendimiento de alternativas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia research-use: no permite uso comercial sin autorización; además, los pesos y el código derivado quedan sujetos a las licencias de BicycleGAN, UNet y de los datasets y fuentes de entrenamiento originales.
-- Sesgos y fidelidad: al ser modelos generativos entrenados con datos de teledetección, las salidas SAR y NIR pueden no corresponder físicamente con la retrodispersión o reflectancia reales de la escena; no deben usarse como sustituto de mediciones de sensor en aplicaciones críticas.
-- Riesgo de alucinación visual: la rama BicycleGAN puede introducir estructuras o texturas inexistentes en la imagen de entrada, especialmente con entradas fuera de la distribución de entrenamiento.
-- Sin información sobre datos de entrenamiento: no se puede evaluar la cobertura geográfica, estacional o de tipos de superficie, lo que limita la confianza en dominios no representados.
-- Resoluciones fijas y bajas (256×256 y 512×512): inadecuadas para análisis de detalle fino; el redimensionado automático puede degradar escenas de alta resolución.
-- Repositorio mínimo: no incluye código de entrenamiento, evaluación ni ablación, lo que dificulta la reproducibilidad y la auditoría del rendimiento.
-- Sin métricas publicadas: no hay FID, SSIM ni comparaciones cuantitativas que permitan juzgar la calidad de las traducciones antes de desplegar.
+- Licencia `research-use`: el uso comercial no esta permitido segun la etiqueta de licencia; cualquier despliegue en produccion requiere revisar los terminos completos de la licencia del autor.
+- Resolucion fija: la rama SAR genera a 256x256 y la rama NIR a 512x512; las entradas de otras dimensiones se reescalan automaticamente, lo que puede degradar la calidad si la diferencia de resolucion es grande.
+- Reproducibilidad limitada a la rama SAR: la semilla latente fija solo se indica para la rama SAR; no se especifica el comportamiento estocastico de la rama NIR.
+- Riesgo de artefactos de generacion: al tratarse de un modelo GAN de traduccion cross-modal, las salidas son sinteticas y pueden contener artefactos o detalles no fieles a la escena real; no deben interpretarse como observaciones reales de SAR o NIR.
+- Sin datos de entrenamiento ni de evaluacion publicados: no se conocen la composicion del dataset, el numero de parametros ni metricas de calidad, lo que dificulta evaluar su fidelidad en dominios distintos al de entrenamiento.
+- Sin soporte multilingue ni de texto: el modelo no procesa lenguaje natural, por lo que no es adecuado para tareas de texto, razonamiento o agentes.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse presumiblemente con imagenes de teledeteccion de regiones concretas, podria presentar sesgos geograficos o de tipo de escena no documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/grsm-lab/poem-optical2sar-nir-lite
-- Versión de alta capacidad: https://huggingface.co/grsm-lab/poem-optical2sar-nir
-- Verificación y origen de pesos: WEIGHTS.md (dentro del repositorio)
-- Licencia: LICENSE (dentro del repositorio)
+- Hugging Face: https://huggingface.co/grsm-lab/poem-optical2sar-nir-lite
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

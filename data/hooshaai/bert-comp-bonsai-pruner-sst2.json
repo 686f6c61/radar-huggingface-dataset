@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 58,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,16 @@
       "value": 86.81
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "What Is a Neobank? Your Complete 2026 Guide - recharge.com",
+      "url": "https://www.recharge.com/blog/en-gb/what-is-a-neobank-your-complete-2026-guide",
+      "snippet": "Feb 13, 2026 · What is a neobank? Explore digital-first finance and learn the difference between neobanks and traditional banks, …Read more"
+    },
+    {
+      "title": "What is a Neobank? How It Works, Examples, Pros & Cons | Statrys",
+      "url": "https://statrys.com/blog/what-is-a-neobank",
+      "snippet": "Jul 5, 2024 · What is a Neobank? The term “neobank” refers to financial technology (fintech) companies that offer services …Read more"
+    }
+  ]
 }

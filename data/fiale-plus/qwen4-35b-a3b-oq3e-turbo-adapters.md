@@ -2,108 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ3e-turbo-adapters es un paquete de adaptadores ligeros (no un modelo completo) publicado por el usuario fiale-plus para el modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos. Los adaptadores estan disenados especificamente para la version cuantizada oQ3e distribuida por mlx-community y optimizada para Apple Silicon mediante la herramienta oMLX. El paquete incluye dos componentes principales: una cabeza MTP (multi-token prediction) destilada que mejora la aceptacion de la decodificacion especulativa, y un LoRA de rango 16 que reduce la longitud de las trazas de razonamiento (thinking) sin degradar la precision.
+Qwen4-35B-A3B-oQ3e-turbo-adapters es un repositorio de adaptadores opcionales de pesos (LoRA, cabezales de borrador especulativo y overlays de cuantizacion) publicado por el usuario fiale-plus para el modelo Qwen4-35B-A3B de Qwen, en su variante cuantizada oQ3e preparada para Apple Silicon. No es un modelo base independiente: es un conjunto de complementos que se aplican sobre los pesos ya cuantizados de `mlx-community/Qwen4-35B-A3B-oQ3e-mtp`, generados con la herramienta oMLX v0.8.5 a partir de `Qwen/Qwen4-35B-A3B`.
 
-La relevancia de este paquete es practica: permite acelerar la inferencia de un modelo MoE de 35B en hardware de consumo Apple (M3 Pro de 36 GiB) sin reentrenar el tronco ni alterar las salidas del modelo base. La cabeza MTP destilada mantiene verificacion especulativa sin perdida, y el LoRA reduce entre un 15 % y un 36 % los tokens de pensamiento segun configuracion, con ganancias de velocidad de hasta 1,47x en decodificacion en caliente.
+El repositorio agrupa cuatro componentes principales: un drafter especulativo DFlash2 de bloque 8 entrenado on-policy con QAT (790,33 MB), un cabezal MTP destilado de 31,54 MB, un overlay QAT de 5 bits para las puertas GDN (346,05 MB) y una LoRA de rango 16 para acortar las cadenas de razonamiento (22,64 MB). Todos ellos estan pensados para el runtime `qwen4-m3pro-turbo`, que ejecuta los pesos oQ3e originales por defecto y activa cada adaptador de forma opt-in mediante flags como `--dflash`, `--mtp-override`, `--attn-override` o `--lora`.
 
-El repositorio es muy pequeno (0,1 GB) porque solo contiene los pesos de los adaptadores (31,54 MB la cabeza MTP y 22,64 MB el LoRA) mas scripts auxiliares. No incluye el modelo base, que debe descargarse por separado. La licencia es Apache 2.0 y el formato nativo es safetensors con variantes para MLX/oMLX y para peft.
+Su relevancia radica en que demuestra un flujo de ajuste y aceleracion de inferencia completamente local sobre Apple Silicon (M3 Pro de 36 GiB), sin coste de computo en la nube en varias de las fases, y con mejoras medibles de velocidad de decodificacion (hasta 134,1 tok/s de pico en HumanEval+) y de longitud de razonamiento (-28,7 % en `public180`). La licencia es Apache 2.0 y el formato de pesos es safetensors en MLX/PEFT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe) con atencion QSA/GDN; adaptadores LoRA y cabeza MTP sobre el tronco |
-| Parametros totales | 35.000 millones (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3.000 millones (modelo base MoE) |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-seq 65536`) |
-| Tipos de cuantizacion | oQ3e (cuantizacion del tronco base via oMLX v0.8.5); adaptadores en FP16 |
+| Arquitectura | MoE (Qwen4 MoE) con capas Gated DeltaNet (GDN) y atencion QSA; adaptadores LoRA y drafter DFlash2 sobre el modelo base |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B); adaptadores: drafter 790,33 MB, overlay GDN 346,05 MB, cabezal MTP 31,54 MB, LoRA 22,64 MB |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible (el drafter usa ventana de 2048 y el head MTP una shortlist de 96K, pero no se especifica el contexto del modelo base) |
+| Tipos de cuantizacion | oQ3e (base), Q4_g64 + Q8 (drafter en RAM), 5-bit group-64 (overlay GDN), 8-bit (proyecciones GDN originales) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (nativo, MLX/oMLX y peft) |
+| Formato de pesos | safetensors (MLX nativo, oMLX/mlx y PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no define una arquitectura propia: son personalizaciones de pesos sobre el tronco Qwen4-35B-A3B, un MoE con 40 capas de atencion y proyecciones QSA/GDN. Se distribuyen dos artefactos. El primero es una cabeza MTP densa destilada (`native/mtp_override.safetensors`, 62 tensores, 31,54 MB) entrenada con LSQ+ que preserva escala y destilacion KL; los expertos enrutados, los embeddings y el `lm_head` de lista corta de 96K permanecen congelados. El segundo es un LoRA de rango 16 en FP16 sin fusionar (`22,64 MB`) sobre las 100 proyecciones QSA/GDN de las 40 capas del tronco.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 35B parametros totales y 3B activos, que combina capas de atencion QSA con capas Gated DeltaNet (GDN) en un tronco de 40 capas. Sobre esa base, este repositorio aporta adaptadores entrenados de forma independiente:
 
-El entrenamiento se realizo de forma nativa en MLX sobre un Apple M3 Pro de 36 GiB, con un pico de 21,7 GB de RAM, sin swap y sin coste de GPU en la nube. El LoRA se entreno durante aproximadamente 35 minutos sobre 149 trazas compactas autogeneradas y verificadas por el propio Qwen4 (sin datos de profesor de terceros). La cabeza MTP se entreno sobre 440 prompts y 86.721 pasos de decodificacion, sin solapamiento con el conjunto Holdout v1, con un error de desquantizacion en exportacion de 0,0 y un coseno de salida de 0,9999983 en el paso 0. Se incluyen scripts reproducibles: `strip_vision_mlx.py` (elimina 333 tensores `vision_tower.*` no usados, -0,832 GiB) y `export_hf_lora.py` (conversor entre formatos nativo, oMLX/MLX y peft).
+- El drafter DFlash2 v3 es una red de 5 capas con seleccion de candidatos bilineal (`selector_top_k=16`, `block_size=8`, `window=2048`) que predice bloques de 8 tokens para decodificacion especulativa. Se destilo on-policy en dos rondas (2,05 CU en Colab L4 y 0,00 CU en Apple M3 Pro MPS) sobre 650 secuencias disjuntas y 136.139 tokens generados, con QAT STE en Q4_g64 + Q8. Mejoro `R_sel` de 4,43 a 5,25 (+18,4 %) y la supervivencia a k=7 de 27,5 % a 41,5 % (+14,0 pp).
+- El cabezal MTP v2 (R5) es un cabezal denso destilado con LSQ + KL sobre 62 tensores, manteniendo congelados expertos enrutados, embeddings y el `lm_head` de shortlist de 96K. Solo cambia el borrador, nunca la distribucion objetivo.
+- El overlay GDN v2 aplica QAT de 5 bits con grupo 64 sobre 180 tensores (30 capas GDN x `in_proj_z` + `out_proj`), sustituyendo proyecciones de 8 bits y reduciendo unos 180 MiB de ancho de banda de pesos por paso.
+- La LoRA de razonamiento corto (r=16, FP16 sin fusionar) cubre las 40 capas de atencion del tronco (100 proyecciones QSA/GDN) y se entreno en MLX sobre 149 trazas compactas autogeneradas por Qwen4, sin datos de terceros.
+
+El runtime `qwen4-m3pro-turbo` v4.1.0 anade ademas `ThinkLoopGuard` con ventana y seguridad matematica, `Quorum` de pluralidad irreversible por lotes, estadisticas locales `DeepConf`, `RadixPrefixCache` en DAG con GDN en FP16 y decodificacion Metal 4 por lotes de B=1 a 8.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking, heredado del modelo base Qwen4-35B-A3B.
-- Decodificacion especulativa mejorada mediante la cabeza MTP destilada, con verificacion sin perdida (paridad greedy 256/256).
-- Reduccion de tokens de pensamiento mediante el LoRA de rango 16, con escala ajustable (1.0 recomendada, 2.0 agresiva).
-- Soporte de tool calling y function calling heredado del modelo base (no verificado de forma independiente en esta ficha).
-- Capacidades multimodales potenciales del modelo base (el script de limpieza elimina un vision tower no usado en el tronco cuantizado).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Compatibilidad con tres formatos de adaptador: nativo (runtime qwen4-m3pro-turbo), MLX/oMLX y peft.
+- Generacion de texto y razonamiento de cadena larga sobre el modelo base Qwen4-35B-A3B.
+- Decodificacion especulativa acelerada mediante el drafter DFlash2 (bloque 8) y el cabezal MTP destilado.
+- Razonamiento compacto opcional con la LoRA r=16, que reduce la longitud de las cadenas think (etiquetas think) un 28,7 % en `public180` con `reasoning_effort="low"`.
+- Cuantizacion QAT de proyecciones GDN a 5 bits para reducir ancho de banda de memoria en Apple Silicon.
+- Ejecucion local en Metal/MLX con lotes B=1..8 y cache de prefijos en DAG.
+- Exportacion de LoRA entre formatos nativo, oMLX/mlx y PEFT mediante `export_hf_lora.py`.
+- Eliminacion de tensores de vision no usados (333 tensores `vision_tower.*`, -0,832 GiB) con `strip_vision_mlx.py`.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en Apple Silicon: desplegar el modelo base oQ3e con la cabeza MTP y el LoRA en un M3 Pro de 36 GiB para obtener entre 72 y 76 tok/s en decodificacion en caliente, con picos de 85 tok/s en tareas de razonamiento de 1K tokens.
-- Razonamiento con presupuesto de tokens ajustado: usar el LoRA a escala 1.0 o 2.0 para reducir entre un 15 % y un 26 % los tokens de pensamiento en tareas de codigo y matematicas, manteniendo la precision (45/50 y 46/50 en `fast_50`).
-- Servicio local con contexto largo: el ejemplo de despliegue con `--max-seq 65536` y cache de prefijos permite atender conversaciones multi-turno o documentos largos en una estacion de trabajo Apple.
-- Prototipado de pipelines de decodificacion especulativa: la cabeza MTP destilada sirve como referencia reproducible para investigar aceptacion de borradores en modelos MoE cuantizados.
-- Evaluacion de adaptadores LoRA en produccion: los tres formatos (nativo, MLX, peft) permiten integrar el mismo adaptador en runtimes C++/Metal, oMLX y Hugging Face peft sin reconvertir manualmente.
-- Reduccion de huella de almacenamiento: el script `strip_vision_mlx.py` elimina 0,832 GiB de pesos de vision no usados del checkpoint oQ3e, util para entornos con disco limitado.
-- Investigacion sobre destilacion de cabezas MTP: el paquete documenta checksums SHA-256, configuracion de entrenamiento y metricas KL para reproducir el proceso.
+- Inferencia local acelerada en Mac: usar el drafter DFlash2 con `--dflash` para elevar el throughput de decodificacion hasta 115,0 tok/s de mediana (134,1 de pico) en HumanEval+ y 104,4 tok/s en BFCL v3 sobre un M3 Pro de 36 GiB.
+- Generacion de codigo asistida en el portatil: combinar el modelo base con el drafter especulativo para completar funciones y pruebas unitarias con baja latencia, aprovechando la ventana de 2048 del drafter y la cache de prefijos en DAG.
+- Razonamiento con presupuesto de tokens ajustado: activar la LoRA r=16 con `reasoning_effort="low"` para acortar cadenas de pensamiento en tareas de clasificacion o respuestas factuales, con un 1,25x de velocidad de pared.
+- Despliegue en memoria limitada: aplicar el overlay GDN de 5 bits (`--attn-override`) para recortar unos 180 MiB de ancho de banda por paso en Macs de 36 GiB con presion de memoria.
+- Reduccion del peso en disco: ejecutar `strip_vision_mlx.py --dry-run` y luego sin `--dry-run` para eliminar 0,832 GiB de tensores de vision no usados del paquete oQ3e.
+- Interoperabilidad con ecosistemas MLX y PEFT: convertir la LoRA entre formatos con `export_hf_lora.py` para cargarla en oMLX (`LoRALinear`) o en Hugging Face PEFT (`Qwen4ExpForConditionalGeneration`).
+- Evaluacion de decodificacion especulativa: usar el cabezal MTP R5 (`--mtp-override`) para comparar tasas de aceptacion y supervivencia a k=7 frente al cabezal R3 original.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en Apple M3 Pro de 36 GiB con 0 MiB de swap, segun la model card.
-
-Cabeza MTP destilada (Distill R3):
-
-| Metrica | Baseline | Con MTP override |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| KL en validacion retenida | 1,7405 | 1,2675 (-27,2 %) |
-| Decodificacion en caliente `test_mtp_accept` | 72,37 tok/s | 75,94 tok/s |
-| `reason_1k_01` | no disponible | 85,22 tok/s (96,0 % aceptacion) |
-| Holdout v1 caliente 4K | 65,6 tok/s (74,07 % aceptacion) | 70,2 tok/s (80,91 % aceptacion) |
+| Throughput mediano en HumanEval+ | 115,0 tok/s | Con drafter DFlash2 v3 |
+| Throughput pico en HumanEval+ | 134,1 tok/s | Con drafter DFlash2 v3 |
+| Throughput mediano en BFCL v3 | 104,4 tok/s | Con drafter DFlash2 v3 |
+| `R_sel` held-out | 4,43 -> 5,25 (+18,4 %) | Drafter DFlash2 v3 |
+| Supervivencia k=7 | 27,5 % -> 41,5 % (+14,0 pp) | Drafter DFlash2 v3 |
+| Reduccion de cadena think | -28,7 % en `public180` | LoRA r=16, `reasoning_effort="low"` |
+| Reduccion de cadena think | -11,8 % en `blind_380` | LoRA r=16 |
+| Delta direccional en 380 tareas ciegas | -1,84 pp (p=0,324, no concluyente) | LoRA r=16, guards desactivados |
+| Coste por paso M=4 | +1,10 ms | LoRA r=16 |
+| Paridad greedy historica | 169/256 coincidencias | Drafter DFlash2 v3 |
 
-LoRA de pensamiento corto (greedy, temperatura 0.0):
-
-| Configuracion | `fast_50` aprobados | Tokens think `fast_50` | Pared `fast_50` | Holdout v1 frio (precision / think / pared) | Holdout v1 caliente (precision / think / pared) |
-|---|---|---|---|---|---|
-| Baseline (oQ3e + R3 MTP) | 45/50 (90 %) | 12.225 | 442,1 s | 16/24 / 15.852 / 455,2 s | 5/6 / 1.957 / 50,2 s |
-| LoRA escala 1.0 (recomendada) | 45/50 (+0 pp) | 10.362 (-15,2 %) | 433,4 s (1,02x) | 17/24 / -23,9 % / 377,4 s (1,21x) | 6/6 / -36,2 % / 35,3 s (1,42x) |
-| LoRA escala 2.0 (agresiva) | 46/50 (`code_exec` 9/10) | 9.079 (-25,7 %) | 388,1 s (1,14x) | 17/24 / -26,9 % / 357,9 s (1,27x) | 6/6 / -35,7 % / 34,2 s (1,47x) |
-
-Advertencias del autor: las tareas de entrenamiento de `code_exec` reutilizan especificaciones de funciones de `release_240` con prompts y tests disjuntos; Holdout v1 es 100 % disjunto; la escala 1.5 mostro una caida no monotonica de una tarea; la escala 1.0 supero todas las puertas de regresion por categoria.
+No se han publicado resultados de benchmarks estandar (MMLU, GSM8K, etc.) del modelo base en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el entrenamiento del LoRA uso 21,7 GB de pico en un M3 Pro de 36 GiB; la inferencia del tronco oQ3e cuantizado requiere descargar el checkpoint completo (el script de limpieza indica que el checkpoint original ronda los 30 GB).
-- GPU recomendadas: Apple Silicon (M3 Pro de 36 GiB verificado); no se documentan requisitos para GPU NVIDIA.
-- Cabe en GPU de consumo: si, en Apple Silicon de gama alta; no hay datos para RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: runtime `qwen4-m3pro-turbo` (C++20 / Metal 4), oMLX, y peft sobre `Qwen4ExpForConditionalGeneration`. `mlx-lm` independiente aun no soporta Qwen4 segun el autor.
-- Latencia y throughput: 72-76 tok/s en decodificacion en caliente y hasta 85 tok/s en razonamiento de 1K tokens con la cabeza MTP; el LoRA escala 2.0 reduce el tiempo de pared de `fast_50` a 388,1 s (1,14x).
+- VRAM/RAM estimada: el modelo base oQ3e mas los adaptadores requiere un Mac con al menos 36 GiB de memoria unificada; el entrenamiento de la LoRA alcanzo 21,7 GB de pico de RAM con 0 swap.
+- GPU recomendadas: Apple Silicon (M3 Pro de 36 GiB validado); el drafter se destilo parcialmente en Colab L4 (NVIDIA) y el overlay GDN en Colab L4.
+- Cabe en GPU de consumo: si, en Macs Apple Silicon de 36 GiB o superiores; no se documenta soporte en RTX 4090 ni otras GPU consumer NVIDIA.
+- Opciones de despliegue: runtime `qwen4-m3pro-turbo` v4.1.0 (MLX/Metal), oMLX v0.8.5 para carga de LoRA, y exportacion a PEFT para Hugging Face.
+- Latencia y throughput: 115,0 tok/s mediano y 134,1 de pico en HumanEval+; 104,4 tok/s mediano en BFCL v3; +1,10 ms por paso M=4 al activar la LoRA.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ3e-turbo-adapters (este paquete) | 35B totales / 3B activos (base) | no disponible | 72-85 tok/s en M3 Pro con MTP; -15 % a -26 % tokens think con LoRA | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (base sin adaptadores) | 35B totales / 3B activos | no disponible | Referencia baseline de la model card | no disponible | Hugging Face |
-| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | 35B totales / 3B activos | no disponible | Baseline cuantizado con MTP original | no disponible | Hugging Face |
+| Qwen4-35B-A3B-oQ3e-turbo-adapters (este repo) | 35B totales / 3B activos (base) | no disponible | 115-134 tok/s en HumanEval+ con drafter | Apache 2.0 | Hugging Face, MLX/PEFT |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | 35B / 3B activos (cuantizado oQ3e) | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de terceros para establecer una comparacion con modelos de otros fabricantes en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos base para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo autonomo: requiere descargar el tronco Qwen4-35B-A3B oQ3e por separado (aproximadamente 30 GB).
-- `mlx-lm` independiente no soporta Qwen4 segun el autor; es necesario usar oMLX, peft o el runtime qwen4-m3pro-turbo.
-- El script `strip_vision_mlx.py` modifica los shards safetensors in situ; hay que hacer copia de seguridad o usar `--dry-run` antes.
-- Los benchmarks se limitan a un unico hardware (Apple M3 Pro de 36 GiB); no hay datos para GPU NVIDIA, AMD u otros dispositivos.
-- La escala 1.5 del LoRA mostro una caida no monotonica de una tarea; conviene validar la escala elegida en el dominio propio.
-- Las tareas de `code_exec` reutilizan especificaciones de funciones de otro conjunto; aunque prompts y tests son disjuntos, puede haber sesgo residual.
-- No se documentan sesgos conocidos, tasas de alucinacion ni cobertura idiomatica; el modelo base hereda los riesgos habituales de un LLM de 35B.
-- La licencia Apache 2.0 del paquete cubre los adaptadores, pero el uso comercial del modelo base depende de la licencia de Qwen/Qwen4-35B-A3B, no especificada en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente.
+- Sesgos conocidos: no documentados en la informacion disponible; al heredar el comportamiento del modelo base Qwen4-35B-A3B, puede presentar los sesgos de sus datos de entrenamiento.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; la LoRA de razonamiento corto podria incrementar el riesgo al reducir la cadena de pensamiento.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto del modelo base ni los idiomas soportados; el drafter DFlash2 usa una ventana de 2048.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los adaptadores dependen del modelo base Qwen4-35B-A3B, cuya licencia debe verificarse por separado.
+- El drafter DFlash2 es opt-in porque la paridad greedy historica fue de 169/256 coincidencias (posible deriva por orden de acumulacion en FP) y anade presion de memoria en Macs de 36 GiB.
+- El delta de la LoRA en 380 tareas ciegas (-1,84 pp, p=0,324) no es estadisticamente concluyente.
+- El overlay GDN de 5 bits es una modificacion con perdida de los pesos objetivo y debe activarse de forma consciente.
+- El cabezal MTP solo cambia el borrador, no la distribucion objetivo, pero su eficacia depende del runtime compatible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto muy reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fiale-plus/Qwen4-35B-A3B-oQ3e-turbo-adapters
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint cuantizado de referencia: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ3e-mtp
-- Herramienta oMLX: https://github.com/jundot/omlx
+- Repositorio en Hugging Face: https://huggingface.co/fiale-plus/Qwen4-35B-A3B-oQ3e-turbo-adapters
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante cuantizada oQ3e con MTP: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ3e-mtp
 - Runtime qwen4-m3pro-turbo: https://github.com/fiale-plus/qwen4-m3pro-turbo
+- Herramienta oMLX: https://github.com/jundot/omlx

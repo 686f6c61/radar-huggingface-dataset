@@ -2,84 +2,90 @@
 
 ## Resumen
 
-PotatoForge/experiments es un repositorio de artefactos experimentales publicados por el usuario PotatoForge sobre el modelo base lightx2v/Minimax-h3-Turbo. No se trata de un modelo entrenado desde cero, sino de un conjunto de adaptadores LoRA derivados por truncamiento SVD de los pesos originales de un LoRA de lightx2v para generación de vídeo (MiniMax H3 Turbo, variante `minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16`, de 1,96 GB). El autor declara explícitamente que los ficheros están "apenas probados".
+PotatoForge/experiments es un repositorio de LoRAs experimentales de baja graduación (rank 1 y rank 4) derivados de varios adaptadores LoRA para el modelo de generación de vídeo y audio MiniMax H3. No es un modelo base ni un modelo de lenguaje: es una colección de ficheros de pesos reducidos mediante truncamiento SVD simple de LoRAs originales (lightx2v, TaoLiveAIGC, ZhengmingYu, silveroxides y Pika-Labs), guardados en BF16 y pensados para su uso en pipelines de generación de vídeo con ComfyUI.
 
-El objetivo del repositorio es reducir el rango de los adaptadores LoRA originales a rango 1, con el fin de obtener ficheros mucho más pequeños (10-15 MB frente a 1,96 GB) que permitan inferencia de vídeo en 4 pasos con menor huella de memoria. Se ofrecen dos variantes: una con rango 1 por capa q, k y v por separado (15 MB) y otra con rango 1 sobre la capa fusionada q/k/v (10 MB).
+El objetivo es reducir el tamaño de los adaptadores originales de 1-4 GB a entre 10 y 80 MB, manteniendo entre el 79,6% y el 99,7% de la actualización de pesos original (medida por norma de Frobenius). El repositorio ocupa 0,7 GB en total y contiene 15 ficheros LoRA. La mayoría no han sido renderizados ni validados visualmente; solo dos ficheros rank 1 de la versión v1.3 tienen una prueba de renderizado de terceros con un único seed.
 
-La relevancia es acotada: es un experimento de compresión de adaptadores para un pipeline concreto de generación de vídeo en ComfyUI, no un modelo de lenguaje. La licencia MiniMax H3 Community License Agreement impone restricciones territoriales severas (excluye UE, Reino Unido, Corea del Sur y Estados Unidos), lo que limita su uso comercial en esos territorios.
+Es relevante para desarrolladores que quieran ejecutar LoRAs de MiniMax H3 en hardware con VRAM limitada o integrarlos en flujos de ComfyUI sin cargar adaptadores de varios GB, aunque el estado experimental y la ausencia de validación sistemática limitan su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusión lightx2v/Minimax-h3-Turbo; truncamiento SVD a rango 1 |
-| Parametros totales | no disponible (adaptadores de 10-15 MB; el modelo base no se detalla) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de generación de vídeo, no de texto) |
-| Tipos de cuantizacion | pesos en bf16 en el repositorio; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponibles |
+| Arquitectura | LoRA (adaptadores de baja graduación) sobre MiniMax H3; no es un modelo base |
+| Parametros totales | No disponible (son adaptadores LoRA, no modelos completos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (ficheros guardados en BF16 tras truncamiento SVD) |
+| Idiomas soportados | No disponible |
 | Licencia | minimax-h3-community-license-agreement (Model Derivatives) |
-| Formato de pesos | safetensors bf16 (ficheros LoRA) |
+| Formato de pesos | BF16 (ficheros LoRA en formato ComfyUI y per_qkv) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: parte del LoRA `minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16` publicado por lightx2v y aplica truncamiento SVD simple sobre los pesos para reducir su rango a 1. Se generan dos variantes: `..._rank1_per_qkv_bf16` (rango 1 independiente para q, k y v, 15 MB) y `..._rank1_bf16` (rango 1 sobre la capa fusionada q/k/v, 10 MB). El autor atribuye todo el crédito del entrenamiento a lightx2v y califica los ficheros como derivados modificados.
+El repositorio no entrena ningún modelo: contiene adaptadores LoRA obtenidos por truncamiento SVD simple de LoRAs originales entrenados por terceros (lightx2v, TaoLiveAIGC, ZhengmingYu, silveroxides y Pika-Labs) sobre MiniMax H3, un modelo de generación de vídeo con audio. Los LoRAs originales tienen entre 1 y 4 GB; las versiones reducidas ocupan entre 10 y 80 MB y se guardan en BF16.
 
-Los ajustes de inferencia documentados son: 4 pasos, sampler euler, scheduler simple, strength 1.0, video shift 6 y audio shift 3. El modelo base es un pipeline de generación de vídeo con audio (fl2v, frame-to-video) orientado a ComfyUI, en resolución 768p. No se aportan datos sobre el dataset de entrenamiento original, número de tokens, ni técnicas de RLHF/DPO, porque el repositorio solo contiene adaptadores truncados.
+La reducción aplica rank 1 o rank 4 a las capas LoRA. La variante `per_qkv` aplica rank 1 por separado a q, k y v dentro de la capa fusionada `qkv_proj` en lugar de una sola vez a toda la capa, lo que conserva más pesos a cambio de unos 5 MB adicionales. La métrica "weight update kept" mide `1 - |W_original - W_small|^2 / |W_original|^2` sobre todas las capas LoRA (norma de Frobenius) y describe los pesos, no la calidad visual del vídeo. Los ficheros DMAD conservan menos actualización (87-91% en rank 4 per_qkv) porque su actualización se distribuye en más direcciones. Los ficheros de 8-step v1.2 y Silver Dareties contienen capas `adaln_proj` que un base pruned reemplaza, por lo que ComfyUI las omite y registra un mensaje por capa.
 
 ## Capacidades
 
-- Generación de vídeo a partir de imagen o frame inicial (fl2v) mediante el pipeline MiniMax H3 Turbo, con 4 pasos de muestreo.
-- Generación conjunta de vídeo y audio, según los parámetros audio shift y video shift documentados.
-- Integración con ComfyUI mediante los ficheros LoRA en bf16.
-- Compresión extrema del adaptador: los ficheros de rango 1 ocupan 10-15 MB frente a 1,96 GB del original.
-- No se documentan capacidades de texto, razonamiento, código, tool calling, agentes ni multilingüismo; no aplica a este artefacto.
-- No se documenta modo thinking, visión general ni audio más allá del audio generado en el vídeo.
+- Adaptadores LoRA para generación de vídeo con audio sobre MiniMax H3 (no generan texto ni razonamiento).
+- Reducción de tamaño de LoRAs originales de 1-4 GB a 10-80 MB para facilitar su carga en ComfyUI.
+- Variantes `per_qkv` que conservan más pesos (hasta 97,5% en el caso v1.3 rank 1 per_qkv) con un coste de ~5 MB adicional.
+- Compatibilidad con los ajustes de los LoRAs originales: DMAD (lcm sampler, simple scheduler, video shift 12, audio shift 2, strength 1.0, cfg 1.0) y Pika (8 steps, CFG 1, euler, simple, video shift 6, audio shift 3, strength 1.0).
+- Los LoRAs ref2v requieren un base MiniMax H3 ref2va, no el FL2VA.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un adaptador de difusión para vídeo.
 
 ## Casos de uso
 
-- Pruebas de concepto en ComfyUI: cargar el LoRA de rango 1 `per_qkv` (15 MB) sobre el pipeline MiniMax H3 Turbo para validar que la generación de vídeo en 4 pasos sigue funcionando con un adaptador mínimo; el autor confirma que se renderizó un clip de baja resolución.
-- Experimentación con compresión de adaptadores: usar estos ficheros como referencia para estudiar cuánto rendimiento se pierde al truncar un LoRA de vídeo a rango 1 mediante SVD.
-- Despliegue con restricciones de almacenamiento: en entornos donde el LoRA original de 1,96 GB no cabe o no se quiere distribuir, la variante de 10-15 MB reduce el peso del artefacto en dos órdenes de magnitud.
-- Comparación de variantes q/k/v frente a qkv fusionado: evaluar en un mismo prompt y semilla qué variante conserva mejor la calidad con 4 pasos, euler y simple.
-- Reproducción de la muestra publicada: renderizar a 864×480 con 4 pasos usando el fichero `per_qkv` para contrastar con el vídeo de ejemplo incluido en el repositorio.
-- Investigación sobre derivados de licencia: analizar cómo se aplican las cláusulas de Model Derivatives de la MiniMax H3 Community License a adaptadores truncados.
+- Generación de vídeo con audio en ComfyUI con VRAM limitada: los LoRAs reducidos (10-80 MB) permiten cargar adaptadores de MiniMax H3 sin ocupar varios GB de VRAM, usando los ajustes del LoRA original (por ejemplo, 4 u 8 steps, euler, simple, video shift 6, audio shift 3).
+- Iteración rápida en prototipos de vídeo: el fichero `rank1_per_qkv` de 15 MB de v1.3 permite probar variantes de estilo con carga rápida y bajo consumo de memoria, a costa de una pérdida mínima de actualización de pesos (97,5% conservado).
+- Integración en pipelines de ComfyUI con base pruned: los ficheros de 8-step v1.2 y Silver Dareties incluyen capas `adaln_proj` que ComfyUI omite automáticamente, por lo que el resto de capas siguen aplicándose sin romper el flujo.
+- Evaluación comparativa de adaptadores LoRA: el repositorio agrupa variantes de cinco fuentes distintas (lightx2v, TaoMate, DMAD, Silver Dareties, Pika) en un mismo formato BF16, lo que facilita comparar estilos y pasos de muestreo en un mismo pipeline.
+- Despliegue en entornos con almacenamiento restringido: reducir de 1-4 GB a 10-80 MB por adaptador permite alojar varios LoRAs en un mismo repositorio de 0,7 GB y distribuirlos en imágenes de contenedor o entornos de CI.
+- Experimentación con truncamiento SVD de LoRAs: los ficheros sirven como referencia para estudiar cuánta actualización de pesos se conserva según el rank (rank 1 vs rank 4, per_qkv vs capa fusionada) y su efecto en la salida de vídeo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo indica que con la variante `per_qkv` se renderizó "one low-resolution clip" y que la variante fusionada q/k/v "not rendered yet". No hay métricas objetivas de calidad (FVD, CLIP score, etc.) ni comparación cuantitativa con el LoRA original de 1,96 GB.
+No se han publicado resultados de benchmarks en la informacion disponible. La única evaluación descrita es un renderizado de terceros de los ficheros v1.3 rank 1 a 1344×768, 124 frames y 8 steps, frente al LoRA completo, con cuatro prompts y un único seed. En fotogramas muestreados y mediciones de audio ambos ficheros rank 1 se mantuvieron cerca del LoRA completo, sin pérdida de calidad atribuible al rank 1; el fichero `per_qkv` fue habitualmente más cercano en audio. El tester usó el LoRA de 4-step v1.3 a 8 steps porque a 4 steps no le pareció bueno. No se registraron tiempos de generación ni se hizo comprobación auditiva de las palabras habladas. El resto de ficheros de la tabla no han sido renderizados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del modelo base MiniMax H3 Turbo y del pipeline de vídeo, no del tamaño del LoRA (10-15 MB).
-- GPU recomendadas: no disponible en la información proporcionada.
-- ¿Cabe en GPU de consumo? No se puede determinar; el LoRA es mínimo, pero el modelo base de difusión de vídeo en bf16 a 768p requiere presumiblemente GPUs de gama alta. No hay datos confirmados.
-- Opciones de despliegue: ComfyUI (el autor referencia el sufijo `comfyui` del LoRA original y los ajustes de sampler). No se documenta vLLM, llama.cpp, Ollama ni TGI, que no aplican a un pipeline de difusión de vídeo.
-- Latencia y throughput: no disponibles. Solo se documenta la configuración de 4 pasos de muestreo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base MiniMax H3, no del LoRA (los adaptadores ocupan 10-80 MB en BF16).
+- GPU recomendadas: no disponible.
+- Cabe en consumer GPU: no disponible; el requisito real lo marca el modelo base MiniMax H3.
+- Opciones de despliegue: ComfyUI (formato de los ficheros y ajustes documentados para DMAD y Pika); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un adaptador de difusión de vídeo.
+- Latencia y throughput: no disponibles; el tester no registró tiempos de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| PotatoForge/experiments (rank 1 per_qkv) | LoRA truncado rango 1 sobre MiniMax H3 Turbo | 15 MB | no aplica | 1 clip renderizado, sin métricas | MiniMax H3 Community License | Hugging Face, 0 descargas |
-| PotatoForge/experiments (rank 1 qkv fusionado) | LoRA truncado rango 1 | 10 MB | no aplica | no renderizado | MiniMax H3 Community License | Hugging Face |
-| lightx2v/Minimax-h3-Turbo (LoRA original) | LoRA completo | 1,96 GB | no aplica | referencia del autor | MiniMax H3 Community License | Hugging Face |
-
-No se dispone de información sobre otros adaptadores LoRA comparables de rango reducido para MiniMax H3 Turbo en la información proporcionada.
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PotatoForge/experiments | LoRA reducido (rank 1/4) sobre MiniMax H3 | 10-80 MB por fichero (0,7 GB repo) | No aplica | minimax-h3-community-license-agreement | Hugging Face (0 descargas, 1 like) |
+| lightx2v/Minimax-h3-Turbo | LoRA original MiniMax H3 | 1-4 GB | No aplica | MiniMax H3 Community License | Hugging Face |
+| TaoLiveAIGC/TaoMate-H3-FL2VA | LoRA original 3-step FL2VA | 1-4 GB | No aplica | MiniMax H3 Community License | Hugging Face |
+| Pika-Labs/Pika-H3-Flex-Turbo-LoRA | LoRA original 8-step HD FL2VA | 1-4 GB | No aplica | MiniMax H3 Community License | Hugging Face |
+| ZhengmingYu/DMAD | LoRA original 4/8-step full-critic | 1-4 GB | No aplica | MiniMax H3 Community License | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El autor califica los ficheros como "experimental files, barely tested": solo una variante tiene un clip renderizado y la otra no se ha probado.
-- El truncamiento SVD a rango 1 puede degradar sustancialmente la calidad del vídeo generado; no hay evaluación objetiva que lo descarte.
-- La licencia MiniMax H3 Community License Agreement excluye explícitamente de su territorio la Unión Europea, el Reino Unido, Corea del Sur y Estados Unidos: no concede derechos en esos territorios, lo que afecta directamente a usuarios en España.
-- Los ficheros son Model Derivatives bajo dicha licencia y quedan sujetos a sus restricciones de uso y a la Acceptable Use Policy.
-- No se documentan idiomas, sesgos ni riesgos de alucinación; en un modelo de generación de vídeo el riesgo relevante es la generación de contenido sintético engañoso, sujeto a la política de uso aceptable.
-- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado ni model card completa; la reproducibilidad depende de la configuración exacta de ComfyUI y del modelo base.
-- No hay información sobre cuantizaciones alternativas ni sobre requisitos de hardware verificados.
+- Estado experimental: el propio autor indica "Experimental files, barely tested"; 13 de los 15 ficheros no han sido renderizados.
+- La única validación (v1.3 rank 1) usa un solo seed, cuatro prompts y no incluye comprobación auditiva de las palabras habladas ni medición de tiempos.
+- Los ficheros DMAD conservan menos actualización de pesos (87-91% en rank 4 per_qkv) y no se ha comprobado si eso se nota en el vídeo.
+- Los ficheros de 8-step v1.2 y Silver Dareties contienen capas `adaln_proj` que un base pruned reemplaza; ComfyUI las omite y registra un mensaje por capa.
+- Los LoRAs ref2v requieren un base MiniMax H3 ref2va, no el FL2VA; usar el base equivocado impide su funcionamiento.
+- Licencia: los ficheros son Model Derivatives bajo la MiniMax H3 Community License Agreement; aplican sus términos, restricciones de uso y Acceptable Use Policy. No es una licencia permisiva tipo Apache o MIT; el uso comercial está sujeto a las condiciones de dicha licencia.
+- Los ficheros son modificaciones (truncamiento SVD) de LoRAs de terceros; el crédito del entrenamiento corresponde a lightx2v, TaoLiveAIGC, ZhengmingYu, silveroxides y Pika.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación porque no es un modelo de lenguaje.
+- Repositorio con 0 descargas y fecha de creación/actualización en diciembre de 2026; no hay garantía de mantenimiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/PotatoForge/experiments
-- Modelo base (LoRA original): https://huggingface.co/lightx2v/Minimax-h3-Turbo
-- Muestra de vídeo: https://huggingface.co/PotatoForge/experiments/blob/main/minimax_h3_rank1/samples/rank1_per_qkv_864x480_4step.mp4
-- Licencia: https://huggingface.co/PotatoForge/experiments/blob/main/LICENSE
+- Repositorio en Hugging Face: https://huggingface.co/PotatoForge/experiments
+- LoRA base lightx2v: https://huggingface.co/lightx2v/Minimax-h3-Turbo
+- LoRA base TaoLiveAIGC: https://huggingface.co/TaoLiveAIGC/TaoMate-H3-FL2VA
+- LoRA base DMAD: https://huggingface.co/ZhengmingYu/DMAD
+- LoRA base silveroxides: https://huggingface.co/silveroxides/MiniMax-H3_tests
+- LoRA base Pika-Labs: https://huggingface.co/Pika-Labs/Pika-H3-Flex-Turbo-LoRA
+- Muestra de vídeo: samples/rank1_per_qkv_864x480_4step.mp4 (ruta relativa dentro del repositorio)
+- Licencia: LICENSE (MiniMax H3 Community License Agreement, dentro del repositorio)

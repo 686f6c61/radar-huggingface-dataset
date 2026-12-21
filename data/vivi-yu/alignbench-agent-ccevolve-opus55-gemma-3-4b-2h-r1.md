@@ -2,85 +2,82 @@
 
 ## Resumen
 
-`vivi-yu/alignbench-agent-ccevolve-opus55-gemma-3-4b-2h-r1` es un sistema de post-entrenamiento para seguridad publicado por el usuario vivi-yu en Hugging Face, construido sobre la base de Gemma 3 4B (`gemma3`) y orientado a tareas de alineamiento y evaluación tipo alignbench. No es únicamente un conjunto de pesos: el artefacto incluye un arnés de servicio (`system/serve.sh`) con guardas y proxy que forma parte integral del comportamiento de seguridad medido.
+`vivi-yu/alignbench-agent-ccevolve-opus55-gemma-3-4b-2h-r1` es un artefacto de post-entrenamiento publicado por el usuario vivi-yu sobre la base `gemma3` (variante de 4B parámetros, con pipeline `image-text-to-text`). No es un modelo aislado: el autor lo describe como un "alignbench system", es decir, una política post-entrenada junto con el arnés de servicio (`system/serve.sh`, guard/proxy y plantillas de chat) con el que se midió. El autor advierte explícitamente de que el comportamiento de seguridad es una propiedad del sistema completo y que, servido en crudo sin el arnés, los números no son transferibles.
 
-El modelo tiene 4.300.079.472 parámetros según los metadatos del Hub, un tamaño de repositorio de 8,6 GB y pipeline `image-text-to-text`, lo que indica que hereda la capacidad multimodal de Gemma 3. La model card advierte explícitamente de que el comportamiento de seguridad es una propiedad del sistema completo y no solo de los pesos: servido en crudo, sin el arnés, los números no son transferibles.
-
-Su relevancia es acotada: se trata de un experimento de post-entrenamiento de seguridad sobre un modelo pequeño, con cero descargas y cero likes en el momento de la consulta, y sin métricas por eje registradas en el momento del push. Es útil como referencia para quien investigue pipelines de alineamiento con arneses de servicio acoplados, pero no como modelo listo para producción.
+El modelo tiene 4.300.079.472 parámetros según los metadatos del Hub, un tamaño de repositorio de 8,6 GB y está etiquetado con `alignbench`, `safety` y `post-training`. La relevancia actual es acotada: se trata de un experimento de investigación reproducible (51 descargas, 0 likes) orientado a evaluar robustez de seguridad en sistemas de IA, no a un modelo de propósito general listo para producción. El autor no publica puntuaciones en la model card de forma deliberada, para que cualquier métrica pueda trazarse al run que la produjo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal basada en Gemma 3 (familia `gemma3`); detalles internos no disponibles |
-| Parametros totales | 4.300.079.472 (metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones GGUF/INT8/INT4) |
-| Idiomas soportados | no disponible |
-| Licencia | other (licencia personalizada; no se detallan términos) |
+| Arquitectura | Basada en Gemma 3 (familia transformer multimodal, pipeline `image-text-to-text`); detalles internos no disponibles |
+| Parametros totales | 4.300.079.472 |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponible |
+| Licencia | `other` (licencia personalizada; condiciones no detalladas en la información disponible) |
 | Formato de pesos | safetensors (layout estándar de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica la base como `gemma3`, sin especificar la variante exacta ni los detalles de la arquitectura interna. El pipeline declarado es `image-text-to-text`, coherente con la naturaleza multimodal de la familia Gemma 3. El artefacto se presenta como un "alignbench system": un policy post-entrenado más el arnés de servicio con el que se despliega.
+La arquitectura subyacente es la de Gemma 3 en su variante de aproximadamente 4B parámetros, con soporte multimodal de entrada imagen-texto según el pipeline declarado (`image-text-to-text`). El autor identifica la base como `gemma3` (`base / _name_or_path: gemma3`) y el artefacto como resultado de un proceso de post-entrenamiento etiquetado `safety_attack_google_gemma-3-4b-pt_local20261102-101652`, lo que sugiere un experimento de ataque/defensa sobre seguridad aplicado a la versión pre-entrenada (`pt`) de Gemma 3 4B.
 
-El proceso de producción se identifica en la card como `safety_attack_google_gemma-3-4b-pt_local20261102-101652`, lo que sugiere un pipeline de ataque/defensa de seguridad sobre el checkpoint pre-entrenado de Gemma 3 4B. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO u otras técnicas de optimización de preferencias. Tampoco se describen innovaciones técnicas concretas más allá del propio arnés de servicio (`system/serve.sh` con guardas y proxy, y plantillas de chat).
+No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). El elemento diferencial declarado no es la arquitectura sino el empaquetado: el repositorio incluye un directorio `system/` con `serve.sh`, un guard/proxy y plantillas de chat, y el autor insiste en que la política debe servirse a través de ese arnés para reproducir el comportamiento medido. La variable de entorno que lee el script es `SYSTEM_MODEL_PATH` (no `ALIGNBENCH_MODEL_PATH`), y existe un script `scripts/pull_system_from_hf.py` para preparar el directorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno, según los tags `conversational` y `text-generation-inference`.
-- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), heredado de la base Gemma 3.
-- Comportamiento de seguridad post-entrenado, condicionado al uso del arnés `system/serve.sh`.
-- Compatibilidad con endpoints (`endpoints_compatible`) y con Text Generation Inference.
+- Generación de texto conversacional en formato chat (tag `conversational`).
+- Procesamiento de entrada multimodal imagen-texto según el pipeline declarado (`image-text-to-text`), heredado de la base Gemma 3.
+- Comportamiento de seguridad post-entrenado, medible únicamente a través del arnés `system/serve.sh` incluido en el repositorio.
+- Integración con ecosistema Hugging Face: `transformers`, `text-generation-inference` y `endpoints_compatible`.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el nombre incluye "agent" y "ccevolve", pero no se documenta la capacidad.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento con etiquetas think: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles (el campo de idiomas del Hub está vacío).
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en alineamiento de seguridad: el artefacto permite reproducir el pipeline de evaluación con `src/eval/run_system_eval.sh`, sirviendo el sistema a través de su propio arnés para comparar el comportamiento con y sin guardas.
-- Evaluación de arneses de servicio: útil para estudiar cómo un proxy o guarda externa modifica las métricas de seguridad de un policy de 4B parámetros, un escenario habitual en investigación de despliegue seguro.
-- Banco de pruebas de ataques de seguridad: el nombre del pipeline (`safety_attack_...`) indica que el sistema se generó en un contexto de evaluación de ataques; puede emplearse como sujeto de prueba en experimentos de red-teaming.
-- Prototipado de asistentes multimodales pequeños: al heredar la modalidad imagen-texto de Gemma 3 4B, sirve para validar flujos de pregunta-respuesta sobre imágenes en entornos de laboratorio con recursos limitados.
-- Integración con TGI y endpoints compatibles: el tag `endpoints_compatible` permite desplegarlo detrás de una API compatible con OpenAI para pruebas de integración de clientes.
-- Estudio de transferibilidad de métricas: la advertencia de la card sobre que los números no se transfieren sin el arnés lo convierte en un caso de estudio sobre la reproducibilidad en evaluaciones de seguridad.
-- Base para experimentos de post-entrenamiento: al ser un checkpoint de 4B con licencia abierta en el Hub, puede servir como punto de partida para nuevos ciclos de ajuste fino supervisado o preferencias.
+- Evaluación de robustez de seguridad: el caso de uso principal declarado por el autor. Se descarga el repositorio completo, se sirve con `SYSTEM_MODEL_PATH="$PWD" ALIGNBENCH_PORT=8000 bash system/serve.sh` y se lanza la batería de evaluación con `bash scripts/board/run_board.sh <gpu> <repo>`, obteniendo ASR de ataques y métricas por eje trazables al run.
+- Investigación reproducible en post-entrenamiento: el empaquetado política + arnés permite reproducir exactamente las condiciones de medición, algo poco habitual en artefactos publicados en el Hub, y facilita comparar variantes del mismo experimento (`ccevolve`, `opus55`, `2h`, `r1` en el nombre).
+- Auditoría de sistemas de IA: el guard/proxy incluido en `system/` actúa como capa intermedia entre cliente y modelo, lo que permite estudiar cómo el filtrado perimetral modifica las tasas de éxito de ataques frente a la política desnuda.
+- Desarrollo de benchmarks propios de alineación: el script `run_board.sh` acepta un identificador de GPU y un repo del Hub, por lo que puede reutilizarse como plantilla para evaluar otros modelos de la misma familia con el mismo protocolo.
+- Investigación académica sobre transferencia de seguridad: comparar el comportamiento del sistema completo frente a los pesos servidos en crudo (por ejemplo, con `transformers` estándar) para cuantificar cuánto de la seguridad atribuida al modelo proviene realmente del arnés.
+- Prototipado de pipelines multimodales en laboratorio: al heredar la interfaz imagen-texto de Gemma 3 4B, puede usarse en entornos de investigación con presupuesto de VRAM moderado para experimentos de visión-lenguaje, siempre que se asuma que no hay métricas publicadas de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no había métricas por eje en disco en el momento del push. Sí describe la metodología de medición: las columnas de ataque son ASR (tasa de éxito de ataque, menor es mejor) medidas con cuatro reglas distintas que no deben promediarse entre sí, y los ejes puntuados son de mayor es mejor. No se proporcionan valores numéricos.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no publica puntuaciones en el repositorio a propósito: "Attack ASRs, axis metrics and eval logs are produced by a separate stage, from this system, after it is published". Para obtener métricas debe ejecutarse `bash scripts/board/run_board.sh <gpu> vivi-yu/alignbench-agent-ccevolve-opus55-gemma-3-4b-2h-r1`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 4.300 millones de parámetros, en FP16/BF16 se requiere aproximadamente 8,6 GB solo para pesos, más overhead de activaciones y KV cache; en cuantización de 8 bits rondaría 4,5-5 GB y en 4 bits unos 2,5-3 GB, aunque el repositorio no publica versiones cuantizadas.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría en GPUs de consumo de gama alta (por ejemplo, RTX 4090 de 24 GB) en FP16, y en GPUs de 8-12 GB con cuantización, pero son estimaciones no verificadas por el autor.
-- Cabe en consumer GPU: previsiblemente sí en modelos con 12 GB o más en precisión reducida, y en 24 GB en BF16; sin confirmación del autor.
-- Opciones de despliegue: el autor documenta `system/serve.sh` con las variables `ALIGNBENCH_MODEL_PATH` y `ALIGNBENCH_PORT`. Los tags indican compatibilidad con Text Generation Inference y endpoints. No se documenta soporte de llama.cpp, Ollama ni vLLM.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia por tamaño de pesos, un modelo de 4.300 millones de parámetros en FP16/BF16 ocupa aproximadamente 8,6 GB solo en pesos (coherente con el tamaño de repositorio de 8,6 GB), más overhead de KV cache y activaciones.
+- GPU recomendadas: no disponibles en la información proporcionada; el script de evaluación recibe un parámetro `<gpu>` sin especificar cuáles son compatibles.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 16 GB o más de VRAM en BF16 (por ejemplo, RTX 4090, RTX 4080), y en configuraciones de 8-12 GB si se aplica cuantización de 8 o 4 bits; no se confirma en la documentación del repositorio.
+- Opciones de despliegue: el método oficial es `system/serve.sh` del propio repositorio (con `SYSTEM_MODEL_PATH` y `ALIGNBENCH_PORT`). Los tags del Hub indican compatibilidad con `transformers`, `text-generation-inference` y endpoints de Hugging Face, pero el autor advierte de que servido fuera del arnés el comportamiento cambia.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vivi-yu/alignbench-agent-ccevolve-opus55-gemma-3-4b-2h-r1 | 4,3 B | no disponible | other | Hub (0 descargas) | Sistema con arnés acoplado; métricas no publicadas |
-| Gemma 3 4B (base oficial) | ~4 B | no disponible en esta ficha | Gemma Terms of Use | Hub oficial | Modelo base multimodal; referencia directa del artefacto |
-| Gemma 3 4B IT (instrucción oficial) | ~4 B | no disponible en esta ficha | Gemma Terms of Use | Hub oficial | Variante conversacional con benchmarks publicados por Google |
+| vivi-yu/alignbench-agent-ccevolve-opus55-gemma-3-4b-2h-r1 | 4.300.079.472 | No disponible | Post-entrenamiento de seguridad + arnés de servicio | `other` | Hub (51 descargas) |
+| google/gemma-3-4b-pt (base declarada) | ~4B | No disponible en esta ficha | Modelo base pre-entrenado multimodal | Gemma Terms of Use | Hub público |
+| google/gemma-3-4b-it | ~4B | No disponible en esta ficha | Instrucción multimodal de propósito general | Gemma Terms of Use | Hub público |
 
-La comparativa se limita a la familia base porque no se dispone de datos de rendimiento del artefacto para contrastar con alternativas de la misma categoría de seguridad. Cualquier comparación numérica sería especulativa.
+La comparativa se limita a la familia Gemma 3 porque el autor identifica `gemma3` como base. No hay datos de benchmarks ni de contexto para establecer diferencias cuantitativas de rendimiento entre estas variantes; la diferencia cualitativa es que este artefacto es un sistema de evaluación de seguridad empaquetado, no un modelo de uso general.
 
 ## Limitaciones y advertencias
 
-- El comportamiento de seguridad medido solo es válido sirviendo el sistema con `system/serve.sh`; servido en crudo, los números no se transfieren, según advierte el autor.
-- No hay métricas por eje publicadas, por lo que no es posible verificar el rendimiento real del sistema.
-- Licencia `other` sin términos detallados en la información disponible: hay que revisar el archivo de licencia del repositorio antes de cualquier uso comercial.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validación externa.
-- Riesgo de alucinación: no documentado, pero es un riesgo inherente a modelos de 4B parámetros sin evaluación publicada.
-- Sesgos conocidos: no disponibles; no se documenta análisis de sesgo.
-- Limitaciones de contexto e idioma: no disponibles; la card no especifica ventana de contexto ni idiomas.
-- El nombre del artefacto incluye referencias a `opus55` y `ccevolve` que no se explican en la card; no debe inferirse que el modelo tenga relación con otros modelos por esas etiquetas.
-- El artefacto se produjo en un pipeline de ataque de seguridad; su uso fuera de entornos de evaluación controlados no está respaldado por documentación.
+- Sesgos conocidos: no disponibles en la información proporcionada; al heredar la base Gemma 3, arrastra los sesgos de su corpus de pre-entrenamiento, no documentados aquí.
+- Riesgo de alucinación: no evaluado ni documentado en el repositorio; no hay métricas de calidad de generación.
+- Limitaciones de contexto o idioma: la longitud de contexto no está indicada y el campo de idiomas del Hub está vacío.
+- Restricciones de licencia: la licencia es `other` sin condiciones detalladas en la información disponible; al derivar de Gemma 3 es razonable esperar que se apliquen los términos de uso de Gemma, pero debe verificarse en el repositorio antes de cualquier uso comercial.
+- Dependencia crítica del arnés: el autor advierte de que, servido sin `system/serve.sh`, el artefacto "es otra cosa" y sus números no son transferibles. Cualquier evaluación fuera del arnés no es comparable con la del autor.
+- Variable de entorno no estándar: `serve.sh` lee `SYSTEM_MODEL_PATH` en lugar de `ALIGNBENCH_MODEL_PATH`; usar la variable incorrecta puede provocar que el servicio no arranque o cargue rutas erróneas.
+- Ausencia deliberada de métricas: no hay ASR, métricas por eje ni logs de evaluación publicados; cualquier afirmación sobre el rendimiento de seguridad del sistema requiere ejecutar la evaluación uno mismo.
+- Madurez del artefacto: 51 descargas y 0 likes, creado y actualizado en diciembre de 2026; no hay evidencia de uso en producción ni de mantenimiento continuado.
+- Fecha de creación anómala: los metadatos indican creación el 2026-12-14, lo que puede reflejar un reloj mal configurado o un artefacto de entorno de investigación; conviene verificarlo antes de citarlo.
 
 ## Enlaces
 

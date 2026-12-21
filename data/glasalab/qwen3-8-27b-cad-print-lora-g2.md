@@ -2,113 +2,114 @@
 
 ## Resumen
 
-`qwen3.8-27b-cad-print-lora-g2` es un adaptador LoRA (PEFT) desarrollado por Glasa Lab sobre el modelo base `Qwen/Qwen3.8-27B` (Apache-2.0). Su tarea es concreta y especializada: leer un plano de ingenieria rasterizado de una pieza mecanica (lo que en la jerga se denomina "print") y generar un programa CadQuery que reconstruya esa pieza en milimetros. El adaptador no modifica el encoder de vision, solo las capas del modelo de lenguaje.
+`glasalab/qwen3.8-27b-cad-print-lora-g2` es un adaptador LoRA (PEFT) entrenado sobre el modelo base `Qwen/Qwen3.8-27B` por Eray Baydemir en Glasa Lab. Su tarea es convertir una imagen de plano tecnico de una pieza mecanica (un "print" rasterizado) en un programa CadQuery que reconstruye la pieza en milimetros. El adaptador no modifica el codificador de vision: solo se adaptan las capas del modelo de lenguaje.
 
-El adaptador se entrena con 349 respuestas generadas por el propio modelo base que fueron aceptadas por el grader de un entorno CAD de Glasa Lab (IoU volumetrico >= 0.95 frente a la pieza real, IoU medio 0.978), cubriendo 224 tareas distintas con un maximo de dos respuestas por tarea. Forma parte de un experimento pre-registrado con cuatro adaptadores (dos semillas en el brazo G con respuestas aceptadas y dos en el brazo E de control con respuestas rechazadas) para comprobar si el grader aporta senal de entrenamiento mas alla del codigo CadQuery presente en los datos.
+Forma parte de un experimento pre-registrado con cuatro adaptadores (dos semillas en el brazo G, entrenado con respuestas aceptadas por el evaluador del entorno; dos semillas en el brazo E, control con respuestas rechazadas). La pregunta experimental es si la senal del evaluador aporta algo mas alla del propio codigo CadQuery de los datos. El adaptador G2 se entreno con 349 respuestas del modelo base con IoU volumetrico >= 0,95 (IoU medio 0,978) sobre 224 tareas sinteticas distintas.
 
-Es relevante porque documenta una mejora medible sobre el modelo base en generacion de CAD a partir de planos: del 8.0% al 21.5% de respuestas aceptadas en 300 tareas nuevas (intervalo de confianza del 95%: +10.2 a +17.0 puntos), ademas de mejoras en los benchmarks Ortho2CAD y BenchCAD.
+Es relevante porque documenta una mejora medible y con intervalos de confianza publicados en una tarea de vision-lenguaje a codigo CAD: el porcentaje de respuestas aceptadas pasa del 8,0% al 21,5% en 300 tareas nuevas generadas, y el IoU medio sube en Ortho2CAD (0,448 -> 0,491) y BenchCAD (0,176 -> 0,215). El adaptador ocupa 1,87 GB en float32 y se distribuye con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3.8-27B; capas de atencion completa y atencion lineal del LLM, sin adaptar el encoder de vision |
-| Parametros totales | 466.911.232 parametros en el adaptador (992 tensores, float32, 1.87 GB); parametros del modelo base: no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Adaptador LoRA sobre transformer con atencion completa y capas de atencion lineal (base Qwen3.8-27B); pipeline image-text-to-text |
+| Parametros totales | 466.911.232 parametros en el adaptador (992 tensores, float32); parametros del modelo base: no disponible |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en float32; el modelo base se usa en bf16) |
+| Tipos de cuantizacion | no disponible (el adaptador se publica en float32; el base se uso en bf16) |
 | Idiomas soportados | en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), configuracion PEFT en `adapter_config.json` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA: `adapter_model.safetensors` + `adapter_config.json`) |
 
-Otros parametros del adaptador: rango 64, alpha 128, dropout 0, sin bias, sin DoRA ni rsLoRA. Modulos objetivo: `q/k/v/o_proj` de las capas de atencion completa, `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b` y `out_proj` de las capas de atencion lineal, y `gate/up/down_proj` de cada MLP.
+Detalles del adaptador: LoRA con rango 64, alpha 128, dropout 0, sin bias, sin DoRA ni rsLoRA. Modulos objetivo en el modelo de lenguaje: `q/k/v/o_proj` de las capas de atencion completa; `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b` y `out_proj` de las capas de atencion lineal; y `gate/up/down_proj` de todas las MLP. El codificador de vision no se adapta. Tamano del repositorio: 1,9 GB.
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 y alpha 128 aplicado sobre el modelo de lenguaje de Qwen3.8-27B, que combina capas de atencion completa con capas de atencion lineal. El encoder de vision del modelo base no se adapta: el LoRA solo actua sobre las proyecciones de atencion y los MLP del LLM. La entrada es una imagen de plano de ingenieria mas texto de tarea; la salida es un unico bloque de codigo Python cercado. El modo de razonamiento (thinking) se desactiva tanto en entrenamiento como en evaluacion (`enable_thinking=False`).
+El adaptador se aplica sobre `Qwen/Qwen3.8-27B` en bf16. La entrada es una imagen de plano tecnico mas texto de tarea; la salida es un unico bloque de codigo Python cercado con CadQuery. El modo de razonamiento (etiquetas think) esta desactivado: el entrenamiento y la evaluacion se hicieron con `enable_thinking=False`.
 
-Los datos de entrenamiento son integramente sinteticos: un generador con semilla construye una pieza parametrica aleatoria en CadQuery, un pipeline de delineacion dibuja su plano acotado (A3 raster de 4960 x 3507 px, con vistas, secciones y cajetin con tolerancias generales DIN 7168-m y propietario ficticio "Example Hydraulics"), y la tarea pide la pieza de vuelta como programa CadQuery. Se usan dos familias de piezas (bloques prismaticos y piezas torneadas) y dos niveles de dificultad segun el numero de features (nivel 1: unas 3-6; nivel 2: unas 7-11). Las respuestas son muestras del propio modelo base de rondas anteriores, filtradas por el grader del entorno mediante IoU volumetrico en el marco de coordenadas de la tarea y sin alineacion. El brazo G (este adaptador) usa las 349 respuestas con IoU >= 0.95; el brazo E de control usa 349 respuestas que ejecutaron pero puntuaron IoU < 0.95 (IoU medio 0.536, mediana 0.678), emparejadas por familia y nivel. El adaptador se entreno el 15-16 de diciembre de 2026.
+Los datos de entrenamiento son completamente sinteticos. Un generador con semilla construye una pieza parametrica aleatoria en CadQuery y un pipeline de delineacion dibuja su plano acotado (A3 raster, 4960 x 3507 px, con vistas, secciones y cajetin con tolerancias generales DIN 7168-m y propietario ficticio "Example Hydraulics"). No se usan datos de clientes ni geometria de datasets CAD publicos. Hay dos familias de pieza y dos niveles de dificultad segun numero de caracteristicas (nivel 1: unas 3-6; nivel 2: unas 7-11): bloques prismaticos (168 filas en nivel 1, 31 en nivel 2) y piezas torneadas (146 filas en nivel 1, 4 en nivel 2).
+
+Las respuestas de entrenamiento son muestras del propio modelo base de rondas anteriores. El evaluador del entorno construye el solido de cada respuesta y lo compara con la pieza verdadera mediante IoU volumetrico en el marco de coordenadas de la tarea, sin alineacion. El brazo G (este adaptador) selecciona respuestas con IoU >= 0,95: 349 filas de 224 tareas, IoU medio 0,978, con un maximo de 2 respuestas por tarea. El brazo E (control) selecciona respuestas que ejecutan pero con IoU < 0,95: 349 filas de 267 tareas, IoU medio 0,536 y mediana 0,678, emparejadas por familia y nivel. El entrenamiento se realizo los dias 15 y 16 de diciembre de 2026. Las filas de entrenamiento no se publican; hay una de ejemplo en `examples/`.
 
 ## Capacidades
 
-- Generacion de codigo CadQuery a partir de una imagen de plano de ingenieria (drawing-to-CAD), con medidas en milimetros.
-- Interpretacion de planos tecnicos rasterizados A3 con vistas, secciones, cotas y cajetin.
-- Reconstruccion de geometria mecanica: taladros roscados, puertos, taladros pasantes, avellanados, cajeras, chaflanes, perfiles escalonados, ranuras interiores y exteriores, taladros axiales y radiales, planos y ajustes.
-- Salida estructurada: un unico bloque de Python cercado, apto para ejecucion automatica en un entorno CAD.
+- Lectura de planos tecnicos rasterizados de alta resolucion (4960 x 3507 px) con vistas, secciones, cotas y cajetin.
+- Generacion de codigo CadQuery que reconstruye la pieza en milimetros a partir de la imagen y el texto de tarea.
+- Manejo de dos familias de geometria: bloques prismaticos (agujeros roscados, puertos, agujeros pasantes, avellanados, cajeras, chaflanes) y piezas torneadas (perfiles escalonados, ranuras internas y externas, agujeros axiales y radiales, agujeros de pasador, planos, chaflanes, ajustes).
+- Salida estructurada: un unico bloque Python cercado, apto para ejecucion automatica y evaluacion por IoU volumetrico.
 - Capacidad multimodal imagen-texto heredada del modelo base (pipeline `image-text-to-text`).
-- Modo thinking desactivado de forma explicita en entrenamiento y evaluacion.
-- No hay informacion disponible sobre tool calling, uso de agentes, razonamiento multi-paso ni capacidades multilingues mas alla del ingles.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Razonamiento (etiquetas think) desactivado tanto en entrenamiento como en evaluacion.
+- Idiomas: solo ingles.
 
 ## Casos de uso
 
-- Digitalizacion de planos heredados: introducir el escaneo o raster de un plano de una pieza existente y obtener un programa CadQuery ejecutable que reproduzca su geometria, evitando el redibujado manual en el CAD.
-- Generacion automatica de modelos 3D en pipelines de fabricacion: el adaptador produce codigo Python que un entorno CAD ejecuta para construir el solido, integrable en un flujo que valide el resultado por IoU antes de enviarlo a mecanizado o impresion.
-- Prototipado rapido de piezas de catalogo: a partir de planos acotados de bloques prismaticos o piezas torneadas, generar el modelo parametrico y ajustar dimensiones en el codigo resultante.
-- Control de calidad de documentacion tecnica: comparar el solido generado a partir del plano con el modelo CAD de referencia mediante IoU volumetrico para detectar planos incompletos o incoherentes.
-- Investigacion en agentes CAD con RL: el adaptador y sus controles (brazos G y E) sirven como linea base reproducible para estudiar si la senal de un grader mejora la generacion de codigo CAD.
-- Asistencia al delineante: como primer borrador de codigo CadQuery que el ingeniero revisa y corrige, reduciendo el tiempo de modelado de piezas con features repetitivas (taladros, cajeras, chaflanes).
-- Evaluacion comparativa de modelos de drawing-to-CAD: el adaptador y los scripts de evaluacion publicados permiten reproducir las metricas en Ortho2CAD y BenchCAD.
+- Digitalizacion de planos heredados: dado un plano escaneado de una pieza existente, el adaptador produce un script CadQuery que recrea el solido en milimetros, lo que permite pasar de documentacion en papel a modelos 3D editables sin redibujar manualmente.
+- Generacion automatica de catalogos CAD: en un flujo por lotes, procesar cientos de planos sinteticos o internos y obtener scripts reproducibles para poblar una biblioteca de componentes paramétricos.
+- Verificacion de planos en control de calidad: generar el modelo a partir del plano y comparar volumen, cotas y caracteristicas contra el diseno nominal para detectar discrepancias antes de fabricar.
+- Prototipado rapido de utillaje: a partir del plano de un bloque con agujeros y cajeras, obtener el codigo CadQuery que alimenta una impresora 3D o una fresadora CNC para fabricar el utillaje en horas.
+- Investigacion en vision-lenguaje aplicada a CAD: el adaptador y su protocolo (brazo G frente a brazo E, con intervalos bootstrap emparejados) sirven como referencia reproducible para estudiar si la senal de un evaluador mejora el aprendizaje en tareas de codigo geometrico.
+- Formacion y evaluacion de modelos: usar el par base/adaptador para medir la ganancia de un LoRA especializado en un dominio tecnico concreto (de 8,0% a 21,5% de respuestas aceptadas en tareas nuevas).
+- Automatizacion de la documentacion de ingenieria: generar el script CadQuery de una pieza a partir de su plano para derivar vistas, secciones o planos de fabricacion adicionales de forma programatica.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base | Adaptador g2 | Diferencia (IC 95%) |
+| Comparacion | Base | Adaptador G2 | Diferencia (IC 95%) |
 |---|---|---|---|
-| Respuestas aceptadas, 300 tareas nuevas | 8.0% | 21.5% | +13.5 pts [+10.2, +17.0] |
-| Ortho2CAD, IoU medio | 0.448 | 0.491 | +0.043 [+0.013, +0.074] |
-| BenchCAD, IoU medio | 0.176 | 0.215 | +0.039 [+0.021, +0.058] |
+| Respuestas aceptadas, 300 tareas nuevas generadas | 8,0% | 21,5% | +13,5 pts [+10,2, +17,0] |
+| Ortho2CAD, IoU medio | 0,448 | 0,491 | +0,043 [+0,013, +0,074] |
+| BenchCAD, IoU medio | 0,176 | 0,215 | +0,039 [+0,021, +0,058] |
 
-Comparacion entre brazos (dos semillas cada uno):
+| Comparacion entre brazos (2 semillas cada uno) | Diferencia (IC 95%) |
+|---|---|
+| Brazo G frente a brazo E, respuestas aceptadas en tareas nuevas | +8,3 pts [+5,7, +10,9] |
+| Brazo G frente a brazo E, Ortho2CAD IoU medio | +0,029 [+0,003, +0,056] |
+| Brazo G frente a brazo E, BenchCAD IoU medio | +0,014 [+0,002, +0,027] |
 
-| Metrica | Brazo G vs brazo E | Diferencia (IC 95%) |
-|---|---|---|
-| Respuestas aceptadas en tareas nuevas | - | +8.3 pts [+5.7, +10.9] |
-| Ortho2CAD, IoU medio | - | +0.029 [+0.003, +0.056] |
-| BenchCAD, IoU medio | - | +0.014 [+0.002, +0.027] |
-
-Los intervalos del 95% son intervalos bootstrap emparejados sobre los elementos de test. El IoU de aceptacion del grader es >= 0.95 frente a la pieza real.
+Los intervalos son intervalos bootstrap emparejados sobre los elementos de test. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 1.87 GB en float32 y se aplica sobre `Qwen/Qwen3.8-27B`, por lo que el requisito real de VRAM lo marca el modelo base, no el LoRA.
-- VRAM estimada para el modelo base en bf16: no disponible en la informacion proporcionada (depende del despliegue y de la cuantizacion; un modelo de 27B en bf16 requiere del orden de 54 GB de pesos, cifra no confirmada por la model card).
-- GPU recomendadas: no disponible. El repositorio incluye `merge_lora.py`, el script usado para fusionar el adaptador en el modelo base para servir con vLLM.
-- Opciones de despliegue: PEFT con el modelo base en bf16, o fusionar el adaptador con `merge_lora.py` y servir con vLLM. No hay informacion sobre llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El adaptador pesa 1,87 GB en float32 y se aplica sobre `Qwen/Qwen3.8-27B` en bf16; la VRAM necesaria la determina el modelo base, no el adaptador. No se proporciona una cifra de VRAM en la informacion disponible.
+- No se indican GPU recomendadas en la informacion disponible.
+- El repositorio incluye `merge_lora.py`, el script usado para fusionar el adaptador en el modelo base para servir con vLLM; el despliegue previsto es, por tanto, vLLM tras la fusion. No se documentan otras opciones (llama.cpp, Ollama, TGI).
+- Latencia y throughput: no disponibles.
+- Las imagenes de entrada son grandes (A3 raster, 4960 x 3507 px), lo que anade coste de preprocesado y de tokens de vision; no se cuantifica en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento drawing-to-CAD | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen3.8-27b-cad-print-lora-g2 | LoRA sobre Qwen3.8-27B | 466.911.232 (adaptador) | no disponible | 21.5% aceptadas; Ortho2CAD 0.491; BenchCAD 0.215 | Apache-2.0 |
-| qwen3.8-27b-cad-print-lora-g1 | LoRA sobre Qwen3.8-27B, semilla 1 | no disponible | no disponible | resultados por semilla en `eval/per_seed.json` | Apache-2.0 |
-| qwen3.8-27b-cad-print-lora-e1-control / e2-control | LoRA de control (respuestas rechazadas) | no disponible | no disponible | brazo E: +8.3 pts menos que G en aceptadas | Apache-2.0 |
-| Qwen/Qwen3.8-27B (base) | Modelo multimodal | no disponible | no disponible | 8.0% aceptadas; Ortho2CAD 0.448; BenchCAD 0.176 | Apache-2.0 |
+| `glasalab/qwen3.8-27b-cad-print-lora-g2` (este) | 466,9 M en adaptador LoRA sobre Qwen3.8-27B | no disponible | 21,5% aceptadas; Ortho2CAD 0,491; BenchCAD 0,215 | Apache-2.0 | Hugging Face, 34 descargas |
+| `glasalab/qwen3.8-27b-cad-print-lora-g1` | Adaptador LoRA equivalente, semilla 1 | no disponible | Resultados por semilla en `eval/per_seed.json`; no disponibles en la informacion proporcionada | Apache-2.0 | Hugging Face |
+| `glasalab/qwen3.8-27b-cad-print-lora-e1-control` | Adaptador LoRA equivalente, brazo E (control), semilla 1 | no disponible | Brazo E: 8,3 pts por debajo del brazo G en respuestas aceptadas | Apache-2.0 | Hugging Face |
+| `glasalab/qwen3.8-27b-cad-print-lora-e2-control` | Adaptador LoRA equivalente, brazo E (control), semilla 2 | no disponible | Brazo E: 8,3 pts por debajo del brazo G en respuestas aceptadas | Apache-2.0 | Hugging Face |
+| `Qwen/Qwen3.8-27B` (base) | No disponible | No disponible | 8,0% aceptadas; Ortho2CAD 0,448; BenchCAD 0,176 | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de drawing-to-CAD en la informacion proporcionada.
+No se dispone de datos de otros modelos de dibujo-a-CAD comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo piezas mecanicas de dos familias (bloques prismaticos y piezas torneadas) generadas de forma sintetica; no hay datos de clientes ni geometria de datasets CAD publicos.
-- Los planos de entrenamiento son sinteticos (A3 raster de 4960 x 3507 px, DIN 7168-m), por lo que el rendimiento en planos reales de otras normas, resoluciones o estilos de delineacion no esta validado.
-- Idioma: solo ingles.
-- Modo thinking desactivado en entrenamiento y evaluacion; el comportamiento con thinking activado no esta documentado.
-- El encoder de vision no se adapta, lo que limita la mejora en la interpretacion de la imagen.
-- Riesgo de alucinacion en cotas y features no presentes en el plano; el grader acepta solo el 21.5% de las respuestas en tareas nuevas, por lo que en produccion es necesario validar el solido generado (por ejemplo, con IoU frente a una referencia).
-- Las filas de entrenamiento no se publican (solo una en `examples/`), lo que dificulta la reproduccion exacta del entrenamiento.
-- Licencia Apache-2.0, compatible con uso comercial, pero sujeta a los terminos del modelo base Qwen3.8-27B.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
+- Entrenado exclusivamente con datos sinteticos: planos generados por un pipeline propio con tolerancias DIN 7168-m y un propietario ficticio. El rendimiento en planos reales de cliente, con convenciones de delineacion, simbolos o calidades de escaneo distintas, no esta medido.
+- Cobertura de dominio estrecha: dos familias de pieza (bloques prismaticos y piezas torneadas) y dos niveles de dificultad. El nivel 2 de piezas torneadas tiene solo 4 filas de entrenamiento, por lo que esa combinacion es la menos representada.
+- El IoU medio en BenchCAD es bajo (0,215 tras el adaptador): la reconstruccion geometrica dista de ser exacta en el conjunto de evaluacion mas dificil.
+- Riesgo de alucinacion geometrica: el modelo puede generar codigo CadQuery que ejecuta sin error pero construye una pieza distinta a la del plano; el propio protocolo de evaluacion (IoU volumetrico) existe porque ejecutar no garantiza correccion.
+- Solo ingles: el texto de tarea y las instrucciones deben redactarse en ingles.
+- El razonamiento (etiquetas think) esta desactivado en entrenamiento y evaluacion; activarlo en produccion puede degradar el comportamiento respecto al medido.
+- El codificador de vision no se adapta, por lo que la lectura de planos depende por completo de la capacidad del modelo base.
+- Licencia Apache-2.0, permisiva para uso comercial, pero sujeta a las condiciones del modelo base `Qwen/Qwen3.8-27B`, tambien Apache-2.0.
+- Las filas de entrenamiento no se publican (solo un ejemplo), lo que limita la reproducibilidad completa del entrenamiento; si se publican codigo, resultados por elemento y script de intervalos.
+- El adaptador requiere fusionarse o cargarse junto al modelo base; no es un modelo autonomo.
+- Advertencia operativa: el codigo generado se ejecuta para construir solidos; conviene aislarlo en un entorno controlado antes de ejecutarlo en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Adaptador g1: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g1
-- Adaptador e1-control: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-e1-control
-- Adaptador e2-control: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-e2-control
-- Web de Glasa Lab: https://glasalab.com
-- Ejemplo de fila de entrenamiento: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g2/resolve/main/examples/drawing-preview.jpg
-- Tarea de ejemplo: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g2/blob/main/examples/task.md
-- Resultados por semilla: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g2/blob/main/eval/per_seed.json
-- Analisis por brazo: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g2/blob/main/eval/analysis.json
-- Script de fusion: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g2/blob/main/merge_lora.py
-- Articulos referenciados en los tags: arXiv:2607.08891 y arXiv:2605.10865
+- Adaptador G, semilla 1: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g1
+- Adaptador E, control, semilla 1: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-e1-control
+- Adaptador E, control, semilla 2: https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-e2-control
+- Codigo, resultados por elemento y script de reproduccion: https://github.com/erikcik/cad-print-lora
+- Glasa Lab: https://glasalab.com
+- Ejemplo de fila de entrenamiento (imagen): https://huggingface.co/glasalab/qwen3.8-27b-cad-print-lora-g2/resolve/main/examples/drawing-preview.jpg
+- Referencias arXiv citadas en los tags: arxiv:2607.08891, arxiv:2605.10865 (no se dispone de titulo ni enlace directo en la informacion proporcionada)

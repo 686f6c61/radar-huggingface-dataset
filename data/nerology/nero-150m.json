@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "nerology/Nero-150M",
+  "slug": "nerology-nero-150m",
+  "author": "nerology",
+  "url": "https://huggingface.co/nerology/Nero-150M",
+  "created_at": "2026-08-25T02:59:45.000Z",
+  "updated_at": "2026-12-21T04:06:08.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "causal-lm",
+    "base-model",
+    "from-scratch",
+    "small-language-models",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:mlfoundations/dclm-baseline-1.0",
+    "license:cc-by-4.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 13,
+  "trending_score": 0,
+  "parameters": 176186368,
+  "parameters_human": "176.2M",
+  "storage_bytes": 352385296,
+  "storage_human": "352 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "HellaSwag",
+      "metric": null,
+      "value": 0.33648675562636926
+    },
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "ARC-Easy",
+      "metric": null,
+      "value": 0.47474747474747475
+    },
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "ARC-Challenge",
+      "metric": null,
+      "value": 0.27303754266211605
+    },
+    {
+      "task": "Zero-shot multiple-choice language modeling",
+      "dataset": "PIQA",
+      "metric": null,
+      "value": 0.6441784548422198
+    },
+    {
+      "task": "Zero-shot arithmetic continuation",
+      "dataset": "ArithMark-3",
+      "metric": null,
+      "value": 0.361
+    }
+  ],
+  "sources": []
+}

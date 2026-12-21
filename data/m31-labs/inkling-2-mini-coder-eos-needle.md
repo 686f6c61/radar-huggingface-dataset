@@ -2,104 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-Coder-Eos-Needle es un adaptador LoRA de codigo publicado por M31-Labs sobre el modelo base thinkingmachines/Inkling-2-Mini-Base (revision b733a3f3232b24bf3f8015d80ca16705d972d40a). Se distribuye en un formato propietario de adaptadores denominado `.eosn` v3, con ABI `looped-moe-lora-v1`, y esta pensado para inyectar capacidades de generacion de codigo en un modelo MoE con arquitectura "looped" (repeticion de bloques) sin necesidad de reentrenar los pesos completos. El adaptador se entrena y ejecuta con el runtime Eos, escrito en Go, sobre kernels CUDA propios.
+Inkling-2-Mini-Coder-Eos-Needle, comercializado como Aether Mini, es un adaptador LoRA de codigo para el modelo base `thinkingmachines/Inkling-2-Mini-Base`, publicado por M31-Labs. Se distribuye en el formato propietario `.eosn` (v3) con ABI `looped-moe-lora-v1`, pensado para ejecutarse sobre el runtime Eos con kernels CUDA propios escritos en Go. El adaptador cubre las capas 14 a 23 del modelo base (rank 16, alpha 32) y actua sobre `attn_out`, `mlp_parallel`, `router` y `vocab_head`.
 
-El objetivo declarado es el despliegue en GPUs de consumo o de borde con menos de 15 GiB de VRAM, combinando expertos empaquetados en formato TQ3 (aproximadamente 8,72 GiB) con pesos densos en Q4. Los artefactos son muy pequenos (8,86 MB en bf16 y 5,62 MB en q4), lo que confirma que se trata exclusivamente de los pesos del adaptador, no del modelo completo: el modelo base debe descargarse y prepararse por separado mediante el comando `eos moe prepare`.
+Su relevancia practica esta en el objetivo declarado de ejecucion en GPU de consumo con menos de 15 GiB de VRAM: la variante cuantizada `q4` ocupa 6.343.142 bytes y, segun el autor, consume 10.595 MiB en residente combinando expertos enrutados TQ3 con pesos densos Q4. Sobre un modelo base de arquitectura MoE enrutada, el adaptador mejora de forma sustancial las metricas de generacion de codigo: `pass@1` de ejecucion pasa de 0,2500 a 0,6250 (+37,50 puntos) tanto en NVIDIA L4 como en Tesla T4.
 
-La relevancia de esta publicacion es acotada pero concreta: demuestra un flujo de entrenamiento LoRA en Go puro sobre kernels CUDA personalizados, con evaluacion verificada en Tesla T4 y L4, y una mejora medible en tareas de codigo (pass@1 ejecutable de 0,2500 a 0,3333 en T4 sobre 24 problemas). No es un modelo independiente ni un checkpoint completo, sino un complemento del ecosistema Eos aplicado a un modelo base de Thinking Machines.
+El entrenamiento se realizo en 96 pasos (48 en fase 1, reanudacion desde checkpoint `.eosckpt`, 48 en fase 2) sobre una NVIDIA L4, con una perdida que baja de 0,546297 a 0,330892 en la evaluacion de fase 2. El modelo se publica bajo licencia Apache 2.0, pero su uso esta ligado al ecosistema Eos y al formato `.eosn`, no a formatos estandar como GGUF o safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo base MoE con bloques repetidos (looped-MoE); ABI `looped-moe-lora-v1` |
-| Parametros totales | no disponible (el adaptador tiene 19 proyecciones con rank 16; el modelo base no reporta cifras en la informacion disponible) |
+| Arquitectura | MoE enrutada con adaptador LoRA (looped-moe-lora-v1) sobre Inkling-2-Mini-Base |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 y q4 para el adaptador; TQ3 para expertos del modelo base y Q4 para pesos densos |
-| Idiomas soportados | no disponible (la model card menciona fluidez general en ingles preservada) |
+| Tipos de cuantizacion | q4 y bf16 (formato `.eosn`); expertos enrutados en TQ3 y pesos densos en Q4 en la prueba de VRAM |
+| Idiomas soportados | no disponible (se verifica fluidez general en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.eosn` v3 (formato propietario del runtime Eos); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | `.eosn` (v3, ABI `looped-moe-lora-v1`); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base descrito como "looped-MoE", es decir, un transformer con mezcla de expertos en el que determinados bloques se reutilizan en varias pasadas. Los modulos objetivo del LoRA son `attn_out`, `mlp_parallel` y `router` en las capas 18 a 23, ademas de la cabeza de vocabulario (`vocab_head`), sumando 19 proyecciones con rango 16 y alpha 32. Esta seleccion concentra la adaptacion en las capas profundas y en el router de expertos, lo que permite modificar el comportamiento de enrutamiento y la proyeccion de salida sin tocar el resto de la red.
+El adaptador se aplica sobre `thinkingmachines/Inkling-2-Mini-Base` (revision `b733a3f3232b24bf3f8015d80ca16705d972d40a`), un modelo base de arquitectura MoE enrutada. El adaptador es un LoRA con `rank=16` y `alpha=32` restringido a las capas `[14..23]` y a los modulos `attn_out`, `mlp_parallel`, `router` y `vocab_head`. El `geometry_hash` asociado es `c1411bc8ff82d3e89b9348c2de97b31934d15767fcab84d61e711f06bd5ee9d5`.
 
-El entrenamiento se realizo en Go puro con kernels CUDA del runtime Eos sobre una NVIDIA L4, en 32 pasos divididos en 18 pasos iniciales, reanudacion desde un checkpoint `.eosckpt` y 14 pasos finales sobre 1.600 muestras de codigo no solapadas. La perdida de evaluacion en el conjunto reservado descendio de 0,50060 a 0,46437 y finalmente a 0,43112. No se documenta el volumen total de tokens, la composicion del dataset ni el uso de RLHF o DPO; la informacion disponible solo indica que el dataset es de codigo y que se preservo la fluidez en ingles general.
+El entrenamiento se ejecuto en Go puro con kernels CUDA de Eos, en dos fases de 48 pasos cada una (96 en total) sobre una NVIDIA L4. La trayectoria de perdida registrada es 0,546297 inicial, 0,353320 en evaluacion de fase 1 y 0,330892 en evaluacion de fase 2. El autor no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. Se publican cuatro artefactos: `v2` promovido (q4 y bf16) y `v1` preservado (q4 y bf16), con hash SHA-256 por fichero.
 
 ## Capacidades
 
-- Generacion y completado de codigo, con verificacion explicita de completados idiomaticos en Go a traves de un endpoint compatible con la API de OpenAI.
-- Mejora de la validez sintactica del codigo generado: la tasa AST valida pasa de 0,0625 a 0,1250 sobre 16 muestras.
-- Mejora en patrones quirurgicos de edicion de codigo: de 0,8125 a 0,8750 en T4 y de 0,7500 a 0,8750 en L4.
-- Mejora en compilacion ejecutable y `pass@1` sobre 24 problemas: de 0,2500 a 0,3750 en compilacion y de 0,2500 a 0,3333 en `pass@1` (T4).
-- Soporte de decodificacion especulativa mediante el flag `--speculative auto` del runtime Eos (19 tokens aceptados de 59 propuestos en la prueba registrada).
-- Servido como endpoint compatible con OpenAI (`/v1/models` y `/v1/chat/completions`).
-- Conservacion de la fluidez general en ingles, con tasas de 17,66-18,35 tok/s en BF16 y 17,42-18,05 tok/s en Q4.
-- No se documenta soporte de tool calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito.
+- Generacion de codigo en tareas de sintaxis y de ejecucion, con mejora medida en AST valido, patrones y `pass@1`.
+- Razonamiento tecnico general en ingles, verificado con explicaciones multi-frase sobre CAS y TCP/UDP.
+- Ejecucion como adaptador de un modelo base MoE enrutada, con enrutado de expertos y pesos densos cuantizables de forma independiente.
+- Servido mediante API compatible con OpenAI (`/v1/models` y `/v1/chat/completions`) a traves de `eos serve`.
+- Decodificacion especulativa opcional (`--speculative auto`), con 14 aceptados de 47 borrador en la prueba publicada.
+- Soporte de tool calling, agentes, modo thinking o vision: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Autocompletado de codigo en IDE sobre hardware modesto: el adaptador Q4 ocupa 10.595 MiB de los 15.360 MiB de una Tesla T4, dejando unos 4,65 GiB de margen para el resto del stack, lo que permite ejecutar un servidor de completado local en una GPU de gama de entrada de centro de datos.
-- Asistente de refactorizacion acotada: la mejora en "patrones quirurgicos" (0,8750 frente a 0,8125 del base) sugiere utilidad en tareas de edicion puntual de funciones existentes, donde el modelo debe modificar fragmentos sin reescribir el archivo completo.
-- Generacion de codigo Go en pipelines internos: la evaluacion se realizo con un arnes que incluye `go1.22.2`, y el endpoint verificado produce completados idiomaticos en Go, por lo que encaja en flujos de CI que necesiten proponer parches o stubs compilables.
-- Prototipado en estaciones de trabajo con una sola GPU: al requerir menos de 15 GiB, cabe en tarjetas como L4 (22,5 GiB) o T4, y potencialmente en GPUs de consumo con 16 GiB o mas, aunque no se documentan pruebas en estas ultimas.
-- Servicio de bajo throughput para equipos pequenos: con 15,88 tok/s en decodificacion Q4 sobre T4, es adecuado para uso interactivo individual o por unos pocos usuarios concurrentes, no para serving de alta concurrencia.
-- Evaluacion e investigacion de adaptadores LoRA en formato `.eosn`: sirve como referencia reproducible para estudiar el efecto de adaptar solo capas profundas y el router en un MoE, dado que la model card publica perdidas de entrenamiento y metricas por conjunto.
-- Despliegue en entornos de borde con requisitos de licencia permisiva: la licencia Apache 2.0 del adaptador facilita su inclusion en productos comerciales, siempre que se respete la licencia del modelo base.
+- Autocompletado y generacion de codigo en estaciones de trabajo con GPU de consumo: el adaptador `q4` ocupa 10.595 MiB en residente, por lo que cabe en tarjetas de 15-16 GiB (Tesla T4, RTX 4080) y permite servir un asistente de codigo local sin depender de la nube.
+- Integracion en pipelines de CI como corrector de parches: con `pass@1` de 0,6250 en tareas de ejecucion, el modelo puede proponer correcciones que despues se validan con la suite de tests del repositorio.
+- Servicio interno de completado de codigo via API OpenAI-compatible: `eos serve` expone `/v1/chat/completions`, de modo que herramientas existentes (editores, plugins) pueden apuntar al endpoint local sin cambios de cliente.
+- Generacion de esqueletos y firmas de funciones: el modelo alcanza 0,8125 en AST valido frente a 0,0625 del base, lo que lo hace util para producir codigo sintacticamente correcto que luego se completa manualmente.
+- Evaluacion comparativa de adaptadores LoRA sobre MoE: el repo publica artefactos v1 y v2 con hashes y metricas, lo que permite reproducir el delta de cada fase de entrenamiento en un banco propio.
+- Prototipado en entornos con VRAM limitada: la prueba en Tesla T4 (15.360 MiB) con Python 3.13 y Node 22 confirma que el modelo convive con toolchains completos en la misma tarjeta.
+- Experimentacion academica con decodificacion especulativa: el modo `--speculative auto` esta medido (6,98 tok/s frente a 15,14 tok/s sin especulacion), lo que sirve para estudiar el equilibrio entre aceptacion y rendimiento.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en NVIDIA Tesla T4 (15.360 MiB, arnes completo con Go, Python y Node):
+Evaluacion `eval-code` del autor: 16 tareas AST y 24 tareas de ejecucion.
 
-| Modelo (T4, TQ3+Q4) | AST valida (16) | Patron quirurgico (16) | NLL de referencia | Compilacion ejecutable (24) | `pass@1` (24) |
-|---|---|---|---|---|---|
+| Variante | AST valido (16) | Patron (16) | Ref NLL | Compila (24) | `pass@1` (24) |
+|---|---:|---:|---:|---:|---:|
 | Base Inkling-2-Mini-Base | 0,0625 | 0,8125 | 0,288295 | 0,2500 (6/24) | 0,2500 (6/24) |
-| inkling2-mini-coder-v1-q4.eosn | 0,1250 | 0,8750 | 0,282281 | 0,3750 (9/24) | 0,3333 (8/24) |
+| v1 q4 | 0,1250 | 0,8750 | 0,282281 | 0,3750 (9/24) | 0,3333 (8/24) |
+| v2 bf16 | 0,8125 | 0,9375 | 0,264709 | 0,6667 (16/24) | 0,6250 (15/24) |
+| v2 q4 | 0,8125 | 0,9375 | 0,265963 | 0,6667 (16/24) | 0,6250 (15/24) |
 
-Resultados verificados en NVIDIA L4 (22,5 GiB, sin toolchain de Go en la VM):
-
-| Modelo (L4, TQ3+Q4) | AST valida (16) | Patron quirurgico (16) | NLL de referencia | Compilacion ejecutable (24) | `pass@1` (24) |
-|---|---|---|---|---|---|
-| Base | 0,0625 | 0,7500 | 0,288406 | 0,2500 | 0,2500 |
-| Adaptador BF16 | 0,1250 | 0,8750 | 0,282181 | 0,3333 | 0,2917 |
-| Adaptador Q4 | 0,1250 | 0,8750 | 0,282281 | 0,3333 | 0,2917 |
-
-Rendimiento de decodificacion en T4: 15,88 tok/s con el adaptador Q4 (`cached_load_ms = 13,98 ms`), y 7,25 tok/s con decodificacion especulativa automatica. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Rendimiento en Tesla T4 (15.360 MiB de VRAM) con `v2-q4`: mismas metricas que en L4 (AST 0,8125, compila 0,6667, `pass@1` 0,6250). `eos moe bench` (3 ejecuciones): 15,14 tok/s en decodificacion, 14,43 tok/s en prefill, carga en frio de 80.557,68 ms y carga en cache de 22,35 ms. Con especulacion automatica: 6,98 tok/s (14 aceptados de 47 borrador).
 
 ## Requisitos de hardware
 
-- VRAM residente medida con `eos serve` y el adaptador Q4 en T4: 10.595 MiB de 15.360 MiB (10,35 GiB), con aproximadamente 4,65 GiB de margen.
-- El adaptador en si ocupa 8,86 MB en bf16 y 5,62 MB en q4; el grueso de la VRAM corresponde al modelo base con expertos en TQ3 (unos 8,72 GiB) y pesos densos en Q4.
-- GPUs verificadas: NVIDIA Tesla T4 (15.360 MiB) y NVIDIA L4 (22,5 GiB). No se documentan pruebas en RTX 4090, A100, H100 ni otras tarjetas.
-- Cabe en GPUs de consumo con al menos 15 GiB de VRAM segun el diseno declarado, aunque no hay verificacion publicada en esas tarjetas.
-- Despliegue exclusivamente mediante el runtime Eos: `eos moe prepare` para preparar la cache de expertos y `eos serve` con `--moe-backend cuda` y `--moe-expert-format tq3`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: 15,88 tok/s en decodificacion Q4 sobre T4; 17,42-18,05 tok/s en pruebas de fluidez general con Q4 y 17,66-18,35 tok/s con BF16 en L4.
+- VRAM residente medida con `v2-q4`: 10.595 MiB (10,35 GiB), con 4,65 GiB de margen sobre 15 GiB.
+- GPU validadas por el autor: NVIDIA L4 (22,5 GiB) y NVIDIA Tesla T4 (15.360 MiB).
+- Cabe en GPU de consumo de 16 GiB o superior; no hay datos para tarjetas de 8-12 GiB.
+- Despliegue exclusivamente mediante el runtime Eos (`eos moe prepare`, `eos serve` con backend CUDA y formato de expertos TQ3); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido en T4: 15,14 tok/s de decodificacion y 14,43 tok/s de prefill; carga en cache de 22,35 ms.
+- Requiere descargar por separado el modelo base `thinkingmachines/Inkling-2-Mini-Base` en la revision indicada y preparar una cache MoE con `--expert-formats tq3`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en codigo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | `pass@1` publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Coder-Eos-Needle | no disponible (adaptador LoRA sobre Inkling-2-Mini-Base) | no disponible | `pass@1` 0,3333 en T4 (24 problemas) | Apache 2.0 | Hugging Face, requiere runtime Eos |
-| Inkling-2-Mini-Base (sin adaptador) | no disponible | no disponible | `pass@1` 0,2500 en T4 (24 problemas) | no disponible en la informacion proporcionada | Hugging Face |
-| Otros adaptadores de codigo comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-Coder-Eos-Needle (v2 q4) | no disponible | no disponible | 0,6250 (eval-code, 24 tareas) | Apache 2.0 | `.eosn` via Eos |
+| Inkling-2-Mini-Base | no disponible | no disponible | 0,2500 (misma eval) | no disponible | Hugging Face |
+| Inkling-2-Mini-Coder v1 q4 | no disponible | no disponible | 0,3333 (misma eval) | Apache 2.0 | `.eosn` via Eos |
 
-No se dispone de datos publicados de modelos alternativos de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita al modelo base frente al que se entrena el adaptador.
+No se dispone de datos publicados de modelos externos comparables en la informacion proporcionada; la comparativa se limita a las variantes del mismo autor y al modelo base.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere descargar y preparar el modelo base thinkingmachines/Inkling-2-Mini-Base en la revision exacta indicada y usar el runtime Eos; no funciona con cargadores estandar de Hugging Face, vLLM o llama.cpp.
-- El formato `.eosn` v3 y la ABI `looped-moe-lora-v1` son propietarios y ligados a una version concreta de Eos; cambios de version pueden romper la compatibilidad.
-- El entrenamiento fue muy corto (32 pasos sobre 1.600 muestras), lo que limita la generalizacion: las mejoras absolutas son modestas (por ejemplo, `pass@1` de 0,2500 a 0,3333) y se midieron sobre conjuntos pequenos (16 y 24 problemas).
-- Las metricas de evaluacion varian entre T4 y L4 (compilacion 0,3750 frente a 0,3333), lo que sugiere sensibilidad al entorno y al arnes de evaluacion; no deben extrapolarse a otros dominios de codigo.
-- No se documentan sesgos conocidos, comportamiento multilingue ni politicas de seguridad; la model card solo menciona fluidez en ingles.
-- Riesgo de alucinacion de APIs y funciones no verificado: no hay evaluaciones de fidelidad factual en documentacion ni de generacion de codigo con dependencias externas.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Aunque la licencia del adaptador es Apache 2.0, el uso comercial depende tambien de la licencia y condiciones del modelo base, que no se detallan en la informacion disponible.
-- El rendimiento de 15,88 tok/s en T4 es bajo para serving concurrente; la decodificacion especulativa reduce el throughput a 7,25 tok/s en la prueba registrada.
+- El formato `.eosn` y la ABI `looped-moe-lora-v1` son propietarios del runtime Eos; sin ese runtime el adaptador no es utilizable.
+- No se publican datos de sesgos, composicion del dataset ni numero de tokens de entrenamiento, por lo que no es posible evaluar riesgo de contaminacion ni sesgo de dominio.
+- El riesgo de alucinacion en codigo persiste: el `pass@1` de 0,6250 implica que aproximadamente un 37,5 % de las tareas de ejecucion no se resuelven correctamente.
+- Las metricas proceden de una evaluacion interna de 16 y 24 tareas; no son comparables con HumanEval o MBPP y tienen alta varianza estadistica.
+- La fluidez multilingue no esta verificada; solo se confirma ingles general.
+- La licencia Apache 2.0 cubre el adaptador, pero el uso del modelo base queda sujeto a los terminos de `thinkingmachines/Inkling-2-Mini-Base`, no detallados en la informacion disponible.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- La decodificacion especulativa reduce el throughput medido (6,98 tok/s frente a 15,14 tok/s), por lo que no conviene activarla por defecto en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/M31-Labs/Inkling-2-Mini-Coder-Eos-Needle
+- Hugging Face: https://huggingface.co/M31-Labs/Inkling-2-Mini-Coder-Eos-Needle
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
-- Revision del modelo base: b733a3f3232b24bf3f8015d80ca16705d972d40a
+- Revision del modelo base: `b733a3f3232b24bf3f8015d80ca16705d972d40a`
+- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.

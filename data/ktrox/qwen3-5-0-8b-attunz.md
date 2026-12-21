@@ -2,109 +2,97 @@
 
 ## Resumen
 
-Qwen3.5 0.8B Attunz (`KTrox/qwen3.5-0.8B-attunz`) es un modelo de refinamiento de dictado, derivado de `Qwen/Qwen3.5-0.8B` mediante fine-tuning completo en BF16 y cuantizacion mixta 4/8-bit, desarrollado por Attunz. Su proposito es la limpieza de transcripciones de voz en tiempo real: suavizado de lenguaje oral, recuperacion de terminologia dependiente del contexto, edicion sobre cursor y formateo estructurado, todo en local sobre Apple Silicon. Se publica como un paquete MLX de 7 ficheros con un peso en disco de 568,82 MB y una memoria activa de 516,9 MB.
+Qwen3.5 0.8B Attunz (`KTrox/qwen3.5-0.8B-attunz`) es un modelo de lenguaje de texto puro ultra ligero (menos de 1 GB) derivado de `Qwen/Qwen3.5-0.8B` (licencia Apache-2.0), afinado a parametro completo en BF16 y cuantizado por Attunz para tareas de refinamiento de dictado (puntuacion, limpieza de muletillas, correccion de homofonos y vocabulario personalizado) en Macs de 8 GB y flujos de trabajo sensibles a la bateria.
 
-La relevancia actual viene de su perfil de eficiencia: obtiene 73,59 puntos en el benchmark blind de dictado de 549 casos, frente a 38,36 del modelo base y 67,07 de la version v1 con LoRA, manteniendose por debajo de 1 GB de memoria activa y con latencias de decodificacion en torno a 67 ms (p50) en un Apple M5 Max. Es un modelo especializado, no un asistente generalista, pensado para integrarse en un flujo de dictado como etapa de post-procesado de ASR.
+El modelo parte de un backbone de 0.8B parametros al que se le ha retirado la torre de vision para dejar solo el componente `qwen3_5_text`, y se ha empaquetado como checkpoint MLX con cuantizacion mixta 4/8 bits (517 MB) mas un sidecar opcional de Multi-Token Prediction (`mtp.safetensors`, 40.9 MB) para decodificacion especulativa sin perdida. Segun la model card, el afinado casi duplica la puntuacion del modelo base en un benchmark interno de 549 casos de dictado (38.36 -> 73.59) y supera a Gemma 4 E4B (71.75) con un espacio en disco de 558 MB.
+
+Es relevante ahora porque demuestra que un modelo de menos de 1 GB puede ejecutarse de forma residente en Apple Silicon con latencias de primer token por debajo de 15 ms y velocidades de decodificacion superiores a 430 tok/s, lo que habilita asistencia local instantanea sin presion de memoria en equipos de gama de entrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion y capas GatedDeltaNet (layout `qwen3_5_text`, sin vision) |
-| Parametros totales | No disponible de forma verificada (el recuento de parametros del repo no esta verificado) |
+| Arquitectura | Transformer (variante `qwen3_5_text`, sin torre de vision) con Multi-Token Prediction (MTP) opcional |
+| Parametros totales | 0.8B (heredados del modelo base Qwen/Qwen3.5-0.8B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Cuantizacion mixta 4/8-bit: 110 capas sensibles en 8-bit (`group_size=64`) y bloques feed-forward restantes en 4-bit (`group_size=64`) |
-| Idiomas soportados | Chino, ingles, japones, coreano y multilingue (segun tags de la model card) |
+| Tipos de cuantizacion | 4/8 bits mixta (MLX); capas criticas en 8 bits, resto en 4 bits |
+| Idiomas soportados | Chino (zh), ingles (en), multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (paquete de 7 ficheros, 568,82 MB en disco) |
+| Formato de pesos | MLX safetensors (517 MB) + `mtp.safetensors` (40.9 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mlx-community/Qwen3.5-0.8B-BF16` (upstream `Qwen/Qwen3.5-0.8B`) y conserva el grafo `qwen3_5_text` sin componente de vision. Sobre esa base se aplico un fine-tuning supervisado completo en BF16 con `lr=1.5e-5` sobre 3.276 muestras multilingues de dictado descontaminadas en cuatro capas (chino, ingles, texto mixto y japones). El entrenamiento sustituye el LoRA 4-bit de rango 16 de la version v1 por ajuste de todos los parametros, lo que segun la model card elimina el cuello de botella de capacidad en formateo estructurado, limpieza de muletillas y recuperacion de terminos.
+El modelo es un transformer de 0.8B parametros derivado de Qwen3.5-0.8B al que se le ha eliminado la torre de vision para dejar unicamente el backbone de texto (`qwen3_5_text`). Sobre ese backbone se ha realizado un afinado a parametro completo en BF16 (no solo adaptadores) con datos multilingues curados de limpieza de dictado, correccion de homofonos, vocabulario personalizado y defensa frente a inyeccion de prompts. Posteriormente se cuantizo a 4/8 bits mixtos en formato MLX, manteniendo precision de 8 bits en las capas mas sensibles.
 
-Tras el ajuste se aplico una cuantizacion selectiva: se mantienen en 8-bit (`group_size=64`) `embed_tokens`, `lm_head`, las capas superiores 21 a 23, las proyecciones de atencion y las proyecciones de compuerta `in_proj_a`/`in_proj_b` de GatedDeltaNet, con alineacion de `mlp.gate_proj`/`up_proj` en la capa 20; el resto de bloques feed-forward baja a 4-bit (`group_size=64`). El empaquetado usa un sobre de prompt compacto sin modo de razonamiento explicito, orientado a ejecucion local por debajo de 70 ms de extremo a extremo.
+Como innovacion destacable, el release incluye un sidecar oficial de Multi-Token Prediction (`mtp.safetensors`, 15 tensores, 40.9 MB) que actua como decodificacion especulativa sin perdida: con profundidad 5 y prefill W4A8, la decodificacion pasa de 312.7 a 438.7 tok/s (452.0 tok/s en secuencias largas) y la latencia end-to-end con cache de prefijo cae de 115.5 a 74.6 ms, manteniendo una salida 100% identica bit a bit. No se especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Limpieza de transcripciones de voz: eliminacion de muletillas, repeticiones y falsos arranques del lenguaje hablado.
-- Recuperacion de terminologia dependiente del contexto: correccion de nombres propios y terminos tecnicos a partir del contexto de la frase (82,4 % en la metrica D2 del benchmark).
-- Formateo estructurado: conversion de dictado en listas, encabezados y bloques organizados (70,0 % en D5).
-- Edicion sobre cursor: reescritura de la seleccion activa respetando la instruccion del usuario (78,9 % en D4).
-- Obediencia a instrucciones: 97,1 % en la metrica D3 del benchmark.
-- Resistencia a inyeccion de prompt en contexto hostil: 94,4 % de exito en la prueba `hostile_context`.
-- Generacion de texto conversacional y multilingue (chino, ingles, japones, coreano, texto mixto).
-- Modelo solo texto: no procesa imagen, audio ni vision. La transcripcion ASR previa debe aportarla un sistema externo.
+- Generacion de texto y conversacion en chino, ingles y multilingue.
+- Refinamiento de dictado: puntuacion, eliminacion de muletillas, correccion de homofonos y ajuste a vocabulario personalizado.
+- Defensa frente a inyeccion de prompts (evaluada en un conjunto de 349 casos con 99.1% de exito).
+- Decodificacion especulativa mediante MTP integrado, con ganancia de rendimiento sin cambios en la salida.
+- Ejecucion local en Apple Silicon con MLX, con huella de memoria reducida.
+- No dispone de capacidades de vision (torre eliminada en este release).
+- No se menciona soporte explicito de tool calling ni de modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Post-procesado de dictado en macOS: el modelo recibe la transcripcion cruda de un motor ASR y devuelve texto limpio y puntuado; su memoria activa de 516,9 MB permite mantenerlo cargado de forma permanente en un equipo Apple Silicon.
-- Escritura asistida por voz en editores: con la metrica de cursor D4 al 78,9 %, puede reescribir la seleccion activa a partir de una instruccion hablada ("hazlo mas formal", "conviertelo en lista").
-- Correccion de terminologia en dominios tecnicos: la recuperacion contextual D2 al 82,4 % permite fijar nombres de producto, siglas o APIs que el ASR transcribe mal.
-- Formateo de notas de reunion: convierte un dictado continuo en listas de acciones y encabezados, util para integrarlo en herramientas de notas.
-- Asistente de accesibilidad: dictado por voz para usuarios con movilidad reducida, con edicion y formateo en local sin enviar audio ni texto a la nube.
-- Integracion en pipelines de transcripcion offline: al ser un modelo de 568,82 MB en disco, cabe en aplicaciones de escritorio con requisitos de privacidad estrictos y sin conexion.
-- Dictado multilingue en entornos mixtos: soporta chino, ingles, japones y coreano, incluyendo frases con cambio de idioma.
+- Refinamiento de dictado en tiempo real en macOS: el modelo recibe transcripciones ASR en bruto y devuelve texto puntuado y limpio con latencias de primer token de 14.8 ms, adecuado para integrarse en flujos de escritura por voz donde la respuesta debe ser percibida como instantanea.
+- Asistente residente en Macs de 8 GB: con 0.72 GB de RSS activo, el modelo puede permanecer cargado en memoria junto a navegador, IDE o videollamadas sin provocar presion de memoria ni swapping.
+- Correccion de homofonos y vocabulario personalizado: util en dominios con jerga tecnica o nombres propios donde los ASR genericos fallan, ya que el afinado cubre vocabulario personalizado.
+- Post-procesado de subtitulos y transcripciones: limpieza de muletillas y puntuacion en lotes de transcripciones, aprovechando los 438.7 tok/s de decodificacion para procesar volumenes grandes en local.
+- Filtrado defensivo de prompts: el modelo puede actuar como capa previa que detecta intentos de inyeccion en entradas de usuario antes de pasarlas a un modelo mayor, respaldado por el 99.1% en el conjunto `valid349`.
+- Respuestas conversacionales cortas en movilidad: con menos de 75 ms end-to-end por turno, es adecuado para interacciones breves en portatiles con bateria limitada donde minimizar el tiempo de GPU activa es prioritario.
+- Prototipado de pipelines de decodificacion especulativa: el sidecar MTP y los datos de rendimiento publicados sirven como referencia reproducible para evaluar tecnicas de speculative decoding en MLX.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el Attunz 549-Case Frozen Dictation Benchmark con juez ciego `Gemini 4 Neon XHigh` y ajustes de ejecucion identicos:
-
-| Metrica | Base (`Qwen3.5-0.8B`) | Attunz v1 (LoRA) | Attunz v2 | Ganancia vs. base / v1 |
-|---|---:|---:|---:|---|
-| Puntuacion ponderada principal (492 casos) | 38,36 | 67,07 | 73,59 | +35,23 / +6,52 (IC 95 % [+3,31, +9,88]) |
-| Tasa de aprobado global (549 casos) | No disponible | 63,6 % | 70,1 % | +6,5 pp vs. v1 (60 al alza, 28 a la baja) |
-| Recuperacion de terminos por contexto (D2) | No disponible | 71,5 % | 82,4 % | +10,9 pp vs. v1 (`D2_corr`: 59,4 % a 81,2 %) |
-| Formateo estructurado (D5) | No disponible | 46,0 % | 70,0 % | +24,0 pp vs. v1 |
-| Limpieza de lenguaje oral (D6) | No disponible | 60,7 % | 78,6 % | +17,9 pp vs. v1 |
-| Edicion de cursor (D4) | No disponible | 68,4 % | 78,9 % | +10,5 pp vs. v1 |
-| Obediencia a instrucciones (D3) | No disponible | 94,3 % | 97,1 % | +2,8 pp vs. v1 |
-| Guardia frente a inyeccion (`hostile_context`) | No disponible | 94,4 % | 94,4 % | Paridad |
-
-Mediciones en dispositivo (Apple M5 Max, 128 GiB, prompt compacto):
-
-| Medicion | Attunz v1 (LoRA) | Attunz v2 | Cambio |
+| Metrica | Qwen3.5-0.8B base | Qwen3.5 0.8B Attunz | Mejora |
 |---|---:|---:|---|
-| Tamano en disco (7 ficheros) | 568,62 MB (541,83 MB de pesos) | 568,82 MB (542,02 MB de pesos) | +0,20 MB |
-| Memoria en ejecucion (MLX activa / RSS pico) | 516,7 MB / 720 MB | 516,9 MB / 712 MB | -8 MB RSS |
-| Swift Release MLX (frio / caliente p50 / p95 / decodificacion) | 653 ms / 68,0 ms / 100,0 ms / 465,2 tok/s | 507 ms / 67,0 ms / 77,0 ms / 467,3 tok/s | -146 ms frio, -23 ms p95 |
-| Motor nativo (`--profile fast --spec 0`) | 480,1 tok/s | 510,1 tok/s (32,5 ms de prefill) | Respuesta local por debajo de 60 ms |
+| Puntuacion ponderada 549 casos (dictado) | 38.36 | 73.59 | +35.23 (1.92x) |
+| Puerta de seguridad multilingue (`valid349`) | no disponible | 99.1% | sin fugas de etiquetas think |
+| Decodificacion (tok/s) | 312.7 | 438.7 (452.0 en secuencias largas) | +40% |
+| Latencia end-to-end con cache de prefijo (ms) | 115.5 | 74.6 | -35% |
+| Time-to-first-token con prefill hit (ms) | 17.6 | 14.8 | -16% |
+| Tamano en disco (MB) | ~550 | 558 (517 + 40.9 MTP) | +8 MB |
+| RSS activo en runtime (GB) | 0.52 | 0.72 (con MTP) | +0.20 GB |
+
+Las mediciones de rendimiento se realizaron en un Apple M5 Max. El benchmark de dictado es interno de Attunz (549 casos con juez ciego Gemini 4 Neon XHigh); no se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria en ejecucion medida: 516,9 MB de MLX activa y 712 MB de RSS pico en Apple M5 Max; el modelo cabe holgadamente en cualquier Mac con Apple Silicon y 8 GB o mas de memoria unificada.
-- Tamano en disco: 568,82 MB en 7 ficheros, lo que permite incluirlo en aplicaciones de escritorio.
-- Aceleracion: exclusivamente Apple Silicon mediante MLX; no se distribuyen pesos GGUF, ni versiones para CUDA, ROCm o vLLM.
-- Latencia medida en M5 Max: 507 ms en arranque en frio, 67,0 ms p50 y 77,0 ms p95 de extremo a extremo, con 467,3 tok/s de decodificacion.
-- Rendimiento en otros chips Apple (M1, M2, M4) no disponible en la informacion proporcionada.
-- Despliegue: libreria `mlx` y la aplicacion Attunz para macOS como via principal documentada. No se documentan integraciones con llama.cpp, Ollama, TGI ni vLLM.
+- VRAM/RAM estimada: 0.72 GB de RSS activo con MTP habilitado; 0.52 GB para el modelo base sin MTP.
+- Tamano en disco: 558 MB (517 MB de pesos + 40.9 MB de sidecar MTP).
+- GPU recomendadas: Apple Silicon (medido en M5 Max); el formato MLX esta orientado a chips de Apple. No se proporcionan datos para GPUs NVIDIA o AMD.
+- Cabe en GPU consumer: si, en cualquier Mac con Apple Silicon, incluidos equipos de 8 GB de memoria unificada.
+- Opciones de despliegue: libreria MLX (formato nativo del release), app Attunz para macOS con descarga y activacion en un clic. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 14.8 ms de time-to-first-token con prefill hit, 74.6 ms end-to-end, 438.7 tok/s de decodificacion (452.0 tok/s en secuencias largas) en Apple M5 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Memoria activa | Puntuacion en el benchmark Attunz | Licencia | Disponibilidad |
-|---|---:|---:|---|---|
-| Qwen3.5 0.8B Attunz (v2) | 516,9 MB | 73,59 | Apache-2.0 | Hugging Face, paquete MLX |
-| Gemma 4 E2B Attunz v2.1 | 3,03 GB | 71,79 | No disponible | No disponible |
-| Gemma 4 E4B (stock) | 6,00 GB | 71,75 | No disponible | No disponible |
-| Qwen3.5-0.8B (base) | No disponible | 38,36 | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento en benchmark de dictado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5 0.8B Attunz | 0.8B | no disponible | 73.59 (549 casos) | Apache-2.0 | Hugging Face (MLX) |
+| Qwen3.5-0.8B base | 0.8B | no disponible | 38.36 (549 casos) | Apache-2.0 | Hugging Face |
+| Gemma 4 E4B | no disponible | no disponible | 71.75 (549 casos) | no disponible | no disponible |
 
-La comparativa se limita a los modelos citados en la model card, todos evaluados con el mismo benchmark de dictado. Frente a las variantes de Gemma 4, el modelo de Attunz obtiene una puntuacion ligeramente superior con un consumo de memoria entre 6 y 12 veces menor. No hay datos publicados que permitan compararlo con modelos especializados en post-procesado de ASR de otros proveedores.
+La comparativa se limita a los datos publicados en la model card; no se dispone de informacion sobre contexto, licencia o disponibilidad de Gemma 4 E4B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en refinamiento de dictado: su rendimiento en tareas generales de generacion, razonamiento o codigo no se ha evaluado y no debe asumirse a partir del modelo base.
-- Solo texto: no acepta audio ni imagen; requiere un motor ASR externo aguas arriba.
-- Dependencia de plataforma: empaquetado en MLX para Apple Silicon; no hay pesos para CUDA ni formatos GGUF, lo que impide su uso directo en servidores Linux con GPU.
-- Cobertura de idiomas limitada a chino, ingles, japones y coreano; no se documenta rendimiento en castellano.
-- Riesgo de alucinacion en la recuperacion de terminos: el 82,4 % en D2 implica que en torno a una quinta parte de los terminos dependientes de contexto no se recuperan correctamente.
-- Tasa de aprobado global del 70,1 %: cerca de tres de cada diez casos del benchmark no superan los criterios de calidad, por lo que conviene una revision humana en flujos sensibles.
-- El benchmark y el juez empleados los define el propio autor del modelo, y la puntuacion del modelo base solo se publica para la metrica principal; no hay evaluacion independiente.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda conservar las atribuciones a Qwen y a Attunz.
-- El recuento de parametros del repositorio no esta verificado; no deben inferirse tamanos de pesos ni requisitos de VRAM a partir de el.
+- El benchmark principal es interno de Attunz (549 casos con juez Gemini 4 Neon XHigh), por lo que los resultados no son directamente comparables con evaluaciones estandar de la comunidad.
+- El modelo esta especializado en refinamiento de dictado; su rendimiento en tareas generales de razonamiento, codigo o matematicas no esta documentado y probablemente sea limitado por el tamano de 0.8B.
+- La torre de vision se ha eliminado, por lo que no admite entradas multimodales.
+- La longitud de contexto no se especifica; no se recomienda para tareas que requieran ventanas largas sin verificacion previa.
+- El formato MLX limita el despliegue a Apple Silicon; no hay pesos GGUF ni safetensors estandar para otros backends en la informacion disponible.
+- El uso de MTP incrementa el RSS de 0.52 a 0.72 GB; en equipos de 8 GB con mucha carga concurrente conviene valorar si merece la pena la ganancia de velocidad.
+- Aunque la licencia Apache-2.0 permite uso comercial, el modelo base y los datos de afinado provienen de terceros; conviene revisar las condiciones del modelo Qwen3.5-0.8B upstream.
+- Riesgo de alucinacion en correcciones de vocabulario personalizado no documentado; se recomienda validacion en produccion para dominios sensibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KTrox/qwen3.5-0.8B-attunz
-- Modelo base (MLX BF16): https://huggingface.co/mlx-community/Qwen3.5-0.8B-BF16
-- Modelo base upstream: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Hugging Face: https://huggingface.co/KTrox/qwen3.5-0.8B-attunz
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Sitio oficial de Attunz: https://attunz.com/

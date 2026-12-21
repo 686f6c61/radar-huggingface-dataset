@@ -2,106 +2,113 @@
 
 ## Resumen
 
-Bilge-embedding-1B-ONNX es una exportación optimizada a ONNX del modelo de embeddings `BILGEM-AI/Bilge-embedding-1B`, desarrollado por BILGEM (TÜBİTAK, Turquía) y empaquetado por el usuario `meminksr`. El objetivo es ofrecer un paquete de despliegue sin dependencia de PyTorch ni de `transformers`, pensado para producción en CPU mediante `onnxruntime`, con variantes FP32 e INT8 y soporte de embeddings binarios calibrados.
+Bilge-embedding-1B-ONNX es una conversión a ONNX del modelo de embeddings `BILGEM-AI/Bilge-embedding-1B`, mantenida de forma independiente por el usuario `meminksr`. Se trata de un modelo bi-encoder de tipo Llama bidireccional con 1.000 millones de parámetros aproximados, diseñado para generar embeddings de frases y documentos orientados a recuperación de información (retrieval), similitud semántica y extracción de características. El paquete incluye variantes en FP32 e INT8 dinámico, además de cuantización calibrada de los propios vectores de embedding (INT8 a 4x y binaria a 32x de compresión).
 
-El modelo subyacente es un transformer bidireccional basado en la arquitectura Llama, con pooling por media y normalización L2 embebidos directamente en el grafo ONNX. Genera vectores de 2048 dimensiones (8192 bytes en FP32) orientados a similitud semántica, recuperación (retrieval), clasificación y clustering en turco e inglés.
+La relevancia de esta conversión radica en que elimina la dependencia de PyTorch y de la librería `transformers` en producción: la inferencia se realiza únicamente con `onnxruntime`, `tokenizers` y `numpy`. Según la model card, la variante INT8 ocupa 2054,33 MB frente a los 4837,95 MB del ONNX FP32, es 1,69 veces más rápida en codificación sobre CPU y 4,0 veces más rápida en carga, manteniendo un 100 % de Top-1 en el mini-benchmark de retrieval turco y una similitud coseno de 0,981226 respecto al modelo original en BF16.
 
-Su relevancia actual radica en la reducción de huella: la versión INT8 ocupa 2054,33 MB frente a 4837,95 MB del FP32 (2,36x menor), carga 4,0x más rápido y codifica 1,69x más rápido en CPU, con una concordancia coseno de 0,981226 respecto al modelo PyTorch BF16 original. Además, la cuantización calibrada de los vectores de salida reduce la memoria en bases vectoriales entre 4x y 32x manteniendo un 100% de Top-1 en el mini-benchmark de retrieval del autor.
+El modelo está orientado principalmente al turco, con soporte declarado también para inglés, y se distribuye bajo la licencia comunitaria `bilge-community-1.0` de TÜBİTAK BİLGEM. No es una versión oficial del organismo: la propia model card aclara que se trata de un derivado comunitario no afiliado ni respaldado por TÜBİTAK BİLGEM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional tipo Llama (base: BILGEM-AI/Bilge-embedding-1B) |
-| Parametros totales | 1B (según el nombre del modelo base; no se detalla en la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX FP32, ONNX INT8 (QUInt8 dinámico en capas MatMul y Gemm); cuantización de vectores de salida a int8 calibrado (4x) y ubinary bit-packed (32x) |
+| Arquitectura | Llama bidireccional (bidirectional Llama backbone) con mean pooling y normalización L2 embebidos en el grafo ONNX |
+| Parametros totales | Aproximadamente 1B (según el nombre del modelo base; el dato exacto no está desglosado en la información disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX FP32, ONNX INT8 dinámico (QUInt8 en capas MatMul y Gemm); cuantización calibrada de embeddings a INT8 (4x) y binaria bit-packed (32x); opción de búsqueda en dos etapas binaria + INT8 |
 | Idiomas soportados | Turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License Agreement) |
-| Formato de pesos | ONNX (`onnx/model.onnx` FP32, `onnx/model_int8.onnx` INT8); calibración en `calibration/int8_ranges.npy` |
+| Licencia | `bilge-community-1.0` (TÜBİTAK Bilge Community License Agreement) |
+| Formato de pesos | ONNX (`onnx/model.onnx` en FP32 y `onnx/model_int8.onnx` en INT8); calibración en `calibration/int8_ranges.npy` |
+| Dimension de embedding | 2048 (deducido de la forma `(2, 2048)` de los rangos de calibración) |
+| Tamano del repositorio | 7,2 GB |
+| Libreria | onnx |
+| Pipeline | sentence-similarity |
 
 ## Arquitectura y entrenamiento
 
-El paquete se construye sobre `BILGEM-AI/Bilge-embedding-1B`, un modelo de embeddings con cuerpo Llama bidireccional. La exportación ONNX incluye en el propio grafo el mean pooling y la normalización L2, de modo que la salida es directamente el vector de embedding normalizado, sin post-procesado en Python. El paquete INT8 aplica cuantización dinámica QUInt8 sobre las capas MatMul y Gemm, orientada a CPU x86.
+El modelo base es un transformer de tipo Llama con atención bidireccional, lo que permite que cada token atienda a todos los demás sin máscara causal, algo habitual en modelos de embeddings y distinto de los Llama generativos. Sobre la salida del backbone se aplica mean pooling y posteriormente normalización L2; en esta conversión ONNX ambas operaciones están integradas directamente en el grafo, de modo que la salida del modelo ya es un vector normalizado listo para similitud coseno. El modelo original se distribuye en BF16 y la conversión FP32 muestra una similitud coseno de 0,999960 frente a él.
 
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO para el modelo base. Sí se documenta que la cuantización de vectores de salida emplea un conjunto de calibración multidisciplinar de 167 ejemplos en turco, que produce rangos `(2, 2048)` almacenados en `calibration/int8_ranges.npy`. El paquete también corrige el `config.json`: añade `"pad_token_id": 2` (`<|pad|>`) coherente con el tokenizer y elimina el campo `auto_map` que referenciaba `modeling_llama_bidirect.py`, ausente en el paquete ONNX.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; estos datos no aparecen en la información proporcionada. La innovación técnica destacable de este paquete es la cuantización calibrada de los embeddings: se calculó un conjunto de rangos `(2, 2048)` sobre 167 ejemplos turcos de múltiples dominios, lo que permite reducir el almacenamiento en bases de datos vectoriales entre 4x y 32x con pérdidas mínimas de rendimiento. También se corrigió el `config.json` añadiendo `"pad_token_id": 2` y eliminando la referencia a `modeling_llama_bidirect.py` en `auto_map`, que no existe en el paquete ONNX.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica (pipeline `sentence-similarity`).
-- Recuperación de información (retrieval) sobre corpus en turco e inglés.
-- Clasificación de pares de texto y clustering semántico.
-- Codificación separada de consultas y documentos (`encode_query` / `encode_document`) mediante la clase `BilgeOnnxEmbedder`.
-- Cuantización de los vectores de salida a int8 calibrado y a ubinary bit-packed, con búsqueda en dos etapas (pre-filtrado Hamming con ubinary y reordenación con int8).
-- Inferencia sin PyTorch ni `transformers`: solo requiere `onnxruntime`, `tokenizers` y `numpy`.
-- Compatibilidad con `text-embeddings-inference` y endpoints (según los tags del repositorio).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generación de embeddings de frases y documentos para similitud semántica, búsqueda y recuperación de información.
+- Extracción de características (feature extraction) a partir de texto en turco e inglés.
+- Retrieval denso: el modelo produce vectores normalizados de 2048 dimensiones aptos para búsqueda por similitud coseno.
+- Soporte de embeddings cuantizados: INT8 calibrado (4x de compresión) y binario bit-packed (32x de compresión), con búsqueda en dos etapas opcional.
+- Ejecución sin PyTorch ni `transformers`: solo requiere `onnxruntime`, `tokenizers` y `numpy`.
+- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No dispone de capacidades generativas, de razonamiento multi-paso, de tool calling ni de visión: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en corpus turcos: el modelo permite indexar documentos en turco y recuperar los más relevantes ante consultas en lenguaje natural, con la ventaja de que la versión INT8 reduce el coste de codificación en CPU 1,69x frente a FP32.
-- Sistemas de preguntas y respuestas sobre base documental (RAG): `encode_query` y `encode_document` separan las representaciones de consulta y pasaje, lo que encaja con el patrón habitual de pipelines RAG; el paquete ONNX evita desplegar PyTorch en el servidor de inferencia.
-- Deduplicación y agrupamiento de documentos: los vectores normalizados permiten clustering por similitud coseno; en el benchmark del autor, la métrica de clustering interna es 0,6277 en INT8 frente a 0,6409 en PyTorch BF16.
-- Búsqueda vectorial a gran escala con memoria limitada: la cuantización ubinary reduce cada vector a 256 bytes (32x menos que FP32), de modo que 1 millón de vectores ocupan aproximadamente 0,238 GiB, y el pre-filtrado Hamming seguido de reordenación int8 mantiene el 100% de Top-1 en el mini-benchmark.
-- Clasificación de textos por similitud: la tabla de benchmarks reporta 0,7458 de precisión interna en clasificación con INT8, lo que permite usar el modelo como clasificador zero-shot por comparación con prototipos.
-- Filtrado de contenido en plataformas en turco: la combinación de embeddings binarios para cribado rápido y vectores int8 para verificación permite descartar candidatos en dos etapas con un coste de memoria bajo.
-- Despliegue en entornos sin GPU: al ejecutarse con `CPUExecutionProvider` y sin dependencias de PyTorch, es adecuado para servidores x86 o contenedores ligeros donde no hay acelerador disponible.
+- Búsqueda semántica en corpus turcos: el modelo genera embeddings normalizados de 2048 dimensiones que pueden indexarse en bases vectoriales como FAISS, Qdrant o Milvus para recuperar documentos relevantes ante consultas en lenguaje natural, con la ventaja de que la variante INT8 reduce el espacio en disco a 2054 MB.
+- Sistemas de preguntas y respuestas sobre documentación (RAG): se usa como componente de recuperación en pipelines de RAG en turco, codificando tanto las consultas como los fragmentos de documentos y seleccionando los más similares antes de pasarlos a un modelo generativo.
+- Deduplicación y agrupamiento de documentos: los embeddings permiten detectar textos casi duplicados o agrupar noticias, incidencias o tickets por similitud semántica, usando las métricas de clustering reportadas en la model card.
+- Clasificación de textos por similitud: comparando el embedding de un texto con embeddings de prototipos por clase se puede construir un clasificador de bajo coste sin entrenamiento adicional, útil para categorizar reclamaciones o correos.
+- Despliegue en entornos sin GPU: al funcionar únicamente con `onnxruntime` sobre CPU y ofrecer una variante INT8 con carga 4 veces más rápida, es adecuado para servicios en contenedores ligeros o servidores sin aceleración hardware.
+- Búsqueda a gran escala con memoria limitada: la cuantización binaria de 256 bytes por vector permite indexar un millón de vectores en aproximadamente 238 MiB, lo que habilita recuperación aproximada en entornos con restricciones de RAM y un refinamiento posterior con INT8 o FP32.
+- Filtrado previo en pipelines de moderación o recomendación: el modelo puede puntuar la afinidad entre una consulta y un catálogo de contenidos en turco para ordenar resultados antes de un ranking más costoso.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen del mini-benchmark del autor, medido en Windows local: PyTorch BF16 sobre una NVIDIA GeForce RTX 3060 Laptop GPU, y ONNX FP32 e INT8 sobre CPU (`CPUExecutionProvider`). El conjunto de evaluación incluye los ejemplos del README (2 consultas / 4 documentos), un mini-benchmark de retrieval en turco con 8 consultas y 20 documentos de 5 dominios (salud, derecho, finanzas, tecnología y deporte), y pares de STS, clasificación y clustering.
+Los datos provienen de la model card y se midieron en un entorno Windows local: PyTorch BF16 sobre una NVIDIA GeForce RTX 3060 Laptop GPU, y ONNX FP32 e INT8 sobre CPUExecutionProvider. El conjunto de evaluación incluye ejemplos del README, un mini-benchmark de retrieval turco con 8 consultas y 20 documentos de cinco dominios (salud, derecho, finanzas, tecnología y deporte), además de pares de STS, clasificación y clustering.
 
-### Comparativa de runtime
+### Comparativa de tiempos de ejecución
 
-| Versión | Tamaño en disco | Tiempo de carga | Tiempo de encode (retrieval) | Concordancia coseno con PyTorch | Mini-retrieval Top-1 |
+| Versión | Tamano en disco | Tiempo de carga | Tiempo de encode (retrieval) | Similitud coseno con PyTorch | Mini-retrieval Top-1 |
 |---|---:|---:|---:|---:|---:|
-| PyTorch BF16 (CUDA) | 2418,64 MB | 1,666 s | 0,195 s | 1,000000 | 100,0% |
-| ONNX FP32 (CPU) | 4837,95 MB | 11,164 s | 4,567 s | 0,999960 | 100,0% |
-| ONNX INT8 (CPU) | 2054,33 MB | 2,787 s | 2,706 s | 0,981226 | 100,0% |
+| PyTorch BF16 (CUDA) | 2418,64 MB | 1,666 s | 0,195 s | 1,000000 | 100,0 % |
+| ONNX FP32 (CPU) | 4837,95 MB | 11,164 s | 4,567 s | 0,999960 | 100,0 % |
+| ONNX INT8 (CPU) | 2054,33 MB | 2,787 s (4,0x más rápido) | 2,706 s (1,69x más rápido) | 0,981226 | 100,0 % |
 
 ### Métricas por tarea
 
-| Versión | STS positivo (media) | STS negativo (media) | Margen STS | Clasificación (dentro / fuera) | Clustering (dentro / fuera) |
+| Versión | STS positivo medio | STS negativo medio | Margen STS | Clasificación (intra / inter) | Clustering (intra / inter) |
 |---|---:|---:|---:|---:|---:|
 | PyTorch BF16 (CUDA) | 0,7794 | 0,2940 | 0,4854 | 0,7517 / 0,4227 | 0,6409 / 0,4778 |
 | ONNX FP32 (CPU) | 0,7816 | 0,2956 | 0,4860 | 0,7529 / 0,4228 | 0,6412 / 0,4777 |
 | ONNX INT8 (CPU) | 0,7790 | 0,3020 | 0,4770 | 0,7458 / 0,4274 | 0,6277 / 0,4763 |
 
-### Cuantización de los vectores de salida (sobre salidas ONNX INT8)
+### Cuantización de los vectores de embedding
 
-| Precisión | Tamaño de vector | Compresión | Memoria para 1M de vectores | Mini-retrieval Top-1 | Pearson (vs FP32) | Spearman (vs FP32) |
+| Precisión | Tamano por vector | Compresión | Memoria para 1M vectores | Mini-retrieval Top-1 | Pearson (vs FP32) | Spearman (vs FP32) |
 |---|---:|---:|---:|---:|---:|---:|
-| float32 | 8192 B | 1x | 7,629 GiB | 100,0% | 1,00000 | 1,00000 |
-| int8 (calibrado) | 2048 B | 4x | 1,907 GiB | 100,0% | 0,98744 | 0,94323 |
-| ubinary (bit-packed) | 256 B | 32x | 0,238 GiB (~244 MiB) | 100,0% | 0,98292 | 0,92482 |
-| ubinary + int8 (dos etapas) | 256 + 2048 B | 3,56x | 2,146 GiB | 100,0% | no disponible | no disponible |
+| `float32` | 8192 B | 1x | 7,629 GiB | 100,0 % | 1,00000 | 1,00000 |
+| `int8` (calibrado) | 2048 B | 4x | 1,907 GiB | 100,0 % | 0,98744 | 0,94323 |
+| `ubinary` (bit-packed) | 256 B | 32x | 0,238 GiB (~244 MiB) | 100,0 % | 0,98292 | 0,92482 |
+| `ubinary` + `int8` (dos etapas) | 256 + 2048 B | 3,56x | 2,146 GiB | 100,0 % | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se requiere GPU para las variantes ONNX; el paquete está orientado a CPU. El modelo base en PyTorch BF16 ocupa 2418,64 MB en disco y se ejecutó en una RTX 3060 Laptop GPU.
-- GPU recomendadas: no disponible como recomendación del autor; la única GPU documentada en las mediciones es una NVIDIA GeForce RTX 3060 Laptop.
-- Cabe en GPU de consumo: sí, el modelo base de 1B en BF16 (2418,64 MB) cabe en GPUs de consumo con al menos 4 GB de VRAM; las variantes ONNX están pensadas para CPU.
-- Opciones de despliegue: `onnxruntime` (CPUExecutionProvider), `text-embeddings-inference` (según los tags), endpoints compatibles, y el script `bilge_onnx.py` incluido en el paquete; también hay scripts de conversión y Docker en el repositorio de GitHub del autor.
-- Latencia y throughput: en CPU, ONNX INT8 codifica el conjunto de retrieval en 2,706 s frente a 4,567 s de ONNX FP32 (1,69x más rápido) y carga en 2,787 s frente a 11,164 s (4,0x más rápido). El tiempo de encode en CUDA con PyTorch BF16 fue de 0,195 s. No se reportan valores de throughput (tokens/s) ni latencias por petición individual.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo ONNX FP32 ocupa 4837,95 MB en disco y el INT8 2054,33 MB, por lo que la memoria en RAM/VRAM será del orden de esas cifras más el overhead de activaciones.
+- GPU recomendadas: la model card solo reporta mediciones con una NVIDIA GeForce RTX 3060 Laptop GPU para la versión PyTorch BF16; no se indican recomendaciones para A100, H100 u otras GPU.
+- Cabe en GPU de consumo: sí, la variante BF16 de PyTorch (2418,64 MB) se ejecutó en una RTX 3060 Laptop, por lo que cabe en tarjetas de gama media con al menos 4 GB de VRAM; la variante ONNX INT8 está pensada para CPU.
+- Opciones de despliegue: `onnxruntime` (CPUExecutionProvider), `tokenizers` y `numpy` como dependencias mínimas; compatible con Text Embeddings Inference y endpoints de Hugging Face según los tags del repositorio.
+- Latencia y throughput estimados: en CPU, el encode de retrieval tarda 2,706 s con ONNX INT8 frente a 4,567 s con ONNX FP32; en CUDA con PyTorch BF16 tarda 0,195 s. El tiempo de carga es de 2,787 s (INT8) frente a 11,164 s (FP32) y 1,666 s (PyTorch BF16). No se reporta throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con modelos de embeddings alternativos (por ejemplo, familia E5, BGE o multilingual-e5). La única comparación documentada es interna, entre las tres variantes del propio paquete (PyTorch BF16, ONNX FP32 y ONNX INT8), cuyos datos figuran en la sección de benchmarks.
+No se han proporcionado datos de benchmarks de modelos alternativos en la información disponible, por lo que la comparación cuantitativa con otros modelos de embeddings de tamano similar no está disponible. A modo de referencia estructural, el propio repositorio permite comparar internamente sus variantes:
+
+| Variante | Formato | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Bilge-embedding-1B (original) | PyTorch BF16 | 2418,64 MB | `bilge-community-1.0` | Hugging Face (BILGEM-AI) |
+| Bilge-embedding-1B-ONNX FP32 | ONNX | 4837,95 MB | `bilge-community-1.0` | Hugging Face (meminksr) |
+| Bilge-embedding-1B-ONNX INT8 | ONNX | 2054,33 MB | `bilge-community-1.0` | Hugging Face (meminksr) |
 
 ## Limitaciones y advertencias
 
-- Cobertura lingüística limitada a turco e inglés; no se documenta rendimiento en castellano ni en otros idiomas.
-- La cuantización INT8 introduce una pérdida de concordancia coseno de 0,981226 frente al modelo PyTorch BF16 original, con una caída del margen STS de 0,4854 a 0,4770 y del clustering interno de 0,6409 a 0,6277.
-- Los benchmarks se realizaron sobre conjuntos pequeños (8 consultas / 20 documentos en el mini-retrieval), por lo que no son extrapolables a corpus de producción.
-- La licencia `bilge-community-1.0` (TÜBİTAK Bilge Community License Agreement) es una licencia "other" con términos propios; es necesario revisar `bilge.gov.tr/license` antes de cualquier uso comercial.
-- El paquete elimina `auto_map` del `config.json`, por lo que no es cargable directamente con `transformers` mediante código remoto; requiere el script `bilge_onnx.py` o `onnxruntime` directo.
-- No se dispone de información sobre sesgos, riesgo de alucinación en tareas generativas (el modelo es de embeddings, no generativo) ni sobre la longitud máxima de contexto soportada.
-- El repositorio tiene un uso muy bajo (28 descargas, 2 likes) y fue creado en diciembre de 2026, por lo que la validación comunitaria es escasa.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado principalmente en turco, su comportamiento en otros idiomas puede degradarse.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden producir similitudes engañosas en dominios fuera de la distribución de entrenamiento; las métricas reportadas se basan en un conjunto de evaluación pequeno (8 consultas, 20 documentos).
+- Limitaciones de contexto o idioma: la longitud máxima de contexto no está especificada; el soporte multilingüe se limita a turco e inglés según los tags.
+- Restricciones de licencia: la licencia `bilge-community-1.0` es una licencia comunitaria de TÜBİTAK BİLGEM con condiciones propias; es necesario revisar el texto completo en `bilge.gov.tr/license` antes de cualquier uso comercial. El repositorio no es una versión oficial ni está respaldado por TÜBİTAK BİLGEM.
+- Caveats para producción: el paquete es un derivado comunitario con solo 49 descargas y 2 likes en el momento de la consulta, por lo que su validación externa es limitada. La cuantización INT8 reduce la similitud coseno con el original a 0,981226 y el margen STS de 0,4854 a 0,4770, lo que puede afectar a tareas sensibles a pequenas diferencias de similitud. La búsqueda binaria de dos etapas no reporta métricas de correlación Pearson y Spearman.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/meminksr/Bilge-embedding-1B-ONNX
+- Repositorio Hugging Face: https://huggingface.co/meminksr/Bilge-embedding-1B-ONNX
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- Repositorio GitHub (scripts, Docker, conversión): https://github.com/meminksr/bilge-embedding-1b-onnx
-- Licencia: https://bilge.gov.tr/license
+- Licencia Bilge: https://bilge.gov.tr/license
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

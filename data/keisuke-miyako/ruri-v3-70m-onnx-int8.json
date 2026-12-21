@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "keisuke-miyako/ruri-v3-70m-onnx-int8",
+  "slug": "keisuke-miyako-ruri-v3-70m-onnx-int8",
+  "author": "keisuke-miyako",
+  "url": "https://huggingface.co/keisuke-miyako/ruri-v3-70m-onnx-int8",
+  "created_at": "2026-01-07T07:18:39.000Z",
+  "updated_at": "2026-12-20T22:21:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "modernbert",
+    "ja",
+    "base_model:cl-nagoya/ruri-v3-70m",
+    "base_model:quantized:cl-nagoya/ruri-v3-70m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 72331181,
+  "storage_human": "72 MB",
+  "context_length": null,
+  "base_model": "cl-nagoya/ruri-v3-70m",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

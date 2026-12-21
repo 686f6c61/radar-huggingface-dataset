@@ -2,102 +2,98 @@
 
 ## Resumen
 
-llava-qwen-0.5b-alibi-scienceqa es un modelo de vision-lenguaje (VLM) publicado por Hooshaai que parte de `llava-hf/llava-interleave-qwen-0.5b-hf` y sustituye el mecanismo de atencion de 18 de sus 24 capas del decodificador por atencion con sesgos lineales (ALiBi). El resultado se ha destilado sobre el subconjunto con imagen del dataset ScienceQA. No se trata de un modelo de proposito general, sino de un artefacto de investigacion sobre cirugia de atencion: mide cuanto rendimiento multimodal se conserva cuando se reemplaza la atencion cuadratica por un mecanismo subcuadratico con extrapolacion de longitud.
+`llava-qwen-0.5b-alibi-scienceqa` es un modelo de vision-lenguaje (VLM) multimodal publicado por Hooshaai, derivado de `llava-hf/llava-interleave-qwen-0.5b-hf`. Combina un codificador visual SigLIP congelado, un proyector MLP multimodal de dos capas y un decodificador Qwen2 de 24 capas (D=1024, H=16, d_h=64) al que se le han sustituido 18 de las 24 capas de atencion por atencion con sesgos lineales (ALiBi) mediante una cirugia de atencion con patron `hybrid_3_1` (18 capas transplantadas y 6 capas cuadraticas de anclaje en los indices 3, 7, 11, 15, 19 y 23).
 
-La arquitectura combina un codificador visual SigLIP congelado, un proyector MLP de dos capas y un decodificador Qwen2 de 24 capas con dimension oculta 1024 y 16 cabezas. El modelo es deliberadamente pequeno (0,5 mil millones de parametros en el decodificador) y su repo pesa 1,0 GB, lo que permite reproducir los experimentos en una unica GPU de consumo. La relevancia actual reside en que cuantifica el coste de cambiar el esquema de atencion en un VLM: el modelo base acierta un 63,75 % en ScienceQA visual, la variante ALiBi sin destilar cae al 39,38 % y tras la destilacion recupera hasta el 51,25 %.
+El modelo se ha destilado sobre preguntas con imagen del conjunto ScienceQA (`derek-thomas/ScienceQA`) y esta pensado como banco de pruebas para estudiar como se comporta un mecanismo subcuadratico (ALiBi) en el enrutamiento multimodal denso vision-texto, manteniendo congelados el tower de vision y el proyector. Su relevancia actual es experimental: sirve para evaluar extrapolacion de longitud y eficiencia de atencion en VLMs pequenos, no como un asistente multimodal de proposito general.
 
-El modelo se distribuye con licencia MIT, solo en ingles y con una unica metrica publica verificable por el autor (no verificada de forma independiente). Es adecuado para quien quiera experimentar con atencion lineal en modelos multimodales, pero no para despliegues de produccion que requieran precision cercana al estado del arte.
+El repositorio ocupa 1,0 GB y solo publica los pesos de atencion y layernorm transplantados (`attention_weights.safetensors`, 459,16 MB en FP16), que se cargan sobre el modelo base congelado. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM tipo LLaVA: SigLIP (vision, congelado) + proyector MLP 2 capas + decodificador Qwen2 24 capas; atencion ALiBi en 18/24 capas (patron hybrid_3_1) |
-| Parametros totales | 0,5 mil millones en el decodificador (aprox. 500 M; tamano del repo 1,0 GB) |
+| Arquitectura | VLM LLaVA: SigLIP (vision encoder congelado) + proyector MLP de 2 capas + decodificador Qwen2 de 24 capas con atencion ALiBi en 18/24 bloques (`hybrid_3_1`) |
+| Parametros totales | Aproximadamente 0,5B en el decodificador de lenguaje (segun el modelo base `llava-interleave-qwen-0.5b-hf`); total multimodal no disponible |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se publican en FP16) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | `attention_weights.safetensors` (FP16, 459,16 MB) + configuracion de processor y tokenizer; requiere el modelo base para cargarse |
-| Dimension del decodificador | D=1024, H=16, d_h=64 |
-| Capas con atencion cuadratica (anclas) | Indices [3, 7, 11, 15, 19, 23] |
-| Biblioteca | neuralops |
+| Formato de pesos | safetensors (`attention_weights.safetensors`, 459,16 MB, FP16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante de LLaVA-Interleave. El codificador visual SigLIP y el proyector multimodal MLP permanecen completamente congelados: los parches visuales se intercalan con los tokens de texto dentro de las capas del modelo de lenguaje. La intervencion afecta solo a la atencion del decodificador: 18 de las 24 capas usan `ALiBiAttention`, que aplica un sesgo aditivo por cabeza (`-slope_h * (i - j)` en modo causal) en lugar de embeddings posicionales, y 6 capas ancla mantienen atencion cuadratica estandar. Esta mezcla se denomina `hybrid_3_1`.
+El modelo parte de `LlavaForConditionalGeneration` de `llava-hf/llava-interleave-qwen-0.5b-hf`. Los tokens de parche visual extraidos por el tower SigLIP congelado se intercalan con los tokens de texto dentro de `language_model.model.layers`. Sobre el decodificador Qwen2 (24 capas, D=1024, H=16, d_h=64) se aplica una "cirugia de atencion" que reemplaza 18 bloques por `ALiBiAttention`, una atencion con sesgos lineales aditivos por cabeza (`bias[h, i, j] = -slope_h * (i - j)` en modo causal, `-slope_h * |i - j|` en bidireccional) sin embeddings posicionales, lo que favorece la extrapolacion de longitud. Se conservan 6 capas cuadraticas de anclaje en los indices 3, 7, 11, 15, 19 y 23.
 
-El entrenamiento es una destilacion en dos etapas sobre preguntas con imagen de `derek-thomas/ScienceQA`, con 388 pasos de optimizacion en total (130 en la etapa 1 y 258 en la etapa 2). La ejecucion duro 120,3 segundos con un pico de VRAM de 20.555 MB en una NVIDIA RTX 3090 de 24 GB. No se documenta el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO. La innovacion tecnica es precisamente el contrato de vision congelada: al no tocar el codificador visual, el experimento aisla la capacidad del mecanismo ALiBi para enrutar informacion visual a texto bajo una sustitucion parcial de capas.
+El ajuste se realiza por destilacion de conocimiento (KD) en dos etapas sobre preguntas con imagen de ScienceQA: 388 pasos de optimizacion en total (130 en la etapa 1 y 258 en la etapa 2), con una duracion de 120,3 s y un pico de VRAM de 20.555 MB en una NVIDIA RTX 3090 de 24 GB. El tower de vision y el proyector multimodal permanecen completamente congelados, de modo que el experimento aisla la capacidad de ALiBi para manejar el enrutamiento cross-modal denso. No se documenta el numero de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen (image-text-to-text) en tareas de razonamiento visual cientifico.
-- Respuesta a preguntas de opcion multiple sobre imagenes de ScienceQA (biologia, fisica, quimica, ciencias de la tierra).
-- Conversacion multimodal de un solo turno o multi-turno basica, heredada del modelo base LLaVA-Interleave.
-- Razonamiento visual de corto alcance sobre diagramas y figuras cientificas.
+- Generacion de texto condicionada por imagen (image-text-to-text) en tareas de pregunta-respuesta visual.
+- Razonamiento visual sobre preguntas de ciencias con imagen (ScienceQA), con precision declarada del 51,25 % en el subconjunto visual.
+- Conversacion multimodal basica (pipeline `image-text-to-text`, etiqueta `conversational`).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: solo ingles.
-- Capacidades especiales (modo thinking, audio, vision adicional): vision integrada; no hay modo thinking ni audio.
+- Capacidades especiales: atencion ALiBi en 18/24 capas del decodificador, orientada a extrapolacion de longitud; no se declaran modo thinking, audio ni video.
 
 ## Casos de uso
 
-- Investigacion sobre atencion lineal en VLMs: el modelo sirve como punto de comparacion controlado frente a `llava-interleave-qwen-0.5b-hf` para medir la perdida de precision al sustituir la atencion en 18 de 24 capas.
-- Reproduccion de experimentos de cirugia de atencion: los pesos de atencion (459,16 MB) se cargan sobre el modelo base congelado y permiten replicar el pipeline en una RTX 3090 en unos dos minutos de entrenamiento.
-- Prototipado de asistentes educativos de ciencias: con un 51,25 % de acierto en ScienceQA visual, es util para demos de respuesta a preguntas sobre figuras cientificas donde no se exige precision de produccion.
-- Evaluacion de destilacion de conocimiento multimodal: la diferencia entre el estado pre-destilacion (39,38 %) y el post-destilacion (51,25 %) permite estudiar tecnicas de KD sobre mecanismos de atencion alternativos.
-- Pruebas de extrapolacion de longitud: ALiBi no usa embeddings posicionales, lo que lo hace candidato para experimentos de generalizacion a secuencias mas largas que las de entrenamiento (la longitud de contexto efectiva no esta documentada).
-- Docencia y formacion: el tamano de 0,5 mil millones de parametros y el requisito de VRAM moderado permiten ejecutarlo en entornos academicos con hardware limitado.
-- Benchmark interno de pipelines NeuralOps: el modelo se integra mediante `load_surgeried_model` y sirve para validar el hub modular de la biblioteca.
+- Investigacion sobre atencion subcuadratica en VLMs: el modelo permite comparar directamente ALiBi frente a atencion cuadratica en un decodificador Qwen2 de 0,5B con el tower de vision congelado, aislando el efecto del mecanismo de atencion en el rendimiento multimodal.
+- Banco de pruebas de "cirugia de atencion": util para validar pipelines de sustitucion de bloques de atencion (`apply_qwen_attention_surgery`) y medir la caida y recuperacion de precision antes y despues de la destilacion (39,38 % zero-shot frente a 51,25 % tras KD).
+- Prototipado de VQA educativo en ingles: responde preguntas de ciencias sobre imagenes de ScienceQA, adecuado para experimentos de aula o demos de bajo coste dado su tamano de 0,5B.
+- Evaluacion de extrapolacion de longitud: al usar ALiBi sin embeddings posicionales, sirve para estudiar el comportamiento del modelo con secuencias mas largas que las vistas en entrenamiento, aunque la longitud de contexto no esta documentada.
+- Docencia y formacion en arquitecturas multimodales: el codigo de carga (pesos de atencion sobre el modelo base congelado) y la separacion entre vision tower y decodificador facilitan explicar el funcionamiento interno de un VLM.
+- Experimentos de destilacion de conocimiento: el par de metricas antes/despues de KD y el registro de telemetria (pasos, VRAM, duracion) sirven como referencia reproducible para comparar recetas de destilacion en modelos pequenos.
+- Integracion en pipelines de investigacion con `neuralops.hub.load_surgeried_model`, que carga modelo y procesador en una linea desde Hugging Face Hub.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model-index (no verificados de forma independiente), sobre el subconjunto con imagen de `derek-thomas/ScienceQA`, split de validacion:
+Datos declarados por el autor en el model-index (no verificados):
 
-| Metrica | Modelo base (teacher) | ALiBi zero-shot (pre-KD) | ALiBi destilado (post-KD) | Delta post-KD vs teacher |
+| Metrica | Teacher baseline (`llava-interleave-qwen-0.5b`) | Zero-shot ALiBi (pre-KD) | ALiBi destilado (post-KD) | Delta |
 |---|---:|---:|---:|---:|
-| Precision visual ScienceQA (%) | 63,75 | 39,38 | 51,25 | -12,50 |
-| Perplejidad de respuesta condicionada por imagen | 2,45 | 3,29 | 2,99 | +0,54 |
+| Precision visual en ScienceQA (%) | 63,75 | 39,38 | 51,25 | +11,87 |
+| Perplejidad de respuesta condicionada por imagen | 2,45 | 3,29 | 2,99 | -0,30 |
 
-Telemetria del entrenamiento: 388 pasos (130 etapa 1, 258 etapa 2), 120,3 s de duracion total, pico de 20.555 MB de VRAM en RTX 3090 24 GB. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Conjunto de evaluacion: `derek-thomas/ScienceQA`, subconjunto de imagen, split de validacion. Telemetria de entrenamiento: 388 pasos (130 en etapa 1, 258 en etapa 2), 120,3 s, pico de 20.555 MB de VRAM en RTX 3090 de 24 GB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el pico de entrenamiento documentado es de 20.555 MB en FP16 con el modelo base completo; la inferencia en FP16 requiere aproximadamente 1-2 GB para los pesos del decodificador mas el codificador SigLIP y las activaciones, aunque no se publica una cifra exacta de inferencia.
-- GPU recomendadas: NVIDIA RTX 3090 (validada por el autor para entrenamiento), RTX 4090, A100 o H100 para mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en FP16; en cuantizacion de 4 bits cabria en GPUs de 4-6 GB, aunque no se publican pesos GGUF ni cuantizados.
-- Opciones de despliegue: `transformers` con `LlavaForConditionalGeneration` mas la funcion `apply_qwen_attention_surgery` del repositorio NeuralOps; API `neuralops.hub.load_surgeried_model`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el entrenamiento uso un pico de 20.555 MB en una RTX 3090 de 24 GB. Al tratarse de un decodificador de aproximadamente 0,5B mas el tower SigLIP, la inferencia en FP16 deberia caber holgadamente en GPU de consumo, aunque no se publican cifras.
+- GPU recomendadas: el autor reporta entrenamiento en NVIDIA RTX 3090 de 24 GB; no se especifican GPU recomendadas para inferencia.
+- GPU de consumo: previsiblemente compatible con tarjetas de 8-16 GB en FP16, pero es una estimacion no confirmada por el autor.
+- Opciones de despliegue: carga mediante `transformers` (`AutoProcessor` + `LlavaForConditionalGeneration`) aplicando la cirugia de atencion y cargando `attention_weights.safetensors`, o mediante la API `neuralops.hub.load_surgeried_model`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScienceQA visual | Licencia | Formato |
-|---|---|---:|---:|---|---|
-| llava-qwen-0.5b-alibi-scienceqa | 0,5 B (decodificador) | No disponible | 51,25 % | MIT | safetensors (solo atencion) |
-| llava-interleave-qwen-0.5b-hf (base) | 0,5 B (decodificador) | No disponible | 63,75 % | No disponible en la informacion | safetensors |
-| Otros VLM de ~0,5 B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento ScienceQA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `llava-qwen-0.5b-alibi-scienceqa` (este) | ~0,5B (decodificador) | No disponible | 51,25 % precision visual; PPL 2,99 | MIT | Hugging Face (solo pesos de atencion) |
+| `llava-hf/llava-interleave-qwen-0.5b-hf` (teacher) | ~0,5B (decodificador) | No disponible | 63,75 % precision visual; PPL 2,45 | No disponible en la informacion | Hugging Face (modelo base completo) |
+| `llava-qwen-0.5b-alibi-scienceqa` zero-shot (pre-KD) | ~0,5B (decodificador) | No disponible | 39,38 % precision visual; PPL 3,29 | MIT | Variante intermedia del mismo experimento |
 
-La comparativa directa solo es posible contra el modelo base, ya que no se han proporcionado datos de otros VLMs de tamano similar en la informacion disponible.
+No se dispone de datos de otros VLMs comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precision limitada: el 51,25 % en ScienceQA visual esta 12,5 puntos por debajo del modelo base, por lo que no es adecuado para tareas que exijan exactitud alta.
-- Entrenado exclusivamente sobre ScienceQA: el dominio se restringe a preguntas cientificas con imagen; el rendimiento fuera de ese dataset no esta documentado.
-- Solo ingles: no soporta otros idiomas.
-- Riesgo de alucinacion: al ser un modelo pequeno destilado en un unico dataset, la probabilidad de respuestas plausibles pero incorrectas es alta fuera del dominio de entrenamiento.
-- Pesos incompletos: el repo solo contiene los pesos de atencion y layernorm transplantados (459,16 MB); es obligatorio cargar el modelo base `llava-hf/llava-interleave-qwen-0.5b-hf` y aplicar la cirugia de atencion, lo que anade complejidad al despliegue.
-- Dependencia de la biblioteca NeuralOps: la carga requiere `neuralops` o el script `apply_qwen_attention_surgery`, no incluidos en el repo de Hugging Face.
-- Resultados no verificados: las metricas de la model-index tienen `verified: false`; no hay evaluacion independiente.
-- Licencia MIT: permite uso comercial, pero el modelo base puede tener condiciones adicionales no documentadas en esta ficha.
-- Longitud de contexto no documentada: aunque ALiBi favorece la extrapolacion, no se especifica la ventana efectiva de entrenamiento ni de inferencia.
-- Sin soporte de tool calling ni agentes: no apto para pipelines de automatizacion que requieran esas capacidades.
+- El modelo rinde por debajo de su teacher (51,25 % frente a 63,75 % de precision visual en ScienceQA), por lo que no debe usarse como sustituto directo del modelo base en produccion.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- La longitud de contexto no esta documentada, lo que impide planificar cargas con secuencias largas pese a la orientacion de ALiBi a la extrapolacion.
+- Solo se publican los pesos de atencion y layernorm transplantados (`attention_weights.safetensors`); es obligatorio descargar el modelo base `llava-hf/llava-interleave-qwen-0.5b-hf` y aplicar la cirugia de atencion antes de cargarlos.
+- Las metricas del model-index estan marcadas como no verificadas (`verified: false`); proceden del autor.
+- Riesgo de alucinacion no evaluado en la informacion disponible; en un modelo de 0,5B destilado sobre un unico dataset (ScienceQA) es esperable un dominio muy limitado.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: MIT, permite uso comercial, pero el modelo base y el codigo de NeuralOps tienen sus propias condiciones (la licencia enlazada apunta al repositorio de GitHub de NeuralOps).
+- El repositorio de la model card cita `tahamajs/llava-qwen-0.5b-alibi-scienceqa` en los ejemplos de codigo, mientras que el ID publicado es `Hooshaai/llava-qwen-0.5b-alibi-scienceqa`; conviene verificar el identificador correcto antes de ejecutar los scripts.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/llava-qwen-0.5b-alibi-scienceqa
+- Hugging Face: https://huggingface.co/Hooshaai/llava-qwen-0.5b-alibi-scienceqa
+- Organizacion Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
+- Repositorio NeuralOps en GitHub: https://github.com/tahamajs/NeuralOps
+- Implementacion de ALiBiAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/modern/alibi.py
+- Licencia MIT de NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Modelo base: https://huggingface.co/llava-hf/llava-interleave-qwen-0.5b-hf
-- Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementacion ALiBiAttention: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/modern/alibi.py
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset ScienceQA: https://huggingface.co/datasets/derek-thomas/ScienceQA

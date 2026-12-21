@@ -2,113 +2,100 @@
 
 ## Resumen
 
-Tileward-Qwen3.6-35B-A3B-TWX2 es una compresión del modelo Qwen3.6-35B-A3B desarrollada por Tileward-Inc mediante su formato propietario TWX2. Se trata de una cuantización agresiva que reduce el peso en disco de los 71,9 GB del modelo original a 16,05 GB, lo que supone una reducción del 78 % (4,5 veces) respecto al original y un 31 % menos que la build NVFP4 de NVIDIA (23,4 GB). El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35 000 millones de parámetros totales y 3 000 millones activos por token, desarrollado por el equipo Qwen y publicado bajo licencia Apache-2.0.
+Tileward-Qwen3.6-35B-A3B-TWX2 es una version cuantizada del modelo Qwen3.6-35B-A3B, desarrollada por Tileward-Inc mediante su metodo propietario TWX2. Se trata de un modelo de generacion de texto de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, derivado del modelo base de Qwen con licencia Apache-2.0.
 
-La relevancia de esta ficha radica en que demuestra que es posible mantener un rendimiento cercano al original (81,9 en MMLU 5-shot frente a 82,8 de la build TWX4) con un footprint de memoria muy reducido: 13,5 GiB cargado en tarjeta frente a los 21,0 GiB de TWX4. Esto abre la puerta a desplegar un MoE de 35B en GPUs de consumo alto o en una sola tarjeta de datacenter con margen para el contexto.
+La propuesta de valor de esta build es la compresion extrema: ocupa 16,05 GB en disco, un 78 % menos (4,5 veces menor) que el modelo original de 71,9 GB y un 31 % menos que la build NVFP4 de NVIDIA (23,4 GB). Segun el autor, la perdida de calidad es contenida: 81,9 puntos de precision en MMLU 5-shot, solo 0,85 puntos por debajo de su build TWX4 de 24,1 GB.
 
-No obstante, conviene subrayar una advertencia importante: los pesos **no están publicados** en Hugging Face. El repositorio existe, pero el acceso al modelo es bajo petición mediante una reunión con un ingeniero de Tileward. La licencia declarada es Apache-2.0 (heredada del modelo base), pero la disponibilidad real es restringida.
+Es relevante porque demuestra que es posible reducir un MoE de 35B a un tamano que cabe en una unica GPU de consumo de gama alta (13,5 GiB cargados en tarjeta segun el autor) manteniendo un rendimiento competitivo en tareas de razonamiento y uso de herramientas. No obstante, los pesos no se publican en Hugging Face y solo estan disponibles bajo peticion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), basada en Qwen3.6-35B-A3B |
-| Parámetros totales | 35 000 millones (35B) |
-| Parámetros activos | 3 000 millones (3B) por token |
+| Arquitectura | Transformer Mixture of Experts (MoE), heredada de Qwen3.6-35B-A3B |
+| Parametros totales | 35B (aproximado, segun el nombre del modelo base) |
+| Parametros activos | 3B (aproximado, segun el nombre del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | TWX2 (formato propietario de Tileward); también existe build TWX4 del mismo autor |
+| Tipos de cuantizacion | TWX2 (formato propietario de Tileward); el modelo base dispone de builds TWX4 y NVFP4 de referencia |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (pesos no publicados en el repositorio) |
-| Tamaño en disco | 16,05 GB (TWX2); 24,1 GB (TWX4); 71,9 GB (original) |
-| Memoria en tarjeta | 13,5 GiB (TWX2); 21,0 GiB (TWX4) |
-| Modelo base | Qwen/Qwen3.6-35B-A3B |
-| Relación con el base | quantized |
+| Formato de pesos | no disponible (pesos no publicados en Hugging Face; disponibles bajo peticion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.6-35B-A3B: un transformer con capas de mezcla de expertos (MoE) en el que cada token activa aproximadamente 3 000 millones de parámetros de un total de 35 000 millones. Esta configuración permite un coste computacional por token similar al de un modelo denso de 3B, manteniendo la capacidad representacional de un modelo mucho mayor. Tileward no aporta detalles adicionales sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la información disponible.
+El modelo es una cuantizacion del Qwen3.6-35B-A3B original, que emplea una arquitectura Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos por token. Tileward aplica su metodo de compresion propietario TWX2, que reduce el peso en disco de 71,9 GB a 16,05 GB (factor de compresion de 4,5x respecto al original) y un 31 % respecto a la build NVFP4 de NVIDIA.
 
-La innovación técnica de esta ficha es el formato de compresión TWX2, desarrollado por Tileward. Según la model card, TWX2 reduce el peso a 16,05 GB con una pérdida de 0,85 puntos en MMLU respecto a la build TWX4 del mismo autor (81,9 frente a 82,8). En la comparativa de una sesión sobre una sola tarjeta, TWX2 presenta un 3,2 % de hechos inventados al redactar documentos (frente al 2,2 % de TWX4) y 112 llamadas a herramientas correctas de 120 con thinking activado (frente a 118 de TWX4), mientras que con thinking desactivado la diferencia se reduce a 117 frente a 118. Estos datos sugieren que la compresión afecta ligeramente a la fiabilidad factual y al uso de herramientas en modo razonamiento, pero apenas al modo directo.
+No se dispone de informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO) ni sobre si la cuantizacion TWX2 incluye tecnicas de calibracion o ajuste fino posteriores. El autor reporta que la build TWX2 pierde 0,85 puntos de MMLU respecto a su build TWX4 (82,8 frente a 81,9), lo que sugiere que el proceso de compresion preserva en gran medida las capacidades del modelo original.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas del modelo base Qwen3.6-35B-A3B.
-- Soporte de tool calling / function calling: la model card reporta 112/120 llamadas correctas con thinking activo y 117/120 con thinking desactivado en la build TWX2.
-- Modo thinking (razonamiento extendido) y modo directo, según se desprende de las métricas separadas con thinking on/off.
-- Redacción de documentos con control de factualidad: la model card mide un 3,2 % de hechos inventados en esta tarea.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente, aunque el soporte de tool calling es un indicio.
+- Generacion de texto y razonamiento: el modelo declara 81,9 de precision en MMLU 5-shot, lo que indica capacidad de razonamiento general y conocimiento enciclopedico.
+- Uso de herramientas (tool calling / function calling): el autor reporta 112 aciertos de 120 llamadas a herramientas con el modo de razonamiento activado ("thinking on") y 117 de 120 con el modo desactivado ("thinking off").
+- Modo de razonamiento (thinking mode): el modelo soporta un modo de pensamiento extendido, segun las metricas de tool calling reportadas con "thinking on" y "thinking off".
+- Generacion de documentos: el autor evalua la tasa de hechos inventados al redactar documentos, con un 3,2 % en TWX2 frente al 2,2 % en TWX4.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de consumo alto: con 13,5 GiB cargado en tarjeta, el modelo cabe en tarjetas de 16 GB o 24 GB, lo que permite ejecutar un MoE de 35B en estaciones de trabajo con una RTX 4090 o similar, dejando margen para el contexto y el KV cache.
-- Asistentes con tool calling en producción: las 117/120 llamadas correctas con thinking desactivado indican que el modelo es adecuado para pipelines de agentes que invocan APIs, bases de datos o funciones internas sin necesidad de razonamiento extendido.
-- Redacción asistida de documentación técnica: el 3,2 % de hechos inventados en la tarea de redacción de documentos lo hace viable para borradores que pasan por revisión humana, aunque no para publicación automática sin verificación.
-- Servicio de inferencia con API compatible con OpenAI: Tileward ofrece un endpoint OpenAI-compatible en `https://api.tileward.com/v1`, lo que permite integrar el modelo en aplicaciones existentes sin cambiar el cliente.
-- Prototipado rápido en entornos con VRAM limitada: la reducción del 78 % respecto al original permite iterar sobre un MoE de 35B en hardware que de otro modo no podría cargarlo.
-- Evaluación comparativa de técnicas de cuantización: investigadores que estudien el impacto de la compresión en factualidad y tool calling pueden usar las métricas publicadas (MMLU, hechos inventados, llamadas correctas) como referencia reproducible.
-- Chat multi-turno con contexto moderado: aunque la longitud de contexto no está disponible, el tamaño reducido en tarjeta deja espacio para el KV cache en GPUs de 24 GB.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con tool calling fiable (117 de 120 llamadas correctas con el modo de razonamiento desactivado), lo que permite integrar consultas a bases de datos, sistemas de ticketing o APIs de pedidos en flujos de soporte.
+- Agentes autonomos con uso de herramientas: los 112-117 aciertos de 120 en llamadas a herramientas lo hacen adecuado para pipelines de agentes que encadenan varias invocaciones a APIs en un mismo turno, con la ventaja de que cabe en una sola GPU.
+- Generacion de codigo asistida en produccion: con 35B parametros totales y 3B activos, el modelo puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o documentacion tecnica, siempre que se valide la calidad en el dominio concreto.
+- Redaccion de documentos tecnicos con control de alucinaciones: el autor mide un 3,2 % de hechos inventados al redactar documentos; es aceptable para borradores revisados por humanos, pero requiere verificacion en entornos donde la exactitud factual sea critica.
+- Despliegue en hardware de consumo: con 13,5 GiB cargados en tarjeta segun el autor, el modelo cabe en GPUs de consumo de gama alta (por ejemplo, RTX 4090 de 24 GB) para prototipado, demos locales o entornos de desarrollo sin acceso a clústeres.
+- Razonamiento general y respuesta a preguntas: los 81,9 puntos de MMLU 5-shot lo sitúan como un modelo util para tareas de comprension y conocimiento general en entornos con restricciones de memoria.
+- Evaluacion comparativa de tecnicas de cuantizacion: para investigadores que estudian el impacto de la compresion en MoE, este modelo ofrece un punto de comparacion documentado frente a TWX4 y NVFP4.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+| Benchmark | Tileward TWX2 | Tileward TWX4 | Original Qwen3.6-35B-A3B | NVFP4 (NVIDIA) |
+|---|---|---|---|---|
+| MMLU (5-shot), accuracy | 81,9 | 82,8 | no disponible | no disponible |
+| Tamano en disco | 16,05 GB | 24,1 GB | 71,9 GB | 23,4 GB |
+| Memoria cargada en tarjeta | 13,5 GiB | 21,0 GiB | no disponible | no disponible |
+| Hechos inventados al redactar documentos (menor es mejor) | 3,2 % | 2,2 % | no disponible | no disponible |
+| Tool calls correctas de 120 (thinking on) | 112 | 118 | no disponible | no disponible |
+| Tool calls correctas de 120 (thinking off) | 117 | 118 | no disponible | no disponible |
 
-| Modelo | Tamaño en disco | MMLU (5-shot) |
-|---|---|---|
-| Qwen3.6-35B-A3B (original) | 71,9 GB | no disponible |
-| Tileward 35B-A3B TWX4 | 24,1 GB | 82,8 |
-| Qwen3.6-35B-A3B-NVFP4 (NVIDIA) | 23,4 GB | no disponible |
-| **Tileward 35B-A3B TWX2** | **16,05 GB** | **81,9** |
-
-Comparativa TWX4 frente a TWX2 en una sesión sobre una sola tarjeta:
-
-| Métrica | TWX4 | TWX2 |
-|---|---|---|
-| Hechos inventados al redactar documentos (menor es mejor) | 2,2 % | 3,2 % |
-| Llamadas a herramientas correctas de 120, thinking activo | 118 | 112 |
-| Llamadas a herramientas correctas de 120, thinking desactivado | 118 | 117 |
-| Memoria cargada en tarjeta | 21,0 GiB | 13,5 GiB |
-
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
+Los datos de MMLU tienen el campo `verified: false` en el model-index, es decir, son resultados declarados por el autor y no verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 13,5 GiB cargado en tarjeta según la model card, más el espacio necesario para el KV cache y el contexto.
-- GPU recomendadas: tarjetas con al menos 16 GB de VRAM para el modelo en TWX2; una RTX 4090 (24 GB) o una A100 (40/80 GB) ofrecen margen para contexto largo.
-- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o más (RTX 4080/4090, RTX 5070 Ti y superiores), siempre que el runtime soporte el formato TWX2.
-- Opciones de despliegue: no se especifican en la información disponible. El formato TWX2 es propietario, por lo que no se puede asumir compatibilidad con vLLM, llama.cpp, Ollama o TGI sin confirmación del autor. La alternativa es usar la API OpenAI-compatible de Tileward en `https://api.tileward.com/v1`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 13,5 GiB cargados en tarjeta segun el autor (build TWX2). El modelo base original ocupa 71,9 GB en disco; la build TWX4 requiere 21,0 GiB.
+- GPU recomendadas: el modelo cabe en una unica GPU de consumo de gama alta con 16 GB o mas de VRAM (por ejemplo, RTX 4090 de 24 GB). Para produccion con mayor concurrencia, se recomiendan GPUs de datacenter como A100 (40/80 GB) o H100 (80 GB), aunque el autor no especifica configuraciones de servidor.
+- Cabe en consumer GPU: si, segun el dato de 13,5 GiB cargados en tarjeta; encaja en GPUs de 16 GB o superiores.
+- Opciones de despliegue: no disponible. El autor no indica si el formato TWX2 es compatible con vLLM, llama.cpp, Ollama o TGI; al ser un formato propietario, es probable que requiera soporte especifico de Tileward.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tileward-Qwen3.6-35B-A3B-TWX2 | 35B totales / 3B activos | no disponible | 81,9 | Apache-2.0 | Bajo petición (pesos no publicados) |
-| Tileward-Qwen3.6-35B-A3B (TWX4) | 35B totales / 3B activos | no disponible | 82,8 | Apache-2.0 | Bajo petición |
-| Qwen3.6-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Público en Hugging Face |
-| Qwen3.6-35B-A3B-NVFP4 (NVIDIA) | 35B totales / 3B activos | no disponible | no disponible | Apache-2.0 | Público (build de NVIDIA) |
+| Modelo | Parametros | Contexto | MMLU (5-shot) | Tamano en disco | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Tileward-Qwen3.6-35B-A3B-TWX2 | 35B totales / 3B activos | no disponible | 81,9 | 16,05 GB | Apache-2.0 | Bajo peticion |
+| Tileward-Qwen3.6-35B-A3B-TWX4 | 35B totales / 3B activos | no disponible | 82,8 | 24,1 GB | Apache-2.0 | Bajo peticion |
+| Qwen3.6-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | 71,9 GB | Apache-2.0 | Publico en Hugging Face |
+| Qwen3.6-35B-A3B-NVFP4 (NVIDIA) | 35B totales / 3B activos | no disponible | no disponible | 23,4 GB | Apache-2.0 (heredada) | no disponible |
+
+La comparativa se limita a las builds del mismo modelo base reportadas por el autor. No se dispone de datos de benchmarks de modelos alternativos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no están publicados en Hugging Face: el acceso requiere solicitar una reunión con un ingeniero de Tileward. Esto limita la reproducibilidad y la auditoría independiente.
-- El formato TWX2 es propietario; no hay confirmación de que sea compatible con runtimes estándar como vLLM, llama.cpp, Ollama o TGI.
-- La compresión incrementa los hechos inventados del 2,2 % (TWX4) al 3,2 % (TWX2) en la tarea de redacción de documentos, lo que desaconseja su uso sin verificación humana en contextos factuales críticos.
-- El tool calling con thinking activo pierde 6 llamadas correctas respecto a TWX4 (112 frente a 118 de 120), un deterioro relevante para agentes que dependen del razonamiento extendido.
-- Los resultados de MMLU (81,9) están declarados por el autor y marcados como no verificados (`verified: false`); no hay evaluación independiente.
-- No se dispone de información sobre sesgos, idiomas soportados, longitud de contexto ni comportamiento en dominios específicos.
-- Aunque la licencia declarada es Apache-2.0, la restricción práctica de acceso a los pesos puede condicionar el uso comercial y la redistribución.
-- No hay datos de latencia ni throughput, lo que impide estimar costes de producción.
+- Pesos no publicados: el modelo no esta disponible para descarga en Hugging Face; solo se ofrece bajo peticion mediante una reunion con un ingeniero de Tileward. Esto limita la reproducibilidad y la evaluacion independiente.
+- Formato propietario: TWX2 es un formato de cuantizacion de Tileward; no se especifica compatibilidad con runtimes estandar (vLLM, llama.cpp, Ollama, TGI), lo que puede requerir herramientas propias del proveedor.
+- Benchmarks no verificados: el resultado de MMLU (81,9) tiene `verified: false` en el model-index; es un dato declarado por el autor sin verificacion independiente.
+- Mayor tasa de alucinacion que TWX4: el autor reporta un 3,2 % de hechos inventados en redaccion de documentos frente al 2,2 % de TWX4, un incremento del 45 % relativo en este indicador.
+- Menor fiabilidad en tool calling con razonamiento activado: 112 de 120 aciertos con "thinking on" frente a 117 de 120 con "thinking off", lo que sugiere que el modo de razonamiento introduce errores adicionales en llamadas a herramientas.
+- Idiomas y contexto no especificados: no se dispone de informacion sobre cobertura linguistica ni longitud de contexto, lo que impide evaluar su idoneidad para tareas multilingues o de contexto largo.
+- Sesgos: no se dispone de informacion sobre sesgos conocidos del modelo base ni del proceso de cuantizacion.
+- Restricciones de licencia: la licencia declarada es Apache-2.0, heredada del modelo base, pero al no publicarse los pesos no se puede verificar el cumplimiento de los terminos de redistribucion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Qwen3.6-35B-A3B-TWX2
-- Build TWX4 del mismo autor: https://huggingface.co/Tileward-Inc/Tileward-Qwen3.6-35B-A3B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Artículo de investigación: https://tileward.com/research/a-16gb-qwen3-6-35b-a3b/
-- Metodología de evaluación: https://tileward.com/evals/#compressed-model-a3b-twx2
-- Investigación de Tileward: https://tileward.com/research/
-- Plataforma y API: https://app.tileward.com/?join=explore
-- Sitio de Tileward: https://tileward.com
-- Reserva de reunión con ingeniero: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Modelo en Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-Qwen3.6-35B-A3B-TWX2
+- Modelo base Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Build TWX4 de Tileward: https://huggingface.co/Tileward-Inc/Tileward-Qwen3.6-35B-A3B
+- Articulo de investigacion: https://tileward.com/research/a-16gb-qwen3-6-35b-a3b/
+- Biblioteca de modelos de Tileward: https://tileward.com/model-library/#model-qwen3635ba3btwx2
+- Investigacion de Tileward: https://tileward.com/research/
+- Web de Tileward: https://tileward.com
+- Reserva de reunion con ingeniero (acceso a pesos): https://calendar.app.google/hg2DzFTxKJgwFWm19

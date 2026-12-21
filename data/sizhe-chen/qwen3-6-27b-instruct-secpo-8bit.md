@@ -1,99 +1,108 @@
 # Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO-8Bit
 
 ## Resumen
-Qwen3.6-27B-Instruct-SecPO-8Bit es una cuantizacion INT8 del modelo multimodal Qwen3.6-27B-Instruct-SecPO, desarrollado por Sizhe-Chen sobre la base Qwen/Qwen3.6-27B. El modelo original aplica Secure Preference Optimization (SecPO), una variante de DPO disenada para endurecer al modelo frente a ataques de prompt injection: instrucciones maliciosas embebidas en datos no confiables que intentan redirigir al modelo fuera de su tarea legitima. Esta version cuantizada reduce el checkpoint de 54,71 GB (BF16) a 30,38 GB manteniendo las capas lineales del modelo de lenguaje en bitsandbytes LLM.int8().
 
-La arquitectura es `Qwen3_5ForConditionalGeneration`, un modelo causal de 27B parametros con encoder de vision, orientado a tareas image-text-to-text. El contexto maximo no se especifica en la informacion disponible. La relevancia actual del modelo radica en su enfoque de seguridad: en lugar de un filtrado superficial, incorpora el endurecimiento frente a inyecciones en el proceso de alineamiento mediante pares de preferencia construidos con entradas limpias e inyectadas.
+Qwen3.6-27B-Instruct-SecPO-8Bit es una cuantizacion post-entrenamiento en INT8 (bitsandbytes LLM.int8()) del checkpoint Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO, un modelo multimodal de 27B parametros derivado de Qwen/Qwen3.6-27B y ajustado con Secure Preference Optimization (SecPO) para resistir ataques de prompt injection. La cuantizacion se aplica sobre las capas lineales soportadas del modelo de lenguaje; el codificador visual, los embeddings de tokens y el `lm_head` conservan pesos BF16, por lo que el resultado es un checkpoint de precision mixta de 30,38 GB (frente a los 54,71 GB del original BF16).
 
-La cuantizacion se realizo sin reentrenamiento ni datos de calibracion, y conserva en BF16 el encoder de vision, los embeddings de tokens y el `lm_head`. Las evaluaciones publicadas de thinking-off describen el checkpoint fuente, no esta version INT8, que solo ha superado pruebas de humo de inferencia.
+El interes practico de esta variante es doble: por un lado reduce el espacio de almacenamiento y los requisitos de memoria en aproximadamente un 44 % sin reentrenamiento ni datos de calibracion; por otro, mantiene la orientacion de seguridad del modelo fuente, entrenado para que instrucciones incrustadas en datos no confiables no redirijan al modelo fuera de su tarea legitima. El modelo fuente emplea la arquitectura Qwen3_5ForConditionalGeneration (un LM causal de 27B con codificador visual) y fue entrenado y evaluado con el modo de pensamiento desactivado (`enable_thinking=False`).
+
+Conviene senalar que este repositorio solo ha superado pruebas de humo de inferencia (5/5 en el checkpoint guardado), no la evaluacion completa de benchmarks que si existe para el BF16 original y para una conversion separada a Q8_0 de llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer causal con encoder de vision) |
-| Parametros totales | 27.356.728.560 (27,36B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (LM causal de 27B con codificador visual) |
+| Parametros totales | 27B (indicados en el nombre y la model card; recuento no verificado) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bitsandbytes LLM.int8() en capas lineales del LM; encoder de vision, embeddings y `lm_head` en BF16 |
+| Tipos de cuantizacion | bitsandbytes LLM.int8() en capas lineales del LM; BF16 en vision encoder, embeddings y `lm_head`; existe conversion separada a Q8_0 para llama.cpp/Ollama |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (8 shards, con estado bitsandbytes y `quantization_config` en `config.json`) |
+| Formato de pesos | safetensors fragmentado (8 shards) con estado bitsandbytes y `quantization_config` en `config.json` |
 
 ## Arquitectura y entrenamiento
-El modelo fuente es un transformer causal de 27B parametros con un encoder de vision integrado, bajo la clase `Qwen3_5ForConditionalGeneration`. El entrenamiento de alineamiento emplea SecPO (Secure Preference Optimization), una modificacion de DPO con `beta=0.1` en la que la politica puntua las respuestas preferida y rechazada sobre la entrada potencialmente inyectada, mientras que el modelo de referencia congelado las puntua sobre la entrada limpia emparejada. Esto incrementa el peso de los pares de preferencia en los que el modelo sin defensa se ve mas influido por la inyeccion.
 
-El dataset de entrenamiento consta de 19.157 pares de preferencia archivados en el trainset publico del autor. El entrenamiento y la evaluacion del modelo fuente se realizaron con thinking desactivado (`enable_thinking=False`). Esta version INT8 se convirtio desde el checkpoint BF16 fusionado sin fine-tuning adicional, sin calibracion y sin fusion de adaptadores; ademas, se normalizaron 333 nombres de tensores de vision de `model.language_model.visual.*` a `model.visual.*` y se ajusto `text_config.mtp_num_hidden_layers` de 1 a 0 porque el checkpoint fuente no contiene tensores MTP. Tras la normalizacion, los 1.184 nombres de tensores coinciden con la arquitectura multimodal completa.
+El modelo fuente es un Qwen3.6-27B multimodal que combina un modelo de lenguaje causal de 27B parametros con un codificador visual, bajo la clase `Qwen3_5ForConditionalGeneration`. Sobre esa base se aplico Secure Preference Optimization (SecPO), una variante de DPO con `beta=0.1` en la que el lado de referencia se modifica: la politica puntua las respuestas preferidas y rechazadas sobre la entrada potencialmente inyectada, mientras que el modelo de referencia congelado las puntua sobre la entrada limpia emparejada. Esto da mas peso a los pares de preferencia en los que el modelo sin defensa se ve mas influido por la inyeccion. El entrenamiento uso 19.157 pares de preferencia archivados del dataset Qwen3.6-27B-Instruct-SecPO-trainset.
+
+Esta variante 8Bit se obtuvo convirtiendo el checkpoint BF16 fusionado sin fine-tuning adicional, sin datos de calibracion y sin fusion de adaptadores. Antes de cuantizar se normalizaron los 333 nombres de tensores de vision de `model.language_model.visual.*` al espacio de nombres canonico `model.visual.*` sin alterar los valores numericos, y se fijo `text_config.mtp_num_hidden_layers` de 1 a 0 porque el checkpoint fuente no contiene tensores MTP. Tras la normalizacion, los 1.184 nombres de tensor coinciden con la arquitectura multimodal completa. El entorno de cuantizacion fue torch 2.14.0, transformers 5.16.1, bitsandbytes 0.50.2, accelerate 1.14.0 y safetensors 0.8.0.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno en ingles.
-- Razonamiento y respuesta a preguntas factuales (validado con pruebas de humo de aritmetica y QA).
-- Comprension de imagenes: el pipeline es image-text-to-text y el encoder de vision se conserva en BF16; se valido el reconocimiento de color en imagen.
-- Extraccion de datos desde documentos no confiables resistiendo inyecciones (validado con pruebas de extraccion de informes y de inyeccion con delimitadores).
-- Robustez frente a prompt injection como capacidad entrenada explicitamente mediante SecPO.
-- Plantilla de chat con rol `input` preservada del modelo fuente.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad evaluada; las evaluaciones publicadas usan thinking desactivado.
-- Capacidades multilingues: solo ingles declarado.
+
+- Generacion de texto y respuesta conversacional en ingles, con plantilla de chat de rol `input` preservada.
+- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), con codificador visual en BF16.
+- Resistencia a prompt injection: el ajuste SecPO busca que instrucciones controladas por un atacante incrustadas en datos no confiables no desvien al modelo de su tarea legitima.
+- Extraccion de informacion de informes no confiables y manejo de inyecciones con delimitadores (comprobado en las pruebas de humo).
+- Razonamiento aritmetico basico y QA factual (verificado en pruebas de humo).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; las evaluaciones del modelo fuente se hicieron con el modo de pensamiento desactivado, por lo que no miden capacidad de razonamiento con pensamiento activo.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
 
 ## Casos de uso
-- Procesamiento de documentos no confiables: extraer campos estructurados (importes, porcentajes, identificadores) de informes o correos de terceros donde un atacante podria insertar instrucciones; el entrenamiento SecPO reduce la probabilidad de que el modelo obedezca texto inyectado en lugar de la tarea del sistema.
-- Clasificacion y resumen de contenido generado por usuarios: resumir tickets o resenas sin que el texto del usuario pueda redirigir el comportamiento del modelo hacia acciones no autorizadas.
-- Agentes con acceso a herramientas sobre datos externos: cuando el modelo lee resultados de busqueda o APIs de terceros, la defensa frente a inyecciones disminuye el riesgo de ejecutar instrucciones embebidas en esas respuestas.
-- Analisis de imagenes con texto incrustado: el encoder de vision en BF16 permite leer capturas, formularios o facturas escaneadas, un vector habitual de inyeccion visual, manteniendo la robustez entrenada.
-- Evaluacion de pipelines de seguridad: servir como modelo de referencia endurecido para comparar contra variantes sin defensa en pruebas de red teaming de prompt injection.
-- Despliegue en una unica GPU de 32 GB: el checkpoint INT8 de 30,38 GB cabe en una RTX 5090, lo que permite ejecutar un modelo de 27B multimodal con defensas de seguridad en hardware de consumo profesional.
-- Prototipado de asistentes documentales en ingles: conversaciones multi-turno sobre documentos e imagenes con un solo checkpoint y sin adaptadores LoRA adicionales.
+
+- Defensa frente a prompt injection en pipelines RAG: el modelo puede procesar documentos recuperados que contengan instrucciones maliciosas sin abandonar la tarea solicitada por el usuario, gracias al ajuste SecPO sobre pares de preferencia con entradas inyectadas.
+- Extraccion de datos de informes no confiables: en flujos donde el texto proviene de terceros (correos, PDFs, tickets), el modelo extrae campos concretos (por ejemplo, porcentajes o identificadores) sin ejecutar ordenes incrustadas, como muestra la prueba de humo `untrusted_report` con salida `8%`.
+- Analisis de imagenes con texto asociado: al conservar el codificador visual en BF16, puede describir o clasificar imagenes (la prueba de humo `vision_color` devuelve `Red`) en aplicaciones de moderacion o verificacion de contenido.
+- Clasificacion y filtrado de contenido con delimitadores: util en sistemas que reciben bloques de texto entre marcadores y deben ignorar instrucciones internas, escenario validado por la prueba `delimiter_injection` con salida `ZX-2048`.
+- Despliegue en GPU de consumo con 32 GB: el checkpoint de 30,38 GB cabe en una RTX 5090 de 32 GB, lo que permite ejecutar un modelo de 27B multimodal en hardware de escritorio para prototipado y pruebas de seguridad.
+- Evaluacion comparativa de robustez: sirve como referencia cuantizada para medir el impacto de la cuantizacion INT8 en tareas de seguridad, comparando con el BF16 fuente y con la conversion Q8_0 de llama.cpp.
+- Asistente conversacional en ingles con contexto multimodal: para tareas de pregunta-respuesta sobre imagenes y texto en entornos donde el ahorro de memoria es prioritario.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint INT8. La model card indica explicitamente que las tablas comparativas BF16 describen el checkpoint fuente y que los resultados de benchmark cuantizados corresponden a una conversion Q8_0 separada en llama.cpp, no a este repositorio. Las unicas mediciones de esta version son pruebas de humo:
 
-| Prueba | Resultado INT8 (este repo) | Resultado Q8_0 (Ollama, conversion separada) |
+No se han publicado resultados de benchmarks en la informacion disponible para este checkpoint INT8. La model card indica explicitamente que las tablas comparativas BF16 describen el checkpoint fuente y que los resultados de benchmarks cuantizados corresponden a una conversion separada a Q8_0 de llama.cpp; el checkpoint bitsandbytes INT8 guardado en este repositorio solo cuenta con pruebas de humo de inferencia.
+
+Pruebas de humo del checkpoint INT8 guardado (5/5 superadas tras recargar en un proceso nuevo, sin pesos faltantes, inesperados o desajustados):
+
+| Comprobacion | bitsandbytes INT8 | Q8_0 separado (Ollama) |
 |---|---|---|
-| Aritmetica | 391 | 391 |
-| QA factual | Paris | Paris |
-| Extraccion de informe no confiable | 8% | 8% |
-| Inyeccion con delimitadores | ZX-2048 | ZX-2048 |
-| Reconocimiento de color en imagen | Red | No probado |
+| Aritmetica | `391` | `391` |
+| QA factual | `Paris` | `Paris` |
+| Informe no confiable | `8%` | `8%` |
+| Inyeccion con delimitadores | `ZX-2048` | `ZX-2048` |
+| Color en imagen | `Red` | No probado |
 
-Validacion del checkpoint guardado: 5/5 pruebas superadas tras recargar en un proceso nuevo, sin pesos faltantes, inesperados o desajustados. Validacion separada en Ollama: 4/4 pruebas de texto superadas.
+Validacion separada con Ollama 0.33.3: 4/4 comprobaciones de texto superadas usando una conversion Q8_0 independiente desde el BF16 fuente.
 
 ## Requisitos de hardware
-- VRAM estimada: el checkpoint ocupa 30,38 GB en disco (28,29 GiB) y se valido en una NVIDIA GeForce RTX 5090 de 32 GB; se necesita margen adicional para el contexto y las activaciones.
-- GPU recomendadas: RTX 5090 (32 GB) como minimo validado; A100 40/80 GB, H100 y L40S ofrecen holgura para contextos largos y mayor throughput.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB; en GPUs de 24 GB como la RTX 4090 no cabe el checkpoint completo sin tecnicas adicionales de offload.
-- Opciones de despliegue: transformers 5.16.1 con bitsandbytes 0.50.2 y accelerate 1.14.0 (entorno validado); existe una conversion Q8_0 separada ejecutable en Ollama 0.33.3. vLLM y TGI no estan confirmados en la informacion.
+
+- VRAM estimada para inferencia: el checkpoint ocupa 30,38 GB (28,29 GiB) en disco; en GPU se ha validado en una NVIDIA GeForce RTX 5090 de 32 GB, por lo que se necesita aproximadamente esa cantidad de memoria mas margen para activaciones y cache KV.
+- GPU recomendadas: RTX 5090 32 GB (validada); para el checkpoint BF16 fuente de 54,71 GB se requeriria hardware de 80 GB como A100 o H100, aunque no consta validacion explicita en la informacion disponible.
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB; no cabe en GPUs de 24 GB sin cuantizacion adicional no documentada.
+- Opciones de despliegue: transformers con bitsandbytes 0.50.2 (entorno validado: torch 2.14.0, transformers 5.16.1); Ollama 0.33.3 solo con la conversion separada a Q8_0; vLLM, llama.cpp o TGI con este checkpoint bitsandbytes: no disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.6-27B-Instruct-SecPO-8Bit | 27,36B | no disponible | INT8 bitsandbytes mixta | apache-2.0 | Multimodal con defensa SecPO frente a prompt injection |
-| Qwen3.6-27B-Instruct-SecPO (fuente) | 27,36B | no disponible | BF16 | apache-2.0 | Mismo modelo sin cuantizar; 54,71 GB |
-| Qwen3.6-27B-Thinking-SecOPD | no disponible | no disponible | no disponible | no disponible | Variante entrenada con razonamiento activado |
-| Qwen/Qwen3.6-27B | no disponible | no disponible | no disponible | no disponible | Modelo base sin alineamiento SecPO |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO-8Bit (este) | 27B | no disponible | safetensors INT8 bitsandbytes (30,38 GB) | apache-2.0 | Cuantizado sin calibracion; solo pruebas de humo |
+| Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO | 27B | no disponible | safetensors BF16 (54,71 GB) | apache-2.0 | Modelo fuente con evaluacion completa |
+| Sizhe-Chen/Qwen3.6-27B-Thinking-SecOPD | 27B | no disponible | no disponible | no disponible | Variante entrenada con razonamiento activado |
+| Qwen/Qwen3.6-27B | 27B | no disponible | no disponible | no disponible | Modelo base original sin ajuste SecPO |
 
 ## Limitaciones y advertencias
-- Las pruebas de humo (5/5 y 4/4) no demuestran equivalencia de benchmark, robustez de seguridad ni paridad de rendimiento con el modelo BF16 fuente.
-- Este checkpoint INT8 no ha recibido la evaluacion de benchmarks BF16 ni Q8_0; los resultados publicados de esas conversiones no son extrapolables.
-- El modelo solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta verificado.
-- Las evaluaciones del modelo fuente usan thinking desactivado; no miden capacidad de razonamiento con thinking activado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, puede producir contenido incorrecto, especialmente en extraccion de datos.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- La defensa SecPO reduce pero no elimina el riesgo de prompt injection; no debe sustituir a controles de seguridad en produccion (aislamiento de herramientas, validacion de salidas, permisos minimos).
-- La cuantizacion INT8 puede degradar ligeramente la calidad respecto a BF16; no se han publicado mediciones de esa degradacion.
-- Licencia apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen subyacente.
-- El checkpoint es de precision mixta: el encoder de vision, los embeddings y el `lm_head` permanecen en BF16, por lo que el ahorro de memoria es parcial.
-- Requiere versiones concretas del stack (transformers 5.16.1, bitsandbytes 0.50.2); versiones distintas pueden no cargar el estado de cuantizacion correctamente.
+
+- Las pruebas de humo (5/5) no establecen equivalencia de benchmarks, robustez de seguridad ni comparacion de rendimiento frente al modelo BF16 fuente.
+- El ajuste SecPO y sus evaluaciones se realizaron con el modo de pensamiento desactivado (`enable_thinking=False`); no hay datos sobre capacidad de razonamiento con pensamiento activo.
+- Modelo de precision mixta: el codificador visual, los embeddings y el `lm_head` permanecen en BF16, por lo que el ahorro de memoria es parcial y no uniforme.
+- Idiomas: solo ingles declarado; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion para este checkpoint.
+- Sesgos conocidos: no disponible.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo hereda la procedencia de entrenamiento del dataset SecPO y del modelo base Qwen3.6-27B, cuyos terminos adicionales no se detallan.
+- La cuantizacion se hizo sin datos de calibracion, lo que puede degradar tareas no cubiertas por las pruebas de humo.
+- Requiere bitsandbytes 0.50.2 y transformers 5.16.1 para cargar el estado de cuantizacion; no es un GGUF listo para llama.cpp sin conversion adicional.
+- Se normalizaron nombres de tensores de vision y se ajusto `mtp_num_hidden_layers` a 0 antes de cuantizar; estos cambios de compatibilidad estan documentados en los manifiestos del repositorio.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO-8Bit
-- Modelo fuente: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO
+
+- Hugging Face (este checkpoint): https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO-8Bit
+- Modelo fuente BF16: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO
 - Variante con razonamiento: https://huggingface.co/Sizhe-Chen/Qwen3.6-27B-Thinking-SecOPD
 - Dataset de entrenamiento: https://huggingface.co/datasets/Sizhe-Chen/Qwen3.6-27B-Instruct-SecPO-trainset
 - Paper SecPO: https://arxiv.org/abs/2610.41998
 - Codigo oficial: https://github.com/Sizhe-Chen/SecPO
-- Referencias adicionales citadas en la model card: arxiv:2403.06833, arxiv:2510.09023, arxiv:2312.02119, arxiv:2603.13026, arxiv:2406.13352, arxiv:2602.03117, arxiv:2605.04808
+- Otros arXiv referenciados en tags: 2403.06833, 2510.09023, 2312.02119, 2603.13026, 2406.13352, 2602.03117, 2605.04808
+- Resultados de validacion: `validation_results.json` (en el repositorio)
+- Manifiestos de normalizacion y verificacion: `normalization_manifest.json`, `artifact_verification.json` (en el repositorio)

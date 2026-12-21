@@ -2,100 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-150E-12G-Code-GGUF es una cuantización GGUF personalizada del modelo MoE Qwen4-35B-A3B de Qwen, publicada por el usuario Coeloyannisairesearch. Se trata de un build orientado a programación que conserva 150 de los 256 expertos enrutados por capa (8 activos por token) y la capa MTP de borrador integrada, con el objetivo de ejecutarse en torno a 12 GiB de memoria con una ventana de contexto de 65.536 tokens en un Mac Apple Silicon de 24 GB.
+Qwen4-35B-A3B-150E-12G-Code-GGUF es una cuantización GGUF en un único archivo del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario Coeloyannisairesearch. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 256 expertos enrutados por capa, de los cuales esta build conserva 150, seleccionados específicamente para preservar la capacidad de generación de código. Incluye además la capa MTP (multi-token prediction) de borrador integrada para decodificación especulativa.
 
-El modelo base es Qwen4-35B-A3B (licencia Apache 2.0), del que este GGUF deriva a través de una cuantización UD-Q2_K_XL de Unsloth. La propuesta del autor es un compromiso explícito: mejora el rendimiento en tareas de programación difíciles frente a alternativas de memoria similar, a costa de una velocidad de generación aproximadamente un 15 % menor y de un conocimiento general claramente inferior.
+La build está diseñada para ejecutarse en aproximadamente 12 GiB de memoria con una ventana de contexto de 65.536 tokens, lo que la hace viable en equipos Apple Silicon de 24 GB. El repositorio ocupa 22,0 GB en disco, aunque la mayor parte corresponde a la tabla de embeddings n-gram por capa, que permanece en el lado de CPU y se lee de disco según necesidad.
 
-Es relevante porque demuestra una técnica de compresión selectiva de expertos en modelos MoE (poda de expertos enrutados) que permite desplegar un modelo de decenas de miles de millones de parámetros en hardware de consumo, manteniendo contexto largo mediante el desplazamiento de la tabla de embeddings n-gram por capa a CPU.
+Es relevante porque propone una estrategia alternativa a las cuantizaciones estándar de baja precisión: en lugar de reducir bits por peso, recorta el número de expertos activos por capa. El autor documenta con detalle sus mediciones y reconoce explícitamente que, para uso general, la cuantización UD-IQ1_M de Unsloth es mejor opción, reservando esta build para cargas centradas en código.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) tipo transformer, con capa MTP de borrador integrada |
-| Parametros totales | 42.696.456.064 (según metadatos del Hub; el autor indica que incluye la tabla de embeddings n-gram por capa) |
-| Parametros activos | 3B (etiqueta A3B); 8 expertos activos por token de los 150 retenidos |
-| Longitud de contexto | 65.536 tokens (medido con caché de contexto de 8 bits) |
-| Tipos de cuantizacion | GGUF; derivado de UD-Q2_K_XL (Unsloth), con caché K/V q8_0 en la configuración de referencia |
-| Idiomas soportados | Inglés y multilingüe (según etiquetas del repo) |
+| Arquitectura | Transformer MoE (Mixture of Experts), 256 expertos enrutados por capa, con capa MTP de borrador integrada |
+| Parámetros totales | 42.696.456.064 (según metadatos del Hub) |
+| Parámetros activos | No disponible (la nomenclatura del modelo indica 3B activos, no confirmado en la información proporcionada) |
+| Longitud de contexto | 65.536 tokens (configuración de referencia documentada) |
+| Tipos de cuantización | GGUF; esta build usa selección de 150 de 256 expertos por capa con tabla de embeddings n-gram por capa; caché KV en q8_0 |
+| Idiomas soportados | Inglés y multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único, 21.963.698.336 bytes) |
+| Formato de pesos | GGUF (archivo único, ~22 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante podada del MoE Qwen4-35B-A3B. En lugar de los 256 expertos enrutados por capa del modelo original, este build retiene 150 expertos por capa con 8 activos por token, lo que reduce el peso en disco y en memoria. Incluye además la capa MTP (multi-token prediction) de borrador integrada, que permite decodificación especulativa dentro de llama.cpp. La mayor parte del tamaño del archivo (unos 22 GB en disco) corresponde a la tabla de embeddings n-gram por capa, que el autor recomienda mantener en el lado de CPU y leer de disco según sea necesario mediante `-ot per_layer_token_embd=CPU`.
+El modelo base es Qwen4-35B-A3B, un transformer con arquitectura MoE de 256 expertos enrutados por capa. Esta build concreta aplica una técnica de poda de expertos: mantiene 150 de los 256 expertos por capa, elegidos para conservar la habilidad de programación, y añade la capa MTP integrada del modelo base para decodificación especulativa. No se trata de una cuantización por reducción de bits, sino de una reducción del número de expertos disponibles.
 
-El autor no documenta un entrenamiento propio: el modelo deriva de una cuantización de terceros (UD-Q2_K_XL de Unsloth) del Qwen4-35B-A3B original, y algunos metadatos se heredan de ella. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO en el modelo base. La innovación técnica destacable es la poda selectiva de expertos enrutados combinada con el desplazamiento de la tabla de embeddings n-gram a CPU para reducir la huella de memoria en inferencia.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La model card menciona el uso de una tabla de embeddings n-gram por capa (`per_layer_token_embd`) que reside en CPU y se lee de disco, lo que explica que el archivo pese 22 GB pese a ejecutarse en ~12 GiB de memoria. El autor indica que la selección de expertos se evaluó contra un conjunto de 80 tareas de programación difíciles creadas después del lanzamiento del modelo base, nunca usadas para construir el archivo.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline text-generation, etiqueta conversational).
-- Programación: especialización declarada en código; el autor reporta 99/160 en tareas de programación difíciles y 142/164 en HumanEval+.
-- Razonamiento con modo thinking: soporta `--reasoning on` y `--reasoning-budget` en llama.cpp (etiquetas think).
-- Tool calling / function calling: evaluado con 400 casos paralelos, con 332/400 de acierto.
-- Capacidades multilingües según las etiquetas del repo (inglés y multilingüe).
-- Compatible con endpoints (etiqueta endpoints_compatible) y con el formato de plantilla Jinja (`--jinja`).
-- Decodificación especulativa mediante la capa MTP de borrador integrada.
-- No se documentan capacidades de visión ni de audio.
+- Generación de texto conversacional en inglés y multilingüe.
+- Generación y resolución de código, con ventaja medida en tareas de programación aisladas con tests.
+- Razonamiento con modo de pensamiento (etiquetas think), con presupuesto configurable mediante `--reasoning-budget`.
+- Tool calling / function calling: evaluado en 400 casos paralelos, con 332 aciertos frente a 342 de UD-IQ1_M.
+- Decodificación especulativa mediante capa MTP integrada.
+- Capacidad multilingüe declarada en los tags del repositorio.
+- No se documentan capacidades de visión, audio ni agentes multi-paso; de hecho, el autor advierte que la evaluación independiente con trabajo multi-paso en terminal dio resultados inferiores.
 
 ## Casos de uso
 
-- Asistente de programación local en estación de trabajo: el modelo puede ejecutarse en un Mac Apple Silicon de 24 GB con 65.536 tokens de contexto, adecuado para editar repositorios grandes y mantener el contexto de varios archivos en una misma sesión.
-- Generación y reparación de código en pipelines de CI/CD: con soporte de tool calling y plantilla Jinja, puede integrarse en flujos automatizados de revisión de código o generación de parches donde la memoria disponible es limitada.
-- Agentes de código multi-paso: la combinación de tool calling, modo thinking con presupuesto de 2.048 tokens y contexto largo permite encadenar pasos de razonamiento y llamadas a herramientas en tareas de refactorización.
-- Evaluación y benchmarking de cuantizaciones: el autor publica un arnés reproducible (llama.cpp b13002, temperatura 1.0, top-p 0.95, top-k 20) útil para comparar builds de MoE podados.
-- Prototipado de asistentes de autocompletado de código en entornos con GPU consumer: al caber en torno a 12 GiB, es viable en tarjetas de 16-24 GB o en Apple Silicon.
-- Despliegue en servidor con llama-server: la configuración documentada permite servir el modelo con caché de contexto de 8 bits y presupuesto de razonamiento acotado, útil para entornos de desarrollo internos.
-- No es adecuado para tareas que requieran conocimiento factual amplio: el propio autor recomienda otro build para eso.
+- Generación de código en entornos con memoria limitada: con ~12 GiB de huella y 65.536 tokens de contexto, puede ejecutarse en un Apple Silicon de 24 GB para autocompletado y resolución de problemas de programación aislados, donde la build obtiene 99/160 frente a 78/160 de UD-IQ1_M.
+- Asistencia de programación local sin GPU dedicada: el despliegue con llama.cpp y la tabla de embeddings en CPU permite usar el modelo en portátiles con memoria unificada, manteniendo el contexto largo necesario para repositorios medianos.
+- Evaluación de estrategias de poda de expertos: útil para investigadores que quieran comparar selección de expertos frente a cuantización por bits en modelos MoE, dado que el autor publica metodología y resultados detallados.
+- Tool calling en pipelines de automatización: los 332/400 casos resueltos permiten integrarlo en flujos que requieran invocación de funciones, aunque con rendimiento ligeramente inferior a UD-IQ1_M.
+- Experimentación con decodificación especulativa: la capa MTP integrada permite probar configuraciones de borrador en llama.cpp sin añadir un modelo draft separado.
+- Prototipado de asistentes conversacionales en inglés: el modelo soporta conversación multi-turno con contexto de 65.536 tokens, adecuado para prototipos donde la memoria es la restricción principal.
+- No recomendado para recuperación factual amplia: el autor indica explícitamente que para conocimiento general conviene usar UD-IQ1_M (50/60 frente a 36/60 en MMLU-Pro con pensamiento limitado).
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor (llama.cpp b13002, Apple M5 24 GB, presupuesto de thinking de 2.048 tokens, caché de contexto de 8 bits, temperatura 1.0, top-p 0.95, top-k 20):
+Mediciones del autor en llama.cpp b13002, Apple M5 de 24 GB, caché de contexto de 8 bits, presupuesto de pensamiento de 2.048 tokens salvo indicación contraria. Muestreo: temperatura 1.0, top-p 0.95, top-k 20, min_p 0, sin penalización de presencia.
 
-| Metrica | Este build | UD-IQ1_M (stock, memoria similar) | Qwen4-35B-A3B-192E-11G-GGUF (release anterior) |
+| Métrica | Esta build | UD-IQ1_M | 192E-11G (release anterior) |
 |---|---|---|---|
 | Memoria a 65.536 de contexto | 12.010 MiB | 12.196 MiB | 10.957 MiB |
 | Velocidad (tokens/s, generación) | 37,4 | 44,2 | 41,4 |
-| Programación difícil, 80 tareas × 2 semillas | 99 / 160 | 78 / 160 | 75 / 160 |
-| Tareas de programación difícil resueltas al menos una vez (de 80) | 64 | 46 | 46 |
-| Tool calls, 400 casos paralelos, 1 semilla | 332 / 400 | 342 / 400 | 341 / 400 |
-| HumanEval+ (164), contexto 32.768 | 142 / 164 | — | 141 / 164 |
-| MMLU-Pro (60 preguntas), contexto 32.768 | 36 / 60 | 50 / 60 | 44 / 60 |
+| Hard coding, 80 tareas × 2 semillas | 99/160 | 78/160 | 75/160 |
+| Tareas de hard coding resueltas al menos una vez (de 80) | 64 | 46 | 46 |
+| Hard coding, primeras 20 tareas, pensamiento sin límite | 19/20 | 13/20 | — |
+| Tool calls, 400 casos paralelos | 332/400 | 342/400 | 341/400 |
+| HumanEval+ (164), contexto 32.768 | 142/164 | — | 141/164 |
+| MMLU-Pro (60 preguntas), contexto 32.768 | 36/60 | 50/60 | 44/60 |
+| MMLU-Pro (60 preguntas), pensamiento sin límite | 38/60 | 52/60 | — |
 
-El autor reporta que la mejora en programación difícil frente a UD-IQ1_M es de +21 de 160 (intervalo bootstrap del 95 % de +7 a +35, p = 0,007 con test exacto de sign-flip) y frente al release anterior de +24 de 160 (intervalo +10 a +38, p = 0,002). En tool calls la diferencia de -10 sobre 400 no es concluyente (p = 0,27) y el autor indica que no se demuestra equivalencia. En MMLU-Pro el modelo es claramente inferior (36 frente a 50 de UD-IQ1_M). El autor advierte que los resultados provienen de un único arnés, una única máquina y un único conjunto de preguntas por fila, sin holdout congelado.
+El autor reporta que la ventaja en hard coding frente a UD-IQ1_M es de +21 de 160 con intervalo bootstrap del 95 % de +7 a +35 y p = 0,007 en test exacto de signos. La desventaja en MMLU-Pro sin límite de pensamiento es de 38/60 frente a 52/60, con p = 0,003. Una prueba ciega independiente publicada por un lector no reprodujo la ventaja en código y situó esta build por detrás de UD-IQ1_M en conjunto.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: en torno a 12 GiB (12.010 MiB medidos) con contexto de 65.536 tokens, caché K/V q8_0 y la tabla de embeddings n-gram en CPU.
-- GPU recomendadas: no se especifican; el autor midió en un Apple M5 de 24 GB. Por huella de memoria, encaja en tarjetas consumer de 16-24 GB (por ejemplo, RTX 4090) si se mantiene la tabla de embeddings en CPU y se usa offload parcial.
-- Cabe en GPU consumer: sí, en el rango de 16-24 GB, con la configuración de offload indicada.
-- Opciones de despliegue: llama.cpp / llama-server (configuración documentada con `-c 65536 -ctk q8_0 -ctv q8_0 -ot per_layer_token_embd=CPU --jinja --reasoning on --reasoning-budget 2048`); el autor menciona además `--load-mode mmap --lazy-mode on --cache-ram 0 -np 1` para las mediciones. No hay datos de vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: 37,4 tokens/s de generación en Apple M5 24 GB, aproximadamente un 15 % más lento que UD-IQ1_M (44,2 tokens/s).
+- VRAM/memoria estimada: ~12 GiB a 65.536 tokens de contexto, medido como huella pico del servidor (chip + proceso) en Apple M5 de 24 GB.
+- GPU recomendadas: no se documentan GPUs dedicadas; las mediciones son en Apple Silicon. Por tamaño, cabría en GPUs consumer de 16 GB o más, pero no hay datos de rendimiento en esas plataformas.
+- Cabe en consumer: sí, en Apple Silicon de 24 GB con la configuración documentada; requiere mantener `per_layer_token_embd` en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server` con `-c 65536 -ctk q8_0 -ctv q8_0 -ot per_layer_token_embd=CPU --jinja --reasoning on --reasoning-budget 2048`). El repositorio está marcado como compatible con endpoints.
+- Latencia y throughput: 37,4 tokens/s de generación en Apple M5 de 24 GB, aproximadamente un 15 % más lento que UD-IQ1_M (44,2 tokens/s). En hard coding sin límite de pensamiento, ~155 s por tarea frente a 113 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria (65.536 ctx) | Programación difícil | MMLU-Pro | Licencia |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-150E-12G-Code-GGUF | 42,7B totales / 3B activos (150 de 256 expertos) | 65.536 | 12.010 MiB | 99 / 160 | 36 / 60 | Apache 2.0 |
-| UD-IQ1_M (Qwen4-35B-A3B stock) | MoE base, 256 expertos | no disponible en la información | 12.196 MiB | 78 / 160 | 50 / 60 | Apache 2.0 |
-| Qwen4-35B-A3B-192E-11G-GGUF | 192 de 256 expertos, 8 activos | 65.536 | 10.957 MiB | 75 / 160 | 44 / 60 | Apache 2.0 |
-
-Los tres builds comparten modelo base y licencia; la diferencia está en el número de expertos retenidos, la memoria y el equilibrio entre programación y conocimiento general. El build de 150 expertos gana en programación difícil y pierde claramente en MMLU-Pro y algo de velocidad.
+| Modelo | Parámetros | Contexto | Hard coding | MMLU-Pro | Licencia |
+|---|---|---|---|---|---|
+| Esta build (150E-12G-Code) | 42,7B totales | 65.536 | 99/160 | 36/60 (38/60 sin límite) | Apache 2.0 |
+| Qwen4-35B-A3B UD-IQ1_M (Unsloth) | ~35B (cuantizado IQ1_M) | 65.536 | 78/160 | 50/60 (52/60 sin límite) | Apache 2.0 (modelo base) |
+| Qwen4-35B-A3B-192E-11G-GGUF | 42,7B totales | No disponible | 75/160 | 44/60 | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Conocimiento general degradado: 36/60 en MMLU-Pro frente a 50/60 del build stock; el autor recomienda otro build si se necesita recuerdo factual amplio.
-- Velocidad inferior: aproximadamente un 15 % más lento que UD-IQ1_M.
-- Tool calling: la evaluación no demuestra equivalencia con el build stock (diferencia de 10 casos sobre 400, p = 0,27).
-- Riesgo de alucinación: no se han publicado tasas de alucinación; la poda de expertos y el conocimiento general reducido pueden aumentar el riesgo en dominios factuales.
-- Metadatos heredados: el recuento de parámetros y la etiqueta de tamaño "256x23B" se leen de metadatos heredados y de la tabla de embeddings n-gram, no reflejan exactamente los expertos retenidos.
-- Evaluación limitada: un único arnés, una única máquina y un único conjunto de preguntas por fila, sin holdout congelado.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- Requiere configuración específica de llama.cpp (offload de la tabla de embeddings a CPU) para mantenerse cerca de 12 GiB; sin ella la huella de memoria crece.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria independiente.
+- El propio autor recomienda UD-IQ1_M para uso general a 12 GB: esta build solo destaca en código.
+- Una prueba ciega independiente no reprodujo la ventaja en código y la situó por detrás de UD-IQ1_M en conjunto.
+- En conocimiento general (MMLU-Pro) la brecha es de 14 puntos con pensamiento limitado y de 14 puntos sin límite, con p = 0,003.
+- Sin límite de pensamiento, la build genera mucho más texto en preguntas de conocimiento: mediana de ~1.880 tokens frente a ~420, y 7 de 60 respuestas agotaron el límite de 32.768 tokens sin terminar.
+- La ventaja en tool calling no está demostrada: 332/400 frente a 342/400, p = 0,27.
+- Las tareas de hard coding son problemas aislados con tests; no cubren trabajo multi-paso en terminal, donde la evaluación independiente da resultados inferiores.
+- La mayoría de puntuaciones se midieron con el pensamiento limitado a 2.048 tokens, lo que afectó a 116 de 160 intentos en esta build.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; la debilidad en MMLU-Pro sugiere menor fiabilidad en recuperación factual.
+- Licencia Apache 2.0: permite uso comercial, pero las restricciones del modelo base Qwen/Qwen4-35B-A3B deben verificarse por separado.
+- El archivo debe ejecutarse con la tabla de embeddings en CPU; moverla a GPU elevaría la memoria muy por encima de 12 GiB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Coeloyannisairesearch/Qwen4-35B-A3B-150E-12G-Code-GGUF
-- Release anterior: https://huggingface.co/Coeloyannisairesearch/Qwen4-35B-A3B-192E-11G-GGUF
-- Modelo base: Qwen/Qwen4-35B-A3B (referenciado en los metadatos; no se proporciona URL directa en la información disponible)
+- Repositorio Hugging Face: https://huggingface.co/Coeloyannisairesearch/Qwen4-35B-A3B-150E-12G-Code-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Release anterior del autor: https://huggingface.co/Coeloyannisairesearch/Qwen4-35B-A3B-192E-11G-GGUF
+- Cuantización de referencia UD-IQ1_M de Unsloth: no disponible en la información proporcionada
+- Paper, blog o demo: no disponible en la información proporcionada

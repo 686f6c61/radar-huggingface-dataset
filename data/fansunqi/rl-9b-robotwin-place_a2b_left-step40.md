@@ -2,84 +2,96 @@
 
 ## Resumen
 
-RL-9B-RoboTwin-place_a2b_left-step40 es un checkpoint de aprendizaje por refuerzo (GRPO online) obtenido a partir del modelo Fast-RUA-9B-SFT, desarrollado por el usuario fansunqi sobre la base de Haodong082399/Fast-RUA-9B-SFT. El modelo parte de Qwen3.5-9B y esta especializado en una unica tarea de manipulacion robotica de un solo brazo: `place_a2b_left` dentro del entorno de simulacion RoboTwin 2.0. Se trata de un modelo multimodal image-text-to-text orientado a agentes roboticos ("robot-use-agent"), que recibe observaciones visuales y texto y emite decisiones de accion en tiempo real.
+RL-9B-RoboTwin-place_a2b_left-step40 es un checkpoint de aprendizaje por refuerzo (GRPO online) derivado de Fast-RUA-9B-SFT, un modelo de 9.409.813.744 parametros basado en Qwen3.5-9B orientado a robotica y agentes de uso de robot (robot-use-agent). Lo publica el usuario fansunqi en Hugging Face con licencia Apache 2.0 y pipeline image-text-to-text, lo que indica que consume imagenes y texto para producir decisiones de accion en entornos embodied.
 
-El checkpoint corresponde al paso 40 de entrenamiento GRPO y no cuenta con evaluacion oficial de 100 semillas; la tasa base de desarrollo reportada es de aproximadamente un 47% (6/10). Su relevancia es fundamentalmente investigadora: documenta el proceso de RL sobre un agente robotico multimodal y sirve como referencia reproducible para experimentos de refuerzo en tareas de manipulacion. Con 9.409.813.744 parametros y un tamano de repositorio de 19.8 GB en formato safetensors, esta pensado para integrarse en el pipeline de evaluacion 3D `rua_harness` del proyecto Fast-RUA.
+El checkpoint corresponde al paso 40 de GRPO sobre la tarea `place_a2b_left` del benchmark RoboTwin 2.0: manipulacion de un brazo con un limite de 400 pasos por episodio. El autor reporta un 91 % de exito en el protocolo oficial de 100 semillas de RoboTwin 2.0 (test100 filtrado por expertos, instrucciones no vistas, modo non-thinking), frente al 47 % del modelo base SFT Fast-RUA-9B-SFT. Es relevante porque demuestra una mejora sustancial de una politica robotica mediante RL con recompensa binaria terminal, sin cambiar la arquitectura del modelo.
+
+Se trata de un checkpoint de investigacion de una sola tarea, no de un modelo generalista: su utilidad esta acotada al pipeline de Fast-RUA y a la tarea concreta de manipulacion para la que fue entrenado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3.5-9B), image-text-to-text |
+| Arquitectura | Transformer multimodal (Qwen3.5-9B, image-text-to-text); detalles internos no disponibles |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (presupuesto de episodio MAX_PROMPT=20480, MAX_RESPONSE=8192) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como ventana nominal; el entrenamiento usa MAX_PROMPT=20480 y MAX_RESPONSE=8192 como presupuesto de episodio completo |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 19,8 GB |
+| Modelo base | Haodong082399/Fast-RUA-9B-SFT |
+| Checkpoint | GRPO step 40 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen3.5-9B, un transformer multimodal que procesa entradas de imagen y texto y genera texto. Sobre esa base se aplico primero un ajuste supervisado (SFT) con co-entrenamiento VQA en proporcion 50:50 (modelo Fast-RUA-9B-SFT) y despues un ajuste por refuerzo online con GRPO, usando filtro de grupo DAPO y centrado de puntuaciones sobre el motor verl + Ray de Fast-RUA. La recompensa es binaria y terminal: exito o fracaso de la tarea segun el comprobador de exito de RoboTwin.
+El modelo parte de Fast-RUA-9B-SFT, descrito en la model card como Qwen3.5-9B con SFT y co-entrenamiento VQA en proporcion 50:50. Sobre esa base se aplica GRPO online (con filtro de grupo DAPO y centrado de puntuaciones) implementado en el motor Fast-RUA verl + Ray. La recompensa es binaria y terminal: exito o fracaso de la tarea segun el comprobador de exito de RoboTwin, sin recompensas intermedias.
 
-El entrenamiento se ejecuto con parametros completos en FSDP8 / Ulysses-SP4 sobre 8 GPU A100-40GB. El rollout empleo replicas de vLLM con TP1, escenas SAPIEN de RoboTwin y percepcion 3D con SAM3. El modelo opera en modo no-thinking (`enable_thinking=false`), con decisiones de accion concisas en tiempo real, y un presupuesto de episodio de MAX_PROMPT=20480 y MAX_RESPONSE=8192 tokens para la completacion del episodio completo. La tarea objetivo es `place_a2b_left` (manipulacion de un solo brazo, limite de 400 pasos).
+El actor se entrena con parametros completos usando FSDP8 y Ulysses-SP4 sobre 8 GPU A100 de 40 GB; el rollout se genera con replicas vLLM TP1 junto con escenas SAPIEN de RoboTwin y percepcion 3D SAM3. El entrenamiento y la evaluacion se ejecutan en modo non-thinking (`enable_thinking=false`), con decisiones de accion concisas en tiempo real. El presupuesto por episodio es MAX_PROMPT=20480 y MAX_RESPONSE=8192 tokens, y la tarea tiene un limite de 400 pasos.
 
 ## Capacidades
 
-- Generacion multimodal image-text-to-text: recibe observaciones visuales y texto y produce decisiones de accion.
-- Razonamiento orientado a agentes roboticos ("robot-use-agent") en modo no-thinking para latencia baja.
-- Planificacion de acciones en tareas de manipulacion de un solo brazo (tarea `place_a2b_left`).
-- Integracion con pipelines de evaluacion 3D (`rua_harness`) y percepcion con SAM3.
+- Decision de accion robotica multimodal: recibe imagenes y texto y emite acciones para manipulacion de un brazo.
+- Agente de uso de robot (robot-use-agent) dentro del harness `rua_harness` de Fast-RUA.
+- Razonamiento de episodio multi-paso: planificacion y ejecucion de hasta 400 pasos por episodio con presupuesto de hasta 8192 tokens de respuesta.
+- Modo non-thinking para respuestas concisas y latencia baja en bucle de control.
+- Soporte de instrucciones en lenguaje natural no vistas durante el entrenamiento (segun el protocolo de evaluacion test100).
+- Capacidad VQA heredada del co-entrenamiento 50:50 del modelo base SFT.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades de vision, audio o thinking mode: vision si (entrada de imagen); thinking mode desactivado explicitamente; audio no disponible.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje por refuerzo para robotica: el checkpoint sirve como referencia intermedia (paso 40) para comparar curvas de aprendizaje GRPO en la tarea `place_a2b_left` frente a la base SFT.
-- Evaluacion reproducible en simulacion: se puede cargar en el pipeline `rua_harness` de Fast-RUA para reproducir el protocolo de evaluacion 3D con escenas SAPIEN y percepcion SAM3.
-- Generacion de politicas de manipulacion de un solo brazo: el modelo emite decisiones de accion paso a paso con un limite de 400 pasos por episodio, adecuado para tareas de pick-and-place en entornos simulados.
-- Desarrollo de agentes roboticos multimodales: sirve como punto de partida para experimentos de co-entrenamiento VQA y refuerzo sobre modelos Qwen3.5-9B.
-- Estudio de recompensas binarias terminales: permite analizar el efecto de recompensas binarias y filtros DAPO en la estabilidad del entrenamiento GRPO.
-- Base para ajuste fino en tareas relacionadas: al estar bajo licencia Apache 2.0 y en formato safetensors, puede reutilizarse como inicializacion para otras tareas de manipulacion en RoboTwin.
+- Manipulacion robotica de un brazo en simulacion: ejecutar la tarea `place_a2b_left` de RoboTwin 2.0 con el pipeline SAPIEN + SAM3 + vLLM, donde el checkpoint alcanza el 91 % de exito en el protocolo oficial de 100 semillas.
+- Investigacion en RL para robotica: servir como referencia reproducible de GRPO online con recompensa binaria terminal sobre un modelo VLA de 9B, comparando el paso 40 frente al SFT base (47 %).
+- Punto de partida para fine-tuning en tareas cercanas: reutilizar los pesos como inicializacion para otras tareas de manipulacion de RoboTwin, aprovechando que la licencia Apache 2.0 permite modificacion y redistribucion.
+- Evaluacion de pipelines de percepcion 3D: medir el impacto de SAM3 y de las representaciones 3D en el exito de la politica dentro de `rua_harness`.
+- Estudio de presupuestos de contexto en agentes embodied: analizar el efecto de MAX_PROMPT=20480 y MAX_RESPONSE=8192 en la calidad de las decisiones a lo largo de episodios de 400 pasos.
+- Benchmarking de infraestructura de rollout: usar las replicas vLLM TP1 con escenas SAPIEN para medir throughput y latencia de un bucle cerrado de agente robotico.
+- Docencia y divulgacion: ilustrar un caso completo de SFT seguido de RL con verificacion automatica de exito en robotica simulada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se ejecuto la evaluacion oficial de 100 semillas de RoboTwin para este checkpoint y que la tasa base de desarrollo es de aproximadamente un 47% (6/10).
+| Benchmark | Metrica | RL-9B-RoboTwin-place_a2b_left-step40 | Fast-RUA-9B-SFT (base) |
+|---|---|---|---|
+| RoboTwin 2.0 `place_a2b_left` | Tasa de exito, protocolo oficial 100 semillas (test100, instrucciones no vistas, non-thinking) | 91 % | 47 % |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 9.409.813.744 parametros en safetensors (19.8 GB de repositorio) se requiere al menos el tamano de los pesos en precision completa o reducida.
-- GPU recomendadas: el entrenamiento se realizo sobre 8 GPU A100-40GB con FSDP8; para inferencia se usaron replicas de vLLM con TP1.
-- Cabe en GPU consumer: no disponible en la informacion proporcionada.
-- Opciones de despliegue: transformers (libreria declarada), vLLM (usado en rollout), pipeline `rua_harness` de Fast-RUA. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en precision completa (bf16/fp16): alrededor de 19 GB solo para pesos, mas cache KV y memoria de activaciones; el repositorio ocupa 19,8 GB.
+- Entrenamiento reportado por el autor: 8 GPU A100 de 40 GB con FSDP8 y Ulysses-SP4, mas replicas vLLM TP1 para rollout.
+- GPU recomendadas para inferencia: A100 40/80 GB, H100, o GPUs consumer de 24 GB o mas si se aplica cuantizacion (no se publican variantes cuantizadas).
+- Cabe en GPU consumer: previsiblemente en RTX 4090 (24 GB) en bf16 con margen ajustado, y en tarjetas de 16 GB solo con cuantizacion no oficial; no hay datos confirmados.
+- Opciones de despliegue: transformers (libreria declarada), vLLM (usado en el entrenamiento para rollout con TP1); no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El modo non-thinking busca decisiones concisas en tiempo real, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en `place_a2b_left` | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RL-9B-RoboTwin-place_a2b_left-step40 | 9.409.813.744 | No disponible | ~47% tasa base (6/10), sin eval oficial 100 semillas | Apache 2.0 | Hugging Face |
-| Fast-RUA-9B-SFT (modelo base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen3.5-9B (arquitectura base) | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas de la misma categoria mas alla del modelo base y la arquitectura subyacente.
+| RL-9B-RoboTwin-place_a2b_left-step40 | 9,41 B | Presupuesto de episodio 20480/8192 tokens | 91 % (test100, 100 semillas) | Apache 2.0 | Hugging Face |
+| Fast-RUA-9B-SFT | 9 B (Qwen3.5-9B) | No disponible | 47 % (mismo protocolo) | No disponible en la informacion | Hugging Face |
+| Otros modelos de robotica comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Especializacion extrema: el checkpoint esta entrenado para una unica tarea (`place_a2b_left`) y no se garantiza su generalizacion a otras tareas de manipulacion.
-- Sin evaluacion oficial: no se ejecuto la evaluacion de 100 semillas de RoboTwin; el ~47% reportado es una tasa base de desarrollo (6/10), no un resultado validado.
-- Checkpoint intermedio: corresponde al paso 40 de GRPO, por lo que puede no representar el mejor rendimiento de la curva de entrenamiento.
-- Modo no-thinking: el modelo esta configurado con `enable_thinking=false`, lo que limita su razonamiento explicito a cambio de latencia baja.
-- Idiomas no disponibles: no se especifican los idiomas soportados.
-- Riesgo de alucinacion: no se documenta, pero al ser un modelo multimodal generativo puede producir decisiones de accion incorrectas en entornos fuera de distribucion.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y las dependencias (SAM3, RoboTwin, Qwen3.5) pueden tener sus propias restricciones que deben verificarse.
-- Uso en produccion: es un checkpoint de investigacion para experimentos de RL en simulacion, no un modelo validado para despliegue en robots reales.
+- Checkpoint de una sola tarea: esta especializado en `place_a2b_left` de RoboTwin 2.0 y no se reporta rendimiento en otras tareas ni en entornos reales.
+- Entrenado y evaluado en simulacion (SAPIEN); la transferencia a robot fisico no esta validada.
+- Modo non-thinking forzado durante el entrenamiento y la evaluacion; el comportamiento con etiquetas think activadas no esta documentado.
+- Riesgo de alucinacion en las decisiones de accion: la recompensa es binaria y terminal, sin senal intermedia, lo que puede producir politicas fragiles fuera de la distribucion de entrenamiento.
+- Idiomas soportados no disponibles; no se garantiza un comportamiento multilingue.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas.
+- Es un checkpoint de investigacion (paso 40 de GRPO) con 31 descargas y 0 likes; no hay garantia de mantenimiento ni de soporte.
+- Requiere el pipeline especifico de Fast-RUA (`rua_harness`, SAM3, escenas SAPIEN) para reproducir los resultados; fuera de ese entorno el uso no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fansunqi/RL-9B-RoboTwin-place_a2b_left-step40
+- Modelo en Hugging Face: https://huggingface.co/fansunqi/RL-9B-RoboTwin-place_a2b_left-step40
 - Modelo base: https://huggingface.co/Haodong082399/Fast-RUA-9B-SFT
-- Repositorio de codigo Fast-RUA: https://github.com/roboterax/Fast-RUA
+- Codigo Fast-RUA: https://github.com/roboterax/Fast-RUA
 - Paper (arXiv:2612.06021): https://arxiv.org/abs/2612.06021

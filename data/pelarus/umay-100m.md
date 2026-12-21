@@ -2,94 +2,103 @@
 
 ## Resumen
 
-UMAY 100M es un modelo de lenguaje causal (decoder-only Transformer) de aproximadamente 100 millones de parámetros entrenado desde cero para turco por el desarrollador Pelarus. No utiliza pesos preentrenados ni vocabulario de terceros: tanto la arquitectura como el tokenizador BPE (29.584 piezas) y el bucle de entrenamiento se escribieron específicamente para este proyecto, con código publicado en GitHub.
+UMAY 100M es un modelo de lenguaje causal (decoder-only Transformer) de aproximadamente 100 millones de parámetros entrenado desde cero para turco por el autor Pelarus. No utiliza pesos preentrenados de terceros ni un vocabulario heredado: la arquitectura, el tokenizador BPE turco de 29.584 piezas y el bucle de entrenamiento se escribieron específicamente para el proyecto (según la model card, generados por el modelo Astra 6.3).
 
-El checkpoint disponible corresponde al paso 62.500 de la primera época (960 millones de tokens de un total previsto de 1.000 millones), con una pérdida de validación mixta de 3,196 nats/token. Es un modelo base sin ajuste por instrucciones (SFT), orientado a investigación y experimentación con modelos pequeños en turco, no a producción. Su relevancia radica en ser un ejercicio reproducible de entrenamiento desde cero en un único GPU NVIDIA L4 de Google Colab, con documentación detallada de datos, hiperparámetros y curvas de validación.
+El checkpoint publicado corresponde al paso 62.500 de la primera época (960M tokens de un total previsto de 1.000M), con una pérdida de validación mixta de 3,196 nats/token. La primera época se completó en el paso 65.105 con una pérdida mixta de 3,185, aunque ese checkpoint final aún no estaba subido al repositorio en el momento de la consulta.
+
+Su relevancia radica en ser un ejemplo reproducible de entrenamiento desde cero de un modelo pequeño y totalmente abierto (Apache-2.0) para un idioma con menor representación en los corpus habituales, ejecutable en una única GPU de consumo o en una NVIDIA L4 de Colab. Es un modelo base sin ajuste de instrucciones (SFT), pensado para investigación y experimentación más que para producción directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only: 8 capas, 14 cabezas, dimensión oculta 896, FF 3.264, GELU, pre-LayerNorm, embeddings posicionales aprendidos |
+| Arquitectura | Decoder-only Transformer (8 capas, 14 cabezas, dimensión oculta 896, FFN 3.264, GELU, pre-LayerNorm, embeddings posicionales aprendidos) |
 | Parametros totales | 100.000.000 (embeddings de entrada y salida compartidos) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32; el autor no documenta cuantizaciones) |
+| Tipos de cuantizacion | no disponible (solo se publica fp32; el autor no documenta cuantizaciones) |
 | Idiomas soportados | turco (tr) |
-| Licencia | Apache-2.0 (los pesos; las condiciones de atribución de las fuentes de datos siguen vigentes) |
-| Formato de pesos | safetensors (fp32, 400 MB), solo pesos; no usa clases de `transformers` |
+| Licencia | Apache-2.0 (los corpus de origen mantienen sus propias condiciones de atribución) |
+| Formato de pesos | safetensors (fp32, ~400 MB), solo pesos; sin integración con `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer decoder-only clásico de 8 capas con 14 cabezas de atención, dimensión oculta de 896 y capa feed-forward de 3.264 unidades con activación GELU, normalización pre-LayerNorm y embeddings posicionales aprendidos. El vocabulario es un BPE propio de 29.584 piezas entrenado sobre texto turco, con el token de fin de documento en el índice 0. Los embeddings de entrada y salida están atados (compartidos), lo que explica que el recuento total sea de 100 millones de parámetros.
+El modelo es un Transformer decoder-only estándar de 8 capas con 14 cabezas de atención, dimensión oculta de 896 y capa feed-forward de 3.264 unidades con activación GELU, normalización pre-LayerNorm y embeddings posicionales aprendidos. El tokenizador es un BPE propio de 29.584 piezas entrenado exclusivamente sobre texto turco, con el token de fin de documento fijado en el índice 0. Los embeddings de entrada y salida están atados (weight tying), lo que explica el recuento total de 100M parámetros.
 
-El entrenamiento se realizó sobre 1.000 millones de tokens de entrenamiento y 4,8 millones de validación, con una distribución aproximada de web (FineWeb-2 turco) 41 %, conversación e instrucciones 20 %, textos de conocimiento (Wikipedia, DergiPark) 19 %, novela 13 %, relatos 7 % y cuentos, poesía y ensayo menos del 1 %. Se usó AdamW con AMP en fp16, clipping de gradientes, tasa de aprendizaje con decaimiento de raíz cuadrada inversa y lotes de 15 × 1.024 tokens por paso, a 2,61 pasos/s (unos 40.000 tokens/s) en una única NVIDIA L4 de Google Colab, con una época completa de unas 7 horas. La validación se ejecutó cada 500 pasos. En el paso 62.500 la pérdida de entrenamiento (3,24) está cerca de la de validación (3,196), sin señales claras de sobreajuste, y la tasa de repetición de 4-gramas en ejemplos de conversación es del 15,4 %. No se documenta RLHF, DPO ni ajuste por instrucciones.
+El entrenamiento se realizó sobre 1.000M de tokens de entrenamiento y 4,8M de validación, con una distribución aproximada de: web 41% (FineWeb-2 en turco), conversación e instrucciones 20%, textos de conocimiento 19% (Wikipedia, DergiPark), novela 13%, relato 7% y cuentos, poesía y ensayo menos del 1% combinados. Se entrenó en una única NVIDIA L4 de Google Colab con AdamW, AMP en fp16, recorte de gradiente y tasa de aprendizaje con decaimiento inverso de raíz cuadrada, en pasos de 15 × 1.024 tokens, a 2,61 pasos/s (~40.000 tokens/s), completando cada época en unas 7 horas. La pérdida de validación mixta en el paso 62.500 fue 3,196 nats/token, con pérdidas por dominio entre 2,424 (conversación nueva) y 3,718 (texto adicional); la pérdida de entrenamiento (3,24) está próxima a la de validación, sin indicios claros de memorización, y la tasa de repetición de 4-gramas en muestras de conversación es del 15,4%.
 
 ## Capacidades
 
-- Generación de texto en turco en modo continuación y en formato de chat simple (`Kullanıcı: ...\nUMAY:`).
-- Modelo base de preentrenamiento: no tiene ajuste por instrucciones, por lo que no sigue instrucciones de forma fiable.
-- Capacidad limitada de respuesta a preguntas factuales simples, con errores frecuentes según el propio autor.
-- Generación de texto creativo breve (cuentos, relatos, poemas) a partir de un prefijo.
-- Muestreo configurable: temperatura 0,8 y top-k 40 por defecto en el script de ejemplo.
-- No dispone de tool calling, function calling, modo de razonamiento, visión, audio ni capacidades de agente.
-- Multilingüismo: solo turco; el vocabulario y los datos están orientados a `tr`.
+- Generación de texto en turco con contexto de 1.024 tokens.
+- Continuación de texto y finalización de prompts libres (cuentos, artículos, diálogo).
+- Capacidad conversacional básica mediante el formato `Kullanıcı: ...\nUMAY:`, aunque sin ajuste de instrucciones.
+- Modelado de lenguaje general: conocimiento factual limitado procedente de Wikipedia y DergiPark.
+- Generación de texto creativo en turco (relatos, poemas, ensayos, cuentos).
+- No dispone de tool calling ni function calling.
+- No dispone de modo de razonamiento explícito ni etiquetas think.
+- No dispone de capacidades de visión, audio ni multimodalidad.
+- Multilingüismo limitado: entrenado solo en turco; puede producir nombres o fragmentos en inglés por contaminación de datos traducidos (por ejemplo, TinyStories).
 
 ## Casos de uso
 
-- Investigación y docencia sobre entrenamiento desde cero: el repositorio incluye el bucle de entrenamiento, el tokenizador y las curvas de validación, lo que permite reproducir o modificar el pipeline en un GPU de gama media (L4 o similar) en menos de una jornada.
-- Experimentos de tokenización en turco: el BPE de 29.584 piezas entrenado específicamente sobre turco sirve para comparar tasas de compresión y comportamiento morfológico frente a tokenizadores multilingües.
-- Generación de texto creativo de dominio acotado: con prefijos bien elegidos puede producir relatos breves o continuaciones de cuentos, útil como banco de pruebas de decodificación (temperatura, top-k, penalizaciones de repetición).
-- Estudio de repetición y alucinación en modelos pequeños: la tasa de 4-gramas repetidos (15,4 %) y las pérdidas por dominio publicadas permiten medir el efecto de cambios en datos o hiperparámetros.
-- Base para ajuste fino posterior (SFT/DPO): al ser un checkpoint base con licencia Apache-2.0 y pesos en safetensors, se puede partir de él para experimentos de ajuste por instrucciones en turco con datasets propios.
-- Evaluación de despliegue en CPU: con 100 millones de parámetros en fp32 (400 MB) es viable ejecutarlo en CPU para pruebas de latencia y prototipos de integración sin GPU.
+- Investigación sobre entrenamiento desde cero: sirve como referencia reproducible para estudiar el efecto de arquitectura, tokenizador y mezcla de datos en un idioma concreto, ya que todo el código y la configuración están publicados.
+- Generación de texto en turco para prototipos: puede emplearse para completar frases, generar borradores de relatos o artículos breves en entornos de desarrollo donde no se requiere precisión factual.
+- Experimentos de tokenización: el BPE turco de 29.584 piezas permite comparar estrategias de segmentación frente a tokenizadores multilingües en corpus turcos.
+- Base para ajuste posterior (fine-tuning): al ser un modelo base de 100M parámetros y licencia Apache-2.0, es un punto de partida asequible para SFT o LoRA en tareas turcas específicas con recursos limitados.
+- Docencia y formación: su tamaño reducido (400 MB en fp32) y su entrenamiento en una sola GPU de Colab lo hacen adecuado para enseñar el ciclo completo de preentrenamiento de un LM.
+- Evaluación de riesgos en modelos pequeños: útil para medir tasas de repetición, alucinación y sesgo en modelos de baja capacidad entrenados con datos web mixtos.
+- Generación de cuentos y textos cortos: el corpus incluye relatos, cuentos y poesía en turco, por lo que puede producir textos narrativos breves, siempre con revisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo reporta pérdidas de validación por dominio en el paso 62.500:
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta pérdidas de validación por dominio en el paso 62.500:
 
-| Dominio | Pérdida (nat/token) |
-|---|---|
-| Wikipedia | 3,176 |
-| Wikipedia antigua | 3,304 |
-| Conversación | 2,989 |
-| Conversación extra | 2,914 |
-| Conversación nueva | 2,424 |
-| Texto extra | 3,718 |
-| Mixta | 3,196 |
+| Dominio | Pérdida (nats/token) |
+|---|---:|
+| Vikipedi | 3,176 |
+| Eski Vikipedi | 3,304 |
+| Sohbet | 2,989 |
+| Ek sohbet | 2,914 |
+| Yeni sohbet | 2,424 |
+| Ek metin | 3,718 |
+| Karma | 3,196 |
+
+La pérdida mixta del checkpoint final (paso 65.105) fue 3,185 nats/token. No hay datos de MMLU, HumanEval, GSM8K ni de benchmarks turcos específicos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en fp32 para los pesos, más overhead de activaciones y KV cache; en la práctica cabe en cualquier GPU con 1-2 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) o incluso CPU; el autor entrenó en una NVIDIA L4 de Google Colab.
-- Cabe holgadamente en GPU consumer y en CPU; el script `uret.py` admite `cpu` o `cuda`.
-- Opciones de despliegue: no es compatible con `transformers`, vLLM, llama.cpp, Ollama ni TGI de forma directa; el autor proporciona `model.py` y `uret.py` con dependencias de `torch`, `tokenizers`, `safetensors` y `huggingface_hub`.
-- Latencia y throughput: no se documentan cifras de inferencia; en entrenamiento se reportan 2,61 pasos/s y unos 40.000 tokens/s en una L4.
+- VRAM estimada para inferencia: en fp32 los pesos ocupan ~400 MB; con cuantización a fp16/bf16 bajaría a ~200 MB (no publicada por el autor), por lo que cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el autor entrenó en una NVIDIA L4 de Colab y el script de inferencia admite `cpu` o `cuda`.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs integradas con suficiente memoria.
+- Opciones de despliegue: el modelo no usa `transformers`; se ejecuta con los scripts `model.py` y `uret.py` incluidos en el repositorio, con dependencias `torch`, `tokenizers`, `safetensors` y `huggingface_hub`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para inferencia; durante el entrenamiento en una L4 se registraron 2,61 pasos/s (~40.000 tokens/s) con lotes de 15 × 1.024 tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparables (benchmarks) para este modelo ni de alternativas evaluadas en las mismas condiciones en la información proporcionada. A modo orientativo por tamaño y enfoque:
+No se dispone de datos de rendimiento comparables en la información proporcionada. A continuación se comparan características estructurales con alternativas de tamaño similar para turco o multilingües:
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| UMAY 100M | 100 M | 1.024 | Turco | Apache-2.0 | Hugging Face + GitHub |
-| Modelos tipo GPT-2 small | ~124 M | 1.024 | Inglés | MIT | Hugging Face |
-| Modelos tipo TinyLlama | ~1,1 B | 2.048 | Multilingüe | Apache-2.0 | Hugging Face |
+| UMAY 100M | 100M | 1.024 | turco | Apache-2.0 | safetensors (fp32), sin transformers |
+| SmolLM2-135M | 135M | 2.048 | inglés principalmente | Apache-2.0 | safetensors, GGUF, integrado en transformers |
+| Qwen2.5-0.5B | 500M | 32.768 | multilingüe | Apache-2.0 | safetensors, GGUF, integrado en transformers |
+| Turkish GPT-2 (varios) | ~100M-1.5B | 1.024-2.048 | turco | variable | safetensors / GGUF |
 
-La comparación de rendimiento entre ellos no está disponible en la información consultada.
+La comparación de rendimiento no está disponible porque UMAY 100M no publica resultados de benchmarks. Frente a SmolLM2-135M y Qwen2.5-0.5B, UMAY tiene un contexto mucho más corto (1.024 frente a 2.048 y 32.768) y carece de integración con el ecosistema `transformers`, pero está especializado en turco y entrenado íntegramente desde cero.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base de preentrenamiento sin SFT: no sigue instrucciones de forma fiable y produce errores factuales con frecuencia.
-- Riesgo alto de repetición y bucles en la generación (tasa de 4-gramas repetidos del 15,4 % en conversación).
-- Parte de los datos son traducciones o sintéticos; por ejemplo, los cuentos traducidos de TinyStories pueden introducir nombres en inglés como "Lily".
-- Una de las fuentes de novelas lleva etiqueta de contenido adulto; los filtros por palabras clave no garantizan contenido seguro y los filtros de datos personales son limitados.
-- Puede generar texto sesgado, incorrecto o inapropiado; el contenido producido no debe usarse sin verificación.
-- Contexto muy corto (1.024 tokens) y soporte exclusivo de turco.
-- Licencia Apache-2.0 para los pesos, pero las condiciones de atribución de las fuentes de datos siguen siendo aplicables.
-- El checkpoint publicado es intermedio (paso 62.500); el autor indica que el checkpoint final se añadirá más adelante.
+- Es un modelo base sin ajuste de instrucciones (SFT): las respuestas pueden ser incoherentes, con errores factuales frecuentes y bucles de repetición (tasa de 4-gramas repetidos del 15,4% en conversación).
+- Contexto muy corto (1.024 tokens), insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
+- Entrenado solo en turco; no debe esperarse un rendimiento fiable en otros idiomas.
+- Parte del corpus es traducido o sintético: pueden aparecer nombres ingleses (por ejemplo, "Lily") en cuentos generados.
+- Una de las fuentes de novela tiene etiqueta de contenido para adultos; los filtros por palabras clave no garantizan contenido seguro y los filtros de datos personales son limitados.
+- Puede generar texto sesgado, incorrecto o inapropiado; el contenido producido no debe usarse sin verificación humana.
+- La licencia Apache-2.0 cubre los pesos, pero los corpus de origen mantienen sus condiciones de atribución (Wikipedia CC BY-SA 3.0, artículos DergiPark CC BY 4.0, entre otros).
+- El checkpoint publicado es intermedio (paso 62.500); el checkpoint final de la primera época (paso 65.105) aún no estaba disponible en el repositorio.
+- No hay soporte documentado para cuantización, servidores de inferencia estándar ni herramientas de despliegue habituales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Pelarus/umay-100m
-- Repositorio GitHub (código y proceso de entrenamiento): https://github.com/Pelarus/umay-llm
+- Repositorio de código y proceso de entrenamiento: https://github.com/Pelarus/umay-llm

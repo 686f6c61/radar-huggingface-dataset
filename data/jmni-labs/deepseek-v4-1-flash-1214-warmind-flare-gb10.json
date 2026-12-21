@@ -5,7 +5,7 @@
   "author": "JMNI-Labs",
   "url": "https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-FLARE-GB10",
   "created_at": "2026-12-14T23:53:00.000Z",
-  "updated_at": "2026-12-15T21:14:15.000Z",
+  "updated_at": "2026-12-20T10:57:55.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,22 +28,23 @@
     "dgx-spark",
     "sm121",
     "tp4",
+    "mtp7",
     "csf",
     "image-text-to-text",
     "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
     "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
     "license:mit",
     "8-bit",
-    "mxfp4",
+    "fp8",
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 113,
+  "downloads_30d": 119,
   "trending_score": 0,
-  "parameters": 32419890,
-  "parameters_human": "32.4M",
-  "storage_bytes": 522096892424,
-  "storage_human": "522.1 GB",
+  "parameters": 13449241,
+  "parameters_human": "13.4M",
+  "storage_bytes": 836251159119,
+  "storage_human": "836.3 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214, jcartu/WARMIND-1214-Steering-Sidecar",
   "formats": [
@@ -58,31 +59,5 @@
   "renamed_to": "JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10",
   "renamed_at": "2026-12-15T05:06:21.092Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DeepSeek-V4.1-Flash-1017-abliterated-FLARE - Hugging Face",
-      "url": "https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-abliterated-FLARE",
-      "snippet": "It is built with the same settings as Local Inference Lab's DeepSeek-V4.1-Flash-1017-FLARE@gb10 package: CSF expert scales on …"
-    },
-    {
-      "title": "DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10 - Hugging …",
-      "url": "https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10",
-      "snippet": "flare deepseek_v41 deepseek deepseek-v4.1-flash deepseek-v4.1-flash-1214 warmind warmind-1214 warmind-duo steering-sidecar …"
-    },
-    {
-      "title": "DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10 - Hugging …",
-      "url": "https://huggingpeers.co/models/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10",
-      "snippet": "4 days ago · JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10 — model card, files, and related papers on …"
-    },
-    {
-      "title": "JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10",
-      "url": "https://recentmodel.com/models/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10/",
-      "snippet": "Weights safety: prefer safetensors releases. Pickle-format weights (.pt / .bin) and custom code can execute arbitrary code on your …"
-    },
-    {
-      "title": "DeepSeek V4.1 Flash 1214 - lmstudio.ai",
-      "url": "https://lmstudio.ai/models/deepseek-v4.1-flash-1214",
-      "snippet": "About DeepSeek V4.1 Flash 1214 DeepSeek V4.1 Flash 1214 is an open-weight multimodal reasoning model that builds on the …"
-    }
-  ]
+  "sources": []
 }

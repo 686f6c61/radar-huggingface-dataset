@@ -2,111 +2,121 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-WARMIND-FLARE-GB10 es un paquete de inferencia firmado por JMNI-Labs que empaqueta el modelo multimodal DeepSeek-V4.1-Flash-1214 (de DeepSeek) junto con un sidecar de control de dirección (steering) denominado WARMIND-1214, en un formato optimizado para el runtime NVIDIA Hyperflare/Flare. El objetivo es servir el modelo en un clúster de 4 nodos NVIDIA DGX Spark / GB10 (SM121) con paralelismo de tensor TP=4 sobre ConnectX-7 RoCEv2, con una huella de memoria fija de 74,31 GiB por rango y una caché KV de más de 37 millones de tokens.
+DeepSeek-V4.1-Flash-1214-WARMIND-FLARE-GB10 es un paquete de inferencia en produccion, publicado por JMNI-Labs, que empaqueta el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` junto con un sidecar de direccionamiento (`jcartu/WARMIND-1214-Steering-Sidecar`) en un nucleo de ejecucion firmado para el runtime NVIDIA Hyperflare / Flare. No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion cuantizada y optimizada para un hardware muy concreto: cuatro nodos NVIDIA DGX Spark / GB10 (arquitectura SM121, 128 GB de memoria unificada por nodo) interconectados mediante RoCEv2 dual-rail sobre ConnectX-7.
 
-Lo relevante de este empaquetado es que permite alternar por petición HTTP entre el modelo base sin modificar (steering_scale = 0.0) y la variante "dirigida" WARMIND (steering_scale = 1.0), con aislamiento de caché de prefijo por sal, dentro del mismo lote de decodificación. El paquete está cuantizado en MXFP4-CSF con cabezas NVFP4/FP8 y MLA en BF16, e incluye decodificación especulativa MTP con 5 tokens de borrador. Su licencia es MIT, aunque el modelo base pertenece a DeepSeek.
+El interes practico reside en que un unico nucleo TP=4 sirve dos modos seleccionables por peticion HTTP: el modelo stock sin deriva (`steering_scale = 0.0`, con 0.000000 de drift en el top-3 de logprobs) y el modo con direccionamiento WARMIND activo (`steering_scale = 1.0`), ambos dentro del mismo lote de decodificacion en GPU y con aislamiento de cache de prefijo por parametro. El paquete incluye cuantizacion MXFP4-CSF para expertos, cabeza draft NVFP4, cabeza Markov FP8 y MLA en BF16, con decodificacion especulativa MTP adaptativa de hasta 7 tokens draft.
+
+La relevancia actual es de nicho pero clara: demuestra un despliegue de contexto de 1.048.576 tokens sobre hardware de escritorio/edge de NVIDIA con 73.9 GiB de huella GPU fija por rank, 26-30 s de arranque en caliente y soporte de hasta 26.25M de tokens en cache KV respaldada en disco. La licencia es MIT y el repo ocupa 836.3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con MLA; detalles internos del backbone no disponibles |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 1.048.576 tokens (contexto configurado en el runtime) |
-| Tipos de cuantizacion | MXFP4-CSF (escalas de experto comprimidas), NVFP4 (cabeza de borrador), FP8 (cabeza Markov), BF16 (MLA) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con MLA (multi-head latent attention), mezcla de expertos (MoE) y tablas Engram; runtime NVIDIA Hyperflare / Flare |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no debe inferirse) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | MXFP4-CSF (expertos), NVFP4 (cabeza draft), FP8 (cabeza Markov), BF16 (MLA); etiquetas del repo: 8-bit, fp8 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (libreria flare, empaquetado para Hyperflare) |
+| Formato de pesos | safetensors; runtime propio `flare` (Execution ABI 6, RoCE Proxy ABI 15) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 (commit 1589ebaad349c28fa53ee02584ff0b48c1728522) |
+| Sidecar | jcartu/WARMIND-1214-Steering-Sidecar (668.1 KiB, SHA-256 eef3a7cb1d606a58d311ce4ec611592b12ca3ad417dbf4ea783d009582c21b3f) |
+| Hardware objetivo | 4x NVIDIA GB10 (SM121, DGX Spark / ASUS Ascent GX10), RoCEv2 dual-rail CX7, reloj 0-2350 MHz (bin 2333 MHz) |
+| Paralelismo | TP=4 con `--row-shard-prefill`, `--row-shard-attention`, `--packed-prefill`, `--vocabulary-parallel-sampling` |
+| Decodificacion especulativa | DSpark MTP adaptativa, `--mtp-draft-tokens 7` (widths 1..8), capacidad 256, presupuesto de grafo 80 |
+| Concurrencia y prefill | `--max-concurrency 32`, `--prefill-chunk-size 8192`, 5 grafos empaquetados de prefill multi-peticion |
+| Huella GPU fija | 73.9 GiB por rank (557.3 MiB de host mapeado, 140 grafos, 4.929 kernels en 3.373 modulos) |
+| Cache KV | Perfil hibrido: 5.65M tokens (4.8 GiB, 0 B swap); perfil disco: 26.25M tokens (21.9 GiB, 0 B swap) |
+| Arranque en caliente | 26-30 s en los 4 nodos |
+| Runtime requerido | `flare` v0.7.7 o superior |
+| Stack upstream | hyperflare-inference 651d2b7, hyperflare-recipes 833a3a5, flashinfer 99b0b71d, torch 2.14.1+cu132, triton 3.8.0 |
+| Firma del publicador | JMNI-Labs Ed25519 (SHA-256 db3c7645da6e0e04b4ca6dcc031286f476827d15d58b461d6db522f966f2d44d) |
+| Tamano del repo | 836.3 GB |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El paquete se construye sobre DeepSeek-V4.1-Flash-1214 (commit 1589ebaad349c28fa53ee02584ff0b48c1728522) y añade un sidecar de steering de 668,1 KiB (warmind-1214-steering.safetensors, SHA-256 eef3a7cb...). El runtime emplea paralelismo de tensor TP=4 con sharding por filas en prefill y atención, muestreo paralelo de vocabulario, y decodificación especulativa MTP con 5 tokens de borrador, capacidad especulativa de 192 tokens y presupuesto de grafo de 80, con verificación adaptativa alpha=1.0. Incluye una caché de filas Engram respaldada en disco de 1 GiB.
+El modelo base es un transformer de DeepSeek con atencion latente multi-cabeza (MLA) y capas de mezcla de expertos (MoE), complementadas por tablas Engram que actuan como memoria de contexto extendida. Esta distribucion concreta no entrena pesos nuevos: reempaqueta los pesos del modelo base en un nucleo de ejecucion Flare con cuantizacion mixta (MXFP4-CSF para expertos con compresion de escalas, NVFP4 para la cabeza draft de especulacion, FP8 para la cabeza Markov y BF16 para las capas MLA) y anade un sidecar de direccionamiento de 668.1 KiB que permite activar o desactivar el comportamiento WARMIND por peticion.
 
-La cuantización combina MXFP4-CSF para las escalas de experto, NVFP4 para la cabeza de borrador, FP8 para la cabeza Markov y BF16 para MLA. El paquete se reexportó el 15 de diciembre de 2026 con un parche de FlashInfer (PR #540) que corrige un deadlock de fase mbarrier en el kernel UnifiedPrefillMGKernel en SM121 bajo swa32_pipe. No se dispone de información sobre el dataset de entrenamiento, número de tokens ni si hubo RLHF o DPO.
+La innovacion tecnica del paquete esta en el runtime, no en el modelo: prefill asimetrico sobre RoCEv2 (media atencion y un solo MoE por paso), prefetch de pesos a L2 mediante TMA con ritmo ajustado dentro del poll-RTT de RoCE y de MLA, fusion de mHC post-Y RMSNorm con Sinkhorn oculto en un solo paso de RoCE, flags persistentes de split-K por llamada, prefill en linea W4A8-MX CSF M128 para SM121, y direccionamiento DUO aplicado en linea durante el prefill. La decodificacion especulativa usa MTP adaptativa con hasta 7 tokens draft y capacidad de 256 tokens especulativos, con grafos dedicados para reducir el coste de verificacion. El aislamiento de cache de prefijo por parametro de direccionamiento evita que peticiones con distinto `steering_scale` compartan entradas de cache.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (pipeline image-text-to-text).
-- Modo de pensamiento (thinking) habilitado, según el benchmark Tetris Coding.
-- Decodificación especulativa MTP para acelerar la generación.
-- Control de dirección por petición mediante core_parameters.steering_scale (0.0 = stock, 1.0 = WARMIND).
-- Aislamiento de caché de prefijo por sal de parámetros para mezclar modos en el mismo lote.
-- Capacidad de contexto muy largo (hasta 1.048.576 tokens configurados; needle a 256K verificado).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto y razonamiento de proposito general, heredados del modelo base DeepSeek-V4.1-Flash-1214.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con entrada multimodal.
+- Contexto extremadamente largo: hasta 1.048.576 tokens declarados, con cache KV de 5.65M a 26.25M de tokens segun perfil.
+- Decodificacion especulativa MTP adaptativa con hasta 7 tokens draft por paso y verificacion en lote.
+- Doble modo por peticion: comportamiento stock del modelo base o comportamiento con direccionamiento WARMIND, con aislamiento de cache de prefijo.
+- Servicio concurrente de hasta 32 peticiones simultaneas con grafos de prefill empaquetados multi-peticion.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (idiomas no declarados en el repo).
+- Etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento multimodal de contexto largo: el modelo puede procesar imágenes y texto con ventanas de hasta 1M de tokens, útil para análisis de documentos extensos con figuras o informes técnicos completos.
-- Atención al cliente multi-turno: con 37,2 millones de tokens de capacidad KV y concurrencia máxima de 32, puede mantener muchas conversaciones simultáneas con historial largo sin degradar el throughput.
-- Generación de código en pipelines de CI/CD: el benchmark Tetris Coding con thinking habilitado muestra 120,83 tok/s por petición a C=1, adecuado para tareas de generación y revisión de código.
-- Agentes autónomos con memoria extendida: la caché Engram respaldada en disco de 1 GiB y el contexto de 1M permiten mantener estado entre pasos de un agente de múltiples iteraciones.
-- Evaluación de variantes de comportamiento: la alternancia por petición entre stock y WARMIND permite comparar respuestas del modelo base frente al dirigido en el mismo clúster sin re-desplegar.
-- Procesamiento de documentos legales o científicos: el needle a 256K verificado (TTFT de 20,67 s, 11.881 tok/s) permite recuperar información en corpus muy largos.
-- Servicio de inferencia de alta concurrencia: con 529,2 tok/s agregados a C=32 en contexto 0K, es viable para cargas de producción con muchos usuarios simultáneos.
+- Analisis de documentos extensos en un solo paso: con 1.048.576 tokens de contexto y 251.481 tokens procesados en 19 s de TTFT en frio, el modelo puede ingerir contratos, expedientes o codebases completos sin fragmentacion ni recuperacion externa.
+- Atencion al cliente automatizada de largo alcance: la concurrencia de 32 peticiones y la cache KV de millones de tokens permiten mantener historiales multi-turno muy largos por sesion sin reenviar el contexto completo en cada turno.
+- Procesamiento multimodal en edge: el pipeline `image-text-to-text` sobre cuatro DGX Spark (128 GB de memoria unificada por nodo) permite desplegar analisis de imagen y texto en instalaciones sin centro de datos dedicado.
+- Evaluacion A/B de comportamiento en produccion: el doble modo stock/WARMIND seleccionable por peticion permite comparar el modelo base frente al direccionado en el mismo lote de GPU, con cache de prefijo aislada, sin levantar dos despliegues.
+- Generacion de codigo asistida con contexto de repositorio: el contexto de un millon de tokens y el prefill empaquetado facilitan tareas de autocompletado y revision sobre ficheros y dependencias completas.
+- Investigacion sobre direccionamiento de activaciones: el sidecar de 668.1 KiB y el parametro `steering_scale` ofrecen un punto de control limpio para estudiar efectos de steering con deriva nula verificada en el modo stock.
+- Servicio de inferencia con retencion masiva de prefijos: el perfil High-KV Disk con 26.25M tokens de cache KV y 0 B de swap es adecuado para cargas con prefijos repetidos (prompts de sistema, documentos compartidos) donde el ahorro de prefill domina el coste.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen del clúster de 4× GB10 TP=4 con arranque limpio, doble rail CX7 RoCEv2 y Engram en disco de 1 GiB.
+Datos publicados en la model card para 4x GB10 con TP=4, RoCEv2 dual-rail CX7, reloj 0-2350 MHz y 0 B de swap, en prefill en frio con prosa en ingles y aguja perdida a 256K, perfil hibrido de 25 GiB:
 
-Prefill en frío (llm-decode-bench v0.8.0):
-
-| Contexto | Tokens de prompt | TTFT (s) | tok/s cliente | Notas |
+| Contexto | Tokens de prompt | TTFT | tok/s cliente | Notas |
 |---|---:|---:|---:|---|
-| 8K | 8.190 | 0,86 | 9.548 | LIL 0.9.1 |
-| 32K | 32.253 | 2,86 | 11.290 | 5/5 PASS |
-| 64K | 64.348 | 5,50 | 11.695 | 5/5 PASS |
-| 128K | 128.512 | 11,01 | 11.673 | 5/5 PASS |
-| 256K (needle) | 245.585 | 20,67 | 11.881 | Cold needle PASS |
+| 8K | 7.990 | 0,69 s | 11.632 | Prosa en frio (`cached_tokens=1`) |
+| 32K | 31.974 | 2,46 s | 13.020 | Prosa en frio (`cached_tokens=1`) |
+| 64K | 63.953 | 4,75 s | 13.464 | Prosa en frio (`cached_tokens=1`) |
+| 128K | 127.914 | 9,48 s | 13.493 | Prosa en frio (`cached_tokens=1`) |
+| 256K (aguja) | 251.481 | 19,00 s | no disponible | El dato de tok/s queda truncado en la informacion disponible |
 
-Throughput agregado sostenido (tok/s, temperature=1.0, 20 s):
-
-| Contexto | C=1 | C=2 | C=4 | C=8 | C=16 | C=32 |
-|---|---:|---:|---:|---:|---:|---:|
-| 0K | 76,0 | 115,3 | 174,0 | 261,7 | 363,2 | 529,2 |
-| 8K | 75,1 | 112,2 | 167,7 | 254,5 | 373,0 | 545,1 |
-| 64K | 72,7 | — | — | — | 360,1 | — |
-| 128K | 74,5 | — | — | — | 371,0 | — |
-
-Tetris Coding (max_tokens=16384, thinking activado): 120,83 tok/s mediana por petición a C=1 (pico 121,75, mínimo 117,83, stdev 2,05).
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son las metricas de prefill y TTFT anteriores, mas los tiempos de arranque en caliente (26-30 s) y la reduccion de esperas de Engram de 2,67 s a 0,05 s (factor 50x) al promover una de las dos tablas Engram a RAM del host.
 
 ## Requisitos de hardware
 
-- VRAM: huella fija de 74,31 GiB por rango en 4 nodos (más 478,4 MiB de host mapeado y 1 GiB de caché Engram en disco).
-- GPU recomendadas: 4× NVIDIA GB10 (SM121) en DGX Spark o ASUS Ascent GX10, con doble rail ConnectX-7 RoCEv2.
-- Cabe en GPU de consumo: no; requiere el clúster GB10 de 4 nodos.
-- Despliegue: runtime NVIDIA Hyperflare/Flare (flare run), con flags específicos de memoria, concurrencia y MTP.
-- Arranque en caliente: 24-28 s en los 4 nodos.
-- Caché KV: 37.224.448 tokens (31,0 GiB, 290.816 páginas, 8.805 slots de snapshot compartido).
-- Latencia: TTFT de 0,86 s a 8K y 20,67 s a 256K en frío.
+- Hardware objetivo declarado: 4x NVIDIA GB10 (SM121, DGX Spark o ASUS Ascent GX10), con 128 GB de memoria unificada por nodo e interconexion RoCEv2 dual-rail sobre ConnectX-7.
+- Huella GPU fija: 73.9 GiB por rank, mas 557.3 MiB de host mapeado; el despliegue esta dimensionado para TP=4 sobre los cuatro nodos.
+- VRAM para otras configuraciones: no disponible. El paquete esta construido y firmado especificamente para GB10 SM121 con TP=4; no se documentan perfiles para A100, H100 ni RTX 4090.
+- GPU de consumo: no disponible. No hay evidencia en la informacion proporcionada de que el paquete pueda ejecutarse en GPUs consumer.
+- Opciones de despliegue: exclusivamente el runtime `flare` v0.7.7 o superior (Execution ABI 6, RoCE Proxy ABI 15) con el stack hyperflare-inference, hyperflare-recipes, flashinfer, torch 2.14.1+cu132 y triton 3.8.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Memoria del host: los perfiles recomiendan `--memory-limit=-6GiB` para dejar 5,7-6,6 GiB de margen al sistema operativo por Spark.
+- Cache KV: perfil hibrido de 25 GiB (5.65M tokens, 0 B swap) o perfil disco de 8 GiB (26.25M tokens, 0 B swap); con `--embedding-table-cache-size 2GiB` se alcanzan 33.45M tokens de KV.
+- Latencia y throughput: TTFT de 0,69 s a 19,00 s segun contexto (8K a 256K) y 11.632-13.493 tok/s de cliente en prefill; no se publican cifras de decodificacion por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-WARMIND-FLARE-GB10 | No disponible | 1.048.576 | 529,2 tok/s agregado a C=32 (0K) | MIT | Hugging Face (JMNI-Labs) |
-| DeepSeek-V4.1-Flash-1214 (base) | No disponible | No disponible | No disponible | No disponible | Hugging Face (deepseek-ai) |
-| DeepSeek-V4.1-Flash-1017-abliterated-FLARE | No disponible | No disponible | No disponible | No disponible | Hugging Face (JMNI-Labs) |
-| DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10 | No disponible | No disponible | No disponible | No disponible | Hugging Face (JMNI-Labs) |
+| DeepSeek-V4.1-Flash-1214-WARMIND-FLARE-GB10 (este) | no disponible | 1.048.576 | MIT | Hugging Face, runtime `flare` v0.7.7+ | Paquete TP=4 para 4x GB10 con sidecar de direccionamiento |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Modelo base sin cuantizar ni empaquetar para Flare |
+| jcartu/WARMIND-1214-Steering-Sidecar | 668.1 KiB (sidecar) | no aplica | no disponible en esta ficha | Hugging Face | Sidecar de direccionamiento, no es un modelo autonomo |
+
+No se dispone de datos suficientes en la informacion proporcionada para comparar este paquete con alternativas de la misma categoria (mismo tamano o misma tarea) en parametros, contexto, rendimiento o licencia. Cualquier comparacion con otros modelos de la familia DeepSeek o con despliegues equivalentes en otros hardware requeriria datos que no aparecen en la ficha.
 
 ## Limitaciones y advertencias
 
-- El paquete está diseñado exclusivamente para 4× GB10 SM121 con TP=4; no es portable a otras configuraciones sin reempaquetar.
-- El recuento de parámetros del repo no está verificado; no se debe inferir el tamaño del modelo a partir de él.
-- El modo WARMIND (steering_scale = 1.0) modifica el comportamiento del modelo base; su efecto debe validarse antes de uso en producción.
-- Riesgo de alucinación: no se han publicado métricas de fiabilidad en la información disponible.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- La licencia MIT aplica al empaquetado, pero el modelo base DeepSeek puede tener condiciones propias que deben revisarse.
-- El paquete depende de versiones concretas de Hyperflare, FlashInfer, PyTorch y Triton; cambios de versión pueden romper la compatibilidad.
-- Los benchmarks se han medido en un clúster concreto con arranque limpio; el rendimiento en otros entornos puede variar.
+- El paquete esta atado a hardware y software muy especificos: 4x GB10 SM121 con RoCEv2 dual-rail y `flare` v0.7.7 o superior. No es portable a otras GPUs ni a otros runtimes sin reexportacion.
+- El recuento de parametros del repo no esta verificado; no deben inferirse tamano de pesos ni requisitos de VRAM a partir de el.
+- Los datos de benchmarks publicados cubren solo prefill y TTFT; no hay metricas de calidad (razonamiento, codigo, matematicas) ni de decodificacion, por lo que el rendimiento real en tareas generativas no esta documentado.
+- El benchmark de 256K aparece truncado en la informacion disponible: falta el throughput de cliente para ese caso.
+- El modo WARMIND aplica direccionamiento sobre las activaciones; aunque el modo stock declara 0.000000 de deriva en el top-3 de logprobs, el modo con `steering_scale = 1.0` modifica el comportamiento del modelo y debe validarse por caso de uso antes de produccion.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada; no hay evaluaciones de fidelidad ni de tasas de alucinacion.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible; los benchmarks solo cubren prosa en ingles.
+- Licencia MIT: permisiva para uso comercial, pero el cumplimiento debe verificarse tambien frente a las licencias del modelo base y del sidecar, que no se detallan en esta informacion.
+- El repo ocupa 836.3 GB, lo que implica requisitos de almacenamiento y de transferencia considerables para el despliegue.
+- El arranque en caliente es de 26-30 s en los cuatro nodos; no se documenta el tiempo de arranque en frio.
+- La firma Ed25519 del publicador (JMNI-Labs) debe verificarse antes de ejecutar el nucleo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-FLARE-GB10
+- Repositorio en Hugging Face: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-FLARE-GB10
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Sidecar de steering: https://huggingface.co/jcartu/WARMIND-1214-Steering-Sidecar
-- Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- Parche FlashInfer PR #540: https://github.com/local-inference-lab/flashinfer/pull/540
-- Variante relacionada: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-abliterated-FLARE
-- Variante DUO: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10
+- Sidecar de direccionamiento: https://huggingface.co/jcartu/WARMIND-1214-Steering-Sidecar
+- Runtime NVIDIA Hyperflare / Flare: https://github.com/NVIDIA/hyperflare-inference

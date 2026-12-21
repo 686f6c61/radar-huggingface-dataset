@@ -2,109 +2,106 @@
 
 ## Resumen
 
-SupraLabs-Supra2-100M-Instruct-loom es un paquete de ejecucion para el runtime Loom (AMD ROCm/hrx-system) que empaqueta el checkpoint GGUF F16 del modelo SupraLabs/Supra2-100M-Instruct, un modelo de lenguaje de 100 millones de parametros afinado para instrucciones. Lo publica el usuario loom-draft y su proposito no es distribuir un modelo nuevo, sino ofrecer una version portada del checkpoint original a programas `.loom` y una tarjeta `model.json` que permite servirlo con `loom-serve` o con Lemonade sobre GPU AMD (en concreto, el objetivo declarado es Strix Halo, gfx1151).
+SupraLabs-Supra2-100M-Instruct-loom es un paquete de ejecucion para AMD Loom, generado a partir del checkpoint GGUF sin modificar SupraLabs/Supra2-100M-Instruct (fichero `Supra2-100M-SFT-F16.gguf`, commit `2c90ade`). Lo publica el usuario loom-draft y su proposito no es ofrecer un modelo nuevo, sino portar un modelo de 100 millones de parametros al runtime Loom de ROCm/hrx-system, de modo que pueda servirse con `loom-serve` o con Lemonade en GPUs AMD, en particular en el Ryzen AI Max+ 395 "Strix Halo" (gfx1151).
 
-El modelo subyacente es un transformer de 100M de parametros, con una ventana de contexto declarada de 2.048 tokens por peticion y un limite de salida tambien de 2.048 tokens. Su relevancia es acotada: sirve como caso de prueba de la cadena de herramientas Loom (generacion de kernels, verificacion de correctitud frente a llama.cpp) y como modelo pequeno de chat para entornos con recursos muy limitados, no como alternativa competitiva a modelos de varios miles de millones de parametros.
+El paquete contiene programas `.loom` generados por loom-port (commit `85a695125d`), una tarjeta `model.json`, el tokenizador y la configuracion `llm_config.json`, pero no pesos nuevos: los pesos se descargan del repositorio base. La relevancia actual es acotada y experimental: se trata de un runtime en estado de borrador que las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servir, y las mediciones de rendimiento y las puertas de correccion en Strix Halo aun no se han vuelto a medir.
 
-Hay que subrayar que el paquete esta marcado por el propio autor como "draft runtime": los programas se generaron con un commit concreto de loom-port y no funcionan con la version publicada de hrx-loom 0.3.0 ni con Lemonade sin recompilar `loom-serve`. Ademas, la tarjeta indica que las mediciones de rendimiento y las puertas de correctitud no se han vuelto a medir.
+Se distribuye bajo licencia MIT, con 31 descargas y 0 likes en el momento de la consulta, y con el modelo base identificado como SupraLabs/Supra2-100M-Instruct.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles de capas y atencion no disponibles) |
-| Parametros totales | 100M (segun nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (heredada del modelo base Supra2-100M-Instruct; no se detalla en la informacion proporcionada) |
+| Parametros totales | 100M (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | 2.048 tokens por peticion |
-| Tipos de cuantizacion | F16 (checkpoint GGUF `Supra2-100M-SFT-F16.gguf`); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | F16 (checkpoint `Supra2-100M-SFT-F16.gguf`); no se listan otras variantes |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (origen) y programas Loom (`.loom`, `weights.loom`) |
-| Concurrencia | 1 peticion concurrente |
+| Formato de pesos | GGUF (checkpoint base) y programas Loom (`.loom`, `weights.loom`) con `model.json` |
 | Maximo de tokens de salida | 2.048 (preset `max_tokens`) |
-| API servida | OpenAI-style `/v1/chat/completions` |
+| Concurrencia | 1 peticion concurrente |
+| API | OpenAI-style `/v1/chat/completions` |
 | Tool calling | no aplicable |
-| Modo razonamiento / thinking | no aplicable |
+| Razonamiento / thinking | no aplicable |
 | Decodificacion especulativa | no aplicable |
-| Entrada de imagen / audio | no aplicable |
+| Entrada de imagen | no aplicable |
+| Entrada / salida de audio | no aplicable |
 | Muestreo | no determinado |
-| Esquema de tarjeta | `loom-card/3` |
+| Schema de tarjeta | `loom-card/3` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base: no se detallan numero de capas, dimensiones de atencion, tipo de normalizacion ni funcion de activacion. Lo unico confirmado es que se trata de un modelo de 100M de parametros distribuido como GGUF en precision F16 y que el sufijo "Instruct" y "SFT" en el nombre del fichero indican un ajuste supervisado para seguir instrucciones. No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La informacion disponible no describe la arquitectura interna del modelo base Supra2-100M-Instruct ni su proceso de entrenamiento (tokens, composicion del dataset, RLHF o DPO). Lo unico que se indica es que el checkpoint utilizado es `Supra2-100M-SFT-F16.gguf`, lo que sugiere un ajuste supervisado (SFT) en precision F16, sin mas detalle.
 
-La innovacion tecnica del paquete no esta en el modelo sino en el runtime: `loom-port` (commit `c78994a957`) genera programas `.loom` y kernels a partir del GGUF sin intervencion de un LLM en el bucle, y `loom-serve` los ejecuta sobre AMD ROCm/hrx-system (commit `4804a0259e`). El paquete incluye `tokenizer.json`, `llm_config.json`, `model.json` con hashes sha256 de los ficheros fuente, `info.json` con mediciones y evidencia de puertas, y `REPORT.md` con el procedimiento de medida. Las puertas de correctitud definidas (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) existen pero no tienen ejecuciones registradas para este paquete.
+La innovacion tecnica de este repositorio no esta en el modelo sino en el runtime: loom-port (commit `85a695125d`, compilado contra ROCm/hrx-system `cffb8e5e85` con backports propios) traduce el GGUF a programas `.loom` y una tarjeta `model.json` con ficheros fuente fijados por sha256. El paquete se ejecuta con `loom-serve` sobre `amdgpu://` y admite dos ajustes relevantes de rendimiento: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva por adelantado el pool de memoria en lugar de crecimiento elastico). El generador se ejecuto sin LLM en el bucle.
 
 ## Capacidades
 
 - Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Seguimiento de instrucciones basicas derivado del ajuste SFT del modelo base.
-- Contexto de 2.048 tokens por peticion, suficiente para prompts cortos y conversaciones de pocos turnos.
-- Salida de hasta 2.048 tokens por respuesta.
-- Ejecucion en GPU AMD mediante `loom-serve` con `--device=amdgpu://` y `--pool_backing=fixed`.
-- Tool calling: no soportado (marcado como "not applicable").
-- Razonamiento o modo thinking: no soportado ("not applicable").
-- Decodificacion especulativa: no soportada ("not applicable").
-- Entrada de imagen o audio: no soportada ("not applicable").
-- Multilingue: no disponible; no se declaran idiomas.
-- Agentes y razonamiento multi-paso: no soportado, ya que no hay tool calling ni bucle de agente.
-- Concurrencia: limitada a 1 peticion simultanea.
+- Ventana de contexto de 2.048 tokens por peticion y hasta 2.048 tokens de salida.
+- Servicio de una unica peticion concurrente.
+- Tool calling: no aplicable segun la tarjeta.
+- Razonamiento o modo thinking: no aplicable.
+- Decodificacion especulativa: no aplicable.
+- Entrada de imagen y de audio: no aplicable.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Muestreo (temperature, top_k, seed, penalizaciones): estado no determinado en la tarjeta.
 
 ## Casos de uso
 
-- Prueba de humo del runtime Loom: el paquete sirve para validar que `loom-fetch`, `loom-serve` y la generacion de kernels de `loom-port` funcionan de extremo a extremo sobre una GPU AMD, usando un modelo de 100M que cabe holgadamente en memoria y produce respuestas rapidas.
-- Chat local de baja latencia en hardware modesto: con 100M de parametros en F16 (unos 200 MB de pesos), el modelo puede ejecutarse en iGPU o GPU discreta de gama baja para respuestas conversacionales cortas dentro de un contexto de 2.048 tokens.
-- Sustituto de referencia para comparar con llama.cpp: las puertas `golden` y `compare` estan disenadas para contrastar token a token la salida de Loom frente a llama.cpp sobre el mismo GGUF, de modo que el paquete actua como banco de pruebas de fidelidad numerica del runtime.
-- Validacion de cuantizacion y kernels: al ser un modelo pequeno y con pesos F16, permite iterar rapidamente sobre kernels generados y comprobar su correctitud con `kernel_tests` sin esperar tiempos de compilacion o ejecucion largos.
-- Demostracion de despliegue con Lemonade: el flujo `lemonade pull loom-draft/SupraLabs-Supra2-100M-Instruct-loom` sirve para mostrar la integracion del ecosistema Loom en un gestor de modelos local, aunque en la version actual requiere recompilar `loom-serve` por el caracter de borrador del runtime.
-- Prototipado de aplicaciones de chat con API OpenAI-compatible: un cliente que hable con `/v1/chat/completions` puede apuntar a `http://127.0.0.1:8080` y probar integraciones (formateo de mensajes, gestion de historial) sin coste de GPU de gama alta, asumiendo una sola peticion concurrente y respuestas de calidad limitada por el tamano del modelo.
-- Evaluacion de latencia con `completion_spin_ns=4294967295`: el paquete documenta una configuracion de espera activa en GPU que permite medir el rendimiento del runtime en el caso de maxima ocupacion de CPU, util para caracterizar el coste de sincronizacion en Strix Halo.
+- Pruebas de integracion del runtime Loom en AMD: el paquete sirve para validar `loom-serve` y el flujo `loom-fetch` sobre `amdgpu://` con un modelo pequeno de 100M, antes de portar checkpoints mayores.
+- Evaluacion de Lemonade con paquetes Loom: util para comprobar el flujo `lemonade pull loom-draft/SupraLabs-Supra2-100M-Instruct-loom` una vez que una release de hrx-loom incluya la revision necesaria.
+- Referencia de correccion frente a llama.cpp: el paquete define puertas (`golden`, `compare`, `kl`, `sampling`, `logits`, etc.) que comparan la salida de Loom con llama.cpp sobre el mismo GGUF; es un banco de pruebas para desarrolladores del runtime.
+- Chat local de baja latencia en Strix Halo: con 100M de parametros en F16 y una sola peticion concurrente, encaja en escenarios de demostracion y pruebas de humo en el Ryzen AI Max+ 395.
+- Generacion de texto acotada en pipelines internos: respuestas cortas (hasta 2.048 tokens) con prompts de hasta 2.048 tokens, adecuado para tareas simples de clasificacion o continuacion de texto en entornos de desarrollo.
+- Banco de pruebas de cuantizacion y kernels: las pruebas `kernel_tests` y `kl` permiten medir la fidelidad numerica de los kernels generados frente a implementaciones de referencia y a una ejecucion f32 del mismo GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta indica explicitamente que las mediciones de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "no se han vuelto a medir" para este paquete, y que todas las puertas de correctitud (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) aparecen como "not yet re-measured". No hay cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La tarjeta indica explicitamente que los resultados de rendimiento frente a llama.cpp en Strix Halo (gfx1151) "not yet re-measured", y que todas las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) figuran como "not yet re-measured". Una puerta sin ejecucion registrada no aporta evidencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 200 MB para los pesos en F16 (100M de parametros x 2 bytes), mas la memoria del pool del runtime y el espacio de trabajo de los kernels. No se publican cifras exactas de consumo.
-- GPU objetivo declarada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151). No se mencionan otras GPU soportadas.
-- GPU recomendadas: no disponible; el paquete esta orientado a AMD ROCm/hrx-system, no a CUDA.
-- Cabe en GPU de consumo: si, por tamano (200 MB de pesos), pero la compatibilidad depende del soporte de ROCm/hrx-system en la GPU concreta, no solo de la VRAM.
-- Opciones de despliegue: `loom-serve` (instalado con `pipx install "hrx-loom[hf]==0.3.0"`, aunque el paquete requiere compilar `loom-serve` desde el commit `c78994a957` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`), y Lemonade mediante `lemonade pull`. vLLM, llama.cpp, Ollama y TGI no estan soportados para este formato de paquete.
-- Parametros de ejecucion documentados: `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`.
-- Latencia y throughput: no disponibles; no se han publicado mediciones para este paquete.
+- VRAM estimada: no disponible de forma explicita; con 100M de parametros en F16 el peso ronda los 200 MB, mas overhead del runtime y del pool de memoria.
+- GPU objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), segun la tarjeta.
+- Compatibilidad con GPU consumer: no se documenta soporte para GPUs NVIDIA ni para otras AMD distintas de gfx1151.
+- Despliegue: `loom-serve` (via `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`) o Lemonade (`lemonade pull`). Las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas todavia; hay que compilar `loom-serve` desde el commit `85a695125d` de loom-port con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
+- Latencia y throughput: no disponibles (sin mediciones registradas).
+- Ajustes de ejecucion recomendados en la tarjeta: `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Rendimiento publicado |
-|---|---|---|---|---|---|
-| SupraLabs-Supra2-100M-Instruct-loom | 100M | 2.048 tokens | MIT | Loom (`.loom`) sobre AMD ROCm | no disponible |
-| SupraLabs/Supra2-100M-Instruct | 100M | no disponible | MIT (segun el paquete derivado) | GGUF F16 | no disponible |
-| Modelos de chat de ~100M (categoria general) | ~100M | variable | variable | GGUF / safetensors | no disponible en la informacion proporcionada |
+No se dispone de datos de rendimiento del paquete Loom, por lo que la comparativa se limita a caracteristicas del modelo base y del formato de despliegue.
 
-La comparativa se limita al modelo base y al propio paquete, ya que la informacion disponible no incluye datos de rendimiento ni especificaciones de alternativas concretas de la misma categoria. La diferencia practica entre ambos es el runtime: el original se sirve con llama.cpp u otros motores GGUF, mientras que este paquete solo funciona con `loom-serve` en su revision de borrador.
+| Modelo / paquete | Parametros | Contexto | Formato | Licencia | Estado |
+|---|---|---|---|---|---|
+| SupraLabs-Supra2-100M-Instruct-loom | 100M | 2.048 tokens | Loom (`.loom` + `model.json`) sobre GGUF F16 | MIT | Borrador; puertas sin re-medir |
+| SupraLabs/Supra2-100M-Instruct (base) | 100M | no disponible | GGUF (`Supra2-100M-SFT-F16.gguf`) | MIT | Checkpoint de referencia |
+| llama.cpp sobre el mismo GGUF | 100M | no disponible | GGUF | MIT (del modelo) | Referencia usada por las puertas de Loom |
+
+No se identifican en la informacion proporcionada otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: los programas se generaron contra ROCm/hrx-system `4804a0259e` con backports de loom-port; la version publicada de hrx-loom 0.3.0 y Lemonade no pueden servirlos sin recompilar `loom-serve` desde el commit indicado.
-- Sin evidencia de correctitud: ninguna de las puertas de correctitud (`kernel_tests`, `golden`, `compare`, `kl`, `vision`, `consistency`, `spec`, `agent`, `agent_think_off`, `sampling`, `logits`, `decision`) tiene ejecuciones registradas para este paquete.
-- Sin mediciones de rendimiento: no hay datos de latencia ni throughput frente a llama.cpp en Strix Halo.
-- Capacidades ausentes: sin tool calling, sin modo de razonamiento, sin decodificacion especulativa, sin entrada de imagen ni audio.
-- Concurrencia limitada a una sola peticion simultanea.
-- Contexto corto (2.048 tokens) y modelo de 100M de parametros: calidad de respuesta y cobertura linguistica muy limitadas en comparacion con modelos de mayor tamano; riesgo alto de alucinacion y de respuestas incoherentes en tareas complejas.
-- Idiomas soportados no declarados: no hay garantia de buen rendimiento en castellano ni en otros idiomas distintos del que se uso en el ajuste.
-- Sesgos conocidos: no disponibles; no se documenta nada sobre sesgos del modelo base.
-- Restricciones de licencia: MIT, permite uso comercial, pero la licencia del modelo base debe verificarse en su repositorio original.
-- Dependencia de hardware: orientado a AMD ROCm/hrx-system (gfx1151); no hay soporte documentado para CUDA ni para otras GPU.
-- El muestreo (`temperature`, `top_k`, `seed`, penalizaciones) figura como "no determinado": el comportamiento de generacion no esta verificado.
-- El paquete tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso que respalde su estabilidad.
+- Runtime en estado de borrador: los programas provienen de un commit concreto de loom-port y no los sirven hrx-loom 0.3.0 ni Lemonade publicados; es necesario compilar `loom-serve` desde ese commit.
+- Sin evidencia de correccion: ninguna puerta de correccion ni medicion de rendimiento ha sido re-medida en Strix Halo; no hay garantia publicada de equivalencia con llama.cpp.
+- Contexto muy limitado: 2.048 tokens por peticion, insuficiente para documentos largos o conversaciones extensas.
+- Concurrencia de 1 peticion: no apto para cargas con multiples usuarios simultaneos.
+- Sin tool calling, sin modo thinking, sin decodificacion especulativa, sin vision ni audio.
+- Muestreo no determinado: el comportamiento de temperature, top_k, seed y penalizaciones no esta verificado.
+- Idiomas no declarados: no hay informacion sobre cobertura multilingue.
+- Licencia MIT: permite uso comercial, pero el paquete depende de un runtime experimental y de un modelo base cuyas condiciones de entrenamiento y sesgos no se documentan.
+- Riesgo de alucinacion: no evaluado; un modelo de 100M tiene capacidad limitada de razonamiento y factualidad.
+- Dependencia de hardware concreto: orientado a AMD gfx1151; no se documenta funcionamiento en otras GPUs.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/SupraLabs-Supra2-100M-Instruct-loom
+- Repositorio Hugging Face: https://huggingface.co/loom-draft/SupraLabs-Supra2-100M-Instruct-loom
 - Modelo base: https://huggingface.co/SupraLabs/Supra2-100M-Instruct
-- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
-- Generador loom-port (commit usado): https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- loom-port: https://github.com/loom-fun/loom-port
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Lemonade (instalacion): https://lemonade-server.ai/docs/guide/install/

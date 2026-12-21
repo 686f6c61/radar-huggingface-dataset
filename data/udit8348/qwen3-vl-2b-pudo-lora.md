@@ -2,88 +2,91 @@
 
 ## Resumen
 
-qwen3-vl-2b-pudo-lora es un ajuste fino por supervisión (SFT) del modelo multimodal Qwen/Qwen3-VL-2B-Instruct, publicado por el usuario Udit8348 en Hugging Face. Se trata de un adaptador LoRA entrenado con la librería TRL (versión 1.14.2) sobre el modelo base de 2 mil millones de parámetros de la familia Qwen3-VL, que combina capacidades de visión y lenguaje. El nombre del repositorio sugiere una especialización en una tarea concreta (posiblemente "pudo" como acrónimo o dominio específico), aunque la model card no documenta el conjunto de datos ni el objetivo del ajuste.
+`Udit8348/qwen3-vl-2b-pudo-lora` es un adaptador LoRA de tipo SFT (supervised fine-tuning) que ajusta el modelo vision-language `Qwen/Qwen3-VL-2B-Instruct` para tareas de razonamiento urbano de recogida y dejada de pasajeros (pickup and drop-off, PUDO) en conduccion autonoma simulada. Lo desarrolla el usuario Udit8348 en el marco de la competicion White Circle Halo (`ft-hf` track) y se entrena sobre el dataset `Udit8348/carla-pudo-sft`, generado en el simulador CARLA 0.9.15 (mapa `Town03`) con informacion estatica de OpenDRIVE.
 
-El modelo hereda la arquitectura transformer del Qwen3-VL-2B-Instruct, incluyendo su codificador visual y su ventana de contexto nativa, pero no se dispone de información verificable sobre los hiperparámetros del entrenamiento, el volumen de datos utilizado ni las métricas de evaluación. El repositorio ocupa 0,2 GB, lo que es coherente con un adaptador LoRA de rango bajo más que con un modelo completo.
-
-Su relevancia actual es limitada: se trata de una publicación de investigación temprana con cero descargas y cero "likes" en el momento de la consulta, sin licencia declarada y sin documentación técnica sustancial. Resulta útil como ejemplo de flujo de trabajo SFT con TRL sobre un modelo multimodal pequeño, pero no es recomendable para producción sin una evaluación adicional por parte del usuario.
+El adaptador recibe dos camaras sincronizadas (`front_wide` y `curb_right`) junto con metadatos estaticos de zonas candidatas y una peticion de pasajero, y produce acciones estructuradas en JSON (`ACCEPT`, `RELOCATE`, `WAIT`, `ASK`, `REJECT`) con justificaciones causales y escalado a guiado humano cuando hay oclusion. Su relevancia radica en que, con un modelo base de solo 2B parametros y un adaptador de 0,2 GB, mejora de forma sustancial la precision de accion y reduce la tasa de violaciones de seguridad frente al modelo base en evaluacion held-out (n=90, 3 semillas).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda de Qwen3-VL-2B-Instruct; codificador visual + LLM decoder) |
-| Parametros totales | 2 mil millones (modelo base); el adaptador LoRA añade un número no especificado |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hereda la del modelo base, no documentada en esta ficha) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización posible vía herramientas externas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica "licence: license" sin especificar) |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Arquitectura | Adaptador LoRA sobre un vision-language model (VLM) transformer; modelo base `Qwen/Qwen3-VL-2B-Instruct` |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base es de 2B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen3-VL-2B-Instruct, un transformer multimodal que integra un codificador visual con un decoder de lenguaje de 2 mil millones de parámetros. El entrenamiento se realizó mediante SFT (supervised fine-tuning) con TRL 1.14.2, Transformers 5.24.1, PyTorch 2.11.0+cu130, Datasets 5.0.1 y Tokenizers 0.23.1. No se especifica el número de tokens de entrenamiento, la composición del dataset, el rango del adaptador LoRA ni si se aplicaron técnicas adicionales como DPO o RLHF.
+El adaptador se entrena con la herramienta White Circle Halo (version 1.3.0, rama `competition`) mediante SFT de un VLM con LoRA. La configuracion reportada es `lora_r=16`, `lora_alpha=32`, aplicado a las proyecciones del transformer de lenguaje, con `train_on_completions_only=true`, `packing=false`, `min_pixels=200704` y `max_pixels=401408`. El esquema de entrenamiento es de 4 epocas y 120 pasos de optimizador (`batch_size=1`, `grad_accum=8`, `lr=1e-4`, cosine schedule, `bf16`). Las metricas finales son `train_loss=0.1756`, `eval_loss=0.004119` y `eval_mean_token_accuracy=0.9993`.
 
-La model card no documenta innovaciones técnicas propias; el modelo se limita a heredar las capacidades del base, incluyendo su procesamiento multimodal. El tag "halo" en los metadatos podría referirse a una técnica o dataset concreto, pero no se aporta detalle. La ausencia de información sobre el dataset y los hiperparámetros impide reproducir el entrenamiento o evaluar su calidad de forma rigurosa.
+El entrenamiento se ejecuto en una GPU H100 en Modal (~5 minutos) y el dataset CARLA 0.9.15 se genero en una L40S en NVIDIA Brev. La innovacion principal es el enfoque de post-entrenamiento especifico para razonamiento de PUDO con dos camaras y sin fuga de informacion de obstaculos dinamicos en el texto del prompt, forzando al modelo a basar la decision en la evidencia visual y los metadatos estaticos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multilingüe (heredado del modelo base, sin verificar en este ajuste).
-- Procesamiento de imágenes y texto combinados (visión-lenguaje), siempre que el adaptador LoRA no haya degradado el codificador visual.
-- Generación de código y resolución de problemas matemáticos (capacidad del base Qwen3-VL, no evaluada en este fine-tune).
-- Soporte de conversación multi-turno mediante plantilla de chat (el ejemplo de la model card usa el formato de roles).
-- Posible soporte de tool calling y function calling (heredado del base, no confirmado tras el ajuste).
-- Capacidades de agente y razonamiento multi-paso (heredadas, no verificadas).
-- No se documentan capacidades especiales adicionales como modo thinking, audio o decodificación especulativa.
+- Razonamiento visual multi-camara sobre pares de fotogramas RGB sincronizados (`front_wide`, `curb_right`).
+- Generacion de acciones estructuradas en JSON con etiquetas `ACCEPT`, `RELOCATE`, `WAIT`, `ASK` y `REJECT`.
+- Justificacion causal de la decision tomada.
+- Escalado a guiado humano (abstencion) cuando la escena esta ocluida.
+- Sensibilidad a cambios de decision ante variaciones del escenario (decision-flip sensitivity del 87,5%).
+- Capacidades heredadas del modelo base Qwen3-VL-2B-Instruct (generacion de texto, razonamiento, vision), aunque no se documentan especificamente en la model card.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales: el modelo puede usarse para experimentar con preguntas y respuestas sobre imágenes en entornos de investigación, gracias a su tamaño reducido (2B) y a su naturaleza multimodal.
-- Fine-tuning iterativo con TRL: sirve como ejemplo práctico de cómo aplicar SFT sobre un modelo Qwen3-VL pequeño, útil para desarrolladores que quieran replicar el flujo con sus propios datos.
-- Generación de descripciones de imágenes en pipelines ligeros: al caber en GPU de consumo, puede desplegarse para tareas de captioning o VQA de baja latencia en entornos de desarrollo.
-- Educación e investigación: permite estudiar el efecto del ajuste LoRA sobre un modelo multimodal base sin necesidad de infraestructura grande.
-- Pruebas de concepto de atención al cliente multimodal: se podría integrar en un chatbot que reciba capturas de pantalla o fotos, aunque sin garantías de calidad por falta de evaluación.
-- Evaluación comparativa de adaptadores: útil como caso de estudio para medir cómo afecta el SFT a las capacidades del base en benchmarks de visión-lenguaje.
+- Validacion de zonas de recogida en simulacion CARLA: el adaptador decide si aceptar, reubicar o rechazar una zona candidata a partir de las dos camaras y los metadatos OpenDRIVE, util para generar politicas de referencia en pipelines de entrenamiento por refuerzo.
+- Sistemas de valet parking autonomo simulado: con 2B parametros y un adaptador de 0,2 GB, cabe en entornos de investigacion modestos para evaluar politicas de PUDO antes de trasladarlas a vehiculo real.
+- Deteccion de oclusion con escalado a operador humano: la accion `ASK` permite que el sistema se abstenga cuando la evidencia visual es insuficiente, reduciendo decisiones erroneas en escenarios ambiguos.
+- Generacion de datasets sinteticos etiquetados: el modelo puede etiquetar automaticamente fotogramas de CARLA con acciones y justificaciones, acelerando la creacion de nuevos conjuntos de entrenamiento.
+- Analisis de seguridad en conduccion autonoma: la metrica de tasa de violaciones de seguridad (15,56% frente al 48,52% del base) lo hace util como componente de evaluacion de riesgos en escenarios simulados.
+- Investigacion academica en VLM aplicados a conduccion: punto de partida reproducible (licencia Apache 2.0, LoRA de bajo coste) para estudiar el efecto del SFT en razonamiento espacial y toma de decisiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion held-out sobre `Udit8348/carla-pudo-eval` (n=90, media de 3 semillas):
+
+| Sistema | JSON valido | Precision de accion aceptable | Tasa de violacion de seguridad | Precision en familia no vista | Abstencion (`ASK`) P / R | Sensibilidad a cambio de decision |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline de reglas estaticas | 100,0% | 24,44% | 75,56% | 0,0% | — / 0,0% | 0,0% |
+| Base `Qwen/Qwen3-VL-2B-Instruct` (media 3 semillas) | 93,70% | 25,56% | 48,52% | 0,0% | — / 0,0% | 0,0% |
+| **Halo LoRA SFT (`Udit8348/qwen3-vl-2b-pudo-lora`)** | **100,0%** | **82,22%** | **15,56%** | **25,0%** | **100,0% / 100,0%** | **87,5%** |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4-6 GB en FP16 para el modelo base de 2B, más el adaptador LoRA (0,2 GB); en cuantización de 4 bits podría reducirse a 2-3 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A10, A100 para despliegues con mayor throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 6 GB de VRAM para FP16 y 4 GB para cuantización de 4 bits.
-- Opciones de despliegue: transformers (pipeline), vLLM (si se fusiona el adaptador), llama.cpp/Ollama (requiere conversión a GGUF), TGI (con soporte de adaptadores).
-- Latencia y throughput estimados: no disponibles; dependerán del hardware y de la longitud de contexto.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un VLM de 2B, se espera un consumo reducido, pero no se documenta.
+- GPU recomendadas: no disponible; el entrenamiento se realizo en una H100 (Modal) y la generacion del dataset en una L40S (NVIDIA Brev).
+- Cabe en GPU consumer: no confirmado en la informacion disponible.
+- Opciones de despliegue: transformers con PEFT (el repo usa `library_name: transformers` y `peft`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Udit8348/qwen3-vl-2b-pudo-lora | 2B + LoRA | no disponible | no disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen3-VL-2B-Instruct | 2B | no disponible en esta ficha | no disponible | Hugging Face (modelo base oficial) |
-| Qwen/Qwen2-VL-2B-Instruct | 2B | 32k (aprox., según documentación oficial) | Apache 2.0 (según modelo base) | Hugging Face |
-| SmolVLM-2B-Instruct | 2B | 8k (aprox., según documentación oficial) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento en PUDO (accion aceptable) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Udit8348/qwen3-vl-2b-pudo-lora` | Adaptador LoRA sobre 2B | No disponible | 82,22% | apache-2.0 | Hugging Face |
+| `Qwen/Qwen3-VL-2B-Instruct` (base) | 2B | No disponible | 25,56% | apache-2.0 | Hugging Face |
+| Baseline de reglas estaticas | No aplica | No aplica | 24,44% | No disponible | No disponible |
 
-Nota: los datos de contexto y licencia de los modelos comparables provienen de sus respectivas documentaciones oficiales; los del modelo evaluado no están disponibles en la información proporcionada.
+No se dispone de otros adaptadores o modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: la model card indica "licence: license" sin concreción, lo que impide determinar si el uso comercial está permitido. Es imprescindible contactar con el autor antes de usarlo en producción.
-- Sin evaluación publicada: no hay benchmarks, métricas ni análisis de calidad, por lo que se desconoce si el ajuste mejora o degrada las capacidades del modelo base.
-- Dataset de entrenamiento no documentado: no se puede evaluar el sesgo, la cobertura lingüística ni el riesgo de sobreajuste.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; sin evaluación específica, no se puede cuantificar.
-- Idiomas soportados no disponibles: se desconoce si el ajuste conserva el multilingüismo del base.
-- Cero descargas y cero "likes": indica falta de validación por parte de la comunidad.
-- Posible degradación de capacidades multimodales: al ser un adaptador LoRA, el ajuste podría afectar al alineamiento visión-lenguaje si el dataset no incluía imágenes.
-- Repositorio pequeño (0,2 GB): confirma que se trata de un adaptador, no de un modelo completo; requiere cargar el base por separado.
-- Fecha de creación futura (2026-12-14): metadato anómalo que sugiere posible error en la publicación o en la información disponible.
+- Entrenado exclusivamente en simulacion CARLA 0.9.15 (`Town03`); el rendimiento en escenarios reales o en otros mapas no esta validado.
+- Precision en familias no vistas del 25,0%, lo que indica una generalizacion limitada a escenarios fuera de la distribucion de entrenamiento.
+- Tasa de violacion de seguridad del 15,56%: no es despreciable para aplicaciones de seguridad critica y requiere capas de validacion adicionales.
+- El adaptador depende del modelo base `Qwen/Qwen3-VL-2B-Instruct`; no es un modelo autonomo.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no documentado; el modelo emite JSON estructurado, pero no se reportan metricas especificas de fidelidad de las justificaciones.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el dataset tienen sus propias condiciones que deben revisarse.
+- Repo con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni de validacion por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Udit8348/qwen3-vl-2b-pudo-lora
+- Modelo en Hugging Face: https://huggingface.co/Udit8348/qwen3-vl-2b-pudo-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct
-- TRL (framework de entrenamiento): https://github.com/huggingface/trl
-- Documentación de Transformers: https://huggingface.co/docs/transformers
+- Dataset de entrenamiento: https://huggingface.co/datasets/Udit8348/carla-pudo-sft
+- Space de writeup: https://huggingface.co/spaces/Udit8348/Valet-2B

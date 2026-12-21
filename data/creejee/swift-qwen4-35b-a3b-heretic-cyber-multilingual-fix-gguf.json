@@ -5,7 +5,7 @@
   "author": "CreeJee",
   "url": "https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF",
   "created_at": "2026-12-14T00:54:42.000Z",
-  "updated_at": "2026-12-19T12:20:05.000Z",
+  "updated_at": "2026-12-20T17:12:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -61,7 +61,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 5,
+  "likes": 6,
   "downloads_30d": 19050,
   "trending_score": 0,
   "parameters": 59572224,

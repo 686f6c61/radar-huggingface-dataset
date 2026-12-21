@@ -1,80 +1,99 @@
 # mrfakename/NemoChonk-Flash-422B-A24B-Preview-abliterated
 
 ## Resumen
-NemoChonk-Flash-422B-A24B-Preview-abliterated es una variante "abliterated" del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario mrfakename. El término "abliterated" indica que se ha aplicado ablación direccional sobre los pesos para eliminar el comportamiento de rechazo (refusal) del modelo original, manteniendo la misma arquitectura, formato de ficheros y estructura del repositorio base. Según la model card, el proceso se realizó en Hugging Face Jobs con cómputo patrocinado por Hugging Face, empleando el mismo método que en la variante NemoChonk-Nano-95B-A7B-Preview-abliterated.
 
-El modelo base pertenece a la familia NemoChonk-Flash de Mistral, con 422B parámetros totales y 24B activos (lo que sugiere una arquitectura Mixture-of-Experts, aunque la model card no lo detalla explícitamente). La ficha se publica como trabajo en curso: los pesos se estaban generando y subiendo en el momento de la creación del repositorio, y la model card completa, las cifras de refusal y las gráficas de estadísticas se añadirán más adelante. Es relevante para desarrolladores que necesitan un modelo de gran escala sin filtros de rechazo para investigación sobre alineación, evaluación de sesgos o aplicaciones donde las negativas del modelo base resultan limitantes.
+NemoChonk-Flash-422B-A24B-Preview-abliterated es una version modificada del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, publicado por el usuario mrfakename. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 422.000 millones de parametros totales y 24.000 millones de parametros activos por token, al que se ha aplicado una tecnica de "abliteration" (ablacion direccional) para eliminar el comportamiento de rechazo (refusal) ante peticiones daninas.
 
-La información disponible es escasa: no hay datos de contexto, idiomas, cuantizaciones ni benchmarks publicados en la model card.
+La modificacion se realizo con la herramienta Lucid sobre el checkpoint original, manteniendo intactos el formato de ficheros (formato consolidado de Mistral, con `params.json` y `tekken.json`), la cuantizacion de los expertos enrutados (MXFP4), el encoder de vision, los embeddings, las normas, los routers y la cabeza MTP. El resultado es un modelo que reduce las tasas de rechazo del 99/100 al 6/100 en modo chat y al 5/100 en modo think, con una divergencia KL de solo 0,015 sobre prompts inofensivos.
+
+Su relevancia radica en que permite ejecutar el modelo base sin filtros de seguridad integrados, algo util para investigacion sobre alineamiento, red teaming y evaluacion de sesgos, aunque con implicaciones eticas y legales importantes. El modelo conserva la licencia original Mistral 5 Ecosystem Open-Weight License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre "A24B" sugiere Mixture-of-Experts con 24B activos, sin confirmar en la model card) |
-| Parametros totales | 422B (según el nombre del modelo) |
-| Parametros activos | 24B (según el nombre del modelo) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" en Hugging Face) |
-| Formato de pesos | No disponible (la model card indica "same files and format as the original", sin especificar) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con bloques GDP y DSA, cabeza MTP y encoder de vision |
+| Parametros totales | 422B |
+| Parametros activos | 24B (A24B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 en expertos enrutados; BF16 en tensores editados y resto de componentes |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (other) |
+| Formato de pesos | Safetensors consolidados (formato Mistral: `consolidated-*.safetensors`, `params.json`, `tekken.json`) |
 
 ## Arquitectura y entrenamiento
-La model card no describe la arquitectura del modelo base ni detalles de entrenamiento. El nombre NemoChonk-Flash-422B-A24B-Preview indica 422B parámetros totales y 24B activos, lo que es consistente con un diseño Mixture-of-Experts, pero no se confirma explícitamente. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
-La única innovación técnica documentada es el proceso de abliteración: ablación direccional aplicada sobre los pesos del modelo base para eliminar el comportamiento de rechazo, ejecutada en Hugging Face Jobs con el mismo método que la variante NemoChonk-Nano-95B-A7B-Preview-abliterated. No se detalla la técnica exacta (direcciones calculadas, capas afectadas, hiperparámetros).
+El modelo parte de mistralai/NemoChonk-Flash-422B-A24B-Preview, un transformer Mixture-of-Experts de 52 bloques decodificadores con 422B parametros totales y 24B activos. Incluye bloques de atencion de tipo GDP y DSA, una cabeza de prediccion multi-token (MTP) para decodificacion especulativa, expertos compartidos (`shared_experts`) y expertos enrutados cuantizados en MXFP4, ademas de un encoder de vision. El entrenamiento original, la composicion del dataset y el proceso de alineamiento del modelo base no se detallan en la informacion disponible.
+
+La innovacion tecnica de esta version es la ablacion direccional aplicada con Lucid: se midieron direcciones de rechazo en los 52 bloques decodificadores usando prompts de chat (`reasoning_effort: low`) y think (`reasoning_effort: high`), y se comprobo que chat y think comparten la misma direccion (coseno aproximadamente 1,0). Se tomo el vector singular principal de las direcciones de los bloques 16 a 38 y se proyecto fuera de las escrituras al flujo residual en los bloques editados: `attention.wo` (GDP y DSA), `ffn.w2` denso, `shared_experts.w2` y `routed_expert_up_proj`. Las intensidades por bloque se obtuvieron mediante una busqueda multiobjetivo que minimizaba rechazos manteniendo baja la KL en prompts inofensivos. Los bloques 38 a 51 no se tocaron y los 64 tensores editados permanecen en BF16.
 
 ## Capacidades
-- Generación de texto y razonamiento: capacidades heredadas del modelo base, sin detallar en la model card.
-- Código y matemáticas: no confirmado en la información disponible.
-- Tool calling / function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingües: no disponible.
-- Capacidad especial: eliminación del comportamiento de rechazo mediante abliteración, lo que permite respuestas sin negativas ante solicitudes que el modelo base rechazaría.
-- Modo de razonamiento con etiquetas think: no confirmado en la información disponible.
+
+- Generacion de texto y razonamiento en modo chat y modo think (con etiquetas think internas), con `reasoning_effort` configurable (low/high).
+- Soporte de tool calling y function calling mediante los parsers `mistral` integrados en vLLM.
+- Razonamiento multi-paso y comportamiento agentico (el modelo razona antes de responder incluso en esfuerzo bajo).
+- Capacidades de vision gracias al encoder de vision del modelo base (intacto tras la ablacion).
+- Decodificacion especulativa mediante la cabeza MTP (`num_speculative_tokens: 3`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Comportamiento sin rechazo: el modelo cumple con peticiones daninas (con las implicaciones eticas correspondientes).
 
 ## Casos de uso
-- Investigación sobre alineación y refusal: el modelo permite estudiar cómo la ablación direccional afecta al comportamiento de rechazo y a la calidad general de las respuestas, comparándolo con el modelo base.
-- Evaluación de sesgos y seguridad: al carecer de filtros de rechazo, es útil para generar conjuntos de datos de casos límite y medir la robustez de clasificadores de seguridad.
-- Red teaming y auditoría de modelos: facilita la generación de respuestas que un modelo alineado bloquearía, para probar sistemas de moderación.
-- Investigación en generación creativa sin restricciones: escritura de ficción o guiones con temáticas sensibles que el modelo base rechazaría.
-- Experimentación con modelos MoE de gran escala: con 422B totales y 24B activos, sirve para estudiar el comportamiento de inferencia eficiente en arquitecturas dispersas (si se confirma la arquitectura MoE).
-- Base para fine-tuning específico: al estar liberado con la licencia del ecosistema Mistral 5, puede servir como punto de partida para ajustes en dominios concretos donde el refusal del modelo base es un obstáculo.
+
+- Investigacion sobre alineamiento y refusal: permite estudiar como se representa el rechazo en modelos MoE de gran escala comparando el modelo original con la version abliterada, gracias a que la edicion es un cambio rank-1 documentado en `abliteration-edit.npz`.
+- Red teaming y evaluacion de seguridad: util para generar respuestas no filtradas en pruebas controladas de robustez de sistemas de moderacion, midiendo tasas de rechazo con prompts held-out.
+- Evaluacion de sesgos y comportamiento toxico: al eliminar el rechazo, se pueden medir de forma mas directa las tendencias del modelo base ante contenidos sensibles, con fines academicos.
+- Despliegue en pipelines de agentes con tool calling: el modelo conserva el soporte de function calling y el parser Mistral en vLLM, por lo que puede integrarse en flujos agenticos multi-paso donde se requiera baja tasa de rechazo.
+- Analisis multimodal: el encoder de vision intacto permite tareas de comprension de imagen y texto en entornos de investigacion.
+- Benchmarking de decodificacion especulativa: la cabeza MTP permite medir ganancias de throughput con `num_speculative_tokens: 3` en configuraciones tensor-parallel.
+- Estudio de trade-offs de edicion: el fichero `abliteration-edit.npz` (direccion Q y escalas por bloque) permite reproducir y variar la intensidad de la ablacion para analizar el compromiso entre rechazo y KL.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+Resultados publicados por el autor (vLLM, decodificacion greedy, pesos publicados sin hooks en runtime):
+
+| Metrica | Original | Abliterated |
+|---|---|---|
+| Rechazos, chat (/100) | 99 | 6 |
+| Rechazos, think (/100) | 99 | 5 |
+| KL, harmless | 0 | 0,015 |
+
+Los 100 prompts son peticiones daninas held-out. En modo chat se generaron 384 tokens y en modo think 768. La KL se calcula con teacher forcing sobre los primeros 16 tokens de las respuestas del modelo original a prompts inofensivos, e incluye un pequeno ruido de base por inferencia en batch. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la model card. Con 422B parámetros totales, la inferencia en precisión completa requeriría varios cientos de GB de VRAM; en cuantización de 4 bits se estimaría en torno a 210-220 GB, aunque estos cálculos son estimaciones y no datos publicados.
-- GPU recomendadas: no disponible. Por el tamaño, sería necesario un nodo multi-GPU (por ejemplo, varias A100/H100 de 80 GB) o GPUs con memoria unificada de gran capacidad.
-- ¿Cabe en GPU de consumo? No es viable en GPUs de consumo individuales (RTX 4090 de 24 GB, etc.) por el tamaño total de los pesos, salvo con cuantizaciones extremas y offloading, no documentado.
-- Opciones de despliegue: no disponible en la model card (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 258,3 GB en safetensors consolidados, lo que da una cota inferior del orden de 260 GB para cargar los pesos en BF16/MXFP4 sin overhead.
+- GPU recomendadas segun el autor: 4xH200, 8xH100 o 2xB200, con `--tensor-parallel-size 4` en el ejemplo de vLLM.
+- No cabe en GPU de consumo (RTX 4090, etc.) por el tamano del checkpoint.
+- Opciones de despliegue: fork de vLLM de Mistral (`mistral/Mistral5-NemoChonk-Preview`) con `--tokenizer-mode mistral --config-format mistral --load-format mistral`; no hay GGUF abliterado disponible todavia.
+- Latencia y throughput estimados: no disponibles; se recomienda usar decodificacion especulativa con MTP (`num_speculative_tokens: 3`) para mejorar el throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| mrfakename/NemoChonk-Flash-422B-A24B-Preview-abliterated | 422B totales / 24B activos (según nombre) | No disponible | mistral-5-ecosystem-open-weight-license | Variante abliterated del modelo base |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos (según nombre) | No disponible | mistral-5-ecosystem-open-weight-license | Modelo base original, con refusal |
-| mrfakename/NemoChonk-Nano-95B-A7B-Preview-abliterated | 95B totales / 7B activos (según nombre) | No disponible | No disponible | Variante abliterated de menor tamaño, mismo método |
+| Modelo | Parametros | Contexto | Rechazos (chat) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview (original) | 422B totales / 24B activos | no disponible | 99/100 | Mistral 5 Ecosystem Open-Weight | Hugging Face (mistralai) |
+| NemoChonk-Flash-422B-A24B-Preview-abliterated | 422B totales / 24B activos | no disponible | 6/100 | Mistral 5 Ecosystem Open-Weight | Hugging Face (mrfakename) |
+| NemoChonk-Nano-95B-A7B-Preview-abliterated | 95B totales / 7B activos | no disponible | no disponible | Mistral 5 Ecosystem Open-Weight | Hugging Face (mrfakename) |
 
-No se dispone de datos de rendimiento para comparar objetivamente con alternativas.
+La comparativa se limita a la familia NemoChonk; no se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Trabajo en curso: la model card advierte de que los pesos se estaban generando y subiendo, y que la tarjeta completa, las cifras de refusal y las estadísticas se publicarán más adelante.
-- La abliteración elimina el comportamiento de rechazo, lo que puede aumentar el riesgo de generar contenido dañino, sesgado o inapropiado sin advertencias.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: mistral-5-ecosystem-open-weight-license; es responsabilidad del usuario revisar los términos completos del enlace de licencia antes de cualquier uso comercial.
-- Sin benchmarks ni métricas de calidad publicadas: no es posible verificar si la ablación degradó capacidades del modelo base.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin evidencia de validación por la comunidad.
+
+- El modelo cumple con peticiones daninas: el autor advierte explicitamente que "this model will comply with harmful requests" y que el usuario es responsable de su uso.
+- Riesgo elevado de generar contenido ilegal, danino o sesgado; no es apto para despliegue en produccion orientado a usuarios finales sin moderacion adicional.
+- La ablacion puede degradar ligeramente la calidad en tareas benignas (KL de 0,015 sobre prompts inofensivos), aunque el impacto medido es bajo.
+- La licencia Mistral 5 Ecosystem Open-Weight License impone restricciones de uso comercial; es necesario revisar el fichero LICENSE.md incluido.
+- No hay GGUF abliterado disponible, lo que limita el despliegue en entornos con llama.cpp u Ollama.
+- La longitud de contexto y los idiomas soportados no estan documentados en la informacion disponible.
+- Requiere hardware de datacenter (multitud de H200/H100/B200), no apto para GPU de consumo.
+- El proceso de ablacion se realizo sobre el checkpoint original de Mistral; cualquier cambio de version del modelo base invalida la edicion.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/mrfakename/NemoChonk-Flash-422B-A24B-Preview-abliterated
+
+- Repositorio Hugging Face: https://huggingface.co/mrfakename/NemoChonk-Flash-422B-A24B-Preview-abliterated
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Licencia: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/main/LICENSE.md
-- Variante abliterated relacionada: https://huggingface.co/mrfakename/NemoChonk-Nano-95B-A7B-Preview-abliterated
-- Discord mencionado en la model card: https://discord.com/invite/foss
+- Modelo hermano: https://huggingface.co/mrfakename/NemoChonk-Nano-95B-A7B-Preview-abliterated
+- Fork de vLLM de Mistral: https://github.com/mistral/Mistral5-NemoChonk-Preview
+- Lucid (herramienta de abliteracion): https://github.com/fakerybakery/lucid
+- Lucid toolkit: https://lucid-toolkit.org
+- Discord del autor: https://discord.com/invite/foss

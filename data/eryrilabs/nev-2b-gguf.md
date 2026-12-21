@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Nev es un modelo de decisión de 1.880 millones de parámetros desarrollado por EryriLabs, obtenido por ajuste fino supervisado de Qwen/Qwen3.5-2B-Base. No genera texto libre: lee un enunciado con opciones etiquetadas con letras y devuelve la probabilidad del siguiente token sobre cada letra, de modo que el resultado es una distribución tipada sobre las opciones. Está pensado para tareas de clasificación binaria, selección múltiple y puntuaciones ordinales dentro de pipelines automatizados, no como asistente conversacional.
+Nev es un modelo de decisión tipada de 2B parámetros desarrollado por EryriLabs, obtenido mediante fine-tuning de Qwen/Qwen3.5-2B-Base. A diferencia de un modelo conversacional, Nev no genera texto: lee un prompt que enumera opciones etiquetadas con letras y devuelve una distribución de probabilidad sobre cada opción, además de un valor esperado cuando las opciones son niveles ordenados de una escala. Está orientado a tareas de clasificación, evaluación y decisión estructurada donde se requiere una probabilidad calibrada en lugar de una respuesta en lenguaje natural.
 
-La relevancia técnica del modelo reside en tres decisiones de diseño poco habituales en la familia de modelos de decisión abiertos: se entrenó sobre las distribuciones completas de profesores (Mapika/decider-4b v2 y crh225/Plumb-4B) en lugar de solo sus etiquetas mayoritarias; trata los niveles de una pregunta de puntuación como categorías ordenadas y reporta valor esperado además del nivel más probable; y cada fichero GGUF incorpora su propia calibración de temperaturas en los metadatos (`nev.calibration`), ajustada sobre las log-probabilidades reales de ese fichero concreto. Además, incorpora un término de consistencia entre dos órdenes de opciones y una corrección de sesgo por letra estimada en validación.
+El modelo se distribuye únicamente en formato GGUF para su uso con llama.cpp y Ollama, e incluye una calibración de temperaturas ajustada por archivo (almacenada en los metadatos bajo la clave `nev.calibration`) y una corrección del sesgo de preferencia por letras de respuesta basada en PriDe. El repositorio incorpora un endpoint compatible con el estilo Jev (`/v1/systemone`) que devuelve, junto a cada respuesta, una banda de confianza que indica si aceptarla, revisarla o escalarla a un modelo mayor.
 
-El repositorio contiene únicamente pesos en formato GGUF (12,5 GB, dos ficheros por cuantización) y está orientado a llama.cpp y Ollama. La versión publicada es la 0.1.0, con fecha de 30 de septiembre de 2026, y la licencia es Apache 2.0.
+Con 1.881.825.088 parámetros en los pesos y un tamaño de repositorio de 12,5 GB (múltiples cuantizaciones), Nev se posiciona como una pieza ligera para pipelines de evaluación automatizada, enrutamiento y moderación donde la latencia y el coste importan más que la generación libre de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen/Qwen3.5-2B-Base); ajuste fino para decisión tipada |
-| Parámetros totales | 1.881.825.088 |
-| Parámetros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens en la configuración de ejemplo (`num_ctx 8192`); máximo nativo no disponible |
-| Tipos de cuantización | GGUF con dos ficheros por cuantización; Q8_0 confirmado en la documentación, resto no disponible |
+| Arquitectura | Transformer decoder-only (derivada de Qwen/Qwen3.5-2B-Base) |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (configurado en el ejemplo de Ollama con `num_ctx 8192`) |
+| Tipos de cuantizacion | Múltiples cuantizaciones GGUF; se menciona explícitamente Q8_0 y Q4; dos archivos por cuantización en el repositorio |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp, Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-2B-Base, un transformer denso de 1.880 millones de parámetros, y se ajusta con supervisión para una única tarea: predecir la probabilidad del siguiente token sobre las letras que etiquetan las opciones de un enunciado. No hay etapa de RLHF ni de DPO documentada; el entrenamiento es de destilación desde las distribuciones completas de dos profesores abiertos (Mapika/decider-4b v2 y crh225/Plumb-4B), lo que preserva la incertidumbre del profesor en cada opción en lugar de colapsarla a la etiqueta ganadora.
+Nev parte de Qwen/Qwen3.5-2B-Base, un transformer decoder-only de 2B parámetros, y se somete a un fine-tuning especializado para una única tarea: dado un prompt con opciones etiquetadas por letras, colocar la probabilidad del siguiente token sobre la letra correcta. El modelo no está entrenado para generar texto libre, sino para producir distribuciones de probabilidad sobre opciones discretas.
 
-Las innovaciones declaradas por el autor, con referencia a secciones de la encuesta incluida en el repositorio, son: entrenamiento ordinal para preguntas de puntuación (los niveles se tratan como categorías ordenadas y se emite valor esperado); temperaturas de calibración ajustadas por fichero y almacenadas como metadatos en el propio GGUF; un término de consistencia entre dos órdenes de opciones durante el entrenamiento; y una corrección del prior por letra estimada en validación, aplicable en el endpoint promediando sobre varias permutaciones (método inspirado en PriDe, arXiv 2309.03882). El ajuste se realizó presumiblemente sobre un conjunto de datos propio derivado de las salidas de los profesores; el número de tokens y la composición exacta del dataset no están disponibles.
+El entrenamiento presenta varias innovaciones destacables según la model card. En primer lugar, Nev se entrenó con las distribuciones completas de opciones de otros modelos de decisión abiertos (Mapika/decider-4b v2 y crh225/Plumb-4B), no solo con sus respuestas top-1. En segundo lugar, las preguntas de tipo escala se entrenan como niveles ordenados, de modo que el modelo devuelve tanto el nivel más probable como un valor esperado. En tercer lugar, se aplica un término de consistencia entre dos órdenes de opciones para reducir el sesgo de preferencia por letras, y el endpoint puede promediar sobre varios órdenes tras dividir por un prior de letras ajustado en validación (siguiendo PriDe, arXiv 2309.03882). Finalmente, cada archivo GGUF incluye temperaturas de calibración ajustadas sobre sus propias log-probabilidades leídas a través de llama-server, ya que un archivo Q4 y un Q8 no producen los mismos valores.
 
 ## Capacidades
 
-- Clasificación binaria tipada: devuelve la probabilidad de «sí» sobre un par de opciones descritas en el campo `criteria`.
-- Selección múltiple: distribuye probabilidad sobre un conjunto de letras candidatas.
-- Puntuación ordinal: devuelve el nivel más probable y el valor esperado de la escala.
-- Calibración por fichero: cada GGUF lleva temperaturas ajustadas sobre sus propias log-probabilidades.
-- Corrección de sesgo por letra: promedio sobre permutaciones de opciones con división del prior estimado en validación.
-- Bandas de decisión: el endpoint indica si aceptar la respuesta, revisarla o escalarla a un modelo mayor.
-- Compatibilidad con endpoints `/v1/systemone` en llama.cpp (builds b11365 y posteriores) y Ollama 0.35.0 y posteriores.
-- No genera texto libre, no soporta tool calling, no tiene modo de razonamiento multi-paso ni capacidades de visión o audio documentadas.
+- Clasificación y decisión tipada: devuelve una probabilidad por cada opción etiquetada con letras en el prompt.
+- Preguntas de sí/no: devuelve la probabilidad de "sí" (campo `noul` en el endpoint de Ollama).
+- Preguntas de escala: devuelve el nivel más probable y un valor esperado (`score` con `legend` en Ollama).
+- Calibración por archivo: temperaturas ajustadas e incrustadas en los metadatos GGUF.
+- Corrección de sesgo posicional: término de consistencia entre órdenes de opciones y corrección de prior de letras.
+- Bandas de confianza: el endpoint Jev-style añade una banda que indica aceptar, revisar o escalar a un modelo mayor.
+- Compatibilidad con endpoints: `/v1/systemone` en Ollama 0.35+, llama.cpp (b11365 y posteriores) y mediante un shim local.
+- No soporta generación de texto libre, tool calling ni razonamiento multi-paso conversacional.
 
 ## Casos de uso
 
-- Moderación de contenido binaria: clasificar textos de entrada como aptos o no aptos con una probabilidad calibrada, usando el campo `criteria` para describir ambos lados de la decisión y aprovechar la banda de aceptación para enrutar casos dudosos a revisión humana.
-- Enrutamiento de tickets de soporte: asignar cada consulta a una categoría predefinida midiendo la probabilidad sobre las letras de las opciones; el valor esperado y la banda permiten derivar a un modelo mayor los casos con baja confianza.
-- Evaluación automática de respuestas: puntuar en una escala ordinal (por ejemplo, 1 a 5) la calidad de una respuesta generada, aprovechando el tratamiento ordinal y el valor esperado para obtener una métrica continua y comparable entre lotes.
-- Filtrado previo en pipelines RAG: decidir si un fragmento recuperado es relevante para la consulta antes de pasarlo al generador, reduciendo coste y latencia en las etapas posteriores.
-- Anotación de datasets: preetiquetar grandes volúmenes de texto con probabilidades por clase y usar la calibración para seleccionar únicamente los ejemplos de alta confianza para el conjunto de entrenamiento.
-- Detección de intención en asistentes de voz o chat: clasificar la intención del usuario entre un conjunto cerrado de comandos con latencia de aproximadamente 1,4 segundos por decisión en CPU de 32 hilos mediante el shim y llama-server.
-- Verificación de hechos acotada: formular pares afirmación/evidencia y obtener la probabilidad de que la evidencia respalde la afirmación, integrable en un sistema de control de calidad documental.
+- Evaluación automatizada de respuestas: Nev puede puntuar la calidad de una respuesta generada por otro modelo presentando criterios como opciones ordenadas (por ejemplo, "mala / aceptable / buena / excelente") y devolviendo el valor esperado, lo que permite construir métricas numéricas reproducibles sin un LLM juez completo.
+- Enrutamiento de consultas: dado un prompt con categorías etiquetadas (soporte, ventas, incidencias, etc.), Nev devuelve la probabilidad de cada categoría, permitiendo dirigir cada solicitud al agente o pipeline adecuado con un coste de inferencia mínimo.
+- Moderación y filtrado de contenido: con preguntas de sí/no del tipo "¿este texto contiene lenguaje ofensivo?", Nev proporciona una probabilidad calibrada que puede umbralizarse para decidir si se bloquea o se escala a revisión humana.
+- Clasificación de documentos en pipelines de datos: etiquetar documentos por tema, sentimiento o prioridad usando las opciones como letras; la banda de confianza indica qué casos requieren revisión manual.
+- Sistemas de decisión con abstención: la banda (aceptar / revisar / escalar) permite construir un sistema de tres niveles donde los casos dudosos se derivan a un modelo mayor, reduciendo coste en los casos claros.
+- Investigación sobre calibración y sesgo posicional: al incluir calibración por archivo y corrección de prior de letras, Nev sirve como referencia para estudiar y comparar técnicas de calibración en modelos de decisión abiertos.
+- Evaluación de modelos en benchmarks internos: usar Nev como juez ligero para comparar salidas de modelos en tareas con rúbricas ordinales, aprovechando su entrenamiento sobre niveles ordenados.
 
 ## Benchmarks y rendimiento
 
-Los únicos resultados publicados corresponden a JevBench (231 ítems públicos) medidos el 30 de septiembre de 2026:
+La model card reporta resultados en JevBench (231 ítems públicos):
 
-| Entorno | Puntuación global | Fácil | Original | Difícil |
+| Endpoint | Puntuación global | Fácil | Original | Difícil |
 |---|---|---|---|---|
-| Shim con calibración del fichero | 0,810 | no disponible | no disponible | no disponible |
-| Endpoint nativo de Ollama 0.35.0 | 0,797 | 1,000 | 0,861 | 0,667 |
-| Ollama, ítems sí/no con `criteria` descrito | 0,838 | no disponible | no disponible | no disponible |
-| Ollama, ítems sí/no con «Yes»/«No» sin describir | 0,797 | no disponible | no disponible | no disponible |
+| Shim (llama-server) | 0.810 | no disponible | no disponible | no disponible |
+| Ollama 0.35.0 | 0.797 | 1.000 | 0.861 | 0.667 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+Además, en los ítems de sí/no de JevBench, Nev obtuvo 0.838 cuando ambos lados de la pregunta se describen en `criteria`, frente a 0.797 con las opciones desnudas "Yes" y "No" de Ollama.
+
+En cuanto a latencia, en una CPU de escritorio de 32 hilos sin GPU, Nev tardó aproximadamente 3,5 segundos por decisión a través de Ollama, frente a unos 1,4 segundos mediante el shim y llama-server.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 1.880 millones de parámetros, un fichero Q8_0 ocupa del orden de 2 GB y las cuantizaciones menores bastante menos, aunque el repositorio completo suma 12,5 GB por contener dos ficheros por cuantización.
-- GPU recomendadas: no disponibles; el modelo está pensado para ejecución en CPU y GPU de consumo mediante llama.cpp y Ollama.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM en Q8_0, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: llama.cpp (builds b11365 y posteriores con `/v1/systemone` nativo), Ollama 0.35.0 y posteriores, LM Studio a través del shim, y el shim propio de EryriLabs que aplica la calibración almacenada en el fichero.
-- Latencia medida: aproximadamente 3,5 segundos por decisión en CPU de 32 hilos sin GPU mediante Ollama, frente a aproximadamente 1,4 segundos mediante el shim con llama-server. Throughput no disponible.
+- VRAM estimada: no disponible de forma explícita; con 1.881.825.088 parámetros, un archivo Q8_0 ocupa aproximadamente 2 GB y un Q4 aproximadamente 1,1-1,3 GB, por lo que cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente para las cuantizaciones Q4 y Q8; en GPUs de datacenter (A100, H100) el modelo queda sobredimensionado.
+- Cabe en GPU consumer: sí, en la práctica totalidad de GPUs consumer actuales.
+- Opciones de despliegue: llama.cpp (server b11365 o posterior con `/v1/systemone`), Ollama 0.35.0 o posterior, LM Studio (a través del shim), y un shim local que expone `/v1/systemone` y aplica la calibración almacenada en el archivo.
+- Latencia y throughput: ~3,5 s por decisión en CPU de 32 hilos con Ollama y ~1,4 s con el shim sobre llama-server; no se han publicado cifras para GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nev 2B | 1.880 M | 8192 (config. de ejemplo) | Destilación de distribuciones completas, calibración por fichero, puntuación ordinal | Apache 2.0 | GGUF en Hugging Face |
-| Mapika/decider-4b v2 | no disponible | no disponible | Modelo de decisión; profesor de Nev | no disponible | no disponible |
-| crh225/Plumb-4B | no disponible | no disponible | Modelo de decisión; profesor de Nev | no disponible | no disponible |
-| JevK5 | no disponible | no disponible | Destilación desde modelos de chat generales | no disponible | no disponible |
-| JEV-9B | no disponible | no disponible | Destilación desde el Jev cerrado | no disponible | no disponible |
+| Nev-2B | 1.881.825.088 | 8192 | Decisión tipada con calibración por archivo y corrección de prior de letras | Apache 2.0 | GGUF en Hugging Face |
+| Mapika/decider-4b v2 | no disponible | no disponible | Modelo de decisión; usado como profesor para Nev | no disponible | no disponible |
+| crh225/Plumb-4B | no disponible | no disponible | Modelo de decisión; usado como profesor para Nev | no disponible | no disponible |
+| JevK5 | no disponible | no disponible | Destilado de modelos de chat generales | no disponible | no disponible |
+| JEV-9B | no disponible | no disponible | Destilado del Jev cerrado | no disponible | no disponible |
 
-Los datos de los modelos comparables provienen únicamente de las referencias incluidas en la model card de Nev; no se dispone de sus especificaciones completas ni de resultados de benchmarks independientes.
+La model card destaca que, a fecha de 2026-09-27, ningún otro modelo de decisión abierto encontrado se entrenó con las distribuciones completas de opciones de otros modelos, ni trató los niveles de escala como clases ordenadas, ni almacenó su calibración como datos en el GGUF, ni corrigió el sesgo de preferencia por letras. No se dispone de datos comparativos de rendimiento con esos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto: cualquier uso que requiera respuesta libre, resumen o razonamiento multi-paso queda fuera de su alcance.
-- Ollama construye un formato de prompt único para todos los modelos de decisión, por lo que Nev lee en ese entorno una disposición que no coincide con la de entrenamiento; además, Ollama no aplica la calibración ni la corrección de orden de letras almacenadas en el fichero.
-- En Ollama 0.35.0 la puntuación en JevBench cae de 0,810 a 0,797 respecto al shim, y el rendimiento en el nivel difícil es de 0,667, lo que indica degradación en casos complejos.
-- El sesgo por posición de letra se corrige solo si se usa el shim con promedio sobre permutaciones; sin esa corrección, las probabilidades pueden estar sesgadas hacia determinadas letras.
-- Las versiones de desarrollo de Ollama posteriores a 0.35.0 exigen la línea `CAPABILITY decision` en el Modelfile, que 0.35.0 rechaza; es un riesgo de compatibilidad entre versiones.
-- No hay información sobre idiomas soportados ni sobre sesgos demográficos o culturales del modelo base.
-- Riesgo de alucinación no aplicable en el sentido habitual (no genera texto), pero sí riesgo de calibración deficiente fuera de la distribución de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B-Base puede tener condiciones adicionales que conviene verificar antes de desplegar en producción.
-- El repositorio pesa 12,5 GB por duplicar ficheros por cuantización; conviene descargar solo el fichero necesario.
+- No genera texto: no es adecuado para tareas conversacionales, resumen, traducción ni generación de código; solo devuelve probabilidades sobre opciones predefinidas.
+- Formato de prompt sensible: Ollama construye un formato de prompt único para todos los modelos de decisión, de modo que Nev lee una disposición para la que no fue entrenado; esto explica la caída de 0.810 a 0.797 en JevBench.
+- Calibración no aplicada en Ollama: las temperaturas almacenadas en el archivo y la corrección de orden de letras solo las aplica el shim; Ollama no aplica calibración propia.
+- Descripción de opciones: en preguntas de sí/no conviene describir ambos lados en `criteria` para obtener mejores resultados (0.838 frente a 0.797).
+- Compatibilidad de Ollama: versiones posteriores a 0.35.0 pueden requerir una línea `CAPABILITY decision` en el Modelfile, que la propia 0.35.0 rechaza; es necesario ajustar según la versión.
+- Idiomas soportados no disponibles: no se especifica cobertura multilingüe; el entrenamiento y las evaluaciones reportadas son en inglés.
+- Riesgo de alucinación: al ser un modelo de clasificación, el riesgo se manifiesta como asignación de probabilidad alta a opciones incorrectas; la banda de confianza mitiga pero no elimina este riesgo.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen/Qwen3.5-2B-Base debe verificarse por separado para confirmar compatibilidad de licencias en producción.
+- Rendimiento en el nivel difícil de JevBench: 0.667, lo que indica margen de mejora en ítems complejos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/EryriLabs/Nev-2B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Profesor Mapika/decider-4b v2: https://huggingface.co/Mapika/decider-4b
-- Profesor crh225/Plumb-4B: https://huggingface.co/crh225/Plumb-4B
-- Paper PriDe (corrección de prior por letra): https://arxiv.org/abs/2309.03882
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
+- PriDe (corrección de sesgo posicional): https://arxiv.org/abs/2309.03882
+- Ollama (versión 0.35.0 con soporte de `/v1/systemone`): https://ollama.com
+- llama.cpp (server b11365 y posteriores): https://github.com/ggml-org/llama.cpp

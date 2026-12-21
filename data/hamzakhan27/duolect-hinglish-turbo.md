@@ -2,72 +2,74 @@
 
 ## Resumen
 
-Duolect Hinglish Turbo es un modelo de reconocimiento automático del habla (ASR) obtenido por ajuste fino de OpenAI Whisper large-v3-turbo sobre voz con cambio de código hindi-inglés (Hinglish), el registro real de millones de hablantes en la India. Lo desarrolla el usuario Hamzakhan27 y se publica en Hugging Face con licencia CC BY-SA 4.0. El modelo transcribe en un mismo texto palabras en hindi en escritura devanagari y palabras en inglés en alfabeto latino, sin traducir, lo que resuelve el problema habitual de los ASR multilingües: forzar un único idioma o transliterar el otro.
+Duolect es un modelo de reconocimiento automático del habla (ASR) especializado en *code-switching* hindi-inglés (hinglish), es decir, el habla mezclada que usan de forma cotidiana muchos hablantes de la India. Lo desarrolla el usuario Hamzakhan27 y parte de `openai/whisper-large-v3-turbo`, al que se ha aplicado un ajuste fino para transcribir enunciados donde aparecen palabras en hindi (en escritura devanagari) y en inglés (en alfabeto latino) dentro de la misma frase, sin traducir nada.
 
-Con 808,9 millones de parámetros (la arquitectura turbo de Whisper, con menos capas de decodificador que large-v3), el modelo logra 13,81 de WER en el conjunto de test ciego de MUCS 2021, frente a 16,43 de la mejor entrada del desafío. Se distribuye en dos formatos: safetensors fp16 para transformers y CTranslate2 float16 para faster-whisper.
+El modelo resuelve un problema concreto: los Whisper genéricos degradan mucho su tasa de error (WER) cuando el audio mezcla idiomas y, además, tienden a transliterar o traducir el inglés. Duolect mantiene la mezcla de escrituras tal como se pronuncia. Con 808.878.080 parámetros de pesos y un tamaño de repositorio de 1,6 GB, se distribuye en dos formatos: safetensors en fp16 para `transformers` y CTranslate2 float16 para `faster-whisper`.
+
+Es relevante ahora porque ofrece una alternativa ligera (809M) que supera en el conjunto ciego de MUCS 2021 a entradas del propio reto y a modelos abiertos de hinglish de mayor tamaño, con una licencia CC BY-SA 4.0 que permite uso comercial con atribución y *share-alike*.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper large-v3-turbo (encoder-decoder transformer) |
-| Parametros totales | 808.878.080 (~809 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper) |
-| Tipos de cuantizacion | fp16 (safetensors); float16 e int8/ int8_float16 en CTranslate2 |
-| Idiomas soportados | Hindi (hi) e ingles (en), con cambio de codigo |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | safetensors (transformers) y CTranslate2 float16 (faster-whisper) |
+| Arquitectura | Whisper (transformer encoder-decoder) de la familia large-v3-turbo, ajuste fino de `openai/whisper-large-v3-turbo` |
+| Parametros totales | 808.878.080 (809M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de audio de 30 s por segmento (estándar de Whisper); el modelo card recomienda trocear en piezas de 15 s o menos para audio largo |
+| Tipos de cuantizacion | fp16 (safetensors), CTranslate2 float16, `int8_float16` (GPU) e `int8` (CPU) en faster-whisper |
+| Idiomas soportados | hi (hindi), en (inglés), con mezcla code-switched en una misma transcripción |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | safetensors (transformers, fp16) y CTranslate2 float16 (repo `-ct2`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/whisper-large-v3-turbo`, una variante de Whisper large-v3 con el decodificador reducido a 4 capas, lo que baja el total a unos 809 M de parámetros mientras conserva el encoder de large-v3. Sobre esa base se realizó un ajuste fino supervisado orientado a pares de audio-transcripción Hinglish, con el objetivo de que el decodificador emita hindi en devanagari e inglés en latino dentro de la misma frase.
+La base es Whisper large-v3-turbo, un transformer encoder-decoder para ASR con una ventana de audio de 30 segundos por invocación. El ajuste fino se ha realizado sobre pares de audio y transcripción de habla hindi-inglés code-switched, manteniendo el inglés en alfabeto latino y el hindi en devanagari. No se detalla en la información disponible el número de tokens de audio, la composición exacta del dataset ni si se empleó RLHF o DPO; el modelo card sí indica que la evaluación de habla casual usa IndicVoices y que ninguno de esos hablantes aparece en los datos de entrenamiento.
 
-La model card no detalla el número de tokens de audio, la composición exacta del dataset ni si hubo etapas de RLHF o DPO; esos datos figuran como no disponibles. Sí se indica que los hablantes del conjunto de evaluación IndicVoices no aparecen en los datos de entrenamiento, lo que sugiere una separación por hablante. La inferencia con faster-whisper recomienda añadir 0,2 s de silencio inicial y usar `condition_on_previous_text=False`, además de trocear audios largos en segmentos de 15 s o menos por pausas con VAD.
+La innovación técnica principal es de especialización, no de arquitectura: el ajuste preserva la mezcla de escrituras y evita la traducción implícita que hace Whisper. El autor recomienda forzar `language="hi"` y desactivar `condition_on_previous_text`; además, añadir 0,2 s de silencio inicial mejora el resultado. Para audio largo se propone `BatchedInferencePipeline` con troceado de 15 s y filtro VAD (umbral 0,3).
 
 ## Capacidades
 
-- Transcripción de voz con cambio de código hindi-inglés en una sola pasada, sin traducción.
-- Salida mixta: hindi en devanagari e inglés en alfabeto latino.
-- Reconocimiento de habla leída (lecturas tipo Spoken Tutorial) y habla espontánea conversacional.
-- Soporte de audio largo mediante segmentación por pausas con VAD y procesamiento por lotes en faster-whisper (`BatchedInferencePipeline`).
-- Inferencia en GPU (fp16/int8_float16) y en CPU (int8) vía CTranslate2.
-- No es un modelo de texto: no soporta tool calling, agentes ni razonamiento multi-paso.
-- No incluye modo thinking, visión ni audio más allá de la transcripción ASR.
+- Transcripción de voz a texto con mezcla de hindi (devanagari) e inglés (latino) en una sola salida.
+- Reconocimiento de habla espontánea y conversacional, no solo lectura.
+- Procesamiento por lotes de audio largo mediante troceado y VAD en faster-whisper.
+- Compatibilidad con `transformers` (`pipeline("automatic-speech-recognition")`) y con `faster-whisper` / CTranslate2.
+- Compatible con *endpoints* de Hugging Face (`endpoints_compatible`).
+- No dispone de tool calling, agentes, visión, audio generativo ni modo de razonamiento: es exclusivamente ASR.
+- Capacidad multilingüe limitada a hindi e inglés (y su mezcla); no se documenta soporte para otros idiomas.
 
 ## Casos de uso
 
-- Subtitulado de contenido indio en YouTube o redes: transcribir vídeos donde los hablantes mezclan hindi e inglés, manteniendo cada palabra en su escritura original para que el espectador la lea tal como se pronuncia.
-- Atención al cliente en centros de contacto indios: transcribir llamadas bilingües para análisis de calidad y búsqueda posterior, con segmentación por VAD para llamadas de varios minutos.
-- Actas de reuniones de equipos distribuidos en India: generar transcripciones de reuniones internas donde se alterna inglés técnico con hindi coloquial, usando `faster-whisper` en servidor con GPU.
-- Investigación en lingüística de contacto: obtener transcripciones fieles de corpus Hinglish para estudiar patrones de cambio de código sin la distorsión de la transliteración automática.
-- Accesibilidad y documentación de formación: transcribir tutoriales y clases grabadas en hindi-inglés para generar apuntes o material de estudio.
-- Pipelines de análisis de voz a escala: procesar lotes de clips con CTranslate2 int8 en CPU para métricas de calidad o clasificación posterior, aprovechando el bajo coste del formato cuantizado.
-- Evaluación comparativa de ASR: usar el modelo como referencia en benchmarks de cambio de código, ya que la model card publica intervalos de confianza bootstrap pareados frente a alternativas.
+- **Transcripción de atención al cliente en centros de contacto indios**: el modelo puede procesar llamadas donde el cliente alterna hindi e inglés y devolver una transcripción fiel con ambas escrituras, lo que facilita el análisis posterior de calidad y el archivo de tickets.
+- **Subtitulado de vídeos y pódcasts en hinglish**: con troceado a 15 s y VAD se generan segmentos con marcas de tiempo (`s.start` / `s.end`), aptos para subtítulos sin necesidad de traducción.
+- **Generación de actas y notas de reuniones**: reuniones informales de equipos indios donde se mezclan idiomas se transcriben sin traducir, preservando el contenido original para búsqueda y resumen posterior.
+- **Procesamiento de audio de formación y tutoriales**: el conjunto ciego de MUCS 2021 procede en gran parte de Spoken Tutorial; el modelo es adecuado para transcribir material educativo técnico con terminología inglesa embebida en hindi.
+- **Indexación y búsqueda sobre archivos de audio**: al mantener ambos alfabetos, se puede construir un índice de texto buscable sin perder términos en inglés o hindi.
+- **Integración en pipelines de CI/CD o de datos**: el formato CTranslate2 float16 permite desplegar el modelo en servicios con GPU modesta o CPU (`compute_type="int8"`) para transcripción por lotes, con throughput superior al de modelos de 1,5B.
+- **Evaluación lingüística y estudios de code-switching**: el modelo sirve como ASR de referencia para investigar fenómenos de mezcla de lenguas, dado que respeta la escritura original.
 
 ## Benchmarks y rendimiento
 
-Test ciego oficial de MUCS 2021 (Subtask 2, 4.026 clips):
+Los resultados publicados por el autor, decodificados con faster-whisper a beam 5 (salvo Srota, ejecutado en transformers), son los siguientes.
+
+MUCS 2021 Hindi-English *blind test* (scorer oficial):
 
 | Modelo | WER | T-WER |
 |---|---|---|
-| Duolect (todos los clips) | 13,81 | 13,14 |
-| Mejor entrada del desafío 2021 (JHU-CLSP / GoVivace) | 16,43 | 15,51 |
-| Baseline del desafío | 25,53 | 23,80 |
+| Duolect (4.026 clips) | 13,81 | 13,14 |
+| Mejor entrada del reto 2021 (JHU-CLSP / GoVivace) | 16,43 | 15,51 |
+| Baseline del reto | 25,53 | 23,80 |
 
-Subconjunto de 1.000 clips ciegos (cada cuarto clip), todos con faster-whisper beam 5 salvo Srota:
+Mismos 1.000 clips ciegos (cada cuarto clip) para todos los modelos:
 
-| Modelo | Tamano | WER | T-WER |
+| Modelo | Tamaño | WER | T-WER |
 |---|---|---|---|
-| Duolect | 809 M | 13,85 | 13,27 |
-| Trelis/whisper-hinglish-preview | 1,55 B (large-v3) | 14,04 | 13,90 |
-| DKube-asr-hinglish-v1-0.8B | 809 M | 22,63 | 20,99 |
-| Srota (Qwen3-ASR 0.6B Hinglish) | 0,6 B | 24,91 | 23,48 |
-| Whisper large-v3-turbo sin ajustar | 809 M | 31,96 | 26,48 |
+| Duolect | 809M | 13,85 | 13,27 |
+| Trelis/whisper-hinglish-preview | 1,55B (large-v3) | 14,04 | 13,90 |
+| DKube-asr-hinglish-v1-0.8B | 809M | 22,63 | 20,99 |
+| Srota (Qwen3-ASR 0.6B Hinglish) | 0,6B | 24,91 | 23,48 |
+| Whisper large-v3-turbo sin ajuste | 809M | 31,96 | 26,48 |
 
-La ventaja frente a Trelis es pequeña pero estadísticamente significativa: 0,86 de WER con intervalo del 95 % de 0,06 a 1,70.
-
-Habla conversacional espontánea (IndicVoices Hindi, 450 clips, 256 hablantes):
+Habla conversacional casual (IndicVoices Hindi test, 450 clips, 256 hablantes):
 
 | Modelo | WER | Script-ignored WER |
 |---|---|---|
@@ -75,56 +77,50 @@ Habla conversacional espontánea (IndicVoices Hindi, 450 clips, 256 hablantes):
 | Trelis (large-v3) | 19,8 | 17,3 |
 | Srota | 44,8 | 41,2 |
 | DKube | 49,5 | 45,3 |
-| Whisper large-v3-turbo sin ajustar | 46,9 | 40,7 |
+| Whisper large-v3-turbo sin ajuste | 46,9 | 40,7 |
 
-En este conjunto Duolect y Trelis están empatados en WER (diferencia de 0,2, intervalo −0,8 a 1,2), pero Trelis es 1,4 puntos mejor en WER ignorando escritura (intervalo 0,5 a 2,4).
-
-HiACC (hindi-inglés con acento, 800 clips, 44 hablantes):
-
-| Modelo | WER | Script-ignored WER |
-|---|---|---|
-| Trelis (large-v3) | 12,0 | 10,8 |
-| Duolect | 17,6 | 15,8 |
-| DKube | 24,4 | 22,4 |
+En HiACC (hindi-inglés con acento, 800 clips, 44 hablantes) la tabla del modelo card aparece truncada en la información disponible; no se pueden reproducir los valores completos. El autor indica que Duolect supera a DKube en HiACC por unos 7 puntos de WER.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en fp16: aproximadamente 2 a 3 GB de pesos más overhead de activaciones y búferes de audio; en la práctica cabe con holgura en 4 a 6 GB.
-- Con int8_float16 en CTranslate2 el consumo baja a alrededor de 1 a 1,5 GB, apto para GPUs de gama media.
-- GPU recomendadas: cualquier NVIDIA con al menos 4 GB (RTX 3050, RTX 4060, RTX 4090) para inferencia local; A100 o H100 solo si se procesa en lote a gran escala.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores; también en CPU con `compute_type="int8"`.
-- Despliegue: faster-whisper (recomendado, formato CTranslate2), transformers con pipeline ASR, y servidores compatibles con endpoints de Hugging Face.
-- Latencia y throughput: la model card indica que en habla casual es 1,76 veces más rápido que un modelo del doble de tamaño; no se publican cifras absolutas de latencia ni de throughput.
+- **VRAM estimada**: en fp16, unos 1,6 GB de pesos más memoria de activaciones; en `int8_float16` se reduce aproximadamente a la mitad del peso.
+- **GPU recomendadas**: cualquier GPU con 4 GB o más de VRAM es suficiente; funcionan A100, H100, L4, T4 y RTX 4090 sin problema. Es un modelo pequeño para su categoría.
+- **Consumer GPU**: sí, cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y similares; también puede ejecutarse en CPU con `compute_type="int8"`.
+- **Opciones de despliegue**: `faster-whisper` (recomendado, con `BatchedInferencePipeline`), `transformers` con `pipeline`, y CTranslate2 directamente. No se documenta despliegue con vLLM, TGI ni Ollama.
+- **Latencia y throughput**: el autor afirma que es 1,76 veces más rápido que el modelo de 1,55B con el que se compara en habla casual; no se publican cifras absolutas de latencia o throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / formato | Rendimiento (MUCS 1k clips, WER) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto de audio | WER MUCS blind (1.000 clips) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Duolect Hinglish Turbo | 809 M | safetensors + CTranslate2 | 13,85 | CC BY-SA 4.0 | Hugging Face |
-| Trelis/whisper-hinglish-preview | 1,55 B | Whisper large-v3 | 14,04 | No disponible en la informacion | Hugging Face |
-| DKube-asr-hinglish-v1-0.8B | 809 M | Whisper turbo | 22,63 | No disponible en la informacion | Hugging Face |
-| Srota (Qwen3-ASR 0.6B Hinglish) | 0,6 B | transformers | 24,91 | No disponible en la informacion | Hugging Face |
-| Whisper large-v3-turbo sin ajustar | 809 M | safetensors | 31,96 | MIT (modelo base) | Hugging Face |
+| Duolect | 809M | 30 s por segmento | 13,85 | CC BY-SA 4.0 | Hugging Face (transformers y CTranslate2) |
+| Trelis/whisper-hinglish-preview | 1,55B | 30 s por segmento | 14,04 | no disponible en la información | Hugging Face |
+| DKube-asr-hinglish-v1-0.8B | 809M | 30 s por segmento | 22,63 | no disponible en la información | Hugging Face |
+| Srota (Qwen3-ASR 0.6B Hinglish) | 0,6B | no disponible | 24,91 | no disponible en la información | Hugging Face |
+| Whisper large-v3-turbo sin ajuste | 809M | 30 s por segmento | 31,96 | no disponible en la información | Hugging Face / OpenAI |
+
+Duolect iguala o supera a Trelis (el doble de tamaño) en MUCS y en habla casual, y queda por delante de DKube y Srota en todos los conjuntos reportados, salvo en el *test split* de MUCS donde Srota obtiene mejor resultado según el autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el ajuste se centra en hindi-inglés de la India; el rendimiento en otros registros o acentos no está documentado.
-- Riesgo de alucinación: como todo Whisper, puede generar texto plausible en segmentos con silencio o ruido; la model card recomienda VAD y `condition_on_previous_text=False` para mitigarlo.
-- Idioma: hay que fijar siempre `language="hi"`; con detección automática, las frases con mucho inglés pueden traducirse o escribirse íntegramente en latino.
-- Escritura: en habla casual con acento, Trelis obtiene mejor WER ignorando escritura (17,3 frente a 18,7), es decir, Duolect puede elegir una escritura distinta a la esperada aunque oiga bien la palabra.
-- Licencia: CC BY-SA 4.0 obliga a atribución y a compartir derivados bajo la misma licencia; conviene revisar implicaciones para uso comercial propietario.
-- Producción: el modelo es solo ASR; no incluye puntuación garantizada ni diarización de hablantes, y los audios largos requieren segmentación externa.
-- Datos de entrenamiento no documentados: no se especifica el volumen ni la composición del corpus de ajuste, lo que dificulta auditar cobertura de dominios.
+- **Detección automática de idioma**: el autor advierte de que, si no se fuerza `language="hi"`, las frases con mucho inglés pueden traducirse o escribirse íntegramente en alfabeto latino.
+- **Riesgo de alucinación en ASR**: como todo Whisper, puede inventar texto en silencios o audio ruidoso; se recomienda VAD y `condition_on_previous_text=False`.
+- **Solo hindi e inglés**: no se ha entrenado ni evaluado para otros idiomas ni para mezclas distintas.
+- **Script-ignored WER**: en habla casual, Trelis obtiene 1,4 puntos mejor en esta métrica, lo que sugiere que la elección de escritura de Duolect puede penalizar en algunos casos.
+- **Licencia CC BY-SA 4.0**: permite uso comercial, pero exige atribución y que las obras derivadas se distribuyan con la misma licencia (*share-alike*), lo que puede ser restrictivo para productos propietarios.
+- **Datos de entrenamiento no documentados**: no se especifica el corpus ni el volumen, lo que dificulta evaluar sesgos y cobertura.
+- **Contexto de audio limitado**: ventana de 30 s por segmento; el audio largo requiere troceado manual o con VAD.
+- **Repo con pocas descargas y sin likes**: 36 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria todavía escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo
-- Versión CTranslate2: https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo-ct2
-- Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- faster-whisper: https://github.com/SYSTRAN/faster-whisper
-- MUCS 2021 (OpenSLR 104): https://www.openslr.org/104/
-- Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
-- HiACC: https://zenodo.org/records/15551669
-- Trelis/whisper-hinglish-preview: https://huggingface.co/Trelis/whisper-hinglish-preview
-- DKube-asr-hinglish-v1-0.8B: https://huggingface.co/dkubeio/DKube-asr-hinglish-v1-0.8B
-- Srota (Qwen3-ASR 0.6B Hinglish): https://huggingface.co/moorlee/qwen3-asr-0.6b-hinglish
+- [Hugging Face: Hamzakhan27/duolect-hinglish-turbo](https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo)
+- [Hugging Face: Hamzakhan27/duolect-hinglish-turbo-ct2](https://huggingface.co/Hamzakhan27/duolect-hinglish-turbo-ct2)
+- [Modelo base: openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo)
+- [faster-whisper (SYSTRAN)](https://github.com/SYSTRAN/faster-whisper)
+- [MUCS 2021 (OpenSLR 104)](https://www.openslr.org/104/)
+- [IndicVoices (ai4bharat)](https://huggingface.co/datasets/ai4bharat/IndicVoices)
+- [HiACC (Zenodo)](https://zenodo.org/records/15551669)
+- [Trelis/whisper-hinglish-preview](https://huggingface.co/Trelis/whisper-hinglish-preview)
+- [DKube-asr-hinglish-v1-0.8B](https://huggingface.co/dkubeio/DKube-asr-hinglish-v1-0.8B)
+- [Srota (Qwen3-ASR 0.6B Hinglish)](https://huggingface.co/moorlee/qwen3-asr-0.6b-hinglish)

@@ -2,109 +2,107 @@
 
 ## Resumen
 
-NodeSnap-Holo1.5-3B es un modulo de proyeccion y puntuacion de 6,5 millones de parametros entrenado sobre el backbone congelado Hcompany/Holo1.5-3B para tareas de web GUI grounding, es decir, localizar el elemento de una pagina web que corresponde a una instruccion en lenguaje natural. Lo desarrolla FixIA (Open Research) y se publica bajo licencia MIT. El modelo no es un VLM completo desde cero: es un adaptador ligero (6,5M parametros, ~25 MB) que transforma candidatos del DOM en "element tokens" y los puntua mediante una cabeza lineal entrenada.
+NodeSnap-Holo1.5-3B es un modulo ligero de proyeccion de tokens de elemento y cabeza de puntuacion lineal (6,5 millones de parametros entrenables, unos 25 MB) desarrollado por FixIA sobre el backbone congelado Hcompany/Holo1.5-3B, un modelo de vision-lenguaje de 3B. Su proposito es el grounding de elementos de interfaz web (GUI grounding) para agentes web: dado un screenshot limpio, una tarea en lenguaje natural y una lista de candidatos extraidos del DOM, el sistema predice primero un punto espacial y despues selecciona el elemento DOM correcto puntuando un token fusionado por candidato.
 
-El enfoque es "point-first, snap-second": primero el VLM congelado predice una coordenada espacial sin restricciones sobre la captura de pantalla; despues, cada candidato del DOM se codifica en un unico element token que fusiona pixeles del area de la caja (2048-D del vision encoder), texto del DOM (2048-D del decoder), geometria normalizada de la caja (8 a 128-D via MLP) y un prior espacial relativo al punto predicho (4 a 64-D via MLP). El decoder congelado lee tarea, historial de acciones y todos los element tokens en un unico forward pass, y una cabeza lineal puntua cada candidato.
+El modelo aborda un fallo conocido de los VLM pequenos en tareas de agente web: los formatos clasicos de presentacion de candidatos DOM (Set-of-mark y listas textuales numeradas) colapsan en modelos de 3B, con alrededor del 10% de precision en el split Cross-Domain de Multimodal-Mind2Web, porque las respuestas por indice discreto fallan ante anidamiento jerarquico del DOM y seleccionan contenedores padre en lugar de la hoja objetivo. NodeSnap propone un paradigma "point-first, snap-second" que eleva esa precision al 36,4% en Cross-Domain, 39,9% en Cross-Task y 31,0% en Cross-Website.
 
-Su relevancia reside en que los formatos clasicos de candidatos DOM (Set-of-mark y listas textuales numeradas) colapsan en VLMs de 3B (~8-9% de element accuracy en Cross-Domain de Multimodal-Mind2Web), mientras que NodeSnap alcanza 36,4% en Cross-Domain, 39,9% en Cross-Task y 31,0% en Cross-Website con solo 6,5M de parametros entrenables.
+Es relevante ahora porque demuestra que un adaptador de apenas 6,5M de parametros sobre un VLM congelado de 3B puede superar ampliamente a metodos off-the-shelf de prompting, abaratando el despliegue de agentes web en hardware modesto. El repositorio se distribuye bajo licencia MIT, aunque los pesos del backbone Holo1.5-3B se descargan aparte desde su repositorio oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de proyeccion y puntuacion (element tokens) sobre backbone VLM congelado Hcompany/Holo1.5-3B |
-| Parametros totales | 6.519.425 parametros entrenables (metadatos del Hub); backbone congelado aparte |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (libreria pytorch) |
+| Arquitectura | Modulo de proyeccion de tokens de elemento + cabeza lineal de scoring sobre VLM congelado (Holo1.5-3B) |
+| Parametros totales | 6.519.425 parametros entrenables en el adaptador; el backbone Holo1.5-3B se descarga aparte |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | MIT (adaptador y codigo); backbone Holo1.5-3B sujeto a su propia licencia |
+| Formato de pesos | safetensors (`model.safetensors`, `seeds/seed0.safetensors`, `seeds/seed1.safetensors`, `seeds/seed2.safetensors`, variante `lite/`) |
 
 ## Arquitectura y entrenamiento
 
-NodeSnap se construye sobre un backbone VLM completamente congelado (Hcompany/Holo1.5-3B). El modulo entrenable tiene dos componentes: (1) una proyeccion que convierte cada candidato DOM en un element token fusionando features visuales area-pooled del patch grid del vision encoder (2048-D), features textuales mean-pooled del decoder de lenguaje (2048-D), geometria normalizada de la caja (8 a 128-D via MLP) y un prior de pointing espacial relativo al punto predicho que incluye distancia normalizada, indicador de contencion, ranking de area entre cajas contenedoras y area relativa (4 a 64-D via MLP); y (2) una cabeza lineal de scoring que puntua todos los candidatos tras un unico forward pass del decoder congelado sobre tarea, historial de acciones y todos los element tokens.
+NodeSnap opera en dos etapas sobre el backbone Hcompany/Holo1.5-3B completamente congelado. En la primera etapa (pointing), el VLM predice una localizacion espacial sin restricciones sobre el screenshot limpio. En la segunda (element token scoring), cada candidato DOM se codifica en un unico token de elemento fusionado que combina cuatro senales: pixeles visuales con area-pooling sobre la rejilla de parches del encoder de vision congelado (2048 dimensiones), texto del DOM (tag, role, label, text) con mean-pooling del decoder de lenguaje congelado (2048 dimensiones), geometria normalizada de la caja (8 dimensiones proyectadas a 128 mediante un MLP) y un prior espacial de pointing relativo al punto predicho (distancia normalizada, indicador de contencion, ranking de area entre cajas contenedoras y area relativa; 4 dimensiones proyectadas a 64 mediante otro MLP).
 
-El entrenamiento se realiza sobre el dataset osunlp/Multimodal-Mind2Web. Se publican tres checkpoints por semilla (seed 0, 1 y 2) y una variante ablativa NodeSnap-Lite (3,2M parametros entrenables, sin pointing prior). El checkpoint por defecto (`model.safetensors`) corresponde a Seed 0, seleccionado por mayor accuracy en validacion sobre 18 sitios web (34,3%). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
+El decoder congelado del backbone lee la tarea, el historial de acciones y los N tokens de elemento en un unico forward pass, y una cabeza lineal entrenada puntua cada candidato. El entrenamiento se realizo sobre el dataset osunlp/Multimodal-Mind2Web. Se incluyen tres checkpoints por semilla (seed0, seed1, seed2) y una ablacion sin prior de pointing denominada NodeSnap-Lite (3,2M parametros entrenables), que obtiene 31,9%, 22,6% y 27,9% en Cross-Task, Cross-Website y Cross-Domain respectivamente, frente a los 39,9%, 31,0% y 36,4% de NodeSnap completo. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Web GUI grounding: localizacion del elemento DOM que corresponde a una instruccion en lenguaje natural a partir de una captura de pantalla y una lista de candidatos con cajas y metadatos.
-- Prediccion de coordenadas espaciales (pointing) sobre la captura, independiente de los candidatos.
-- Puntuacion de candidatos DOM mediante element tokens con probabilidades por candidato.
-- Uso de historial de acciones previas (`prev_actions`) para desambiguar el siguiente paso en una tarea multi-paso.
-- Integracion con el backbone Holo1.5-3B como VLM vision-language de proposito general subyacente.
-- Capacidad de ejecutarse en un unico forward pass sobre todos los candidatos, lo que facilita el despliegue en agentes web.
-- No se documentan capacidades de tool calling, function calling, vision general fuera del grounding, audio, thinking mode ni multilingues mas alla del ingles.
+- Grounding de elementos web: selecciona el elemento DOM objetivo a partir de un screenshot y una tarea en lenguaje natural.
+- Prediccion de coordenadas: devuelve un punto espacial (x, y) sobre el screenshot como primera etapa.
+- Puntuacion de candidatos: asigna probabilidades a cada elemento candidato del DOM y devuelve el seleccionado con su probabilidad.
+- Integracion con historial de acciones: acepta `prev_actions` para condicionar la seleccion al contexto de la navegacion previa.
+- Vision-lenguaje: hereda las capacidades del backbone Holo1.5-3B para procesar imagen y texto conjuntamente.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: orientado a agentes web mediante seleccion de elementos, no se documenta razonamiento multi-paso explicito.
+- Capacidades multilingues: solo ingles (en).
+- Capacidades especiales: tokens de elemento fusionados (visual + texto DOM + geometria + prior de pointing), variante NodeSnap-Lite sin prior de pointing y multiples semillas de entrenamiento.
 
 ## Casos de uso
 
-- Agentes web autonomos: el modelo selecciona el elemento DOM objetivo en cada paso de una tarea de navegacion (por ejemplo, "abrir los posts mas votados de todos los tiempos en Reddit"), usando el historial de acciones para mantener coherencia multi-paso.
-- Automatizacion de pruebas end-to-end de interfaces: dado un flujo descrito en lenguaje natural, NodeSnap identifica el boton o campo correcto sobre la captura y los candidatos extraidos del DOM, reduciendo selectores fragiles basados en XPath.
-- RPA de back-office: localizacion de controles en aplicaciones web internas donde los selectores cambian con frecuencia y el DOM es jerarquico y anidado.
-- Asistentes de accesibilidad: traduccion de instrucciones en lenguaje natural a elementos concretos de la pagina para usuarios con dificultades motoras o visuales.
-- Extraccion estructurada de informacion: seleccion de la caja o campo correcto en formularios y tablas antes de aplicar scraping o rellenado automatico.
-- Investigacion en grounding multimodal: linea base reproducible y ligera (6,5M parametros entrenables) para comparar formatos de candidatos DOM (Set-of-mark, listas textuales, pointing + hit-testing) sobre Multimodal-Mind2Web.
-- Evaluacion de modelos VLM pequenos: permite medir la calidad de un backbone de 3B en tareas de GUI grounding sin reentrenar el modelo completo.
+- Automatizacion de navegacion web: un agente recibe una tarea en lenguaje natural y un screenshot, y NodeSnap selecciona el elemento DOM a clicar; es adecuado porque resuelve el anidamiento jerarquico del DOM que hace fallar a los metodos por indice discreto.
+- Rellenado de formularios: dado un formulario renderizado y campos del DOM, el modelo identifica el campo objetivo para cada valor; la fusion de texto DOM y geometria de caja permite distinguir campos visualmente similares.
+- Testing end-to-end de interfaces: en pipelines de CI/CD, el modelo localiza botones y enlaces a partir de descripciones de tareas, reduciendo la fragilidad de selectores CSS fijos.
+- Agentes de comercio electronico: seleccion de productos, filtros y botones de compra en paginas con DOM profundo; el prior de pointing evita seleccionar contenedores padre en lugar de la hoja objetivo.
+- Asistentes de accesibilidad: traduccion de instrucciones en lenguaje natural a elementos interactivos concretos de la pagina para usuarios con dificultades motoras.
+- Investigacion en GUI grounding: punto de partida reproducible con tres semillas y ablacion Lite para comparar formatos de representacion de candidatos DOM sobre Multimodal-Mind2Web.
+- Automatizacion de tareas administrativas en portales: navegacion por menus y tablas con historial de acciones (`prev_actions`) para mantener coherencia en flujos multi-paso.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre Multimodal-Mind2Web (element accuracy, %):
+Resultados declarados por el autor en Multimodal-Mind2Web (precision de elemento en %, no verificados):
 
 | Metodo | Parametros entrenables | Cross-Task (n=860) | Cross-Website (n=656) | Cross-Domain (n=2.879) |
 |---|---:|---:|---:|---:|
-| Set-of-mark (off-the-shelf) | 0 | 8,6 | 7,8 | 8,6 |
-| Lista textual (off-the-shelf) | 0 | 9,2 | 8,1 | 9,1 |
-| Pointing + hit-testing (off-the-shelf) | 0 | 25,7 | 24,2 | 28,3 |
-| NodeSnap-Lite (sin pointing prior) | 3,2M | 31,9 | 22,6 | 27,9 |
-| NodeSnap | 6,5M | 39,9 | 31,0 | 36,4 |
+| Set-of-mark (off-the-shelf) | 0 | 8,6% | 7,8% | 8,6% |
+| Textual list (off-the-shelf) | 0 | 9,2% | 8,1% | 9,1% |
+| Pointing + hit-testing (off-the-shelf) | 0 | 25,7% | 24,2% | 28,3% |
+| NodeSnap-Lite (sin prior de pointing) | 3,2M | 31,9% | 22,6% | 27,9% |
+| NodeSnap | 6,5M | 39,9% | 31,0% | 36,4% |
 
-Resultados por semilla publicados en el repositorio:
+Resultados por semilla incluidos en el repositorio:
 
 | Checkpoint | Val. (18 sitios) | Cross-Task | Cross-Website | Cross-Domain |
 |---|---:|---:|---:|---:|
-| seeds/seed0.safetensors (por defecto) | 34,3 | 39,9 | 29,6 | 35,8 |
-| seeds/seed1.safetensors | 33,7 | 40,9 | 31,9 | 36,1 |
-| seeds/seed2.safetensors | 33,3 | 38,8 | 31,7 | 37,2 |
-
-Nota: los valores de la model card para Cross-Website y Cross-Domain en NodeSnap son medias de 3 semillas (31,0 y 36,4), mientras que las filas por semilla muestran los valores individuales.
+| `seeds/seed0.safetensors` (por defecto) | 34,3% | 39,9% | 29,6% | 35,8% |
+| `seeds/seed1.safetensors` | 33,7% | 40,9% | 31,9% | 36,1% |
+| `seeds/seed2.safetensors` | 33,3% | 38,8% | 31,7% | 37,2% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modulo NodeSnap ocupa ~25 MB en safetensors y el backbone Holo1.5-3B congelado debe cargarse en memoria (tamano de pesos del backbone no disponible en la informacion proporcionada).
-- GPU recomendadas: no disponible; por tamano del backbone (3B) cabe en GPUs de consumo con suficiente VRAM, aunque no se especifican modelos concretos.
-- Cabe en consumer GPU: previsiblemente si, dado el tamano de 3B del backbone, aunque no se confirma con datos del autor.
-- Opciones de despliegue: carga via `NodeSnapSelector.from_pretrained` del modulo `nodesnap.py` del repositorio GitHub; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa unos 25 MB y el backbone Holo1.5-3B se descarga en tiempo de ejecucion, por lo que el requisito dominante es el del VLM de 3B.
+- GPU recomendadas: no disponible; por el tamano del backbone (3B) es razonable esperar ejecucion en GPUs de consumo con cuantizacion, aunque el autor no publica requisitos concretos.
+- Cabe en consumer GPU: no disponible (no se documenta).
+- Opciones de despliegue: el repositorio proporciona `nodesnap.py` con la clase `NodeSnapSelector` (metodo `from_pretrained` y `predict`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros entrenables | Contexto | Rendimiento (Cross-Domain Mind2Web) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| NodeSnap-Holo1.5-3B | 6,5M (backbone 3B congelado) | No disponible | 36,4% | MIT | Hugging Face + GitHub |
-| NodeSnap-Qwen2.5-VL-3B | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo companero) |
-| Set-of-mark off-the-shelf (sobre Holo1.5-3B) | 0 | No disponible | 8,6% | No disponible | Referencia interna |
-| Pointing + hit-testing off-the-shelf (sobre Holo1.5-3B) | 0 | No disponible | 28,3% | No disponible | Referencia interna |
+| Modelo | Parametros entrenables | Enfoque | Cross-Domain (Mind2Web) | Licencia |
+|---|---:|---|---:|---|
+| Set-of-mark (off-the-shelf sobre Holo1.5-3B) | 0 | Prompting con marcas visuales | 8,6% | segun backbone |
+| Textual list (off-the-shelf sobre Holo1.5-3B) | 0 | Lista numerada de candidatos | 9,1% | segun backbone |
+| Pointing + hit-testing (off-the-shelf sobre Holo1.5-3B) | 0 | Pointing y hit-testing | 28,3% | segun backbone |
+| NodeSnap-Lite | 3,2M | Tokens de elemento sin prior de pointing | 27,9% | MIT |
+| NodeSnap-Holo1.5-3B | 6,5M | Point-first, snap-second con tokens de elemento | 36,4% | MIT (adaptador) |
 
-El modelo companero NodeSnap-Qwen2.5-VL-3B aplica el mismo enfoque sobre el backbone Qwen2.5-VL-3B, pero no se aportan sus resultados numericos en la informacion disponible.
+No se dispone de comparativas con otros adaptadores de grounding web de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado unicamente en ingles (`language: en`); el rendimiento en otros idiomas no esta evaluado.
-- El modelo es un adaptador de grounding sobre un backbone congelado: no genera texto libre ni resuelve tareas fuera de la seleccion de elementos DOM.
-- Depende de la calidad de los candidatos DOM proporcionados; si el elemento objetivo no esta en la lista, no puede seleccionarlo.
-- Accuracy absoluta moderada (31-40% segun split): insuficiente como unico mecanismo de control en produccion sin supervision, reintentos o validacion posterior.
-- Riesgo de seleccionar contenedores padre en lugar de hojas cuando el DOM tiene anidamiento profundo, aunque el pointing prior reduce este fallo respecto a Set-of-mark.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false` en el model-index).
-- Requiere cargar el backbone Holo1.5-3B completo, con los requisitos de VRAM y licencia que apliquen a ese modelo base.
-- No se documentan sesgos especificos, pero al entrenarse sobre Multimodal-Mind2Web hereda los sesgos de dominio de ese dataset (sitios web mayoritariamente en ingles).
-- Licencia MIT para los pesos y codigo de NodeSnap; el uso comercial del backbone Holo1.5-3B debe verificarse en su propia licencia.
+- Sesgos conocidos: no disponible; el modelo se entrena sobre Multimodal-Mind2Web y puede heredar sesgos de ese dataset.
+- Riesgo de alucinacion: el modelo puntua candidatos DOM existentes, pero el pointing inicial puede predecir coordenadas fuera del elemento objetivo en paginas no vistas.
+- Limitaciones de contexto o idioma: solo ingles; no se documenta longitud de contexto.
+- Restricciones de licencia: el adaptador y el codigo son MIT, pero el backbone Hcompany/Holo1.5-3B se descarga aparte y queda sujeto a su propia licencia, que debe revisarse antes de uso comercial.
+- Caveat para produccion: los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`); la precision en Cross-Website (31,0%) es notablemente inferior a Cross-Task (39,9%), lo que indica degradacion en sitios no vistos.
+- El repositorio solo distribuye los 6,5M de parametros del adaptador; el despliegue requiere descargar y cargar el backbone de 3B, con el coste de VRAM asociado.
+- No se documentan requisitos de hardware, latencias ni integraciones con servidores de inferencia estandar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/FixIA/NodeSnap-Holo1.5-3B
+- Hugging Face: https://huggingface.co/FixIA/NodeSnap-Holo1.5-3B
 - Repositorio GitHub: https://github.com/FixIA-Open-Research/NodeSnap
-- Demo Space: https://huggingface.co/spaces/FixIA/NodeSnap-Demo
-- Modelo companero: https://huggingface.co/FixIA/NodeSnap-Qwen2.5-VL-3B
-- Backbone base: https://huggingface.co/Hcompany/Holo1.5-3B
+- Modelo companion: https://huggingface.co/FixIA/NodeSnap-Qwen2.5-VL-3B
+- Backbone: https://huggingface.co/Hcompany/Holo1.5-3B
 - Dataset: https://huggingface.co/datasets/osunlp/Multimodal-Mind2Web

@@ -2,120 +2,119 @@
 
 ## Resumen
 
-Ghost Job Detector es un clasificador multi-etiqueta de texto desarrollado por el usuario sanjana04, orientado a detectar ofertas de empleo fraudulentas o engañosas en el mercado laboral indio. El modelo se presenta como un fine-tuning de `google/muril-base-cased`, un transformer BERT multilingüe especializado en lenguas de la India, y clasifica cada publicación en cuatro categorías de riesgo: `scam` (estafa), `ghost` (vacante inexistente), `harvesting` (recolección de datos personales) e `inflated` (descripción inflada o contradictoria).
+Ghost Job Detector es un clasificador multi-etiqueta basado en `google/muril-base-cased` (BERT multilingue para lenguas indias) afinado para detectar cuatro tipos de problemas en ofertas de empleo, descripciones de puesto (JD) y mensajes de reclutadores en el contexto del mercado laboral de India: `scam` (estafa), `ghost` (vacante fantasma), `harvesting` (recoleccion de datos personales) e `inflated` (requisitos inflados o contradictorios). Lo desarrolla la usuaria de Hugging Face `sanjana04` y se publica con licencia Apache 2.0.
 
-El modelo se entrenó sobre el dataset propio `sanjana04/ghostjobs-in` (7.892 ejemplos, 3 épocas) combinado con publicaciones fraudulentas reales de EMSCAD, en una GPU T4 gratuita de Kaggle durante 464 segundos. Su relevancia radica en abordar un problema muy concreto del mercado laboral indio: la proliferación de ofertas falsas que solicitan tasas de registro, datos de Aadhaar/PAN o que mantienen vacantes "evergreen" sin intención real de contratar.
+El modelo tiene 237,6 millones de parametros y se ha entrenado sobre el dataset propio `sanjana04/ghostjobs-in` junto con publicaciones fraudulentas reales de EMSCAD, en 4 epocas y 7103 ejemplos (589 segundos en una GPU T4 de Kaggle). Su relevancia practica radica en atacar un problema real de los buscadores de empleo en India: distinguir ofertas genuinas de anuncios que hacen perder tiempo, piden dinero o recaban Aadhaar, PAN y datos bancarios.
 
-El modelo tiene 237,5 millones de parámetros, soporta inglés e hindi (incluyendo texto Hinglish), y se distribuye bajo licencia Apache 2.0. Es importante señalar que, según la propia evaluación del autor, el transformer en solitario obtiene F1 de 0,000 en los conjuntos de prueba; el sistema "shipped" que se muestra en la demo combina la puntuación del transformer con reglas heurísticas de palabras clave, y es esa combinación la que alcanza resultados útiles (Macro F1 de 0,810 en test template-disjoint y 0,948 en gold set).
+No obstante, la propia model card advierte de que el transformer por si solo produce una tasa muy alta de falsos positivos en ofertas genuinas (36,2 % en test y 50 % en el conjunto gold), por lo que el sistema que el autor considera "desplegado" combina este transformer con un modelo TF-IDF y reglas transparentes de red flags, alcanzando un Macro F1 de 0,893 en test y 0,902 en gold.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (base: google/muril-base-cased) |
+| Arquitectura | Transformer encoder tipo BERT (base: `google/muril-base-cased`, 12 capas, hidden size 768, 12 cabezas de atencion) |
 | Parametros totales | 237.559.300 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; admite cuantización estándar de transformers) |
-| Idiomas soportados | Inglés (en), hindi (hi), Hinglish |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (el modelo base MURIL admite hasta 512 tokens, pero la model card no lo especifica) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan versiones GGUF, ONNX ni cuantizaciones) |
+| Idiomas soportados | Ingles (`en`) e hindi (`hi`); los tags mencionan tambien Hinglish |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, joblib (artefactos auxiliares) |
+| Formato de pesos | safetensors (tambien se referencia `joblib` para el componente TF-IDF del sistema completo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `google/muril-base-cased`, un transformer encoder de tipo BERT diseñado para lenguas de la India (12 lenguas indias más inglés). La tarea es clasificación multi-etiqueta de texto: cada publicación recibe una puntuación independiente (activación sigmoide) para cada una de las cuatro etiquetas (`scam`, `ghost`, `harvesting`, `inflated`).
+El modelo es un fine-tuning de `google/muril-base-cased`, un encoder BERT multilingue preentrenado para 17 lenguas indias, adaptado aqui como clasificador multi-etiqueta con activacion sigmoide (la model card indica `function_to_apply="sigmoid"` y `top_k=None`). Se entrena con 4 epocas sobre 7103 ejemplos procedentes del dataset sintetico `sanjana04/ghostjobs-in` y de publicaciones fraudulentas reales de EMSCAD. El entrenamiento completo se realizo en una GPU T4 gratuita de Kaggle en 589 segundos.
 
-El entrenamiento se realizó sobre el dataset `sanjana04/ghostjobs-in` (7.892 ejemplos) más publicaciones fraudulentas reales de EMSCAD, durante 3 épocas en una GPU T4 de Kaggle (464 segundos). El dataset sintético se generó a partir de plantillas, y el split de test es "template-disjoint": las frases de bandera roja, descripciones de empresa y líneas de aplicación del test usan formulaciones nunca vistas en entrenamiento. El autor también construyó un gold set manual de 48 publicaciones independiente del generador. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación, lo cual es coherente con una tarea de clasificación supervisada.
+La innovacion principal no esta en la arquitectura sino en el diseno de evaluacion y en el sistema compuesto. El split de test sintetico es "template-disjoint": cada frase de red flag, descripcion de empresa y linea de aplicacion del test procede de formulaciones nunca vistas en entrenamiento, lo que evita que el modelo apruebe simplemente memorizando plantillas. Ademas, el autor publica un conjunto gold de 48 ofertas escritas a mano, independiente del generador, para medir el rendimiento sobre texto mas realista. El sistema "shipped" combina la salida del transformer con un modelo TF-IDF + regresion logistica y reglas de red flags, y la demo de Gradio cita las lineas exactas que motivan cada flag.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de publicaciones de empleo en cuatro categorías de riesgo: `scam`, `ghost`, `harvesting` e `inflated`.
-- Detección de solicitudes de dinero, pagos de registro, y derivación de contratación a WhatsApp/Telegram (etiqueta `scam`).
-- Detección de vacantes "evergreen" o de talent-pool sin intención real de contratar (etiqueta `ghost`).
-- Detección de recolección de datos sensibles como Aadhaar, PAN, datos bancarios o currículums (etiqueta `harvesting`).
-- Detección de descripciones contradictorias o poco realistas, como "freshers welcome, 5+ years required" (etiqueta `inflated`).
-- Soporte multilingüe para inglés, hindi y Hinglish.
-- Integración con el pipeline `text-classification` de Hugging Face y compatible con Text Embeddings Inference y endpoints.
-- La demo Gradio asociada cita las líneas exactas que motivan cada bandera roja.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento.
+- Clasificacion multi-etiqueta de texto de ofertas de empleo en cuatro categorias: `scam`, `ghost`, `harvesting` e `inflated`.
+- Deteccion de senales de estafa: peticiones de dinero, sueldos sospechosamente altos, derivacion de la contratacion a WhatsApp o Telegram.
+- Deteccion de vacantes fantasma: publicaciones de talent pool, anuncios "evergreen" o republicaciones de meses atras.
+- Deteccion de recoleccion de datos: solicitudes de Aadhaar, PAN, datos bancarios o curriculos para alimentar una base de datos.
+- Deteccion de requisitos inflados o contradictorios (por ejemplo, "freshers welcome, 5+ years required").
+- Procesamiento de texto en ingles, hindi y Hinglish.
+- Integracion sencilla via `transformers.pipeline` con `pipeline_tag: text-classification`.
+- Compatible con Text Embeddings Inference y endpoints de Hugging Face (tags `text-embeddings-inference`, `endpoints_compatible`).
+- No soporta tool calling, agentes, vision ni audio; es exclusivamente un clasificador de texto.
 
 ## Casos de uso
 
-- Filtrado previo de ofertas en portales de empleo: el modelo puede clasificar automáticamente cada publicación entrante y marcar las que presentan señales de estafa o recolección de datos antes de que lleguen a los usuarios, reduciendo la exposición a fraudes.
-- Moderación de bolsas de trabajo en plataformas indias: integrado en el pipeline de ingesta, permite priorizar revisiones humanas sobre las publicaciones con mayor puntuación en `scam` o `harvesting`.
-- Protección del candidato en aplicaciones de búsqueda de empleo: al pegar una oferta o mensaje de reclutador, la app devuelve las etiquetas de riesgo y las líneas citadas como evidencia, ayudando al usuario a decidir si verificar la empresa.
-- Análisis de corpus de ofertas para investigación: investigadores pueden clasificar grandes volúmenes de publicaciones (incluyendo Hinglish) para estudiar la prevalencia de ghost jobs y estafas en el mercado laboral indio.
-- Sistemas de alerta para reclutadores y RRHH: detectar publicaciones de la competencia o de terceros que suplantan su marca y solicitan pagos o datos sensibles a candidatos.
-- Integración en asistentes de búsqueda de empleo: como componente de un pipeline mayor que, antes de recomendar una oferta, consulta al clasificador y descarta o advierte sobre las que tienen banderas rojas.
-- Detección de recolección de datos (harvesting) en campañas de captación: identificar mensajes que piden Aadhaar, PAN o datos bancarios bajo apariencia de proceso de selección.
+- Moderacion de portales de empleo: el modelo puede filtrar automaticamente nuevas ofertas publicadas y marcar aquellas con flags `scam`, `ghost`, `harvesting` o `inflated` para revision humana, reduciendo el volumen de anuncios fraudulentos visibles a los usuarios.
+- Aviso al candidato en tiempo real: integrado en una extension de navegador o en el flujo de aplicacion de un portal, el modelo puede mostrar una advertencia al usuario antes de que envie su curriculo o datos personales, citando las lineas concretas que motivan la alerta (como hace la demo de Gradio).
+- Deteccion de phishing de datos personales: la etiqueta `harvesting` permite identificar reclutadores que solicitan Aadhaar, PAN o datos bancarios en fases tempranas del proceso, un vector de fraude documentado en India.
+- Analisis de mensajes de reclutadores: al soportar Hinglish e hindi, el modelo es adecuado para clasificar mensajes recibidos por WhatsApp o Telegram, donde suelen operar los estafadores.
+- Investigacion academica sobre fraude laboral: el dataset `ghostjobs-in` y el split template-disjoint ofrecen un banco de pruebas reproducible para comparar clasificadores de ofertas fraudulentas.
+- Sistemas de recomendacion de empleo: incorporar las etiquetas del modelo como senal de calidad en un motor de recomendacion permite degradar o excluir ofertas con flags antes de mostrarlas al candidato.
+- Auditoria de bolsas de empleo: analisis retrospectivo de un corpus historico de ofertas para cuantificar la prevalencia de cada tipo de problema en un portal o region concreta.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor comparan cuatro sistemas: reglas de palabras clave, regresión logística con TF-IDF, el transformer en solitario y el sistema combinado transformer+reglas ("shipped").
+Los resultados publicados en la model card se presentan en tres conjuntos de evaluacion. "Shipped" se refiere al sistema completo (transformer + TF-IDF + reglas).
 
-**Test template-disjoint**
+**Test sintetico (template-disjoint)**
 
-| Sistema | Macro F1 | Any-flag F1 | Falsas alarmas en posts genuinos |
+| Sistema | Macro F1 | Any-flag F1 | Falsas alarmas en ofertas genuinas |
 |---|---|---|---|
-| keyword_rules | 0.850 | 0.895 | 0.4% |
-| tfidf_logreg | 0.396 | 0.538 | 0.0% |
-| transformer | 0.000 | 0.000 | 0.0% |
-| transformer+rules (shipped) | 0.810 | 0.874 | 0.4% |
+| keyword_rules | 0,850 | 0,895 | 0,4 % |
+| tfidf_logreg | 0,396 | 0,538 | 0,0 % |
+| transformer | 0,831 | 0,901 | 36,2 % |
+| transformer+tfidf+rules (shipped) | 0,893 | 0,944 | 9,6 % |
 
-**Gold set (48 posts escritos a mano)**
+**Gold (48 ofertas escritas a mano)**
 
-| Sistema | Macro F1 | Any-flag F1 | Falsas alarmas en posts genuinos |
+| Sistema | Macro F1 | Any-flag F1 | Falsas alarmas en ofertas genuinas |
 |---|---|---|---|
-| keyword_rules | 0.946 | 0.954 | 0.0% |
-| tfidf_logreg | 0.833 | 0.903 | 0.0% |
-| transformer | 0.000 | 0.000 | 0.0% |
-| transformer+rules (shipped) | 0.948 | 0.970 | 0.0% |
+| keyword_rules | 0,946 | 0,954 | 0,0 % |
+| tfidf_logreg | 0,833 | 0,903 | 0,0 % |
+| transformer | 0,832 | 0,907 | 50,0 % |
+| transformer+tfidf+rules (shipped) | 0,902 | 0,931 | 35,7 % |
 
-**EMSCAD (posts reales, solo scam)**
+**EMSCAD (ofertas reales, solo etiqueta scam)**
 
 | Sistema | Scam F1 | Precision | Recall |
 |---|---|---|---|
-| keyword_rules | 0.218 | 0.677 | 0.130 |
-| tfidf_logreg | 0.916 | 0.966 | 0.870 |
-| transformer | 0.000 | 0.000 | 0.000 |
-| transformer+rules (shipped) | 0.215 | 0.636 | 0.130 |
-
-El dato crítico es que el transformer en solitario obtiene 0,000 en todos los conjuntos, lo que sugiere que el fine-tuning no generaliza fuera de las plantillas de entrenamiento. El rendimiento útil proviene de la combinación con reglas heurísticas. En EMSCAD, el sistema shipped obtiene un F1 de 0,215, muy por debajo de la regresión logística TF-IDF (0,916), lo que indica que el sistema combinado no está optimizado para publicaciones reales fuera del dominio sintético.
+| keyword_rules | 0,218 | 0,677 | 0,130 |
+| tfidf_logreg | 0,916 | 0,966 | 0,870 |
+| transformer | 0,894 | 0,900 | 0,889 |
+| transformer+tfidf+rules (shipped) | 0,897 | 0,881 | 0,914 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en fp32 para los 237,5 M de parámetros; alrededor de 0,5 GB en fp16; menos de 0,3 GB en cuantización de 8 bits.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4090, etc.); también funciona en CPU para volúmenes moderados.
-- Cabe holgadamente en GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: pipeline de `transformers`, Text Embeddings Inference (el modelo está marcado como compatible con endpoints), y exportación a ONNX o cuantización con `optimum` si se requiere.
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento completo en una T4 duró 464 segundos para 3 épocas, lo que da una idea del bajo coste computacional del modelo.
+- VRAM estimada para inferencia: al tratarse de un BERT-base de 237,6 millones de parametros, cabe en GPUs consumer de 8 GB en fp16 (pesos ~0,45 GB mas activaciones y overhead) y en CPU para lotes pequenos.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente; una T4 (16 GB) se uso para el entrenamiento y es un objetivo realista de despliegue. No se requiere A100 ni H100.
+- Cabe en consumer GPU: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso iGPU modernas para inferencia puntual.
+- Opciones de despliegue: `transformers.pipeline`, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints de Hugging Face (tag `endpoints_compatible`), y despliegue en CPU con PyTorch o ONNX si se exporta. La model card no documenta soporte de llama.cpp ni Ollama (no hay pesos GGUF).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el entrenamiento completo (4 epocas, 7103 ejemplos) tardo 589 segundos en una T4, lo que da una idea del orden de magnitud, pero no se publican cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo base `google/muril-base-cased` tiene 237,5 M de parámetros y está orientado a tareas de comprensión en lenguas indias, pero no es un clasificador de fraude laboral. La regresión logística TF-IDF y las reglas de palabras clave mencionadas en la evaluación del propio autor son alternativas dentro del mismo problema, con rendimientos descritos en la sección de benchmarks.
+No hay una comparativa directa publicada en la model card con otros modelos de deteccion de ofertas fraudulentas. Como referencia interna, la propia evaluacion compara el transformer con los otros componentes del sistema del autor (TF-IDF y reglas) en lugar de con modelos externos.
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Macro F1 (gold) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sanjana04/ghost-job-detector | 237,5 M | No disponible | Clasificación multi-etiqueta de fraude laboral | Apache 2.0 | Hugging Face |
-| google/muril-base-cased | 237,5 M | No disponible | Modelo base multilingüe (encoder) | Apache 2.0 | Hugging Face |
-| keyword_rules (referencia del autor) | No aplica | No aplica | Clasificación por reglas | No disponible | No disponible |
-| tfidf_logreg (referencia del autor) | No aplica | No aplica | Clasificación supervisada | No disponible | No disponible |
+| Ghost Job Detector (transformer solo) | 237,6 M | No disponible | 0,832 | Apache 2.0 | Hugging Face |
+| Ghost Job Detector (shipped: +TF-IDF+reglas) | 237,6 M + TF-IDF | No disponible | 0,902 | Apache 2.0 | Hugging Face + GitHub |
+| Modelos comparables externos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El transformer en solitario obtiene F1 de 0,000 en los conjuntos de evaluación; el rendimiento útil depende de reglas heurísticas añadidas, no del modelo por sí solo.
-- Los datos sintéticos se generan a partir de plantillas; las publicaciones reales son más heterogéneas. El gold set escrito a mano es pequeño (48 publicaciones).
-- Las reglas de bandera roja fueron escritas por el mismo autor que el gold set, por lo que las puntuaciones de las reglas en gold son optimistas.
-- En publicaciones reales de EMSCAD, el sistema shipped obtiene un F1 de 0,215, muy inferior al de una regresión logística TF-IDF (0,916), lo que indica poca generalización a datos reales fuera del dominio sintético.
-- Una bandera es un motivo para verificar, no una prueba de fraude; el autor recomienda comprobar siempre la empresa de forma independiente.
-- El modelo está orientado al mercado laboral indio y a los idiomas inglés, hindi y Hinglish; su aplicabilidad a otros mercados o idiomas no está documentada.
-- No se documentan sesgos específicos, pero al entrenarse sobre datos sintéticos y un conjunto pequeño de publicaciones reales, puede heredar sesgos de las plantillas y de EMSCAD.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la precisión en producción.
-- El modelo no dispone de tool calling, agentes ni capacidades multimodales; es exclusivamente un clasificador de texto.
+- Los datos sinteticos se generan a partir de plantillas y las ofertas reales son mas desordenadas; el conjunto gold escrito a mano es pequeno (48 ofertas), por lo que las metricas tienen alta varianza.
+- El transformer por si solo genera muchas falsas alarmas en ofertas genuinas (36,2 % en test y 50 % en gold); usarlo sin el sistema compuesto puede degradar la experiencia de usuario.
+- Las reglas de red flags fueron escritas por el mismo autor que el conjunto gold, por lo que las puntuaciones de las reglas sobre gold son optimistas.
+- Un flag es una razon para verificar, no una prueba de fraude; el autor recomienda comprobar siempre al empleador de forma independiente.
+- El modelo esta orientado al mercado laboral de India y a sus senales especificas (Aadhaar, PAN, Hinglish, WhatsApp/Telegram); su transferencia a otros mercados no esta validada.
+- El soporte de idiomas se limita a ingles, hindi y Hinglish; no hay evidencia de rendimiento en castellano u otras lenguas.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero no se documentan garantias ni soporte del autor.
+- No se documentan sesgos especificos, pero al entrenarse con datos sinteticos y de un unico pais, puede heredar sesgos de las plantillas generadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sanjana04/ghost-job-detector
+- Hugging Face: https://huggingface.co/sanjana04/ghost-job-detector
 - Modelo base: https://huggingface.co/google/muril-base-cased
 - Dataset: https://huggingface.co/datasets/sanjana04/ghostjobs-in
 - Demo Gradio: https://huggingface.co/spaces/sanjana04/ghost-job-detector
+- Repositorio GitHub: https://github.com/sanjana-singamsetty/ghost-job-detector
+- Notebook de Kaggle: no disponible como enlace directo en la informacion proporcionada (se menciona en la model card)
+- Paper / articulo: no disponible

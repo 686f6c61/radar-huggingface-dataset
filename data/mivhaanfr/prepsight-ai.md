@@ -2,95 +2,109 @@
 
 ## Resumen
 
-PrepSight-AI (también referido como PrepSight-2B en la model card) es un adaptador LoRA de PEFT sobre el modelo base Qwen/Qwen3.5-2B, desarrollado por el usuario mivhaanfr. Su propósito es la previsión de demanda de ingredientes en restaurantes: estima el consumo neto en kilogramos, el precio del proveedor en INR/kg y el coste total del ingrediente incluyendo desperdicio, a partir de eventos próximos, reservas, capacidad, demanda por día de la semana y cotizaciones recientes.
+PrepSight-AI es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-2B, publicado por el usuario mivhaanfr, orientado a la previsión de demanda de ingredientes y costes para restaurantes. El adaptador transforma un modelo de lenguaje generalista de 2.000 millones de parámetros en un sistema capaz de predecir, a partir de notas y contexto operativo (eventos próximos, reservas, capacidad, demanda por día de la semana y cotizaciones recientes), el consumo neto de un ingrediente en kilogramos, su precio de proveedor en INR/kg y el coste total incluyendo desperdicio.
 
-El adaptador se entrenó con datos sintéticos generados por un simulador que modela 25 restaurantes ficticios de Bengaluru, 10 ingredientes y 274.000 filas diarias entre 2023 y 2025. El entrenamiento LoRA utilizó rango 16 y alpha 32 durante una época, con 1.200 pares de entrenamiento verificados. La relevancia del modelo radica en que demuestra cómo un adaptador de bajo rango sobre un LLM pequeño (2B) puede especializarse en una tarea numérica estructurada con salida JSON restringida, superando ampliamente al modelo base en esa tarea concreta.
+El proyecto combina el adaptador con una capa de aplicación denominada v3 (planificador híbrido de eventos) que usa el adaptador para clasificar eventos y sugerir acciones de preparación, mientras que la parte numérica se resuelve con regresiones robustas ajustadas sobre 12.000 ejemplos sintéticos. Los datos de entrenamiento provienen de un simulador con 25 restaurantes ficticios de Bengaluru, 10 ingredientes y 274.000 filas diarias entre 2023 y 2025.
 
-El modelo se distribuye como adaptador PEFT (safetensors) y como adaptador GGUF para llama.cpp, y está orientado exclusivamente al inglés.
+Es relevante porque muestra un caso de uso muy específico de ajuste fino de bajo rango sobre un modelo pequeño (2B), con evaluación reproducible sobre datos sintéticos y despliegue local mediante llama.cpp con un GGUF del adaptador. No obstante, el propio autor advierte de que los resultados son sintéticos y no establecen precisión real de compra ni efectos causales de eventos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-2B |
-| Parametros totales | No disponible (depende del base Qwen3.5-2B; el adaptador LoRA es de rango 16) |
+| Arquitectura | Transformer (Qwen3.5-2B) con adaptador LoRA (rango 16, alpha 32) |
+| Parametros totales | 2B (modelo base Qwen3.5-2B); parámetros del adaptador LoRA no disponibles |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 para el base; adaptador GGUF (`tuned.gguf`) |
+| Tipos de cuantizacion | GGUF BF16 (tuned.gguf); cuantizaciones adicionales no disponibles |
 | Idiomas soportados | Inglés (en) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT) y GGUF (adaptador para llama.cpp) |
+| Formato de pesos | safetensors (adapter_model.safetensors), GGUF (tuned.gguf) |
 
 ## Arquitectura y entrenamiento
 
-PrepSight-AI no es un modelo entrenado desde cero, sino un adaptador LoRA de rango 16 y alpha 32 montado sobre Qwen/Qwen3.5-2B. El adaptador se exporta en formato PEFT (`adapter_model.safetensors`) y también como `tuned.gguf` para su uso con llama.cpp (versión b13412). El modelo base identificado en los metadatos de entrenamiento es `togethercomputer/Qwen3.5-2B`, y para cargar el adaptador PEFT original debe indicarse explícitamente el base compatible `Qwen/Qwen3.5-2B`.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 entrenado durante una época sobre el modelo base Qwen3.5-2B. El entrenamiento se realizó con la herramienta AutoScientist, y el conjunto de datos consistió en 1.200 pares de instrucción/respuesta verificados mediante deduplicación y listas de comprobación con Adaption Adaptive Data. Los prompts y completions originales se conservaron porque las mejoras automáticas alteraban las etiquetas numéricas.
 
-El entrenamiento se realizó sobre 1.200 pares prompt-completion generados por un simulador de 25 restaurantes ficticios de Bengaluru, 10 ingredientes y 274.000 filas diarias (2023-2025), sin identidades de clientes. El pipeline incluyó deduplicación y verificación con checklist mediante Adaption Adaptive Data; se conservaron los prompts y completions originales porque las mejoras automáticas alteraban las etiquetas numéricas. AutoScientist entrenó el adaptador durante una época. Las métricas reportadas corresponden a la conversión BF16 GGUF, no al adaptador PEFT original.
+Los datos provienen de un simulador que modela 25 restaurantes ficticios de Bengaluru, 10 ingredientes y 274.000 filas diarias durante 2023–2025, sin identidades de clientes. El conjunto de prueba cubre de julio a diciembre de 2025, con 200 casos para cada horizonte (1, 7, 14 y 30 días), de los cuales 400 casos corresponden a cinco restaurantes no vistos. Solo 62 casos incluyen un evento programado. El adaptador se exportó originalmente como PEFT (con el modelo base identificado como togethercomputer/Qwen3.5-2B) y también como GGUF para su uso con llama.cpp b13412.
 
 ## Capacidades
 
-- Previsión numérica estructurada de demanda de ingredientes en kilogramos, precio del proveedor en INR/kg y coste total incluyendo desperdicio.
-- Generación de salida JSON restringida (constrained JSON decoding), con 800 de 800 predicciones válidas en el conjunto de evaluación.
-- Razonamiento sobre entradas contextuales: eventos programados, reservas, capacidad del restaurante, demanda por día de la semana y cotizaciones recientes.
-- Predicción multi-horizonte: casos evaluados a 1, 7, 14 y 30 días.
-- Especialización sectorial en inteligencia alimentaria y planificación de ingredientes.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito; el servidor de ejemplo se lanza con `--reasoning off`.
+- Generación de previsiones numéricas estructuradas en JSON: demanda neta en kilogramos, precio de proveedor en INR/kg y coste total de ingrediente incluyendo desperdicio.
+- Clasificación de eventos (promociones, eventos programados, etc.) y sugerencia de acciones de preparación.
+- Interfaz en lenguaje natural para introducir escenarios y notas operativas.
+- Razonamiento numérico restringido al dominio de previsión de restaurantes.
+- Decodificación restringida con esquema JSON (constrained JSON decoding) para garantizar salidas válidas.
+- Capacidad multilingüe: no disponible (solo inglés).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Planificación diaria de compras en restaurantes: el modelo recibe reservas, capacidad y demanda histórica por día de la semana y devuelve el consumo neto en kg por ingrediente, permitiendo generar órdenes de compra con un horizonte de 1 a 7 días.
-- Estimación de coste de ingredientes con desperdicio: integrando el precio del proveedor en INR/kg y el desperdicio histórico, el modelo calcula el coste total por ingrediente, útil para control de márgenes en cocina.
-- Previsión ante eventos programados: cuando hay eventos puntuales (los 62 casos con evento del test puntuaron 20,91% de WAPE en demanda), el modelo ajusta la previsión respecto a la demanda base.
-- Planificación semanal y mensual de inventario: con horizontes de 14 y 30 días evaluados, el adaptador sirve para programar pedidos recurrentes a proveedores y detectar picos de consumo.
-- Análisis de sensibilidad a precios de proveedor: dado que el WAPE de precio es del 5,70% (mejor que la línea base histórica del 5,82%), el modelo puede usarse para simular escenarios de cotizaciones antes de cerrar compras.
-- Integración en dashboards offline: el repositorio de GitHub incluye un dashboard offline y un script `forecast.py` que envía peticiones al servidor local de llama.cpp con esquema JSON del benchmark, lo que permite prototipar un asistente de compras sin conexión a la nube.
-- Validación de pipelines de previsión: como benchmark reproducible con 800 casos y métricas WAPE, sirve para comparar métodos de previsión (modelo base, adaptador, línea base histórica) en un dominio concreto.
+- Previsión de consumo diario de ingredientes: el adaptador recibe notas de contexto (reservas, capacidad, día de la semana, cotizaciones recientes) y devuelve la demanda neta en kilogramos para horizontes de 1, 7, 14 y 30 días, útil para planificar compras semanales.
+- Planificación de menús y preparación ante eventos: el adaptador clasifica eventos (promociones, festivales) y sugiere acciones de preparación, lo que permite ajustar cantidades antes de un evento programado.
+- Estimación de costes de ingredientes: el modelo predice el precio de proveedor en INR/kg y el coste total incluyendo desperdicio, lo que facilita el control de márgenes.
+- Simulación de promociones: la aplicación v3 permite introducir una promoción (por ejemplo, "Half price lunch special") y comparar cantidades y costes frente al servicio regular.
+- Evaluación offline en dashboard: el proyecto incluye un dashboard offline y un benchmark interactivo descargable (v3-report.html) para revisar errores por subgrupo.
+- Integración en pipelines locales de hostelería: el adaptador GGUF puede ejecutarse con llama-server y un script Python (forecast.py) para enviar solicitudes sintéticas o reales con decodificación greedy y esquema JSON.
+- Análisis de sensibilidad a eventos programados: en los 62 casos con evento, el coste WAPE fue del 11,55% frente al 23,06% del método histórico, lo que permite priorizar la revisión manual en escenarios con eventos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 800 previsiones retenidas (menor es mejor; WAPE divide el error absoluto total entre los valores reales totales):
+Resultados del benchmark v1 directo (800 predicciones, decodificación JSON restringida, WAPE menor es mejor):
 
 | Modelo | Demand WAPE | Price WAPE | Cost WAPE |
 |---|---:|---:|---:|
 | Qwen3.5-2B base | 2.146,53% | 28,88% | 1.681,97% |
 | PrepSight-2B | 15,56% | 5,70% | 17,72% |
-| Línea base histórica | 15,52% | 5,82% | 16,54% |
+| Baseline histórico | 15,52% | 5,82% | 16,54% |
 
-Notas del autor: las 800 predicciones fueron válidas con decodificación JSON restringida y se retuvieron los errores numéricos extremos. La línea base histórica usa los cuatro últimos días de la semana coincidentes, el último precio y el desperdicio reciente. El método histórico tuvo menor error en demanda y coste; PrepSight tuvo ligeramente menor error en precio. Las tres diferencias frente a la línea base tienen intervalos bootstrap del 95% a nivel de restaurante que cruzan cero. En los 62 casos con evento programado, PrepSight obtuvo 20,91% de WAPE en demanda, 4,84% en precio y 23,07% en coste. Los ficheros `comparison.csv` y `contrasts.csv` del repositorio contienen errores por subgrupo y diferencias pareadas.
+Resultados del benchmark v3 híbrido (800 previsiones sintéticas congeladas):
+
+| Método | Demand WAPE | Supplier price WAPE | Ingredient cost WAPE |
+|---|---:|---:|---:|
+| V3 híbrido | 13,39% | 5,27% | 14,21% |
+| PrepSight-2B v1 directo | 15,56% | 5,70% | 17,72% |
+| Baseline histórico | 15,52% | 5,82% | 16,54% |
+
+El v3 redujo el coste WAPE en 2,33 puntos porcentuales frente al histórico (intervalo de confianza al 95% emparejado: 0,76 a 3,89 puntos) y 3,51 puntos frente a v1 (1,49 a 5,85). En los 62 casos con evento programado, el coste WAPE fue del 11,55% frente al 23,06% del histórico. El adaptador v1 obtuvo, en esos 62 casos, 20,91% de demanda, 4,84% de precio y 23,07% de coste WAPE. Todos los intervalos son exploratorios porque resultados anteriores informaron el diseño. Las cifras miden error de previsión; el ahorro real aún no se ha medido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un base de 2B en BF16, el peso del modelo ronda los 4-5 GB, más el adaptador LoRA (rango 16, tamaño despreciable).
-- GPU recomendadas: no disponibles en la información proporcionada; un base de 2B en BF16 cabe en GPUs consumer con 8 GB o más (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4090) y en GPUs de datacenter como A100 o H100.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 6-8 GB de VRAM en BF16; en cuantizaciones menores de GGUF el requisito baja aún más.
-- Opciones de despliegue: llama.cpp (versión b13412 usada por el autor) mediante `llama-server` con `--lora tuned.gguf`; PEFT para cargar el adaptador sobre el base Qwen/Qwen3.5-2B. No se documentan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: alrededor de 4–5 GB en BF16 para el modelo base de 2B más el adaptador; en cuantizaciones GGUF de menor precisión podría reducirse, aunque no se publican cifras específicas.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabría en GPUs consumer con 8 GB o más de VRAM.
+- Cabe en GPU consumer: sí, previsiblemente en RTX 3060 8 GB, RTX 4060, RTX 4090 y similares, aunque no se confirma en la documentación.
+- Opciones de despliegue: llama.cpp (llama-server, versión b13412) con el GGUF del adaptador y el base BF16; PEFT para cargar el adaptador safetensors con el base Qwen/Qwen3.5-2B.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PrepSight-2B (adaptador LoRA) | Base 2B + LoRA rango 16 | No disponible | Demand WAPE 15,56%; Price 5,70%; Cost 17,72% | No disponible | Hugging Face + GitHub (GGUF) |
-| Qwen3.5-2B base | 2B | No disponible | Demand WAPE 2.146,53%; Price 28,88%; Cost 1.681,97% | No disponible | Hugging Face (Qwen y unsloth) |
-| Línea base histórica (4 días previos) | No aplica (regla estadística) | No aplica | Demand WAPE 15,52%; Price 5,82%; Cost 16,54% | No aplica | Implementación propia |
+| PrepSight-2B (adaptador LoRA) | 2B base + LoRA | No disponible | Previsión de demanda y costes de restaurante | No disponible | Hugging Face (38 descargas) y GitHub |
+| Qwen3.5-2B base | 2B | No disponible | LLM generalista | No disponible | Hugging Face |
+| Baseline histórico (referencia del proyecto) | No aplica | No aplica | Media de los cuatro últimos días de la semana coincidentes | No aplica | Incluido en el benchmark |
 
-No se dispone de comparativas con otros modelos de previsión de demanda publicados en la información proporcionada.
+No se dispone de comparativas con otros adaptadores LoRA de previsión de demanda en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados son sintéticos (25 restaurantes ficticios de Bengaluru, 10 ingredientes, 2023-2025) y no establecen precisión de compras en el mundo real ni efectos causales de eventos; el autor recomienda validar con observaciones locales antes de uso operativo.
-- El modelo base sin adaptar produce errores numéricos extremos (WAPE superior al 2.000% en demanda), por lo que el adaptador es imprescindible para la tarea.
-- Frente a la línea base histórica, PrepSight no mejora la demanda ni el coste (15,56% vs 15,52% y 17,72% vs 16,54%), y las diferencias no son estadísticamente significativas con intervalos bootstrap del 95% que cruzan cero.
-- Solo 62 de los 800 casos de test incluyen un evento programado, por lo que la capacidad de ajuste por eventos está poco validada.
-- El adaptador PEFT original apunta a `togethercomputer/Qwen3.5-2B` como base de entrenamiento; para cargarlo con `Qwen/Qwen3.5-2B` hay que indicar el base explícitamente, y las métricas reportadas corresponden a la conversión BF16 GGUF, no al PEFT original.
-- Idioma limitado a inglés; el dominio está restringido a ingredientes y precios en INR/kg, lo que reduce su aplicabilidad fuera de ese contexto.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial.
-- Riesgo de alucinación numérica si se usa sin decodificación JSON restringida; el benchmark se realizó con constrained JSON decoding.
-- Repositorio de tamaño 0,0 GB y 0 descargas en el momento de la consulta, lo que indica un proyecto muy reciente y sin validación comunitaria.
+- Los resultados son sintéticos (25 restaurantes ficticios de Bengaluru) y no establecen precisión real de compra ni efectos causales de eventos; deben validarse con observaciones locales antes de uso operativo.
+- El adaptador añade una interfaz en lenguaje natural, pero las predicciones numéricas de v3 coinciden exactamente con las del componente de regresión; el adaptador no mejora la precisión numérica por sí solo.
+- En una comprobación de redacción con 16 notas, 15 clasificaciones coincidieron con lo esperado; "Festival of lights celebration" se confundió con una promoción. Las sugerencias deben revisarse antes de usarse.
+- Los escenarios con horizonte superior a 30 días reutilizan el horizonte más largo.
+- Los intervalos de confianza son exploratorios porque resultados anteriores informaron el diseño.
+- Solo se soporta inglés.
+- La licencia no está especificada, lo que impide confirmar si se permite uso comercial.
+- El adaptador PEFT original identifica el base como togethercomputer/Qwen3.5-2B; para cargarlo debe suministrarse explícitamente el base Qwen/Qwen3.5-2B compatible.
+- Riesgo de alucinación en las salidas de texto libre: el benchmark usa decodificación JSON restringida, pero no se documenta el comportamiento sin restricción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mivhaanfr/PrepSight-AI
 - Código, dashboard offline y adaptador GGUF en GitHub: https://github.com/vaibhavforeal/PrepSight-AI
+- Space público: https://huggingface.co/spaces/mivhaanfr/PrepSight-AI
+- Benchmark interactivo (v3-report.html): https://huggingface.co/mivhaanfr/PrepSight-AI/resolve/main/v3-report.html?download=true
+- Código del Space: https://huggingface.co/spaces/mivhaanfr/PrepSight-AI/tree/main
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
 - Base GGUF BF16 de Qwen3.5-2B (unsloth): https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
-- Base Qwen3.5-2B (Qwen): https://huggingface.co/Qwen/Qwen3.5-2B

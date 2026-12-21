@@ -5,7 +5,7 @@
   "author": "Neurobrix",
   "url": "https://huggingface.co/Neurobrix/Real-ESRGAN-RealESRGAN_x4plus-nbx",
   "created_at": "2026-11-13T08:22:15.000Z",
-  "updated_at": "2026-11-28T01:52:12.000Z",
+  "updated_at": "2026-12-21T00:45:48.000Z",
   "license": "bsd-3-clause",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -22,12 +22,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 694,
+  "downloads_30d": 692,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 138025726,
-  "storage_human": "138 MB",
+  "storage_bytes": 209079922,
+  "storage_human": "209 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NeuroBrix Documentation | NeuroBrix Docs",
-      "url": "https://docs.neurobrix.org/",
-      "snippet": "One engine, one .nbx container format, one command set, and the full catalogue of models it runs."
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "gincho19/menene-chibi-tts",
+  "slug": "gincho19-menene-chibi-tts",
+  "author": "gincho19",
+  "url": "https://huggingface.co/gincho19/menene-chibi-tts",
+  "created_at": "2026-12-20T23:47:56.000Z",
+  "updated_at": "2026-12-20T23:48:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "chibi-runtime",
+    "chibi-tts",
+    "tts",
+    "ja",
+    "base_model:simulacra-inc/chibi-tts",
+    "base_model:quantized:simulacra-inc/chibi-tts",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4533451,
+  "parameters_human": "4.5M",
+  "storage_bytes": 3101632,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": "simulacra-inc/chibi-tts",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

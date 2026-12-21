@@ -2,99 +2,97 @@
 
 ## Resumen
 
-J-Decision-4B es un modelo de decisión bilingüe (inglés y árabe) desarrollado por J-Tech, construido mediante un fine-tuning LoRA de 42 capas sobre `google/gemma-4-E4B-it`. Su propósito no es la generación de texto libre, sino la clasificación de decisiones en una sola pasada con cuantificación de incertidumbre: incorpora calibración de temperatura, predicción conformal (conjuntos LAC a alpha = 0,10) y detección de out-of-distribution mediante `pca_residual` de 64 dimensiones. Está pensado para despliegues "soberanos" en el borde (edge), sin egress WAN, con un objetivo de VRAM de proceso de 3.123 MiB en `Q4_0` sobre Vulkan1, dentro de un SLA de 8 GB.
+J-Decision-4B es un modelo de decisión binaria bilingüe (inglés y árabe) desarrollado por J-Tech (Arabia Saudí) mediante un ajuste fino LoRA de 42 capas sobre `google/gemma-4-E4B-it`. Su propósito no es la generación de texto abierta, sino la clasificación de decisiones en una sola pasada de logits, con calibración de temperatura, predicción conformal y detección de valores atípicos (OOD) mediante `pca_residual`. Está orientado a despliegues soberanos en el borde ("edge") con cero tráfico WAN.
 
-El modelo se distribuye con artefactos de calibración emparejados por cuantización (`artifacts-v1/q4_0/`, `q8_0/`, `f16/`), de modo que los umbrales conformales y OOD permanecen numéricamente consistentes con el checkpoint GGUF elegido. El modo por defecto (`--cot-mode off`) produce 0 tokens de salida y latencias P50 de 30-62 ms en CUDA y ~42 ms en Vulkan1, lo que lo sitúa como un componente de gating de decisiones de baja latencia más que como un chatbot.
+El modelo se distribuye en tres cuantizaciones GGUF (Q4_0, Q8_0 y F16) junto con artefactos JSON de calibración emparejados por cuantización, lo que permite mantener la coherencia numérica entre los umbrales conformales y el checkpoint utilizado. En modo decisión (`--cot-mode off`, valor por defecto) no emite tokens de salida y alcanza latencias P50 de entre 30 y 62 ms en CUDA y unos 42 ms en Vulkan1.
 
-La relevancia actual radica en su enfoque de "decisión con garantías": frente a modelos generativos que delegan la fiabilidad en el prompting, J-Decision-4B empaqueta umbrales de riesgo sellados (SAC@5%, maxError = 0,05) y un gate de riesgo configurable (`DecisionRiskGate`, `minAllowConfidence` por defecto 0,85). La licencia Apache-2.0 y la ausencia de dependencias copyleft facilitan su integración comercial.
+Su relevancia actual radica en que combina un footprint de VRAM de aproximadamente 3.123 MiB en proceso (Q4_0, Vulkan1) con garantías estadísticas de riesgo (conjuntos LAC a alpha = 0,10 y umbrales SAC@5%), lo que lo hace adecuado para entornos de borde con SLA de 8 GB donde la incertidumbre calibrada es un requisito operativo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base `google/gemma-4-E4B-it`) con adaptadores LoRA de 42 capas |
-| Parámetros totales | 7.463.013.674 (safetensors del repo; el nombre comercial "4B" no coincide con el recuento real) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 4.096 tokens (valor de `-c` en el ejemplo de despliegue de la model card) |
-| Tipos de cuantización | `Q4_0`, `Q8_0`, `F16` (GGUF); LoRA en F16 y PEFT en BF16 |
+| Arquitectura | Transformer (base `google/gemma-4-E4B-it`) con ajuste fino LoRA de 42/42 capas |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado; no inferir tamaño de pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el ejemplo de lanzamiento usa `-c 4096`) |
+| Tipos de cuantizacion | Q4_0, Q8_0, F16 (GGUF); LoRA F16/BF16 en safetensors |
 | Idiomas soportados | Inglés (en) y árabe (ar) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (PEFT/LoRA), GGUF (`Q4_0`, `Q8_0`, `F16`) |
+| Formato de pesos | GGUF (merged), safetensors (PEFT LoRA), JSON (artefactos de calibración) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it` y aplica un fine-tuning LoRA completo sobre las 42 capas del backbone, según declara el autor. El adaptador sin fusionar se publica como `j-decision-e4b-rlcd-f16.gguf` junto con `hf_lora/` (508 tensores F16, PEFT en BF16), y también se ofrecen checkpoints GGUF fusionados en tres precisiones. La innovación técnica no reside en el backbone sino en la capa de decisión: cada cuantización lleva asociados artefactos JSON de calibración de temperatura (`calibrator.json`), predicción conformal (`conformal.json`, conjuntos LAC con alpha = 0,10) e índice OOD (`ood-index.json`, `pca_residual` de 64 dimensiones con umbrales tau globales y por idioma, p. ej. 8,316 global / 7,744 EN / 7,815 AR en `Q4_0`).
+El modelo parte de `google/gemma-4-E4B-it` y se ajusta mediante LoRA completo sobre las 42 capas del transformer base. La adaptación se orienta a una tarea de decisión binaria con etiquetas booleanas que admiten negación y matiz (`"type": "noul"` en los esquemas JSON, con `"type": "boolean"` como alias aceptado). El pipeline de entrenamiento no se detalla en la información disponible (número de tokens, composición del dataset o uso de RLHF/DPO no están especificados).
 
-El autor menciona un corpus de previsualización `j-decisionbank-preview-10k-apache2.jsonl` con 10.000 filas (5.000 EN + 5.000 AR), sin filas de MASSIVE y sin solapamiento léxico con 21.012 ítems de evaluación. No se especifica el número total de tokens de entrenamiento, la composición completa del dataset ni si hubo RLHF o DPO. Existe un conjunto de artefactos experimentales opt-in para razonamiento en cadena (CoT) solo en inglés (`experimental-cot-en-1024`, `cotMaxTokens=1024`, ajustado sobre 243 ítems), que debe desplegarse con `--parallel 1`.
+La innovación técnica principal reside en el ecosistema de incertidumbre que acompaña al checkpoint: calibración de temperatura por cuantización, cuantiles conformales (conjuntos LAC a alpha = 0,10) y un índice OOD basado en `pca_residual` de 64 dimensiones con umbrales tau específicos por idioma (por ejemplo, tau = 8,316 global, 7,744 EN y 7,815 AR para Q4_0). Además, se incluye un modo CoT experimental solo en inglés (`cotMaxTokens=1024`, `singletonThreshold = null`) para razonamiento de tipo System-2, que debe desplegarse con `--parallel 1`.
 
 ## Capacidades
 
-- Clasificación de decisiones en una sola pasada mediante logits, con 0 tokens de salida en modo por defecto (`--cot-mode off`).
-- Cuantificación de incertidumbre: calibración de temperatura y conjuntos de predicción conformal con cobertura garantizada a alpha = 0,10.
-- Detección de out-of-distribution mediante `pca_residual` de 64 dimensiones con umbrales separados por idioma.
-- Etiquetas booleanas con negación/matiz (`"type": "noul"`, alias `"type": "boolean"`), útil para decisiones sí/no con nuance.
-- Bilingüe inglés-árabe, con precisión declarada del 93,14% AR-EN y 92,86% AR en `Q4_0`, y 94,00% AR-EN / 93,71% AR en `Q8_0` y `F16`.
-- Gate de riesgo configurable (`DecisionRiskGate`) con umbral mínimo de confianza y reglas TAAC (`gcc_and_global`).
-- Modo CoT experimental (solo inglés) para razonamiento multi-paso, opt-in.
-- Servidor compatible con endpoints (`endpoints_compatible`) y despliegue vía `llama.cpp` / `llama-server-decisions`.
+- Clasificación de decisiones binarias en una sola pasada de logits, sin generación de tokens en modo por defecto (`--cot-mode off`).
+- Cuantificación de incertidumbre mediante predicción conformal y umbrales de confianza calibrados por cuantización.
+- Detección de entradas fuera de distribución (OOD) mediante `pca_residual` de 64 dimensiones con umbrales diferenciados por idioma.
+- Modo de razonamiento en cadena de pensamiento (CoT) experimental, solo en inglés, con un máximo de 1024 tokens.
+- Soporte bilingüe inglés-árabe con métricas de precisión reportadas por idioma (93,14% AR-EN y 92,86% AR en Q4_0; 94,00% AR-EN y 93,71% AR en Q8_0 y F16).
+- Integración con `llama.cpp` y servidor HTTP compatible con endpoints (`llama-server-decisions`), con backends CPU, Vulkan y CUDA.
+- No se documenta soporte de tool calling, function calling ni capacidades de visión o audio en la información disponible.
 
 ## Casos de uso
 
-- Triaje de solicitudes en atención al cliente: el modelo clasifica en una sola pasada si una petición debe escalarse, responderse o rechazarse, usando el gate de riesgo para derivar los casos de baja confianza a un humano. La latencia de 30-62 ms permite integrarlo en el flujo de enrutamiento sin añadir espera perceptible.
-- Moderación de contenido bilingüe EN/AR: con etiquetas booleanas con matiz y detección OOD, puede marcar contenido fuera de distribución para revisión manual, evitando falsos negativos en dominios no vistos.
-- Automatización de cumplimiento normativo en la región GCC: las reglas TAAC (`gcc_and_global`) y el despliegue sin egress WAN permiten ejecutar decisiones de cumplimiento en infraestructura local, sin enviar datos a la nube.
-- Enrutamiento de tickets en sistemas de soporte: la clasificación de un solo token de salida y el umbral conformal permiten asignar colas de forma determinista y auditable, con métricas de cobertura medibles.
-- Control de calidad en pipelines de datos: el índice OOD `pca_residual` sirve para filtrar muestras anómalas antes de entrenar otros modelos, con umbrales calibrados por idioma.
-- Asistentes de voz o IVR en árabe e inglés: la baja huella de VRAM (3.123 MiB en `Q4_0` Vulkan1) permite desplegarlo en hardware de borde dentro de un SLA de 8 GB, tomando decisiones de intención en tiempo real.
-- Verificación de elegibilidad en formularios: la salida `noul` (sí/no con matiz) encaja en flujos donde la respuesta admite negación o condiciones, con confianza cuantificada para auditoría.
+- Enrutamiento de decisiones en el borde sin conectividad: el modelo clasifica solicitudes binarias localmente con 3.123 MiB de VRAM en proceso (Q4_0, Vulkan1), lo que permite operar dentro de un SLA de 8 GB sin tráfico WAN y con latencias P50 de 42 ms.
+- Filtrado con garantías de riesgo en producción: usando los artefactos conformales emparejados y `--min-allow-confidence 0.98` (o 0.90 en Q8_0/F16), se pueden imponer cotas de error SAC@5% (maxError = 0,05) sobre las decisiones aceptadas.
+- Moderación o aprobación bilingüe inglés-árabe: el modelo reporta precisión del 93,71% en árabe con Q8_0, lo que lo hace adecuado para clasificar contenido o solicitudes en ambos idiomas con umbrales calibrados por idioma.
+- Detección de entradas anómalas antes de inferencia: el índice OOD `pca_residual` con tau = 8,316 (global) permite rechazar entradas fuera de distribución antes de emitir una decisión, evitando respuestas poco fiables.
+- Sistemas de decisión con abstención: el `DecisionRiskGate` con `minAllowConfidence = 0,85` por defecto permite que el sistema derive a revisión humana las decisiones de baja confianza en lugar de forzar una respuesta.
+- Despliegue en estaciones de trabajo híbridas Intel/NVIDIA: con `--device Vulkan1` y `-ngl 99`, el modelo se ejecuta en VRAM discreta en lugar de memoria compartida integrada, útil en entornos de desarrollo y pruebas locales.
+- Análisis de razonamiento en inglés (experimental): el modo CoT con `cotMaxTokens=1024` permite obtener trazas de razonamiento para auditoría en inglés, desplegado con `--parallel 1` para evitar contención.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas internas de precisión declaradas por el autor, no benchmarks estándar (MMLU, HumanEval, GSM8K) comparables con otros modelos:
+Los únicos datos de rendimiento disponibles son las métricas de precisión por cuantización reportadas en la model card:
 
-| Checkpoint | Precisión AR-EN | Precisión AR | VRAM proceso (CUDA) | VRAM proceso (Vulkan1) |
+| Cuantizacion | Precision AR-EN | Precision AR | VRAM proceso (Vulkan1) | VRAM proceso (CUDA sm_120) |
 |---|---|---|---|---|
-| `Q4_0` | 93,14% | 92,86% | 3.446 MiB | 3.123 MiB |
-| `Q8_0` | 94,00% | 93,71% | 5.476 MiB | no disponible |
-| `F16` | 94,00% | 93,71% | 9.602 MiB | no disponible |
+| Q4_0 | 93,14% | 92,86% | 3.123 MiB | 3.446–3.466 MiB |
+| Q8_0 | 94,00% | 93,71% | No disponible | 5.476 MiB |
+| F16 | 94,00% | 93,71% | No disponible | 9.602 MiB |
 
-Latencia P50 declarada: ~30-62 ms en CUDA (`sm_120`) y ~42 ms en Vulkan1 en modo decisión. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 3.123 MiB de proceso (3.462 MiB de dispositivo) en `Q4_0` sobre Vulkan1; 3.446-3.466 MiB de proceso (3.771-3.791 MiB de dispositivo) en `Q4_0` sobre CUDA `sm_120`; 5.476 MiB en `Q8_0`; 9.602 MiB en `F16` (todos en CUDA).
-- GPU recomendadas: tarjetas discretas con Vulkan1 (incluidas estaciones híbridas Intel/NVIDIA, apuntando con `--device Vulkan1` a la VRAM discreta) y GPUs CUDA Ampere/Blackwell (`sm_120`). En hosts con problemas de captura de grafos CUDA, el autor recomienda `GGML_CUDA_DISABLE_GRAPHS=1`.
-- Cabe en GPU de consumo: sí, en `Q4_0` (3,1-3,5 GB de VRAM de proceso) y en `Q8_0` (5,5 GB); `F16` requiere ~9,6 GB y queda fuera de tarjetas de 8 GB.
-- Opciones de despliegue: `llama-server-decisions` (binario precompilado con firma Cosign para `cpu`, `vulkan` o `cuda`), `llama.cpp` / `llama-cpp`, y el servidor `@j-tech-sa/decision-cli serve` como capa de decisión sobre el backend llama.
-- Latencia y throughput: P50 de ~30-62 ms en CUDA y ~42 ms en Vulkan1 en modo decisión; el modo CoT experimental debe ejecutarse con `--parallel 1`.
+- VRAM estimada para inferencia: 3.123 MiB en proceso (3.462 MiB en dispositivo) para Q4_0 en Vulkan1; 3.446–3.466 MiB en proceso (3.771–3.791 MiB en dispositivo) para Q4_0 en CUDA sm_120; 5.476 MiB en proceso para Q8_0 en CUDA; 9.602 MiB en proceso para F16 en CUDA.
+- GPU recomendadas: el modelo está diseñado para caber en un SLA de borde de 8 GB (<= 7.702 MiB); se mencionan explícitamente CUDA `sm_120` (Blackwell) y Vulkan1 en estaciones híbridas Intel/NVIDIA. No se especifican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, en el rango de 8 GB para Q4_0; Q8_0 y F16 requieren más VRAM (5,5 GB y 9,6 GB en proceso, respectivamente).
+- Opciones de despliegue: `llama.cpp` mediante el binario `llama-server-decisions` (backends CPU, Vulkan y CUDA) y el servidor `@j-tech-sa/decision-cli serve` con `--backend llama`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: P50 de aproximadamente 30–62 ms en CUDA y unos 42 ms en Vulkan1 en modo decisión (`--cot-mode off`, 0 tokens de salida). El modo CoT experimental debe ejecutarse con `--parallel 1`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| J-Decision-4B | 7.463.013.674 (safetensors) | 4.096 | Clasificación de decisión con calibración conformal y OOD | Apache-2.0 | Hugging Face + GitHub |
-| `google/gemma-4-E4B-it` (base) | no disponible | no disponible | Generación de texto instructiva | Apache-2.0 (según model card del autor) | Hugging Face |
-| Alternativas de clasificación calibrada de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos con modelos alternativos de la misma categoría en la información proporcionada. El modelo base `google/gemma-4-E4B-it` es la referencia natural, pero no se han publicado métricas comparativas directas en la documentación disponible.
 
-No se dispone de datos de benchmarks comparables con otros modelos de decisión calibrada en la información proporcionada, por lo que la comparativa cuantitativa con alternativas queda como no disponible.
+| Modelo | Parametros | Contexto | Precision AR-EN | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| J-Decision-4B (Q4_0) | No disponible | No disponible | 93,14% | Apache-2.0 | Hugging Face, GGUF + artefactos |
+| google/gemma-4-E4B-it | No disponible | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| Alternativas de decision bilingue | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El nombre "4B" no coincide con los 7.463.013.674 parámetros del safetensors; conviene dimensionar el hardware según el recuento real y el checkpoint GGUF elegido.
-- El modelo está diseñado para clasificación de decisión, no para generación de texto libre; usarlo como chatbot general produciría resultados pobres.
-- Solo soporta inglés y árabe; no hay evidencia de calidad en otros idiomas.
-- Los artefactos de calibración y OOD deben emparejarse exactamente con la cuantización del checkpoint; mezclar `artifacts-v1/q4_0/` con un GGUF `Q8_0` invalida los umbrales conformales.
-- El modo CoT es experimental, solo en inglés, y requiere `--parallel 1`; no debe asumirse su estabilidad en producción.
-- El umbral por defecto `minAllowConfidence = 0.85` no garantiza por sí solo las cotas SAC@5%; para ello debe pasarse `--min-allow-confidence 0.98` (0.90 en `Q8_0`/`F16`).
-- Riesgo de alucinación en la etiqueta de decisión cuando la entrada cae en la cola de la distribución; el índice OOD mitiga pero no elimina este riesgo.
-- No se han publicado evaluaciones de sesgo demográfico ni de robustez adversarial en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no detalla obligaciones de atribución adicionales ni garantías; verificar la model card completa antes de producción.
-- El recuento de descargas (400) y de likes (0) sugiere una adopción aún limitada, con menor madurez de ecosistema que modelos establecidos.
+- El recuento de parámetros no está verificado; no deben inferirse tamaños de pesos ni requisitos de VRAM a partir del nombre "4B".
+- El modelo está especializado en clasificación binaria de decisiones; no es un modelo de generación de texto abierta y su uso fuera de esa tarea no está documentado.
+- El modo CoT es experimental, solo en inglés y requiere `--parallel 1`; no debe considerarse una capacidad estable de producción.
+- Los artefactos de calibración, conformales y OOD deben emparejarse exactamente con la cuantización del checkpoint; una combinación incorrecta invalida las garantías numéricas.
+- Los umbrales por defecto (`minAllowConfidence = 0,85`) no aplican las cotas SAC@5%; para imponerlas es necesario ajustar `--min-allow-confidence` a 0,98 (0,90 en Q8_0/F16).
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones específicas de contexto o idioma más allá de la cobertura inglés-árabe.
+- La licencia Apache-2.0 permite uso comercial, pero la procedencia de dependencias debe verificarse según la propia model card (se declara "zero copyleft dependencies").
+- En hosts híbridos Intel/NVIDIA es necesario pasar `--device Vulkan1` para evitar ejecutar en memoria compartida integrada; en CUDA con problemas de captura de grafos, usar `GGML_CUDA_DISABLE_GRAPHS=1`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/J-Tech-sa/J-Decision-4B
-- Repositorio y releases del servidor: https://github.com/J-Tech-sa/J-Decision/releases/tag/v1.0.0
+- Hugging Face: https://huggingface.co/J-Tech-sa/J-Decision-4B
+- Organización J-Tech: https://starify.thej.sa/
+- GitHub: https://github.com/J-Tech-sa/J-Decision
+- Discusiones: https://github.com/J-Tech-sa/J-Decision/discussions
+- Release v1.1.0 (binarios `llama-server-decisions`): https://github.com/J-Tech-sa/J-Decision/releases/tag/v1.1.0
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Paquete CLI de decisión: `@j-tech-sa/decision-cli` (npm)
-- Dataset de previsualización: `dataset-preview/j-decisionbank-preview-10k-apache2.jsonl` (incluido en el repo del modelo)

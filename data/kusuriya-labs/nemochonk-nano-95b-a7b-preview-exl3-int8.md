@@ -2,101 +2,96 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-EXL3-INT8 es una cuantización EXL3-INT8 del modelo multimodal `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario kusuriya-labs. Se trata de un modelo de arquitectura MoE (Mixture of Experts) de 95B parámetros totales con 7B parámetros activos, orientado a tareas de image-text-to-text, con soporte para inglés y japonés. La cuantización reduce el peso original a 39,96 GiB distribuidos en 6 shards, con una receta mixta (`w1=3.0 / w2=3.5`, tronco a `6.0`, embeddings y LM head en `int8_w32`, latentes y DSA en BF16, y MTP preservado).
+NemoChonk-Nano-95B-A7B-Preview-EXL3-INT8 es una cuantización de tipo EXL3-INT8 del modelo Mistral 5 `Mistral5ForCausalLM` desarrollado por Mistral AI, publicada por el usuario kusuriya-labs. El modelo base es un Mixture-of-Experts (MoE) de 95,2B parámetros totales con 6,7B parámetros activos por token, y esta versión cuantizada reduce el peso en disco a unos 39,96 GiB (42,90 GB) mediante una combinación mixta de EXL3-INT8, Int8W32 y BF16.
 
-El interés de esta ficha radica en que el formato EXL3-INT8 (`mul1 = 0x00DCD12D`) es específico del runtime `kusuriya-labs/shelf` y no es cargable por Transformers estándar, vLLM ni ExLlamaV3 upstream. El modelo base pertenece a la familia Mistral y se distribuye bajo la Mistral 5 Ecosystem Open-Weight License, con restricciones comerciales para MaaS y para organizaciones con ingresos agregados superiores a 1.000 millones de dólares en 12 meses consecutivos.
-
-La validación Oracle frente a la referencia BF16 reporta una Mean KLD de 0,007221 y una Top-1 Agreement del 95,31%, con perplejidades por idioma muy cercanas a la referencia (EN 6,062 frente a 5,993; JA 5,626 frente a 5,745; Python 4,554 frente a 4,637).
+La relevancia de esta ficha radica en que el formato de pesos no es compatible con Transformers, vLLM ni ExLlamaV3 estándar: requiere el runtime nativo de `kusuriya-labs/shelf`, cuyo soporte C++ está en fase de despliegue. Se distribuye mediante ramas de Git (`--revision`), con la rama `3.25bpw` como checkpoint principal. El modelo está orientado a generación de texto en inglés y japonés y hereda la licencia Mistral 5 Ecosystem Open-Weight License del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer multimodal image-text-to-text |
-| Parametros totales | 95B (según nombre del modelo) |
-| Parametros activos | 7B (según nombre del modelo) |
+| Arquitectura | Transformer MoE (Mistral 5, `Mistral5ForCausalLM`) con MTP (multi-token prediction) |
+| Parametros totales | 95,2B (98,49B incluyendo MTP según el conteo del repo cuantizado) |
+| Parametros activos | 6,7B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3-INT8 (`mul1 = 0x00DCD12D`), receta mixta `w1=3.0 / w2=3.5`, tronco `6.0`, `int8_w32` en Embed y LM Head, BF16 en Latent/DSA |
+| Tipos de cuantizacion | EXL3-INT8 (3,0 / 3,5 / 6,0 bpw), Int8W32, BF16; media efectiva 3,478 bpw almacenados |
 | Idiomas soportados | en, ja |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `other` en HF) |
-| Formato de pesos | EXL3-INT8, 6 shards, 39,96 GiB en la rama `3.25bpw` |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`) |
+| Formato de pesos | EXL3-INT8 mixto con Int8W32 y BF16 (no safetensors estándar, no GGUF); 6 shards en rama `3.25bpw` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de Mistral con 95B parámetros totales y 7B activos, orientado a entrada image-text-to-text. La cuantización preserva 29.959 tensores EXL3 y 4.142 tensores MTP, manteniendo los latentes y las capas DSA en BF16 para evitar degradación en las partes sensibles del modelo. La receta de cuantización emplea precisión mixta: `w1=3.0` y `w2=3.5` para los pesos de los expertos, `6.0` bits para el tronco y `int8_w32` para los embeddings y el LM head.
+El modelo base es un Mixture-of-Experts de Mistral 5 con 95,2B parámetros totales y 6,7B activos por token, con atención backbone, expertos enrutados (`w1`, `w2`), expertos compartidos, capas densas FFN en las capas 1 y 3, un indexador DSA (*Lightning Indexer*) en la atención y un módulo MTP (multi-token prediction) que permite decodificación especulativa. La cuantización EXL3-INT8 se realizó con `kusuriya-labs/shelf (tools/quantize/exl3_int8)` (commit `3a5db4ec195cb6c31392fd910f6745c696d836dc`) usando calibración de 64 × 2048 = 131.072 tokens, con `--sigma-reg 0.025`, `--cholesky-precision fp64` y `--svh-refit`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones concretas del modelo base más allá de la propia arquitectura MoE y el pipeline multimodal. La cuantización EXL3-INT8 se distribuye como ramas separadas del repositorio (la rama `main` solo contiene documentación y licencia) y requiere el runtime `kusuriya-labs/shelf` para su carga.
+La asignación de bits es heterogénea: los expertos enrutados `w1` usan 3,0 bpw y `w2` 3,5 bpw (media enrutada 3,25 bpw), mientras que el backbone de atención, FFN densa, expertos compartidos y MTP usan 6,0 bpw. Los embeddings y el LM head se almacenan en `int8_w32` (8,5 bpw efectivos), y las proyecciones latentes MoE, el indexador DSA y las normas/gates se mantienen en BF16. En total el repositorio contiene 30.427 módulos cuantizados y 98.490.560.223 parámetros almacenados.
+
+No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens vistos ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
 - Generación de texto en inglés y japonés.
-- Procesamiento multimodal image-text-to-text (entrada de imágenes junto con texto).
-- Razonamiento y generación de código (la validación incluye perplejidad en Python).
-- Arquitectura MoE con 7B parámetros activos, lo que reduce el coste de inferencia frente a un modelo denso de 95B.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües limitadas a inglés y japonés según los metadatos.
-- Modo thinking: no disponible en la información proporcionada.
+- Razonamiento y matemáticas (capacidad heredada del modelo base, sin benchmarks publicados en la información disponible).
+- Generación de código (el informe de calidad incluye PPL sobre código: 4,5538 en la versión cuantizada frente a 4,6370 en la referencia FP32).
+- Soporte de decodificación especulativa mediante el módulo MTP incluido en el checkpoint.
+- Capacidades MoE con 6,7B parámetros activos por token, lo que reduce el coste de inferencia frente a un modelo denso de 95B.
+- No se menciona soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Inferencia multimodal en inglés y japonés: el modelo acepta pares imagen-texto, lo que permite tareas de descripción de imágenes, VQA o extracción de información de documentos escaneados en ambos idiomas.
-- Despliegue en entornos con VRAM limitada: al ser un MoE con 7B parámetros activos y pesos cuantizados a 3,25 bits por peso, el modelo reduce drásticamente los requisitos de memoria frente al BF16 original, facilitando su ejecución en GPUs de gama alta consumer o profesional.
-- Evaluación de cuantizaciones: la rama `3.25bpw` incluye métricas Oracle (KLD, Top-1 Agreement, perplejidades) frente a la referencia BF16, lo que la convierte en un caso de estudio para investigar el impacto de la cuantización EXL3-INT8 en modelos MoE multimodales.
-- Investigación en runtimes alternativos: al requerir `kusuriya-labs/shelf` y no ser compatible con vLLM ni ExLlamaV3 upstream, sirve como banco de pruebas para desarrolladores que trabajan en motores de inferencia personalizados.
-- Generación de código asistida en entornos con restricciones de memoria: la perplejidad en Python (4,554) es ligeramente inferior a la referencia BF16 (4,637), lo que sugiere que la cuantización no degrada la modelización de código.
-- Procesamiento de documentos técnicos bilingües (EN/JA): la combinación de contexto multimodal y soporte de japonés permite extraer y resumir información de documentación técnica en ambos idiomas.
+- Inferencia de bajo coste en GPUs AMD ROCm: el checkpoint está etiquetado con `rocm` y validado en 4× R9700, por lo que es adecuado para despliegues sobre hardware AMD con el runtime `kusuriya-labs/shelf`.
+- Servicio de generación de texto bilingüe inglés-japonés: el modelo está entrenado y validado en ambos idiomas (KLD EN 0,006054, JA 0,008389), útil para asistentes o traducción en esos pares.
+- Evaluación de técnicas de cuantización: el repositorio incluye métricas oracle (KLD, Top-1 agreement, PPL) frente a la referencia FP32, lo que lo convierte en un caso de estudio para investigar cuantización extrema (~3,5 bpw) en MoE de 95B.
+- Prototipado de decodificación especulativa con MTP: el módulo MTP incluido permite experimentar con speculative decoding en pipelines de investigación.
+- Generación de código en entornos con restricciones de memoria: con ~40 GiB de pesos en disco, cabe en configuraciones multi-GPU de gama alta y sirve para tareas de autocompletado o generación de código en inglés.
+- Investigación académica sobre modelos MoE de gran escala: al ser una versión cuantizada de un modelo de 95B, permite estudiar el comportamiento de expertos enrutados con recursos limitados.
+- Despliegue en clústeres con licencia comercial: siempre que no se superen los umbrales de la licencia (MaaS o ingresos > 1.000 millones USD en 12 meses), puede usarse en productos internos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / Métrica | BF16 Reference | EXL3-INT8 `3.25bpw` |
-|---|---:|---:|
-| Mean KLD (Overall) | — | 0,007221 |
-| Mean KLD (EN) | — | 0,006054 |
-| Mean KLD (JA) | — | 0,008389 |
-| Top-1 Agreement | — | 95,31% |
-| Top-5 Overlap | — | 94,06% |
-| Ref Top-1 in Quant Top-5 | — | 100,0% |
-| EN Perplexity | 5,993 | 6,062 |
-| JA Perplexity | 5,745 | 5,626 |
-| Python Perplexity | 4,637 | 4,554 |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de calidad de la cuantización frente a la referencia FP32:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores corresponden a la validación Oracle de la cuantización frente a la referencia BF16.
+| Metrica | Valor | Notas |
+|---|---|---|
+| Mean KLD (EN + JA, 64 pos) | 0,007221 | EN: 0,006054; JA: 0,008389 |
+| Median KLD | 0,005681 | — |
+| Max KLD | 0,052697 | — |
+| Top-1 agreement | 95,31% | 61 / 64 posiciones |
+| Top-5 overlap | 94,06% | Top-1 de referencia en Top-5 cuantizado: 100,0% |
+| PPL EN / JA / Code | 6,0619 / 5,6264 / 4,5538 | Referencia FP32: 5,9933 / 5,7449 / 4,6370 |
+| Validación de formato | PASS | 29.959 tensores EXL3 verificados, 0 errores NaN/Inf |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 40 GiB para los pesos cuantizados en la rama `3.25bpw` (39,96 GiB en 6 shards), más el overhead de KV cache y activaciones, que no está cuantificado en la información disponible.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño de los pesos, se requiere una GPU con al menos 48 GB de VRAM (A6000, A100 80GB, H100) para cargar el modelo completo en una sola unidad.
-- Cabe en consumer GPU: no en GPUs de 24 GB (RTX 4090) con los pesos completos; sería necesario sharding entre varias GPUs o un runtime con offloading, no documentado.
-- Opciones de despliegue: exclusivamente `kusuriya-labs/shelf`. No es cargable por Transformers estándar, vLLM ni ExLlamaV3 upstream.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: ~40 GiB para los pesos en la rama `3.25bpw` (39,96 GiB en disco), más overhead de KV cache y activaciones; el modelo base en BF16 requeriría ~190 GB.
+- GPU recomendadas: el autor valida en 4× AMD Radeon R9700 (ROCm); no se han publicado pruebas en NVIDIA A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: no de forma individual; requiere configuración multi-GPU (por ejemplo, 4× R9700 o equivalente con ≥48 GB agregados).
+- Opciones de despliegue: únicamente `kusuriya-labs/shelf` (runtime C++ nativo, en fase de despliegue). No es cargable con Transformers, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-EXL3-INT8 (`3.25bpw`) | 95B totales / 7B activos | no disponible | Mistral 5 Ecosystem Open-Weight | Rama cuantizada en HF, runtime `shelf` |
-| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (BF16) | 95B totales / 7B activos | no disponible | Mistral 5 Ecosystem Open-Weight | HF, Transformers/vLLM |
-| Otras cuantizaciones del mismo base (GGUF, AWQ, etc.) | 95B totales / 7B activos | no disponible | Mistral 5 Ecosystem Open-Weight | no disponible en la información proporcionada |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-EXL3-INT8 | 95,2B total / 6,7B activos | no disponible | EXL3-INT8 mixto | Mistral 5 Ecosystem Open-Weight | HF, rama `3.25bpw`, runtime shelf |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B total / 6,7B activos | no disponible | BF16/MXFP4 | Mistral 5 Ecosystem Open-Weight | HF |
+| Otros MoE de ~95B (p. ej. Mixtral 8x7B, 46,7B) | 46,7B total / 12,9B activos | 32K | safetensors, GGUF | Apache 2.0 | HF, vLLM, llama.cpp |
 
-No se dispone de datos sobre modelos comparables de otros autores en la información proporcionada.
+La comparación con modelos de la misma categoría (MoE de ~95B) no está disponible en la información proporcionada; la tabla anterior incluye solo referencias del propio repositorio y un modelo MoE de tamaño inferior como referencia de formato y despliegue.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los pesos EXL3-INT8 (`mul1 = 0x00DCD12D`) solo son cargables por `kusuriya-labs/shelf`; no funcionan con Transformers, vLLM ni ExLlamaV3 upstream.
-- La rama `main` del repositorio solo contiene documentación y licencia; los pesos están en ramas separadas y requieren `--revision`.
-- Idiomas limitados a inglés y japonés; no hay soporte declarado para castellano ni otros idiomas.
-- Restricción comercial (Sección 2 de la licencia): operar el modelo como servicio (MaaS) o su uso por organizaciones con ingresos agregados con afiliadas superiores a 1.000 millones de USD en 12 meses consecutivos requiere licencia comercial separada de Mistral.
-- Riesgo de alucinación: no evaluado en la información proporcionada; se desconoce el comportamiento del modelo base en tareas generativas abiertas.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Longitud de contexto: no disponible; no se puede evaluar su idoneidad para tareas de contexto largo.
-- La cuantización introduce una degradación medible (Mean KLD 0,007221, Top-1 Agreement 95,31%), aceptable para muchas tareas pero no despreciable en aplicaciones sensibles.
-- El modelo base es una versión "Preview", lo que implica que puede no ser la versión final ni estar respaldada por garantías de estabilidad.
+- Formato no estándar: los pesos EXL3-INT8 (`mul1 = 0x00DCD12D`) no son cargables por Transformers, vLLM ni ExLlamaV3; el runtime `kusuriya-labs/shelf` está en fase de despliegue, lo que limita su uso en producción hoy.
+- Licencia restrictiva: bajo la sección 2 de la licencia, si el licenciatario o sus afiliados operan un negocio de Model as a Service (MaaS) o superan 1.000 millones USD de ingresos agregados en 12 meses, deben negociar una licencia comercial separada con Mistral.
+- Idiomas limitados a inglés y japonés; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de seguridad o sesgos.
+- La cuantización introduce degradación medible: KLD medio de 0,007221 y Top-1 agreement del 95,31% frente a la referencia FP32.
+- El repositorio `main` solo contiene documentación y licencia; los pesos deben descargarse especificando `--revision 3.25bpw`.
+- No se dispone de información sobre longitud de contexto, datos de entrenamiento ni benchmarks estándar del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kusuriya-labs/NemoChonk-Nano-95B-A7B-Preview-EXL3-INT8
-- Rama cuantizada `3.25bpw`: https://huggingface.co/kusuriya-labs/NemoChonk-Nano-95B-A7B-Preview-EXL3-INT8/tree/3.25bpw
+- Repositorio Hugging Face: https://huggingface.co/kusuriya-labs/NemoChonk-Nano-95B-A7B-Preview-EXL3-INT8
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Runtime `shelf`: https://github.com/kusuriya-labs/shelf
-- Contacto licencia comercial Mistral: https://mistral.ai/contact/
+- Runtime de cuantización: https://github.com/kusuriya-labs/shelf
+- Licencia: LICENSE.md en el repositorio
+- Model card del modelo base: SOURCE_MODEL_CARD.md en el repositorio

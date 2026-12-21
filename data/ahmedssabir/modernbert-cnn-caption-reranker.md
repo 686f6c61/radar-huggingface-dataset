@@ -2,58 +2,57 @@
 
 ## Resumen
 
-ModernBERT-CNN-Caption-Reranker es un modelo de clasificación de texto desarrollado por Ahmed Sabir que reutiliza el encoder `answerdotai/ModernBERT-base` con una cabeza convolucional personalizada para puntuar la relacion semantica entre un conjunto de palabras de contexto derivadas de una imagen (objetos, escenas) y una caption candidata. La salida es una probabilidad entre 0 y 1 que permite ordenar captions o asignar pseudoetiquetas blandas a pares contexto/caption. No procesa imagenes ni genera texto: es un reranker puro sobre texto.
+ModernBERT-CNN-Caption-Reranker es un modelo de clasificacion de texto desarrollado por AhmedSSabir que puntua la relacion semantica entre un conjunto de palabras de contexto derivadas de una imagen (objetos detectados, etiquetas de escena) y una caption candidata. Devuelve una probabilidad entre 0 y 1 que permite ordenar captions alternativas o asignar pseudo-etiquetas suaves a pares contexto-caption. El modelo no lee imagenes ni genera captions: opera exclusivamente sobre texto.
 
-El modelo resuelve un problema concreto en pipelines de image captioning: dada una imagen ya procesada por un detector de objetos o un etiquetador de escenas, decidir cual de varias captions candidatas describe mejor ese contenido visual. Con 149 millones de parametros y una ventana de solo 64 tokens para la entrada combinada, esta disenado para ser rapido y ligero en la fase de reranking, no para generacion.
+Se construye sobre `answerdotai/ModernBERT-base` (149.089.025 parametros, arquitectura encoder transformer con atencion lineal y RoPE) al que se anade una cabeza CNN personalizada de 32 filtros convolucionales de anchura 3, ReLU, max pooling local, aplanado time-major y funcion sigmoid. Se afinaron las 22 capas del encoder con los embeddings congelados, sobre 330.790 pares de entrenamiento y 41.275 de validacion, con una longitud de secuencia de 64 tokens para la entrada combinada contexto/caption.
 
-Es relevante por su enfoque hibrido: combina un transformer moderno (ModernBERT, con RoPE y atencion alterna local/global) con una cabeza CNN que captura patrones locales en la secuencia contexto+caption. El modelo se publica con codigo de inferencia propio y métricas de evaluacion detalladas sobre 45.000 candidatos, aunque su adopcion es todavia muy limitada (0 descargas, 0 likes en el momento de la consulta).
+Su relevancia radica en que cubre una tarea intermedia poco comun en pipelines de image captioning: el reranking de candidatos textuales mediante un scorer ligero y desacoplado del modelo generador, lo que permite reordenar salidas de cualquier generador de captions sin reentrenarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT-base (encoder transformer) + cabeza CNN (32 filtros, kernel 3, ReLU, max pooling local, aplanado time-major, sigmoide) |
+| Arquitectura | Encoder transformer (ModernBERT-base) con cabeza CNN personalizada |
 | Parametros totales | 149.089.025 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 64 tokens para la entrada combinada contexto/caption |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 0,6 GB, libreria pytorch) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 tokens (entrada combinada contexto/caption) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `answerdotai/ModernBERT-base`, un encoder transformer de 22 capas con las mejoras propias de ModernBERT (RoPE, atencion alterna local/global, prenorm). Se afinan las 22 capas del encoder mientras los parametros de embedding permanecen congelados. Sobre la representacion de salida se aplica una cabeza CNN personalizada: 32 filtros convolucionales de anchura 3, activacion ReLU, max pooling local, aplanado en orden temporal y una capa final con activacion sigmoide que produce la probabilidad de relacion. La entrada combina las palabras de contexto y la caption en una unica secuencia de 64 tokens.
+El backbone es `answerdotai/ModernBERT-base`, un encoder transformer de 22 capas con atencion lineal y embeddings rotatorios (RoPE), afinado integramente salvo los parametros de embedding, que permanecen congelados. Sobre la representacion del encoder se aplica una cabeza convolucional custom: 32 filtros de anchura 3, activacion ReLU, max pooling local, aplanado time-major y una capa final con sigmoid que produce el score de relacion en [0, 1]. La entrada combina las palabras de contexto derivadas de la imagen y la caption candidata en una unica secuencia de 64 tokens.
 
-El entrenamiento uso 330.790 pares con 41.275 pares de validacion, optimizador Adam, learning rate 1e-5, batch size 16, semilla 42, precision BF16/TF32 y compilacion. Se aplico early stopping tras tres epocas y el mejor checkpoint fue el de la epoca 1, con perdida de validacion 0,256281. Las etiquetas de entrenamiento no son juicios humanos: derivan de puntuaciones de similitud semantica umbralizadas a 0,3, lo que convierte el problema en una tarea de clasificacion binaria suave sobre pares contexto/caption.
+El entrenamiento uso 330.790 pares y 41.275 de validacion, optimizador Adam con learning rate 1e-5, batch size 16, semilla 42, precision BF16/TF32 y compilacion. Se aplico early stopping tras tres epocas, quedandose con el checkpoint de la epoca 1 (validation loss 0,256281). Las etiquetas de entrenamiento proceden de puntuaciones de similitud semantica umbralizadas en 0,3, no de juicios humanos. Se realizo tambien un piloto con un teacher CLIP que no mejoro el acuerdo con las preferencias del teacher en validacion (51/64 pares antes y despues del entrenamiento).
 
 ## Capacidades
 
-- Puntuacion de relacion semantica entre un conjunto de palabras de contexto (objetos, escenas) y una caption candidata, con salida probabilistica en [0, 1].
-- Reranking de captions: ordenar multiples candidatas para una misma imagen y seleccionar la de mayor puntuacion.
-- Asignacion de pseudoetiquetas blandas a pares contexto/caption para entrenamiento o filtrado de datos.
-- Clasificacion de texto binaria (relacionado / no relacionado) mediante umbral sobre la probabilidad.
-- Procesamiento exclusivamente textual: no lee imagenes, no genera captions, no hace vision.
-- Soporte monolingue en ingles.
-- No dispone de tool calling, function calling, modo thinking ni capacidades de agente.
-- No soporta razonamiento multi-paso ni generacion de texto libre.
+- Puntuacion de relacion semantica entre contexto textual derivado de imagen y caption candidata, con salida probabilistica en [0, 1].
+- Reranking de captions: ordena N candidatas por imagen seleccionando la de mayor score.
+- Asignacion de pseudo-etiquetas suaves a pares contexto/caption.
+- Clasificacion binaria de pares relacionados/no relacionados (text-classification).
+- Procesamiento exclusivamente textual: no lee imagenes, no genera captions, no realiza vision.
+- No dispone de tool calling, function calling, modo thinking, capacidades de agente ni soporte multimodal.
+- Soporte multilingue limitado al ingles.
 
 ## Casos de uso
 
-- Reranking en pipelines de image captioning: tras generar N captions candidatas con un modelo generativo (p. ej. BLIP o similar), usar este modelo para puntuar cada candidata contra las palabras de contexto extraidas por un detector de objetos y quedarse con la mejor. Es su caso de uso principal y el que la model card evalua con 45.000 candidatos.
-- Filtrado de datasets de captioning: asignar pseudoetiquetas de calidad a pares imagen-texto existentes para descartar captions poco relacionadas con el contenido visual detectado, reduciendo ruido antes de entrenar un modelo generativo.
-- Construccion de datos de preferencia: generar pares (caption buena, caption mala) por imagen usando las puntuaciones del reranker como senal de ordenacion, utiles para RLHF o DPO en modelos de captioning.
-- Verificacion de accesibilidad: comprobar que el texto alternativo de una imagen (alt text) menciona los objetos y escenas realmente presentes, marcando discrepancias para revision humana.
-- Moderacion de contenido en plataformas de imagenes: detectar captions que no corresponden al contenido visual declarado, como capa adicional en un pipeline de integridad.
-- Analisis de calidad en catalogos de e-commerce: puntuar descripciones de producto contra las etiquetas de objeto detectadas en la foto para priorizar las fichas que necesitan reescritura.
-- Investigacion en relacion semantica visual: usar el modelo como baseline reproducible para experimentos de grounding linguistico, dado que se publica con codigo de inferencia y métricas detalladas.
+- Reranking de captions en pipelines de image captioning: dado un generador de captions que produce varias candidatas por imagen, el modelo puntua cada par (contexto de objetos detectados, caption) y selecciona la de mayor score, mejorando metricas de calidad sin reentrenar el generador.
+- Filtrado de datos para entrenamiento de modelos de captioning: asignar pseudo-etiquetas suaves a pares contexto/caption de un corpus permite descartar pares con baja relacion o ponderar su peso en el entrenamiento.
+- Validacion de datasets de captioning: detectar pares inconsistentes entre las etiquetas de objetos detectados y el texto de la caption antes de publicar o usar un dataset.
+- Sistemas de recuperacion texto-imagen: como etapa de reordenacion, puntuar captions candidatas frente a etiquetas de escena extraidas por un detector para priorizar resultados.
+- Control de calidad en generacion automatica de descripciones: en un pipeline que produce descripciones de catalogo o inventario a partir de metadatos de imagen, el scorer filtra salidas que no se corresponden con los objetos detectados.
+- Investigacion en relacion semantica visual-textual: el modelo sirve como baseline ligero para experimentos de visual semantic relatedness con el dataset asociado.
+- Etiquetado asistido en anotacion: pre-puntuar pares contexto/caption para priorizar la revision humana en tareas de anotacion.
 
 ## Benchmarks y rendimiento
 
-Resultados de reranking de captions reportados en la model card: 45.000 candidatos (nueve por imagen) sobre 5.000 imagenes, seleccionando la puntuacion maxima por imagen.
+Reranking de captions sobre 45.000 candidatas (nueve por imagen, 5.000 imagenes), seleccionando el mayor score por imagen sin ajuste basado en referencias:
 
-| Metrica | Valor |
-|---|---|
+| Metrica | Score |
+|---|---:|
 | BLEU-4 | 0,329180 |
 | METEOR | 0,271592 |
 | ROUGE-L | 0,552392 |
@@ -64,53 +63,46 @@ Resultados de reranking de captions reportados en la model card: 45.000 candidat
 Pruebas adicionales:
 
 | Prueba | Metrica | Valor |
-|---|---|---|
-| 41.849 pares pseudoetiquetados held-out | Accuracy | 0,890893 |
-| 41.849 pares pseudoetiquetados held-out | F1 | 0,904035 |
-| 41.849 pares pseudoetiquetados held-out | ROC-AUC | 0,961563 |
-| 5.822 pares Flickr8K con juicio experto (1.000 imagenes) | Spearman | 0,293677 |
-| 5.822 pares Flickr8K con juicio experto (1.000 imagenes) | Kendall tau-b | 0,212962 |
-
-No se han publicado comparaciones directas con otros rerankers de captioning en la informacion disponible.
+|---|---|---:|
+| 41.849 pares pseudo-etiquetados held-out | Accuracy | 0,890893 |
+| 41.849 pares pseudo-etiquetados held-out | F1 | 0,904035 |
+| 41.849 pares pseudo-etiquetados held-out | ROC-AUC | 0,961563 |
+| 5.822 pares Flickr8K con rating experto (1.000 imagenes) | Spearman | 0,293677 |
+| 5.822 pares Flickr8K con rating experto (1.000 imagenes) | Kendall tau-b | 0,212962 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,3 GB de pesos, mas overhead de activaciones; en la practica cabe en cualquier GPU con 1-2 GB libres.
-- En CPU es viable para lotes pequenos: el modelo tiene 149 millones de parametros y secuencias de solo 64 tokens.
-- GPU recomendadas: no requiere GPU dedicada; funciona en RTX 3060, RTX 4090, A100 o H100 sin aprovechar su capacidad. Cualquier GPU consumer reciente es suficiente.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: el modelo usa una arquitectura CNN personalizada y el cargador estandar `AutoModel` no esta configurado para la cabeza. Es necesario usar el helper de inferencia incluido (`inference.py` con la clase `RelatednessScorer`), lo que limita el despliegue directo en vLLM, TGI, llama.cpp u Ollama sin adaptacion.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: el modelo tiene 149 millones de parametros; en FP32 ocupa aproximadamente 0,6 GB de pesos, en FP16/BF16 en torno a 0,3 GB. Con overhead de activaciones y batch pequeno, cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el modelo se ejecuta tambien en CPU segun el ejemplo de la model card (`device="cpu"`).
+- Cabe en GPU consumer: si, en cualquier tarjeta moderna (RTX 3060, RTX 4090, etc.) e incluso en GPUs integradas con suficiente memoria.
+- Opciones de despliegue: el modelo usa una arquitectura CNN custom y requiere el helper de inferencia incluido (`inference.py`, clase `RelatednessScorer`); el loader estandar `AutoModel` no esta configurado para esta cabeza. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ModernBERT-CNN-Caption-Reranker | 149 M | 64 tokens | Reranking contexto/caption | no disponible | Hugging Face, codigo propio |
-| Alibaba-NLP/gte-reranker-modernbert-base | no disponible | no disponible | Reranking de recuperacion de texto | no disponible | Hugging Face, `AutoModel` estandar |
-| answerdotai/ModernBERT-base | no disponible | no disponible | Encoder base (clasificacion, retrieval) | no disponible | Hugging Face, ecosistema transformers |
+No se han publicado comparativas con modelos equivalentes en la informacion disponible. Como referencia estructural, el backbone `answerdotai/ModernBERT-base` (149 millones de parametros, contexto nativo de 8.192 tokens) es el modelo base sobre el que se construye esta variante; la cabeza CNN y el limite de 64 tokens de entrada diferencian a este reranker del encoder generico.
 
-La comparacion con `gte-reranker-modernbert-base` es la mas directa por compartir base ModernBERT, pero este ultimo esta orientado a reranking de recuperacion de texto general, no a relacion contexto visual/caption. El modelo de Sabir es un fine-tune especializado con cabeza no estandar, lo que reduce su interoperabilidad frente al resto.
+| Modelo | Parametros | Contexto | Tarea | Licencia |
+|---|---|---|---|---|
+| ModernBERT-CNN-Caption-Reranker | 149.089.025 | 64 tokens | Reranking contexto/caption | No disponible |
+| answerdotai/ModernBERT-base | ~149 millones | 8.192 tokens | Encoder generico | No disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de entrenamiento derivan de similitud semantica umbralizada a 0,3, no de juicios humanos; las probabilidades de salida no son calibradas como valoraciones de calidad humana.
-- La concordancia con juicios humanos es modesta: Spearman 0,293677 y Kendall tau-b 0,212962 en Flickr8K, lo que indica que el reranker capta solo parcialmente la preferencia humana.
-- Errores en la extraccion de objetos o etiquetas de escena degradan directamente la puntuacion, ya que el contexto de entrada depende de ese paso previo.
-- Las entradas se truncan a 64 tokens, por lo que captions largas o contextos con muchos objetos pierden informacion.
-- El modelo solo soporta ingles.
-- La evaluacion proviene de una unica semilla de entrenamiento y el split derivado difiere del experimento historico del paper original, lo que limita la reproducibilidad exacta.
-- La licencia no esta declarada, por lo que el uso comercial queda sin marco legal claro hasta que el autor la especifique.
-- Requiere codigo de inferencia propio; no es compatible con cargadores estandar ni con servidores de inferencia convencionales sin adaptacion.
-- Riesgo de alucinacion no aplica en el sentido generativo (no produce texto libre), pero si hay riesgo de falsos positivos en la clasificacion.
-- Adopcion practicamente nula (0 descargas, 0 likes), sin validacion externa por parte de la comunidad.
+- Las etiquetas de entrenamiento derivan de similitud semantica umbralizada en 0,3, no de juicios humanos; las probabilidades de salida no son ratings calibrados de calidad humana.
+- El acuerdo con valoraciones humanas es modesto: Spearman 0,293677 y Kendall tau-b 0,212962 en Flickr8K.
+- Errores en la extraccion de objetos, entradas truncadas (limite de 64 tokens) y cambios de dominio degradan los resultados.
+- La evaluacion procede de una unica semilla de entrenamiento y el split de entrenamiento derivado y el pipeline de extraccion visual difieren del experimento historico del paper original.
+- El piloto con teacher CLIP no mejoro el acuerdo con el teacher (51/64 pares antes y despues), y su efecto sobre metricas de reranking y calidad humana no se evaluo.
+- Licencia no disponible: no puede confirmarse el uso comercial sin consultar al autor.
+- Solo soporta ingles.
+- No lee imagenes ni genera captions: requiere un pipeline externo de deteccion de objetos o etiquetado de escena para producir el contexto textual.
+- Requiere codigo custom (`inference.py`); no es compatible con loaders estandar sin adaptacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AhmedSSabir/ModernBERT-CNN-Caption-Reranker
-- Perfil del autor: https://huggingface.co/AhmedSSabir
-- Dataset de origen: https://huggingface.co/datasets/AhmedSSabir/Textual-Image-Caption-Dataset
-- Paper (CVPR Workshops 2023): https://huggingface.co/papers/2301.08784
-- Paper en OpenAccess CVPR: https://openaccess.thecvf.com/content/CVPR2023W/O-DRUM/html/Sabir_Visual_Semantic_Relatedness_Dataset_for_Image_Captioning_CVPRW_2023_paper.html
+- Dataset: https://huggingface.co/datasets/AhmedSSabir/Textual-Image-Caption-Dataset
+- Paper: https://huggingface.co/papers/2301.08784
+- arXiv: https://arxiv.org/abs/2301.08784
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Reranker ModernBERT comparable: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base

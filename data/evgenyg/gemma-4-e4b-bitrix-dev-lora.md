@@ -2,102 +2,100 @@
 
 ## Resumen
 
-`evgenyG/gemma-4-e4b-bitrix-dev-lora` es un adaptador LoRA (QLoRA) entrenado sobre la versión QAT de Gemma 4 E4B-it, orientado en exclusiva a desarrollo sobre 1C-Bitrix y Bitrix24 en ruso. Lo publica el usuario `evgenyG` y no está asociado ni aprobado por 1C-Bitrix. Su función es responder preguntas técnicas y generar código PHP (D7) y JavaScript: controladores, componentes, ORM, módulos, eventos y agentes.
+`evgenyG/gemma-4-e4b-bitrix-dev-lora` es un adaptador LoRA no oficial para el modelo base `unsloth/gemma-4-E4B-it-qat-q4_0-unquantized` (Gemma 4 E4B-it en version QAT de 4 bits). Lo desarrolla el usuario de Hugging Face evgenyG y su proposito es especializar un modelo pequeno de Gemma 4 en el desarrollo sobre 1C-Bitrix / Bitrix24 en ruso: responder preguntas tecnicas y generar codigo PHP (framework D7) y JavaScript para controladores, componentes, ORM, modulos, eventos y agentes.
 
-El adaptador se entrenó con Unsloth (r = 16, alpha = 32, dropout 0) sobre 18 817 pares pregunta-respuesta en ruso, con adaptadores en las capas de atención y MLP de la torre de lenguaje y las torres de visión y audio congeladas. Se distribuye tanto en formato PEFT (`adapter_model.safetensors`) como en GGUF F16 para llama.cpp, LM Studio u Ollama, y está pensado para combinarse con la base cuantizada en 4 bits (por ejemplo `gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf`).
+El adaptador se ha reentrenado varias veces (versiones 2, 3 y 4, esta ultima el 20 de diciembre de 2026) con un foco claro en corregir errores recurrentes de la version anterior: estructura de ficheros de idioma (`$MESS` con `Loc::getMessage()` en lugar de `return [...]`), rutas de plantillas de componentes en `/local/templates/...`, filtros `ActionFilter\Base` con firma `onBeforeAction(Event $event)` y registro de modulos sin clase `CModule`. Es relevante porque demuestra el patron de especializacion de un modelo de ~4B con LoRA sobre un dominio muy concreto y con evaluacion empirica publicada en la propia model card, incluyendo resultados comparados con y sin RAG.
 
-Su relevancia es acotada pero clara: demuestra que un adaptador pequeño sobre un modelo de 4B puede especializarse en un framework de nicho con resultados medibles (37/39 en el test principal sin RAG frente a 15/39 de la base), con un coste de despliegue de unos 6 GB de VRAM. La versión 2 (17/12/2026) reentrenó el adaptador con convenciones de estructura de módulo explícitas y eliminó datos contradictorios.
+El adaptador se distribuye en dos formatos: safetensors para transformers + PEFT/Unsloth y un GGUF f16 para llama.cpp, LM Studio u Ollama. La licencia declarada es Apache 2.0, aunque el modelo base Gemma 4 tiene sus propias condiciones que conviene verificar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre Gemma 4 E4B-it QAT; adaptadores en atención y MLP de la torre de lenguaje, torres de visión y audio congeladas |
-| Parámetros totales | No disponible (el recuento de parámetros del repo no está verificado; no se infiere de él) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | Hasta 131 072 tokens con KV-cache `q8_0` (`-fa on -ctk q8_0 -ctv q8_0`); 32 768 en la configuración de ejemplo de llama.cpp |
-| Tipos de cuantización | Adaptador en F16 (GGUF); base recomendada en 4 bits QAT (`UD-Q4_K_XL`) |
-| Idiomas soportados | Ruso (`ru`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `adapter_model.safetensors` + `adapter_config.json` (PEFT/transformers); `gemma-4-e4b-bitrix-dev-lora-f16.gguf` (llama.cpp/LM Studio/Ollama) |
+| Arquitectura | LoRA sobre transformer Gemma 4 E4B-it (QAT); adaptador PEFT |
+| Parametros totales | No disponible (el recuento del repo no esta verificado; el repo ocupa 0,9 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 131 072 tokens con KV cache `q8_0` (`-fa on -ctk q8_0 -ctv q8_0`); 32 768 en la configuracion de ejemplo de llama.cpp |
+| Tipos de cuantizacion | Base QAT 4 bits (`q4_0` / `UD-Q4_K_XL`); adaptador en safetensors y GGUF f16 |
+| Idiomas soportados | Ruso (declarado en la model card y en los tags) |
+| Licencia | Apache 2.0 (adaptador); el modelo base tiene su propia licencia Gemma |
+| Formato de pesos | `adapter_model.safetensors`, `adapter_config.json`, GGUF f16 (`gemma-4-e4b-bitrix-dev-lora-f16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `unsloth/gemma-4-E4B-it-qat-q4_0-unquantized`, una versión QAT (quantization-aware training) de Gemma 4 E4B-it. El método es QLoRA mediante Unsloth, con r = 16, alpha = 32 y dropout 0, entrenando únicamente adaptadores en las capas de atención y MLP de la parte de lenguaje; las torres de visión y audio permanecen congeladas. Se entrenó 1 época, 1085 pasos, learning rate 2e-4 con scheduler cosine, longitud de secuencia 2048, packing y loss calculada solo sobre las respuestas del modelo, en una A100 en Colab.
+El adaptador es un LoRA (entrenado con QLoRA y Unsloth, segun los tags) aplicado sobre Gemma 4 E4B-it en su variante QAT de 4 bits. La model card indica que el adaptador se entreno sobre pesos QAT, por lo que rinde mejor emparejado con la version 4 bits de la base (por ejemplo, `gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf` de Unsloth). La longitud de secuencia de entrenamiento se incremento a 4096 tokens en la version 3 para no truncar ejemplos con modulos completos.
 
-El conjunto de datos son 18 817 pares en ruso: 8 771 derivados de fragmentos de la documentación oficial para desarrolladores, 9 330 preguntas y tareas sintéticas con código completo generadas a partir de esos fragmentos (con submuestras específicas para controladores, filtros, componentes, ORM, instalador de módulo y manejo de errores) y 358 tareas sobre estructura de módulo, filtro de validación propio y ubicación de plantillas de componentes, repetidas dos veces en el entrenamiento. Los respuestas sintéticas se validaron automáticamente contra un índice de identificadores de la documentación, descartando las que usaban API inexistente, y se eliminaron las preguntas similares a las del test. La versión 2 eliminó 53 pares que contradecían las convenciones declaradas (clases en `lib/`, namespace derivado del nombre del módulo, filtro propio heredando de `ActionFilter\Base`, plantillas en el template del sitio). El eval loss final es 0.902 sobre 200 ejemplos retenidos (0.904 en la versión 1).
+El entrenamiento se ha hecho por iteraciones con limpieza de datos y validacion automatica de reglas D7. En la version 3 se eliminaron o corrigieron unas 3000 pares con errores tipicos (API ORM inventada, registro incorrecto de modulos, `getById()` sin `->fetch()`, `getRow($id)` escalar). En la version 2 se generaron 358 pares nuevos siguiendo convenciones uniformes de estructura de modulos (clases en `lib/`, namespaces registrados con `Loader::registerNamespace`, filtros de validacion como subclase de `ActionFilter\Base`, plantillas en el template del sitio) y se retiraron 53 pares que las contradecian. En la version 4 se anadieron 78 ejemplos de ficheros de idioma verificados uno a uno, se corrigieron unos 110 respuestas de rutas de plantillas y 49 de rutas de componentes, y mas de 80 respuestas de filtros de controlador; tambien se anadio una comprobacion que descarta instaladores de modulo sin clase `CModule`. No se indica en la informacion disponible si hubo RLHF, DPO u otra fase de alineamiento adicional.
 
 ## Capacidades
 
-- Generación de código PHP (D7) y JavaScript para 1C-Bitrix y Bitrix24: controladores, acciones, filtros, componentes, ORM, eventos, agentes y módulos.
-- Respuesta a preguntas técnicas en ruso sobre la API y la documentación de Bitrix.
-- Generación de código con estructura de módulo coherente: clases en `lib/`, namespace derivado del nombre del módulo registrado con `Loader::registerNamespace` en `include.php`, filtro de validación propio con `onBeforeAction` conectado en `configureActions()`/`getDefaultPreFilters()` y retorno de `EventResult::ERROR`.
-- Colocación de plantillas de componentes en `/local/templates/<plantilla>/components/<ns>/<componente>/<plantilla>/`.
-- Soporte de chat multi-turno mediante `chat_template.jinja` de la base y `apply_chat_template`.
-- Compatible con tool calling, agentes y razonamiento multi-paso en la medida en que lo soporte la base Gemma 4 E4B-it; el adaptador no añade capacidades adicionales fuera del dominio Bitrix.
-- Capacidades multimodales (visión y audio) heredadas de la base, aunque las torres correspondientes quedaron congeladas durante el entrenamiento y no se validaron para el dominio.
+- Generacion de codigo PHP (D7) para 1C-Bitrix: controladores, componentes, ORM, modulos, eventos y agentes.
+- Generacion de JavaScript para interactuar con acciones de Bitrix, por ejemplo mediante `BX.ajax.runAction`.
+- Respuesta a preguntas tecnicas sobre desarrollo en 1C-Bitrix / Bitrix24 en ruso.
+- Generacion de ficheros de idioma con el patron `$MESS['CLAVE'] = '...'` y `Loc::getMessage()`.
+- Generacion de filtros de controlador basados en `ActionFilter\Base` con `onBeforeAction(Event $event)` y retorno de `EventResult::ERROR`.
+- Generacion de instaladores de modulo con registro de namespace y estructura de `lib/`.
+- Conversacion multi-turno segun el pipeline declarado (`text-generation`, `conversational`).
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o modo de razonamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de desarrollo Bitrix en el IDE o en un chat interno: el modelo responde en ruso preguntas sobre la API D7 y genera controladores, componentes y código ORM; con 6 GB de VRAM puede ejecutarse en local en la máquina del desarrollador.
-- Generación de controladores y acciones AJAX: a partir de una descripción en ruso, produce el controlador con `configureActions()`, el filtro de validación y la llamada desde JavaScript con `BX.ajax.runAction`.
-- Migración y refactorización de módulos: aplica las convenciones de estructura (clases en `lib/`, namespace correcto, registro en `include.php`), útil para normalizar módulos heredados.
-- Soporte a equipos con RAG sobre documentación interna: el adaptador mejora los resultados también con RAG (36/39 frente a 33/39 de la base en el test principal), por lo que encaja en un pipeline que recupere fragmentos de documentación con BM25 o un retriever vectorial.
-- Generación de código ORM y eventos: consultas, entidades y manejadores de eventos con la API D7, con verificación posterior obligatoria por parte del desarrollador.
-- Instalador de módulos y agentes: generación de `install/index.php`, agentes y configuración de módulos a partir de requisitos en lenguaje natural.
-- Evaluación comparativa de adaptadores de dominio: el repositorio incluye tres conjuntos de evaluación con verificación automática, reutilizables como plantilla para medir adaptadores LoRA especializados.
+- Asistente de desarrollo en Bitrix24 para equipos internos: el modelo responde en ruso preguntas sobre estructura de modulos, eventos y ORM, con contexto de hasta 131 072 tokens si se configura el KV cache en `q8_0`, lo que permite pegar varios ficheros del proyecto en el prompt.
+- Generacion de controladores D7 en produccion de agencias: dado un requisito funcional, el modelo produce controladores con acciones y filtros `ActionFilter\Base` correctamente configurados, reduciendo el tiempo de andamiaje en proyectos Bitrix.
+- Generacion de componentes y plantillas: el adaptador conoce la convencion de rutas `/local/templates/<plantilla>/components/<ns>/<componente>/<plantilla>/` y `/local/components/<ns>/<componente>/`, por lo que sirve para crear componentes completos con su estructura de ficheros.
+- Migracion y correccion de codigo legacy: el modelo puede reescribir instaladores antiguos basados en `CModule` hacia el patron moderno con `Loader::registerNamespace` y clases en `lib/`.
+- Soporte a integradores externos: con el GGUF f16 y llama.cpp se puede desplegar en una estacion de trabajo con 6 GB de VRAM (segun la model card) para que un integrador consulte dudas de D7 sin enviar codigo a la nube.
+- Generacion de ficheros de idioma: automatizar la creacion de `lang/ru/*.php` con el formato `$MESS` y el uso correspondiente de `Loc::getMessage()` en el codigo, tarea propensa a errores en Bitrix.
+- Evaluacion de pipelines RAG sobre documentacion de Bitrix: la model card reporta resultados con y sin RAG (30/39 con RAG frente a 38/39 sin RAG en el test principal de la version 4), por lo que el modelo puede usarse como generador en un sistema RAG interno siempre que se valide el impacto.
+- Generacion de codigo JavaScript para llamadas `BX.ajax.runAction` desde componentes frontend, integrable en un flujo de revision humana.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor con tres conjuntos de preguntas y verificación automática de elementos clave en la respuesta (clases, métodos, estructura de código), con temperatura 0.25. "Sin RAG" indica que el modelo responde sin contexto; "con RAG" añade 4 fragmentos de documentación recuperados con BM25.
+Los unicos datos publicados en la informacion disponible son los de la evaluacion interna del autor en la model card, sin comparacion con modelos externos:
 
-| Modelo | Test principal, sin RAG | Test principal, con RAG | Test retenido, sin RAG | Test retenido, con RAG |
-|---|---|---|---|---|
-| Gemma 4 E4B-it QAT (base) | 15/39 | 33/39 | 14/48 | 19/48 (7 rechazos) |
-| Versión 1 (14/12/2026) | 36/39 | 32/39 | 27/48 | 22/48 |
-| Versión 2 (este adaptador) | 37/39 | 36/39 | 31/48 | 23/48 |
+| Evaluacion | Version 4 sin RAG | Version 4 con RAG | Version 3 con RAG (test retenido) |
+|---|---|---|---|
+| Test principal | 38/39 | 30/39 | no disponible |
+| Test retenido | no disponible | no disponible | 28/48 (v3) frente a 23/48 (v2) |
+| Cumplimiento de convenciones de modulo | 2 tareas de 7 incumplidas | no disponible | no disponible |
 
-| Modelo | Convenciones de módulo, sin RAG | Convenciones de módulo, con RAG |
-|---|---|---|
-| Versión 1 | 17/26 | 12/26 |
-| Versión 2 (este adaptador) | 25/26 | 20/26 |
-
-Notas del autor: el test principal (9 tareas, 39 comprobaciones: controladores y filtros, componentes y caché, AJAX, ORM, instalador de módulo) está parcialmente alineado con los datos de entrenamiento, por lo que su resultado está inflado. El test retenido (12 tareas, 48 comprobaciones: CSRF y acciones cerradas, transacciones, validación, eventos ORM, ajustes y agentes de módulo) se construyó después de entrenar la versión 1 con temas no vistos en forma de esas preguntas. Eval loss final: 0.902 sobre 200 ejemplos retenidos.
+Notas de la model card: con RAG el resultado baja a 30/39 y las respuestas son cortas e incompletas (unos 170 tokens), lo que el autor atribuye a varianza de una sola ejecucion sin repetir. Los benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) no se han publicado en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 6 GB para el modelo con adaptador en cuantización de 4 bits; con KV-cache `q8_0` (`-fa on -ctk q8_0 -ctv q8_0`) admite hasta 131 072 tokens de contexto.
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM para la configuración de 4 bits; A100 (usada en el entrenamiento) u H100 para entrenamiento o para la base sin cuantizar.
-- Cabe en GPU consumer: sí, con 6 GB o más (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090). No se especifica el comportamiento en GPUs de 4 GB.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--lora`), LM Studio, Ollama (con el GGUF F16 del adaptador) y transformers + PEFT/Unsloth (con la base `unsloth/gemma-4-E4B-it-qat-q4_0-unquantized`).
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Parámetros de muestreo recomendados por el autor: `--temp 1.0 --top-p 0.95 --top-k 64` en llama.cpp; temperatura 0.25 en la evaluación.
+- VRAM estimada: la model card indica que el modelo con adaptador cabe en 6 GB de VRAM usando la base QAT 4 bits en GGUF (`gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf`) y el adaptador f16.
+- Contexto largo: con KV cache `q8_0` (`-fa on -ctk q8_0 -ctv q8_0`) se alcanzan hasta 131 072 tokens dentro de ese presupuesto de VRAM, segun la model card.
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por el presupuesto de 6 GB, cualquier GPU consumer con 8 GB o mas deberia poder ejecutarlo en llama.cpp, aunque esto no esta verificado en la model card.
+- Cabe en GPU consumer: si, segun el dato de 6 GB de la model card (no se enumeran modelos concretos).
+- Opciones de despliegue: llama.cpp (`llama-server` con `--lora`), LM Studio, Ollama (via GGUF) y transformers + PEFT/Unsloth con safetensors.
+- Parametros de muestreo sugeridos en llama.cpp: `--temp 1.0 --top-p 0.95 --top-k 64`; en transformers, `temperature=0.25`, `max_new_tokens=1500`.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento en el dominio Bitrix | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma 4 E4B-it QAT (base) | Modelo base | Hasta 131 072 con KV `q8_0` | 15/39 sin RAG, 33/39 con RAG (test principal) | Apache 2.0 | Hugging Face (Unsloth) |
-| Gemma 4 E4B Bitrix Dev LoRA v1 | Adaptador LoRA | Hasta 131 072 con KV `q8_0` | 36/39 sin RAG, 32/39 con RAG (test principal) | Apache 2.0 | Hugging Face |
-| Gemma 4 E4B Bitrix Dev LoRA v2 (este) | Adaptador LoRA | Hasta 131 072 con KV `q8_0` | 37/39 sin RAG, 36/39 con RAG (test principal) | Apache 2.0 | Hugging Face |
+No se han publicado comparativas con modelos externos en la informacion disponible. Como referencia estructural, el adaptador se apoya en Gemma 4 E4B-it (QAT 4 bits) y comparte su licencia y arquitectura con el modelo base de Unsloth; no hay datos de rendimiento frente a alternativas como modelos de codigo especializados en PHP o en Bitrix.
 
-No se dispone de datos de otros adaptadores de dominio Bitrix ni de modelos de tamaño equivalente especializados en PHP/Bitrix en la información proporcionada, por lo que la comparativa se limita a la base y a la versión anterior del propio adaptador.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `evgenyG/gemma-4-e4b-bitrix-dev-lora` | No disponible (base ~4B, no confirmado en la ficha) | Hasta 131 072 con KV `q8_0` | LoRA especializado en Bitrix/D7 en ruso | Apache 2.0 (adaptador) | Hugging Face, safetensors + GGUF |
+| `unsloth/gemma-4-E4B-it-qat-q4_0-unquantized` | No disponible | No disponible | Modelo base generalista QAT 4 bits | Licencia Gemma | Hugging Face |
+| Alternativas especializadas en PHP/Bitrix | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo no oficial: no está asociado ni aprobado por 1C-Bitrix; "1C-Bitrix" y "Bitrix24" son marcas de sus titulares.
-- Es un modelo pequeño (base de 4B): el propio autor recomienda verificar el código generado antes de usarlo en producción.
-- Solo ruso: el adaptador se entrenó exclusivamente con datos en ruso y el tag de idioma es `ru`; el rendimiento en otros idiomas no está evaluado.
-- Riesgo de alucinación de API: aunque las respuestas sintéticas se filtraron contra un índice de identificadores de la documentación, no hay garantía de que el modelo no invente clases o métodos en producción.
-- Sesgo de evaluación: el test principal está parcialmente alineado con los datos de entrenamiento (el autor lo señala explícitamente) y el resultado está inflado; el test retenido (31/48 sin RAG) es la referencia más fiable.
-- Dominio estrecho: fuera de Bitrix/Bitrix24 y PHP D7 el adaptador no aporta ventajas sobre la base y puede degradar ligeramente el comportamiento general.
-- Dependencia de la base QAT: el adaptador se entrenó sobre pesos QAT y el autor recomienda usarlo con la versión 4 bits QAT de la base; con otras cuantizaciones el rendimiento no está validado.
-- Licencia Apache 2.0: permite uso comercial, pero deben cumplirse las condiciones de la base Gemma 4 y de la licencia Apache 2.0 (atribución, aviso de cambios).
-- Las torres de visión y audio quedaron congeladas durante el entrenamiento; no se han validado capacidades multimodales en el dominio.
-- Contexto: el contexto máximo de 131 072 tokens depende de usar KV-cache `q8_0` con flash attention; con otras configuraciones el límite práctico es menor (32 768 en el ejemplo del autor).
+- Modelo no oficial: no esta afiliado ni aprobado por 1C-Bitrix; "1C-Bitrix" y "Bitrix24" son marcas de sus titulares.
+- Modelo pequeno: la propia model card advierte de que es un modelo pequeno y que el codigo generado debe verificarse antes de usarlo en produccion.
+- Idioma: solo se declara ruso; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea pobre.
+- Alucinacion de API: las versiones anteriores generaban API ORM inventada, `getById()` sin `->fetch()` y otros errores; la version 4 reduce estos fallos pero no los elimina.
+- Inconsistencia con RAG: en la evaluacion de la version 4, el resultado con RAG (30/39) es peor que sin RAG (38/39) y las respuestas son mas cortas; no se ha repetido la evaluacion para descartar varianza.
+- Restricciones de licencia: el adaptador declara Apache 2.0, pero el modelo base Gemma 4 tiene su propia licencia con condiciones de uso que deben revisarse antes de uso comercial.
+- Emparejamiento con la base: el adaptador se entreno sobre pesos QAT 4 bits y la model card recomienda usarlo con la version QAT de la base; el comportamiento con otras cuantizaciones no esta documentado.
+- Sin datos de benchmarks estandar: no hay resultados de MMLU, HumanEval, GSM8K ni similares, por lo que no se puede comparar objetivamente con otros modelos.
+- Repositorio con pocas senales de adopcion: 156 descargas y 0 likes en el momento de la consulta, y el recuento de parametros del repo no esta verificado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/evgenyG/gemma-4-e4b-bitrix-dev-lora
+- Hugging Face: https://huggingface.co/evgenyG/gemma-4-e4b-bitrix-dev-lora
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it-qat-q4_0-unquantized
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

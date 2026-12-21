@@ -1,80 +1,84 @@
 # Neurobrix/Open-Sora-v2-nbx
 
 ## Resumen
-Open-Sora-v2-nbx es un contenedor `.nbx` del modelo de generación de vídeo texto-a-vídeo Open-Sora-v2 desarrollado originalmente por hpcai-tech, empaquetado por Neurobrix para su ejecución en el motor de inferencia local homónimo. No se trata de un modelo nuevo ni de un fine-tune con pesos alterados: el contenedor incluye el grafo de computación, los pesos, la topología de componentes y los valores por defecto de ejecución del modelo original, de modo que el motor NeuroBrix pueda planificar su despliegue sobre el hardware disponible.
 
-La relevancia de este artefacto es operativa, no algorítmica. Frente a la necesidad de montar manualmente el stack de dependencias de un modelo de difusión para vídeo, el contenedor permite importar y ejecutar Open-Sora-v2 con dos comandos, con soporte para GPUs NVIDIA, GPUs de Mac (Metal) y CPU, y con dos motores alternativos: PyTorch o Triton (este último sin dependencia de PyTorch, mediante los kernels `nbxtensor`).
+Open-Sora-v2-nbx es una adaptación del modelo de generación de vídeo a partir de texto Open-Sora-v2 (desarrollado originalmente por HPC-AI Tech) publicada por Neurobrix. Se trata de un fine-tune orientado a inferencia local mediante el runtime propietario `neurobrix`, con kernels Triton, y distribuido bajo licencia Apache 2.0. El repositorio ocupa 136,8 GB y está sujeto a acceso restringido (gated), por lo que requiere aceptar las condiciones en Hugging Face antes de descargarlo.
 
-El contenedor ocupa 45,6 GB y se distribuye bajo licencia Apache 2.0, la misma del modelo original. Toda la información sobre arquitectura, entrenamiento, capacidades y limitaciones del modelo subyacente debe consultarse en la model card de hpcai-tech, ya que el autor del contenedor no aporta especificaciones técnicas adicionales.
+El modelo resuelve la tarea text-to-video: generar clips de vídeo coherentes a partir de una descripción textual. Su relevancia radica en que ofrece una vía de despliegue local con aceleración Triton sobre el modelo base Open-Sora-v2, lo que permite a desarrolladores e investigadores ejecutar generación de vídeo sin depender de API externas. No obstante, la información pública disponible es muy limitada: no se especifican número de parámetros, longitud de contexto, idiomas soportados ni resultados de benchmarks.
 
-## Especificaciones tecnicas
+La ficha se ha elaborado exclusivamente con los metadatos del repositorio de Hugging Face; cualquier dato no presente en dicha información se indica como "no disponible".
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de generación de vídeo texto-a-vídeo; consúltese la model card de hpcai-tech/Open-Sora-v2) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica en el sentido de LLM; el modelo recibe prompts de texto y genera vídeo) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | no disponible (modelo base: Open-Sora-v2, difusión vídeo) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | contenedor `.nbx` (grafo de computación + pesos + topología + valores de ejecución); tamaño del contenedor: 45,6 GB; SHA-256: `ad9387eaee34d4d56f0b23c3efcf8da456f1766d982adf7cbb328fb085a347c1` |
+| Formato de pesos | no disponible (repo de 136,8 GB, librería `neurobrix`) |
 
 ## Arquitectura y entrenamiento
-No se proporciona información sobre la arquitectura interna, los datos de entrenamiento ni las técnicas de alineación del modelo subyacente en la información disponible. El contenedor declara la familia "video generation model" y la tarea `text-to-video`, y remite explícitamente a la model card original de `hpcai-tech/Open-Sora-v2` para cualquier detalle sobre entrenamiento y uso previsto.
 
-La innovación técnica que aporta este artefacto es de empaquetado y ejecución: el contenedor `.nbx` encapsula el grafo de computación del modelo, sus pesos, la forma en que se conectan sus componentes y sus valores por defecto de runtime. El motor NeuroBrix planifica la colocación de cada parte del modelo (una GPU, varias, en streaming o en host) a partir de los recursos de GPU y memoria detectados, y ofrece dos backends: el motor PyTorch y el motor Triton basado en kernels `nbxtensor` certificados por clase de GPU.
+No se dispone de información detallada sobre la arquitectura interna del modelo en los metadatos proporcionados. El modelo base es `hpcai-tech/Open-Sora-v2`, un sistema de generación de vídeo texto-a-vídeo de HPC-AI Tech; la variante `-nbx` es un fine-tune publicado por Neurobrix etiquetado como `base_model:finetune`, orientado a inferencia local con aceleración Triton.
+
+Tampoco se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La única innovación técnica explícita en las etiquetas es el uso de kernels Triton para inferencia local (`triton`, `local-inference`), lo que sugiere optimizaciones de rendimiento en GPU, aunque no se detallan cuantitativamente.
 
 ## Capacidades
-- Generación de vídeo a partir de prompts de texto (pipeline `text-to-video`).
-- Ejecución local en GPUs NVIDIA, GPUs de Mac con Metal y CPU.
-- Ejecución con motor PyTorch o con motor Triton sin PyTorch (kernels `nbxtensor`).
-- Planificación automática de reparto del modelo entre una o varias GPUs, con streaming o ejecución en host.
-- Importación y ejecución mediante CLI (`neurobrix import`, `neurobrix run`) con salida a fichero de vídeo (`.mp4` en el ejemplo de la model card).
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio o modo de pensamiento.
+
+- Generación de vídeo a partir de texto (pipeline `text-to-video`).
+- Fine-tune del modelo Open-Sora-v2, heredando presumiblemente sus capacidades de síntesis de vídeo, aunque no se documentan detalles concretos.
+- Ejecución local mediante el runtime `neurobrix` con kernels Triton.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No se documentan capacidades de visión, audio ni modos especiales (thinking, etc.).
 
 ## Casos de uso
-- Prototipado rápido de texto-a-vídeo en local: el flujo `neurobrix import` + `neurobrix run --prompt ... --output ...` permite obtener un clip sin montar manualmente el stack de dependencias del modelo de difusión.
-- Evaluación de modelos de generación de vídeo en estaciones de trabajo con una sola GPU: el motor planifica el reparto del modelo según la memoria detectada, lo que facilita probar el modelo en hardware limitado.
-- Despliegue en entornos macOS con GPU Metal: es una de las plataformas declaradas compatibles, útil para equipos de diseño o investigación que no disponen de GPUs NVIDIA.
-- Ejecución en CPU para pruebas funcionales y validación de pipelines: el contenedor declara soporte de CPU, adecuado para verificar integraciones sin acelerador dedicado.
-- Integración en pipelines de generación de contenido automatizada: la interfaz CLI y la salida a fichero `.mp4` permiten encadenar la generación de clips dentro de scripts o procesos por lotes.
-- Reproducibilidad de experimentos: el contenedor fija grafo, pesos, topología y valores de ejecución, y publica un SHA-256 verificable, lo que ayuda a reproducir resultados entre máquinas.
-- Despliegue multi-GPU o con streaming de pesos: para modelos cuyo tamaño excede la memoria de una única GPU, el motor distribuye componentes entre varias GPUs o aplica streaming.
+
+- Generación de clips publicitarios cortos: el modelo puede producir vídeos breves a partir de prompts descriptivos para prototipado creativo rápido, al ser un text-to-video fine-tuneado de Open-Sora-v2.
+- Creación de contenido para redes sociales: generación local de vídeo sin depender de servicios en la nube, útil para equipos con requisitos de privacidad y GPU propia.
+- Prototipado de escenas en preproducción audiovisual: los equipos pueden iterar sobre descripciones textuales para explorar composiciones antes de rodar.
+- Investigación en generación de vídeo: como punto de partida para experimentos de fine-tuning adicional o comparación de técnicas de inferencia local con Triton.
+- Demos y aplicaciones educativas: ejecución en entornos controlados para ilustrar pipelines de difusión de vídeo.
+- Evaluación de infraestructura de inferencia local: el formato `neurobrix` con Triton permite medir rendimiento y consumo de VRAM en despliegues on-premise.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; el contenedor ocupa 45,6 GB, pero no se especifica el pico de memoria en ejecución ni el reparto entre pesos y activaciones.
-- GPUs recomendadas: no disponible. El contenedor declara compatibilidad con GPUs NVIDIA, GPUs de Mac (Metal) y CPU, sin listar modelos concretos.
-- ¿Cabe en GPU de consumo? No disponible; el motor contempla ejecución multi-GPU, streaming y en host, lo que sugiere escenarios con memoria insuficiente en una sola GPU, pero no se confirma qué GPUs de consumo son suficientes.
-- Opciones de despliegue: motor NeuroBrix con backend PyTorch o backend Triton (`nbxtensor`); instalación vía `pip install neurobrix`; importación con `neurobrix import hpcai-tech/Open-Sora-v2 --accept-license`; ejecución con `neurobrix run --model hpcai-tech/Open-Sora-v2 --prompt "..." --output salida.mp4`.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 136,8 GB, lo que da una cota inferior del espacio en disco necesario; la VRAM dependerá de la cuantización y del runtime, datos no publicados.
+- GPU recomendadas: no disponible. Por el uso de Triton y el tamaño del modelo, se requiere presumiblemente una GPU NVIDIA con soporte CUDA, pero no se especifican modelos concretos.
+- ¿Cabe en GPU de consumo? no disponible.
+- Opciones de despliegue: runtime `neurobrix` (librería declarada en el repo). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / tarea | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Open-Sora-v2-nbx (Neurobrix) | no disponible | texto-a-vídeo | Apache 2.0 | contenedor `.nbx`, 45,6 GB, vía NeuroBrix |
-| hpcai-tech/Open-Sora-v2 (original) | no disponible | texto-a-vídeo | Apache 2.0 | pesos originales en Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Open-Sora-v2-nbx (Neurobrix) | no disponible | no disponible | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Open-Sora-v2 (HPC-AI Tech) | no disponible | no disponible | no disponible | no disponible en esta ficha | Modelo base referenciado |
+| Otras alternativas text-to-video | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-- La model card del contenedor no documenta sesgos, tasas de alucinación ni limitaciones de idioma del modelo subyacente; deben consultarse en la model card original de `hpcai-tech/Open-Sora-v2`, que el autor declara aplicables sin cambios.
-- La licencia es Apache 2.0, la del modelo original, lo que en principio permite uso comercial, pero conviene verificar los términos del modelo base y de las dependencias empaquetadas antes de un despliegue en producción.
-- El contenedor fija un SHA-256 concreto; cualquier alteración del artefacto invalida la verificación de integridad.
-- El soporte de hardware y motores (NVIDIA, Metal, CPU, PyTorch, Triton) se declara de forma genérica; no se detallan versiones mínimas de drivers, CUDA ni memoria requerida.
-- El modelo se distribuye con 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (13 de noviembre de 2026), por lo que no hay evidencia de uso en producción ni validación por terceros.
-- No se dispone de información sobre el rendimiento real, la calidad de los vídeos generados ni los requisitos de memoria en ejecución.
+
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede limitar la automatización en pipelines.
+- Tamaño del repositorio de 136,8 GB: requiere almacenamiento significativo y ancho de banda elevado para la descarga.
+- Dependencia del runtime `neurobrix`: la librería es específica del publicador, lo que puede reducir la portabilidad frente a formatos estándar.
+- Ausencia de datos de benchmarks, parámetros y cuantización: dificulta estimar calidad y requisitos de hardware antes de desplegar.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; en modelos de generación de vídeo existe riesgo de artefactos visuales y contenido inconsistente con el prompt.
+- Idiomas soportados no disponibles: se desconoce si los prompts deben estar en inglés u otros idiomas.
+- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar las condiciones del modelo base Open-Sora-v2 y del acceso gated.
+- No se documentan restricciones de uso ni políticas de contenido del publicador.
 
 ## Enlaces
-- Contenedor en Hugging Face: https://huggingface.co/Neurobrix/Open-Sora-v2-nbx
-- Modelo original: https://huggingface.co/hpcai-tech/Open-Sora-v2
-- Repositorio de NeuroBrix: https://github.com/NeuroBrix
-- Kernels nbxtensor: https://github.com/NeuroBrix/nbxtensor
-- Hub de NeuroBrix: https://neurobrix.org
-- Página del modelo en el hub: https://neurobrix.org/models/hpcai-tech/Open-Sora-v2
-- Documentación: https://docs.neurobrix.org
-- Canal de YouTube: https://www.youtube.com/@NeuroBrix
+
+- Repositorio Hugging Face: https://huggingface.co/Neurobrix/Open-Sora-v2-nbx
+- Modelo base: https://huggingface.co/hpcai-tech/Open-Sora-v2
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.

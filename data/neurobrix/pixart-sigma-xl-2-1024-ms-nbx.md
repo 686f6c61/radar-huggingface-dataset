@@ -2,54 +2,52 @@
 
 ## Resumen
 
-PixArt-Sigma-XL-2-1024-MS-nbx es un contenedor `.nbx` que empaqueta el modelo de generacion de imagenes PixArt-Sigma-XL-2-1024-MS, desarrollado originalmente por PixArt-alpha, para su ejecucion en el motor NeuroBrix. No se trata de un modelo nuevo ni de un reentrenamiento: los pesos, la licencia y el comportamiento son identicos a los del modelo original. El contenedor anade la grafica de computacion, los pesos, la descripcion de conexiones entre componentes y los valores por defecto de ejecucion que necesita el motor NeuroBrix para correrlo.
+PixArt-Sigma-XL-2-1024-MS-nbx es un modelo de generacion de imagenes texto-a-imagen derivado de PixArt-alpha/PixArt-Sigma-XL-2-1024-MS y empaquetado por Neurobrix para su ejecucion local con un runtime propio basado en Triton ("nbx"). Se trata de un finetune/port del modelo base de PixArt-Sigma, orientado a inferencia local eficiente mediante kernels Triton en lugar de las pilas de difusion convencionales.
 
-PixArt-Sigma es un transformer de difusion para text-to-image que genera imagenes de 1024x1024 pixeles a partir de prompts de texto. La variante Sigma introduce mejoras sobre PixArt-Alpha en la calidad de generacion y en la fidelidad al prompt. El interes de este empaquetado reside en la portabilidad: el mismo contenedor se ejecuta sobre GPUs NVIDIA, GPUs de Mac (Metal) y CPU, con un motor PyTorch o con un motor Triton propio (nbxtensor) que prescinde de PyTorch.
+El modelo resuelve la generacion de imagenes de alta resolucion (hasta 1024x1024, segun la nomenclatura "1024-MS" del modelo base) a partir de prompts textuales, con un enfoque en despliegue local y sin dependencia de servicios en la nube. Su relevancia actual radica en la combinacion de un modelo de difusion de la familia PixArt (conocida por su eficiencia frente a Stable Diffusion XL en coste computacional) con un formato de empaquetado especifico de Neurobrix que busca simplificar la ejecucion en hardware de consumo.
 
-La relevancia actual de esta ficha es acotada: se trata de un artefacto de distribucion de un modelo ya existente, con cero descargas y cero likes en el momento de la consulta, y cuya informacion publica se limita a la model card del empaquetador. Los datos tecnicos del modelo subyacente deben consultarse en la model card original de PixArt-alpha.
+La ficha se basa exclusivamente en la informacion disponible en la model card de Hugging Face; no se dispone de detalles tecnicos adicionales sobre el proceso de entrenamiento, los datos utilizados ni los resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion text-to-image; detalles en la model card original) |
+| Arquitectura | no disponible (modelo base PixArt-Sigma, difusion tipo transformer) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo texto-a-imagen, no aplica ventana de contexto textual) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | openrail++ |
-| Formato de pesos | contenedor `.nbx` (21,8 GB) |
+| Formato de pesos | formato propietario "nbx" para runtime Neurobrix (libreria: neurobrix) |
+| Tamano del repositorio | 65.5 GB |
+| Resolucion de salida | 1024 (segun nomenclatura del modelo base, "1024-MS") |
 | Pipeline | text-to-image |
-| Resolucion de salida | 1024x1024 (segun el nombre del modelo) |
-| Modelo base | PixArt-alpha/PixArt-Sigma-XL-2-1024-MS |
-| Libreria | neurobrix |
-| SHA-256 del contenedor | `409590ec6d3b72f59944195a54649996f62c08d8071f0246467e86eaac91ee3d` |
+| Acceso | restringido (gated) en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo. Por el nombre y la familia (`PixArt-Sigma-XL-2-1024-MS`) se trata de un modelo de difusion para generacion de imagenes a 1024x1024, pero esta ficha no dispone de datos sobre el tipo de backbone, el numero de parametros, el tokenizador de texto asociado ni la composicion del dataset de entrenamiento. Todos esos detalles deben consultarse en la model card original de PixArt-alpha.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El modelo deriva de PixArt-alpha/PixArt-Sigma-XL-2-1024-MS, un modelo de difusion de la familia PixArt-Sigma, conocida por emplear una arquitectura de difusion basada en transformers (DiT) con atencion cruzada sobre embeddings de texto, en lugar de las U-Net clasicas. La nomenclatura "XL-2-1024-MS" indica un modelo de escala XL, con soporte para resolucion 1024 y entrenamiento multi-escala (multi-scale).
 
-Lo que si documenta el empaquetado es la capa de ejecucion: el contenedor `.nbx` incluye la grafica de computacion del modelo, los pesos, la topologia de conexion entre componentes y los valores por defecto de runtime. El motor NeuroBrix planifica en que dispositivo se ejecuta cada parte del modelo segun las GPUs y la memoria disponibles (una GPU, varias, en streaming o en host). Soporta dos backends: el motor PyTorch y el motor Triton, este ultimo basado en kernels nbxtensor certificados por clase de GPU y sin dependencia de PyTorch. No se dispone de informacion sobre si el modelo original uso RLHF, DPO u otras tecnicas de alineacion.
+El empaquetado "nbx" de Neurobrix introduce un runtime propio basado en Triton para inferencia local, lo que sugiere optimizaciones de kernels especificas para GPU. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en modelos de difusion). Tampoco se documenta si el finetune de Neurobrix modifica los pesos o solo el formato de empaquetado.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image a 1024x1024 pixeles a partir de un prompt de texto.
-- Ejecucion local en NVIDIA GPUs, GPUs de Mac (Metal) y CPU mediante el motor NeuroBrix.
-- Dos backends de ejecucion: motor PyTorch y motor Triton (nbxtensor), este ultimo sin PyTorch.
-- Planificacion automatica de colocacion del modelo entre una o varias GPUs, con streaming o ejecucion en host.
-- Importacion y ejecucion mediante CLI (`neurobrix import` y `neurobrix run`).
-- No se dispone de informacion sobre tool calling, soporte de agentes, capacidades multilingues explicitas ni modos especiales (thinking, vision de entrada, audio).
+- Generacion de imagenes texto-a-imagen a resolucion 1024 (segun nomenclatura del modelo base).
+- Inferencia local mediante runtime Triton (formato nbx), sin dependencia de servicios en la nube.
+- Soporte de prompts textuales en ingles presumiblemente (idiomas no documentados en la model card).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo de difusion).
+- No se documentan capacidades de vision, audio ni thinking mode.
+- No se documenta soporte multilingue explicito.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para prototipado de producto: el modelo produce imagenes de 1024x1024 a partir de descripciones textuales, util para maquetas y pruebas de concepto sin depender de servicios en la nube.
-- Ejecucion en hardware heterogeneo: al planificar la colocacion entre GPUs NVIDIA, GPUs de Mac o CPU, permite desplegar el mismo contenedor en estaciones de trabajo con hardware distinto sin reempaquetar el modelo.
-- Entornos sin PyTorch: el motor Triton con kernels nbxtensor permite ejecutar el modelo en instalaciones donde no se quiere o no se puede instalar PyTorch.
-- Generacion de assets para videojuegos o contenido editorial: imagenes cuadradas de 1024x1024 para fondos, iconos o material promocional, con control por prompt.
-- Pruebas de concepto de pipelines text-to-image: el contenedor unico simplifica la instalacion y reduce el trabajo de integracion en entornos de evaluacion.
-- Ajuste de memoria en equipos limitados: la planificacion con streaming y ejecucion en host permite correr el modelo cuando la VRAM no alcanza para cargarlo entero.
-- Reproducibilidad de despliegues: el contenedor incluye hash SHA-256 y valores por defecto de runtime, lo que facilita fijar una version concreta en produccion.
+- Generacion de ilustraciones y arte digital local: el modelo permite crear imagenes a 1024px a partir de prompts textuales ejecutando la inferencia en GPU local mediante el runtime Triton de Neurobrix, evitando costes de API y dependencia de la nube.
+- Prototipado de assets para videojuegos y aplicaciones: generacion rapida de conceptos visuales, iconos y fondos en un flujo de trabajo local para iterar sobre diseno sin latencia de red.
+- Creacion de contenido para marketing y redes sociales: produccion de imagenes bajo demanda en un entorno controlado, con la ventaja de que el modelo es de licencia openrail++ y puede integrarse en pipelines internos.
+- Investigacion en modelos de difusion: el empaquetado nbx con kernels Triton permite estudiar el rendimiento de la inferencia local de PixArt-Sigma frente a implementaciones estandar (diffusers), util para benchmarking de optimizaciones.
+- Generacion de imagenes en entornos con requisitos de privacidad: al ejecutarse localmente, los prompts y las imagenes no salen del entorno del usuario, adecuado para sectores con restricciones de confidencialidad.
+- Educacion y demostraciones tecnicas: el modelo sirve para ilustrar el funcionamiento de la difusion basada en transformers (DiT) y el uso de runtimes optimizados con Triton en charlas y talleres.
 
 ## Benchmarks y rendimiento
 
@@ -57,41 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamano del contenedor: 21,8 GB (segun la model card; la documentacion de NeuroBrix cita 20,3 GiB para el mismo modelo).
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
-- GPUs soportadas: NVIDIA GPUs, GPUs de Mac (Metal) y CPU.
-- Cabe en GPU de consumo: no disponible; depende del plan de colocacion que genere el motor y del backend empleado.
-- Opciones de despliegue: motor NeuroBrix con backend PyTorch o backend Triton (nbxtensor). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este pipeline.
+- VRAM estimada para inferencia: no disponible en la model card. El tamano del repositorio es de 65.5 GB, lo que sugiere pesos en precision alta (posiblemente fp32 o multiples componentes); se requiere cuantizacion o precision reducida para caber en GPU de consumo, pero no se documentan opciones.
+- GPU recomendadas: no disponible. Por el tamano del modelo base PixArt-Sigma XL y la resolucion 1024, se espera que requiera GPU con al menos 16-24 GB de VRAM en fp16, pero este dato no esta confirmado en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el runtime Triton de Neurobrix podria estar orientado a GPU NVIDIA, pero no se especifica.
+- Opciones de despliegue: runtime Neurobrix (libreria "neurobrix") con kernels Triton. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplicables a modelos de difusion).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resolucion | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| PixArt-Sigma-XL-2-1024-MS-nbx (este) | no disponible | no disponible | 1024x1024 | openrail++ | `.nbx` | Empaquetado NeuroBrix del modelo original |
-| PixArt-alpha/PixArt-Sigma-XL-2-1024-MS | no disponible | no disponible | 1024x1024 | openrail++ | safetensors (formato original, no confirmado en la informacion) | Modelo original de PixArt-alpha |
-| Otras alternativas text-to-image | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| PixArt-Sigma-XL-2-1024-MS-nbx | no disponible | no aplica | openrail++ | gated en HF | Empaquetado nbx con runtime Triton |
+| PixArt-alpha/PixArt-Sigma-XL-2-1024-MS (base) | no disponible | no aplica | openrail++ | publico en HF | Modelo original de PixArt-alpha |
+| Stable Diffusion XL | no disponible | no aplica | openrail++ | publico en HF | Alternativa popular texto-a-imagen 1024px |
+| FLUX.1 | no disponible | no aplica | no disponible | publico en HF | Alternativa reciente de alta calidad |
 
-La unica comparacion documentada es con el modelo original del que deriva: mismos pesos y misma licencia, con la diferencia del formato de distribucion y del motor de ejecucion. No se dispone de datos de rendimiento para comparar con otros modelos de la misma categoria.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no es un modelo nuevo: es un empaquetado del modelo PixArt-alpha/PixArt-Sigma-XL-2-1024-MS. Cualquier limitacion del original aplica sin cambios.
-- Sesgos conocidos: no documentados en la informacion disponible; deben consultarse en la model card original.
-- Riesgo de alucinacion visual y de baja fidelidad al prompt: no cuantificado en la informacion disponible.
-- Idiomas soportados: no disponibles; no se confirma que el encoder de texto asociado cubra el castellano con calidad.
-- Licencia openrail++: incluye restricciones de uso que deben revisarse antes de un despliegue comercial; no se detallan en la informacion proporcionada.
-- El repositorio presenta cero descargas y cero likes, sin evidencia de uso en produccion ni validacion por terceros.
-- El contenedor solo es util con el motor NeuroBrix; no es un formato intercambiable con otros runners sin conversion.
-- No se dispone de informacion sobre cuantizaciones, latencia ni requisitos minimos de VRAM, lo que impide garantizar su viabilidad en hardware concreto.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatizacion en pipelines de CI/CD.
+- Formato propietario "nbx": no es compatible con las herramientas estandar del ecosistema (diffusers, ComfyUI, Automatic1111) salvo que Neurobrix proporcione adaptadores; esto limita la portabilidad.
+- Tamano del repositorio de 65.5 GB: requiere espacio en disco considerable y probablemente precision alta, con implicaciones de VRAM no documentadas.
+- Licencia openrail++: permite uso comercial con restricciones (prohibicion de usos ilicitos, obligacion de compartir mejoras bajo ciertas condiciones); es necesario revisar los terminos completos antes de uso en produccion.
+- Riesgo de sesgos y alucinacion visual: como todo modelo de difusion texto-a-imagen, puede generar contenido sesgado o inapropiado segun el prompt; no se documentan mecanismos de filtrado.
+- Idiomas no documentados: se desconoce si el modelo soporta prompts en castellano u otros idiomas distintos del ingles.
+- Sin benchmarks publicados: no hay evidencia en la informacion disponible sobre la calidad de las imagenes generadas ni comparacion con el modelo base.
+- Documentacion escasa: la model card no detalla arquitectura, datos de entrenamiento ni requisitos de hardware, lo que dificulta evaluar su idoneidad para produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Neurobrix/PixArt-Sigma-XL-2-1024-MS-nbx
-- Modelo original: https://huggingface.co/PixArt-alpha/PixArt-Sigma-XL-2-1024-MS
-- GitHub de NeuroBrix: https://github.com/NeuroBrix
-- Kernels nbxtensor: https://github.com/NeuroBrix/nbxtensor
-- Documentacion de NeuroBrix: https://docs.neurobrix.org
-- Hub de NeuroBrix: https://neurobrix.org
-- Pagina del modelo en el hub de NeuroBrix: https://neurobrix.org/models/PixArt-alpha/PixArt-Sigma-XL-2-1024-MS
-- Canal de YouTube: https://www.youtube.com/@NeuroBrix
+- Hugging Face: https://huggingface.co/Neurobrix/PixArt-Sigma-XL-2-1024-MS-nbx
+- Modelo base: https://huggingface.co/PixArt-alpha/PixArt-Sigma-XL-2-1024-MS
+- Repositorio PixArt-alpha (referencia del modelo base): https://github.com/PixArt-alpha/PixArt-alpha

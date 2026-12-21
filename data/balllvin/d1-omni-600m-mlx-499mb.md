@@ -2,49 +2,60 @@
 
 ## Resumen
 
-d1-omni-600M-MLX-499MB es una cuantización en formato MLX del modelo multimodal LiquidAI/d1-omni-600M, publicada por el usuario balllvin en Hugging Face. El modelo original, desarrollado por Liquid AI, es un modelo de decisión de tipo "liquid" (arquitectura derivada de las redes neuronales líquidas, no un transformer convencional) orientado a tareas de razonamiento y decisión sobre entradas de imagen y texto, con unos 587 millones de parámetros totales. Esta versión concreta aplica cuantización de precisión mixta en 6 bits y 4 bits para reducir el peso del repositorio a aproximadamente 1,3 GB, lo que la hace apta para ejecución local en Apple Silicon mediante la librería MLX.
+`balllvin/d1-omni-600M-MLX-499MB` es una conversión a MLX del modelo multimodal `LiquidAI/d1-omni-600M`, publicada por el usuario `balllvin` en Hugging Face. Se trata de un modelo de tipo image-text-to-text (entrada de imagen y texto, salida de texto) con arquitectura `d1_omni` de LiquidAI, orientado a tareas de decisión y razonamiento multimodal, y empaquetado en precisión mixta de 6 bits para su ejecución en el framework MLX de Apple.
 
-La relevancia de esta ficha reside en que permite evaluar rápidamente el modelo base a través de su variante cuantizada para MLX, útil para desarrolladores que trabajan en macOS con chips de la serie M y necesitan un modelo pequeño de visión-lenguaje para prototipado. El modelo base está pensado para tareas de decisión y clasificación multimodal más que para generación de texto abierta de propósito general, lo que condiciona fuertemente sus casos de uso.
+El modelo base pertenece a la familia `d1-omni` de LiquidAI, con 600 millones de parámetros nominales en su denominación, y esta variante cuantizada reduce el peso a aproximadamente 499 MB en formato safetensors compatible con MLX y `mlx-vlm`. El repositorio completo ocupa 1,3 GB. Su relevancia radica en que permite ejecutar un modelo multimodal de LiquidAI en hardware Apple Silicon con un consumo de memoria reducido, algo útil para prototipado local y despliegue en dispositivos.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos. La licencia declarada es lfm1.0, con implicaciones para uso comercial que conviene revisar antes de integrar el modelo en producción.
+El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es `lfm1.0` (etiquetada como `other` en los metadatos), y el único idioma soportado declarado es el inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | d1_omni (modelo de decisión tipo "liquid", no transformer convencional; requiere custom_code) |
-| Parametros totales | 587.161.089 (datos reales de safetensors) |
-| Parametros activos | no disponible |
+| Arquitectura | `d1_omni` (custom_code, familia LiquidAI) |
+| Parámetros totales | 600M (según denominación del modelo; recuento sin verificar) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | precisión mixta 6-bit y 4-bit (formato MLX) |
-| Idiomas soportados | en (inglés) |
-| Licencia | lfm1.0 (acceso restringido, requiere aceptar condiciones) |
+| Tipos de cuantización | 6-bit con precisión mixta; etiquetas adicionales de 4-bit |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | `lfm1.0` (metadato `other`) |
 | Formato de pesos | safetensors (MLX) |
+| Pipeline | image-text-to-text |
+| Librería | mlx (con soporte `mlx-vlm`) |
+| Tamaño del repo | 1,3 GB |
+| Tamaño de pesos declarado | ~499 MB |
+| Modelo base | `LiquidAI/d1-omni-600M` |
+| Acceso | restringido (gated) |
+| Descargas / likes | 5 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiquidAI/d1-omni-600M pertenece a la familia de modelos "d1" de Liquid AI, construidos sobre arquitecturas de redes neuronales líquidas en lugar de la atención transformer estándar. El tag `d1_omni` y la pipeline `image-text-to-text` indican que el modelo acepta entradas de imagen y texto y produce decisiones o clasificaciones, no necesariamente texto libre. La etiqueta `custom_code` implica que la carga del modelo requiere código personalizado incluido en el repositorio, y no es compatible con un `AutoModel` estándar sin más.
+La arquitectura declarada es `d1_omni`, con código personalizado (`custom_code`) y la etiqueta `liquid`, lo que indica que se trata de un modelo de la familia LiquidAI, conocida por sus modelos basados en redes neuronales líquidas y arquitecturas híbridas. Los metadatos incluyen la etiqueta `decision`, lo que sugiere que el modelo está orientado a tareas de decisión además de la generación de texto multimodal. No se dispone de información detallada sobre el número de capas, la dimensión de atención ni la composición exacta de la arquitectura en la información proporcionada.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO en la información proporcionada. La cuantización de esta variante es de precisión mixta: combina capas en 6 bits y 4 bits, lo que reduce el tamaño a 1,3 GB frente al modelo original. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal en la información disponible.
+No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.) más allá de la propia arquitectura `d1_omni` y la cuantización en precisión mixta de 6 bits realizada para la conversión a MLX.
 
 ## Capacidades
 
-- Procesamiento conjunto de imagen y texto (pipeline image-text-to-text).
-- Tareas de decisión y razonamiento multimodal, según la naturaleza del modelo base d1-omni.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: limitadas al inglés (tag `en`).
-- Modo thinking, visión o audio especial: no disponible en la información más allá de la entrada de imagen.
-- Ejecución local en Apple Silicon mediante MLX.
+- Generación de texto condicionada por imagen y texto (pipeline image-text-to-text).
+- Razonamiento multimodal: el modelo recibe una imagen y una instrucción textual y produce una respuesta textual.
+- Tareas de decisión, según la etiqueta `decision` del repositorio.
+- Soporte de cuantización mixta de 6 bits para inferencia eficiente en MLX.
+- Compatibilidad con `mlx-vlm`, lo que permite su uso en flujos de visión-lenguaje sobre Apple Silicon.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado de clasificación multimodal en macOS: el modelo puede cargarse con MLX en un Mac con chip M para experimentar con decisiones sobre pares imagen-texto sin necesidad de GPU dedicada, gracias a su tamaño reducido de 1,3 GB.
-- Filtrado y moderación de contenido visual: dado su carácter de modelo de decisión, puede emplearse para etiquetar imágenes según criterios predefinidos en un pipeline de revisión.
-- Asistentes de accesibilidad en local: integración en aplicaciones de escritorio que describan o clasifiquen imágenes sin enviar datos a la nube, aprovechando la inferencia local en Apple Silicon.
-- Investigación en arquitecturas líquidas: sirve como banco de pruebas para comparar el comportamiento de redes líquidas frente a transformers pequeños en tareas de decisión multimodal.
-- Automatización de tareas de selección visual: por ejemplo, elegir entre opciones representadas en imágenes en flujos de trabajo internos, dado el enfoque del modelo en decisiones.
-- Evaluación de cuantizaciones MLX: útil para medir la degradación de precisión de una cuantización mixta 6/4 bits frente al modelo original en tareas concretas.
+- Descripción y etiquetado de imágenes en local: el modelo puede recibir una imagen y generar una descripción textual, ejecutándose íntegramente en un Mac con Apple Silicon gracias a su formato MLX de ~499 MB.
+- Clasificación y decisión visual en prototipos: la etiqueta `decision` indica que el modelo puede emplearse para tareas de decisión basadas en imagen y texto, como la selección entre opciones o la evaluación de contenido visual.
+- Asistente multimodal en aplicaciones de escritorio para macOS: integrado mediante `mlx-vlm`, puede añadir comprensión de imágenes a herramientas locales sin depender de servicios en la nube.
+- Filtrado y moderación de contenido visual: el modelo puede analizar imágenes acompañadas de una instrucción para emitir una decisión textual, útil en pipelines de revisión de contenido.
+- Extracción de información de documentos con imagen: para preguntas y respuestas sobre capturas, diagramas o documentos escaneados en inglés, siempre que la ventana de contexto del modelo lo permita (dato no disponible).
+- Evaluación comparativa de modelos multimodales pequeños: por su tamaño reducido y su licencia específica, sirve como referencia en experimentos de benchmarking de modelos visión-lenguaje en hardware de consumo.
+- Educación e investigación: permite estudiar el comportamiento de modelos LiquidAI multimodales en entornos con recursos limitados, sin necesidad de GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +63,33 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB de pesos más overhead de activaciones y caché; en la práctica, unos 2-3 GB de memoria unificada en Apple Silicon.
-- GPU recomendadas: chips Apple M1/M2/M3/M4 con al menos 8 GB de memoria unificada; no está pensado para GPU NVIDIA por el formato MLX.
-- Cabe en GPU de consumo: sí, en cualquier Mac con chip de la serie M.
-- Opciones de despliegue: librería MLX y mlx-vlm; no es compatible directamente con vLLM, llama.cpp, Ollama o TGI por el formato y el código personalizado.
-- Latencia y throughput estimados: no disponible en la información.
+- VRAM/memoria unificada estimada: aproximadamente 499 MB para los pesos en 6 bits, más el overhead de ejecución de MLX y del procesador de visión; el repositorio completo ocupa 1,3 GB.
+- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4) con memoria unificada, al ser un formato MLX. No se indica compatibilidad con GPU NVIDIA en esta conversión.
+- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; el tamaño de pesos es inferior a 1 GB.
+- Opciones de despliegue: MLX y `mlx-vlm` (librería declarada). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI en esta conversión.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Formato |
+| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| d1-omni-600M-MLX-499MB (esta ficha) | 587 M | no disponible | lfm1.0 (gated) | Hugging Face, acceso restringido | safetensors MLX |
-| LiquidAI/d1-omni-600M (base) | 587 M | no disponible | lfm1.0 | Hugging Face | safetensors |
-| Alternativas de visión-lenguaje pequeñas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| balllvin/d1-omni-600M-MLX-499MB | 600M (denominación) | no disponible | imagen-texto a texto | lfm1.0 | gated en Hugging Face |
+| LiquidAI/d1-omni-600M (base) | 600M (denominación) | no disponible | imagen-texto a texto | lfm1.0 | Hugging Face (modelo base) |
+| Otras conversiones MLX de modelos VLM pequeños | no disponible | no disponible | imagen-texto a texto | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo con otros modelos en la información proporcionada.
+No se dispone de datos de rendimiento comparativo ni de especificaciones detalladas de alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia lfm1.0: conviene revisar las restricciones de uso comercial antes de integrarlo en productos.
-- Solo soporta inglés, lo que limita su uso en entornos en castellano.
-- Al ser un modelo de decisión y no de generación abierta, no es adecuado para tareas de texto libre o conversación general.
-- Riesgo de alucinación y sesgos: no hay información publicada sobre evaluación de sesgos en la información disponible.
-- La cuantización mixta 6/4 bits puede degradar la precisión frente al modelo original; no se documentan métricas de degradación.
-- Requiere código personalizado (`custom_code`) para cargarse, lo que complica la integración con herramientas estándar.
-- Limitaciones de contexto e idioma: no se documenta la longitud de contexto máxima.
+- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo entrenado principalmente en inglés, es previsible un sesgo hacia contenidos y contextos anglosajones.
+- Riesgo de alucinación: no cuantificado; como todo modelo generativo de 600M, la probabilidad de respuestas incorrectas o inventadas es relevante y debe validarse en producción.
+- Limitaciones de idioma: solo inglés declarado; no se garantiza un rendimiento adecuado en castellano.
+- Limitaciones de contexto: la longitud de contexto no está documentada, lo que impide planificar usos con entradas largas.
+- Restricciones de licencia: licencia `lfm1.0` (etiquetada como `other`); es necesario revisar los términos completos antes de cualquier uso comercial, y el acceso al repositorio está restringido (gated), requiriendo aceptar condiciones en Hugging Face.
+- Caveat de producción: el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él; además, el modelo usa `custom_code`, lo que puede requerir versiones específicas de MLX y `mlx-vlm` para cargarse correctamente.
+- La cuantización a 6 bits con precisión mixta puede degradar la calidad respecto al modelo base en tareas sensibles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/balllvin/d1-omni-600M-MLX-499MB
+- Hugging Face: https://huggingface.co/balllvin/d1-omni-600M-MLX-499MB
 - Modelo base: https://huggingface.co/LiquidAI/d1-omni-600M
-- Librería MLX: https://github.com/ml-explore/mlx
-- mlx-vlm: https://github.com/Blaizzy/mlx-vlm

@@ -5,7 +5,7 @@
   "author": "Atlas3D",
   "url": "https://huggingface.co/Atlas3D/JEV-27B-VL-FP8",
   "created_at": "2026-10-02T22:27:46.000Z",
-  "updated_at": "2026-12-10T00:58:42.000Z",
+  "updated_at": "2026-12-20T17:56:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -2,103 +2,118 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview es un modelo de lenguaje de tipo mixture-of-experts (MoE) de 95.192.439.439 parámetros totales y 6.700 millones de parámetros activos por token, desarrollado por Mistral en colaboración con NVIDIA. Este repositorio, publicado por el usuario Me-Daniel, contiene una cuantización GGUF de 30,7 GB en disco (29,8 GB en memoria de GPU) del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, pensada para ejecutarse en Macs de 48 GB o en GPUs de 32 GB como la RTX 5090.
+NemoChonk-Nano-95B-A7B-Preview es un modelo de lenguaje de tipo mixture-of-experts (MoE) de 95.192 millones de parametros totales y 6,7 mil millones de parametros activos por token, desarrollado por Mistral en colaboracion con NVIDIA. Este repositorio concreto, publicado por el usuario Me-Daniel, contiene cuantizaciones GGUF del modelo original `mistralai/NemoChonk-Nano-95B-A7B-Preview` optimizadas para ejecutarse en llama.cpp sobre GPUs NVIDIA y Apple Silicon (Macs con memoria unificada).
 
-La relevancia de esta ficha radica en que la cuantización emplea una mezcla heterogénea de tipos (media de 2,58 bits por peso, etiquetada como Q2_K) construida con una matriz de importancia de unos 520.000 tokens, logrando una divergencia KL un 74 % inferior a la del archivo IQ2_M de AtomicChat (34,7 GB) y un 42 % inferior a la del IQ2_XXS (28,9 GB), según los datos del autor. El modelo es solo de texto por ahora y requiere llama.cpp release b13445 o superior.
+La relevancia de esta publicacion radica en que ofrece cuatro archivos GGUF de distinto tamano (26,8 GB, 30,7 GB, 36,3 GB y 41,4 GB) con una metodologia de cuantizacion propia (denominada DMix) que mezcla tipos de cuantizacion por capa y preserva pesos MXFP4 originales en determinadas proyecciones. El autor reporta divergencias KL frente al modelo original de 0,046 a 0,127 segun el archivo, con un rendimiento en GSM8K e IFEval practicamente identico al original en los archivos de mayor tamano.
+
+La arquitectura combina 8 capas de atencion con 32 capas recurrentes de estado fijo, lo que hace que el coste de contexto largo sea muy bajo: pasar de 32K a 128K tokens de contexto solo requiere aproximadamente 1,1 GiB adicionales de memoria. El modelo es solo de texto y requiere llama.cpp release b13445 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con capas recurrentes y atención dispersa |
-| Parametros totales | 95.192.439.439 |
-| Parametros activos | 6.700 millones (6,7B) por token |
-| Longitud de contexto | Hasta 128K (soporte de atención dispersa a partir de 16.384 tokens) |
-| Tipos de cuantizacion | GGUF mixto: Q2_K nominal (media 2,58 bits/peso); expertos enrutados IQ2_XXS, up-projections de capas 3-25 en IQ2_XS, down-projections de capas 14-25 en IQ3_XXS, atención/shared expert/latent en Q6_K, router y tensores auxiliares en Q8_0 o superior |
-| Idiomas soportados | No disponible (la model card no lista idiomas; los tests incluyen inglés, chino y código) |
-| Licencia | mistral-5-ecosystem-open-weight-license |
+| Arquitectura | Mixture-of-experts (MoE) con 8 capas de atencion y 32 capas recurrentes de estado fijo |
+| Parametros totales | 95.192.439.439 (95,19B) |
+| Parametros activos | 6,7B por token |
+| Longitud de contexto | 32K y 128K evaluados (128K requiere ~1,1 GiB mas que 32K) |
+| Tipos de cuantizacion | GGUF mixto: DMix-IQ2_XXS (~2,25 bpw), DMix-Q2_K (~2,55 bpw), DMix-Q3_K_S (~3,05 bpw), y un cuarto archivo de ~3,45 bpw; incluye pesos MXFP4 originales en algunas capas |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
 | Formato de pesos | GGUF (llama.cpp) |
+| Tamano en disco | 26,8 GB / 30,3 GB / 34,4 GB / 41,1 GB segun archivo |
+| Memoria GPU (solo pesos) | 26,3 / 29,8 / 35,4 / 40,5 GB (la tabla de embeddings de 0,5-0,9 GB permanece en RAM del sistema) |
+| Requisito de runtime | llama.cpp b13445 o superior |
+| Modalidad | Solo texto |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 95B parámetros con 6,7B activos por token. La arquitectura combina 8 capas de atención con 32 capas recurrentes: solo las 8 capas de atención mantienen una caché creciente, mientras que las 32 recurrentes mantienen un estado de tamaño fijo, de modo que el contexto largo tiene un coste de memoria bajo (0,8 GB adicionales a 32K y 2,8 GB a 128K sobre los 29,8 GB de pesos). Dispone además de atención dispersa que se activa a partir de 16.384 tokens.
+El modelo base es un transformer MoE de 95B parametros totales con 6,7B activos por token. La innovacion estructural mas destacable es la hibridacion entre capas: solo 8 capas emplean atencion clasica con cache creciente, mientras que 32 capas utilizan un mecanismo recurrente de estado fijo. Esta combinacion reduce drasticamente el coste de memoria del contexto largo, de modo que duplicar la ventana de 32K a 128K solo anade aproximadamente 1,1 GiB.
 
-No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada. La cuantización de este repositorio se construyó con una matriz de importancia de aproximadamente 520.000 tokens de texto y chat mixtos en el formato v15 del modelo, más ocho secuencias de 8.192 tokens para incluir la ruta de atención de contexto largo. Los expertos enrutados se requantizaron desde los pesos MXFP4 originales de Mistral, y el layout se eligió puntuando cada cambio candidato por KL ganada por GB.
+Los archivos GGUF de este repositorio no son cuantizaciones estandar: el autor aplica una tecnica propia de mezcla de tipos de cuantizacion por capa (DMix) y, en el archivo de 41,4 GB, mantiene sin modificar los pesos MXFP4 originales de Mistral en las proyecciones down de los expertos de 5 capas. El archivo de 26,8 GB parte de la cuantizacion UD-IQ2_XXS de Unsloth con las proyecciones up de los expertos recodificadas por el autor. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni si hubo fases de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional en el template de chat v15 del modelo.
-- Razonamiento con niveles de esfuerzo configurables (la model card menciona "reasoning effort low" y "default reasoning effort").
-- Generación de código (evaluado en el conjunto de test "Code").
-- Matemáticas (incluido en los prompts mixtos de evaluación).
-- Tool calling / function calling: parsea con `--jinja` en llama.cpp; 10 de 10 en una prueba pequeña.
-- Capacidades multilingües parciales: los tests cubren inglés y chino.
-- Contexto largo con coste de memoria reducido gracias a las capas recurrentes.
-- Solo texto: no hay soporte de visión ni audio.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento matematico: evaluado en GSM8K con 0,950 a 0,975 de acierto segun archivo, frente a 0,960 del original.
+- Seguimiento de instrucciones: evaluado en IFEval con 0,865 a 0,900, frente a 0,905 del original.
+- Contexto largo de hasta 128K tokens con coste de memoria reducido gracias a las capas recurrentes.
+- Ejecucion en llama.cpp con soporte para GPUs NVIDIA y Apple Silicon (Metal).
+- Capacidades multilingues: no disponible.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Vision y audio: no soportados (modelo solo de texto).
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac de 48 GB: el modelo cabe con 32K de contexto y unos 4 GB de margen, lo que permite ejecutar un chatbot multi-turno completamente en local sin depender de la nube.
-- Inferencia en GPU de consumo (RTX 5090 de 32 GB): cabe entero en la GPU a 32K de contexto con unos 2,5 GB de margen, adecuado para prototipado y desarrollo de aplicaciones de texto.
-- Generación de código asistida: el modelo obtiene KL de 0,217 en el conjunto de código, el más bajo de los seis evaluados, lo que indica buena fidelidad en tareas de programación.
-- Agentes con tool calling: el template v15 y el parseo con `--jinja` permiten integrar el modelo en pipelines de agentes que invocan funciones externas.
-- Procesamiento de documentos largos: con 128K de contexto y solo 2,8 GB adicionales de memoria, es viable resumir o analizar documentos extensos en hardware de 48 GB o más.
-- Despliegue en servidores con GPU de 48 GB o más (RTX 6000 Ada, RTX PRO 6000, L40S, A6000): permite contexto largo con holgura para cargas de producción.
-- Escenarios con presupuesto de memoria ajustado en GPU de 24 GB: descargando parte de las capas de expertos a RAM del sistema con `--n-cpu-moe`, aunque con menor velocidad.
+- Inferencia local en estaciones de trabajo con GPU de 32 GB: el archivo de 30,7 GB cabe en una RTX 5090 con 29,2 GiB de VRAM a 32K de contexto y 30,3 GiB a 128K, dejando 2,6 y 1,5 GiB libres respectivamente. Adecuado para desarrolladores que quieran un MoE de 95B sin servidor dedicado.
+- Despliegue en servidores con A100 40GB: el mismo archivo de 30,7 GB ocupa 29,2-30,3 GiB de los 40 GiB disponibles, con margen para procesos auxiliares y cache KV.
+- Ejecucion en Mac con 48 o 64 GB de memoria unificada: el archivo de 30,7 GB usa aproximadamente 28,3-29,5 GiB en un Mac de 48 GB, y el de 41,4 GB unos 38,3-39,4 GiB en un Mac de 64 GB. El autor reporta unos 22 tokens por segundo generando en un M5 Pro de 48 GB con flash attention y cache F16.
+- Razonamiento matematico en produccion con requisitos de fidelidad: los archivos de 30,7 GB y 41,4 GB igualan o superan ligeramente al original en GSM8K (0,965 y 0,975 frente a 0,960), lo que los hace aptos para tareas de resolucion de problemas numericos donde la cuantizacion agresiva degradaria el resultado.
+- Procesamiento de documentos largos: la ventana de 128K con solo 1,1 GiB adicional de cache permite analizar contratos, informes o codebases extensos en una sola pasada en GPUs de 40-48 GB.
+- Integracion en pipelines CI/CD o herramientas de desarrollo local: al ejecutarse sobre llama.cpp b13445+, puede embeberse en scripts de linea de comandos o servidores locales sin dependencias de APIs externas.
+- Escenarios con restricciones de VRAM (24 GB): el archivo de 26,8 GB con `--fit` de llama.cpp mueve capas de expertos a RAM del sistema, permitiendo ejecutar el modelo en una GPU de 24 GB con 32 GB o mas de RAM, a costa de velocidad no medida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de divergencia KL frente al modelo original (menor es mejor):
+Divergencia KL media frente al modelo original (menor es mejor), sobre respuestas del propio modelo a prompts held-out:
 
-| Test set | Este archivo (30,7 GB) | IQ2_M (AtomicChat, 34,7 GB) | Diferencia | IQ2_XXS (AtomicChat, 28,9 GB) | Diferencia |
-|---|---|---|---|---|---|
-| Respuestas propias del modelo | 0,334 | 1,303 | -74 % | 0,580 | -42 % |
-| Wiki en inglés | 0,366 | 1,261 | -71 % | 0,677 | -46 % |
-| Código | 0,217 | 0,649 | -67 % | 0,334 | -35 % |
-| Chino | 0,440 | 1,140 | -61 % | 0,743 | -41 % |
-| Prosa | 0,399 | 1,403 | -72 % | 0,770 | -48 % |
-| Tool calls | 0,128 | 0,443 | -71 % | 0,197 | -35 % |
-| Memoria de GPU | 29,8 GB | 33,8 GB | -4,0 GB | 28,1 GB | +1,7 GB |
+| Archivo | Memoria GPU | KL |
+|---|---|---|
+| 26,8 GB (DMix-IQ2_XXS) | 26,3 GB | 0,127 |
+| 30,7 GB (DMix-Q2_K) | 29,8 GB | 0,092 |
+| 36,3 GB | 35,4 GB | 0,105 |
+| 41,4 GB (DMix-Q3_K_S) | 40,5 GB | 0,0460 |
 
-Otros datos del autor: la ratio geométrica pareada de KL frente a IQ2_M es 0,247 (intervalo 95 %: 0,226-0,272, 10.000 remuestreos bootstrap sobre 41 chunks), con KL inferior en los 41 chunks. En chunks de 16.384 tokens, pasada la activación de la atención dispersa, la KL en respuestas propias es 0,317. Frente a un layout de cuantización dinámica al estilo convencional (30,9 GB), la ratio pareada es 0,84 (intervalo 0,82-0,87) con 0,25 GB menos de memoria. En una comprobación greedy con 20 prompts no se produjeron bucles de repetición.
+Comparacion con cuantizaciones publicas de referencia: el archivo de 26,8 GB tiene un KL un 24% inferior al de Unsloth UD-IQ2_XXS del mismo tamano (0,168); el de 41,4 GB mejora el KL de Unsloth UD-IQ3_XXS (0,0537) usando 0,32 GB menos de memoria GPU.
+
+Rendimiento en tareas (200 prompts cada una; original: GSM8K 0,960, IFEval 0,905):
+
+| Archivo | GSM8K | IFEval |
+|---|---|---|
+| 26,8 GB | 0,950 | 0,865 |
+| 30,7 GB | 0,965 | 0,870 |
+| 36,3 GB | 0,955 | 0,875 |
+| 41,4 GB | 0,975 | 0,900 |
+
+El autor indica que en GSM8K no se detecta diferencia significativa frente al original en ningun archivo; en IFEval la perdida del archivo de 26,8 GB si es detectada por el test, mientras que en los otros tres no hay diferencia clara (el de 30,7 GB queda cerca del umbral con -0,035, intervalo de confianza al 95% de -0,075 a +0,005).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 29,8 GB de pesos; 30,6 GB totales a 32K de contexto; 32,6 GB totales a 128K (medido como suma de buffers CUDA en RTX PRO 6000). La tabla de embeddings (0,9 GB) permanece en RAM del sistema.
-- Mac de 48 GB: cabe con 32K de contexto y unos 4 GB de margen (presupuesto de GPU por defecto de 32 o 36 GiB según el Mac).
-- Mac de 64 GB o más: cabe con contexto largo (43 GiB o más por defecto).
-- GPU de 32 GB (RTX 5090): cabe entera en GPU a 32K con unos 2,5 GB de margen (menos si la tarjeta también maneja pantalla).
-- GPU de 24 GB + 32 GB de RAM del sistema o más: cabe descargando parte de las capas de expertos a RAM con `--n-cpu-moe`, a costa de velocidad.
-- GPU de 48 GB o más (RTX 6000 Ada, RTX PRO 6000, L40S, A6000): cabe con contexto largo.
-- Opciones de despliegue: llama.cpp release b13445 o superior (soporte añadido en el PR #35028, fusionado el 17 de diciembre de 2026); verificado en b13448. No se mencionan otras opciones como vLLM, Ollama o TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para inferencia (solo pesos, sin cache): 26,3 GB (26,8 GB), 29,8 GB (30,7 GB), 35,4 GB (36,3 GB) y 40,5 GB (41,4 GB). La tabla de embeddings (0,5-0,9 GB) permanece en RAM del sistema.
+- GPU recomendadas segun el autor:
+  - RTX 5090 (32 GB): archivo de 30,7 GB (29,2 GiB a 32K, 30,3 GiB a 128K) o 26,8 GB si se comparte la GPU con otras aplicaciones.
+  - A100 40GB: archivo de 30,7 GB.
+  - RTX 6000 Ada, RTX PRO 6000, L40S, A6000 (48 GB o mas): archivo de 41,4 GB (39,1 GiB a 32K, 40,3 GiB a 128K).
+  - GPU de 24 GB con 32 GB o mas de RAM del sistema: archivo de 26,8 GB con `--fit` de llama.cpp, moviendo parte de los expertos a RAM (mas lento, velocidad no medida).
+- Apple Silicon: Mac de 48 GB con archivo de 30,7 GB (~28,3-29,5 GiB de los 32 o 36 GiB que asigna por defecto); Mac de 64 GB o mas con archivo de 41,4 GB (~38,3-39,4 GiB). En un M5 Pro de 48 GB el archivo de 30,7 GB (version anterior) generaba a unos 22 tokens por segundo con flash attention activado, cache F16 y un slot.
+- Opciones de despliegue: llama.cpp (release b13445 o superior), con soporte Metal en Mac y CUDA en NVIDIA. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: solo se reporta el dato de ~22 tokens/s en M5 Pro de 48 GB; no hay mediciones de throughput para GPUs NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria GPU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este archivo (NemoChonk 95B A7B, 30,7 GB) | 95B totales / 6,7B activos | Hasta 128K | 29,8 GB | mistral-5-ecosystem-open-weight-license | Hugging Face (Me-Daniel) |
-| IQ2_M de AtomicChat (34,7 GB) | 95B totales / 6,7B activos | Hasta 128K | 33,8 GB | misma licencia base | Hugging Face (AtomicChat) |
-| IQ2_XXS de AtomicChat (28,9 GB) | 95B totales / 6,7B activos | Hasta 128K | 28,1 GB | misma licencia base | Hugging Face (AtomicChat) |
-| Modelo base BF16 con expertos MXFP4 (ox-ox) | 95B totales / 6,7B activos | Hasta 128K | No disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (ox-ox) |
-
-La comparativa se limita a cuantizaciones del mismo modelo base; no se dispone de datos de modelos de otros autores con los que comparar rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview (original, Mistral + NVIDIA) | 95B totales / 6,7B activos | 128K | mistral-5-ecosystem-open-weight-license | Referencia de calidad; GSM8K 0,960, IFEval 0,905 |
+| Este repo (GGUF DMix, 30,7 GB) | 95B / 6,7B activos | 128K | mistral-5-ecosystem-open-weight-license | KL 0,092; GSM8K 0,965; IFEval 0,870 |
+| Unsloth UD-IQ2_XXS (26,8 GB) | 95B / 6,7B activos | 128K | misma licencia | KL 0,168, peor que el archivo de 26,8 GB de este repo (0,127) |
+| Unsloth UD-IQ3_XXS | 95B / 6,7B activos | 128K | misma licencia | KL 0,0537; requiere 0,32 GB mas de VRAM que el archivo de 41,4 GB de este repo (KL 0,0460) |
+| Qwen4-35B-A3B (GGUF de 20 GB, mismo autor) | 35B / 3B activos | no disponible | no disponible | Alternativa para GPUs de 24 GB o Mac de 32 GB donde NemoChonk no cabe entero |
 
 ## Limitaciones y advertencias
 
-- Solo texto: no hay capacidades de visión ni audio en esta versión.
-- La cuantización a 2,58 bits por peso implica pérdida de fidelidad respecto al modelo original, aunque el autor reporta KL inferior a la de las alternativas comparadas.
-- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks estándar no se han publicado.
-- Idiomas soportados no declarados oficialmente; los tests solo cubren inglés y chino.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other" y no se detallan en la información proporcionada las restricciones concretas para uso comercial; es necesario consultar el archivo LICENSE.md del repositorio.
-- Requiere llama.cpp b13445 o superior; versiones anteriores no cargan el archivo.
-- En GPU de 24 GB la inferencia es más lenta por la descarga de capas de expertos a RAM del sistema.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que es una publicación reciente y poco validada por la comunidad.
-- No se dispone de datos de latencia ni throughput para planificar cargas de producción.
+- Modelo solo de texto: no soporta vision, audio ni otras modalidades.
+- El archivo de 26,8 GB presenta una perdida detectable en IFEval (0,865 frente a 0,905 del original) y un KL de 0,127, el mas alto de los cuatro; para tareas sensibles al seguimiento de instrucciones conviene usar los archivos de 30,7 GB o superiores.
+- El archivo de 30,7 GB queda cerca del umbral de diferencia significativa en IFEval (-0,035, IC 95% -0,075 a +0,005), por lo que puede haber una degradacion pequena no concluyente.
+- En GPUs de 24 GB, el despliegue con `--fit` implica mover capas de expertos a RAM del sistema; la penalizacion de velocidad no ha sido medida por el autor.
+- En Macs de 48 GB, el limite por defecto de memoria GPU (32 o 36 GiB) puede requerir ajustar `sudo sysctl iogpu.wired_limit_mb=<MB>`; el ajuste no persiste tras reiniciar.
+- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other": es necesario revisar el archivo LICENSE.md del repositorio base para conocer las restricciones exactas de uso comercial.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico del modelo.
+- El repositorio ocupa 314,8 GB en total (incluye los cuatro archivos GGUF y figuras); descargar solo el archivo necesario.
+- Los nombres de los archivos de 30,7 GB y 41,4 GB no coinciden exactamente con su tamano en disco actual (30,3 GB y 41,1 GB) por compatibilidad de enlaces.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Me-Daniel/NemoChonk-Nano-95B-A7B-Preview-30.7GB-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pull request de llama.cpp con soporte del modelo: #35028 (fusionado el 17 de diciembre de 2026)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.
+- Alternativa del mismo autor para 24 GB: https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-GGUF
+- Licencia: LICENSE.md dentro del repositorio de Hugging Face.

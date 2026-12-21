@@ -2,79 +2,103 @@
 
 ## Resumen
 
-NativeRUA-9B-RoboDojo es un modelo de lenguaje de 9.409.813.744 parámetros (aproximadamente 9,4 mil millones) publicado por el usuario Good-Fellow en Hugging Face, con identificador `Good-Fellow/NativeRUA-9B-RoboDojo`. La etiqueta de arquitectura del Hub es `qwen3_5`, lo que indica que deriva de la familia Qwen 3.5, aunque la model card no aporta detalles sobre la arquitectura interna, los datos de entrenamiento ni el proceso de ajuste. El repositorio ocupa 18,8 GB y se distribuye en formato safetensors bajo licencia MIT.
+NativeRUA-9B-RoboDojo es un modelo vision-lenguaje (VLM) de 9.409 millones de parámetros desarrollado por Good-Fellow, especializado en manipulación robótica bimanual de sobremesa. Se trata de un checkpoint post-entrenado a partir de `Good-Fellow/NativeRUA-9B-CPT` (que a su vez parte de `Qwen/Qwen3.5-9B`) mediante SFT de etapa 2, RL on-policy con guardas de etapa 3 y SFT de consolidación. Controla un robot de dos brazos exclusivamente a partir de cámaras RGB calibradas, sin sensores de profundidad ni habilidades específicas de tarea.
 
-El modelo no incluye pipeline declarado, idiomas documentados ni métricas de rendimiento publicadas en la información disponible. Su relevancia actual es limitada fuera de su contexto original: se trata de un ajuste o variante de la familia Qwen 3.5 orientado, por el nombre del repositorio, a tareas de robótica o entornos de tipo dojo/agente, pero sin documentación técnica que lo respalde. Para evaluar su idoneidad en producción sería necesario consultar el repositorio y realizar pruebas propias, dado que la model card está prácticamente vacía.
+El modelo es relevante porque demuestra que un único modelo abierto de 9B, con una ventana de contexto acotada de 32k, puede superar a políticas VLA y WAM especializadas en el benchmark RoboDojo (42 tareas bimanuales, 6.300 episodios oficiales). Escribe subobjetivos Python relativos a objetos, con movimiento guardado, detección de deslizamiento y bloqueo, y memoria episódica versionada por estado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen 3.5 (etiqueta del Hub: `qwen3_5`); detalles internos no disponibles |
-| Parámetros totales | 9.409.813.744 (~9,4 B) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible en la model card; el repo contiene safetensors en precisión completa o BF16 (18,8 GB) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Arquitectura | Vision-lenguaje sobre `Qwen/Qwen3.5-9B` (ViT congelado + LLM) |
+| Parametros totales | 9.409.813.744 (~9,4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32k activos (proyección; `max_model_len=65536` recomendado en vLLM) |
+| Tipos de cuantizacion | BF16 (checkpoint publicado); no disponible otras cuantizaciones |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo ~18,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La única información disponible sobre la arquitectura es la etiqueta `qwen3_5` del Hub, que sugiere una base de la familia Qwen 3.5 de Alibaba. El número de parámetros (9,4 B) es coherente con un modelo denso de esa familia, aunque no se confirma si emplea mezcla de expertos (MoE) o atención lineal. No se documentan el número de capas, la dimensión de ocultos, la longitud de contexto soportada ni el tokenizador.
-
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset, ni sobre si hubo ajuste supervisado (SFT), RLHF o DPO. Tampoco se describen innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido. La model card se limita a la línea de licencia `license: mit`.
+El modelo parte de `Qwen/Qwen3.5-9B` en BF16 con el ViT congelado, y se post-entrena en tres fases: SFT de etapa 2, RL on-policy con guardas de etapa 3 y SFT de consolidación. La entrada es puramente RGB (vista de cabeza más dos vistas de muñeca), con `depth=False` y `skills=False`. El modelo genera subobjetivos en Python relativos a objetos, con movimiento guardado, detección de deslizamiento y bloqueo, y memoria episódica versionada por estado. El checkpoint base `NativeRUA-9B-CPT` se entrenó con pre-entrenamiento continuado sobre código robótico entre benchmarks y 127k de VQA con cadena de pensamiento.
 
 ## Capacidades
 
-- Generación de texto en el dominio de la familia Qwen 3.5, aunque no se documentan capacidades específicas.
-- Posible soporte de razonamiento y código heredado de la base Qwen 3.5, no confirmado en la información disponible.
+- Generación de código Python para control robótico (subobjetivos relativos a objetos).
+- Razonamiento multi-paso con memoria episódica versionada por estado.
+- Percepción visual pura RGB (cabeza y dos muñecas), sin profundidad.
+- Manipulación bimanual de sobremesa en 42 tareas del benchmark RoboDojo.
+- Detección de deslizamiento y bloqueo con movimiento guardado.
+- Decodificación greedy (`temperature=0.0`) recomendada.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el nombre "RoboDojo" sugiere orientación a agentes o robótica, sin confirmación).
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Capacidades multilingües: limitadas a inglés.
+- Modo thinking / visión / audio: visión sí; thinking y audio no disponibles.
 
 ## Casos de uso
 
-- Evaluación de ajustes de la familia Qwen 3.5: el modelo puede servir como punto de partida para comparar variantes de 9 B en tareas de instrucción, siempre que se validen sus capacidades con pruebas propias, dado que no hay documentación.
-- Experimentación en robótica o agentes (si el nombre "RoboDojo" refleja el dominio): podría emplearse en prototipos de planificación o control de agentes, pero requiere integración y validación adicionales por falta de especificaciones.
-- Investigación sobre ajustes comunitarios: útil para estudiar cómo se comportan los fine-tunes de Qwen 3.5 publicados por la comunidad, con licencia MIT que facilita la redistribución.
-- Generación de texto en entornos de investigación: al ser un modelo de 9,4 B en safetensors, puede desplegarse en infraestructura propia para experimentos controlados.
-- Base para cuantización y despliegue en GPU de consumo: los pesos en safetensors permiten convertirlos a GGUF o AWQ y ejecutarlos en GPUs de 16-24 GB, aunque el rendimiento real no está documentado.
-- Prototipado de asistentes conversacionales: como cualquier modelo de 9 B de la familia Qwen, podría usarse en chatbots, pero sin datos de contexto ni idiomas no se recomienda en producción sin evaluación previa.
+- Manipulación bimanual de sobremesa: el modelo controla un robot de dos brazos en tareas de RoboDojo generando subobjetivos Python con movimiento guardado y detección de deslizamiento, adecuado por su entrenamiento específico en 42 tareas.
+- Investigación en agentes robóticos: sirve como referencia abierta de 9B para comparar políticas VLA y WAM en un benchmark estandarizado de 6.300 episodios.
+- Evaluación closed-loop con vLLM: se despliega con `scripts/serve_vllm.sh` y se evalúa con `scripts/eval_robodojo.sh` en el repositorio WZDTHU/NativeRUA, adecuado por su interfaz compatible con endpoints.
+- Prototipado de robot-use agents: el modelo escribe subobjetivos con memoria episódica versionada, útil para experimentar con planificación de largo horizonte en entornos de laboratorio.
+- Tareas de precisión con RGB: su 66,5% en la dimensión Precision lo hace adecuado para tareas de colocación fina sin sensores de profundidad.
+- Tareas de largo horizonte: su 46,8% en Long-Horizon lo hace adecuado para secuencias multi-paso con memoria episódica.
+- Integración en pipelines de investigación reproducibles: licencia Apache 2.0 y pesos safetensors permiten redistribución y reproducción de resultados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Evaluación en RoboDojo (42 tareas, 50 episodios × 42 × 3 semillas = 6.300 episodios, decodificación greedy `T=0.0`, contexto 32k, RGB puro):
+
+| Metodo | Gen. | Prec. | Long | Mem. | Open | w/o Open (SR / Score) | All 5-Dim (SR / Score) |
+|---|---|---|---|---|---|---|---|
+| π0.5 (VLA) | 8.2 | 5.5 | 14.7 | 4.6 | 1.7 | 8.2 / 13.8 | 6.9 / 11.4 |
+| Era0 (Top VLA) | 41.7 | 36.1 | 39.7 | 56.3 | 19.2 | 43.4 / 49.8 | 38.6 / 43.8 |
+| WorldScape Policy 2.5 (WAM) | 36.4 | 36.0 | 27.8 | 62.2 | 17.8 | 40.6 / 48.6 | 36.1 / 42.5 |
+| Logic-S0.5 (Top WAM) | 39.3 | 37.3 | 44.9 | 67.0 | 23.2 | 47.2 / 54.5 | 42.4 / 48.4 |
+| GPT-6 Astra (uni-robot-agent, 252 eps) | 31.9 | 20.8 | 39.6 | 80.6 | 60.4 | 43.2 / 49.2 | 46.7 / 51.9 |
+| DeepSeek-V4.1-Flash (552B, zero-shot) | 16.3 | 6.7 | 12.6 | 50.0 | 39.6 | 21.4 / 28.6 | 25.0 / 31.3 |
+| PEAR (27B, 256k, 540 eps) | -- | -- | -- | -- | -- | -- | 5.5 / -- |
+| NativeRUA-9B-RoboDojo (9B / 32k) | 41.6 | 66.5 | 46.8 | 56.6 | 44.8 | 52.9 / 61.7 | 51.3 / 59.8 |
+
+Highlights: +12,7 pp de SR global sobre Era0 (38,6%) y +8,9 pp sobre Logic-S0.5 (42,4%); 66,5% en Precision y 46,8% en Long-Horizon.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~18,8 GB en BF16/FP16 para los pesos; ~9-10 GB en cuantización 8 bits; ~5-6 GB en cuantización 4 bits (estimaciones basadas en el tamaño de parámetros, no en datos del autor).
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para BF16; RTX 3090/4080 (16-24 GB) para cuantización 8 bits; GPUs de 8-12 GB para cuantización 4 bits.
-- Cabe en GPU de consumo: sí, en RTX 4090, 4080, 3090 y similares con cuantización; en BF16 requiere al menos 24 GB.
-- Opciones de despliegue: vLLM, llama.cpp (tras conversión a GGUF), Ollama, TGI y Transformers, siempre que se confirme compatibilidad con la arquitectura Qwen 3.5.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en BF16: ~18,8 GB de pesos, por lo que se recomienda GPU con 24 GB o más (RTX 4090, A100 40/80 GB, H100).
+- Cabe en GPU consumer: sí, en RTX 4090 (24 GB) en BF16 con margen ajustado; no cabe en GPUs de 16 GB en BF16.
+- Despliegue: vLLM (recomendado en la model card, `MAX_MODEL_LEN=65536`, `PORT=18080`), transformers. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Recomendación de decodificación: `temperature=0.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NativeRUA-9B-RoboDojo | 9,4 B | No disponible | MIT | Hugging Face (0 descargas) |
-| Qwen 3.5 9B (base de referencia) | ~9 B | No disponible en esta ficha | Apache 2.0 (según familia Qwen) | Hugging Face |
-| Gemma 2 9B | 9,2 B | 8.192 tokens | Gemma Terms | Hugging Face |
-| Llama 3.1 8B | 8 B | 131.072 tokens | Llama 3.1 Community License | Hugging Face / Meta |
-
-La comparativa se basa en modelos de tamaño similar; no hay datos de rendimiento del modelo evaluado que permitan comparaciones cuantitativas.
+| Modelo | Parametros | Contexto | SR (w/o Open) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NativeRUA-9B-RoboDojo | 9,4B | 32k | 52,9% | Apache 2.0 | Hugging Face |
+| Era0 (Top VLA) | no disponible | no disponible | 43,4% | no disponible | no disponible |
+| Logic-S0.5 (Top WAM) | no disponible | no disponible | 47,2% | no disponible | no disponible |
+| GPT-6 Astra (uni-robot-agent) | no disponible | no disponible | 43,2% | no disponible | no disponible |
+| DeepSeek-V4.1-Flash | 552B | no disponible | 21,4% | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al ser un fine-tune comunitario sin documentación, no se han evaluado sesgos.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni pruebas publicadas, el riesgo es desconocido.
-- Limitaciones de contexto o idioma: no documentadas; no se conoce la ventana de contexto ni los idiomas soportados.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero el modelo base Qwen 3.5 puede tener condiciones adicionales que conviene verificar.
-- Caveats para producción: la model card está vacía; no hay pipeline, idiomas, benchmarks ni detalles de entrenamiento. No se recomienda su uso en producción sin una evaluación exhaustiva propia. El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación en subobjetivos Python: no cuantificado en la información disponible.
+- Idioma: solo inglés; no se garantiza comportamiento multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución.
+- Dependencia de cámaras RGB calibradas (cabeza y dos muñecas); sin profundidad ni habilidades específicas.
+- Ventana de contexto activa acotada a 32k, aunque el servidor se configure con `max_model_len=65536`.
+- Rendimiento inferior en la dimensión Open (44,8%) frente a GPT-6 Astra (60,4%).
+- Checkpoint específico para RoboDojo; para otros benchmarks existen variantes separadas (RoboTwin, Libero).
+- Evaluación con decodificación greedy; no se reportan resultados con muestreo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Good-Fellow/NativeRUA-9B-RoboDojo
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Paper arXiv: https://arxiv.org/abs/2612.28879
+- Project Page: https://wzdthu.github.io/NativeRUA/
+- GitHub: https://github.com/WZDTHU/NativeRUA
+- Colección HF: https://huggingface.co/collections/Good-Fellow/nativerua
+- Dataset: https://huggingface.co/datasets/Good-Fellow/NativeRUA-Dataset
+- Checkpoint base: https://huggingface.co/Good-Fellow/NativeRUA-9B-CPT
+- Modelo origen: https://huggingface.co/Qwen/Qwen3.5-9B

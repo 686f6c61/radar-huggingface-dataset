@@ -2,97 +2,96 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-MXFP4-W8A8 es una cuantizacion especifica del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario Beling86. Se trata de un checkpoint de tipo Mixture-of-Experts (MoE) con 95.000 millones de parametros totales y 7.000 millones activos por token, segun se deduce de la nomenclatura del propio identificador. La cuantizacion combina pesos MXFP4 nativos en los expertos enrutados (preservados bit-exactos respecto al QAT original) con lineales W8A8 INT8 en el tronco principal, empleando SmoothQuant y GPTQ con redondeo por columna de Cholesky secuencial en Triton.
+NemoChonk-Nano-95B-A7B-MXFP4-W8A8 es una cuantizacion del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario Beling86. Se trata de un modelo Mixture-of-Experts (MoE) de 95.000 millones de parametros totales con 7.000 millones activos por token, disenado para despliegue en una unica GPU Ampere SM80 de 64 GiB de VRAM (NVIDIA CMP 170HX) con alta concurrencia (hasta 50 secuencias paralelas).
 
-El objetivo declarado del autor es servir el modelo en una unica GPU Ampere SM80 de 64 GiB (concretamente una NVIDIA CMP 170HX) con alta concurrencia (B = 50 secuencias paralelas). Para ello se elimina la torre de vision (276 tensores, 3,11 GiB) y se reduce el checkpoint a 53,246 GiB repartidos en 12 shards. La relevancia de esta ficha radica en que documenta una receta de cuantizacion hibrida poco habitual (MXFP4 + W8A8 INT8 + SmoothQuant + GPTQ) orientada a hardware SM80 sin soporte nativo de FP8, con metricas de divergencia KL frente al modelo sin cuantizar.
+La cuantizacion combina dos esquemas: los expertos enrutados mantienen su formato nativo QAT MXFP4 sin modificar (46,22 GiB, 59.392 pesos uint8 con escalas UE8M0), mientras que 221 capas lineales del tronco se convierten a W8A8 INT8 (pesos simetricos por canal, activaciones dinamicas por token). El checkpoint resultante ocupa 53,2 GiB en 12 shards y deja 6,65 GiB de margen para la cache KV, equivalente a aproximadamente 1,35 millones de tokens con contexto de 262.000.
 
-La licencia es Apache 2.0, tanto en el modelo base como en la cuantizacion derivada.
+Es relevante porque demuestra una via practica para servir modelos MoE de gran tamano en hardware consumer/legacy SM80 sin recurrir a GPUs Hopper o Blackwell, manteniendo una divergencia KL media de 0,0032 frente a la referencia MXFP4/BF16 y un 98,1% de coincidencia en top-1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con capas DSA (NoPE MQA) y GDP (gated delta rule, `causal_conv1d` + FLA `chunk_gated_delta_rule`), segun la receta de calibracion |
-| Parametros totales | 95B (por nomenclatura del modelo base) |
-| Parametros activos | 7B (por nomenclatura del modelo base) |
-| Longitud de contexto | 262.144 tokens (mencionado en la model card) |
-| Tipos de cuantizacion | MXFP4 nativo (expertos enrutados, 59.392 pesos `uint8` + escalas UE8M0) y W8A8 INT8 (221 lineales del tronco, SmoothQuant + GPTQ); BF16 en embeddings, LM head, routers, indexadores DSA, normas y algunas proyecciones |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, con 28 capas MoE en el backbone mas 1 capa MTP; incluye DSA indexers y torre de vision (eliminada en esta cuantizacion) |
+| Parametros totales | 95B |
+| Parametros activos | 7B (A7B) |
+| Longitud de contexto | 262.000 tokens (segun el margen KV calculado) |
+| Tipos de cuantizacion | MXFP4 nativo QAT en expertos enrutados; W8A8 INT8 en 221 lineales del tronco; BF16 en embeddings, LM head, routers, indexers DSA, w_beta, w_decay y normas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (12 shards, <= 4,50 GiB cada uno; tamano total del repo 57,2 GB) |
+| Formato de pesos | Safetensors (12 shards, <= 4,5 GiB cada uno); repo de 57,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 95B parametros totales con 7B activos, segun la nomenclatura del identificador. La receta de cuantizacion revela que la arquitectura combina capas con atencion DSA (NoPE MQA) y capas GDP con `causal_conv1d`, `chunk_gated_delta_rule` con `num_householder=3` y `RMSNormGated(group_size=64)`. Existen 28 capas MoE del backbone mas 1 capa MoE MTP (Multi-Token Prediction), con un total de 59.392 pesos de expertos enrutados. Tambien hay 32 capas GDP con `attention.o_norm` y 8 capas DSA con MQA.
+El modelo base es un transformer Mixture-of-Experts con 95B de parametros totales y 7B activos por token. La cuantizacion preserva bit-exacto el 100% de los pesos MXFP4 de los expertos enrutados (59.392 tensores uint8 y escalas UE8M0, 46,22 GiB repartidos en 28 capas MoE del backbone mas 1 capa MTP), lo que implica que no hay perdida de precision en la parte dominante de los parametros. Las 221 lineales del tronco se cuantizan a W8A8 INT8 con cuantizacion simetrica por canal en pesos y dinamica por token en activaciones. El resto de componentes (embeddings, LM head, routers, indexers DSA, w_beta, w_decay y normas) permanecen en BF16.
 
-La cuantizacion se realizo mediante calibracion con 48 secuencias de 512 tokens (24.576 tokens) en modo bloque-secuencial, con pliegues SmoothQuant sin perdida de RMSNorm a Linear (alpha=0,5, scale_pow=0,85, pow2=True) y redondeo GPTQ con Cholesky secuencial en Triton (block_size=128, damp_frac=0,01). Los expertos enrutados se mantienen en MXFP4 nativo bit-exacto (KL = 0,000 en expertos enrutados), ejecutados en SM80 via Humming. Las 221 lineales del tronco se cuantizan a INT8 simetrico por canal con activaciones dinamicas INT8 por token, usando `CutlassInt8LinearKernel` sobre Tensor Cores INT8 de SM80. La torre de vision original (276 tensores, 3,11 GiB) fue eliminada, dando un modelo solo-texto mas una cabeza MTP de 3 tokens.
+La model card menciona una torre de vision eliminada en esta version (3,11 GiB, 276 tensores), por lo que el resultado es un modelo solo-texto. Tambien se incluye una cabeza MTP (multi-token prediction) de 3 tokens, lo que sugiere soporte para decodificacion especulativa. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto en modo solo-texto (la torre de vision fue eliminada en esta cuantizacion).
-- Razonamiento y generacion de codigo, segun las capacidades del modelo base (no se detallan en la model card).
-- Decodificacion especulativa mediante MTP (Multi-Token Prediction) con 3 tokens de borrador, con lineales `mtp_layers.0` cuantizadas a INT8 para drafting en regimen compute-bound con B = 50.
-- Soporte de contexto largo: 262.144 tokens, con ~1,35M tokens de KV cache FP8 disponibles en 64 GiB.
+- Generacion de texto en un modelo MoE de 95B totales con 7B activos, orientado a inferencia de alta concurrencia.
+- Razonamiento multi-paso y decodificacion especulativa mediante la cabeza MTP de 3 tokens incluida en el checkpoint.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Vision: eliminada en esta cuantizacion (torre de vision eliminada, 276 tensores, 3,11 GiB).
+- Modo thinking: no disponible en la informacion proporcionada.
+- Contexto largo de hasta 262.000 tokens, con margen KV de 6,65 GiB que permite aproximadamente 1,35 millones de tokens en cache a maxima longitud.
 
 ## Casos de uso
 
-- Servicio de inferencia de alta concurrencia en una unica GPU SM80 de 64 GiB: el checkpoint de 53,246 GiB deja ~6,65 GiB para KV cache FP8, suficiente para B = 50 secuencias en contexto de 262k, lo que permite desplegar un MoE de 95B en hardware Ampere sin FP8 nativo.
-- Razonamiento y generacion de codigo con contexto largo: la ventana de 262.144 tokens y la cabeza MTP de 3 tokens permiten generar respuestas largas con decodificacion especulativa, reduciendo la latencia por token en tareas de generacion extensa.
-- Pipelines de evaluacion de cuantizaciones: el checkpoint incluye metricas KL frente al modelo sin cuantizar, por lo que sirve como referencia reproducible para estudiar el impacto de recetas hibridas MXFP4 + W8A8 INT8.
-- Despliegue en entornos con GPUs CMP 170HX (SM80): el repositorio incluye el parche `vllm_sm80_nemochonk.patch` y el fork de vLLM necesario, lo que permite servir el modelo en hardware de mineria reconvertido a inferencia.
-- Investigacion sobre atencion hibrida DSA + GDP: la receta documenta pliegues SmoothQuant especificos para capas GDP (`w_beta`, `w_decay`, `conv1d`) y DSA, util como guia para cuantizar arquitecturas hibridas similares.
-- Servicio de chat solo-texto en produccion: al haberse eliminado la torre de vision, el checkpoint es adecuado para endpoints de texto puro donde no se requiere entrada multimodal, ahorrando 3,11 GiB de VRAM.
+- Inferencia de alta concurrencia en una sola GPU: el checkpoint esta disenado para servir B = 50 secuencias paralelas en una NVIDIA CMP 170HX de 64 GiB, con 6,65 GiB de margen para cache KV. Es adecuado para entornos donde el coste por GPU es critico y no se dispone de Hopper o Blackwell.
+- Servicio de chat multi-turno con contexto largo: los 262.000 tokens de contexto y el margen KV de 1,35 millones de tokens permiten mantener conversaciones extensas o documentos largos en memoria sin paginacion agresiva.
+- Despliegue en infraestructura legacy SM80: el repositorio incluye parches especificos para vLLM (vllm_sm80_nemochonk.patch, sm80_vllm_patch.py) y un fork de Mistral (Mistral5-NemoChonk-Preview @ 16916ca8d8), lo que facilita poner en produccion el modelo sobre Ampere sin migrar de hardware.
+- Evaluacion de tecnicas de cuantizacion hibrida: al combinar MXFP4 QAT en expertos con W8A8 INT8 en el tronco, sirve como referencia para estudiar el impacto de cuantizar selectivamente solo las lineales densas manteniendo intactos los expertos.
+- Generacion de codigo y tareas de razonamiento en produccion: el modelo base es un MoE de 95B con 7B activos, lo que ofrece un equilibrio entre calidad y coste de inferencia para pipelines de generacion de codigo, siempre que se valide el comportamiento tras la cuantizacion.
+- Sustitucion de checkpoints MXFP4/BF16 mas pesados: el checkpoint de 53,2 GiB frente al baseline de 55,83 GiB permite reducir huella de memoria manteniendo una divergencia KL media de 0,0032 y un 98,1% de coincidencia top-1, adecuado para entornos con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-La model card reporta unicamente metricas de divergencia KL frente al modelo sin cuantizar (texto solo, MXFP4/BF16), evaluadas sobre 24 x 512 posiciones disjuntas (12.264 posiciones) en el vocabulario completo de 262.144 tokens en FP32:
+La model card proporciona metricas de divergencia frente al baseline MXFP4/BF16 (55,83 GiB) evaluadas sobre 24 x 512 posiciones con vocabulario completo en FP32:
 
 | Metrica | Valor |
 |---|---|
-| KL media (±SEM) | 0,003225 ± 0,000125 |
-| KL mediana | 0,000704 |
-| KL P90 / P95 / P99 | 0,00723 / 0,01226 / 0,03121 |
-| Acuerdo Top-1 | 98,12% |
-| Perplejidad (ref -> cuantizado) | 3,687 -> 3,684 |
+| KL Mean (±SEM) | 0,0032 ± 0,0001 |
+| KL Median | 0,0007 |
+| KL P99 | 0,031 |
+| Top-1 Accuracy Match | 98,1% |
+| Perplexity (Ref → Quant) | 3,69 → 3,68 |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 53,246 GiB de pesos en 12 shards; en una GPU de 64 GiB quedan ~6,65 GiB para KV cache FP8 (~1,35M tokens a ~5,16 KiB/token en 8 capas MQA DSA).
-- GPU recomendadas: NVIDIA CMP 170HX (SM80, 64 GiB) es el objetivo declarado; cualquier GPU Ampere SM80 con >= 64 GiB deberia ser compatible con los parches incluidos.
-- Cabe en GPU consumer: no disponible en la informacion proporcionada; 53,246 GiB excede la VRAM de cualquier GPU consumer actual (maximo 24-32 GiB), por lo que no cabe en una unica consumer GPU.
-- Opciones de despliegue: vLLM (fork `mistral/Mistral5-NemoChonk-Preview @ 16916ca8d8` con parches SM80 incluidos en el repo); llama.cpp, Ollama y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la model card menciona regimen compute-bound con B = 50 para el drafting MTP, pero sin cifras de latencia.
+- VRAM estimada para inferencia: 53,2 GiB de checkpoint mas 6,65 GiB de margen KV en una GPU de 64 GiB, para B = 50 secuencias paralelas y contexto de hasta 262.000 tokens.
+- GPU recomendadas: NVIDIA CMP 170HX (SM80, 64 GiB), que es el objetivo de diseno. El modelo requiere parches SM80 especificos para vLLM incluidos en el repositorio.
+- Cabe en consumer GPU: no en GPUs consumer tipicas (24 GiB o menos). Requiere al menos 64 GiB de VRAM, lo que excluye RTX 4090 (24 GiB) y similares.
+- Opciones de despliegue: vLLM con el fork mistral/Mistral5-NemoChonk-Preview @ 16916ca8d8 y los parches SM80 incluidos (vllm_sm80_nemochonk.patch, sm80_vllm_patch.py). No se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada, aunque el diseno apunta a alta concurrencia (B = 50).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-MXFP4-W8A8 (esta ficha) | 95B totales / 7B activos | 262.144 | MXFP4 + W8A8 INT8 | Apache 2.0 | Hugging Face (repo 57,2 GB) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | 262.144 | BF16 + MXFP4 QAT, multimodal | Apache 2.0 | Hugging Face |
-| Baseline texto solo MXFP4/BF16 (mencionado en la model card) | 95B totales / 7B activos | 262.144 | MXFP4 + BF16 | Apache 2.0 | no disponible como repo independiente |
+| Beling86/NemoChonk-Nano-95B-A7B-MXFP4-W8A8 | 95B totales / 7B activos | 262.000 | MXFP4 QAT + W8A8 INT8 + BF16 | Apache 2.0 | Hugging Face (31 descargas) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Baseline MXFP4/BF16 (55,83 GiB) citado en la model card | 95B totales / 7B activos | 262.000 | MXFP4 + BF16 | no disponible | Referencia interna de la model card |
 
-No se dispone de datos de benchmarks para comparar el rendimiento frente a alternativas de la misma categoria; la unica comparacion cuantitativa disponible es la divergencia KL frente al baseline texto solo (KL media 0,003225, acuerdo Top-1 98,12%).
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo solo-texto: la torre de vision fue eliminada, por lo que no soporta entradas de imagen.
-- La cuantizacion introduce una divergencia no nula frente al modelo sin cuantizar (KL media 0,003225, P99 0,03121, acuerdo Top-1 98,12%); en tareas sensibles a tokens de baja probabilidad puede haber degradacion.
-- Hardware objetivo restringido: los parches incluidos estan orientados a SM80 (Ampere) y al fork especifico de vLLM `mistral/Mistral5-NemoChonk-Preview @ 16916ca8d8`; en otras GPUs o versiones de vLLM el soporte no esta garantizado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, y fue creado y actualizado el mismo dia (17 de diciembre de 2026), por lo que no hay validacion comunitaria del checkpoint.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingue sin verificar el modelo base.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; deben evaluarse heredados del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los parches de vLLM deben cumplir sus propias condiciones; el fork de vLLM citado no tiene licencia explicitada en la informacion disponible.
-- La calibracion se realizo con solo 24.576 tokens, lo que puede ser insuficiente para distribuciones de dominio muy alejadas del conjunto de calibracion.
+- La torre de vision ha sido eliminada, por lo que el modelo no puede procesar imagenes.
+- La cuantizacion W8A8 INT8 en las 221 lineales del tronco introduce una divergencia medida (KL media 0,0032, P99 0,031, top-1 98,1%), lo que implica que aproximadamente un 1,9% de las predicciones top-1 difieren del baseline; conviene validar en tareas sensibles.
+- El despliegue requiere un fork especifico de vLLM y parches SM80, lo que anade complejidad operativa y riesgo de mantenimiento frente a un despliegue estandar.
+- No se documentan idiomas soportados ni sesgos conocidos del modelo base en la informacion disponible.
+- No hay datos de benchmarks estandar (MMLU, HumanEval, GSM8K) ni de latencia/throughput, por lo que la evaluacion de calidad en produccion debe hacerse por cuenta del usuario.
+- El modelo esta orientado a un hardware concreto (CMP 170HX, SM80, 64 GiB); no cabe en GPUs consumer de 24 GiB y puede no aprovechar kernels optimizados para Hopper o Blackwell.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es una preview de Mistral y conviene verificar los terminos del modelo base antes de produccion.
+- El numero de descargas (31) y likes (0) es bajo, por lo que la comunidad de validacion es reducida.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Beling86/NemoChonk-Nano-95B-A7B-MXFP4-W8A8
+- Modelo en Hugging Face: https://huggingface.co/Beling86/NemoChonk-Nano-95B-A7B-MXFP4-W8A8
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Guia de despliegue incluida en el repo: `how_to_serve.md`
-- Parche de vLLM para SM80: `vllm_sm80_nemochonk.patch` y `sm80_vllm_patch.py` (incluidos en el repositorio)
-- Fork de vLLM referenciado: `mistral/Mistral5-NemoChonk-Preview @ 16916ca8d8`
+- Fork de vLLM referenciado: mistral/Mistral5-NemoChonk-Preview @ 16916ca8d8 (repositorio de Mistral en GitHub)
+- Archivos incluidos en el repo: how_to_serve.md, vllm_sm80_nemochonk.patch, sm80_vllm_patch.py

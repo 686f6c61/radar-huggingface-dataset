@@ -2,79 +2,80 @@
 
 ## Resumen
 
-El modelo `indic-conformer-600m-onnx` es una conversión a formato ONNX de un modelo de la familia Conformer de aproximadamente 600 millones de parámetros, publicada por el usuario WhyInat1 en Hugging Face. Por el nombre se infiere que se trata de un modelo orientado a lenguas índicas (indic) y empaquetado para inferencia con ONNX Runtime, lo que sugiere un enfoque de despliegue ligero y portable más que de entrenamiento desde cero.
+IndicConformer 600M multilingual en ONNX es un espejo byte a byte de los ficheros ONNX del modelo de reconocimiento automático del habla IndicConformer 600M multilingual desarrollado por AI4Bharat (IIT Madras). El repositorio lo mantiene el autor WhyInat1 para que Sunbol, un motor de voz open source para lenguas indias e inglés, pueda descargar el modelo con un simple `pip install sunbol`, sin cuenta, sin login y sin clave de API.
 
-La model card asociada no aporta información técnica: únicamente declara la licencia MIT. No se especifican la arquitectura exacta, el dataset de entrenamiento, la tarea concreta (reconocimiento de voz, traducción, etc.) ni los idiomas cubiertos, por lo que cualquier evaluación rigurosa queda limitada a los datos disponibles en el repositorio.
+El modelo resuelve la transcripción de voz a texto en lenguas indias mediante una arquitectura Conformer con decodificador CTC. El repositorio contiene únicamente los ficheros del decodificador CTC exportados a ONNX (373 ficheros: `config.json` más 372 ficheros bajo `assets/`), con un total de 2.496.903.482 bytes (aproximadamente 2,5 GB).
 
-Su relevancia actual es limitada pero puede ser útil para desarrolladores que necesiten un artefacto ONNX preconvertido de un Conformer de 600M para integrarlo en pipelines de inferencia en producción sin depender de frameworks de entrenamiento. La ausencia de descargas y likes indica que es un repositorio reciente y sin validación comunitaria.
+Su relevancia radica en que elimina la fricción de acceso a los pesos originales para desarrolladores que quieren integrar ASR multilingüe indio en aplicaciones locales, y en que publica sumas SHA-256 por fichero para verificar la integridad de cada descarga.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (según el nombre del repositorio; detalles no disponibles) |
-| Parametros totales | ~600 millones (según el nombre del repositorio) |
-| Parametros activos | no disponible |
+| Arquitectura | Conformer (encoder convolucional + auto-atención) con decodificador CTC |
+| Parametros totales | 600M (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el nombre sugiere lenguas índicas) |
+| Tipos de cuantizacion | no disponible (los ficheros son ONNX sin cuantizar; no se indica cuantizacion) |
+| Idiomas soportados | lenguas indias (multilingue) e ingles, segun la descripcion de Sunbol; lista concreta no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (`config.json` + 372 ficheros bajo `assets/`) |
 
 ## Arquitectura y entrenamiento
 
-El nombre del repositorio indica que se trata de un modelo Conformer de 600 millones de parámetros. La arquitectura Conformer combina bloques de atención multi-cabeza con convoluciones profundas, un diseño habitual en tareas de reconocimiento automático de voz y procesamiento de audio. Sin embargo, la model card no confirma la tarea, la composición del dataset, el número de tokens o frames de entrenamiento, ni si se aplicaron técnicas de ajuste como RLHF o DPO.
+El modelo base es IndicConformer 600M multilingual de AI4Bharat, una arquitectura Conformer orientada a reconocimiento automático del habla con decodificacion CTC. El repositorio redistribuye exclusivamente los ficheros ONNX del decodificador CTC, sin conversiones, cuantizaciones ni renombrados: cada fichero es byte a byte idéntico a su origen en el espejo público `sunilmahendrakar/indic-conformer-600m-multilingual`, revision `ff6bbf95f1e30b772248f0b2ddb1dd1f0a20b422`.
 
-Tampoco se documenta el proceso de conversión a ONNX: no se indica la versión de ONNX, el opset utilizado, si se aplicó cuantización durante la exportación ni qué framework de origen (PyTorch, TensorFlow, etc.) se empleó. Toda esta información queda como no disponible.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del espejo no los incluye y remite a la pagina upstream de AI4Bharat para los detalles de entradas, salidas y vocabulario.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- Por el nombre del repositorio, se presume que el modelo está orientado a lenguas índicas, pero no se confirma la tarea (ASR, traducción, generación de texto, etc.).
-- No hay información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües verificadas.
-- No se indica si el modelo soporta modo de razonamiento extendido, visión, audio u otras modalidades.
+- Reconocimiento automatico del habla (voz a texto) mediante decodificacion CTC.
+- Soporte multilingue para lenguas indias e ingles, segun la descripcion del proyecto Sunbol.
+- Exportacion ONNX ejecutable con ONNX Runtime directamente.
+- Verificacion de integridad por fichero mediante SHA-256 publicado en `SHA256SUMS`.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Inferencia portable con ONNX Runtime: el artefacto puede cargarse en entornos donde no se dispone de PyTorch o TensorFlow, por ejemplo en servicios en contenedores ligeros o en el edge, siempre que se valide previamente la tarea concreta del modelo.
-- Integración en pipelines de audio o texto para lenguas índicas: si el modelo resulta ser un Conformer de ASR, podría emplearse para transcripción en aplicaciones de atención al cliente en hindi, tamil, telugu u otras lenguas índicas, aunque esto requiere verificación empírica.
-- Prototipado rápido en notebooks: al estar en ONNX, puede ejecutarse con `onnxruntime` en CPU o GPU sin dependencias pesadas, útil para experimentos exploratorios.
-- Despliegue en dispositivos con recursos limitados: un modelo de 600M en ONNX puede caber en GPUs consumer o incluso en CPU con cuantización, aunque no se documenta el rendimiento real.
-- Evaluación comparativa de conversiones ONNX: el repositorio puede servir como referencia para estudiar cómo se comporta un Conformer de 600M exportado a ONNX frente al modelo original.
-- Base para fine-tuning posterior: si se dispone del modelo original en PyTorch, este artefacto ONNX puede servir como punto de partida para validar la conversión antes de adaptar el modelo a un dominio concreto.
+- Transcripcion local de audio en lenguas indias: el modelo puede cargarse con ONNX Runtime para convertir voz en texto en aplicaciones de escritorio o servidor sin depender de servicios en la nube.
+- Motor de voz open source integrado en aplicaciones: Sunbol usa este repositorio para descargar el modelo con `pip install sunbol` y `sunbol download hi`, lo que simplifica la distribucion a desarrolladores.
+- Subtitulado y transcripcion de reuniones o entrevistas en hindi y otras lenguas indias, ejecutando inferencia ONNX en local para preservar la privacidad del audio.
+- Procesamiento por lotes de archivos de audio en pipelines de datos, aprovechando la exportacion ONNX para integrarse con ONNX Runtime en entornos de produccion.
+- Verificacion de cadena de suministro de modelos: el patron de `SHA256SUMS` por fichero permite auditar que los pesos descargados no han sido alterados antes de usarlos en produccion.
+- Prototipado de asistentes de voz para comunidades indias, donde la disponibilidad de un paquete pip sin autenticacion reduce la barrera de entrada frente a los repositorios upstream.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa, un modelo de 600M en FP32 ocupa aproximadamente 2,4 GB de pesos; en FP16, unos 1,2 GB; en INT8, unos 600 MB. Estas cifras son estimaciones genéricas y no están confirmadas por el autor.
-- GPU recomendadas: no disponible. Por tamaño, cabría en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090, así como en A100 o H100 para despliegues de mayor throughput, pero no hay datos de rendimiento publicados.
-- Cabe en GPU consumer: probablemente sí, según el tamaño estimado, pero no confirmado.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), posiblemente con soporte de TensorRT o DirectML; no se documentan otras integraciones como vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa aproximadamente 2,5 GB en disco (373 ficheros ONNX), por lo que el modelo completo requiere al menos esa cantidad de memoria si se cargan todos los ficheros.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; al ser un modelo de 600M en ONNX, es plausible que quepa en GPUs de consumo, pero no hay datos confirmados.
+- Opciones de despliegue: ONNX Runtime (soporte directo documentado) y Sunbol (`pip install sunbol`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| indic-conformer-600m-onnx | ~600M (según nombre) | no disponible | no disponible | MIT | Hugging Face |
-| Modelos Conformer de ASR en ONNX (p. ej. exportaciones de NeMo o ESPnet) | variable | no disponible | no disponible | variable | Hugging Face / GitHub |
-| Whisper (OpenAI) | 39M–1.55B | 30 s de audio | benchmarks públicos | MIT | Hugging Face |
-
-No se dispone de datos suficientes para una comparativa rigurosa; las alternativas listadas son referencias genéricas de la misma categoría (modelos de audio/Conformer) y no se han comparado con métricas verificadas.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia estructural, el modelo base upstream es `ai4bharat/indic-conformer-600m-multilingual`, del que este repositorio es un espejo ONNX byte a byte con licencia MIT.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, datos de entrenamiento ni evaluación, por lo que no es posible valorar riesgos de sesgo.
-- Riesgo de alucinación: no aplica directamente si el modelo es de ASR, pero no se confirma la tarea; en cualquier caso, no hay evaluación publicada.
-- Limitaciones de contexto o idioma: no disponibles; el nombre sugiere lenguas índicas pero no se especifica cuáles ni con qué cobertura.
-- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución con atribución; no obstante, conviene verificar la licencia del modelo original del que deriva esta conversión ONNX.
-- Caveat importante para producción: el repositorio tiene 0 descargas y 0 likes, sin validación comunitaria ni documentación técnica; no se recomienda su uso en producción sin una evaluación exhaustiva previa.
-- No se indica la versión de ONNX ni el opset, lo que puede causar incompatibilidades con determinadas versiones de ONNX Runtime.
+- El repositorio contiene solo los ficheros del decodificador CTC en ONNX; no incluye otros componentes que pudieran existir en el modelo upstream.
+- No se detalla la lista concreta de lenguas indias soportadas ni el vocabulario; hay que consultar la pagina upstream de AI4Bharat.
+- No hay benchmarks publicados que permitan estimar la calidad de transcripcion (WER) en cada lengua.
+- La licencia MIT se hereda del modelo upstream; conviene revisar el texto de licencia y la model card original para obligaciones de atribucion en uso comercial.
+- El repositorio es un espejo no oficial, independiente de AI4Bharat y de Hugging Face; los problemas deben reportarse en `WhyInat1/sunbol-models`.
+- Riesgo de alucinacion en transcripcion: no hay datos especificos sobre tasas de error o comportamiento en audio ruidoso.
+- No se documentan sesgos conocidos ni limitaciones de contexto o de idioma mas alla de las lenguas indias e ingles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WhyInat1/indic-conformer-600m-onnx
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/WhyInat1/indic-conformer-600m-onnx
+- Modelo base upstream: https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual
+- Espejo de origen: https://huggingface.co/sunilmahendrakar/indic-conformer-600m-multilingual
+- Proyecto Sunbol: https://github.com/WhyInat1/sunbol
+- Repositorio de sumas SHA-256: https://github.com/WhyInat1/sunbol-models
+- Fichero SHA256SUMS: https://github.com/WhyInat1/sunbol-models/blob/main/SHA256SUMS
+- AI4Bharat (IIT Madras): https://ai4bharat.iitm.ac.in/

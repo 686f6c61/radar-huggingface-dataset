@@ -2,57 +2,54 @@
 
 ## Resumen
 
-Este repositorio contiene el modelo **swin2SR-realworld-sr-x4-64-bsrgan-psnr** del autor original **caidas**, empaquetado por **Neurobrix** como contenedor `.nbx` para su ejecución en el motor de inferencia NeuroBrix. Se trata de un modelo de superresolución de imagen (image-to-image) que realiza un escalado x4 sobre imágenes del mundo real, es decir, no parte de pares sintéticos de alta calidad sino de degradaciones realistas. El modelo original está basado en Swin2SR, una arquitectura transformer con atención por ventanas desplazadas orientada a tareas de restauración y superresolución.
+Swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx es un modelo de superresolucion de imagen (upscaling x4) publicado por Neurobrix como adaptacion del checkpoint de referencia `caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr`. Se enmarca en la familia Swin2SR, una arquitectura de vision basada en Swin Transformer V2 orientada a tareas de restauracion y superresolucion de imagenes, y esta empaquetado en el formato y la libreria propios de Neurobrix (`neurobrix`/`nbx`) con soporte para inferencia local acelerada mediante Triton.
 
-La relevancia de esta ficha no reside en el modelo en sí (que es un trabajo previo de caidas) sino en su formato de distribución: Neurobrix lo entrega como contenedor autocontenido que incluye el grafo de cómputo, los pesos, las conexiones entre componentes y los valores por defecto de ejecución. El motor puede planificar la ejecución entre una o varias GPUs, con streaming de memoria o en host, y soporta NVIDIA, GPUs de Mac (Metal) y CPU, con backend PyTorch o backend Triton sin dependencia de PyTorch.
+El modelo resuelve el problema de la superresolucion en escenarios "real-world", es decir, imagenes degradadas por ruido, compresion o blur, no solo por un downsampling bicubico ideal. El sufijo del checkpoint indica que se entreno con la perdida PSNR sobre el conjunto BSRGAN, un pipeline de degradacion sintetica que aproxima condiciones reales. Su relevancia actual radica en que permite ejecutar un upscaler de calidad en hardware local sin depender de servicios en la nube, con un repositorio de apenas 0,2 GB.
 
-El contenedor ocupa 49 MB y mantiene la licencia Apache 2.0 del modelo original. No se proporcionan en la información disponible datos sobre el número de parámetros, la longitud de contexto (irrelevante en una tarea de visión) ni los idiomas soportados, ya que se trata de un modelo de imagen y no de texto.
+No se dispone de informacion sobre el numero de parametros ni sobre el contexto de entrada en la informacion proporcionada; el modelo es de imagen a imagen, por lo que las nociones de "contexto" y "parametros activos" no aplican del mismo modo que en un LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Swin2SR (transformer con atención por ventanas desplazadas), según el modelo base caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr |
+| Arquitectura | Swin2SR (Swin Transformer V2 para restauracion de imagen) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
+| Longitud de contexto | no disponible (modelo de imagen a imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
-| Licencia | apache-2.0 |
-| Formato de pesos | contenedor `.nbx` (grafo de cómputo + pesos + configuración de ejecución) |
-| Tarea | image-to-image, superresolución x4 sobre imágenes reales |
-| Tamano del contenedor | 49 MB |
-| SHA-256 | `4d535106bba91c2e2322c91983da9a19aa6a8b4b5def7a6740fd52a915ba78f9` |
+| Idiomas soportados | no disponible (no aplica, modelo de vision) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repositorio de 0,2 GB, libreria `neurobrix`) |
+| Factor de escala | x4 |
+| Tamano del repositorio | 0,2 GB |
 | Modelo base | caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr |
-| Libreria | neurobrix |
-| Backends de ejecucion | PyTorch y Triton (nbxtensor, sin PyTorch) |
-| Hardware soportado | NVIDIA GPUs, Mac GPUs (Metal), CPU |
+| Pipeline | image-to-image |
+| Acceso | restringido (gated), requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Swin2SR, una evolución del transformer Swin con atención por ventanas desplazadas adaptada a tareas de restauración de imagen y superresolución. El sufijo del nombre del modelo indica el régimen de entrenamiento: `realworld-sr-x4` (superresolución x4 en condiciones reales), `64` (tamaño de ventana o parche de 64), `bsrgan` (degradaciones del tipo BSRGAN, un pipeline de degradación realista usado para generar pares de entrenamiento) y `psnr` (objetivo de optimización orientado a PSNR, es decir, a fidelidad respecto a la referencia más que a percepción).
+La arquitectura subyacente es Swin2SR, una variante de Swin Transformer V2 disenada especificamente para tareas de restauracion de imagen (superresolucion, denoising, deblurring). A diferencia de los transformers de vision clasicos, Swin2SR emplea atencion por ventanas desplazadas y un modulo de reconstruccion convolucional para la salida de alta resolucion, lo que reduce el coste computacional frente a un transformer de atencion global. El checkpoint base fue entrenado por el equipo Caidas sobre el pipeline de degradacion BSRGAN con objetivo PSNR, lo que lo orienta a fidelidad pixel a pixel mas que a percepcion visual.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO (no aplicables en un modelo de visión). Tampoco se documentan innovaciones técnicas adicionales del empaquetado NeuroBrix más allá de la planificación automática de ejecución entre dispositivos y la existencia de kernels Triton certificados por clase de GPU.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni sobre si se aplicaron etapas de RLHF o DPO (no aplicables en un modelo de vision). La innovacion destacable de esta ficha concreta es el empaquetado en formato `nbx` con kernels Triton para inferencia local, que busca reducir la friccion de despliegue frente al checkpoint original de PyTorch.
 
 ## Capacidades
 
-- Superresolución de imagen x4 sobre fotografías e imágenes del mundo real con degradaciones realistas.
-- Restauración de detalle y reducción de artefactos propios de imágenes comprimidas o de baja resolución.
-- Ejecución local en NVIDIA, Mac (Metal) y CPU mediante el motor NeuroBrix.
-- Planificación automática de reparto entre una o varias GPUs, con streaming de memoria o ejecución en host.
-- Ejecución con backend PyTorch o con backend Triton sin PyTorch (kernels nbxtensor).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
-- No dispone de modo thinking, visión adicional, audio ni generación de texto.
+- Superresolucion de imagen con factor de escala x4.
+- Restauracion de imagenes degradadas en condiciones realistas (ruido, compresion, blur) gracias al entrenamiento con degradaciones BSRGAN.
+- Procesamiento de imagen a imagen (pipeline `image-to-image`).
+- Inferencia local acelerada con Triton (tag `triton`, `local-inference`).
+- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al no ser un modelo de lenguaje.
+- No se ha documentado soporte de vision multimodal ni de audio.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o de baja resolución: el modelo aplica un escalado x4 entrenado sobre degradaciones realistas (BSRGAN), lo que lo hace adecuado para imágenes con ruido, compresión o desenfoque, no solo para pares sintéticos limpios.
-- Mejora de miniaturas y assets web: se puede integrar en un pipeline de preprocesado que reciba imágenes pequeñas y devuelva versiones x4 antes de servirlas, reduciendo el coste de almacenar originales en alta resolución.
-- Preparación de datasets de visión por computador: aumentar la resolución de imágenes de entrenamiento o validación de forma local antes de pasarlas a modelos de detección o segmentación.
-- Procesado por lotes en estaciones de trabajo sin GPU dedicada: al soportar CPU y Metal, permite ejecutar el upscaler en portátiles Mac o servidores sin NVIDIA, con el reparto de memoria gestionado por el motor.
-- Digitalización de archivos y patrimonio: escalado de escaneos o fotografías históricas para su publicación, con la ventaja de que el contenedor es pequeño (49 MB) y se importa con un solo comando.
-- Integración en herramientas de edición o preimpresión: el comando `neurobrix upscale` permite incorporar el modelo como paso de un script de procesado de imágenes antes de impresión o composición.
-- Evaluación comparativa de upscalers: al estar empaquetado de forma reproducible (SHA-256 fijo), sirve para comparar resultados frente a otros modelos de superresolución en las mismas condiciones de hardware.
+- Mejora de fotografias de baja resolucion en aplicaciones de consumo: el modelo amplia imagenes x4 en local, sin enviar datos a la nube, lo que resulta adecuado para usuarios que priorizan privacidad.
+- Restauracion de archivos fotograficos digitalizados: al estar entrenado con degradaciones BSRGAN, maneja mejor ruido y artefactos de compresion que un upscaler bicubico o un ESRGAN estandar.
+- Preprocesado en pipelines de vision por computador: ampliar imagenes pequeñas antes de pasarlas a un detector o clasificador que requiere una resolucion minima.
+- Mejora de miniaturas y assets en comercio electronico: generar versiones de mayor resolucion de imagenes de producto con un repositorio de solo 0,2 GB, facil de integrar en un contenedor.
+- Restauracion de capturas de pantalla y contenido web comprimido: el modelo corrige artefactos de JPEG y reescala texto e iconos.
+- Despliegue en entornos con GPU consumer: al ser un modelo pequeno (repo de 0,2 GB) y con kernels Triton, puede ejecutarse en una RTX 4090 o similar para procesamiento por lotes de imagenes.
+- Integracion en aplicaciones de edicion de imagen offline: como paso de upscaling previo a la exportacion final.
 
 ## Benchmarks y rendimiento
 
@@ -60,35 +57,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el contenedor pesa 49 MB y el modelo base es de tamaño moderado, pero no se documenta la huella de memoria en ejecución.
-- GPU recomendadas: no se especifican modelos concretos; el motor declara soporte para NVIDIA GPUs, Mac GPUs (Metal) y CPU.
-- Cabe en GPU de consumo: no confirmado en la información disponible; el soporte de CPU y Metal sugiere que el modelo es ligero, pero no se aportan cifras.
-- Opciones de despliegue: motor NeuroBrix (backend PyTorch o backend Triton con kernels nbxtensor), instalable con `pip install neurobrix`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de imagen).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Por el tamano del repositorio (0,2 GB), es razonable esperar que quepa en GPU consumer, pero no se confirma con datos.
+- GPU recomendadas: no disponible. El tag `triton` sugiere compatibilidad con GPUs NVIDIA, pero no se especifican modelos concretos.
+- Cabe en GPU consumer: no confirmado; el tamano del repositorio lo hace plausible, pero no hay datos oficiales.
+- Opciones de despliegue: libreria `neurobrix` (formato `nbx`), con inferencia local y kernels Triton. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de imagen).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento ni de especificaciones de modelos alternativos que permitan una comparación cuantitativa fiable. Como referencia cualitativa, el modelo base caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr compite en la familia de superresolución realista con propuestas como Real-ESRGAN o BSRGAN, pero no se aportan cifras de PSNR, SSIM ni LPIPS que permitan establecer una comparativa rigurosa. Se indica por tanto: no disponible.
+| Modelo | Parametros | Escala | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Neurobrix/swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx | no disponible | x4 | Apache 2.0 | Hugging Face (gated) |
+| caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr | no disponible | x4 | no disponible en la informacion | Hugging Face |
+| Swin2SR oficial (JingyunLiang/Swin2SR) | no disponible | x2, x4 | Apache 2.0 | GitHub y Hugging Face |
+
+El modelo comparado mas directo es el checkpoint base de Caidas, del que esta ficha es una adaptacion con empaquetado `nbx` y kernels Triton. Frente al Swin2SR oficial, la diferencia principal es el entrenamiento con degradaciones BSRGAN orientado a escenarios reales. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de imagen: no procesa texto, no responde a instrucciones y no tiene capacidades de razonamiento ni de agente.
-- El objetivo de entrenamiento es PSNR, lo que prioriza la fidelidad métrica sobre la percepción subjetiva; puede producir resultados más suaves que upscalers orientados a percepción (tipo GAN puro).
-- El factor de escala está fijado en x4; no se documentan modos x2 u x8.
-- Al estar entrenado sobre degradaciones realistas, el comportamiento sobre imágenes sintéticas limpias puede diferir del esperado.
-- No se documentan sesgos específicos del modelo, pero al ser un modelo de visión puede amplificar artefactos o introducir detalles plausibles no presentes en la imagen original (alucinación visual).
-- La licencia es Apache 2.0, lo que permite uso comercial, pero se recomienda revisar la model card original de caidas para condiciones de atribución y uso previsto.
-- El contenedor `.nbx` está ligado al motor NeuroBrix; no es un formato estándar (safetensors, GGUF) y requiere esa herramienta para ejecutarse.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- La fecha de creación y actualización indicada (2026-11-13) es posterior a la fecha habitual de consulta; conviene verificar la vigencia del contenedor y su SHA-256 antes de desplegarlo en producción.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar la automatizacion en CI/CD.
+- Riesgo de artefactos y alucinacion visual: como todo modelo de superresolucion generativa, puede inventar texturas o detalles no presentes en la imagen original, especialmente en zonas muy degradadas.
+- Orientado a fidelidad PSNR: el checkpoint con sufijo `psnr` prioriza la similitud pixel a pixel frente a la percepcion visual, por lo que puede producir resultados mas suaves que alternativas orientadas a GAN.
+- Sin datos de sesgo documentados en la informacion disponible.
+- Sin informacion sobre idiomas (no aplica) ni sobre limitaciones de contexto.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del acceso gated y la licencia del modelo base.
+- El ecosistema `neurobrix`/`nbx` es menos extendido que PyTorch o ONNX, lo que puede limitar la portabilidad a otros frameworks.
+- No se han publicado benchmarks que permitan validar el rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx
-- Modelo original de caidas: https://huggingface.co/caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr
-- GitHub de NeuroBrix: https://github.com/NeuroBrix
-- Kernels nbxtensor: https://github.com/NeuroBrix/nbxtensor
-- Hub de NeuroBrix: https://neurobrix.org
-- Página del modelo en el hub de NeuroBrix: https://neurobrix.org/models/caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr
-- Documentación: https://docs.neurobrix.org
-- Canal de YouTube: https://www.youtube.com/@NeuroBrix
+- Hugging Face: https://huggingface.co/Neurobrix/swin2SR-realworld-sr-x4-64-bsrgan-psnr-nbx
+- Modelo base: https://huggingface.co/caidas/swin2SR-realworld-sr-x4-64-bsrgan-psnr
+- Repositorio oficial Swin2SR: https://github.com/mv-lab/swin2sr
+- Paper Swin2SR: https://arxiv.org/abs/2205.09113

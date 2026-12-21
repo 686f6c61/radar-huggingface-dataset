@@ -2,96 +2,124 @@
 
 ## Resumen
 
-Hydra-1-Flash es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Perplexity AI, obtenido mediante ajuste fino con aprendizaje por refuerzo multiagente sobre GLM-5.3-Flash. El modelo base cuenta con 321B parámetros totales, 288 expertos y 8 expertos activos por token, y está diseñado específicamente para tareas de investigación web ejecutadas por un equipo de agentes (con sandbox de código, búsqueda web y tablero de mensajes como herramientas).
+Hydra-1-Flash es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Perplexity AI, obtenido mediante ajuste fino con aprendizaje por refuerzo multiagente sobre GLM-5.3-Flash. El modelo base cuenta con 321B parámetros totales, 288 expertos y 8 expertos activos por token, y está orientado a tareas de investigación web ejecutadas por un equipo de agentes (entorno con sandbox de código, búsqueda web y tablón de mensajes).
 
-La ficha que nos ocupa no es el modelo original, sino una cuantización GGUF de tipo IQ2_XXS publicada por el usuario zephel01 bajo el nombre `Hydra-1-Flash-IQ2_XXS-32G96G-GGUF`. Esta cuantización está pensada para ejecutarse en un PC con GPU de 32 GB de VRAM (RTX 5090) y 96 GB de RAM, descargando parte de los expertos a CPU (offload). El repositorio ocupa 96,5 GB repartidos en 3 shards, mantiene todos los expertos (no se poda ninguno) y conserva la licencia MIT del modelo original.
+Esta ficha corresponde a la cuantización GGUF IQ2_XXS publicada por el usuario zephel01 bajo el proyecto Abyss, pensada para ejecutarse en un PC con GPU de 32 GB de VRAM (RTX 5090) y 96 GB de RAM mediante offload de capas a CPU. La cuantización se realizó desde la publicación FP8 de Perplexity con calibración propia y GPTQ por capas, conservando todos los expertos. El repositorio ocupa 96,5 GB repartidos en tres shards.
 
-La relevancia de esta publicación es doble: por un lado, permite ejecutar localmente un modelo MoE de 321B parámetros en hardware de consumo; por otro, sirve como análisis empírico de qué cambió Perplexity en Hydra respecto a GLM-5.3-Flash (expertos enrutados alterados ~2,8%, proyecciones de atención ~0,2-0,5%, resto de componentes byte a byte idénticos).
+El interés práctico de esta versión es que permite ejecutar localmente un MoE de 321B parámetros con calidad cercana al modelo FP8 original (KL 0,381 y 83,9% de coincidencia en el token top-1 según la evaluación del cuantizador), algo inviable en hardware de consumo con pesos en precisión completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (288 expertos, 8 activos) basada en GLM-5.3-Flash; incluye capa NextN (MTP) y componentes DSA indexer y mHC |
+| Arquitectura | Transformer MoE (288 expertos, 8 activos) |
 | Parametros totales | 320.759.404.382 (321B) |
-| Parametros activos | 8 de 288 expertos por token (número exacto de parámetros activos no disponible) |
+| Parametros activos | no disponible (8 de 288 expertos activos por token) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS (expertos gate/up), IQ2_S (expertos down), IQ3_XXS (capas 3-6 y 41-44), Q6_K (attention, dense FFN, shared experts, embeddings, output), Q2_K/Q3_K (capa NextN 45), Q8_0 (KDA small tensors, DSA indexer), F32 (router, mHC) |
-| Idiomas soportados | en, ja |
+| Tipos de cuantizacion | GGUF: IQ2_XXS, IQ2_S, IQ3_XXS, Q2_K, Q3_K, Q6_K, Q8_0, F32 (mezcla por tipo de tensor) |
+| Idiomas soportados | ingles (en), japones (ja) |
 | Licencia | MIT |
 | Formato de pesos | GGUF (3 shards, 96,5 GB) |
 
+Detalle de la mezcla de cuantización por tensor:
+
+| Parte del modelo | Tipo |
+|---|---|
+| Expertos enrutados gate / up | IQ2_XXS |
+| Expertos enrutados down | IQ2_S (capas 3-6 y 41-44: IQ3_XXS) |
+| Attention, FFN denso, expertos compartidos, embeddings, output | Q6_K |
+| Router, mHC | F32 |
+| Tensores pequeños KDA, indexer DSA | Q8_0 |
+| Capa NextN (MTP) 45 | Q2_K / Q3_K |
+
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 321B parámetros con 288 expertos y 8 activos por token, construido sobre GLM-5.3-Flash. Perplexity aplicó un ajuste fino con aprendizaje por refuerzo multiagente orientado a investigación web colaborativa: el modelo aprende a operar dentro de un harness con sandbox de código, búsqueda web y tablero de mensajes. Según el análisis comparativo de pesos del cuantizador, los expertos enrutados cambiaron ~2,8% respecto a GLM-5.3-Flash (probablemente por el re-redondeo a FP8 tras fusionar la actualización), las proyecciones de atención cambiaron 0,2-0,5% (LoRA fusionada), y router, shared experts, embeddings, output, DSA indexer, mHC, norms, visión y la capa NextN (MTP) permanecen byte a byte idénticos.
+El modelo base es GLM-5.3-Flash, un transformer MoE de 321B parámetros con 288 expertos y 8 expertos activos por token. Hydra-1-Flash es un ajuste fino de Perplexity AI mediante RL multiagente orientado a investigación web, entrenado dentro de un harness con sandbox de código, búsqueda web y tablón de mensajes.
 
-La cuantización se generó a partir de la versión FP8 publicada por Perplexity mediante una pasada capa por capa sobre 128 secuencias de calibración de 2.048 tokens (20% chat, 12% multilingüe, 20% razonamiento, 25% web, 10% código, 13% tool calls, de datasets públicos), registrando estadísticas de entrada por experto y aplicando GPTQ con esas estadísticas empaquetado en tipos ggml. La capa MTP (NextN) no fue entrenada por el RL, por lo que un borrador MTP predice el modelo base; el pack de Abyss omite esa capa por ahora.
+La cuantización de este repositorio se generó desde la publicación FP8 de Perplexity. El procedimiento consistió en una pasada capa por capa del modelo FP8 sobre 128 secuencias de calibración de 2.048 tokens (20% chat, 12% multilingüe, 20% razonamiento, 25% web, 10% código, 13% tool calls, de datasets públicos), registrando estadísticas de entrada por experto, y después GPTQ con esas estadísticas empaquetado en los tipos de cuantización de ggml.
+
+Según la comparación de pesos del cuantizador frente a GLM-5.3-Flash: los expertos enrutados cambiaron aproximadamente un 2,8% (atribuido al re-redondeo FP8 tras fusionar la actualización), las proyecciones de attention cambiaron entre 0,2% y 0,5% (concentrado en pocas direcciones, correspondiente al LoRA fusionado), y son idénticos byte a byte el router, los expertos compartidos, los embeddings, la salida, el indexer DSA, mHC, las normas, la parte de visión y la capa NextN (MTP), que el RL no entrenó.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés y japonés.
-- Razonamiento y revisión de pasos (evaluado en ProcessBench / BIG-Bench Mistake).
-- Tareas legales (LegalBench) y de dominio jurídico en modo few-shot.
-- Soporte de tool calling / function calling (presente en los datos de calibración y en el harness de entrenamiento).
-- Operación como agente multi-paso dentro de un harness con sandbox de código, búsqueda web y tablero de mensajes.
-- Capacidades de visión heredadas del modelo base (los pesos de visión son byte a byte idénticos a GLM-5.3-Flash).
-- Modo thinking desactivable (los benchmarks se midieron con thinking off).
-- Capacidad MTP (NextN) presente en los pesos, aunque el pack de Abyss la omite.
+- Razonamiento y revisión de pasos en cadenas de razonamiento (evaluado con ProcessBench / BIG-Bench Mistake).
+- Soporte de tool calling / function calling (el dataset de calibración incluye un 13% de tool calls; el entrenamiento RL de Hydra usa harness con herramientas).
+- Ejecución de tareas de investigación web como equipo de agentes (búsqueda web, sandbox de código, tablón de mensajes) cuando se ejecuta dentro del harness de Perplexity.
+- Razonamiento multi-paso en entornos de agentes.
+- Capacidades multilingües limitadas a inglés y japonés.
+- Capacidad de visión heredada del modelo base (los pesos de la parte de visión son idénticos a GLM-5.3-Flash según la comparación del cuantizador).
+- Capa NextN (MTP) presente en los pesos, aunque el pack de Abyss la omite por ahora (sin decodificación especulativa MTP).
+- Modo de razonamiento desactivable (las evaluaciones del cuantizador se hicieron con thinking off).
 
 ## Casos de uso
 
-- Investigación web automatizada con agentes: el modelo está entrenado específicamente para operar como equipo de agentes dentro del harness de Perplexity (sandbox, búsqueda web, tablero), por lo que es adecuado para pipelines de research multi-paso.
-- Revisión de cadenas de razonamiento: en ProcessBench / BIG-Bench Mistake obtiene 79% de acierto en veredicto, por encima del 77% de GLM-5.3-Flash, lo que lo hace útil para detectar errores en trazas de razonamiento generadas por otros modelos.
-- Asistencia legal en modo few-shot: en LegalBench (10 tareas × 20, 3-shot) alcanza 166/200 frente a 165/200 del base, adecuado para clasificación y extracción jurídica con ejemplos.
-- Despliegue local en estación de trabajo con RTX 5090 32 GB + 96 GB RAM: con offload de expertos a CPU logra 51,9 tok/s de decodificación y 1.104 tok/s de prompt con 8K de contexto, viable para uso interactivo individual.
-- Chat conversacional en inglés y japonés: el modelo mantiene calidad cercana al base en japonés (8-9 de 10 respuestas con hechos correctos), útil para asistentes bilingües.
-- Evaluación de cuantizaciones: el repo documenta KL 0.381 y 83,9% de coincidencia en top token frente al FP8 original, sirviendo como referencia para estudiar el impacto de IQ2_XXS en modelos MoE grandes.
-- Generación de código y tool calls: los datos de calibración incluyen 10% código y 13% tool calls, por lo que el modelo conserva capacidad para function calling en pipelines de automatización.
+- Investigación web automatizada con agentes: desplegar el modelo dentro de un harness con búsqueda web y sandbox de código para que un equipo de agentes planifique consultas, sintetice fuentes y redacte informes. Es el escenario para el que fue entrenado con RL.
+- Revisión de cadenas de razonamiento: auditar trazas de razonamiento de otros modelos para detectar pasos erróneos (en la evaluación del cuantizador obtuvo 79% de acierto en veredicto sobre 100 ítems de ProcessBench / BIG-Bench Mistake).
+- Asistente legal de apoyo: responder consultas sobre tareas de LegalBench (166/200 en la evaluación del cuantizador con 10 tareas x 20, 3-shot), útil como borrador previo a revisión humana.
+- Ejecución local en estación de trabajo con GPU de consumo: servir el modelo en una RTX 5090 de 32 GB con 96 GB de RAM mediante offload de capas, para desarrolladores que necesitan un MoE grande sin depender de la nube.
+- Atención al cliente y chat multi-turno en inglés o japonés: conversaciones con tool calling para consultar sistemas internos, aprovechando el soporte de function calling.
+- Generación y revisión de código en pipelines: usar el soporte de tool calls y el sandbox de código del harness para tareas de análisis estático o revisión automatizada.
+- Evaluación comparativa de cuantizaciones: este repositorio sirve como referencia para medir el impacto de IQ2_XXS en un MoE de 321B frente al FP8 original (KL 0,381, 83,9% de coincidencia top-1).
 
 ## Benchmarks y rendimiento
 
-| Test | Hydra-1-Flash (este repo) | GLM-5.3-Flash 32G96G |
+Evaluación de cercanía al FP8 de Perplexity (8 secuencias x 1.024 tokens del conjunto de evaluación del cuantizador):
+
+| Metrica | Valor |
+|---|---|
+| KL divergencia | 0,381 |
+| Coincidencia en token top-1 | 83,9% |
+
+Tareas independientes frente a GLM-5.3-Flash (build 32G96G del mismo cuantizador, mismo PC y ajustes, thinking off, greedy):
+
+| Test | Hydra (este repo) | GLM-5.3-Flash 32G96G |
 |---|---:|---:|
-| ProcessBench / BIG-Bench Mistake (100 items), veredicto | 79% | 77% |
-| — errores no detectados / falsas alarmas / paso exacto (de 50) | 17 / 4 / 18 | 20 / 3 / 15 |
-| LegalBench (10 tareas × 20, 3-shot) | 166 / 200 | 165 / 200 |
-| Japonés, 10 preguntas cortas (evaluación visual) | algo más limpio | errores en nombres |
+| Revisión de errores de paso (ProcessBench / BIG-Bench Mistake, 100 ítems): veredicto | 79% | 77% |
+| Errores no detectados / falsas alarmas / paso exacto | 17 / 4 / 18 de 50 | 20 / 3 / 15 de 50 |
+| LegalBench (10 tareas x 20, 3-shot) | 166 / 200 | 165 / 200 |
+| Japonés, 10 preguntas cortas (evaluación a ojo) | algo más limpio | confunde nombres |
 
-Métricas de fidelidad frente al FP8 de Perplexity (8 secuencias × 1.024 tokens): KL 0.381, mismo top token 83,9%.
+Rendimiento medido en Abyss con RTX 5090 32 GB, RAM tier 60 GB (límite de memoria 84 GB), prompt de 8K tokens + 512 tokens generados, greedy:
 
-Rendimiento medido en RTX 5090 32 GB con RAM tier 60 GB (límite 84 GB), prompt de 8K + 512 tokens, greedy, motor Abyss: prompt 1.104 tok/s, decode 51,9 tok/s (segunda ejecución; primera en frío: 653 / 48,3).
+| Metrica | Valor |
+|---|---|
+| Velocidad de prompt | 1.104 tok/s (primera ejecución en frío: 653 tok/s) |
+| Velocidad de decodificación | 51,9 tok/s (primera ejecución en frío: 48,3 tok/s) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 32 GB de VRAM para la GPU más 60 GB de RAM en CPU (límite de memoria total 84 GB) según la configuración medida; el repo completo ocupa 96,5 GB en disco.
-- GPU recomendada: RTX 5090 32 GB (única configuración medida). No hay datos para A100, H100 u otras.
-- Cabe en GPU de consumo: sí, en RTX 5090 32 GB con offload de expertos a CPU; no cabe íntegro en VRAM de 24 GB.
-- Opciones de despliegue: motor Abyss (medido); llama.cpp no verificado todavía; vLLM, Ollama y TGI no disponibles para este formato según la información proporcionada.
-- Latencia y throughput: prompt 1.104 tok/s, decode 51,9 tok/s en la configuración indicada; primera ejecución en frío 653 / 48,3 tok/s.
+- VRAM estimada: 32 GB de GPU (RTX 5090) más 96 GB de RAM en el PC; el cuantizador usó un tier de RAM de 60 GB con límite de memoria de 84 GB. El repo completo pesa 96,5 GB.
+- GPU recomendadas: RTX 5090 de 32 GB (configuración medida). No hay datos publicados para A100, H100 ni otras GPU.
+- Cabe en GPU de consumo: sí, en una RTX 5090 de 32 GB con offload de capas a CPU; no cabe en GPUs de 24 GB o menos con esta configuración.
+- Opciones de despliegue: Abyss (v1.3.273 o posterior), con un comando que configura motor, modelo, pack y configuración (`./setup-deepseek.sh --model hydra --download-model` en Linux, `setup-deepseek.bat` en Windows 11). llama.cpp no está verificado todavía según el autor.
+- Latencia y throughput: 1.104 tok/s de prompt y 51,9 tok/s de decodificación en la configuración medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hydra-1-Flash IQ2_XXS (este repo) | 321B MoE (8/288 activos) | no disponible | MIT | GGUF, 96,5 GB | Cuantización IQ2_XXS con todos los expertos |
-| GLM-5.3-Flash 32G96G (zephel01) | 321B MoE | no disponible | no disponible | GGUF | Modelo base sin el RL de Perplexity; comparado en la tabla de benchmarks |
-| perplexity-ai/hydra-1-flash (FP8) | 321B MoE | no disponible | MIT | FP8 original | Referencia de calidad; KL 0.381 frente a esta cuantización |
+| Hydra-1-Flash IQ2_XXS (este repo) | 321B MoE (8 activos de 288) | no disponible | 79% ProcessBench, 166/200 LegalBench, KL 0,381 frente a FP8 | MIT | GGUF, 96,5 GB, 3 shards |
+| GLM-5.3-Flash 32G96G (zephel01) | 321B MoE (8 activos de 288) | no disponible | 77% ProcessBench, 165/200 LegalBench | MIT (modelo base) | GGUF, build del mismo cuantizador |
+| perplexity-ai/hydra-1-flash (FP8) | 321B MoE (8 activos de 288) | no disponible | referencia de calidad para la cuantización | MIT | pesos FP8 en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Estado BETA: medido en un único PC (RTX 5090 32 GB, RAM tier 60 GB); el rendimiento en otras configuraciones no está verificado.
-- Sin el harness de Perplexity (sandbox, búsqueda web, tablero), el modelo se comporta como un chat plano aproximadamente igual a GLM-5.3-Flash; los resultados de legal y finanzas del blog de Perplexity se midieron con herramientas y no se reprodujeron.
-- En japonés añade detalles plausibles pero incorrectos (por ejemplo, un origen erróneo de un refranero) aunque los hechos principales son correctos en 8-9 de 10 respuestas.
-- Riesgo de alucinación inherente a modelos de 321B cuantizados a IQ2_XXS; la cuantización agresiva de expertos puede degradar tareas sensibles a precisión.
-- La capa NextN (MTP) no fue entrenada por el RL y el pack de Abyss la omite, por lo que no hay decodificación especulativa MTP disponible en esa configuración.
-- llama.cpp no está verificado; el único motor probado es Abyss.
-- Licencia MIT del modelo original: permite uso comercial, pero conviene revisar los términos del modelo base GLM-5.3-Flash y de los datasets de calibración.
-- El chat template es el de GLM-5.3-Flash (idéntico al de Hydra salvo indexación `.0` vs `[0]` en 4 puntos), lo que puede requerir ajustes en integraciones existentes.
+- Versión BETA: el cuantizador solo la ha medido en un PC (RTX 5090 32 GB, RAM tier 60 GB). No hay validación en otras configuraciones.
+- La cuantización IQ2_XXS introduce pérdida: KL 0,381 y 83,9% de coincidencia en el token top-1 frente al FP8. No es equivalente al modelo original.
+- El entrenamiento RL de Hydra apunta a investigación web como equipo de agentes; sin el harness de Perplexity, como chat plano, rinde aproximadamente igual que GLM-5.3-Flash según el cuantizador.
+- Los resultados legales y financieros del blog de Perplexity se midieron con herramientas y no fueron reproducidos por el cuantizador.
+- En japonés, aunque los hechos principales son correctos en 8-9 de 10 respuestas sin caracteres rotos, el modelo añade detalles plausibles pero falsos (por ejemplo, un origen incorrecto de un proverbio). Riesgo de alucinación relevante.
+- Idiomas soportados limitados a inglés y japonés.
+- La capa NextN (MTP) está presente en los pesos pero el pack de Abyss la omite, por lo que no hay decodificación especulativa MTP disponible.
+- Plantilla de chat: la de GLM-5.3-Flash (idéntica a la de Hydra salvo indexación `.0` frente a `[0]` en 4 lugares).
+- llama.cpp no está verificado con estos pesos.
+- Licencia MIT del modelo original; permite uso comercial, pero conviene verificar los términos del modelo base y de los datasets de calibración.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/zephel01/Hydra-1-Flash-IQ2_XXS-32G96G-GGUF
 - Modelo base: https://huggingface.co/perplexity-ai/hydra-1-flash
-- Blog de Perplexity: https://www.perplexity.ai/hub/blog/hydra-multi-agent-rl-for-research
 - Motor Abyss: https://github.com/zephel01/Abyss
-- Cuantización GLM-5.3-Flash 32G96G: https://huggingface.co/zephel01/GLM-5.3-Flash-IQ2_XS-32G96G-GGUF
+- Blog de Perplexity sobre Hydra: https://www.perplexity.ai/hub/blog/hydra-multi-agent-rl-for-research
+- Build GLM-5.3-Flash 32G96G: https://huggingface.co/zephel01/GLM-5.3-Flash-IQ2_XS-32G96G-GGUF

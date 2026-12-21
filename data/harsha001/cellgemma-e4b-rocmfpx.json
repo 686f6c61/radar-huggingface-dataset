@@ -5,7 +5,7 @@
   "author": "Harsha001",
   "url": "https://huggingface.co/Harsha001/cellgemma-e4b-ROCmFPX",
   "created_at": "2026-12-08T22:20:21.000Z",
-  "updated_at": "2026-12-16T18:01:32.000Z",
+  "updated_at": "2026-12-20T11:15:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 1159,
+  "downloads_30d": 1162,
   "trending_score": 0,
   "parameters": 7730531883,
   "parameters_human": "7.73B",

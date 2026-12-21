@@ -2,93 +2,93 @@
 
 ## Resumen
 
-SpecSense (Qwen3.5-4B LoRA) es un adaptador LoRA de tipo PEFT sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario suleh para la Adaptive Intelligence Challenge (HackCulture x Adaption Labs, diciembre de 2026). Su proposito es interpretar consultas de compra breves y ruidosas en entornos B2B y de comercio electronico, y devolver un objeto JSON estructurado con el producto, su categoria hoja y las especificaciones extraidas y jerarquizadas segun el criterio de lo que el comprador no esta dispuesto a ceder.
+SpecSense v3 es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3.5-4B, desarrollado por el usuario suleh para la Adaptive Intelligence Challenge (HackCulture x Adaption Labs, diciembre de 2026). Su proposito es interpretar consultas de compradores B2B y de comercio electronico —a menudo breves, ruidosas o en Hinglish— y devolver un objeto JSON estructurado con el producto, su categoria hoja y cada especificacion extraida ordenada por prioridad de compra (`must` > `near` > `prefer`), cada una bajo un nombre canonico.
 
-El problema que aborda es la ambiguedad de la busqueda por palabras clave: dos productos con la misma puntuacion lexica pueden diferir radicalmente en si satisfacen al comprador. SpecSense clasifica cada especificacion en tres niveles (`must`, `near`, `prefer`), asigna un nombre canonico a cada clave y recoge los sinonimos habituales de los vendedores en `also_called`. El modelo esta entrenado con datos generados mediante Adaption Adaptive Data y ajustado con Adaption AutoScientist, y soporta consultas en ingles e hindi, incluido Hinglish.
+El modelo resuelve un problema concreto de los motores de busqueda de marketplace: una consulta como `6w red syska led bulb` es puntuada igual por un buscador por palabras clave que otra como `9w green led bulb`, cuando el comprador no esta dispuesto a renunciar al color. SpecSense etiqueta el color como `must`, la potencia como `near` y la marca como `prefer`, permitiendo que el motor de busqueda filtre, amplie o refuerce resultados en consecuencia. Ademas, el scorer publicado asigna a cada parte de la respuesta una confianza derivada de las probabilidades de token del propio modelo.
 
-El adaptador ocupa aproximadamente 0,4 GB en el repositorio y se distribuye bajo licencia Apache 2.0. Su relevancia actual radica en que demuestra un caso de uso muy concreto de extraccion de atributos con salida JSON estricta sobre un modelo de 4 mil millones de parametros, desplegable en hardware modesto.
+El adaptador se entrena con Adaption AutoScientist a partir de datos sinteticos generados y etiquetados con Adaption Adaptive Data, y es el resultado de 24 ejecuciones de entrenamiento documentadas publicamente (v1 = run C, v2 = run N, v3 = run W). El repositorio ocupa 4,1 GB y esta publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
-| Parametros totales | No disponible (adaptador de ~0,4 GB; parametros del base no especificados) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-4B |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 4B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (en) e hindi (hi), incluido Hinglish |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) e hindi (hi), incluyendo Hinglish |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado sobre Qwen/Qwen3.5-4B, un transformer de 4 mil millones de parametros. La tarea se formula como generacion de texto condicionada por una instruccion fija que solicita una salida JSON con los campos `product`, `category` y `specs`, donde cada especificacion incluye `rank`, `key`, `value`, `match` y `also_called`. El adaptador se carga con `PeftModel.from_pretrained` sobre el modelo base en precision bfloat16.
+SpecSense v3 no es un modelo entrenado desde cero, sino un adaptador LoRA acoplado a Qwen/Qwen3.5-4B mediante la libreria PEFT. La tarea es de extraccion de atributos y comprension de consultas con salida JSON estructurada: el modelo recibe una consulta de comprador y devuelve producto, categoria hoja y especificaciones con nombre canonico y nivel de prioridad (`must`, `near`, `prefer`).
 
-El entrenamiento se realizo con Adaption AutoScientist sobre el dataset suleh/specsense-buyer-queries, construido con Adaption Adaptive Data. La model card menciona ablaciones con tasa de aprendizaje 1e-5 y con datos exclusivamente sinteticos, lo que indica que el dataset combina datos sinteticos y posiblemente datos reales o curados. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable es la jerarquizacion de especificaciones por criticidad (`must` > `near` > `prefer`) con reglas de palabras clave que sobreescriben los valores por defecto (`only`, `original`, `genuine`, `exactly` fuerzan `must`; `approx`, `around`, `or above`, `min` fuerzan `near`).
+El entrenamiento se realizo con Adaption AutoScientist en 24 ejecuciones (20 sobre el modelo de 4B, 2 sobre 2B y 2 sobre 9B), cada una cambiando un unico factor respecto a su ejecucion padre (datos, formato de salida, epocas, tasa de aprendizaje o tamano de modelo) y evaluada con el mismo codigo sobre los mismos conjuntos de test retenidos. Los datos de entrenamiento se generaron y etiquetaron con Adaption Adaptive Data (Invent a Dataset + Blueprint). Entre los hallazgos documentados: los datos amplios entre 35 industrias fueron la palanca mas importante (+14 en el test amplio), y el formato compacto con un nombre por especificacion y sinonimos de un registro redujo un 40% los tokens de salida y mejoro +1,5 puntos. Los runs iniciales solo con datos sinteticos (run A) aprendian el formato pero inventaban valores en consultas reales (18% no fundamentados).
 
 ## Capacidades
 
-- Extraccion de atributos de producto a partir de consultas breves y ruidosas, con salida JSON estructurada.
-- Clasificacion de especificaciones por nivel de criticidad (`must`, `near`, `prefer`) y ordenacion por rango.
-- Normalizacion de nombres de especificacion a una clave canonica (`key`) y recogida de sinonimos de vendedores (`also_called`).
-- Comprension de consultas en ingles e hindi, incluido Hinglish (por ejemplo, `laal 9w led bulb chahiye`).
-- Deteccion de campos opcionales `qty` y `city` solo cuando la consulta los menciona.
-- Categorizacion de producto en categoria hoja (por ejemplo, `Lighting > LED Bulbs`).
-- Generacion de texto conversacional como capacidad heredada del modelo base.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- Extraccion de especificaciones de producto a partir de consultas de comprador, con salida JSON estructurada.
+- Comprension de consultas ruidosas, abreviadas o estilo WhatsApp, incluyendo Hinglish y texto en hindi.
+- Clasificacion de especificaciones por prioridad de compra en tres niveles: `must`, `near` y `prefer`.
+- Normalizacion de nombres de especificacion a un nombre canonico unico mediante registro de sinonimos.
+- Asignacion de confianza por parte de la respuesta a partir de las probabilidades de token del modelo (scorer publicado).
+- Generacion de texto conversacional (pipeline `text-generation`).
+- No se documentan capacidades de tool calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Busqueda semantica en catalogos B2B: el modelo transforma una consulta como `3 phase 5hp motor 1440 rpm` en especificaciones jerarquizadas que permiten filtrar por `power`, `phase` y `speed` como `must`, reduciendo falsos positivos de la busqueda por palabras clave.
-- Reordenacion de resultados en marketplaces: al conocer que el color es `must` y la potencia es `near`, el sistema puede ampliar la ventana de busqueda en potencia sin relajar el filtro de color.
-- Normalizacion de atributos para fichas de producto: `also_called` permite mapear sinonimos de vendedores (`color`, `light colour`, `power`, `watt`) a claves canonicas, facilitando la consolidacion de catalogos heterogeneos.
-- Atencion al cliente en comercio electronico: el JSON de salida puede alimentar un asistente que pregunte solo por las especificaciones marcadas como `must` que falten en la consulta.
-- Procesamiento de consultas en Hinglish para mercados indios: el modelo interpreta `laal 9w led bulb chahiye` y normaliza a `colour temperature = Warm White (3000K)` y `wattage = 9 W`, util para comercios con usuarios que mezclan hindi e ingles.
-- Enrutamiento de consultas a categorias: la campo `category` permite dirigir la consulta al vertical correcto (iluminacion, motores, telefonia, cableado, rodamientos) antes de invocar un motor de busqueda especializado.
-- Extraccion de cantidad y ciudad para logistica: cuando la consulta incluye `qty` o `city`, el modelo los expone de forma estructurada, lo que permite estimar disponibilidad o coste de envio.
+- Busqueda en marketplace con filtrado por prioridad: el motor recibe el JSON con niveles `must`/`near`/`prefer` y puede filtrar estrictamente por los `must`, ampliar por los `near` y reforzar por los `prefer`, evitando que una consulta como `6w red syska led bulb` devuelva un bulbo verde de 6 W.
+- Atencion al cliente en comercio electronico: interpretar mensajes de compradores en lenguaje natural o Hinglish y convertirlos en atributos estructurados para consultar el catalogo o recomendar alternativas.
+- Enriquecimiento de catalogo B2B: extraer especificaciones canonicas de titulos y consultas para normalizar fichas de producto entre industrias (el entrenamiento cubre 35 industrias).
+- Sistemas de recomendacion con explicabilidad: usar las probabilidades de confianza del scorer para decidir cuando pedir aclaracion al usuario o cuando aplicar una regla de negocio automatica.
+- Analitica de demanda: agregar las especificaciones `must` mas frecuentes por categoria para detectar que atributos son innegociables en cada segmento.
+- Integracion en pipelines de busqueda existentes: el adaptador es un LoRA sobre Qwen3.5-4B, por lo que puede servirse con el stack habitual de transformers/PEFT y combinarse con un motor de busqueda que consuma el JSON de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ejemplos cualitativos de salida (por ejemplo, `6w red syska led bulb` produce `colour = Red` como `must`, `wattage = 6 W` como `near` y `brand = Syska` como `prefer`), pero no tablas con metricas numericas como MMLU, HumanEval o GSM8K.
+Los resultados publicados corresponden a la metrica Value F1 (porcentaje de valores de especificacion encontrados, con conciencia de unidades) sobre distintos conjuntos de test. La tabla siguiente recoge los runs documentados en la model card:
+
+| Run | Base | Filas | Epocas | Cambio | All 1,378 | Universe | Universe 2 | Amazon | All 2,204 |
+|---|---|---|---|---|---|---|---|---|---|
+| A | 4B | 3.900 | 4 | Solo 3,9k filas sinteticas (26 tipos de producto) | 70,9 | – | – | – | – |
+| B | 4B | 4.893 | 4 | + 993 consultas reales de motores etiquetadas con Adaptive Data | 70,6 | – | – | – | – |
+| C (v1) | 4B | 4.893 | 4 | Datos de B con lr 1e-4 | 78,5 | 68,0 | 66,5 | 57,6 | 73,1 |
+| D | 4B | 6.896 | 4 | + 3,4k consultas inventadas en 35 industrias | 83,9 | – | – | – | – |
+| E | 4B | 8.883 | 4 | D + 2k titulos de producto de un marketplace | 83,6 | – | – | – | – |
+| G | 4B | 6.896 | 4 | Datos de D en formato compacto (un nombre por spec) | 85,9 | – | – | – | – |
+
+Los runs N (v2) y W (v3) no aparecen con sus cifras completas en la informacion disponible. La model card indica que v3 se elige sobre el conjunto All 2,204 (siete tests core) y que Universe 2 se reporta por separado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El modelo base Qwen3.5-4B en bfloat16 requiere aproximadamente 8-10 GB de VRAM; el adaptador LoRA anade una cantidad marginal (~0,4 GB en disco).
-- GPU recomendadas: no especificadas en la informacion disponible. Por tamano del base, cabria en GPU consumer de gama alta (RTX 4090, 24 GB) y en GPU de datacenter (A100, H100).
-- Cabe en GPU consumer: previsiblemente si, en tarjetas con 8 GB o mas en cuantizacion de 4 bits, aunque no se confirma en la model card.
-- Opciones de despliegue: la model card muestra carga mediante `transformers` y `peft` con `device_map="auto"`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 4,1 GB; el modelo base Qwen3.5-4B en precision completa (bf16) requiere aproximadamente 8-9 GB de VRAM, y en cuantizacion de 4 bits alrededor de 2,5-3 GB, mas el pequeno adaptador LoRA.
+- GPU recomendadas: no disponibles en la informacion proporcionada. La model card menciona ejecucion en GPU gratuita mediante notebooks de Colab o Kaggle.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por tamano del modelo base (4B), es previsible que quepa en GPU de consumo de gama alta, pero no se documenta.
+- Opciones de despliegue: la libreria declarada es PEFT, por lo que el despliegue natural es transformers + PEFT. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SpecSense (Qwen3.5-4B LoRA) | Base 4B + adaptador LoRA | No disponible | Extraccion de atributos B2B con jerarquizacion `must`/`near`/`prefer` | Apache 2.0 | Hugging Face, Kaggle |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Generacion de texto general | No disponible en la informacion | Hugging Face |
-| Alternativas de extraccion de atributos JSON | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de rendimiento ni de modelos comparables especificos en la informacion proporcionada; la comparativa se limita al modelo base y a la ausencia de alternativas documentadas.
+No se dispone de datos comparativos frente a modelos alternativos de extraccion de atributos o comprension de consultas en la informacion proporcionada. Dentro del propio proyecto, la comparativa disponible es entre los runs del mismo adaptador sobre Qwen3.5-4B, 2B y 9B (ver seccion de benchmarks), pero los resultados de los runs sobre 2B y 9B no estan incluidos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card. Al estar entrenado sobre consultas de compradores y vocabulario de vendedores, puede heredar sesgos de dominio (marcas, categorias y terminologia de los datos de entrenamiento).
-- Riesgo de alucinacion: el modelo genera JSON; en consultas fuera de dominio o muy ambiguas podria inventar especificaciones o categorias no presentes en la consulta. No se documentan tasas de error.
-- Limitaciones de contexto o idioma: solo se declaran ingles e hindi (incluido Hinglish); no hay soporte documentado para otras lenguas. La longitud de contexto no esta especificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-4B tiene su propia licencia que debe verificarse por separado.
-- Caveats para produccion: el adaptador requiere cargar el modelo base y aplicar PEFT, lo que anade complejidad de despliegue frente a un modelo fusionado. La salida JSON no esta garantizada como valida en todos los casos; se recomienda validacion y reintento. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un modelo recien publicado y sin validacion comunitaria.
-- La model card menciona etiquetas think en el contexto de la generacion, pero no se documenta un modo de razonamiento explicito.
+- Los runs iniciales solo con datos sinteticos (run A) mostraban un 18% de valores no fundamentados en consultas reales; el riesgo de alucinacion de especificaciones existe si el modelo se usa fuera de la distribucion de entrenamiento.
+- El modelo esta especializado en consultas de comprador de comercio electronico y B2B; no es un modelo de proposito general.
+- Idiomas soportados limitados a ingles e hindi (incluido Hinglish); no se documenta soporte para castellano ni otros idiomas.
+- El rendimiento en industrias no cubiertas por los datos de entrenamiento (35 industrias) puede degradarse; la model card reporta 71 en consultas de otras industrias para el run C frente a 78,5 en su dominio.
+- La longitud de contexto no esta documentada, lo que impide garantizar el comportamiento con consultas muy largas.
+- El adaptador requiere cargar el modelo base Qwen/Qwen3.5-4B; la licencia Apache 2.0 del adaptador no exime de verificar la licencia del modelo base para uso comercial.
+- La confianza devuelta por el scorer deriva de probabilidades de token y no debe interpretarse como una probabilidad calibrada de acierto sin validacion adicional.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/suleh/specsense-qwen3.5-4b
 - Dataset: https://huggingface.co/datasets/suleh/specsense-buyer-queries
-- Codigo y reproducibilidad: https://github.com/paras-lehana/specsense
+- Space explorador: https://huggingface.co/spaces/suleh/specsense-explorer
+- Notebook de prueba: https://colab.research.google.com/github/paras-lehana/specsense/blob/main/notebooks/try_specsense.ipynb
+- Repositorio de codigo: https://github.com/paras-lehana/specsense
+- Pagina de todos los runs: https://github.com/paras-lehana/specsense/blob/main/results/runs/README.md
 - Modelo en Kaggle: https://www.kaggle.com/models/paraslehana/specsense
-- Notebook de evaluacion baseline: https://www.kaggle.com/code/paraslehana/specsense-baseline-eval-qwen3-5-4b-zero-shot
-- Notebook de evaluacion del modelo publicado: https://www.kaggle.com/code/paraslehana/specsense-eval-run-c-released
-- Ablacion LR 1e-5: https://www.kaggle.com/code/paraslehana/specsense-eval-qwen3-5-4b-lora
-- Ablacion solo sintetico: https://www.kaggle.com/code/paraslehana/specsense-eval-synthetic-only-ablation
-- Dashboard del dataset: https://specsense.adaptionlabs.app
-- Video explicativo: https://huggingface.co/spaces/suleh/specsense-explorer/resolve/main/specsense-explainer.mp4
-- Video explicativo (Google Drive): https://drive.google.com/file/d/18sKjZvICVofxJVZMSmDZkza7ZiEJMaUg/view

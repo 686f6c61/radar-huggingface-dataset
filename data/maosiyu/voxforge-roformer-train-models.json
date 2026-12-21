@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "maosiyu/voxforge-roformer-train-models",
+  "slug": "maosiyu-voxforge-roformer-train-models",
+  "author": "maosiyu",
+  "url": "https://huggingface.co/maosiyu/voxforge-roformer-train-models",
+  "created_at": "2026-12-21T03:57:27.000Z",
+  "updated_at": "2026-12-21T04:04:12.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "hubert",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 94568576,
+  "parameters_human": "94.6M",
+  "storage_bytes": 777823808,
+  "storage_human": "778 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

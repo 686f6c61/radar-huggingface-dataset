@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Expand Extract small es un modelo especializado en extraccion estructurada de informacion a partir de documentos. Lo desarrolla expandaix y se distribuye como un adaptador LoRA (rango 32 en todas las capas lineales del modelo de lenguaje) junto con unas cabezas de extraccion entrenadas especificamente, sobre el modelo base google/gemma-4-E2B-it. El problema que resuelve es concreto: dado un documento en texto plano y un conjunto de campos tipados (text, number, date, time, datetime, duration o list), devuelve un valor por campo o null cuando el documento no lo contiene.
+Expand Extruct Small es un modelo de extraccion estructurada de informacion desarrollado por Expandaix. Se construye sobre el modelo base Google Gemma 4 E2B (version instruct) mediante un adaptador LoRA de rango 32 aplicado a todas las capas lineales del modelo de lenguaje, junto con unas cabezas de extraccion propias entrenadas por el autor. El modelo recibe un documento en texto plano y un conjunto de campos tipados (texto, numero, fecha, hora, fecha-hora, duracion o lista) y devuelve un valor por campo, o `null` cuando el documento no contiene esa informacion.
 
-Su relevancia radica en el enfoque de decodificacion: las cabezas leen el documento una vez y redactan todos los campos en paralelo, cada uno como continuacion independiente del prompt compartido, y el modelo acepta los tokens de los borradores donde coinciden con lo que el propio modelo escribiria de forma greedy. Esto permite obtener respuestas del propio modelo en pocas pasadas por peticion, con una latencia medida de 0,109 segundos por peticion en una A100 y un Extract Index de 83,25 sobre el formato de evaluacion con las preguntas de SQuAD 2.0 barajadas (1.997 peticiones). Es una de tres variantes: small, medium y large.
+Forma parte de una familia de tres tamanos (small, medium y large) basados respectivamente en Gemma 4 E2B, E4B y 12B. En la metrica propia del autor, Extract Index (SQuAD 2.0 con las preguntas barajadas, 1.997 peticiones), small obtiene 83,25 puntos y 0,109 segundos por peticion en una A100 ejecutando una peticion cada vez. Es relevante porque propone un enfoque hibrido de extraccion: las cabezas leen el documento una vez y redactan todos los campos apuntando al texto que los responde, y despues el modelo genera los campos en paralelo como continuaciones independientes del mismo prompt, aprovechando los borradores donde coinciden con su propia generacion voraz.
+
+El modelo esta publicado bajo licencia Apache-2.0, con un repositorio de 0,3 GB que contiene el adaptador, las cabezas, la configuracion y el tokenizador. La inferencia se realiza mediante el paquete `expand-extruct`, que descarga los pesos y el modelo base fijado en el primer uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Gemma 4 E2B) mas cabezas de extraccion |
+| Arquitectura | Adaptador LoRA (rango 32 en todas las capas lineales del modelo de lenguaje) sobre Google Gemma 4 E2B-it, mas cabezas de extraccion propias |
 | Parametros totales | No disponible (el repositorio ocupa 0,3 GB; el modelo base es Gemma 4 E2B) |
-| Parametros activos | No disponible (no es un modelo MoE) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adapter_model.safetensors, heads.safetensors) y PEFT |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, `heads.safetensors`), mas `adapter_config.json`, `turion_extract.json`, `tokenizer.json`, `tokenizer_config.json` y `chat_template.jinja` |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un adaptador LoRA de rango 32 aplicado a todas las capas lineales del modelo de lenguaje Gemma 4 E2B con unas cabezas de extraccion propias (fichero heads.safetensors y configuracion turion_extract.json). El mecanismo de inferencia es un esquema de borrador y verificacion: las cabezas leen el documento una vez y redactan todos los campos en paralelo, principalmente apuntando al texto que responde a cada campo; despues el modelo escribe todos los campos en paralelo como continuaciones independientes del prompt compartido y adopta los tokens de los borradores donde coinciden con lo que el modelo generaria de forma greedy. Las respuestas finales son las respuestas greedy del propio modelo, en unas pocas pasadas por peticion.
+El modelo combina un adaptador LoRA de rango 32 sobre todas las capas lineales del modelo de lenguaje Gemma 4 E2B-it con unas cabezas de extraccion entrenadas por el autor. Las cabezas leen el documento una sola vez y redactan todos los campos, principalmente apuntando al texto que responde a cada uno. A continuacion, el modelo escribe todos los campos en paralelo, cada uno como una continuacion independiente del prompt compartido, y adopta los tokens de los borradores cuando coinciden con lo que el propio modelo generaria de forma voraz. Las respuestas finales son las respuestas voraces del modelo, obtenidas en unas pocas pasadas por peticion. El diseno de las cabezas y del formato de prompt proviene de Turion Extract alpha (Turion AI, Apache-2.0).
 
-El entrenamiento utilizo los splits de entrenamiento de seis conjuntos de datos publicos (SQuAD 2.0, DROP, TAT-QA, CUAD, CORD v2 y Few-NERD) mas documentos sinteticos, excluyendo todo documento que aparezca en Extract Index para evitar contaminacion de la evaluacion. El adaptador y las cabezas se entrenaron conjuntamente en una primera fase, y despues las cabezas se reentrenaron sobre las propias respuestas del modelo con el adaptador congelado. El pipeline de entrenamiento esta publicado en el repositorio de GitHub del proyecto. No se especifica el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
+El entrenamiento utilizo los splits de entrenamiento de seis conjuntos de datos publicos (SQuAD 2.0, DROP, TAT-QA, CUAD, CORD v2 y Few-NERD) junto con documentos sinteticos, excluyendo todo documento que aparezca en Extract Index. El adaptador y las cabezas se entrenaron conjuntamente en una primera fase; despues, las cabezas se reentrenaron sobre las propias respuestas del modelo con el adaptador congelado. El pipeline de entrenamiento esta disponible en el repositorio de GitHub del proyecto.
 
 ## Capacidades
 
-- Extraccion estructurada de campos tipados: text, number (con unidad y decimales opcionales), date, time, datetime, duration (con unidad) y list.
-- Devolucion de null cuando el documento no contiene el valor solicitado para un campo.
-- Instrucciones por campo para desambiguar que valor se busca (por ejemplo, distinguir el numero de pedido del cliente del numero de factura).
-- Procesamiento de documentos en texto plano con multiples campos extraidos en paralelo en una misma peticion.
-- Generacion de texto conversacional (pipeline text-generation) heredada del modelo base Gemma 4 E2B.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Extraccion estructurada de campos tipados: texto, numero (con unidad y numero de decimales opcionales), fecha, hora, fecha-hora, duracion (con unidad) y lista.
+- Devolucion de `null` cuando el documento no contiene el dato solicitado, lo que permite distinguir ausencia de informacion de valor vacio.
+- Instrucciones opcionales por campo para desambiguar que valor extraer.
+- Generacion de todos los campos en paralelo como continuaciones independientes del mismo prompt, con reutilizacion de los borradores de las cabezas cuando coinciden con la generacion voraz.
+- Procesamiento de documentos en texto plano como entrada.
+- Capacidades conversacionales y de generacion de texto heredadas del modelo base Gemma 4 E2B-it (pipeline `text-generation`).
+- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Extraccion de datos de facturas: el modelo recibe el texto de una factura y un esquema con numero de factura, importe total con unidad y decimales, fecha de emision, plazo de pago en dias y numero de pedido; devuelve los valores tipados o null si faltan, como se muestra en el ejemplo de la model card.
-- Procesamiento de contratos: usando el esquema de campos de CUAD (parte del entrenamiento), se pueden extraer clausulas, fechas y partes contratantes de contratos en texto plano, con la ventaja de que los campos ausentes se marcan como null en lugar de inventarse.
-- Digitalizacion de recibos y tickets: con el dominio de CORD v2 en el entrenamiento, extraccion de importes, fechas y lineas de compra de texto OCR de recibos, devolviendo listas cuando el campo es de tipo list.
-- Extraccion de entidades nombradas: el entrenamiento con Few-NERD permite extraer entidades de texto libre mediante campos tipados, integrándose en pipelines de enriquecimiento de documentos.
-- Preguntas sobre tablas y documentos financieros: con TAT-QA y DROP en el entrenamiento, el modelo puede responder preguntas de extraccion sobre tablas convertidas a texto, devolviendo el valor exacto o null.
-- Clasificacion y extraccion en lote de alta velocidad: con 0,109 segundos por peticion en una A100 y una sola GPU de unos 11 GB, es adecuado para procesar miles de documentos por hora en pipelines de ingestion de datos.
-- Integracion en pipelines de datos estructurados: el paquete expand-extract expone una API Python (ExtractModel.load y model.extract) que acepta un diccionario con el estado del documento y los campos, lo que facilita su insercion en flujos ETL existentes.
+- Extraccion de datos de facturas: a partir del texto de una factura se definen campos como numero de factura, importe total con unidad y decimales, fecha de emision, plazo de pago en dias y numero de orden de compra; el modelo devuelve cada valor o `null` si no aparece, lo que encaja con documentos reales donde algunos campos faltan.
+- Procesamiento de contratos: sobre textos contractuales se pueden pedir campos como partes intervinientes, fecha de vigencia, penalizaciones o clausulas de renovacion, aprovechando el entrenamiento con CUAD (conjunto de contratos legales).
+- Analisis de recibos y tickets: la inclusion de CORD v2 en el entrenamiento y los tipos `number` con unidad y `date` permiten extraer importes, fechas y conceptos de recibos en texto plano.
+- Extraccion de respuestas sobre tablas y documentos financieros: el entrenamiento con TAT-QA y DROP cubre preguntas y campos que requieren razonar sobre tablas y pasajes, util en informes financieros.
+- Reconocimiento de entidades en texto libre: el uso de Few-NERD en el entrenamiento respalda la extraccion de entidades nombradas tipadas mediante campos de texto con instrucciones.
+- Extraccion por lotes de baja latencia: con 0,109 segundos por peticion en una A100 (una peticion cada vez) y 1.997 peticiones procesadas en la evaluacion, el modelo es adecuado para pipelines de ingesta documental de alto volumen donde el coste por documento importa.
+- Clasificacion y normalizacion de campos: los tipos `date`, `time`, `datetime` y `duration` con unidad permiten normalizar valores heterogeneos (por ejemplo, "30 days" a duracion de 30 dias) sin postprocesado adicional.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Base | Extract Index | Segundos por peticion |
+| Metrica | Small (este modelo) | Medium | Large |
 |---|---|---|---|
-| small (este modelo) | Gemma 4 E2B | 83,25 | 0,109 |
-| medium | Gemma 4 E4B | 86,38 | 0,150 |
-| large | Gemma 4 12B | 89,45 | 0,272 |
+| Modelo base | Gemma 4 E2B | Gemma 4 E4B | Gemma 4 12B |
+| Extract Index | 83,25 | 86,38 | 89,45 |
+| Segundos por peticion (A100, una cada vez) | 0,109 | 0,150 | 0,272 |
 
-El Extract Index se mide con las preguntas de SQuAD 2.0 barajadas, sobre 1.997 peticiones, y los tiempos corresponden a una A100 con una peticion cada vez. No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
+Extract Index se calcula con las preguntas de SQuAD 2.0 barajadas, sobre las 1.997 peticiones completas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 11 GB para este modelo (small) en una GPU NVIDIA, segun la model card.
-- GPU recomendadas: una NVIDIA GPU con al menos 11 GB de VRAM; los tiempos medidos son en una A100.
-- Compatibilidad con GPU de consumo: no se indica explicitamente, pero 11 GB de VRAM queda por debajo de tarjetas como la RTX 4090 (24 GB) y cerca del limite de una RTX 3080 (10 GB), que seria insuficiente segun la cifra indicada.
-- Sistema operativo: Linux.
-- Opciones de despliegue: el paquete expand-extract (instalado con uv) ejecuta los pesos con el decodificador con el que fueron medidos y descarga el modelo base fijado en el primer uso. No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones soportadas.
-- Latencia y throughput: 0,109 segundos por peticion en una A100 con una peticion cada vez.
-- Nota operativa: la carga del modelo compila todas las formas de pasada, lo que tarda varios minutos; el modelo base Gemma esta restringido, por lo que hay que aceptar sus terminos en su pagina y autenticarse con hf auth login.
+- VRAM estimada para inferencia: aproximadamente 11 GB para este modelo (small), segun la model card.
+- GPU: el autor indica Linux y una GPU NVIDIA; las mediciones de latencia se hicieron en una A100.
+- GPU de consumo: no se especifica compatibilidad con GPU de consumo; los 11 GB estimados quedan por encima de tarjetas de 8 GB y dentro del rango de tarjetas de 12 GB o mas, pero no hay confirmacion del autor.
+- Despliegue: el paquete `expand-extruct` (Python, gestionado con `uv`) ejecuta estos pesos con el decodificador con el que se midieron; descarga los pesos y el modelo base fijado en el primer uso. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Requisito adicional: el modelo base Gemma 4 E2B-it esta restringido (gated), por lo que hay que aceptar los terminos de Gemma en su pagina y autenticarse con `hf auth login`.
+- Arranque: la carga compila primero todas las formas de las pasadas, lo que tarda varios minutos.
+- Latencia y throughput: 0,109 segundos por peticion en una A100 con una peticion cada vez; no se proporciona throughput en lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | Extract Index | Licencia |
-|---|---|---|---|---|---|
-| expand-extract small | Gemma 4 E2B | No disponible | No disponible | 83,25 | Apache-2.0 |
-| expand-extract medium | Gemma 4 E4B | No disponible | No disponible | 86,38 | Apache-2.0 |
-| expand-extract large | Gemma 4 12B | No disponible | No disponible | 89,45 | Apache-2.0 |
+| Modelo | Base | Extract Index | Segundos por peticion | Licencia |
+|---|---|---|---|---|
+| Expand Extruct Small (este) | Gemma 4 E2B | 83,25 | 0,109 | Apache-2.0 |
+| Expand Extruct Medium | Gemma 4 E4B | 86,38 | 0,150 | No disponible en la informacion |
+| Expand Extruct Large | Gemma 4 12B | 89,45 | 0,272 | No disponible en la informacion |
 
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
+No se dispone de datos de otros modelos de extraccion estructurada comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado para extraccion de campos tipados; su uso como generador de texto general no esta evaluado en la informacion disponible.
-- Las respuestas son las respuestas greedy del modelo base, por lo que hereda los sesgos y riesgos de alucinacion de Gemma 4 E2B, aunque el mecanismo de null para campos ausentes esta pensado para reducir invenciones.
-- El paquete de inferencia solo documenta soporte para Linux con una GPU NVIDIA; no se mencionan alternativas en CPU, macOS u otras plataformas.
-- El modelo base Gemma 4 E2B esta restringido en Hugging Face: es necesario aceptar sus terminos y autenticarse antes de usar el adaptador.
-- La carga inicial del modelo requiere varios minutos para compilar las formas de pasada.
-- No se documentan los idiomas soportados; el entrenamiento se realizo sobre conjuntos de datos mayoritariamente en ingles, por lo que el rendimiento en castellano no esta garantizado.
-- La licencia del adaptador es Apache-2.0, y los datos de entrenamiento tienen licencias CC BY-SA 4.0, CC BY 4.0 y Apache-2.0; conviene revisar las obligaciones de atribucion y comparticion de los conjuntos CC BY-SA si se redistribuye el modelo o los datos derivados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026, por lo que la validacion por parte de la comunidad es inexistente.
+- Sesgos conocidos: no disponibles; el modelo hereda los del modelo base Gemma 4 E2B-it, no documentados en la informacion proporcionada.
+- Riesgo de alucinacion: el diseno mitiga la extraccion de valores inexistentes devolviendo `null` y apoyandose en los borradores de las cabezas, pero no se documentan tasas de error ni garantias.
+- Cobertura de idiomas: no disponible; los conjuntos de entrenamiento son mayoritariamente en ingles (SQuAD 2.0, DROP, TAT-QA, CUAD, CORD v2, Few-NERD), lo que sugiere un rendimiento inferior fuera del ingles, aunque el autor no lo declara.
+- Contexto: la longitud maxima de contexto no esta publicada, lo que limita planificar documentos largos.
+- Dependencia del decodificador: los pesos estan pensados para ejecutarse con el paquete `expand-extruct` y su decodificador; no se garantiza el comportamiento con otros runners.
+- Restriccion del modelo base: Gemma 4 E2B-it es un modelo restringido que exige aceptar sus terminos y autenticarse, lo que anade un paso operativo al despliegue.
+- Tiempo de arranque: la compilacion inicial de todas las formas de las pasadas tarda varios minutos, relevante en entornos efimeros o serverless.
+- Licencia: el adaptador y las cabezas se publican como Apache-2.0, pero el uso queda sujeto tambien a los terminos del modelo base Gemma.
+- Datos de entrenamiento con licencias CC BY-SA y CC BY: SQuAD 2.0, DROP y Few-NERD son CC BY-SA 4.0; TAT-QA, CUAD y CORD v2 son CC BY 4.0; conviene revisar obligaciones de atribucion si se redistribuyen derivados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/expandaix/expand-extract-small
-- Modelo medium: https://huggingface.co/expandaix/expand-extract-medium
-- Modelo large: https://huggingface.co/expandaix/expand-extract-large
+- Hugging Face: https://huggingface.co/expandaix/expand-extract-small
+- Modelo medium: https://huggingface.co/expandaix/expand-extruct-medium
+- Modelo large: https://huggingface.co/expandaix/expand-extruct-large
+- Repositorio del paquete y pipeline: https://github.com/expandai/expand-extruct
+- Blog post con metodo y resultados: https://expand.ai/blog/fast-accurate-structured-data-from-documents
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Repositorio del paquete y pipeline de entrenamiento: https://github.com/expandai/expand-extract
-- Blog post con el metodo y resultados: https://expand.ai/blog/fast-accurate-structured-data-from-documents

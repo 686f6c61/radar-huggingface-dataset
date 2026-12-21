@@ -2,110 +2,107 @@
 
 ## Resumen
 
-Crystal Intra Alpha es un modelo de prediccion de series temporales financieras desarrollado por el usuario balllvin, especializado en prevision intraday de rentabilidades acumuladas en pasos de cinco minutos hasta un horizonte de una hora para acciones y ETF del mercado estadounidense en sesion regular. Se presenta como el primer especialista intraday de la familia Crystal y deriva del modelo base mistralai/Timestral-5M, un transformer de serie temporal de Mistral AI, sobre el que se ha realizado un ajuste fino especifico para el dominio bursatil.
+Crystal Intra Alpha es un modelo de predicción de series temporales financieras desarrollado por el usuario balllvin, especializado en pronósticos intradía a partir de barras de cinco minutos. Se presenta como el primer miembro "intraday" de la familia Crystal y deriva del modelo base mistralai/Timestral-5M, un modelo de 5 millones de parámetros orientado a series temporales. El modelo genera 12 distribuciones de retorno (horizontes de 5 a 60 minutos en pasos de cinco minutos) y un pronóstico de volatilidad realizada a una hora para acciones y ETF del mercado estadounidense en horario regular.
 
-El modelo genera 12 distribuciones de rentabilidad (cuantiles en 12 horizontes) y una prevision de riesgo a una hora, estimando la volatilidad realizada a partir de los segundos momentos de las rentabilidades individuales de cinco minutos. Su salida no es una prediccion puntual de precio sino una distribucion condicional con intervalos, lo que lo hace util para evaluacion de riesgo y no para senales direccionales de trading, que el propio autor ha deshabilitado.
+La relevancia de este lanzamiento es limitada y experimental: se trata de una "research release" publicada el 12 de diciembre de 2026 que, según la propia model card, no superó la puerta de validación de la distribución de retornos y tiene el timing direccional deshabilitado. El modelo cuenta con 8.929.552 parámetros en sus pesos completos, un repositorio de 0,1 GB y solo 39 descargas, lo que refleja su carácter de investigación más que de herramienta lista para producción.
 
-Se trata de una version de investigacion publicada el 12 de diciembre de 2026 que no supero la puerta de validacion para prevision distribucional, con pesos sin cambios respecto a la version anterior denominada Crystal Intra Beta. Es relevante por su enfoque en calibracion de intervalos y evaluacion estadistica rigurosa con bootstrapping circular, aunque su naturaleza experimental y su limitada documentacion sobre datos de entrenamiento exigen cautela.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de serie temporal (derivado de mistralai/Timestral-5M) |
-| Parametros totales | 8.929.552 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventanas de 5 minutos hasta 1 hora, 12 horizontes) |
-| Tipos de cuantizacion | INT8 (runners Perf y Vol 1.0 citados); no se detallan mas formatos |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (derivado de mistralai/Timestral-5M, cuantizado) |
+| Parámetros totales | 8.929.552 |
+| Parámetros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (el modelo base aparece como cuantizado en los tags del Hub) |
+| Idiomas soportados | No disponible |
 | Licencia | mistral-modified-mit |
-| Formato de pesos | safetensors, ONNX (libreria onnxruntime) |
+| Formato de pesos | ONNX (librería onnxruntime) y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre mistralai/Timestral-5M, un transformer de prevision de series temporales de Mistral AI con 8,93 millones de parametros. Sobre esta base se ha realizado un ajuste fino orientado a producir 12 distribuciones cuantilicas de rentabilidad logaritmica acumulada en pasos de cinco minutos hasta una hora, ademas de una estimacion de volatilidad realizada derivada de los segundos momentos de las rentabilidades individuales. La salida se evalua mediante pinball loss en 21 cuantiles y 12 horizontes.
+La información disponible no detalla la arquitectura interna del modelo. Los metadatos indican que deriva de mistralai/Timestral-5M, un modelo base de 5 millones de parámetros para series temporales, y que se distribuye como modelo cuantizado en formato ONNX para ejecución con onnxruntime. No se especifica si la arquitectura es transformer, SSM u otra variante, ni el número de tokens de entrenamiento.
 
-El entrenamiento utiliza 47 caracteristicas contextuales segun se describe en la comparacion con LightGBM, que aprende escala y deriva sobre el mismo conjunto de caracteristicas. El autor indica que los datos de preentrenamiento podrian solaparse con los de evaluacion, aunque afirma que todas las fechas de test quedaron fuera del ajuste fino de Intra. No se especifica el numero de tokens ni la composicion exacta del dataset de ajuste. La validacion se realizo sobre 160.072 ventanas en 114 fechas de trading entre el 1 de julio y el 11 de diciembre de 2026, con 12 simbolos excluidos de todo el proceso de ajuste y seleccion (29.711 ventanas). La innovacion principal es el enfoque en calibracion distribucional con intervalos de confianza bootstrap y una puerta de validacion que exige cota superior de la diferencia de perdida por debajo de cero frente a cada comparador.
+Respecto al entrenamiento, la model card indica que el modelo se ajustó (fine-tuning) sobre datos de mercado y que todas las fechas de test quedaron fuera de ese ajuste. Se menciona el uso de 47 características contextuales compartidas con los comparadores (empirical y LightGBM). El modelo produce 12 horizontes de predicción con 21 cuantiles cada uno, y la pérdida reportada es el doble de la pérdida pinball promedio. No se documenta el uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en un modelo de forecasting. La superposición con datos de preentrenamiento del modelo base es desconocida según el propio autor.
 
 ## Capacidades
 
-- Prevision de rentabilidad logaritmica acumulada en 12 horizontes de cinco minutos hasta una hora para acciones y ETF estadounidenses en sesion regular.
-- Generacion de distribuciones cuantilicas (mediana e intervalos del 10 al 90 por ciento) en lugar de predicciones puntuales.
-- Estimacion de volatilidad realizada a una hora a partir de los segundos momentos de las rentabilidades de cinco minutos.
-- Clasificacion de regimen de riesgo: con un umbral ilustrativo de 50 puntos basicos de volatilidad realizada a una hora, el modelo marco el 26,9 por ciento de las ventanas, con tasas de incumplimiento observadas del 81,5 por ciento cuando marco y del 9,9 por ciento cuando no (ROC AUC de 0,940 global y 0,930 en simbolos excluidos).
-- Capacidad de ranking relativo de horas dentro de un mismo simbolo (AUC medio de 0,856 frente a la mediana realizada de test del propio simbolo).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de regresion de series temporales, no un LLM generativo.
-- Capacidades multilingues no aplicables.
-- Llamadas direccionales de trading deshabilitadas por el autor.
+- Predicción de retornos logarítmicos acumulados en pasos de cinco minutos hasta una hora (12 horizontes) para acciones y ETF estadounidenses en horario regular.
+- Generación de distribuciones de retorno mediante 21 cuantiles por horizonte, con intervalos de confianza (el intervalo central del 90% cubrió el 90,61% de los resultados en evaluación).
+- Estimación de volatilidad realizada a partir de los segundos momentos de los retornos individuales de cinco minutos.
+- Clasificación de riesgo de volatilidad: para un umbral ilustrativo de 50 pb a una hora, el modelo marcó el 26,9% de las ventanas con una tasa de incumplimiento observada del 81,5% cuando se marcaba y del 9,9% en caso contrario (ROC AUC de 0,940 global).
+- Capacidad de ranking relativo de horas dentro de un mismo símbolo (AUC medio de 0,856 frente a la mediana realizada del propio símbolo).
+- El timing direccional está deshabilitado según la model card.
+- No se documentan capacidades de generación de texto, código, visión, tool calling ni agentes, coherentes con su pipeline de time-series-forecasting.
 
 ## Casos de uso
 
-- Gestion de riesgo intraday en mesas de trading: el modelo proporciona intervalos del 10 al 90 por ciento de rentabilidad acumulada a una hora, utiles para dimensionar stops y limites de exposicion sin depender de una senal direccional.
-- Filtrado de regimen de volatilidad: con el umbral de 50 pb, el modelo identifica ventanas de alta volatilidad con una tasa de acierto del 81,5 por ciento, lo que permite activar protocolos de reduccion de tamano de posicion.
-- Evaluacion de estrategias de ejecucion: al predecir la distribucion de rentabilidad a 5, 15, 30 y 60 minutos, permite estimar el coste de oportunidad de distintos horizontes de ejecucion de ordenes.
-- Investigacion cuantitativa y backtesting: sirve como componente de un pipeline de simulacion historica para comparar estrategias de cobertura o de market making condicionadas a la volatilidad prevista.
-- Monitorizacion de carteras de ETF sectoriales: el modelo se aplico a ETF de energia, financieros, tecnologia y salud, permitiendo previsiones por sector a las 10:00 ET con observacion a las 11:00.
-- Benchmarking de modelos de prevision: el autor publica predicciones y puntuaciones por prevision en un dataset de benchmarks, lo que permite reproducir comparaciones frente a metodos empiricos y LightGBM.
-- Analisis de riesgo de cola: los cuantiles extremos (percentiles 10 y 90) permiten estimar la probabilidad de movimientos fuera de rango, como el observado el 11 de diciembre de 2026 a las 10:00 ET (+79,4 pb frente a un limite superior de +64,4 pb).
+- Gestión de riesgo intradía en mesas de trading: el modelo proporciona un pronóstico de volatilidad realizada a una hora que puede alimentar límites de exposición o alertas cuando la volatilidad prevista supera un umbral configurable, aprovechando la separación observada entre ventanas marcadas (81,5% de incumplimiento) y no marcadas (9,9%).
+- Evaluación retrospectiva de estrategias de volatilidad: los 12 horizontes con 21 cuantiles permiten construir intervalos de confianza para backtesting de estrategias que dependen de la distribución de retornos a 5, 15, 30 y 60 minutos.
+- Monitorización de liquidez y regímenes de mercado en ETF sectoriales: la model card muestra pronósticos a las 10:00 para ETF de energía, financieros, tecnología y salud, lo que permite comparar regímenes de volatilidad entre sectores en la misma sesión.
+- Investigación académica en forecasting financiero: el modelo sirve como referencia reproducible (formato ONNX, licencia abierta) para comparar métodos de predicción distribucional frente a baselines empíricos y LightGBM con las mismas 47 características.
+- Sistemas de alerta temprana en infraestructuras de datos de mercado: al ejecutarse con onnxruntime, puede integrarse en pipelines de ingesta de barras de cinco minutos para emitir pronósticos cada cinco minutos sin dependencias de GPU.
+- Análisis de riesgo de cartera a corto plazo: la estimación de volatilidad realizada a una hora puede agregarse entre símbolos para aproximar el riesgo agregado de una cesta de ETF durante la sesión.
+- Validación de modelos de trading direccional: aunque el timing direccional está deshabilitado, las distribuciones de retorno permiten evaluar si una señal direccional externa cae dentro de los intervalos previstos, usando el modelo como filtro de riesgo.
 
 ## Benchmarks y rendimiento
 
-Resultados en held-out sobre 160.072 ventanas y 114 fechas de trading (1 de julio a 11 de diciembre de 2026). La perdida es dos veces la pinball loss media en 21 cuantiles y 12 horizontes, en puntos basicos logaritmicos. La MAE de volatilidad mide el error absoluto de la mediana de volatilidad realizada. Menor es mejor; las diferencias negativas favorecen a Intra.
+Resultados en held-out: 160.072 ventanas en 114 fechas de trading del 1 de julio al 11 de diciembre de 2026. La cobertura del intervalo central del 90% fue del 90,61% y la dirección mediana fue correcta en el 49,90% de los retornos no nulos.
 
-| Comparador | Ventanas | Perdida Intra | Perdida par | Diferencia, IC 95% | MAE vol Intra | MAE vol par | Diferencia vol, IC 95% |
-|---|---:|---:|---:|---|---:|---:|---|
-| Empirico | 160.072 | 17,4978 | 17,6456 | [-0,183, -0,117] | 9,083 | 10,093 | [-1,097, -0,929] |
-| LightGBM | 160.072 | 17,4978 | 17,4688 | [-0,006, +0,067] | 9,083 | 9,082 | [-0,030, +0,035] |
-| Perf / Vol 1.0 | 2.046 | 17,8093 | 18,5819 | [-0,972, -0,580] | 9,080 | 10,762 | [-2,068, -1,357] |
+| Comparador | Ventanas | Pérdida Intra | Pérdida comparador | Diferencia (IC 95%) | MAE vol Intra | MAE vol comparador | Diferencia vol (IC 95%) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Empirical | 160.072 | 17,4978 | 17,6456 | [-0,183; -0,117] | 9,083 | 10,093 | [-1,097; -0,929] |
+| LightGBM | 160.072 | 17,4978 | 17,4688 | [-0,006; +0,067] | 9,083 | 9,082 | [-0,030; +0,035] |
+| Perf / Vol 1.0 | 2.046 | 17,8093 | 18,5819 | [-0,972; -0,580] | 9,080 | 10,762 | [-2,068; -1,357] |
 
-Cobertura del intervalo central del 90 por ciento: 90,61 por ciento global. Direccion mediana correcta en el 49,90 por ciento de rentabilidades no nulas.
+La pérdida es el doble de la pérdida pinball media en 21 cuantiles y 12 horizontes, en log basis points. Menor es mejor; las diferencias negativas favorecen a Intra.
 
-| Horizonte | Perdida de rentabilidad | Cobertura 90% | Direccion excluyendo empates | MAE vol RMS |
+| Horizonte | Pérdida de retorno | Cobertura 90% | Dirección sin empates | RMS MAE de volatilidad |
 |---|---:|---:|---:|---:|
 | 5 min | 7,851 | 90,30% | 51,52% | 8,349 |
 | 15 min | 12,875 | 90,99% | 50,48% | 9,223 |
 | 30 min | 17,664 | 90,66% | 49,85% | 10,135 |
 | 60 min | 23,980 | 90,90% | 49,57% | 11,967 |
 
-En los 12 simbolos excluidos de todo el ajuste y seleccion (29.711 ventanas) la cobertura fue del 91,01 por ciento.
+Los 12 símbolos excluidos de todo el ajuste tuvieron 29.711 ventanas y una cobertura del 91,01%. La puerta de validación exigía que el límite superior del intervalo de confianza de las diferencias de pérdida fuese inferior a cero frente a cada comparador, mejores estimaciones puntuales en símbolos no vistos y una cobertura agregada del 87–93%; según la model card, la distribución de retornos no superó dicha puerta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 dado el tamano de 8,93 millones de parametros; en INT8 aproximadamente 9 MB de pesos mas overhead de runtime.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090 o incluso CPU. Para despliegue de baja latencia en produccion se puede usar T4 o L4.
-- Cabe en GPU consumer y en CPU sin problema.
-- Opciones de despliegue: ONNX Runtime (libreria declarada), safetensors con frameworks compatibles; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles en la informacion proporcionada; dado el tamano, se espera latencia de milisegundos por ventana en GPU y de decenas de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 8,93 millones de parámetros y un repositorio de 0,1 GB, la huella es muy reducida y cabe en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU consumer (incluso integradas) es suficiente, y la ejecución con onnxruntime puede realizarse en CPU.
+- Cabe en GPU consumer: sí, con amplio margen.
+- Opciones de despliegue: onnxruntime (librería declarada), con pesos también en safetensors. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Crystal Intra Alpha | 8,93 M | 12 horizontes de 5 min hasta 1 h | Prevision distribucional intraday | mistral-modified-mit | Hugging Face (0 descargas) |
-| LightGBM (comparador del autor) | no disponible | mismas 47 caracteristicas | Regresion por gradiente boosting | no disponible | Comparador interno |
-| Perf / Vol 1.0 (Crystal) | no disponible | ventanas de 5 min | Runners INT8 de rentabilidad y volatilidad | mistral-modified-mit | Hugging Face (balllvin/crystal-intra-1.0) |
-| Empirico (comparador del autor) | no aplica | cuantiles historicos escalados | Estadistica descriptiva | no aplica | Comparador interno |
+| Crystal Intra Alpha | 8,93 M | No disponible | Pérdida 17,4978 (vs Empirical 17,6456; vs LightGBM 17,4688) | mistral-modified-mit | Hugging Face (39 descargas) |
+| Empirical (baseline) | No aplica | No aplica | Pérdida 17,6456; MAE vol 10,093 | No aplica | Baseline de la model card |
+| LightGBM (baseline) | No disponible | No aplica | Pérdida 17,4688; MAE vol 9,082 | No disponible | Baseline de la model card |
+| Perf / Vol 1.0 (modelos Crystal previos) | No disponible | No disponible | Pérdida 18,5819; MAE vol 10,762 | No disponible | Hugging Face (balllvin/crystal-intra-1.0) |
 
-No se dispone de comparacion con otros modelos publicos de prevision de series temporales financieras en la informacion proporcionada.
+Frente a los baselines, Intra mejora claramente a Empirical en pérdida y volatilidad, pero no supera a LightGBM en pérdida de retorno (la diferencia incluye el cero en su intervalo de confianza) y empata en MAE de volatilidad. Frente a los modelos previos Perf/Vol 1.0, la comparación se limita a 2.046 ventanas y los autores advierten de posible solapamiento de fechas.
 
 ## Limitaciones y advertencias
 
-- El modelo no supero la puerta de validacion para prevision distribucional segun el propio autor; es una version de investigacion, no un producto listo para produccion.
-- Las llamadas direccionales de trading estan deshabilitadas: la direccion mediana solo fue correcta en el 49,90 por ciento de los casos, practicamente aleatoria.
-- El intervalo del 90 por ciento puede romperse: el 11 de diciembre de 2026 a las 10:00 ET la rentabilidad observada (+79,4 pb) quedo fuera del limite superior (+64,4 pb), lo que recuerda que el borde de la banda no es un techo de precio.
-- Posible solapamiento entre datos de preentrenamiento y evaluacion, segun admite el autor; la comparacion con Perf y Vol 1.0 puede incluir fechas posteriores a su ajuste original (julio a octubre).
-- Las diferencias frente a LightGBM no son concluyentes: el intervalo de confianza de la diferencia de perdida cruza cero ([-0,006, +0,067]).
-- Las diferencias de volatilidad tipica entre simbolos pueden inflar el ROC AUC global (0,940); el AUC intra-simbolo es inferior (0,856).
-- Todas las cifras son simulaciones historicas, no resultados en vivo.
-- Restricciones de licencia: mistral-modified-mit, con nombre "other"; conviene revisar el archivo LICENSE antes de uso comercial.
-- Ambito limitado a acciones y ETF estadounidenses en sesion regular; no cubre otros mercados ni horarios extendidos.
-- Sin documentacion sobre sesgos, composicion del dataset de ajuste ni numero de tokens de entrenamiento.
+- La model card declara que la distribución de retornos no superó la puerta de validación y que el timing direccional está deshabilitado; no debe usarse para decisiones direccionales.
+- La dirección mediana solo fue correcta en el 49,90% de los retornos no nulos, prácticamente equivalente a azar.
+- El intervalo central del 90% no es un techo de precio: en el ejemplo del 11 de diciembre de 2026, el movimiento observado (+79,4 pb) quedó fuera del intervalo previsto a las 10:00 (-59,4 a +64,4 pb).
+- La superposición con los datos de preentrenamiento del modelo base es desconocida, lo que impide descartar fuga de información.
+- Las fechas de test posteriores a octubre pueden solaparse con los datos de ajuste de los modelos Perf y Vol 1.0, según la propia model card.
+- Todos los resultados son simulaciones históricas; no hay evidencia de rendimiento en vivo.
+- La licencia mistral-modified-mit impone condiciones adicionales respecto a MIT; deben revisarse antes de uso comercial.
+- El modelo solo cubre acciones y ETF estadounidenses en horario regular y horizontes de hasta una hora; no se documentan otros mercados ni idiomas.
+- El umbral relativo por símbolo (AUC 0,856) es solo para evaluación retrospectiva, no para uso operativo.
+- Riesgo de alucinación no aplica en el sentido habitual, pero sí el riesgo de sobreconfianza en distribuciones mal calibradas; la cobertura observada (90,61%) está cerca del nominal, pero las colas pueden fallar en episodios de estrés.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/balllvin/crystal-intra-alpha
 - Dataset de benchmarks: https://huggingface.co/datasets/balllvin/crystal-intra-benchmarks
-- Modelo Rolling Intra 1.0: https://huggingface.co/balllvin/crystal-intra-1.0
-- Video de sesion (19 segundos): https://huggingface.co/balllvin/crystal-intra-alpha/resolve/main/assets/session.mp4
-- Replay interactivo offline: https://huggingface.co/balllvin/crystal-intra-alpha/resolve/main/assets/Crystal.html?download=true
+- Modelo previo Rolling Intra 1.0: https://huggingface.co/balllvin/crystal-intra-1.0
+- Vídeo de sesión: https://huggingface.co/balllvin/crystal-intra-alpha/resolve/main/assets/session.mp4
+- Replay interactivo: https://huggingface.co/balllvin/crystal-intra-alpha/resolve/main/assets/Crystal.html?download=true
 - Modelo base: https://huggingface.co/mistralai/Timestral-5M

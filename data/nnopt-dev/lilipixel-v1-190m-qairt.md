@@ -2,103 +2,96 @@
 
 ## Resumen
 
-LiliPixel-V1-190M-QAIRT es un port optimizado de LiliPixel-V1-190M, un modelo de difusion texto-a-imagen especializado en pixel art, compilado para ejecutarse en la NPU Hexagon HTP v81 del Snapdragon 8 Elite Gen 5 (SM8850) mediante el runtime Qualcomm QAIRT. Lo desarrolla nnopt-dev (job NN-D2551C) a partir del modelo original de Pinkstack, combinando un codificador de texto MongoDB/voyage-4-nano con un modelo de difusion de 190M de parametros.
+LiliPixel-V1-190M-QAIRT es un port optimizado de LiliPixel-V1-190M, un modelo de generacion de pixel art (texto a imagen) de 190 millones de parametros desarrollado originalmente por Pinkstack y adaptado por nnopt-dev para ejecutarse en la NPU Hexagon v81 del Snapdragon 8 Elite Gen 5 (SM8850), el chip del Samsung Galaxy S26+. El modelo genera imagenes pixel art de 16x16, 32x32 y 64x64 con fondo transparente a partir de un prompt de texto, y este repositorio incluye los cuatro binarios de contexto QNN (text encoder y un modelo de difusion por tamano de imagen) junto con un runner en C++ para Android.
 
-El repositorio no contiene pesos en formato generico (safetensors o GGUF), sino cuatro binarios de contexto QNN (te.bin, dit16.bin, dit32.bin y dit64.bin) listos para el backend HTP de Qualcomm, junto con un runner en C++ para Android. El modelo genera imagenes pixel art de 16x16, 32x32 y 64x64 (con fondo transparente en 16x16 y 32x32), cuatro imagenes simultaneas en 5,1 s (16x16, 30 pasos, telefono frio) o 7,3 s (telefono caliente).
-
-Su relevancia radica en demostrar inferencia de difusion completamente en NPU de movil con precision fp16, con un pico de memoria de 685 MB y un tiempo de carga de 1,55 s, verificado en un Samsung Galaxy S26+ real frente al codigo de referencia del modelo original.
+El port combina el modelo base Pinkstack/LiliPixel-V1-190M con el text encoder MongoDB/voyage-4-nano (Apache 2.0) y se distribuye bajo licencia OpenMDW 1.1. La relevancia principal es la ejecucion completamente on-device en un movil de consumo: 4 imagenes de 32x32 en 28,7 s (30 pasos), con un pico de memoria de 1.159 MB y precision fp16, verificado contra el codigo de referencia con una similitud coseno minima de 0,996.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (DiT) para texto-a-imagen con codificador de texto voyage-4-nano; compilado a binarios de contexto QNN para NPU Hexagon HTP v81 |
-| Parametros totales | 190M (segun el nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Modelo de difusion (DiT) para texto a imagen con text encoder MongoDB/voyage-4-nano |
+| Parametros totales | 190M (modelo base LiliPixel-V1-190M) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 (pesos y activaciones); sin cuantizacion int8/int4 publicada |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (modelo); Apache 2.0 (codificador de texto MongoDB/voyage-4-nano); runtime QAIRT bajo licencia de Qualcomm |
-| Formato de pesos | Binarios de contexto QNN (te.bin, dit16.bin, dit32.bin, dit64.bin); no safetensors ni GGUF |
+| Tipos de cuantizacion | fp16 (pesos y activaciones); binarios de contexto QNN para HTP |
+| Idiomas soportados | no disponible (prompts en ingles en los ejemplos) |
+| Licencia | OpenMDW 1.1 (modelo base); text encoder Apache 2.0; runtime QAIRT bajo licencia de Qualcomm |
+| Formato de pesos | Binarios de contexto QNN (te.bin, dit16.bin, dit32.bin, dit64.bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de difusion con un codificador de texto (MongoDB/voyage-4-nano, Apache 2.0) y un modelo de difusion de 190M de parametros (denominado DiT en los nombres de los binarios dit16/dit32/dit64). En el port, el codificador de texto, el modelo de difusion, la guia (guidance) y los pasos de muestreo se ejecutan en la NPU; la CPU tokeniza y ejecuta el bucle de pasos.
+El modelo base LiliPixel-V1-190M es un modelo de difusion con arquitectura DiT (Diffusion Transformer) especializado en pixel art, con 190 millones de parametros. El text encoder es MongoDB/voyage-4-nano. Este repositorio no contiene los pesos originales en safetensors, sino los binarios compilados por nnopt para el backend QNN HTP de Qualcomm (QAIRT 2.50.0.260828), en precision fp16.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de este repositorio es la compilacion a binarios de contexto QNN con precision fp16 para el backend HTP de Qualcomm, con un runner C++ propio, verificado contra el codigo de referencia del modelo original con un umbral de coseno >= 0,99 y error relativo <= 10%.
+La optimizacion realizada por nnopt sobre el port inicial (job NN-D2551C) consiste en fusionar los pesos de atencion (proyecciones query, key y value y rotary embedding plegados en los pesos, con una transposicion de cabezas) para los tres tamanos de imagen, y cargar los grafos en paralelo, lo que reduce el tiempo de generacion de 4 imagenes de 32x32 de 34,6 s a 28,7 s a costa de un mayor pico de memoria (1.159 MB frente a 684 MB). No hay informacion disponible sobre el dataset de entrenamiento, numero de tokens ni si se uso RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes pixel art a partir de texto en resoluciones de 16x16, 32x32 y 64x64.
-- Fondo transparente en las salidas de 16x16 y 32x32.
-- Generacion por lotes de cuatro imagenes simultaneas.
-- Inferencia on-device en NPU de movil (Snapdragon 8 Elite Gen 5, Hexagon HTP v81) con Android 16.
-- Ejecucion con precision fp16 en pesos y activaciones.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio.
+- Generacion de imagenes pixel art a partir de prompts de texto en tres resoluciones: 16x16, 32x32 y 64x64.
+- Fondo transparente en las resoluciones 16x16 y 32x32.
+- Ejecucion completa on-device en NPU Hexagon HTP v81 (text encoder, difusion, guidance y pasos de muestreo en NPU; tokenizacion y bucle de pasos en CPU).
+- Inferencia por lotes: 4 imagenes simultaneas.
+- No dispone de soporte de tool calling, agentes, vision de entrada ni capacidades multilingues documentadas.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos retro: el modelo produce pixel art de 16x16 y 32x32 con fondo transparente, directamente utilizable como sprite en motores 2D, y puede ejecutarse en el propio telefono sin conexion.
-- Prototipado rapido de assets en movil: un desarrollador puede escribir un prompt en el dispositivo y obtener cuatro variantes en 5-7 s (16x16) para iterar sobre disenos antes de exportarlos.
-- Aplicaciones Android offline de creacion de arte: integracion del runner C++ y los binarios QNN en una app que genere iconos o avatares pixel art sin depender de la nube.
-- Demostracion de inferencia en NPU: caso de referencia para evaluar el rendimiento de difusion fp16 en Hexagon HTP v81 con 685 MB de pico de memoria.
-- Generacion de avatares o emoticonos: las salidas de 32x32 con transparencia encajan en iconos de perfil o stickers de mensajeria.
-- Pruebas de portabilidad de modelos: el repositorio sirve como plantilla (fetch.sh, build.sh, deploy.sh) para portar otros modelos de difusion a QAIRT y validarlos con el kit de verificacion de nnopt.
+- Generacion de sprites para videojuegos indie: el modelo produce pixel art de 16x16 y 32x32 con fondo transparente directamente en el movil, adecuado para prototipado rapido de assets sin depender de un servidor.
+- Creacion de iconos y avatares en aplicaciones Android: la ejecucion en NPU con 28,7 s para 4 imagenes de 32x32 permite generar iconos personalizados on-device sin enviar prompts a la nube.
+- Prototipado de assets en dispositivos sin conectividad: al no requerir red, es util en entornos offline o con requisitos de privacidad donde el prompt no debe salir del dispositivo.
+- Demostraciones de inferencia en NPU para desarrolladores: el repositorio incluye runner C++, scripts de build y verificacion, util como referencia para portar otros modelos a QAIRT.
+- Generacion de arte pixelado para redes sociales o mensajeria: imagenes de 64x64 en 51,6 s (50 pasos) para stickers o emojis personalizados.
+- Evaluacion de rendimiento de hardware movil: los benchmarks incluidos (latencia, memoria pico, estabilidad tras 13 minutos de uso continuo al 99,6%) sirven para comparar la NPU del SM8850 frente a otras plataformas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (FID, CLIP score, MMLU, etc.) en la informacion disponible. Los unicos datos de rendimiento publicados son mediciones de inferencia verificadas en un Samsung Galaxy S26+:
-
 | Metrica | Valor |
 |---|---|
-| Tiempo para 4 imagenes, 16x16 (30 pasos), telefono caliente | 7,3 s |
-| Tiempo para 4 imagenes, 16x16 (30 pasos), telefono frio | 5,1 s |
-| Tiempo para 4 imagenes, 32x32 (30 pasos), telefono caliente | 33,5 s |
-| Tiempo para 4 imagenes, 32x32 (30 pasos), telefono frio | 26,7 s |
-| Tiempo para 4 imagenes, 64x64 (50 pasos), telefono caliente | 57,2 s |
-| Tiempo para 4 imagenes, 64x64 (50 pasos), telefono frio | 46,6 s |
-| Tiempo de carga | 1,55 s |
-| Memoria pico | 685 MB |
-| Verificacion de fidelidad | Coseno >= 0,99, error relativo <= 10% frente al codigo de referencia |
+| 4 imagenes 16x16 (30 pasos) | 7,1 s |
+| 4 imagenes 32x32 (30 pasos) | 28,3 s (28,7 s en comparativa lado a lado) |
+| 4 imagenes 64x64 (50 pasos) | 51,6 s |
+| Tiempo de carga | 1,33 s |
+| Memoria pico | 1.222 MB (1.159 MB en la comparativa) |
+| Similitud coseno minima vs. referencia | 0,996 |
+| Error relativo maximo | 10% |
+| Estabilidad tras 13 min de uso continuo | 99,6% de la velocidad inicial |
+
+No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo obligatorio: telefono con Snapdragon SM8850 (probado en Samsung Galaxy S26+, Android 16); no funciona en otras NPU ni en GPU generica con este repositorio.
-- Memoria: pico de 685 MB en el dispositivo durante la inferencia.
-- Host de compilacion: Linux x86-64 o macOS arm64 con bash, curl, git, python3 y unzip; NDK r27d y QAIRT 2.50.0.260828 (2,6 GB) descargados por build.sh.
-- Despliegue: adb sobre el telefono; runner C++ propio con backend QNN HTP y binarios de contexto.
-- Opciones alternativas: existe una version GPU OpenCL del mismo modelo (LiliPixel-V1-190M-OpenCL) mas cercana al original; para el modelo original sin port, consultar Pinkstack/LiliPixel-V1-190M.
-- No cabe en GPU de consumo mediante este repositorio, ya que los pesos solo se distribuyen como binarios QNN para Hexagon; no hay versiones GGUF, vLLM, llama.cpp, Ollama ni TGI publicadas.
-- Latencia y throughput: 4 imagenes en 5,1-7,3 s a 16x16, 26,7-33,5 s a 32x32 y 46,6-57,2 s a 64x64, segun temperatura del telefono y numero de pasos.
+- Dispositivo obligatorio: movil con Snapdragon SM8850 (probado en Samsung Galaxy S26+, Android 16, NPU Hexagon HTP v81).
+- Memoria: pico de 1.222 MB durante la inferencia.
+- Runtime: Qualcomm QAIRT 2.50.0.260828 (backend QNN HTP, binarios de contexto) y runner C++ propio.
+- Host de compilacion: Linux x86-64 o macOS arm64 con bash, curl, git, python3, unzip, NDK r27d y adb.
+- No es ejecutable en GPU consumer (RTX 4090, etc.) ni en A100/H100: los binarios estan compilados especificamente para la NPU Hexagon. Existe una version GPU OpenCL separada (LiliPixel-V1-190M-OpenCL).
+- Opciones de despliegue: scripts fetch.sh, build.sh y deploy.sh con adb; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion / tarea | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LiliPixel-V1-190M-QAIRT | 190M | Pixel art 16x16, 32x32, 64x64; NPU SM8850 | no disponible | OpenMDW 1.1 | Binarios QNN + runner Android |
-| LiliPixel-V1-190M (original, Pinkstack) | 190M | Pixel art texto-a-imagen | no disponible | OpenMDW 1.1 | Pesos del modelo original en Hugging Face |
-| LiliPixel-V1-190M-OpenCL (nnopt-dev) | 190M | Pixel art; GPU via OpenCL | no disponible | OpenMDW 1.1 | Port GPU OpenCL |
-| MongoDB/voyage-4-nano | no disponible | Codificador de texto (componente) | no disponible | Apache 2.0 | Hugging Face |
+| LiliPixel-V1-190M-QAIRT | 190M | no disponible | 28,7 s / 4 img 32x32 en NPU SM8850 | OpenMDW 1.1 | Hugging Face (port nnopt) |
+| LiliPixel-V1-190M (base) | 190M | no disponible | no disponible | OpenMDW 1.1 | Hugging Face (Pinkstack) |
+| LiliPixel-V1-190M-OpenCL | 190M | no disponible | no disponible | OpenMDW 1.1 | Hugging Face (port GPU nnopt) |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+No se dispone de datos de otros modelos de pixel art comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo funciona en telefonos con Snapdragon SM8850 (Hexagon HTP v81); no es portable a otras NPU, GPU o CPU sin recompilar.
-- Los pesos solo se distribuyen como binarios de contexto QNN en fp16; no hay safetensors, GGUF ni versiones cuantizadas para otros runtimes.
-- El runtime QAIRT de Qualcomm no se incluye en el repositorio; build.sh lo descarga bajo la licencia de Qualcomm, con las restricciones que esta imponga.
-- La licencia OpenMDW 1.1 del modelo y la Apache 2.0 del codificador de texto deben respetarse por separado; revisar LICENSE y NOTICE antes de uso comercial.
-- El rendimiento depende de la temperatura del dispositivo: los tiempos en telefono caliente son entre un 20% y un 43% superiores a los de telefono frio.
-- No se documentan sesgos, idiomas soportados ni calidad de generacion mas alla de la verificacion de fidelidad frente al modelo original.
-- La resolucion maxima es 64x64, insuficiente para aplicaciones que requieran imagenes de mayor tamano.
-- No hay informacion sobre el dataset de entrenamiento ni sobre riesgos de alucinacion o contenido inapropiado generado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- El modelo solo funciona en hardware Snapdragon SM8850 con NPU Hexagon v81; no es portable a otras plataformas sin recompilar.
+- La licencia OpenMDW 1.1 impone condiciones que deben revisarse antes de uso comercial; el runtime QAIRT de Qualcomm tiene licencia propia y no se incluye en el repositorio.
+- El text encoder MongoDB/voyage-4-nano es Apache 2.0, con obligaciones de atribucion.
+- No hay informacion sobre sesgos, riesgo de alucinacion visual ni calidad percibida de las imagenes generadas.
+- El pico de memoria de la version optimizada (1.159-1.222 MB) es mayor que el del port inicial (684 MB) por la carga paralela de grafos.
+- La resolucion maxima es 64x64 y solo hay fondo transparente en 16x16 y 32x32.
+- Los prompts de ejemplo estan en ingles; no se documenta soporte multilingue.
+- El repositorio tiene 42 descargas y 0 likes, por lo que la validacion comunitaria es minima.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nnopt-dev/LiliPixel-V1-190M-QAIRT
-- Modelo original: https://huggingface.co/Pinkstack/LiliPixel-V1-190M
+- Repositorio Hugging Face: https://huggingface.co/nnopt-dev/LiliPixel-V1-190M-QAIRT
+- Modelo base: https://huggingface.co/Pinkstack/LiliPixel-V1-190M
+- Text encoder: https://huggingface.co/MongoDB/voyage-4-nano
 - Version GPU OpenCL: https://huggingface.co/nnopt-dev/LiliPixel-V1-190M-OpenCL
-- Codificador de texto: https://huggingface.co/MongoDB/voyage-4-nano
-- Plataforma nnopt: https://nnopt.dev
 - Carpeta del port: https://huggingface.co/nnopt-dev/LiliPixel-V1-190M-QAIRT/tree/main/sm8850-npu-fp16
+- Plataforma nnopt: https://nnopt.dev

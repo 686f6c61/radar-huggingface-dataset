@@ -2,108 +2,89 @@
 
 ## Resumen
 
-Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000 es un checkpoint intermedio de ajuste supervisado (SFT) sobre el modelo base abdukuzi45/Qwen3.5-4B-Amharic-CPT-Full, publicado por abdukuzi45. Se trata de un modelo multimodal de tipo image-text-to-text con 4.741.785.088 parametros (aproximadamente 4,7 mil millones) y arquitectura Qwen3.5, orientado a mejorar el rendimiento en amharico y en ingles.
+Kuzi Qwen3.5-4B-Amharic-SFT-16K-Step6000 es un checkpoint intermedio de ajuste supervisado (SFT) desarrollado por el usuario abdukuzi45 sobre una base derivada de Qwen3.5-4B. El modelo está orientado a conversación multimodal (texto e imagen) en amárico e inglés, con especial énfasis en la mejora del amárico mediante una fase previa de preentrenamiento continuado sobre el modelo base.
 
-El modelo es relevante como material de experimentacion y evaluacion: no es un ajuste SFT completado ni un asistente certificado para produccion. El entrenamiento se interrumpio en el paso 6.000 (de un plan de una epoca completa), con aproximadamente el 24,09% de la epoca planificada sin procesar segun el ultimo registro. La publicacion incluye los pesos completos en safetensors, tokenizer, plantilla de chat y el modulo de vision heredado del modelo base, aunque la parte visual no fue entrenada en esta fase.
+Se trata de un modelo de aproximadamente 4.740 millones de parámetros publicado como checkpoint autónomo (incluye pesos, tokenizador y plantilla de chat, sin necesidad de descargar adaptadores ni el modelo base). Su relevancia radica en ser uno de los pocos modelos abiertos que combinan capacidades multimodales de la familia Qwen3.5 con soporte real de amárico, un idioma escasamente cubierto en el ecosistema open source.
 
-La licencia es Apache 2.0 y el pipeline declarado es image-text-to-text, con soporte para amharico (am) e ingles (en). El tamano del repositorio es de 9,5 GB.
+El autor advierte explícitamente de que el entrenamiento SFT quedó inacabado por pérdida de acceso al entorno de entrenamiento (GPU de 96 GB VRAM en Molab) tras un uso prolongado. Por tanto, debe considerarse un artefacto experimental o de investigación más que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (transformer multimodal, clase `Qwen3_5ForConditionalGeneration`) |
+| Arquitectura | Transformer multimodal (familia Qwen3.5, texto e imagen); detalles internos no disponibles |
 | Parametros totales | 4.741.785.088 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible como valor validado; la configuracion de posicion maxima del modelo no se considera una afirmacion validada de longitud de contexto. La receta de entrenamiento uso una longitud maxima de secuencia de 16.384 tokens |
-| Tipos de cuantizacion | no disponible (el repositorio publica safetensors completos; se menciona GGUF solo como advertencia sobre vision) |
-| Idiomas soportados | am (amharico), en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 9,5 GB |
-| Modelo base | abdukuzi45/Qwen3.5-4B-Amharic-CPT-Full |
-| Dataset de SFT | abdukuzi45/qwen35-4b-advanced-sft-16k-v1 |
-| Paso de entrenamiento publicado | 6.000 (optimizer step) |
-| Filas de entrenamiento vistas en el checkpoint | 87.147 (2.350 en amharico; 84.797 en ingles) |
-| Ultimo paso registrado del run (no corresponde a estos pesos) | 6.475; progreso de epoca 75,9081% |
-| Estado del run | crashed (registrado el 2026-12-09 20:08:11 UTC) |
+| Longitud de contexto | no disponible (la longitud de secuencia de entrenamiento SFT fue de 16.384 tokens) |
+| Tipos de cuantizacion | GGUF (varias precisiones; Q4_K_M recomendada como punto de partida) y safetensors en precisión completa |
+| Idiomas soportados | am (amárico), en (inglés) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo principal) y GGUF (repo separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen3.5 multimodal, implementada en Transformers mediante `Qwen3_5ForConditionalGeneration`, e incluye pesos de vision heredados del modelo base. La receta de SFT planifico una epoca, con barajado global sin reemplazo, sin sobremuestreo por idioma, semilla 42 y longitud maxima de secuencia de entrenamiento de 16.384 tokens. Se uso una tasa de aprendizaje constante de 1e-6, AdamW con betas (0,9, 0,95), weight decay 0,1, gradient clipping 1,0, z-loss 0,0001 y un objetivo nominal de 65.536 tokens de asistente por actualizacion de optimizador, con filas sin empaquetar (un-packed rows). La politica de ejecucion permitia hasta 16 filas adyacentes del mismo idioma con un presupuesto de tokens con relleno de 32.768 y filas de mas de 8.192 a batch size 1.
+El modelo pertenece a la familia Qwen3.5 y se distribuye con pipeline `image-text-to-text`, lo que implica una torre de visión acoplada a un modelo de lenguaje. El checkpoint publicado es un ajuste supervisado (SFT) sobre `abdukuzi45/Qwen3.5-4B-Amharic-CPT-Full`, un modelo que a su vez pasó por una fase de preentrenamiento continuado (CPT) en amárico. No se dispone de detalles sobre el número de capas, atención, mecanismos de decodificación especulativa ni otras innovaciones internas de la arquitectura.
 
-Los tensores base nativos se guardaron en F32, con ejecucion en BF16 y pesos maestros/momentos en FP32. Ni la vision ni el MTP (multi-token prediction) fueron entrenados en esta fase. Los metadatos de exportacion de origen reportan 396 tensores de texto modificados, dato que no constituye una medida de calidad ni un recuento de parametros. El entrenamiento se interrumpio en el paso 6.000; el ultimo run registrado tenia aproximadamente un 24,09% de la epoca planificada sin procesar, y el checkpoint publicado es anterior a esa ultima medicion, por lo que el trabajo restante es mayor. El modelo puede reanudarse desde el checkpoint fuente original con su estado de optimizador/RNG/cursor de datos, sujeto a disponibilidad de codigo y computo compatibles.
+El entrenamiento SFT se realizó con el dataset `abdukuzi45/qwen35-4b-advanced-sft-16k-v1`, con una longitud de secuencia de 16.384 tokens, y se detuvo en el paso 6000 por restricciones de acceso al hardware. Según la model card, los pesos de visión se heredaron del modelo base y no se entrenaron durante esta etapa de SFT. No se especifica el volumen total de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en amharico e ingles.
-- Procesamiento multimodal de entrada image-text-to-text (pipeline declarado), con pesos de vision heredados; la competencia visual tras el SFT de texto no ha sido evaluada.
-- Ajuste supervisado (SFT) sobre un dataset de conversacion de 16K de contexto maximo de entrenamiento.
-- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
-- Capacidades multilingues limitadas a amharico e ingles segun los metadatos.
-- Modo de razonamiento (thinking): no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Generación de texto conversacional en amárico e inglés.
+- Procesamiento de imágenes junto con texto (pipeline `image-text-to-text`), aunque la torre de visión no fue ajustada en esta etapa.
+- Razonamiento y respuesta a instrucciones derivados del modelo base Qwen3.5.
+- Capacidades de código y matemáticas heredadas del modelo base (no verificadas específicamente en amárico).
+- Soporte de conversación multi-turno mediante la plantilla de chat incluida.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Experimentacion con ajuste SFT en amharico: util como checkpoint intermedio para estudiar la evolucion de la perdida de validacion en amharico e ingles (CE de 1,107173 a 0,847743 en amharico y de 0,512967 a 0,408690 en ingles) y para comparar recetas de entrenamiento.
-- Evaluacion de modelos multilingues de bajo recurso: sirve como punto de partida para medir la brecha de rendimiento entre amharico e ingles en tareas de generacion y para disenar conjuntos de evaluacion propios.
-- Investigacion sobre reanudacion de entrenamientos interrumpidos: el repositorio documenta la linea de linaje exacta (revision del checkpoint fuente, paso 6.000, estado del optimizador en el origen), lo que facilita reproducir y continuar el entrenamiento.
-- Prototipado de asistentes conversacionales en amharico: puede usarse en entornos de desarrollo para probar plantillas de chat y flujos multi-turno, siempre con evaluacion previa de prompts y con instrucciones de identidad a nivel de aplicacion.
-- Base para ajustes posteriores (continuar SFT o aplicar DPO/RLHF): al ser un checkpoint intermedio con pesos completos en safetensors, es adecuado como punto de partida para fases adicionales de alineamiento.
-- Pruebas de integracion multimodal: permite validar el pipeline image-text-to-text y la carga de `AutoProcessor` y `Qwen3_5ForConditionalGeneration` en entornos de investigacion, teniendo en cuenta que la parte visual no fue entrenada.
-- Evaluacion de riesgos y alucinacion: util para estudiar comportamientos indeseados (repeticiones, afirmaciones incorrectas de identidad, sesgos) en modelos parcialmente entrenados antes de llevarlos a produccion.
+- Investigación lingüística en amárico: evaluación de modelos abiertos para idiomas de bajos recursos, comparando la calidad del amárico antes y después de las fases CPT y SFT.
+- Prototipado de asistentes conversacionales en amárico: el modelo puede gestionar diálogos multi-turno con la plantilla de chat incluida, útil para experimentar con interfaces de atención al cliente en amárico antes de invertir en un modelo más grande.
+- Traducción asistida amárico-inglés: como base para pipelines de traducción o generación de datos sintéticos en amárico, verificando siempre las salidas por las limitaciones de fluidez señaladas por el autor.
+- Experimentos de visión-lenguaje: al incluir la torre de visión heredada, permite probar tareas de descripción de imágenes o VQA con instrucciones en inglés y amárico, aunque sin garantías de calidad en amárico para la parte visual.
+- Fine-tuning posterior: al ser un checkpoint intermedio con licencia Apache-2.0, sirve como punto de partida para continuar el SFT con más datos o más pasos, aprovechando que ya incorpora la fase CPT en amárico.
+- Despliegue en entornos con recursos limitados: la versión GGUF (Q4_K_M) permite ejecutar el modelo en equipos de consumo para demos y pruebas de concepto con llama.cpp u Ollama.
+- Generación de material educativo en amárico: borradores de textos, preguntas y respuestas o resúmenes que después revisa un hablante nativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye unicamente valores de perdida de entropia cruzada (CE, en nats por token objetivo, menor es mejor) procedentes del estado de entrenamiento guardado en el paso 6.000, no de una evaluacion independiente:
-
-| Ambito | CE baseline SFT | CE paso 6.000 |
-|---|---:|---:|
-| Validacion amharico | 1,107173 | 0,847743 |
-| Validacion ingles | 0,512967 | 0,408690 |
-| Diagnostico de identidad en amharico | 2,039925 | 1,419801 |
-| Diagnostico de identidad en ingles | 3,033462 | 1,951638 |
-
-Los diagnosticos de identidad son perdidas por token, no precision de respuesta de identidad, y no establecen una autoidentificacion fiable. La validacion se uso en el entrenamiento y en la seleccion de checkpoints, por lo que no constituye una prueba ciega independiente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo de 4,74 mil millones de parametros en BF16 requiere aproximadamente 9,5 GB solo para pesos, mas memoria para el contexto y el modulo de vision; en cuantizacion de 8 bits o 4 bits el requisito baja sustancialmente, pero no se han publicado cifras oficiales.
-- GPU recomendadas: no disponible. No se especifican GPU concretas (A100, H100, RTX 4090, etc.) en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada. El autor menciona que el entrenamiento se interrumpio por perdida de acceso a GPU de Colab, lo que sugiere que el entrenamiento se realizo en entornos de consumo o de acceso limitado, pero no se documenta la inferencia.
-- Opciones de despliegue: Transformers con una version que soporte `Qwen3_5ForConditionalGeneration` (la receta de entrenamiento registra Transformers 5.5.4) y un stack de Torch compatible. La carga estandar de safetensors no requiere ejecutar codigo Python del repositorio. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Nota sobre GGUF: un archivo GGUF solo de texto no proporciona vision; los runtimes compatibles necesitan tambien el archivo del proyector multimodal/encoder de vision (`mmproj`) y soporte de preprocesamiento.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión completa (bf16/fp16): aproximadamente 9,5 GB solo para pesos, más overhead de contexto y activaciones; se recomienda al menos 16 GB.
+- Con cuantización GGUF Q4_K_M: aproximadamente 3 GB de pesos, más el `mmproj` F32 para visión; cabe en GPUs de consumo de 8 GB o superiores.
+- GPU recomendadas: para precisión completa, RTX 4090 (24 GB), A100 o H100; para cuantización Q4_K_M, RTX 3060/4060 (8-12 GB) o superiores.
+- Entrenamiento: el autor utilizó una GPU con 96 GB de VRAM (entorno Molab), lo que da una referencia del requisito para SFT con secuencias de 16.384 tokens.
+- Opciones de despliegue: transformers (repo principal con safetensors), llama.cpp y Ollama (repo GGUF), así como servidores compatibles con endpoints de Hugging Face (`endpoints_compatible` en los tags).
+- Latencia y throughput: no disponibles; el autor sugiere temperature 0,6-0,7 y entre 1.024 y 2.048 tokens de salida como configuración inicial.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento independientes de este checkpoint, por lo que la comparativa se limita a caracteristicas estructurales. Los modelos comparables de la misma categoria (multimodales de ~4B con soporte multilingue) no se detallan en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Estado |
+|---|---|---|---|---|---|
+| Kuzi Qwen3.5-4B-Amharic-SFT-16K-Step6000 | 4,74 B | no disponible | am, en | Apache-2.0 | Checkpoint intermedio, SFT inacabado |
+| Qwen3.5-4B (base original) | ~4 B | no disponible en la informacion | multilingüe (según Qwen) | Apache-2.0 (según Qwen) | Modelo oficial completo |
+| abdukuzi45/Qwen3.5-4B-Amharic-CPT-Full | ~4 B | no disponible | am, en | Apache-2.0 | Fase CPT previa al SFT |
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000 | 4,74B | no validado (entrenamiento a 16K) | Apache 2.0 | Checkpoint intermedio, entrenamiento interrumpido |
-| Qwen3.5-4B-Amharic-CPT-Full (modelo base) | no disponible | no disponible | no disponible | Modelo base de CPT |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks que permitan comparar el rendimiento efectivo frente a alternativas; la comparativa se limita a parámetros, licencia y estado de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Checkpoint intermedio e incompleto: el entrenamiento SFT se interrumpio en el paso 6.000 con aproximadamente un 24,09% de la epoca planificada sin procesar; no es un ajuste completado ni un asistente certificado para produccion.
-- Autoidentificacion poco fiable: el modelo puede dar respuestas incorrectas sobre su identidad, nombre o autor; los diagnosticos de identidad son perdidas por token y no garantizan respuestas correctas. Se recomienda usar instrucciones de identidad a nivel de aplicacion.
-- Riesgo de alucinacion, repeticion y respuestas sesgadas o inseguras, segun advierte el propio autor; la interrupcion del entrenamiento puede contribuir a estas limitaciones, pero completar la epoca no garantiza corregirlas.
-- Vision no entrenada: los pesos de vision se heredan del modelo base, pero la competencia en imagen, video, contexto largo o produccion no ha sido evaluada.
-- Contexto largo no validado: la configuracion de posicion maxima del modelo no constituye una afirmacion validada de longitud de contexto; la receta de entrenamiento uso 16.384 tokens como maximo.
-- Idiomas limitados a amharico e ingles; no se documenta soporte para otras lenguas.
-- Sin benchmarks independientes: no hay resultados publicados de MMLU, HumanEval, GSM8K ni similares; los valores de CE provienen del estado de entrenamiento y no de una prueba ciega.
-- Licencia Apache 2.0: permite uso comercial, pero el estado incompleto del modelo y la ausencia de evaluacion de calidad hacen desaconsejable su despliegue en produccion sin validacion propia.
-- Sin prueba de humo de generacion fresca: la publicacion no ha realizado una prueba de generacion nueva; se recomienda evaluar prompts propios antes de cualquier despliegue.
-- Compatibilidad de codigo: requiere una version de Transformers que soporte `Qwen3_5ForConditionalGeneration` (registrada 5.5.4) y un stack de Torch compatible.
+- El SFT está explícitamente inacabado: el entrenamiento se interrumpió en el paso 6000 por pérdida de acceso al hardware.
+- La fluidez en amárico ha mejorado, pero no es consistentemente nativa según el propio autor.
+- La autoidentificación del modelo puede ser incorrecta; no debe confiarse en sus respuestas sobre su propia identidad.
+- Riesgo de alucinación: el autor recomienda verificar de forma independiente la información importante.
+- Riesgo de repetición en la generación; el autor sugiere detener la generación y reiniciar la conversación si aparece.
+- La torre de visión no fue entrenada en esta etapa: los pesos visuales son los heredados del modelo base y su comportamiento en amárico no está garantizado.
+- Licencia Apache-2.0: permite uso comercial, pero el estado de entrenamiento incompleto desaconseja su uso en producción sin validación previa.
+- No hay información sobre sesgos, cobertura de contextos largos ni evaluación cuantitativa de calidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000
-- Modelo base: https://huggingface.co/abdukuzi45/Qwen3.5-4B-Amharic-CPT-Full
+- Modelo en Hugging Face: https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000
+- Versión GGUF: https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000-GGUF
+- Modelo base (CPT en amárico): https://huggingface.co/abdukuzi45/Qwen3.5-4B-Amharic-CPT-Full
 - Dataset de SFT: https://huggingface.co/datasets/abdukuzi45/qwen35-4b-advanced-sft-16k-v1
-- Checkpoint fuente citado en la model card: `abdukuzi45/Kuzi-Qwen3.5-4B-SFT-16K-standalone-v4` (revision `b7cff028a7d014e040572eee35ae36c2b1b5bf86`)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Notas técnicas de la release: https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000/blob/main/provenance/detailed-release-notes.md
+- Licencia: https://huggingface.co/abdukuzi45/Kuzi-Qwen3.5-4B-Amharic-SFT-16K-Step6000/blob/main/LICENSE

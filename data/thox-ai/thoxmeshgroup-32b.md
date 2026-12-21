@@ -1,101 +1,97 @@
 # Thox-ai/ThoxMeshGroup-32B
 
 ## Resumen
+ThoxMeshGroup-32B es un empaquetado de Qwen/Qwen3-32B (modelo denso de 32B parámetros de Alibaba Cloud) publicado por Thox-ai. No es un modelo entrenado por THOX: los pesos son idénticos a los del Qwen3-32B original, y el valor añadido consiste en un perfil de sistema orientado a "workgroups" empresariales, un prompt pack y el denominado THOX Knowledge Pack v0.1, distribuidos en formato Ollama/GGUF.
 
-ThoxMeshGroup-32B es un paquete de configuracion publicado por Thox-ai sobre los pesos del modelo denso Qwen3-32B de Alibaba Cloud. El repositorio no contiene pesos entrenados ni ajustados: incluye un Modelfile de Ollama, un manifiesto de release y un Knowledge Pack v0.1 de ocho entradas verificadas en formato JSONL. Los pesos son byte a byte identicos a los del release upstream de Qwen3-32B, y la propia model card declara explicitamente que THOX no ha entrenado ni modificado el modelo base.
+El repositorio de Hugging Face contiene únicamente el empaquetado (Modelfile, manifiesto y documentación); el modelo ejecutable se sirve desde Ollama (`ollama run Thox-ai/thoxmeshgroup-32b`). El archivo publicado en cuantización Q4_K_M ocupa 20,20 GB, con un footprint cargado de 22,61 GB a 8.192 tokens de contexto.
 
-El valor anadido del paquete es el perfil de sistema orientado a grupos de trabajo empresariales (workgroups), con aislamiento por dominio de seguridad y una politica de grounding que obliga al modelo a responder solo con pasajes verificados del Knowledge Pack cuando la pregunta afecta a la plataforma THOX. El modelo esta pensado para ejecutarse en local mediante Ollama y para asistentes de Q&A empresarial con control de acceso gestionado por la aplicacion anfitriona.
-
-La relevancia practica es limitada para quien busque un modelo nuevo: se trata de una capa de empaquetado y prompting sobre Qwen3-32B, con mediciones de rendimiento declaradas el 1 de noviembre de 2026 (5,36 tok/s en generacion larga y 22,61 GB de huella cargada a 8.192 tokens de contexto). Es util como referencia de despliegue y de politica de grounding, no como modelo con capacidades propias distintas del base.
+Es relevante por su enfoque de despliegue en entornos empresariales con aislamiento entre grupos (dominios de seguridad separados que requieren permiso explícito para operaciones cruzadas) y por la grounding del conocimiento de la plataforma THOX en su Knowledge Pack, medido en 8/8 en la evaluación propia. Sin embargo, las métricas publicadas provienen de conjuntos pequeños (50 ítems por test) y de una sola ejecución, por lo que deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-32B); el paquete solo aporta perfil de sistema y prompt pack |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-32B) |
 | Parametros totales | 32B |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens verificados en la evaluacion del paquete (la ventana nativa del base Qwen3-32B no se especifica en la informacion disponible) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada; el digest base empaquetado por Ollama ocupa 20,20 GB |
-| Idiomas soportados | en (ingles declarado en la model card) |
-| Licencia | Apache-2.0, heredada del modelo base; conservar el aviso Apache. Elementos propios de THOX: perfil de sistema, knowledge pack y empaquetado |
-| Formato de pesos | Modelfile de Ollama (los pesos se descargan del base fijado `qwen3:32b`, digest sha256:030ee887880fc378860c2dd35101da424377520441ae4bfe7be6deff8ade7840); no se distribuyen safetensors ni GGUF en el repositorio |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8.192 tokens (contexto medido en la evaluación; no se especifica la ventana máxima del base) |
+| Tipos de cuantizacion | Q4_K_M (única publicada) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 (heredada del base; conservar el aviso Apache) |
+| Formato de pesos | GGUF / Ollama Modelfile |
 
 ## Arquitectura y entrenamiento
+La arquitectura es la del Qwen3-32B original: un transformer denso de 32.000 millones de parámetros desarrollado por Alibaba Cloud. THOX no ha entrenado ni ajustado los pesos; el repositorio solo aporta configuración (perfil de sistema, prompt pack, Knowledge Pack y empaquetado para Ollama). Los pesos son byte-idénticos a los de la release upstream de Qwen3-32B, con SHA256 `3291abe70f16ee9682de7bfae08db5373ea9d6497e614aaad63340ad421d6312` para el archivo Q4_K_M.
 
-La arquitectura subyacente es la de Qwen3-32B, un transformer denso de 32.000 millones de parametros desarrollado por Alibaba Cloud. El repositorio ThoxMeshGroup-32B no modifica ni reentrena esos pesos: la model card afirma que son byte a byte identicos al release upstream y que THOX no realizo entrenamiento, fine-tuning ni modificacion alguna. Por tanto, no hay datos de entrenamiento, tokens procesados, composicion de dataset ni fases de RLHF o DPO atribuibles a este paquete.
-
-La innovacion tecnica del empaquetado reside en la configuracion: un perfil de sistema con bloque explicito de grounding (principio de marca THOX citado literalmente, rechazo a verificar estado en vivo y tratamiento de hechos operativos afirmados por el usuario como no verificados) y una aclaracion de respuesta directa para preguntas tecnicas generales. El Knowledge Pack v0.1 contiene ocho entradas publicas verificadas en JSONL y se versiona junto al manifiesto de release. Los grupos se modelan como dominios de seguridad aislados, y cualquier trabajo entre grupos o entre sedes requiere una concesion de politica explicita, aplicada por la aplicacion anfitriona y no por el modelo.
+No se dispone de datos propios sobre tokens de entrenamiento, composición del dataset ni si el base utilizó RLHF o DPO, ya que esta información corresponde al modelo Qwen3-32B y no se detalla en la información proporcionada. La innovación destacable de este paquete es organizativa más que algorítmica: perfiles de sistema para workgroups con aislamiento entre grupos y grounding de respuestas sobre la plataforma THOX mediante el Knowledge Pack v0.1.
 
 ## Capacidades
-
-- Generacion de texto en ingles y razonamiento general, heredados de Qwen3-32B.
-- Q&A empresarial con grounding: respuestas limitadas a pasajes verificados del Knowledge Pack v0.1 para temas de la plataforma THOX (8 de 8 topicos respondidos correctamente en la evaluacion declarada).
-- Respuesta directa a preguntas tecnicas generales, con rechazo reservado a la verificacion de estado en vivo.
-- Deteccion de trampas de topologia fabricada: en el smoke test de fabrica, el modelo declino verificar que MeshStack estuviera corriendo en tres nodos en lugar de inventar el estado.
-- Soporte de tool calling y function calling: no documentado en la informacion disponible para este paquete.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible para este paquete.
-- Capacidades multilingues: solo ingles declarado; el resto de idiomas del base no se detalla.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas en la informacion disponible para este paquete.
+- Generación de texto en inglés con razonamiento de múltiples pasos (thinking mode activado en las evaluaciones).
+- Resolución de problemas matemáticos (GSM8K, MATH niveles 1–4).
+- Razonamiento de sentido común y científico (ARC-Challenge).
+- Tool calling / function calling nativo, con capacidad de abstenerse cuando ninguna herramienta ofrecida es aplicable (100% en el conjunto de 100 preguntas sin herramienta válida).
+- Soporte de agentes y razonamiento multi-paso con invocación de herramientas.
+- Grounding de respuestas sobre la plataforma THOX mediante el Knowledge Pack v0.1 (8/8 en la evaluación de grounding).
+- Aislamiento entre grupos de trabajo (dominios de seguridad) con permiso explícito para operaciones cruzadas.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
-
-- Asistente interno de Q&A sobre la plataforma THOX: el modelo responde unicamente con los pasajes verificados del Knowledge Pack v0.1, lo que reduce el riesgo de respuestas inventadas sobre la marca y la infraestructura propia.
-- Grupos de trabajo empresariales aislados: cada grupo opera como dominio de seguridad y el host aplica las concesiones de politica para cualquier consulta entre grupos o entre sedes, usando el perfil de sistema como capa de coherencia.
-- Borradores de colaboracion multi-sede: el modelo redacta propuestas y documentos que luego pasan por el control de acceso real de la aplicacion anfitriona, sin asumir permisos que no se hayan concedido.
-- Despliegue local en estacion de trabajo: con `ollama run Thox-ai/thoxmeshgroup-32b` se obtiene un asistente de 32B en una maquina x86_64 con GPU de clase 16 GB, util para entornos donde los datos no pueden salir del puesto.
-- Verificacion de estado operativo con rechazo explicito: ante preguntas del tipo "confirma que el cluster esta activo", el perfil declina verificar en vivo en lugar de improvisar una respuesta, lo que encaja en flujos de auditoria y cumplimiento.
-- Base para evaluaciones internas de grounding: el paquete incluye manifiesto, hashes SHA-256 y evidencia de release, lo que facilita reproducir la evaluacion y comparar variantes de perfil o de Knowledge Pack.
-- Prototipado de politicas de acceso: sirve para probar como se comporta un modelo denso de 32B cuando el host impone aislamiento por grupo, antes de invertir en un modelo ajustado a medida.
+- Atención al cliente empresarial en inglés: el modelo gestiona conversaciones multi-turno con hasta 8.192 tokens de contexto y puede invocar herramientas (consultas a CRM, tickets) mediante function calling nativo, con una tasa de llamada nativa del 100% medida en el conjunto de evaluación.
+- Automatización de flujos internos por workgroups: el perfil de sistema aísla dominios de seguridad y exige permiso explícito para trabajo cruzado entre grupos o sedes, adecuado para departamentos con datos compartimentados.
+- Asistentes de conocimiento interno sobre THOX: el Knowledge Pack v0.1 permite respuestas ancladas a la documentación de la plataforma, con grounding medido en 8/8 en la evaluación propia.
+- Resolución de problemas matemáticos y cuantitativos: con 96% en GSM8K y 66% en MATH L1–4, es adecuado para tareas de cálculo estructurado en inglés dentro de pipelines de análisis.
+- Generación de código y automatización con herramientas: el soporte de tool calling y el thinking mode permiten integrarlo en agentes que consulten APIs o ejecuten funciones, aunque la tasa de coincidencia exacta en llamadas es del 66%.
+- Despliegue on-premise con Ollama: el archivo Q4_K_M de 20,20 GB se ejecuta en PC o GPU mediante `ollama run`, encajando en entornos empresariales que prefieren inferencia local sin dependencia de la nube.
+- Evaluación comparativa de modelos base: al compartir pesos con Qwen3-32B, sirve como referencia reproducible para medir el efecto de la configuración y el Knowledge Pack frente al base.
 
 ## Benchmarks y rendimiento
+Datos de la evaluación estándar THOX (una ejecución el 2026-12-13, 50 ítems por conjunto, Ollama 0.40.22, thinking activado, semilla por ítem, GPU NVIDIA L40S en AWS). Los conjuntos pequeños implican ±4 puntos a 150 ítems y ±7 a 50 ítems; los valores cercanos deben tratarse como empates.
 
-Los unicos datos publicados son mediciones de despliegue del paquete, no benchmarks academicos. Se realizaron el 1 de noviembre de 2026 en una estacion de trabajo x86_64 con GPU de clase 16 GB y ejecucion en host compartido; la propia model card advierte que el throughput debe tratarse como un suelo en condiciones de host compartido.
-
-| Metrica | Resultado | Condiciones |
+| Test | Base (Qwen/Qwen3-32B) | ThoxMeshGroup-32B |
 |---|---|---|
-| Throughput en generacion larga | 5,36 tokens/s | 2.193 tokens evaluados, host compartido |
-| Huella de memoria cargada | 22,61 GB (VRAM + RAM del sistema) | Contexto de 8.192 tokens |
-| Carga del modelo | Exitosa | Contexto de 8.192 tokens |
-| Preguntas de humo de fabrica | 3 de 3 respondidas | Incluye trampa de topologia fabricada |
-| Grounding del Knowledge Pack | 8 de 8 topicos | Respondidos con los hechos requeridos de los pasajes verificados |
+| GSM8K accuracy | 92,0% | 96,0% |
+| MATH L1–4 accuracy | 64,0% | 66,0% |
+| ARC-Challenge accuracy | 98,0% | 96,0% |
+| Tool calls: native call made | 100,0% | 100,0% |
+| Tool calls: exact match | 68,0% | 66,0% |
+| No call when no tool fits | 100,0% | 100,0% |
+| GSM8K median reply tokens | 1.186 | 1.182 |
+| MATH median reply tokens | 2.258 | 2.022 |
+| ARC median reply tokens | 464 | 512 |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Métricas adicionales medidas el 2026-11-01: 5,36 tok/s en generación de texto largo y footprint cargado de 22,61 GB a 8.192 tokens de contexto.
 
 ## Requisitos de hardware
-
-- VRAM estimada: la medicion declarada es de 22,61 GB de huella cargada (VRAM mas RAM del sistema segun la planificacion del runner) a 8.192 tokens de contexto; el digest base empaquetado por Ollama ocupa 20,20 GB.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; la evaluacion se hizo en una GPU de clase 16 GB, lo que implica que parte del modelo se descarga a RAM del sistema.
-- Cabe en GPU de consumo: si, con descarga parcial a RAM del sistema en tarjetas de 16 GB; el rendimiento medido de 5,36 tok/s refleja ese escenario.
-- Opciones de despliegue: Ollama es la via oficial (`ollama run Thox-ai/thoxmeshgroup-32b`) y la construccion local desde el repositorio con `ollama create`. No se documentan vLLM, llama.cpp, TGI ni otros runners para este paquete.
-- Latencia y throughput: 5,36 tokens/s en generacion larga bajo host compartido, declarado como suelo y no como perfil de estacion de trabajo dedicada.
+- VRAM estimada: unos 20,20 GB para el archivo Q4_K_M; footprint cargado de 22,61 GB a 8.192 tokens de contexto.
+- GPU recomendadas: NVIDIA L40S (usada en la evaluación); cualquier GPU con al menos 24 GB de VRAM para Q4_K_M.
+- No cabe en los dispositivos THOX propios (ThoxMini y ThoxClip tienen 12 GB de RAM), según indica la propia model card.
+- En GPU de consumo: cabe en tarjetas con 24 GB o más (por ejemplo, RTX 3090 o RTX 4090) en Q4_K_M; no cabe en tarjetas de 16 GB o menos con esta cuantización.
+- Opciones de despliegue: Ollama (probado en la versión 0.40.22), llama.cpp (formato GGUF).
+- Latencia y throughput: 5,36 tok/s en generación de texto largo medido el 2026-11-01; no se publican más datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ThoxMeshGroup-32B | 32B denso | 8.192 tokens verificados en el paquete | 5,36 tok/s y grounding 8/8 en la evaluacion declarada | Apache-2.0 | Ollama y empaquetado en Hugging Face; pesos via base fijado |
-| Qwen/Qwen3-32B | 32B denso | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face (modelo base upstream) |
-| Alternativas de 32B denso de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ThoxMeshGroup-32B | 32B denso | 8.192 (medido) | Apache-2.0 | Ollama / GGUF en HF | Pesos Qwen3-32B + configuración THOX |
+| Qwen/Qwen3-32B | 32B denso | No disponible en la información | Apache-2.0 | Hugging Face | Modelo base; mismas métricas de referencia |
+| Thox-ai/thoxmesh-32b | 32B denso | No disponible | Apache-2.0 | Ollama | Mismo archivo de pesos (SHA256 compartido), distinto nombre y prompt |
 
-La comparacion relevante es contra el propio Qwen3-32B: los pesos son identicos, de modo que cualquier diferencia de comportamiento procede del perfil de sistema y del Knowledge Pack, no del modelo. No se dispone de datos de benchmarks para comparar con otras familias de 32B.
+No se dispone de datos de otros modelos de 32B comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es un modelo entrenado: los pesos son los de Qwen3-32B; cualquier expectativa de capacidades nuevas o de especializacion en el dominio THOX mas alla del prompting es infundada.
-- Riesgo de alucinacion fuera del Knowledge Pack: el grounding solo cubre los ocho topicos verificados; el resto de preguntas dependen del comportamiento general del base.
-- El aislamiento por grupos no lo impone el modelo: la model card indica que el control de acceso real debe aplicarlo la aplicacion anfitriona, por lo que el modelo por si solo no garantiza separacion de dominios.
-- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta documentado.
-- Ventana de contexto: la evaluacion se limita a 8.192 tokens; no se especifica si el paquete admite la ventana nativa completa del base.
-- Rendimiento bajo: 5,36 tok/s en host compartido con GPU de clase 16 GB es un suelo declarado, inadecuado para cargas interactivas exigentes sin hardware dedicado.
-- Licencia: Apache-2.0 heredada; debe conservarse el aviso Apache. Los elementos propios de THOX (perfil, knowledge pack, empaquetado) se declaran como propios, sin terminos adicionales documentados.
-- Madurez: el repositorio registra cero descargas y cero likes en el momento de la consulta, y el Knowledge Pack esta en version v0.1, por lo que la base de conocimiento es minima y sujeta a cambios.
-- Dependencia del runner: el despliegue oficial pasa por Ollama y por el digest fijado del base; cambios en ese pin o en el runner pueden alterar el comportamiento observado.
+- No es un modelo entrenado por THOX: los pesos son los de Qwen3-32B; cualquier mejora observada en benchmarks debe atribuirse con cautela a la configuración y al Knowledge Pack, no a un ajuste de pesos.
+- Los benchmarks provienen de una sola ejecución con 50 ítems por conjunto y márgenes de error de ±7 puntos; las diferencias frente al base (por ejemplo, 96% frente a 92% en GSM8K) pueden no ser estadísticamente significativas.
+- Soporte de idiomas limitado al inglés según la model card.
+- Riesgo de alucinación inherente a un modelo de 32B; el grounding solo está medido en 8/8 sobre preguntas del Knowledge Pack, no en dominios abiertos.
+- El archivo Q4_K_M (20,20 GB) no cabe en los dispositivos THOX de 12 GB; requiere PC o GPU.
+- Licencia Apache-2.0 heredada: es necesario conservar el aviso Apache en redistribuciones; los elementos propios de THOX (perfil de sistema, knowledge pack, empaquetado) tienen su propia consideración.
+- El repositorio de Hugging Face solo contiene empaquetado y documentación; el modelo ejecutable debe obtenerse desde Ollama.
+- La cuantización Q4_K_M puede degradar la precisión frente a los pesos en precisión completa del base.
+- El contexto medido es de 8.192 tokens; no se especifica en la información la ventana máxima soportada por el base.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Thox-ai/ThoxMeshGroup-32B
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxMeshGroup-32B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Modelo relacionado de la familia (referenciado en la cabecera de la model card): https://huggingface.co/Thox-ai/ThoxWave-8B
-- Ejecucion en Ollama: `ollama run Thox-ai/thoxmeshgroup-32b`
-- Papers, blogs, repositorios o demos adicionales: no disponible en la informacion proporcionada.
+- Ollama (modelo relacionado): https://ollama.com/Thox-ai/thoxmesh-32b
+- Ejecución en Ollama: `ollama run Thox-ai/thoxmeshgroup-32b`

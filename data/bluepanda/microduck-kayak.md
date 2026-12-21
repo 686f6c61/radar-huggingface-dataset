@@ -2,88 +2,107 @@
 
 ## Resumen
 
-`bluepanda/microduck-kayak` es un controlador de politica neuronal para un robot cuadrupedo-bípedo de 15 servos (Microduck, de Pollen Robotics) que rema en un kayak sin motor dentro de un entorno de simulacion MuJoCo. El modelo no es un LLM ni un modelo generativo de texto: es un grafo ONNX que traduce ordenes de velocidad y giro en consignas de angulo para los 15 servos, combinando trayectorias de palada ajustadas con rampas de consigna, seleccion de fase y patron de palada, realimentacion giroscopica y limites articulares.
+Microduck kayak es un controlador de politica neuronal para un robot bípedo de 15 servos (Microduck, de Pollen Robotics) que rema en un kayak simulado. El repositorio, publicado por el usuario bluepanda, contiene el grafo ONNX que genera las consignas de articulación a partir de las lecturas de una IMU y de las ordenes de velocidad y giro del operador, junto con la escena MuJoCo que modela el casco, el asiento, la pala y las fuerzas del agua.
 
-El repositorio incluye la escena MuJoCo completa (casco, asiento acolchado, pala de hoja unica, contactos y cargas de agua) y scripts de validacion. La relevancia es acotada: se trata de una demo de investigacion reproducible sobre control de robots con contacto y friccion, no de un modelo de proposito general. El tamano del repositorio es de 0,0 GB segun la ficha de Hugging Face, aunque contiene mallas STL, el fichero `policy.onnx` y un video de replay.
+El modelo no es un modelo de lenguaje ni un transformer: es un controlador reactivo de 50 Hz con estado interno de 7 dimensiones que combina trayectorias de palada ajustadas, rampas de consigna, selección de patrón de remada, retroalimentación giroscópica y limites articulares. Resuelve el problema de mantener al robot sobre una superficie flotante sin motor, donde el contacto y la fricción sujetan al pasajero y a la pala, y donde la embarcación puede derivar durante un giro o una recta.
 
-La licencia del repositorio en Hugging Face figura como no disponible, si bien la model card remite a Apache 2.0 para el codigo y a CC BY-NC-SA 4.0 para las mallas y el video renderizado.
+Su relevancia es acotada pero concreta: sirve como referencia reproducible de control de cuerpo completo en simulación para robótica de bajo coste, con un pipeline de validación (auditoría del ONNX, pruebas de aislamiento de estado oculto, secuencia de inversión de 58 s y 36 ensayos cortos) y una licencia mixta que conviene revisar antes de reutilizar los mallas o el video.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Grafo ONNX de control (politica con estado recurrente explicito); no es un transformer ni un LLM |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; memoria fija de 7 elementos) |
-| Tipos de cuantizacion | no disponible (tensores float64 en la ejecucion de referencia) |
-| Idiomas soportados | no disponible (no aplica; no procesa lenguaje) |
-| Licencia | no disponible en la ficha de HF; la model card cita Apache 2.0 para codigo y CC BY-NC-SA 4.0 para mallas y video |
-| Formato de pesos | ONNX (`policy.onnx`) |
+| Arquitectura | Controlador de politica neuronal en ONNX con estado recurrente (memoria de 7 dimensiones); no es un transformer ni un modelo de lenguaje |
+| Parametros totales | no disponible (el repositorio ocupa 0,1 GB, pero no se desglosa el numero de parametros del grafo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; el estado interno se limita a 7 valores de memoria y 36 canales de sensores por tick |
+| Tipos de cuantizacion | no disponible; el grafo se ejecuta en float64 a 50 Hz |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible en los metadatos de Hugging Face; la model card cita Apache 2.0 para el codigo y CC BY-NC-SA 4.0 para mallas y video |
+| Formato de pesos | ONNX (policy.onnx); escena MuJoCo en XML con mallas STL |
 
 ## Arquitectura y entrenamiento
 
-El controlador es un grafo ONNX con entradas y salidas de tensores unidimensionales float64 que se ejecuta a 50 Hz. Las entradas son `sensors [36]` (direccion "up" en marco del cuerpo, giroscopio en rad/s, 15 posiciones de encoder y 15 velocidades), `command [3]` (velocidad con signo en m/s, yaw en rad/s y angulo de mandibula en radianes) y `memory [7]`. Las salidas son `targets [15]` (consignas de angulo de servo en radianes) y `next_memory [7]` (reloj, velocidad y yaw rampeados, fase, ganancia de palada, correccion de rumbo y tasa de yaw filtrada), ademas de `estimates [3]` (fase, tasa de yaw filtrada e instantanea).
+El controlador es un grafo ONNX que se ejecuta a 50 Hz con tensores float64 unidimensionales. Recibe 36 canales de sensores (dirección "arriba" en el marco del cuerpo, giroscopio en rad/s, 15 posiciones de encoder y 15 velocidades), 3 canales de orden (velocidad con signo en m/s, giro en rad/s y ángulo de mandíbula en radianes) y 7 valores de memoria previa; devuelve 15 consignas de ángulo para los servos y 7 valores de memoria siguiente. La memoria almacena reloj, velocidad y giro rampeados, fase, ganancia de palada, corrección de rumbo y velocidad de giro filtrada.
 
-Segun la model card, el grafo combina trayectorias de palada ajustadas con rampas de consigna, seleccion de fase y patron, realimentacion giroscopica, direccionamiento, liberacion de mandibula y limites articulares. Solo cuatro canales del IMU influyen en el grafo: componentes Y y Z de la direccion "up" y de la velocidad angular, en indices 1, 2, 4 y 5. El controlador no recibe pose del barco, velocidad del agua, posicion de la pala, fuerza de agarre, contacto ni seguimiento externo. No se detalla en la informacion disponible el procedimiento de entrenamiento (numero de episodios, algoritmo de RL o ajuste de trayectorias, datos utilizados). El orden articular de las 15 salidas es: yaw, roll y pitch de cadera izquierda, rodilla izquierda, tobillo izquierdo, pitch de cuello, pitch, yaw y roll de cabeza, boca, yaw, roll y pitch de cadera derecha, rodilla derecha y tobillo derecho.
+Solo cuatro canales de IMU afectan al grafo: las componentes Y y Z de la dirección "arriba" y de la velocidad angular, en los índices 1, 2, 4 y 5. La orientación de la IMU es idealizada y los slots de encoder se conservan por compatibilidad con otros modelos de monta. El controlador no recibe pose del barco, velocidad del agua, posición de la pala, fuerza de agarre, contacto ni seguimiento externo. El orden de articulaciones es: cadera izquierda (giro, roll, pitch), rodilla izquierda, tobillo izquierdo, cuello pitch, cabeza (pitch, yaw, roll), boca, y las equivalentes derechas.
+
+No se detalla en la información disponible el procedimiento de entrenamiento (número de episodios, algoritmo de optimización, datos de demostración ni si hubo ajuste por refuerzo). La model card describe el controlador como una combinación de trayectorias de palada ajustadas con rampas de consigna, selección de fase y patrón, retroalimentación giroscópica, dirección, liberación de mandíbula y límites articulares. El entorno MuJoCo integra volumen desplazado del casco y estima arrastre y presión sobre los paneles sumergidos de la pala.
 
 ## Capacidades
 
-- Control de locomocion acuatica simulada: genera consignas para 15 servos BAM a partir de ordenes de velocidad (hasta ±0,15 m/s) y de tasa de giro (hasta ±0,10 rad/s).
-- Pivotaje en el sitio: a velocidad cero, el pato gira apoyandose en un lado y remando hacia atras con el otro.
-- Cambio de patron de palada: a ±0,15 m/s con |yaw| hasta 0,05 rad/s usa dos paladas por lado; a velocidades menores o giros mas cerrados alterna paladas. Los cambios de patron esperan a que la pala cruce la proa.
-- Gestion de la mandibula: apertura y cierre del pico para sostener y soltar la pala, con ajuste fino de 5 grados.
-- Realimentacion giroscopica: usa cuatro canales del IMU para correccion de rumbo y filtrado de la tasa de yaw.
-- Memoria recurrente explicita de 7 elementos que se pasa de un tick al siguiente sin modificar por parte del codigo Python.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
+- Control de cuerpo completo de un robot de 15 servos en una tarea de remada con pala de una sola hoja.
+- Seguimiento de consignas de velocidad con signo (hasta ±0,15 m/s) y de velocidad de giro (hasta ±0,10 rad/s).
+- Pivote en el sitio a velocidad cero, alternando paladas a un lado y paladas hacia atrás al otro.
+- Remada simétrica a ±0,15 m/s con giro de hasta 0,05 rad/s (dos paladas por lado) y patrones alternos a velocidades menores o giros más cerrados.
+- Cambio de patrón sincronizado con el cruce de la pala por la proa.
+- Retroalimentación giroscópica para corrección de rumbo y filtrado de la velocidad de giro.
+- Control de mandíbula y apertura/cierre del pico para sujetar o soltar la pala.
+- Detección de liberación de la pala y reinicio del estado tras soltarla.
+- No dispone de visión, audio, generación de texto, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Validacion de controladores de robots con contacto: el repositorio permite ejecutar `audit.py` y comparar las 15 consignas aplicadas, la memoria y los diagnosticos durante 300 ticks frente a una ejecucion ONNX directa usando solo los cuatro canales del IMU, lo que sirve para verificar integraciones de simulacion.
-- Investigacion en locomocion acuatica simulada: la escena MuJoCo modela volumen desplazado del casco, arrastre y presion sobre paneles sumergidos de la pala, y permite estudiar remada, pivotaje y cambios de patron en agua en calma.
-- Pruebas de aislamiento de estado oculto: `evaluate_kayak.py --sweep` ejecuta una prueba de aislamiento de estado oculto, liberacion del pico, una secuencia de inversion de 58 segundos y 36 ensayos cortos, util para comprobar que la memoria recurrente no filtra informacion no permitida.
-- Benchmarking de control con restricciones de observabilidad: el controlador funciona sin pose del barco, sin velocidad del agua y sin posicion de la pala, por lo que es un banco de pruebas para politicas que deben operar con observaciones parciales.
-- Docencia y demostraciones de robotica: el visor interactivo (teclas de velocidad, yaw, centrado, parada, apertura de pico y pausa) permite mostrar en tiempo real como una politica neuronal gobierna un robot de 15 grados de libertad.
-- Regeneracion de material audiovisual: `render.py` permite volver a generar `replay.mp4` (36 segundos, tres simulaciones de 12 segundos) con Pillow 10.1 o superior e imageio-ffmpeg.
-- Integracion en pipelines de simulacion en CPU: al ejecutarse en CPU y a 50 Hz con tensores pequenos, el controlador puede incrustarse en bucles de simulacion o en pruebas de regresion sin GPU.
+- Validación de controladores de cuerpo completo en simulación: el repositorio permite ejecutar `audit.py` para comparar las 15 consignas aplicadas, la memoria y los diagnósticos durante 300 ticks frente a una ejecución directa del ONNX usando solo los cuatro canales de IMU, lo que sirve como test de regresión antes de portar la política a otro runtime.
+- Investigación en locomoción sobre superficies flotantes: la escena MuJoCo modela flotabilidad, arrastre, par restaurador y casco seco, de modo que se puede estudiar cómo el contacto y la fricción sujetan al pasajero y a la pala sin motor ni propulsión externa.
+- Pruebas de robustez de políticas reactivas: `evaluate_kayak.py --sweep` ejecuta el test de aislamiento de estado oculto, la liberación del pico, una secuencia de inversión de 58 segundos y 36 ensayos cortos, útil para medir deriva y seguimiento de consigna en condiciones controladas.
+- Desarrollo de controladores para robots bípedos de bajo coste: el orden de 15 articulaciones y el formato de sensores (IMU idealizada más encoders) sirven de plantilla para adaptar la política a otros montajes de Microduck.
+- Docencia y demostraciones de robótica: el visor interactivo con teclas para ajustar velocidad, giro, centrado de dirección, parada, apertura del pico y ángulo de mandíbula permite mostrar en tiempo real cómo cambia el patrón de palada con la consigna.
+- Integración en pipelines de simulación a gran escala: al ejecutarse en CPU y a 50 Hz con un grafo ONNX pequeño, se puede lanzar en paralelo en servidores sin GPU para barridos de parámetros de la escena (masa del casco, fricción del asiento, cargas de agua).
+- Generación de material audiovisual reproducible: `render.py` regenera el replay de 36 segundos con Pillow 10.1 o superior e imageio-ffmpeg, útil para documentar resultados de control sin depender de hardware físico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta mediciones de la simulacion:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Intervalo | Consigna | Desplazamiento con signo a lo largo del eje del casco | Cambio de rumbo |
+La model card sí incluye medidas de la propia simulación para una ejecución continua de 36 segundos:
+
+| Tramo | Consigna | Desplazamiento con signo en el eje del casco | Cambio de rumbo |
 |---|---|---:|---:|
 | 0–12 s | Pivote a la izquierda a +0,10 rad/s | +0,12 m | +80,4° |
-| 12–24 s | Avance a +0,15 m/s, yaw cero | +1,14 m | −19,4° |
-| 24–36 s | Marcha atras a −0,15 m/s, yaw cero | −0,87 m | +9,8° |
+| 12–24 s | Avance a +0,15 m/s, guiñada cero | +1,26 m | −1,7° |
+| 24–36 s | Marcha atrás a −0,15 m/s, guiñada cero | −0,30 m | −14,8° |
+
+Durante la inversión, el barco planea hacia delante antes de que la pala venza su inercia. La auditoría de 300 ticks con solo los cuatro canales de IMU coincidió exactamente con la ejecución directa del ONNX.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; la model card indica que la escena MuJoCo se ejecuta en CPU.
-- GPU recomendadas: no disponible; no se requiere GPU para la ejecucion del controlador.
-- Cabe en GPU de consumo: no aplica, el grafo ONNX y la simulacion estan pensados para CPU.
-- Visor: requiere pantalla y OpenGL; en macOS debe usarse `mjpython` para el visor. Probado en Windows.
-- Opciones de despliegue: ejecucion directa con Python 3.12 y `requirements.txt` (via `uv` o `pip`), con `demo.py` para la prueba sin interfaz y `ride.py` para el visor interactivo; el controlador se ejecuta como grafo ONNX a 50 Hz.
-- Latencia y throughput: no disponibles de forma explicita; la unica referencia temporal es la frecuencia de ejecucion de 50 Hz del grafo.
+- Inferencia en CPU: la escena MuJoCo y el grafo ONNX están diseñados para ejecutarse en CPU; no se especifica VRAM porque no se requiere GPU.
+- GPU recomendadas: no aplica; el visor necesita pantalla y OpenGL, y en macOS se debe usar `mjpython` para el visor.
+- Cabe en cualquier equipo de consumo: el repositorio completo ocupa 0,1 GB y las dependencias se instalan con `requirements.txt` en Python 3.12.
+- Opciones de despliegue: ejecución directa con `uv` o `pip` (`demo.py` para el test sin ventana, `ride.py` para el visor), y ejecución del grafo `policy.onnx` en cualquier runtime compatible con ONNX a 50 Hz con tensores float64 unidimensionales.
+- Latencia y throughput: no disponibles de forma explícita; la frecuencia de control es de 50 Hz (un tick cada 20 ms) y la validación cubre 300 ticks.
+- Entorno probado: Windows; en macOS el visor requiere `mjpython`. Se necesita Git, Python 3.12 y `uv` (o un entorno virtual con `pip`).
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables en la informacion recibida. Como referencia interna, la model card menciona otros "riding models" de Microduck cuyas ranuras de encoder se conservan por compatibilidad, pero no se ofrecen especificaciones ni resultados de esos modelos.
+| Modelo | Tipo | Articulaciones | Contexto / estado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| bluepanda/microduck-kayak | Controlador ONNX para MuJoCo | 15 servos | Memoria de 7 valores, 36 sensores | No disponible en metadatos; Apache 2.0 y CC BY-NC-SA 4.0 citadas en la model card | Hugging Face, 28 descargas, 3 likes |
+| microduck_rl (Pollen Robotics) | Descripción del robot y definiciones de servo | 15 servos | No aplica | Apache 2.0 (según créditos) | GitHub |
+| Escena estándar de Microduck en navegador | Escena de navegador | 15 servos | No aplica | No disponible | No disponible |
+
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a tipo de artefacto, articulaciones, estado interno y licencia.
 
 ## Limitaciones y advertencias
 
-- La simulacion no ha sido validada en hardware; los resultados son exclusivamente de MuJoCo.
-- Velocidad y yaw son peticiones, no garantias: el kayak puede derivar durante un pivote o una trayectoria recta, y paladas individuales pueden superar una peticion de giro pequena en intervalos cortos.
-- El modelo de agua es de agua en calma: integra volumen desplazado del casco y estima arrastre y presion sobre paneles sumergidos de la pala, pero omite olas, estelas, inundacion y natacion tras la eyeccion.
-- El controlador no dispone de pose del barco, velocidad del agua, posicion de la pala, fuerza de agarre, contacto ni seguimiento externo; solo cuatro canales del IMU afectan al grafo.
-- La orientacion del IMU esta idealizada.
-- Riesgo de alucinacion y sesgos: no aplica, al no ser un modelo de lenguaje.
-- Licencia: la ficha de Hugging Face indica "no disponible"; la model card remite a Apache 2.0 para el codigo y a CC BY-NC-SA 4.0 para mallas y video, lo que restringe el uso comercial de estos ultimos.
-- Los creditos indican que la descripcion del robot, las mallas STL sin modificar, la integracion BAM y las definiciones de servo por articulacion son de Pollen Robotics (repositorio `microduck_rl`), con el XML adaptado para casco, asiento, pala, almohadillas del pico y colisiones.
+- La simulación no se ha validado en hardware; todas las medidas proceden de un entorno MuJoCo empaquetado.
+- Velocidad y giro son peticiones, no garantías: el kayak puede derivar durante un pivote o una recta, y paladas individuales pueden superar una petición de giro pequeña en intervalos cortos.
+- El modelo de agua es de aguas tranquilas: integra volumen desplazado del casco y estima arrastre y presión sobre los paneles sumergidos de la pala, pero omite olas, estelas, inundación y natación tras una eyección.
+- El controlador no tiene pose del barco, velocidad del agua, posición de la pala, fuerza de agarre, contacto ni seguimiento externo; solo cuatro canales de IMU afectan al grafo y la orientación de la IMU es idealizada.
+- Los slots de encoder se conservan por compatibilidad con otros modelos de monta, lo que puede inducir a error si se asume que todos los canales son usados por la política.
+- La licencia no está declarada en los metadatos de Hugging Face; la model card indica Apache 2.0 para el código y CC BY-NC-SA 4.0 para mallas y video, lo que restringe el uso comercial de estos últimos.
+- La escena estándar de Microduck en navegador no incluye el kayak, las cargas de agua ni la pala; es necesario descargar el repositorio completo para reproducir los resultados.
+- El visor requiere pantalla y OpenGL, y en macOS exige `mjpython`; el modo sin ventana (`demo.py`) es la alternativa para entornos headless.
+- No hay información sobre sesgos, idiomas ni alucinación porque el artefacto no es un modelo de lenguaje.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bluepanda/microduck-kayak
-- Repositorio de origen de Pollen Robotics: https://github.com/pollen-robotics/microduck_rl/tree/5cb94acc14fdaeca0e0e2b20e076b18761db0aaf
+- Repositorio en Hugging Face: https://huggingface.co/bluepanda/microduck-kayak
+- Replay de 36 segundos: https://huggingface.co/bluepanda/microduck-kayak/blob/main/replay.mp4
+- Grafo del controlador: https://huggingface.co/bluepanda/microduck-kayak/blob/main/policy.onnx
+- Créditos de microduck_rl (Pollen Robotics): https://github.com/pollen-robotics/microduck_rl/tree/5cb94acc14fdaeca0e0e2b20e076b18761db0aaf
+- Licencia Apache 2.0 citada: https://huggingface.co/bluepanda/microduck-kayak/blob/main/LICENSE
+- Términos de mallas citados: https://huggingface.co/bluepanda/microduck-kayak/blob/main/LICENSE-MODELS.md
 - Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
-- Documentacion de `uv`: https://docs.astral.sh/uv/
+- Herramienta uv: https://docs.astral.sh/uv/

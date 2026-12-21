@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`skymizer/Llama-3.2-1B-Instruct-HT3` es un modelo de lenguaje de la familia Llama 3.2, en su variante Instruct de 1.000 millones de parametros, publicado en Hugging Face por el usuario skymizer bajo licencia Apache 2.0. El identificador sugiere una adaptacion o cuantizacion del checkpoint oficial `meta-llama/Llama-3.2-1B-Instruct` de Meta, con el sufijo "HT3" como posible referencia a un formato o metodo de compresion propio del autor, aunque la model card no lo documenta.
+Llama-3.2-1B-Instruct-HT3 es una compilación previa ("precompiled loadable") del modelo meta-llama/Llama-3.2-1B-Instruct, publicada por Skymizer para su acelerador de hardware HTX301. No es un modelo entrenado desde cero ni un fine-tuning: se trata de un artefacto listo para cargar en las tarjetas HTX301 de Skymizer a través de su SDK, con cada variante construida, validada y medida sobre hardware real. El repositorio ocupa 0,8 GB y se distribuye en formato GGUF.
 
-La relevancia de este tipo de modelos reside en su tamano reducido: 1B de parametros permite ejecucion en GPU de consumo, portatiles y dispositivos edge, lo que lo hace adecuado para tareas de generacion de texto, clasificacion, resumen y asistentes ligeros con requisitos de latencia bajos.
+El modelo subyacente es Llama 3.2 1B Instruct, un transformer denso de 1.200 millones de parámetros de Meta, orientado a generación de texto conversacional y con soporte multilingüe declarado para ocho idiomas (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés). La relevancia de esta ficha es acotada: solo tiene sentido para quien disponga de una tarjeta HTX301 y quiera desplegar Llama 3.2 1B sin pasar por el proceso de compilación propio del SDK.
 
-La informacion publicada en Hugging Face es minima: unicamente la licencia Apache 2.0, sin pipeline declarado, sin idiomas listados y sin descargas ni likes en el momento de la consulta. La model card no contiene texto tecnico adicional.
+La licencia es la Llama 3.2 Community License, con las restricciones habituales de Meta, incluida su política de uso aceptable. El repositorio es de bajo perfil (49 descargas, 0 likes en el momento de la consulta), lo que sugiere un uso muy nicho ligado al ecosistema de hardware de Skymizer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 3.2, segun el identificador) |
-| Parametros totales | 1B (1.000 millones, segun el identificador) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer denso (derivado de Llama 3.2 1B Instruct) |
+| Parametros totales | 1.200 millones (1B, según el modelo base) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.2 1B soporta 128K tokens, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | No disponible (se distribuye en GGUF; el nivel de cuantización concreto no se especifica) |
+| Idiomas soportados | Inglés, alemán, francés, italiano, portugués, hindi, español y tailandés (según la model card) |
+| Licencia | Llama 3.2 Community License (Meta Platforms) |
+| Formato de pesos | GGUF (loadables precompilados para HTX301) |
 
 ## Arquitectura y entrenamiento
 
-El identificador del repositorio apunta a la arquitectura Llama 3.2 de Meta, un transformer decoder-only con normalizacion RMSNorm, atencion con RoPE y activacion SwiGLU, en su variante de 1B de parametros. El sufijo "Instruct" indica que el checkpoint deriva de una version ajustada por instrucciones, tipicamente mediante supervised fine-tuning y optimizacion por preferencias.
+El artefacto es un paquete precompilado del modelo base meta-llama/Llama-3.2-1B-Instruct. La arquitectura subyacente es un transformer denso de tipo decoder-only con 1.200 millones de parámetros, la variante más pequeña de la familia Llama 3.2 de Meta. No hay información en la model card sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos se consideran no disponibles en esta ficha.
 
-No obstante, la model card publicada no incluye informacion sobre el proceso de entrenamiento, el numero de tokens utilizados, la composicion del dataset, ni si se aplicaron tecnicas como RLHF o DPO. Tampoco se documenta que significa el sufijo "HT3" ni si el repositorio contiene pesos completos, pesos cuantizados o una adaptacion especifica. Toda esta informacion debe considerarse no disponible.
+La innovación técnica de este repositorio no está en el modelo sino en el empaquetado: Skymizer publica loadables ya compilados para sus tarjetas HTX301, validados y medidos en hardware real, que se consumen mediante el Skymizer SDK. Esto evita al usuario el paso de compilación y ajuste específico para el acelerador, a cambio de quedar ligado a ese ecosistema de hardware y software.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada de la familia Llama 3.2 Instruct.
-- Razonamiento basico y respuesta a instrucciones en formato conversacional, segun la naturaleza "Instruct" del checkpoint.
-- Generacion de codigo y matematicas a nivel basico, propio de un modelo de 1B de parametros.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generación de texto conversacional en modo instruct, heredada del modelo base Llama 3.2 1B Instruct.
+- Razonamiento básico y respuesta a instrucciones de complejidad baja a media, limitado por el tamaño de 1B parámetros.
+- Generación de código y tareas de matemáticas sencillas, con el techo de capacidad propio de un modelo de 1.200 millones de parámetros.
+- Capacidad multilingüe declarada en ocho idiomas: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés.
+- Ejecución en tarjetas Skymizer HTX301 mediante el Skymizer SDK, con loadables precompilados y validados en hardware real.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Asistentes ligeros en local: el modelo, con 1B de parametros, puede ejecutarse en portatiles y equipos sin GPU dedicada para tareas de chat basico y respuesta a preguntas, siempre que se verifique la integridad de los pesos publicados.
-- Clasificacion y etiquetado de texto: uso como modelo base para fine-tuning en tareas de moderacion de contenido, analisis de sentimiento o enrutamiento de tickets, al ser lo bastante pequeno para entrenar en una unica GPU de consumo.
-- Generacion de resumenes cortos: aplicable a resumenes de correos, noticias o notas, con la ventaja de una huella de memoria reducida frente a modelos de 7B o superiores.
-- Prototipado rapido de pipelines de NLP: util como modelo de referencia en entornos de desarrollo para validar prompts y flujos antes de escalar a modelos mayores.
-- Educacion e investigacion: adecuado para experimentos de interpretabilidad, cuantizacion o destilacion, dado su tamano manejable y su licencia permisiva Apache 2.0.
-- Despliegue en dispositivos edge: con cuantizacion a 4 u 8 bits, el modelo puede integrarse en aplicaciones moviles o embebidas para tareas de generacion de texto muy acotadas, siempre que se confirme el formato de los pesos.
+- Despliegue en tarjetas Skymizer HTX301: el caso principal y casi exclusivo de este repositorio. Un equipo con hardware HTX301 puede cargar el loadable directamente con el SDK de Skymizer sin compilar ni convertir pesos, reduciendo el tiempo de puesta en marcha.
+- Prototipado de asistentes conversacionales en entornos con aceleradores HTX301: el modelo base está ajustado para instrucciones y mantiene conversaciones multi-turno, adecuado para validar flujos de chat antes de escalar a modelos mayores.
+- Generación de texto en aplicaciones embebidas o de borde con hardware Skymizer: el tamaño de 1B parámetros y el formato GGUF facilitan la integración en dispositivos con recursos limitados donde no cabe un modelo de mayor tamaño.
+- Clasificación y etiquetado de texto en varios idiomas: los ocho idiomas declarados permiten usar el modelo para tareas de categorización o resumen en inglés, español, francés, alemán, italiano, portugués, hindi y tailandés.
+- Evaluación comparativa de rendimiento del hardware HTX301: al tratarse de loadables medidos en tarjeta real, sirven como referencia para medir latencia y throughput del acelerador con un modelo conocido.
+- Educación y experimentación con Llama 3.2: investigadores que quieran estudiar el comportamiento de la variante 1B de Llama 3.2 sobre hardware alternativo pueden usar este paquete sin gestionar la conversión de pesos.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 2-2,5 GB, calculado a partir de 1B de parametros mas overhead de activaciones y cache KV.
-- VRAM estimada con cuantizacion a 8 bits: alrededor de 1,2-1,5 GB.
-- VRAM estimada con cuantizacion a 4 bits: alrededor de 0,8-1,2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM, como RTX 3050, RTX 4060 o superiores; tambien A100, H100 o L4 para despliegues en servidor.
-- Cabe en GPU de consumo: si, en la mayoria de GPU consumer con 4 GB o mas de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM y TGI son compatibles con modelos de la familia Llama 3.2, siempre que el formato de pesos del repositorio sea compatible (no confirmado en la informacion disponible).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,8 GB, lo que da una cota inferior del espacio de almacenamiento necesario. El consumo real en memoria depende de la cuantización concreta del GGUF y de la longitud de contexto, datos no especificados.
+- GPU recomendadas: el destino declarado es la tarjeta Skymizer HTX301, no GPUs convencionales. No se documenta compatibilidad con A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no disponible; el artefacto está orientado a HTX301 y no se indica que funcione en GPUs consumer.
+- Opciones de despliegue: Skymizer SDK (vía Getting Started guide de Skymizer). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, aunque el formato GGUF podría ser compatible con algunas de estas herramientas si el archivo no tiene particularidades del SDK; no se confirma en la información disponible.
+- Latencia y throughput estimados: no disponibles; la model card menciona que las variantes fueron "medidas" en tarjeta real, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| skymizer/Llama-3.2-1B-Instruct-HT3 | 1B | No disponible | Apache 2.0 | Repositorio en Hugging Face sin descargas registradas |
-| meta-llama/Llama-3.2-1B-Instruct | 1B | 128K (segun documentacion oficial de Meta) | Llama 3.2 Community License | Ampliamente disponible en Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K (segun documentacion oficial) | Apache 2.0 | Ampliamente disponible en Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7B | 8K (segun documentacion oficial) | Apache 2.0 | Ampliamente disponible en Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Llama-3.2-1B-Instruct-HT3 (este) | 1.200 M | No disponible | Llama 3.2 Community License | Hugging Face (repo Skymizer) | Precompilado para HTX301, formato GGUF |
+| meta-llama/Llama-3.2-1B-Instruct | 1.200 M | 128K tokens (según Meta) | Llama 3.2 Community License | Hugging Face (oficial) | Modelo base original, pesos safetensors, ejecutable en GPUs convencionales |
+| Llama-3.2-3B-Instruct | 3.200 M | 128K tokens (según Meta) | Llama 3.2 Community License | Hugging Face (oficial) | Misma familia, mayor capacidad, requiere más recursos |
 
-La comparativa debe tomarse con cautela: los datos de contexto y licencia de los modelos alternativos provienen de su documentacion oficial y no de la informacion proporcionada en esta consulta; el modelo de skymizer no documenta contexto ni formato de pesos.
+Frente al modelo base oficial, este repositorio no añade capacidad sino portabilidad a hardware HTX301. Frente a Llama 3.2 3B, el 1B es más ligero pero con menor rendimiento en razonamiento y código; la elección depende del presupuesto de cómputo y del hardware disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el proceso de entrenamiento, los datos utilizados ni el significado del sufijo "HT3", lo que impide verificar que el checkpoint sea fiel al modelo original de Meta.
-- No se han publicado benchmarks, por lo que el rendimiento real es desconocido.
-- Un modelo de 1B de parametros presenta mayor riesgo de alucinacion y menor capacidad de razonamiento que modelos de 7B o superiores, especialmente en tareas complejas o de multiples pasos.
-- El soporte multilingue no esta confirmado en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que los pesos publicados no esten sujetos a restricciones adicionales derivadas del modelo base de Meta.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad.
-- No se confirma el formato de pesos ni la compatibilidad con herramientas de inferencia estandar, por lo que el despliegue en produccion requiere verificacion previa.
+- El artefacto está atado al hardware Skymizer HTX301 y al Skymizer SDK; fuera de ese ecosistema su utilidad práctica es dudosa y no se documenta compatibilidad con GPUs convencionales.
+- Al ser un modelo de 1.200 millones de parámetros, el riesgo de alucinación es alto en tareas de conocimiento factual, razonamiento complejo y matemáticas, y la calidad de generación de código es limitada.
+- La licencia Llama 3.2 Community License impone restricciones de uso comercial y obliga a cumplir la política de uso aceptable de Meta; conviene revisar el texto completo antes de desplegar en producción.
+- No se especifica el nivel de cuantización del GGUF ni la longitud de contexto efectiva del loadable, lo que dificulta estimar el consumo de memoria y la calidad real de las respuestas.
+- El repositorio tiene un historial muy reducido (49 descargas, 0 likes) y no hay evidencia pública de uso en producción ni de mantenimiento continuado.
+- Los datos de benchmarks y rendimiento medido en HTX301 no se publican en la model card, pese a mencionarse que las variantes fueron medidas en tarjeta real.
+- La model card no documenta capacidades de tool calling, agentes ni razonamiento multi-paso; no deben asumirse en diseños de producción.
+- El modelo base Llama 3.2 1B tiene sesgos conocidos heredados de los datos de entrenamiento de Meta, no evaluados en esta ficha.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/skymizer/Llama-3.2-1B-Instruct-HT3
-- Modelo base de referencia (no citado en la informacion proporcionada): https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
+- Guía de inicio de Skymizer HTX301: https://skymizer.ai/docs/htx301/getting-started/
+- Licencia y política de uso aceptable de Llama 3.2: referenciadas en el repositorio (LICENSE, NOTICE y USE_POLICY.md)

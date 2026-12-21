@@ -2,86 +2,91 @@
 
 ## Resumen
 
-`student-error-sim-adapters` es una colección de adaptadores LoRA entrenados por el usuario WooYoungSeok para simular errores de estudiantes en ejercicios de programación. No se trata de un modelo base, sino de un conjunto de doce adaptadores PEFT que se montan sobre Qwen2.5-Coder-7B-Instruct (en la mayoría de los casos) o sobre Qwen3.5-9B (en dos de ellos). El objetivo es reproducir los resultados experimentales del repositorio GitHub asociado, `Student_error_sim`, y no se prevé entrenamiento adicional.
+`WooYoungSeok/student-error-sim-adapters` es un repositorio de adaptadores LoRA y perfiles de estudiante en tokens suaves (soft tokens) disenados para simular errores de estudiantes en tareas de programacion. Lo publica WooYoungSeok como material de reproduccion de los experimentos del proyecto de investigacion `Student_error_sim` (commit `7d6734e`), y no como un modelo de proposito general.
 
-El modelo resuelve un problema concreto de investigación educativa: generar sumisiones de código con errores plausibles que imiten el comportamiento de estudiantes reales, a partir de datos de plataformas como CodeWorkout y FalconCode. Los adaptadores se organizan por método de entrenamiento (SFT con KASER, GRPO con KASER, y variantes propias "ours" con y sin feedback), por dataset y por configuración de precisión (8-bit o bf16).
+El repositorio agrupa doce adaptadores LoRA entrenados sobre dos modelos base distintos (`Qwen/Qwen2.5-Coder-7B-Instruct` y `Qwen/Qwen3.5-9B`) y dos conjuntos de datos de envios reales de estudiantes (CodeWorkout CSEDM S19 y FalconCode). Ademas incluye ocho subcarpetas con `profile.pt`, que no son adaptadores LoRA sino cabezas de proyeccion que generan 16 tokens suaves condicionados por el estado de un LSTM de knowledge tracing.
 
-Es relevante ahora porque permite reproducir exactamente los resultados de evaluación del paper/repositorio sin necesidad de reentrenar, y porque ejemplifica el uso de PEFT y RL (GRPO) aplicado a un dominio especializado como es la simulación de errores de estudiantes. No se han publicado detalles sobre arquitectura interna del adaptador, número de parámetros ni ventana de contexto más allá de los del modelo base.
+Su relevancia es acotada pero especifica: sirve a investigadores en modelado de estudiantes y en evaluacion de tutores de programacion que necesiten reproducir resultados de simulacion de errores con modelos de codigo de 7B y 9B parametros, con licencia Apache 2.0 y pesos en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (Qwen2.5-Coder-7B-Instruct o Qwen3.5-9B) |
-| Parametros totales | no disponible (depende del rango LoRA y de los módulos adaptados; no especificado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base; no especificada en la model card) |
-| Tipos de cuantizacion | no disponible como opción del adaptador; los adaptadores se entrenaron sobre base en 8-bit o bf16 según la variante |
-| Idiomas soportados | no disponible (no declarados; se infiere herencia del modelo base) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Arquitectura | LoRA (PEFT) sobre transformers decoder-only de Qwen; perfiles de 16 tokens suaves sobre modelo congelado |
+| Parametros totales | No disponible (depende del adaptador; los perfiles `Latent` y `Mastery+*` tienen 29.738.496 parametros entrenables; los `Constant`, 57.344) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base) |
+| Tipos de cuantizacion | 8-bit y bf16 en el entrenamiento; no se documentan cuantizaciones GGUF |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores LoRA PEFT) y `profile.pt` (state dict PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Cada subcarpeta contiene un adaptador LoRA independiente. La model card documenta tres familias de métodos: SFT con KASER (supervisado sobre sumisiones reales), GRPO con KASER usando como referencia KL el propio modelo SFT (los adaptadores GRPO se montan sobre el SFT fusionado, no sobre el base limpio), y las variantes "ours" (con y sin feedback, con feedback v3, y una versión temprana con pérdida recortada) entrenadas sobre el base en bf16. Los checkpoints indicados varían por variante (por ejemplo, step210 y step350 para CodeWorkout y FalconCode respectivamente en las variantes "ours", y step105/step140 para las variantes sobre Qwen3.5-9B).
+Los adaptadores LoRA se entrenaron con PEFT sobre `Qwen/Qwen2.5-Coder-7B-Instruct` en dos regimenes: SFT en 8-bit (familia `sft_*`) y GRPO con referencia KL igual al modelo SFT (familia `kaser_sftref_*`, metodo KASER), ambos sobre envios reales de estudiantes de CodeWorkout y FalconCode. La familia `ours_*` se entreno en bf16 sobre el mismo base, con y sin feedback, en dos variantes (`feedback` con perdida recortada y `feedback_v3`), y la familia `ours_q35_*` replica el esquema con feedback sobre `Qwen/Qwen3.5-9B` en bf16.
 
-Los datos de entrenamiento son sumisiones reales de estudiantes de CodeWorkout (CSEDM S19) y FalconCode, con un split de estudiante fijo (student split 0, semilla 0). El prompt del simulador está en `student_error_sim/simulator/student_prompt.py` y los ajustes de decodificación de test en `outputs/generations/<run>.jsonl.json`. Para los adaptadores GRPO es necesario fusionar primero el adaptador SFT correspondiente en el base bf16 mediante `merge_sft_adapter.py` y cargar el modelo fusionado en 8-bit; el `adapter_config.json` conserva la ruta local original del base. No se detallan el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo RLHF/DPO más allá del uso de GRPO.
+Los perfiles de tokens suaves no modifican los pesos del base: una proyeccion aprende a emitir 16 tokens suaves que se concatenan al prompt del `Qwen/Qwen2.5-Coder-7B-Instruct` congelado. La variante `Latent` condiciona esos tokens al estado de 512 dimensiones de un LSTM de knowledge tracing previo al envio; `Constant` usa los mismos tokens para todos los estudiantes como control; `Mastery+Latent` y `Mastery+Errors+Latent` anaden niveles de dominio y descripciones de errores previos como texto en el prompt. Los datos de entrenamiento son envios reales de estudiantes, por lo que los adaptadores pueden reproducir codigo de estudiante.
 
 ## Capacidades
 
-- Generación de código con errores simulados de estudiante, orientada a reproducir sumisiones plausibles en ejercicios de programación.
-- Simulación de comportamiento de estudiante en dos dominios concretos: CodeWorkout y FalconCode.
-- Variantes con y sin feedback del entorno, lo que permite estudiar el efecto del feedback en la simulación.
-- Variantes sobre dos modelos base distintos (Qwen2.5-Coder-7B-Instruct y Qwen3.5-9B), lo que permite comparar el efecto del tamaño y la familia del base.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo thinking específicas del adaptador; cualquier capacidad de este tipo provendría del modelo base y no está garantizada tras el ajuste.
-- Capacidades multilingües: no disponibles (no declaradas).
+- Simulacion de envios de estudiantes de programacion condicionada por el perfil del estudiante (historial, dominio, errores previos).
+- Generacion de codigo con errores plausibles de estudiante, no de codigo correcto.
+- Condicionamiento por estado latente de knowledge tracing mediante 16 tokens suaves (variantes `soft_*`).
+- Comparacion controlada de condiciones de historial: `Latent`, `Constant`, `Mastery+Latent`, `Mastery+Errors+Latent`.
+- Soporte de dos modelos base: `Qwen2.5-Coder-7B-Instruct` (7B) y `Qwen3.5-9B` (9B).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Reproducción de experimentos: cargar cada adaptador con el subfolder indicado y ejecutar las configuraciones de decodificación de `outputs/generations/` para replicar las métricas de `outputs/eval/`, útil para revisión por pares o replicación de resultados.
-- Investigación en educación en programación: generar sumisiones erróneas sintéticas para aumentar datasets de evaluación de correctores automáticos o de sistemas de feedback.
-- Entrenamiento de tutores automáticos: usar las sumisiones simuladas como entradas para probar la robustez de un sistema de feedback ante errores típicos de estudiante.
-- Estudio del efecto del feedback: comparar las variantes `ours_feedback_v3` y `ours_nofeedback` sobre el mismo dataset para analizar cómo cambia la distribución de errores generados.
-- Comparación de modelos base: contrastar las variantes sobre Qwen2.5-Coder-7B-Instruct y Qwen3.5-9B para evaluar si un base mayor mejora la fidelidad de la simulación.
-- Análisis de métodos de ajuste: comparar SFT con KASER frente a GRPO con KASER y frente a las variantes propias, usando los mismos splits y datasets.
-- Docencia e investigación metodológica: material de ejemplo para enseñar PEFT, GRPO y evaluación de simuladores en un dominio acotado.
+- Reproduccion de resultados de evaluacion: cargar cada adaptador con `PeftModel.from_pretrained` y ejecutar las configuraciones de decodificacion de `outputs/generations/<run>.jsonl.json` para replicar las ejecuciones de `outputs/eval/`.
+- Investigacion en tutoria de programacion: generar envios simulados con errores realistas para entrenar o evaluar sistemas de feedback automatico sobre CodeWorkout y FalconCode.
+- Evaluacion de knowledge tracing: usar los perfiles `soft_latent_*` para inyectar el estado del LSTM (512-d) en el prompt y medir la NLL de codigo real de estudiantes en validacion.
+- Estudios de ablacion de historial: comparar `soft_constant_*` (control sin historial individual) frente a `soft_latent_*` y `soft_mastery_errors_latent_*` con la misma configuracion de decodificacion.
+- Analisis de metodos de alineacion: comparar SFT (KASER), GRPO con referencia SFT y las variantes `ours_*` con y sin feedback sobre el mismo split de estudiantes (`student_seed0`).
+- Extension a modelos base mayores: reutilizar los adaptadores `ours_q35_*` entrenados sobre `Qwen3.5-9B` para estudiar el efecto del escalado del base en la simulacion de errores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `outputs/eval/` del repositorio GitHub para las métricas, pero no incluye cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta NLL de validacion para los perfiles de tokens suaves:
+
+| Perfil | Dataset | NLL validacion | Paso |
+|---|---|---|---|
+| `soft_latent_codeworkout` | CodeWorkout | 0,349 | 1578 |
+| `soft_latent_falconcode` | FalconCode | 0,873 | 3510 |
+| `soft_constant_codeworkout` | CodeWorkout | 0,388 | 2630 |
+| `soft_constant_falconcode` | FalconCode | 1,163 | 3510 |
+| `soft_mastery_latent_codeworkout` | CodeWorkout | 0,351 | 1578 |
+| `soft_mastery_latent_falconcode` | FalconCode | 0,884 | 3510 |
+| `soft_mastery_errors_latent_codeworkout` | CodeWorkout | 0,347 | 1315 |
+| `soft_mastery_errors_latent_falconcode` | FalconCode | 0,896 | 3510 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma específica para los adaptadores; depende del base. Para Qwen2.5-Coder-7B-Instruct en bf16 se estiman del orden de 15-16 GB solo para pesos, más overhead de activaciones y KV cache; en 8-bit, aproximadamente 8-9 GB; en 4-bit, unos 5-6 GB. Para Qwen3.5-9B, proporcionalmente más (del orden de 18-20 GB en bf16).
-- GPU recomendadas: A100 o H100 para las variantes en bf16 sin cuantizar; RTX 4090 (24 GB) puede alojar el base de 7B en bf16 o 8-bit con margen limitado; para el base de 9B en bf16 se recomienda al menos 24 GB y preferiblemente 40-80 GB.
-- ¿Cabe en consumer GPU? El base de 7B sí, en 8-bit o 4-bit, en GPUs de 12-24 GB; el de 9B requiere al menos 16-24 GB según cuantización.
-- Opciones de despliegue: transformers + peft (como muestra la model card); para los adaptadores GRPO es necesario fusionar previamente el SFT con `merge_sft_adapter.py` y cargar en 8-bit. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, aunque al ser LoRA sobre safetensors podrían adaptarse.
+- VRAM estimada: no disponible de forma explicita; depende del base. Para `Qwen2.5-Coder-7B-Instruct` en bf16 se necesita en torno a 14-16 GB de VRAM (estimacion estandar, no reportada por el autor); en 8-bit, en torno a 8-9 GB.
+- GPU recomendadas: no especificadas en la informacion disponible.
+- Encaje en GPU de consumo: no documentado; el base de 7B en 8-bit es compatible en principio con GPUs de 12-16 GB, pero el autor no lo confirma.
+- Opciones de despliegue: `transformers` + `peft` (unico flujo documentado en la model card). Para la familia `kaser_sftref_*` es necesario fusionar antes el adaptador `sft_*` con `student_error_sim/simulator/merge_sft_adapter.py` y cargar el modelo fusionado en 8-bit. Para los perfiles de tokens suaves, `load_profile` de `student_error_sim/simulator/soft_profile.py`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros base | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| student-error-sim-adapters (este) | Colección de adaptadores LoRA | 7B / 9B (según variante) | no disponible | apache-2.0 | Hugging Face (12 subcarpetas) |
-| Qwen2.5-Coder-7B-Instruct | Modelo base completo | 7B | no disponible en esta ficha | apache-2.0 (según el base) | Hugging Face |
-| Qwen3.5-9B | Modelo base completo | 9B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-
-No se dispone de información sobre otros adaptadores de simulación de errores de estudiante comparables en la información proporcionada.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de simulacion de errores de estudiantes de programacion con adaptadores LoRA sobre bases Qwen.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores reproducen código de estudiantes reales; existe riesgo de filtrar fragmentos de sumisiones originales si se generan salidas sin filtrado.
-- El ajuste está limitado a dos datasets (CodeWorkout CSEDM S19 y FalconCode) y a un único split de estudiante (split 0, semilla 0); la generalización a otros cursos, lenguajes o poblaciones no está validada.
-- Las variantes GRPO requieren un procedimiento de fusión específico; cargarlas directamente sobre el base limpio producirá resultados incorrectos.
-- Algunos `adapter_config.json` conservan rutas locales del autor, lo que puede requerir ajustes manuales al cargar.
-- No se declaran idiomas soportados ni se han publicado benchmarks en la información disponible.
-- Licencia apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base correspondiente y el tratamiento de los datos de estudiantes originales.
-- Riesgo de alucinación y de generar errores no representativos fuera de la distribución de los datasets de entrenamiento.
-- No hay pipeline declarado ni descargas ni likes, lo que sugiere un uso fundamentalmente de replicación y no de producción.
+- Sesgos conocidos: los adaptadores se entrenaron con envios reales de estudiantes de CodeWorkout CSEDM S19 y FalconCode; pueden reproducir codigo de estudiante y heredar los sesgos de esas poblaciones.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; el uso previsto es generacion de codigo con errores, no respuestas factuales.
+- Limitaciones de contexto o idioma: no disponibles; el contexto y los idiomas dependen del modelo base.
+- Restricciones de licencia: Apache 2.0 en el repositorio, pero el uso comercial debe cumplir tambien la licencia de los modelos base (`Qwen/Qwen2.5-Coder-7B-Instruct` y `Qwen/Qwen3.5-9B`).
+- Los adaptadores `kaser_sftref_*` no cargan sobre el base plano: requieren fusionar antes el `sft_*` correspondiente y mantener la ruta local original que figura en `adapter_config.json`.
+- Los perfiles `soft_*` no son adaptadores LoRA; cargarlos con `PeftModel` no funciona. Requieren `profile.pt` y `config.json` en una misma carpeta y los estados LSTM de `data/kt/<dataset>/kaser/seed0/hidden.npz` del repositorio de GitHub.
+- El repositorio se publica solo para reproducir `outputs/eval/`; el autor indica que no hay entrenamiento adicional previsto.
+- El split de estudiantes es `student_seed0`, por lo que las conclusiones estan limitadas a ese split.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WooYoungSeok/student-error-sim-adapters
 - Repositorio GitHub: https://github.com/WooYoungSeok/Student_error_sim (commit `7d6734e`)
-- Modelo base principal: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Modelo base secundario (variantes q35): https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo base 1: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Modelo base 2: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -2,97 +2,99 @@
 
 ## Resumen
 
-`tahamajs/llava-qwen-0.5b-upi-stuffed-mamba-scienceqa` es un checkpoint experimental de tipo *attention surgery* publicado por el usuario tahamajs dentro del ecosistema NeuralOps. Parte del modelo multimodal `llava-hf/llava-interleave-qwen-0.5b-hf` (torre visual SigLIP congelada, proyector MLP de 2 capas y decodificador Qwen2 de 24 capas con D=1024, H=16, head_dim=64) y sustituye selectivamente el mecanismo de atencion cuadratica en 18 de sus 24 capas por un bloque SSM selectivo de estilo Mamba, conservando 6 capas de atencion cuadratica como anclas. El resultado se evalua en el subconjunto con imagen de ScienceQA (validacion).
+`llava-qwen-0.5b-upi-stuffed-mamba-scienceqa` es un checkpoint experimental de visión-lenguaje publicado por el usuario tahamajs dentro del proyecto NeuralOps, una "attention surgery zoo" que sustituye capas de atención cuadrática de un modelo base por bloques de estado selectivo (SSM) de estilo Mamba. El punto de partida es `llava-hf/llava-interleave-qwen-0.5b-hf`, un VLM de 0,5B parámetros formado por una torre de visión SigLIP congelada, un proyector MLP de dos capas y un decodificador Qwen2 de 24 capas (D=1024, H=16, head_dim=64).
 
-El interes del artefacto no es tanto su rendimiento absoluto como su naturaleza: es una pieza de investigacion reproducible sobre hibridacion atencion/SSM en modelos vision-lenguaje pequenos, con un delta de pesos de solo 116,24 MB (FP16 safetensors) frente a los 1,66 GB del modelo base, lo que supone una reduccion del 93,2 % en el artefacto serializado. El autor documenta explicitamente que el nombre original "UPI-Stuffed" se retiro porque ninguna de las características que sugeria (Uncertainty Penalty, Interpolation, Stuffing) estaba realmente implementada; el operador canonico pasa a llamarse `selective_mamba` (alias legacy `upi_mamba`).
+La intervención quirúrgica reemplaza la atención en 18 de las 24 capas del decodificador (patrón híbrido 3:1) por el operador `SelectiveMamba`, manteniendo 6 capas de atención cuadrática como anclas y congelando la torre de visión, el proyector, los MLP y los embeddings. El modelo se destila a partir del profesor original y se evalúa sobre el subconjunto con imágenes de ScienceQA (validación), donde alcanza un 44,38 % de precisión frente al 63,75 % del profesor.
 
-Se trata, por tanto, de un modelo de nicho orientado a experimentacion y estudio de arquitecturas hibridas, no a despliegue en produccion. Requiere la libreria `neuralops` para cargar los pesos quirurgicos y no es un checkpoint autonomo en el sentido habitual de transformers.
+Su relevancia es metodológica más que de producto: documenta de forma transparente el coste en precisión de reemplazar atención por SSM en un VLM pequeño, publica el delta de pesos (116,24 MB frente a 1,66 GB del base, un 93,2 % menos) y deja el código del operador en abierto bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: VLM LLaVA (SigLIP + MLP projector + Qwen2 decoder) con 18/24 capas de atencion sustituidas por SSM selectivo estilo Mamba (`selective_mamba`, familia `ssm`); 6 capas de atencion cuadratica como anclas en indices [3, 7, 11, 15, 19, 23] |
-| Parametros totales | no disponible (el modelo base LLaVA-Interleave-Qwen-0.5B ronda los 0,5B; el artefacto guardado contiene 246 tensores quirurgicos de 116,24 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos guardados en FP16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | en |
+| Arquitectura | VLM híbrido: SigLIP congelado (27 capas) + proyector MLP de 2 capas + decodificador Qwen2 de 24 capas con 18 capas sustituidas por SSM selectivo (`SelectiveMamba`, patrón `hybrid_3_1`) y 6 capas de atención cuadrática ancla |
+| Parametros totales | No disponible de forma explícita (modelo base de 0,5B; el artefacto guardado contiene 246 tensores de atención modificados) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16; el repo no documenta cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, formato `attention_only_fp16`, delta quirurgico modular) |
+| Formato de pesos | Safetensors en FP16 (`attention_weights.safetensors`, 116,24 MB) más `surgical_manifest.json` con la topología de la cirugía |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LLaVA-Interleave-Qwen-0.5B: torre visual SigLIP congelada de 27 capas, proyector MLP de 2 capas y decodificador Qwen2 de 24 capas con dimension oculta 1024, 16 cabezas y head_dim 64. Sobre esa base, NeuralOps aplica una "cirugia" que reemplaza el modulo `self_attn` en 18 de las 24 capas del decodificador por un bloque `SelectiveMamba`, un SSM selectivo con parametros B, C y dt dependientes de la entrada, segun la formulacion h_t = A_bar_t · h_{t-1} + B_bar_t · x_t, y_t = C_t · h_t + D · x_t, con A_bar_t = exp(dt_t · A). La seleccion de capas sigue el esquema `hybrid_3_1`, que intercala bloques SSM con anclas de atencion cuadratica cada cuatro capas para preservar capacidad de modelado global.
+El modelo parte de `llava-interleave-qwen-0.5b-hf`: torre SigLIP congelada, proyector multimodal MLP de dos capas y decodificador Qwen2 de 24 capas con dimensión 1024, 16 cabezas y head_dim 64. La cirugía sustituye `self_attn` en 18 de las 24 capas por `SelectiveMamba`, un bloque SSM selectivo con parámetros B, C y dt dependientes de la entrada: h_t = Ā_t · h_{t-1} + B̄_t · x_t, y_t = C_t · h_t + D · x_t, con Ā_t = exp(dt_t · A). Las capas 3, 7, 11, 15, 19 y 23 conservan atención cuadrática como anclas. La model card aclara que el nombre histórico "UPI-Stuffed" se retiró porque ninguna de las características que sugería (Uncertainty Penalty, Interpolation, Stuffing) estaba realmente implementada; el registro canónico es `selective_mamba`.
 
-El entrenamiento consistio en destilacion de conocimiento (KD) en dos etapas sobre ScienceQA, con 69 pasos de optimizacion en total (26 en etapa 1, 43 en etapa 2), ejecutados en una unica RTX 3090 de 24 GB en 120,8 segundos y con un pico de VRAM de 15.018 MB. Se congelaron la torre visual, el proyector multimodal, las 6 capas de atencion ancla, los MLP y los embeddings; solo se entrenaron las 18 capas SSM sustituidas y los layernorms del decodificador. No se documenta el volumen de tokens de entrenamiento ni la composicion completa del dataset mas alla de ScienceQA.
+El entrenamiento es una destilación de conocimiento en dos etapas sobre ScienceQA: 69 pasos de optimización en total (26 en la etapa 1 y 43 en la etapa 2), 120,8 segundos de duración y 15.018 MB de VRAM pico en una NVIDIA GeForce RTX 3090 de 24 GB. Solo se entrenan las capas de atención modificadas y los layernorm del decodificador; la torre de visión, el proyector, los MLP y los embeddings permanecen congelados. El delta de pesos resultante ocupa 116,24 MB frente a los 1,66 GB del modelo base completo, una reducción del 93,2 % (14,64 veces más pequeño).
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen (image-text-to-text) en formato conversacional.
-- Razonamiento visual sobre diagramas y figuras cientificas, orientado al dominio STEM de ScienceQA.
-- Respuesta a preguntas de opcion multiple con contexto visual (formato tipico de ScienceQA).
-- Capacidad de ejecutar variantes hibridas atencion/SSM, lo que permite estudiar el comportamiento de modelos con mezcla de operadores.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- Multilingue: solo ingles declarado.
-- No se documentan modos especiales (thinking, audio, video).
+- Generación de texto condicionada por imagen (pipeline `image-text-to-text`) y respuesta a preguntas visuales.
+- Razonamiento visual sobre contenido STEM: la evaluación se realiza sobre el subconjunto con imágenes de ScienceQA.
+- Conversación multimodal con plantilla de chat (`chat_template.json` incluido en el repo).
+- Formato de salida compatible con el ecosistema LLaVA/Qwen2 (tokenizador BPE con `tokenizer.json`, `vocab.json` y `merges.txt`).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según la metadata del modelo.
+- Modo de razonamiento explícito (etiquetas think), visión adicional o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre arquitecturas hibridas atencion/SSM: el checkpoint permite comparar directamente el comportamiento de un VLM con 18/24 capas SSM frente al modelo base con atencion cuadratica completa, manteniendo el resto de componentes congelados.
-- Estudio de destilacion de conocimiento en modelos multimodales pequenos: los datos de telemetria (delta de accuracy +13,75 puntos, reduccion de perplejidad de 3,77 a 3,31) sirven como referencia para reproducir experimentos de KD capa a capa.
-- Analisis de eficiencia de artefactos: el delta de 116,24 MB frente a 1,66 GB del base permite estudiar estrategias de compresion selectiva y empaquetado modular de pesos.
-- Prototipado de asistentes educativos STEM en ingles: con 44,38 % de accuracy en el subconjunto con imagen de ScienceQA, puede usarse como base para experimentos de tutoria automatica en preguntas de ciencias de nivel escolar.
-- Benchmarking de operadores SSM en pipelines de vision-lenguaje: util para validar implementaciones de `SelectiveMamba` frente a alternativas como Mamba-2 o RWKV en tareas VQA.
-- Docencia y divulgacion tecnica: el paquete incluye manifiesto quirurgico, configuracion y metricas legibles por maquina, lo que facilita explicar en clase como se modifica quirurgicamente un transformer multimodal.
+- Investigación en arquitecturas híbridas atención-SSM: el checkpoint sirve como punto de partida reproducible para medir el impacto de sustituir atención por Mamba en un VLM pequeño, con código del operador en abierto en el repositorio NeuralOps.
+- Experimentos de destilación de conocimiento sobre modelos de 0,5B: la telemetría publicada (69 pasos, 120,8 s, 15 GB de VRAM) permite reproducir el protocolo de destilación en una única RTX 3090 y comparar curvas de precisión y perplejidad.
+- Evaluación de compresión de artefactos: el delta de 116,24 MB frente a 1,66 GB del base es un caso práctico para estudiar técnicas de almacenamiento selectivo de pesos en lugar de checkpoints completos.
+- Docencia y divulgación sobre VLM: el modelo cabe en una GPU de consumo y su arquitectura está documentada capa por capa en `surgical_manifest.json`, lo que facilita explicar cómo se compone un LLaVA con torre SigLIP, proyector y decodificador Qwen2.
+- Prototipado de asistentes educativos sobre preguntas STEM con imagen: aunque la precisión es baja (44,38 %), el tamaño reducido permite desplegarlo en entornos de desarrollo para iterar sobre prompts y plantillas de chat antes de pasar a un modelo mayor.
+- Banco de pruebas para pipelines de inferencia multimodal: útil para validar integraciones de tokenizador, preprocesador de imagen (`preprocessor_config.json`) y plantilla de chat sin consumir los recursos de un VLM de mayor tamaño.
+- Estudio de regresiones por sustitución de operadores: la comparativa explícita entre profesor (63,75 %), modelo pre-KD (30,63 %) y modelo final (44,38 %) sirve como referencia para calibrar cuánta precisión se recupera con destilación tras una cirugía agresiva.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en ScienceQA, subconjunto con imagen, split de validacion:
+Resultados declarados por el autor (no verificados) sobre ScienceQA, subconjunto con imágenes, split de validación:
 
-| Metrica | Teacher baseline | Pre-KD / zero-shot | Post-KD / final | Delta |
+| Metrica | Profesor (base) | Pre-KD / zero-shot | Post-KD / final | Delta |
 |---|---:|---:|---:|---:|
 | Accuracy (%) | 63,75 | 30,63 | 44,38 | +13,75 |
 | Perplejidad | 2,45 | 3,77 | 3,31 | -0,46 |
 
-Telemetria de entrenamiento: RTX 3090 (24 GB), 69 pasos de optimizacion, 120,8 s de duracion, pico de VRAM de 15.018 MB. No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el entrenamiento consumio 15.018 MB en una RTX 3090, por lo que la inferencia en FP16 deberia caber holgadamente en GPUs de 16 GB o mas, aunque no se documenta.
-- GPU recomendadas: RTX 3090 (validada por el autor en entrenamiento); cualquier GPU con al menos 16 GB de VRAM es un punto de partida razonable, pero no confirmado.
-- Cabe en GPU de consumo: si, segun la evidencia de entrenamiento en RTX 3090; no se documenta su comportamiento en GPUs de 8-12 GB.
-- Opciones de despliegue: requiere la libreria `neuralops` (no es un checkpoint estandar de transformers); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento consumió 15.018 MB en una RTX 3090 de 24 GB, por lo que la inferencia en FP16 debería situarse muy por debajo de esa cifra dado el tamaño del modelo base (0,5B).
+- GPU recomendadas: cualquier GPU con al menos 8-12 GB de VRAM para FP16; el autor usó una NVIDIA GeForce RTX 3090 (24 GB) para el entrenamiento.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060/4060 y superiores; no hay mediciones publicadas de VRAM de inferencia.
+- Opciones de despliegue: la model card documenta la API pública de NeuralOps Hub (`neuralops.hub`) con PyTorch y PIL. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos es un delta quirúrgico que requiere el modelo base `llava-hf/llava-interleave-qwen-0.5b-hf` para reconstruir el checkpoint completo.
+- Latencia y throughput: no disponibles; solo se publica el tiempo de entrenamiento (120,8 s para 69 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento ScienceQA | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tahamajs/llava-qwen-0.5b-upi-stuffed-mamba-scienceqa` | ~0,5B (base) | no disponible | 44,38 % accuracy / 3,31 PPL en ScienceQA (imagen, val) | MIT | Hugging Face, requiere `neuralops` |
-| `llava-hf/llava-interleave-qwen-0.5b-hf` (teacher) | ~0,5B | no disponible | 63,75 % accuracy / 2,45 PPL en el mismo split | no disponible en la informacion | Hugging Face, transformers |
-| Modelos VLM pequenos tipo SmolVLM / Qwen2-VL-2B | 0,25B-2B | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| `tahamajs/llava-qwen-0.5b-upi-stuffed-mamba-scienceqa` | 0,5B (base) | No disponible | 44,38 % accuracy; PPL 3,31 | MIT | Hugging Face (58 descargas) |
+| `llava-hf/llava-interleave-qwen-0.5b-hf` (profesor) | 0,5B | No disponible | 63,75 % accuracy; PPL 2,45 | No disponible en la información | Hugging Face |
+| Otras variantes de la Attention Surgery Zoo de NeuralOps | No disponible | No disponible | No disponible | MIT (según el repo NeuralOps) | Hugging Face |
 
-La comparativa directa solo es posible con el modelo teacher, ya que el autor proporciona sus metricas en el mismo split. El checkpoint quirurgico pierde 19,37 puntos de accuracy respecto al teacher, lo que refleja el coste de sustituir 18 de 24 capas de atencion por SSM con solo 69 pasos de destilacion.
+No se dispone de datos de benchmarks de otros VLM comparables de 0,5B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor reconoce que el nombre "UPI-Stuffed" era enganoso: ninguna de las características que sugeria (Uncertainty Penalty, Interpolation, Stuffing) estaba implementada. El operador canonico es `selective_mamba`.
-- Rendimiento muy por debajo del teacher (44,38 % frente a 63,75 % en ScienceQA), lo que desaconseja su uso en produccion.
-- Entrenamiento muy corto (69 pasos, 120,8 s) y sobre un unico dataset (ScienceQA), con riesgo alto de sobreajuste y de baja generalizacion fuera del dominio STEM.
-- Solo ingles declarado; no hay evidencia de capacidades multilingues.
-- Riesgo de alucinacion elevado en tareas fuera de ScienceQA, dado el limitado ajuste.
-- No es un checkpoint autonomo: requiere la libreria `neuralops` y el manifiesto quirurgico para reconstruir el modelo completo a partir del base.
-- Licencia MIT, lo que permite uso comercial, pero la falta de validacion externa y la ausencia de benchmarks verificados hacen recomendable no desplegarlo en entornos productivos sin una evaluacion propia.
-- No se documentan sesgos especificos, pero al derivar de un VLM entrenado mayoritariamente en ingles y sobre datos cientificos, es esperable un sesgo cultural y linguistico.
-- El artefacto de pesos es un delta quirurgico (solo 246 tensores), no un modelo completo: hay que combinar con el base `llava-hf/llava-interleave-qwen-0.5b-hf`.
+- Pérdida de precisión significativa frente al profesor: 44,38 % frente a 63,75 % en ScienceQA, una caída de 19,37 puntos porcentuales tras la cirugía y la destilación.
+- El modelo pre-KD parte de un 30,63 % de precisión, lo que indica que la sustitución de atención por SSM degrada gravemente el rendimiento antes de la destilación.
+- El nombre "UPI-Stuffed" es engañoso: la propia model card reconoce que las características que sugería no estaban implementadas; el operador real es un SSM selectivo estándar de estilo Mamba.
+- Sesgos conocidos: no documentados, pero al estar entrenado únicamente sobre ScienceQA en inglés, el dominio y el idioma están fuertemente restringidos.
+- Riesgo de alucinación: alto en dominios fuera de ScienceQA; el modelo no ha sido evaluado en otras tareas visuales.
+- Limitaciones de contexto e idioma: solo inglés; longitud de contexto no especificada.
+- Restricciones de licencia: MIT permite uso comercial, pero el modelo base `llava-interleave-qwen-0.5b-hf` tiene su propia licencia que debe verificarse por separado.
+- El artefacto publicado es un delta quirúrgico (`attention_weights.safetensors`, 246 tensores) que requiere el modelo base para funcionar; no es un checkpoint autónomo.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados.
+- El entrenamiento es muy corto (69 pasos, 120,8 s), por lo que el modelo debe considerarse un prototipo de investigación, no un sistema listo para producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tahamajs/llava-qwen-0.5b-upi-stuffed-mamba-scienceqa
+- Hugging Face: https://huggingface.co/tahamajs/llava-qwen-0.5b-upi-stuffed-mamba-scienceqa
 - Modelo base: https://huggingface.co/llava-hf/llava-interleave-qwen-0.5b-hf
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementacion del operador `SelectiveMamba`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/ssm/upi_stuffed_mamba.py
-- Licencia MIT del proyecto: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Licencia: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementación del operador: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/ssm/upi_stuffed_mamba.py
 - Dataset ScienceQA: https://huggingface.co/datasets/derek-thomas/ScienceQA

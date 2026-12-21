@@ -2,108 +2,118 @@
 
 ## Resumen
 
-LFM2.5-VL-1.6B-loom es un paquete de ejecucion para el runtime Loom (ecosistema ROCm/hrx-system) que empaqueta el checkpoint GGUF cuantizado Q4_K_M del modelo LiquidAI/LFM2.5-VL-1.6B, un modelo multimodal de 1.600 millones de parametros desarrollado por Liquid AI. El paquete ha sido generado por la herramienta loom-port a partir del GGUF original sin modificar los pesos, y su proposito es ofrecer una via de despliegue nativa en GPUs AMD (en concreto el APU Ryzen AI Max+ 395 "Strix Halo", arquitectura gfx1151) mediante programas `.loom` y una tarjeta `model.json`.
+`loom-draft/LiquidAI-LFM2.5-VL-1.6B-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) generado a partir del checkpoint GGUF sin modificar `LiquidAI/LFM2.5-VL-1.6B-GGUF`, concretamente la cuantizacion `LFM2.5-VL-1.6B-Q4_K_M.gguf`. Lo publica el usuario `loom-draft` y no es un modelo nuevo: es una compilacion de los kernels y el grafo de ejecucion del modelo de LiquidAI para el runtime Loom sobre GPUs AMD (ROCm/hrx-system), orientado a Strix Halo.
 
-El modelo subyacente combina comprension de texto e imagen, con una ventana de contexto de 40.960 tokens y un limite de salida de 4.096 tokens por peticion. Este paquete concreto expone una API compatible con OpenAI (`/v1/chat/completions`), pero con una limitacion importante: Loom no soporta entrada de imagen en esta version, por lo que solo se puede usar la parte textual del modelo. Ademas, se trata de un runtime en estado de borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlo todavia, y las mediciones de rendimiento y correctitud aun no se han re-medido en Strix Halo.
+El modelo subyacente es un modelo de vision-lenguaje de 1,6 mil millones de parametros de LiquidAI. La aportacion del paquete es de infraestructura: permite servir el GGUF con `loom-serve` y con Lemonade exponiendo una API compatible con OpenAI (`/v1/chat/completions`), con una ventana de contexto de 40.960 tokens por peticion y un maximo de 4.096 tokens de salida.
 
-Su relevancia radica en que demuestra el flujo de conversion de un GGUF de Liquid AI a un formato de ejecucion alternativo orientado a hardware AMD, con verificacion de correctitud frente a llama.cpp mediante compuertas de validacion (kernel_tests, golden, compare, kl, vision, consistency, spec, agent, sampling, logits, decision).
+Su relevancia ahora es acotada y experimental: el propio autor lo marca como runtime en borrador (generado con `loom-port` commit `85a695125d`), y las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servirlo sin recompilar `loom-serve`. Ademas, en esta compilacion la entrada de imagen no esta soportada, por lo que se pierde la capacidad multimodal del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/LFM2.5-VL-1.6B; el paquete no detalla la arquitectura interna) |
-| Parametros totales | 1.600 millones (1.6B, segun el nombre del modelo) |
+| Arquitectura | no disponible (modelo base LiquidAI LFM2.5-VL-1.6B; el paquete solo documenta el grafo Loom) |
+| Parametros totales | 1,6 mil millones (segun el nombre del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 40.960 tokens por peticion |
 | Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint original) empaquetado como programas `.loom` y `weights.loom` |
+| Formato de pesos | GGUF (`LFM2.5-VL-1.6B-Q4_K_M.gguf`) empaquetado como programas `.loom` + `model.json` |
 | Tokens maximos de salida | 4.096 (preset `max_tokens`) |
 | Concurrencia | 1 peticion concurrente |
-| Entrada de imagen | no soportada por Loom (el modelo upstream si la soporta) |
-| Tool calling | no determinado |
-| Reasoning / thinking | no aplicable |
-| Decodificacion especulativa | no aplicable |
-| Entrada/salida de audio | no aplicable |
-| Sampling | no determinado |
+| Backend | Loom sobre ROCm/hrx-system, dispositivo AMD (Strix Halo) |
+| API | Compatible con OpenAI `/v1/chat/completions` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base LiquidAI/LFM2.5-VL-1.6B en la informacion proporcionada: no se especifica si es un transformer denso, un modelo hibrido o de mezcla de expertos, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO. El nombre indica que es un modelo de vision-lenguaje (VL) de 1.6B parametros de la familia LFM2.5 de Liquid AI.
+La informacion disponible no describe la arquitectura interna del modelo base ni su proceso de entrenamiento: no hay datos sobre numero de tokens, composicion del dataset, RLHF/DPO ni innovaciones tecnicas del modelo LiquidAI. Lo unico documentado es el empaquetado: `loom-port` (commit `85a695125d`, generador sin LLM en el bucle) traduce el GGUF original a programas `.loom` ejecutables por `loom-serve`, construido contra ROCm/hrx-system `cffb8e5e85` con backports del propio `loom-port`.
 
-Lo que si se documenta es el proceso de empaquetado: loom-port (commit `c78994a957`) genera los programas `.loom` a partir del GGUF `LFM2.5-VL-1.6B-Q4_K_M.gguf` (checkpoint `36fc16b` de LiquidAI/LFM2.5-VL-1.6B-GGUF) contra ROCm/hrx-system (commit `4804a0259e`) con backports de runtime. La generacion se realizo sin LLM en el bucle. El paquete incluye `model.json` con los ficheros fuente fijados por sha256, `tokenizer.json`, `llm_config.json`, `info.json` y `REPORT.md` con la metodologia de medicion.
+El checkpoint GGUF no incluye cabeza MTP y no hay drafter publicado para este modelo exacto, por lo que la decodificacion especulativa no esta disponible en ninguna de las dos implementaciones comparadas. El paquete tampoco aplica modo de razonamiento ni esfuerzo de razonamiento (marcados como no aplicables).
 
 ## Capacidades
 
-- Generacion de texto conversacional mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Comprension de imagen: el modelo upstream la soporta, pero este paquete de Loom no la implementa (estado "no soportado").
-- Tool calling: no determinado en este paquete.
-- Razonamiento multi-paso y modo thinking: no aplicable en este paquete.
-- Decodificacion especulativa: no aplicable.
+- Generacion de texto multimodal en el modelo original; en esta compilacion Loom la entrada de imagen no esta soportada.
+- API HTTP compatible con OpenAI (`/v1/chat/completions`) con `model`, `messages` y respuesta en formato chat.
+- Contexto de 40.960 tokens por peticion y hasta 4.096 tokens de salida.
+- Concurrencia limitada a una peticion simultanea.
+- Tool calling / function calling: no determinado en la model card.
+- Muestreo (sampling): no determinado.
+- Razonamiento / thinking: no aplicable.
+- Decodificacion especulativa: no aplicable (sin cabeza MTP ni drafter).
 - Audio: no aplicable.
-- Multilingue: no disponible (no se documentan idiomas soportados).
-- Concurrencia: limitada a 1 peticion concurrente.
-- Ventana de contexto de 40.960 tokens por peticion y hasta 4.096 tokens de salida.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional en local sobre hardware AMD Strix Halo: el paquete permite servir un modelo de 1.6B cuantizado a Q4_K_M con API OpenAI en un APU Ryzen AI Max+ 395, util para prototipos de chat sin GPU dedicada.
-- Procesamiento de documentos largos en texto: con 40.960 tokens de contexto se pueden resumir o consultar documentos extensos (contratos, informes, articulos) en una sola peticion, siempre que no se requiera entrada de imagen.
-- Evaluacion de runtimes alternativos a llama.cpp: investigadores que comparan el rendimiento y la fidelidad numerica de Loom frente a llama.cpp pueden usar este paquete como caso de prueba, con las compuertas de correctitud documentadas (golden, compare, kl, etc.).
-- Integracion en pipelines con cliente compatible con OpenAI: al exponer `/v1/chat/completions`, se puede conectar a herramientas que ya hablan el protocolo OpenAI (SDKs, frameworks de orquestacion) cambiando solo la URL base.
-- Prototipado de aplicaciones de vision en el upstream: aunque Loom no soporta imagen, el mismo checkpoint GGUF (LFM2.5-VL-1.6B-Q4_K_M) puede ejecutarse con llama.cpp para tareas de vision-lenguaje, y este paquete sirve como referencia de conversion.
-- Desarrollo de kernels y backends para ROCm: el paquete incluye programas `.loom` generados y pruebas de kernel contra implementaciones de referencia, lo que lo hace util para quien trabaja en el ecosistema hrx-system.
-- Despliegue en entornos con memoria unificada: el APU Strix Halo comparte memoria entre CPU y GPU, y un modelo Q4_K_M de 1.6B encaja con holgura, permitiendo ejecucion local sin depender de VRAM dedicada.
+- Servicio local de chat en GPU AMD Strix Halo: el paquete se sirve con `loom-serve` o Lemonade y expone un endpoint compatible con OpenAI, util para integrar un asistente de texto en un equipo con GPU integrada AMD sin depender de CUDA.
+- Procesamiento de documentos largos de texto: con 40.960 tokens de contexto y un prefill medido de hasta 10.236 tok/s en documentos de 8k, es adecuado para resumir, extraer datos o responder preguntas sobre contratos, informes o logs extensos.
+- Evaluacion comparativa de runtimes: sirve como banco de pruebas para medir Loom frente a llama.cpp ROCm sobre el mismo GGUF, con las cifras publicadas de decode y prefill.
+- Prototipado de pipelines RAG: el limite de 4.096 tokens de salida y el contexto de 40k permiten generar respuestas largas a partir de fragmentos recuperados, siempre que no se necesite paralelismo.
+- Integracion en aplicaciones con SDK de OpenAI: al respetar el esquema `/v1/chat/completions`, se puede apuntar un cliente existente a `http://127.0.0.1:8080` sin cambiar el codigo de la aplicacion.
+- Experimentacion con el ecosistema Loom: el paquete incluye instrucciones para recompilar `loom-serve` desde el commit del generador, lo que lo hace util para desarrolladores que quieran probar el runtime en borrador antes de su release.
+- Analisis de texto en entornos con restricciones de licencia: la licencia MIT del paquete y del modelo base facilita su uso y redistribucion en proyectos comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Rendimiento medido en runners AMD DevLab Dispatch Strix Halo a 85 W, frente a llama.cpp ROCm `llamacpp-rocm/b1412` con el mismo GGUF y los mismos prompts. Valores medianos de 6 sesiones.
 
-La model card indica explicitamente que los resultados de rendimiento en Strix Halo (gfx1151) "no se han re-medido todavia", y todas las compuertas de correctitud (kernel_tests, golden, compare, kl, vision, consistency, spec, agent, agent_think_off, sampling, logits, decision) aparecen como "not yet re-measured". No hay cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+| Metrica | Loom (tok/s) | Margen vs mejor llama.cpp |
+|---|---|---|
+| Decode, prompt corto | 224,9 | -5 % |
+| Decode, contexto de 2k | 218,5 | -1 % |
+| Decode, contexto de 32k | 126,2 | -20 % |
+| Prefill, documento de 1k | 9.756,5 | +26 % |
+| Prefill, documento de 2k | 9.450,1 | +20 % |
+| Prefill, documento de 8k | 10.236,1 | +43 % |
+| Prefill, documento de 16k | 7.470,5 | +25 % |
+| Prefill, documento de 32k | 3.238,9 | -33 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificacion especulativa | no aplicable | no aplicable |
+
+Metodologia relevante: Loom se sirve con espera activa (`completion_spin_ns=4294967295`) y `--pool_backing=fixed`; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`. Un margen dentro de +-3 % se considera empate. No se calculo el techo roofline. No hay resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por el tamano del modelo (1.6B parametros en Q4_K_M, aproximadamente 1 GB de pesos) y el contexto de 40.960 tokens, el consumo real dependera del cache KV y del pool de memoria fijado con `--pool_backing=fixed`.
-- GPU objetivo documentada: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), APU con memoria unificada.
-- Compatibilidad con GPU consumer: no se documenta soporte para GPUs NVIDIA ni para GPUs AMD discretas; el runtime Loom se describe contra ROCm/hrx-system y el dispositivo `amdgpu://`.
-- Opciones de despliegue:
-  - Lemonade (`lemonade pull loom-draft/LiquidAI-LFM2.5-VL-1.6B-loom`), aunque la version publicada de Lemonade no puede servirlo todavia.
-  - `loom-serve` de hrx-loom 0.3.0 (`pipx install "hrx-loom[hf]==0.3.0"`), tambien insuficiente segun la card: hay que compilar `loom-serve` desde el commit de loom-port `c78994a957` con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
-  - Comando de ejemplo: `loom-serve --model=LFM2.5-VL-1.6B '--device=amdgpu://?completion_spin_ns=4294967295' --pool_backing=fixed`.
-- Latencia y throughput: no disponibles (pendientes de medicion en Strix Halo).
-- Nota de rendimiento: la opcion `completion_spin_ns=4294967295` activa espera activa para finalizaciones de GPU (consume CPU mientras hay trabajo en GPU); las mediciones de la card usan ese ajuste.
+- VRAM estimada para inferencia: no disponible de forma explicita; el peso Q4_K_M de un modelo de 1,6B ocupa del orden de 1 GB, aunque la model card no publica cifra de memoria.
+- GPU objetivo documentada: AMD Strix Halo (APU con memoria unificada), en runners AMD DevLab Dispatch a 85 W.
+- Backend: ROCm/hrx-system; no se menciona soporte CUDA ni Vulkan en esta compilacion.
+- Cabe en GPU de consumo: si, en GPUs AMD con ROCm; no hay datos para NVIDIA.
+- Despliegue: `loom-serve` (hrx-loom 0.3.0 o build desde el commit `85a695125d` de `loom-port`) y Lemonade (`lemonade pull loom-draft/LiquidAI-LFM2.5-VL-1.6B-loom`). No se documenta soporte con vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Rendimiento: 224,9 tok/s de decode en prompt corto, 218,5 tok/s a 2k de contexto y 126,2 tok/s a 32k; prefill entre 3.238,9 y 10.236,1 tok/s segun longitud del documento.
+- Estado de correccion: las puertas `kernel_tests`, `golden`, `compare` y `kl` figuran como sin evidencia, por lo que no hay validacion publicada frente a la referencia de llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / runtime | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM2.5-VL-1.6B-loom (este paquete) | 1.6B | 40.960 tokens | MIT | `.loom` (Loom, AMD ROCm) | Sin soporte de imagen en Loom; runtime en borrador; sin mediciones |
-| LiquidAI/LFM2.5-VL-1.6B-GGUF (upstream) | 1.6B | no disponible en la informacion | MIT (segun el paquete) | GGUF (llama.cpp) | Modelo base; soporta imagen; es la referencia de correctitud del paquete |
-| Otros modelos de ~1.6B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| `loom-draft/LiquidAI-LFM2.5-VL-1.6B-loom` | 1,6B | 40.960 | Loom (`.loom` + `model.json`) | MIT | Runtime en borrador, solo AMD ROCm, sin imagen |
+| `LiquidAI/LFM2.5-VL-1.6B-GGUF` | 1,6B | no disponible | GGUF | MIT (segun el paquete) | Modelo base; soporta entrada de imagen |
+| llama.cpp ROCm `b1412` sobre el mismo GGUF | 1,6B | 65.536 configurados en el benchmark | GGUF | MIT | Referencia de rendimiento: gana en decode a 32k y prefill a 32k |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: los programas se generaron contra un commit concreto de hrx-system con backports de loom-port; las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlos. Es necesario compilar `loom-serve` desde el commit indicado.
-- Sin soporte de imagen: aunque el modelo upstream es de vision-lenguaje, este paquete no puede procesar imagenes; solo texto.
-- Sin mediciones de rendimiento ni de correctitud en Strix Halo: todas las compuertas aparecen como "not yet re-measured", por lo que no hay evidencia publicada de fidelidad numerica ni de velocidad.
-- Concurrencia limitada a 1 peticion: no apto para cargas con multiples usuarios simultaneos sin escalado horizontal.
-- Tool calling, sampling y otros comportamientos marcados como "not determined": no hay garantia documentada de su funcionamiento.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un modelo de 1.6B, cabe esperar limitaciones de razonamiento y conocimiento, pero no hay datos especificos.
-- Idiomas soportados: no disponibles; no se puede asumir un rendimiento multilingue concreto.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar las condiciones del modelo base upstream y de las dependencias del runtime (hrx-loom, ROCm).
-- Dependencia de hardware AMD: el paquete esta orientado a `amdgpu://` (Strix Halo gfx1151); no se documenta portabilidad a otras GPUs.
-- El paquete tiene 0 descargas y 0 likes en el momento de la consulta: es un artefacto recien publicado y sin validacion de la comunidad.
+- Runtime en borrador: los programas se generaron con `loom-port` `85a695125d`; hrx-loom 0.3.0 y Lemonade publicados no pueden servirlos sin recompilar `loom-serve` desde ese commit.
+- Sin evidencia de correccion: `kernel_tests`, `golden`, `compare` y `kl` figuran como "no evidence"; no hay garantia publicada de que la salida coincida con la matematica exacta del modelo.
+- Entrada de imagen no soportada en Loom, aunque el modelo original es de vision-lenguaje.
+- Concurrencia de una sola peticion: no apto para cargas con multiples usuarios simultaneos.
+- Limite de 4.096 tokens de salida por peticion (preset `max_tokens`).
+- Rendimiento inferior a llama.cpp en decode con contexto largo (-20 % a 32k) y en prefill de 32k (-33 %).
+- Tool calling y muestreo sin determinar; razonamiento y decodificacion especulativa no aplicables.
+- Idiomas soportados no disponibles; riesgo de alucinacion no evaluado en la informacion proporcionada.
+- Dependencia de hardware: solo documentado para AMD Strix Halo con ROCm; no hay datos de funcionamiento en otras GPUs.
+- Licencia MIT: sin restricciones conocidas para uso comercial, pero el modelo base y el runtime deben verificarse por separado.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/loom-draft/LiquidAI-LFM2.5-VL-1.6B-loom
+- Hugging Face: https://huggingface.co/loom-draft/LiquidAI-LFM2.5-VL-1.6B-loom
 - Modelo base GGUF: https://huggingface.co/LiquidAI/LFM2.5-VL-1.6B-GGUF
-- Repositorio del runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Repositorio ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion del benchmark (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50576632834
+- `info.json` con throughput bruto y fuentes de medicion: incluido en el repositorio del paquete

@@ -2,85 +2,87 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-Russian-Fix.basalt es una compilación cuantizada en NVFP4 del modelo Qwen4-35B-A3B, preparada por el usuario softache para su uso con la librería Basalt. Sobre el modelo base se ha fusionado un adaptador LoRA denominado Russian Fix, cuyo propósito es mejorar la calidad de la generación en ruso y reducir la aparición de fragmentos en inglés o chino en las respuestas.
+Qwen4-35B-A3B-NVFP4-Russian-Fix.basalt es una reconstrucción cuantizada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario softache, orientada al ecosistema de inferencia Basalt. Se trata de un modelo base de arquitectura Mixture-of-Experts (35B parámetros totales, 3B activos según la nomenclatura del nombre) al que se ha fusionado un adaptador LoRA específico para corregir la calidad del ruso generado, eliminando inserciones espurias en inglés y chino.
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo MoE (mixture of experts) con 35.000 millones de parámetros totales y 3.000 millones activos por token, desarrollado por Qwen. Esta compilación concreta aplica cuantización NVFP4 al conjunto de pesos, con la capa de salida (`lm_head`) fusionada con el LoRA en BF16, cuantizada posteriormente a INT8 y embebida en el fichero final, que ocupa 34,38 GB.
+El artefacto resultante pesa 34,38 GB y emplea cuantización NVFP4 (formato de punto flotante de 4 bits para GPU NVIDIA), con la capa de salida (`lm_head.weight`) fusionada con el LoRA a factor de escala 1,0 sobre los pesos BF16 originales y posteriormente cuantizada a INT8. La licencia declarada es Apache 2.0, heredada del modelo base.
 
-La relevancia de esta ficha radica en que documenta una variante de nicho orientada específicamente al idioma ruso, con una licencia Apache 2.0 permisiva y un formato de despliegue poco común (Basalt + NVFP4). Es un caso representativo de los ecosistemas de ajuste comunitario sobre modelos abiertos de gran tamaño.
+Su relevancia radica en dos factores: por un lado, demuestra el flujo de trabajo de ajuste post-cuantización para modelos MoE de gran tamaño en el formato Basalt; por otro, resuelve un problema práctico muy concreto de los modelos multilingües de origen chino, que tienden a mezclar idiomas en la generación en ruso. El repositorio registra 1.390 descargas y 1 like desde su creación en diciembre de 2026.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
+| Arquitectura | Mixture-of-Experts (MoE) basada en transformer; detalles internos no disponibles |
+| Parámetros totales | 35B (según nomenclatura del modelo) |
+| Parámetros activos | 3B (según nomenclatura del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (cuerpo del modelo), INT8 (capa lm_head fusionada con LoRA) |
-| Idiomas soportados | Ruso (ru); el modelo base Qwen4-35B-A3B soporta multilingüe, pero esta compilación está optimizada para ruso |
+| Tipos de cuantización | NVFP4 (cuerpo del modelo) + INT8 (capa `lm_head` fusionada con LoRA) |
+| Idiomas soportados | Ruso (`ru`); el modelo base Qwen4-35B-A3B soporta multilingüe general, no detallado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (formato propietario de la librería Basalt); el modelo base emplea safetensors en BF16 |
+| Formato de pesos | Basalt (formato propio del ecosistema Basalt; no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B sigue una arquitectura de transformer con mezcla de expertos (MoE): de los 35.000 millones de parámetros totales, solo 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
+El modelo parte de Qwen/Qwen4-35B-A3B, un modelo Mixture-of-Experts con 35B parámetros totales y 3B activos por token. Sobre esa base se ha aplicado un adaptador LoRA denominado "Russian Fix LoRA" (publicado por 0xHgageface) con factor de escala 1,0 sobre los pesos BF16 originales de la capa de salida. Tras la fusión, dicha capa se cuantizó a INT8 y se integró en el artefacto final en formato Basalt, con un tamaño de 34,38 GB.
 
-Esta compilación concreta parte de la build Basalt NVFP4 publicada el 8 de diciembre por jesdga (`jesdga/Qwen4-35B-A3B-Basalt`). Sobre ella se ha aplicado el adaptador `0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA` con un factor de escala de 1,0 sobre los pesos BF16 originales de la capa de salida (`lm_head.weight`, procedente del shard `model-00032-of-00033` del modelo base). Tras la fusión, esa capa se cuantizó a INT8 y se embebió en el fichero final de 34,38 GB. El autor indica que se han verificado las sumas de control de todas las secciones. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal en esta ficha.
+La cuantización NVFP4 del cuerpo del modelo proviene de la build previa Qwen4-35B-A3B-Basalt (NVFP4) publicada por jesdga el 8 de diciembre. El autor indica que se han verificado las sumas de comprobación de todas las secciones del archivo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset del modelo base ni sobre el proceso de entrenamiento del LoRA (datos, épocas, hiperparámetros).
 
 ## Capacidades
 
-- Generación de texto en ruso con calidad mejorada respecto al modelo base, según el autor, con eliminación casi total de inserciones en inglés y chino.
-- Razonamiento y generación de código heredados del modelo base Qwen4-35B-A3B (capacidades no verificadas específicamente en esta compilación).
-- Soporte multilingüe del modelo base, aunque esta variante está orientada al ruso.
-- Capacidades de tool calling y function calling: no disponible en la información proporcionada para esta compilación.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
-- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
+- Generación de texto en ruso con calidad mejorada respecto al modelo base, según el autor.
+- Reducción casi total de inserciones en inglés y chino durante la generación en ruso.
+- Razonamiento, código y matemáticas: capacidades heredadas del modelo base Qwen4-35B-A3B, no verificadas en esta ficha.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: el modelo está etiquetado únicamente como `ru`; el modelo base es multilingüe pero no se detalla el alcance.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Generación de contenido en ruso: el modelo está optimizado para producir texto coherente en ruso sin contaminación de inglés o chino, lo que lo hace adecuado para redacción de artículos, documentación o respuestas en aplicaciones dirigidas a usuarios rusoparlantes.
-- Asistencia conversacional en ruso: puede emplearse en chatbots o asistentes virtuales para mercados de habla rusa, aprovechando la mejora del adaptador LoRA en la fluidez del idioma.
-- Traducción y localización: como modelo multilingüe ajustado al ruso, puede apoyar tareas de traducción hacia ruso o de localización de contenido, aunque no se han publicado evaluaciones específicas de calidad de traducción.
-- Despliegue en entornos con memoria limitada: la cuantización NVFP4 reduce el peso del modelo a 34,38 GB, lo que permite ejecutarlo en GPUs con 40-48 GB de VRAM en lugar de requerir el espacio de un modelo BF16 de 35B.
-- Investigación sobre cuantización: esta compilación sirve como caso de estudio para evaluar el impacto de NVFP4 más una capa de salida en INT8 en la calidad de generación de un MoE de 35B.
-- Experimentación con adaptadores LoRA fusionados: útil para desarrolladores que quieran comparar el efecto de fusionar un LoRA de corrección de idioma sobre un modelo cuantizado frente a aplicar el adaptador en tiempo de inferencia.
-- Evaluación de la librería Basalt: como build oficial para Basalt, permite probar el rendimiento y la compatibilidad de este runtime con modelos MoE cuantizados en NVFP4.
+- Generación de contenido en ruso para productos editoriales: el LoRA Russian Fix elimina las inserciones en inglés y chino que degradan la calidad del texto, lo que lo hace adecuado para artículos, documentación o respuestas de atención al cliente en ruso.
+- Atención al cliente automatizada en ruso: el modelo puede gestionar conversaciones multi-turno, aunque la longitud de contexto no está documentada y debe verificarse antes de desplegar.
+- Traducción y localización hacia ruso: la corrección de mezcla de idiomas reduce la necesidad de post-procesado en pipelines de localización.
+- Asistentes de código con salida en ruso: para equipos de desarrollo rusoparlantes que necesitan explicaciones y comentarios en ruso coherentes, manteniendo las capacidades de código del modelo base.
+- Evaluación de cuantización NVFP4 en GPUs NVIDIA: el artefacto sirve como referencia para medir la degradación de calidad de NVFP4 frente a BF16 en un MoE de 35B.
+- Investigación sobre ajuste post-cuantización: el flujo LoRA + fusión + cuantización INT8 de la capa de salida es un caso reproducible para estudiar cómo aplicar adaptadores a modelos ya cuantizados en 4 bits.
+- Despliegue en el ecosistema Basalt: cualquier pipeline que ya use el runtime Basalt puede consumir este artefacto directamente sin conversión adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor menciona que el modelo "muestra el mejor resultado en pruebas en ruso frente a otras soluciones Multilingual Fix para Basalt", pero no se aportan métricas, datasets de evaluación ni cifras concretas.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona que el modelo "muestra el mejor resultado en pruebas en ruso en comparación con otras soluciones Multilingual Fix para Basalt", pero no aporta cifras, métricas ni conjuntos de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero de pesos ocupa 34,38 GB, por lo que se necesita al menos ~36-40 GB de VRAM para cargar el modelo completo en NVFP4, más el espacio para el contexto y los buffers de inferencia.
-- GPUs recomendadas: NVIDIA H100 (80 GB), A100 (80 GB) o GPUs con al menos 48 GB de VRAM (por ejemplo, RTX 6000 Ada, L40S). No se especifican requisitos oficiales.
-- Compatibilidad con GPU de consumo: no cabe en GPUs de consumo de 24 GB (RTX 4090, RTX 3090) en su configuración completa; sería necesario dividir el modelo entre varias GPUs o aplicar una cuantización adicional.
-- Opciones de despliegue: la librería Basalt es el runtime indicado por el autor; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI para este formato NVFP4/Basalt.
+- VRAM estimada para inferencia: el artefacto pesa 34,38 GB en disco; en NVFP4 se espera un consumo de VRAM del orden de 20-25 GB para los pesos, más overhead de contexto y KV cache (no confirmado por el autor).
+- GPU recomendadas: GPUs NVIDIA con soporte de NVFP4 (arquitecturas Blackwell y posteriores); no disponible la lista exacta de modelos validados.
+- ¿Cabe en GPU de consumo? No disponible; NVFP4 requiere hardware específico, por lo que GPUs consumer anteriores a Blackwell probablemente no sean compatibles.
+- Opciones de despliegue: runtime Basalt (formato nativo). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-Russian-Fix.basalt | 35B totales / 3B activos | no disponible | Apache 2.0 | Basalt (NVFP4 + INT8 lm_head) | Hugging Face, 4 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors BF16 | Hugging Face |
-| jesdga/Qwen4-35B-A3B-Basalt (NVFP4) | 35B totales / 3B activos | no disponible | Apache 2.0 | Basalt (NVFP4) | Hugging Face |
-| 0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA | Adaptador LoRA | no disponible | no disponible | LoRA | Hugging Face |
-
-La diferencia principal frente al modelo base y a la build Basalt original es la fusión del adaptador Russian Fix y la cuantización a INT8 de la capa de salida. No se dispone de datos de rendimiento comparativo entre estas variantes.
+| Qwen4-35B-A3B-NVFP4-Russian-Fix.basalt | 35B (3B activos) | no disponible | Basalt (NVFP4) | Apache 2.0 | Este modelo; LoRA Russian Fix integrado |
+| Qwen4-35B-A3B-NVFP4-Soviet.basalt | 35B (3B activos) | no disponible | Basalt (NVFP4) | Apache 2.0 | Variante del mismo autor con correcciones "más avanzadas" |
+| Qwen4-35B-A3B-Basalt (NVFP4) | 35B (3B activos) | no disponible | Basalt (NVFP4) | Apache 2.0 | Build original de jesdga sin LoRA Russian Fix |
+| Qwen/Qwen4-35B-A3B | 35B (3B activos) | no disponible | BF16 (safetensors) | Apache 2.0 | Modelo base oficial |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero al estar ajustado para ruso, el modelo puede degradar su rendimiento en otros idiomas respecto al modelo base.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; como cualquier modelo de lenguaje, existe riesgo de alucinación.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada en la información disponible. El modelo está orientado al ruso y puede mostrar un comportamiento inferior en inglés, chino u otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del adaptador LoRA original, que no se indica en la información proporcionada.
-- Caveats para producción: la compilación depende de la librería Basalt y del formato NVFP4, con soporte limitado en runtimes estándar. El número de descargas (4) y likes (1) sugiere una validación comunitaria muy escasa. El autor no aporta métricas objetivas de calidad. La capa `lm_head` está cuantizada a INT8, lo que puede introducir una ligera degradación respecto a BF16.
+- El modelo está etiquetado únicamente para ruso; el rendimiento en otros idiomas no está documentado y podría degradarse respecto al modelo base.
+- La cuantización NVFP4 y la cuantización INT8 de la capa de salida introducen pérdida de precisión no cuantificada en la información disponible.
+- El LoRA se aplica solo a la capa de salida (`lm_head`); no se indica si se modificaron otras capas, por lo que la corrección podría no cubrir todos los patrones de mezcla de idiomas.
+- No hay benchmarks publicados que respalden la afirmación de superioridad frente a otras soluciones Multilingual Fix.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el LoRA de terceros pueden tener condiciones adicionales no detalladas en esta ficha.
+- Riesgo de alucinación: no evaluado; es una limitación general de los LLM que debe considerarse en producción.
+- El formato Basalt limita la portabilidad: no es directamente convertible a GGUF ni safetensors sin herramientas específicas.
+- El modelo se publicó en diciembre de 2026 y solo tiene 1 like y 1.390 descargas; la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/softache/Qwen4-35B-A3B-NVFP4-Russian-Fix.basalt
+- Repositorio Hugging Face: https://huggingface.co/softache/Qwen4-35B-A3B-NVFP4-Russian-Fix.basalt
+- Variante Soviet: https://huggingface.co/softache/Russian_Qwen4-35B-A3B-NVFP4-Soviet.basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build Basalt original (NVFP4): https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Adaptador LoRA Russian Fix: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA
+- Build Basalt original: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Adaptador LoRA: https://huggingface.co/0xHgageface/Qwen4-35B-A3B-Russian-Fix-LoRA

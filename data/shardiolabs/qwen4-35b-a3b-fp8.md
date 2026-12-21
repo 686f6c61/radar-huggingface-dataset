@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FP8 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) cuantizado en FP8, con 35.000 millones de parámetros nominales en la nomenclatura del modelo (A3B indica 3.000 millones de parámetros activos por token) y un total real de pesos de 56.823.261.843 parámetros según los metadatos del Hub. El modelo original pertenece a la familia Qwen4, desarrollada por Alibaba Cloud (Qwen Team), y esta ficha corresponde a una redistribución hecha por el usuario `shardiolabs` (el README interno referencia `capyctl/Qwen4-35B-A3B-FP8`) que empaqueta el modelo base `Qwen/Qwen4-35B-A3B-FP8` en una revisión fijada (`96ea0a8503cae69ab63ba4710bce595e50d2998e`) para que funcione con `vLLM 0.35.0` y `SGLang 1.0.0` estándar sin necesidad de `trust_remote_code`.
+`shardiolabs/Qwen4-35B-A3B-FP8` es un reempaquetado de compatibilidad del modelo `Qwen/Qwen4-35B-A3B-FP8` de Qwen, publicado por el usuario shardiolabs. No se trata de un modelo nuevo ni de un fine-tuning: los pesos son una copia byte a byte de los 33 shards `.safetensors` originales, sin ninguna modificacion. El objetivo es que el modelo cargue en versiones estandar de vLLM 0.35.0 y SGLang 1.0.0 sin necesidad de `trust_remote_code=True`.
 
-La relevancia de este repositorio es fundamentalmente de compatibilidad de despliegue: los pesos son copias byte a byte idénticas a los del modelo original (33 shards `.safetensors`), pero se renombran los `model_type` y `architectures` en `config.json` (`qwen4_moe` → `qwen4_exp`, `Qwen4MoeForConditionalGeneration` → `Qwen4ExpForConditionalGeneration`) para que coincidan con el registro nativo de los motores de inferencia, y se promocionan los ficheros de tokenizer compatibles a la raíz del repositorio eliminando código Python personalizado.
+El modelo subyacente es un transformer de tipo Mixture of Experts (MoE) con 35B de parametros totales y 3B activos por token (segun la nomenclatura A3B del nombre), cuantizado en FP8. Los metadatos del Hub reportan 56.823.261.843 parametros en los pesos completos, aunque la ficha del autor no detalla la configuracion exacta de expertos ni la longitud de contexto.
 
-El modelo se distribuye bajo licencia Apache 2.0, con un tamaño de repositorio de 60,2 GB, y está orientado a despliegues de inferencia de alto rendimiento en entornos que requieran ejecución sin código remoto. El repositorio tiene 31 descargas y 0 likes en el momento de la consulta.
+Su relevancia es practica: permite desplegar un MoE de gran tamano en infraestructura de produccion con kernels FP8 nativos de vLLM y SGLang, evitando dependencias de codigo remoto y facilitando pipelines reproducibles y auditables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con componente de texto y componente de visión; `model_type` renombrado a `qwen4_exp`, `qwen4_exp_text` y `qwen4_exp_vision` |
-| Parametros totales | 56.823.261.843 (metadatos del Hub); nomenclatura comercial 35B |
-| Parametros activos | 3B (indicado por el sufijo A3B del nombre) |
+| Arquitectura | Transformer Mixture of Experts (MoE), con subconfiguracion de texto y vision (`qwen4_exp_text`, `qwen4_exp_vision`) |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); el nombre indica 35B |
+| Parametros activos | 3B (segun la nomenclatura A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (formato nativo del repositorio) |
+| Tipos de cuantizacion | FP8 (unico formato publicado en este repo) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (33 shards `.safetensors` + `model.safetensors.index.json`) |
+| Formato de pesos | safetensors (33 shards + `model.safetensors.index.json`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de tipo Mixture-of-Experts con dos torres declaradas en la configuración: una torre de texto (`text_config`) y una torre de visión (`vision_config`), lo que implica capacidades multimodales de entrada de imagen. El sufijo A3B indica que, de los 56.823.261.843 parámetros totales, aproximadamente 3.000 millones se activan por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño total. El modelo se distribuye en formato FP8, una cuantización de 8 bits de punto flotante que reduce a la mitad el espacio de pesos respecto a BF16/FP16 y suele aprovecharse con kernels nativos en GPUs Hopper (H100/H200) y Blackwell.
+La arquitectura es un transformer MoE con modulos separados de texto y vision, segun los campos `text_config` y `vision_config` del `config.json`. El reempaquetado renombra `model_type` de `qwen4_moe` a `qwen4_exp`, `architectures` de `Qwen4MoeForConditionalGeneration` a `Qwen4ExpForConditionalGeneration`, y los `model_type` internos de texto y vision a `qwen4_exp_text` y `qwen4_exp_vision`, para coincidir con el registro nativo de modelos de vLLM 0.35.0 y SGLang 1.0.0.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron etapas de RLHF, DPO o similar. Tampoco se documentan innovaciones técnicas concretas de entrenamiento en la información proporcionada. La única modificación respecto al modelo original es de empaquetado: renombrado de `model_type`/`architectures` para compatibilidad con `vLLM 0.35.0` y `SGLang 1.0.0`, y promoción de los ficheros de tokenizer compatibles (`tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `chat_template.jinja`) a la raíz, omitiendo ficheros `.py` personalizados para evitar ejecución de código remoto.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens procesados, la composicion de los datos ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas del modelo base en la informacion disponible. El unico cambio tecnico verificable respecto al modelo original es la promocion de los ficheros de tokenizer de `tokenizer-compat/` (`tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `chat_template.jinja`) a la raiz del repositorio, eliminando los ficheros `.py` personalizados para evitar ejecucion de codigo remoto.
 
 ## Capacidades
 
-- Generación de texto en un modelo MoE con 3B parámetros activos por token.
-- Capacidad multimodal de visión, inferida de la presencia de `vision_config` en la configuración del modelo.
-- Razonamiento y generación de código: no confirmado explícitamente en la información disponible, pero esperable en un modelo de la familia Qwen4.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas del Hub está vacío).
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
-- Compatibilidad de despliegue con `vLLM 0.35.0` y `SGLang 1.0.0` sin `trust_remote_code`.
+- Generacion de texto y razonamiento, por tratarse de un modelo de lenguaje de gran escala con arquitectura MoE.
+- Procesamiento multimodal: el `config.json` incluye un `vision_config`, lo que indica soporte de entrada de imagenes.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento extendido (thinking mode): no confirmado en la informacion disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue de inferencia en producción con vLLM: el repositorio está específicamente empaquetado para `vLLM 0.35.0` con `trust_remote_code=False`, lo que permite levantar un servidor OpenAI-compatible sin ejecutar código Python remoto del repositorio, un requisito habitual en entornos corporativos con políticas de seguridad estrictas.
-- Servicio de chat multimodal: la presencia de torre de visión permite atender consultas con imagen y texto en un único modelo, útil en aplicaciones de análisis documental o asistencia visual.
-- Inferencia de alto rendimiento con SGLang: la compatibilidad nativa con `SGLang 1.0.0` permite usar técnicas de serving optimizadas (como prefix caching y batching estructurado) sin adaptadores personalizados.
-- Evaluación comparativa de cuantización FP8: al ser una copia byte a byte de los pesos originales con solo cambios de configuración, sirve como referencia para medir el impacto de FP8 frente a BF16 en tareas de razonamiento y generación.
-- Procesamiento de grandes volúmenes de texto con coste reducido: los 3B parámetros activos por token permiten throughput elevado en GPUs de gama alta, adecuado para pipelines de clasificación, resumen o extracción de información a escala.
-- Integración en flujos de agentes con tool calling: si el modelo base Qwen4 soporta function calling (no confirmado en esta ficha), el despliegue vía vLLM/SGLang facilita exponerlo como backend de agentes mediante la API compatible con OpenAI.
-- Reproducibilidad de despliegues: la revisión fijada del modelo base (`96ea0a85...`) permite reconstruir entornos deterministas en CI/CD o entornos aislados.
+- Despliegue en produccion con vLLM 0.35.0: el repo esta disenado para cargar directamente con `trust_remote_code=False`, lo que simplifica la integracion en entornos donde no se permite ejecucion de codigo remoto y facilita auditorias de seguridad.
+- Servicio de inferencia con SGLang 1.0.0: la compatibilidad nativa con SGLang permite aprovechar su scheduler y sus optimizaciones de batching para servir el modelo en escenarios de alta concurrencia.
+- Pipelines reproducibles con revision fijada: el autor indica que el repackaging esta anclado a la revision `96ea0a8503cae69ab63ba4710bce595e50d2998e` del modelo original, lo que permite fijar una version concreta en despliegues y evitar cambios inesperados.
+- Evaluacion comparativa de modelos MoE en FP8: al ser byte-identico al original, sirve como referencia para medir el rendimiento de la cuantizacion FP8 en tareas de generacion de texto y vision sin introducir variaciones por pesos distintos.
+- Procesamiento de documentos con imagenes: el subconfiguracion de vision permite escenarios de extraccion de informacion de capturas, graficos o documentos escaneados, aunque la model card no detalla las capacidades exactas de vision.
+- Integracion en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificacion, lo que lo hace apto para productos derivados sin obligaciones de copyleft.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 60,2 GB en safetensors FP8, por lo que se necesita al menos ~60 GB de VRAM para cargar los pesos completos sin cuantización adicional; con cuantizaciones posteriores (por ejemplo, 4 bits) podría reducirse a ~30-35 GB, aunque no se documentan dichos formatos en el repositorio.
-- GPU recomendadas: GPUs con soporte nativo de FP8 y al menos 80 GB de VRAM, como NVIDIA H100, H200 o B200. Una A100 de 80 GB podría cargar los pesos, pero carece de kernels FP8 nativos y requeriría de-cuantización a BF16 (lo que duplicaría el uso de memoria a ~113 GB, inviable en una sola A100 80 GB).
-- GPU de consumo: no cabe en GPUs de consumo (RTX 4090 con 24 GB, RTX 5090 con 32 GB) en FP8 sin cuantización adicional agresiva; no se proporcionan pesos GGUF en este repositorio.
-- Opciones de despliegue: `vLLM 0.35.0` y `SGLang 1.0.0` (compatibilidad explícita documentada); `llama.cpp`, Ollama o TGI no están confirmados para este repositorio.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 60,2 GB en FP8, por lo que se necesita al menos una GPU con 80 GB de memoria (A100 80GB, H100 80GB) para cargar los pesos completos sin cuantizacion adicional.
+- GPU recomendadas: A100 80GB, H100 80GB o H200 para despliegue en una sola GPU; configuraciones multi-GPU para escenarios de mayor throughput.
+- GPU de consumo: no cabe en GPUs consumer de 24 GB (RTX 4090) en FP8 sin cuantizacion adicional a formatos de menor precision (por ejemplo, 4 bits), que no estan publicados en este repo.
+- Opciones de despliegue: vLLM 0.35.0 y SGLang 1.0.0 con soporte nativo; llama.cpp, Ollama y TGI no estan confirmados para este formato FP8.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| shardiolabs/Qwen4-35B-A3B-FP8 | 56.823.261.843 | ~3B (sufijo A3B) | no disponible | apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B-FP8 (base) | 56.823.261.843 | ~3B (sufijo A3B) | no disponible | apache-2.0 | Hugging Face |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| shardiolabs/Qwen4-35B-A3B-FP8 | 56,8B totales / 3B activos (segun nombre) | no disponible | Apache 2.0 | Hugging Face, 53 descargas |
+| Qwen/Qwen4-35B-A3B-FP8 | 56,8B totales / 3B activos (segun nombre) | no disponible | Apache 2.0 | Hugging Face (modelo base) |
+| Otros MoE de ~35B en FP8 | no disponible | no disponible | no disponible | no disponible |
 
-La única comparativa documentada es frente al modelo base `Qwen/Qwen4-35B-A3B-FP8`, del que este repositorio es una copia con cambios de configuración para compatibilidad con vLLM y SGLang. No se dispone de información sobre otros modelos comparables de la misma categoría.
+El unico comparable documentado es el modelo base `Qwen/Qwen4-35B-A3B-FP8`, del que este repo es una copia byte-identica con cambios solo en `config.json` y tokenizer. No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; como todo modelo generativo, presenta riesgo de alucinación, pero no hay evaluación publicada en esta ficha.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en el repositorio.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; el repositorio es una redistribución modificada de un modelo de Alibaba Cloud, por lo que conviene conservar los avisos de copyright del modelo base.
-- Caveat de producción: el repositorio es una redistribución de terceros (`shardiolabs`, README interno de `capyctl`) con 0 likes y 31 descargas; no es el repositorio oficial de Qwen. Aunque el README afirma que los pesos son byte a byte idénticos, en producción conviene verificar los hashes frente al repositorio oficial `Qwen/Qwen4-35B-A3B-FP8` en la revisión `96ea0a8503cae69ab63ba4710bce595e50d2998e`.
-- Compatibilidad: solo se declara compatibilidad con `vLLM 0.35.0` y `SGLang 1.0.0`; otras versiones o motores pueden requerir ajustes de configuración.
-- Requisito de hardware: el formato FP8 exige GPUs con soporte nativo (Hopper o superior) para un rendimiento razonable; en GPUs Ampere o anteriores el modelo puede no cargar o degradar su rendimiento.
-- Dependencia de `trust_remote_code=False`: el repositorio elimina ficheros `.py` personalizados, por lo que no se puede usar con motores que dependan de código remoto del autor.
+- Sesgos conocidos: no disponibles; al ser una copia del modelo base, hereda los sesgos del mismo, que no se documentan en la model card.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales.
+- Caveat importante: el repo depende de las versiones concretas vLLM 0.35.0 y SGLang 1.0.0; versiones distintas pueden no reconocer los `model_type` renombrados (`qwen4_exp`, `qwen4_exp_text`, `qwen4_exp_vision`).
+- El nombre del modelo indica 35B de parametros, pero los metadatos del Hub reportan 56,8B; esta discrepancia no se explica en la model card y debe verificarse antes de dimensionar infraestructura.
+- El modelo esta cuantizado en FP8; no se publican variantes GGUF ni de menor precision en este repo, lo que limita su uso en hardware consumer.
+- El repo tiene 53 descargas y 0 likes, lo que indica una adopcion muy baja y ausencia de validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/shardiolabs/Qwen4-35B-A3B-FP8
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Revisión fijada del modelo base: `96ea0a8503cae69ab63ba4710bce595e50d2998e`
-- Repositorio referenciado en el README: `capyctl/Qwen4-35B-A3B-FP8` (no se proporciona URL directa en la información disponible)
+- Repositorio Hugging Face: https://huggingface.co/shardiolabs/Qwen4-35B-A3B-FP8
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Revision fijada del modelo base: `96ea0a8503cae69ab63ba4710bce595e50d2998e`

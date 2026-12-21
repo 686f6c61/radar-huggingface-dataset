@@ -2,99 +2,110 @@
 
 ## Resumen
 
-InternVL3.5-8B-Text-Tenstorrent-Tensix-BFP4 es una cuantizacion del modelo de lenguaje de InternVL3.5-8B, desarrollado originalmente por OpenGVLab (Shanghai AI Laboratory), adaptada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix. El modelo base InternVL3.5-8B es un modelo multimodal que combina una torre de vision con un backbone de lenguaje derivado de Qwen3; esta version concreta elimina la torre de vision, el proyector y las entradas de imagen o video, y conserva unicamente el componente de texto.
+InternVL3.5-8B-Text-Tenstorrent-Tensix-BFP4 es una cuantización del backbone de texto del modelo multimodal OpenGVLab/InternVL3_5-8B, empaquetada específicamente para las NPU Tensix de Tenstorrent (Wormhole y Blackhole). El proyecto lo mantiene Xylolabs y redistribuye los pesos en formato de tiles Tensix empaquetados (`text-bfp4-packed/`), aplicando cuantización en bloque de punto flotante (`bfloat4_b`) a las capas de atención y MLP mientras el resto de tensores permanece en `bf16`.
 
-La relevancia de esta publicacion no reside en el modelo en si, sino en el formato de cuantizacion: emplea block floating point de 4 bits (bfloat4_b) sobre las capas de atencion y MLP, manteniendo el resto en bf16, y almacena los pesos como tiles nativos de Tensix (TT-NN) en lugar de safetensors convencionales. Esto permite cargar y ejecutar el modelo directamente en hardware Tenstorrent mediante la herramienta tensix-runner.
+La relevancia de esta ficha radica en que no es un modelo nuevo, sino un artefacto de despliegue: permite ejecutar el backbone de texto de InternVL3.5-8B (que a su vez se construye sobre Qwen3, ambos Apache 2.0) sobre aceleradores Tenstorrent en lugar de GPU. El repositorio ocupa 6,4 GB en formato empaquetado y la model card reporta una divergencia media de KL de 0,04864 frente a BF16 sobre 15.976 posiciones de texto en inglés y coreano.
 
-El modelo tiene 8.190.735.360 parametros, un repositorio de 6,4 GB en su carpeta empaquetada y una divergencia media de KL de 0,04864 respecto al checkpoint bf16 sobre 15.976 posiciones de texto en ingles y coreano. La licencia es Apache 2.0, heredada del modelo base.
+El modelo está pensado para inferencia de texto en producción sobre hardware Tenstorrent, con métricas de rendimiento y consumo energético publicadas por el autor para configuraciones de 1, 2 y 4 chips Blackhole.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (backbone de lenguaje de InternVL3.5, derivado de Qwen3); sin torre de vision en esta version |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | bfloat4_b (block floating point de 4 bits) en atencion y MLP; resto en bf16; empaquetado como tiles Tensix |
-| Idiomas soportados | multilingue (sin lista explicita); evaluacion KL sobre ingles y coreano |
+| Arquitectura | Transformer (backbone de texto de InternVL3.5-8B, derivado de Qwen3); cuantización en bloque de punto flotante sobre tiles Tensix |
+| Parametros totales | No disponible (la model card no declara el recuento; el nombre comercial indica 8B pero no se confirma en la información proporcionada) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | `bfloat4_b` en atención y MLP; `bf16` en el resto de tensores; empaquetado en tiles Tensix |
+| Idiomas soportados | Multilingüe (la evaluación KL cubre inglés y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Tensix tiles (tensix_pack.json, quant4.json); no safetensors estandar pese a la etiqueta del repo; convertible a bf16 |
+| Formato de pesos | Tiles Tensix empaquetados (`text-bfp4-packed/`); convertible a BF16 mediante `tensix-bfp-gptq`; el repo declara `safetensors` en los tags |
 
 ## Arquitectura y entrenamiento
 
-Esta ficha describe una cuantizacion, no un entrenamiento desde cero. El modelo base InternVL3.5-8B emplea una arquitectura transformer decoder-only para el componente de lenguaje, con un backbone derivado de Qwen3 preentrenado. La version publicada aqui conserva unicamente ese backbone de texto: la torre de vision, el proyector y las rutas de entrada de imagen y video han sido eliminados explicitamente.
+El artefacto es una cuantización post-entrenamiento del backbone de texto de InternVL3.5-8B, no un modelo entrenado desde cero. La model card indica que InternVL3.5 se construye sobre Qwen3 (Apache 2.0) y que las modificaciones respecto al modelo base están documentadas en el fichero `NOTICE`. No se proporcionan datos sobre el corpus de entrenamiento original, el número de tokens, ni si hubo fases de RLHF o DPO.
 
-La innovacion tecnica es el esquema de cuantizacion block floating point de 4 bits (bfloat4_b) aplicado a las matrices de atencion y MLP, mientras que el resto de pesos permanece en bf16. Los pesos se almacenan como bytes de tiles Tensix (TT-NN) en la carpeta `text-bfp4-packed/`, con metadatos en `tensix_pack.json` y `quant4.json`. Segun el autor, los valores empaquetados son identicos a la rejilla sin empaquetar salvo por el signo del cero (-0.0 se carga como +0.0). El proceso de cuantizacion se realizo con la herramienta tensix-bfp-gptq, y la ejecucion requiere tensix-runner en la revision e4361257 o posterior. No se detallan en la informacion disponible los datos de entrenamiento del modelo base ni si hubo RLHF o DPO.
+La innovación técnica del artefacto es el esquema de cuantización: atención y MLP se almacenan en `bfloat4_b` (block floating point de 4 bits) y el resto en `bf16`, con los pesos organizados como tiles Tensix empaquetados para su ejecución directa en NPU mediante `tt-metal`/`ttnn`. El autor reporta una divergencia media de KL de 0,04864 frente a BF16 medida sobre 15.976 posiciones de texto en inglés y coreano, en modo plano y con plantilla de chat. También se documenta que la decodificación greedy de 32 tokens coincide 32/32 con `transformers` en configuraciones de 1, 2 y 4 chips, con un PCC mínimo por capa de 0,999993.
 
 ## Capacidades
 
-- Generacion de texto en modo prompt simple y en formato de chat (la evaluacion KL cubre ambos).
-- Razonamiento y conocimiento general heredados del modelo base InternVL3.5-8B.
-- Capacidades multilingues, con evaluacion explicita sobre ingles y coreano.
-- Conversacion multi-turno en formato chat (sujeto a la longitud de contexto del modelo base, no confirmada aqui).
-- Capacidades de vision, tool calling o agentes del modelo base no estan disponibles en esta version, al haberse eliminado la torre de vision y las rutas multimodales.
-- No se documentan modos especiales (thinking, audio, decodificacion especulativa) en la informacion proporcionada.
+- Generación de texto en modo plano y con plantilla de chat.
+- Capacidad multilingüe declarada; la evaluación de fidelidad de la cuantización cubre inglés y coreano.
+- Ejecución sobre NPU Tensix de Tenstorrent (Wormhole y Blackhole) mediante el runner `tensix-runner`.
+- Soporte de paralelismo de tensor (TP2 y TP4) con topología `FABRIC_1D_RING`.
+- Decodificación trazada (traced decode) con MTP desactivado en las mediciones publicadas.
+- No se documentan capacidades de visión en este artefacto: es únicamente el backbone de texto.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Inferencia de texto sobre aceleradores Tenstorrent: el caso de uso principal es desplegar un modelo de 8B en hardware Tensix (por ejemplo, TT-QuietBox 2 con Blackhole) usando tensix-runner, aprovechando el formato de tiles nativo para evitar conversion en tiempo de carga.
-- Evaluacion de hardware Tenstorrent en laboratorio: util para equipos que comparan el rendimiento de block floating point de 4 bits frente a bf16 o GGUF Q4_K_M en la misma maquina, usando la metrica de KL publicada como referencia de calidad.
-- Prototipado de asistentes conversacionales en ingles y coreano: el modelo conserva el formato chat del base y su divergencia KL esta medida precisamente sobre esos dos idiomas en modo chat.
-- Generacion de texto por lotes en entornos con restricciones de memoria: los 6,4 GB empaquetados permiten cargar el modelo en dispositivos con menos memoria que un checkpoint bf16 completo, manteniendo una calidad cercana (KL 0,04864).
-- Investigacion en cuantizacion: sirve como referencia reproducible para estudiar el impacto de bfloat4_b en capas de atencion y MLP, con la herramienta tensix-bfp-gptq disponible para replicar el proceso.
-- Despliegue en pipelines de texto donde no se necesita vision: al eliminar la torre de vision, el modelo es mas ligero que el InternVL3.5-8B completo para tareas puramente textuales como clasificacion, resumen o extraccion de informacion.
+- Inferencia de texto en servidores Tenstorrent: el artefacto está empaquetado en tiles Tensix y se ejecuta con `tensix-runner`, por lo que encaja en despliegues con NPU Blackhole o Wormhole donde no se quiere depender de GPU.
+- Sustitución de BF16 por BFP4 en producción con presupuesto de memoria ajustado: el formato empaquetado ocupa 6,409 GB y la divergencia KL de 0,04864 permite valorar el coste de calidad frente a BF16 antes de desplegar.
+- Evaluación de eficiencia energética: la model card publica vatios y julios por token (0,997 J/tok con 1 chip, 1,115 J/tok con 2 chips, 1,852 J/tok con 4 chips), útil para dimensionar coste energético por petición.
+- Servicio de chat multilingüe: el modelo se evalúa con plantilla de chat en inglés y coreano, lo que lo hace adecuado para asistentes conversacionales en esos idiomas sobre hardware Tenstorrent.
+- Escalado horizontal con paralelismo de tensor: las configuraciones TP2 y TP4 alcanzan 118,38 y 114,95 tok/s en decodificación tg128, lo que permite ajustar el número de chips al throughput objetivo.
+- Pipeline de conversión y validación: el flujo `tensix-bfp-gptq` permite desempaquetar a BF16 y comparar salidas frente a `transformers`, útil en procesos de CI que verifiquen la fidelidad de la cuantización antes de publicar un artefacto.
+- Prototipado de aplicaciones sobre InternVL3.5-8B en entornos sin GPU: al ser el backbone de texto del modelo multimodal, sirve para desarrollar la capa de lenguaje antes de integrar la parte visual.
 
 ## Benchmarks y rendimiento
 
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c con límite de placa de 180 W, batch 1, decodificación trazada sin MTP, TT-NN 0.83.0):
+
+| Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | tg sostenido (tok/s) | Potencia (W) | Energía (J/tok) |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 4.176,82 | 77,74 | 67,74 | 83,25 | 83,0 | 0,997 |
+| 2 | 5.881,91 | 118,38 | 101,30 | 127,12 | 141,8 | 1,115 |
+| 4 | 7.892,06 | 114,95 | 101,45 | 123,49 | 228,6 | 1,852 |
+
+Calidad de la cuantización:
+
 | Metrica | Valor |
 |---|---|
-| Divergencia media KL a BF16 (text-BFP4) | 0,04864 |
-| Divergencia media KL a BF16 (Q4_K_M llama.cpp) | 0,05391 |
-| Posiciones evaluadas para KL | 15.976 (ingles y coreano, texto plano y chat) |
-| Tamano empaquetado (text-BFP4) | 6,409 GB |
-| Tamano Q4_K_M (GGUF) | 5,03 GB |
+| Divergencia KL media frente a BF16 | 0,04864 |
+| Posiciones evaluadas | 15.976 (inglés y coreano, plano y chat) |
+| Coincidencia greedy-32 con `transformers` | 32/32 en 1, 2 y 4 chips |
+| PCC mínimo por capa | 0,999993 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica que no hay resultados destacados en Blackhole (TT-QuietBox 2) todavia; la comparativa completa esta en BENCHMARKS.md del repositorio.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent Tensix (arquitectura Blackhole, por ejemplo TT-QuietBox 2). No es un modelo pensado para GPU convencional en su formato empaquetado.
-- VRAM estimada: no aplica en el sentido habitual; el modelo ocupa 6,409 GB empaquetado en el dispositivo Tensix. Para ejecucion en GPU habria que desempaquetar a bf16 (aproximadamente 16 GB en bf16 para 8,19B parametros).
-- GPU recomendadas: no disponible para el formato Tensix; para la version desempaquetada en bf16 se requeriria una GPU con al menos 16-18 GB (RTX 4090, A100, H100) o cuantizacion adicional.
-- Cabe en consumer GPU: no en su formato nativo; la version bf16 desempaquetada podria caber en una RTX 4090 de 24 GB, aunque no es el objetivo del autor.
-- Opciones de despliegue: tensix-runner (revision e4361257 o posterior) para el formato empaquetado; desempaquetado a bf16 con `tensix_bfp.packed` de tensix-bfp-gptq para usar con Transformers. Existe una version GGUF Q4_K_M para llama.cpp en un repositorio separado.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Hardware objetivo: NPU Tensix de Tenstorrent, familias Wormhole y Blackhole. No es un artefacto para GPU convencional en su formato empaquetado.
+- Tamaño en disco: 6,409 GB en el directorio `text-bfp4-packed/`; el repositorio completo ocupa 6,4 GB.
+- Configuración mínima medida: 1 chip Blackhole, 83,0 W, 77,74 tok/s en tg128.
+- Configuración recomendada por rendimiento: 2 chips Blackhole, 141,8 W, 118,38 tok/s en tg128 y 5.881,91 tok/s en prefill pp512.
+- Con 4 chips el rendimiento de decodificación no mejora (114,95 tok/s) y el consumo sube a 228,6 W, con 1,852 J/tok.
+- Despliegue: `tensix-runner` (repositorio `XylolabsInc/tensix-runner`) con kernels Tensix; descarga mediante `hf download` incluyendo `text-bfp4-packed/*`.
+- Conversión a BF16: `python -m tensix_bfp.packed unpack` desde `tensix-bfp-gptq`.
+- VRAM en GPU: no disponible; el artefacto no está orientado a GPU y no se publican requisitos de VRAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| InternVL3.5-8B-Text-Tenstorrent-Tensix-BFP4 | 8,19B | no disponible | Tensix tiles (BFP4) | Apache 2.0 | Hugging Face, 39 descargas |
-| InternVL3.5-8B-GGUF (Xylolabs Q4_K_M) | 8,19B | no disponible | GGUF Q4_K_M | Apache 2.0 | Hugging Face |
-| OpenGVLab/InternVL3_5-8B (base) | 8,19B | no disponible | safetensors (bf16) | Apache 2.0 | Hugging Face |
+| Xylolabs/InternVL3.5-8B-Text-Tenstorrent-Tensix-BFP4 | No disponible (nombre comercial 8B) | No disponible | Tiles Tensix BFP4 empaquetados | Apache 2.0 | NPU Tensix (Wormhole, Blackhole) |
+| OpenGVLab/InternVL3_5-8B | No disponible | No disponible | Pesos originales del modelo base | Apache 2.0 | GPU/CPU convencional |
+| Qwen3 (base arquitectónica de InternVL3.5) | No disponible | No disponible | safetensors y cuantizaciones GGUF | Apache 2.0 | GPU/CPU convencional |
 
-La comparativa relevante es de formato y calidad de cuantizacion: el BFP4 de Tensix logra una KL de 0,04864 frente a 0,05391 del Q4_K_M de llama.cpp, con un tamano mayor (6,409 GB frente a 5,03 GB). No se dispone de comparativas de rendimiento en tareas con otros modelos de 8B en la informacion proporcionada.
+La comparación directa con alternativas cuantizadas para GPU no está disponible en la información proporcionada. La diferencia principal frente al modelo base es el formato de despliegue y la cuantización BFP4, con una divergencia KL de 0,04864.
 
 ## Limitaciones y advertencias
 
-- Modelo solo de texto: la torre de vision, el proyector y las entradas de imagen o video no estan incluidos, por lo que no puede usarse para tareas multimodales.
-- Dependencia de hardware especifico: el formato empaquetado solo se carga con tensix-runner en hardware Tenstorrent Tensix; no es portable a GPU sin desempaquetar a bf16.
-- Sin resultados en Blackhole: el autor reconoce que ningun folder del repositorio tiene resultado destacado en Blackhole (TT-QuietBox 2) todavia.
-- Divergencia respecto a bf16: la cuantizacion introduce una KL media de 0,04864, lo que implica degradacion medible aunque moderada; no se han publicado evaluaciones de tareas que cuantifiquen el impacto real.
-- Idiomas evaluados limitados: la metrica KL solo cubre ingles y coreano; el comportamiento en castellano u otros idiomas no esta verificado.
-- Riesgo de alucinacion: inherente al modelo base; no se documentan mitigaciones especificas en esta version.
-- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso NOTICE con los cambios realizados; el modelo base usa Qwen3 preentrenado, tambien Apache 2.0.
-- Longitud de contexto no confirmada: no se especifica en la model card, por lo que no debe asumirse un valor concreto en produccion.
+- Es un artefacto de cuantización: hereda los sesgos y riesgos de alucinación del modelo base OpenGVLab/InternVL3_5-8B, que no se documentan en la información disponible.
+- La evaluación de fidelidad de la cuantización solo cubre inglés y coreano; el comportamiento en otros idiomas del conjunto multilingüe no está verificado.
+- El artefacto contiene únicamente el backbone de texto; no incluye la torre visual del modelo multimodal original.
+- El formato empaquetado requiere `tensix-runner` y kernels Tensix específicos; no es directamente cargable con `transformers` sin desempaquetar a BF16.
+- La coincidencia greedy-32 con `transformers` se midió con MTP desactivado y decodificación trazada; no hay datos sobre modo MTP activo.
+- El rendimiento con 4 chips no escala en decodificación respecto a 2 chips y empeora la energía por token.
+- La licencia Apache 2.0 permite uso comercial, pero las modificaciones deben reflejarse según lo indicado en `NOTICE`.
+- Proyecto comunitario independiente: no está afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/InternVL3.5-8B-Text-Tenstorrent-Tensix-BFP4
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3_5-8B
-- Version GGUF Q4_K_M: https://huggingface.co/Xylolabs/InternVL3.5-8B-GGUF
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Documentacion Tenstorrent: https://docs.tenstorrent.com
-- Paper InternVL3.5: https://arxiv.org/abs/2508.18265
-- Benchmarks completos: BENCHMARKS.md en el repositorio de Hugging Face
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/internvl3.5-8b-tenstorrent-tensix/
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Herramienta de cuantización y desempaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: `BENCHMARKS.md` en el repositorio del modelo

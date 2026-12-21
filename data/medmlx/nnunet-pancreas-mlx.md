@@ -2,99 +2,96 @@
 
 ## Resumen
 
-nnunet-pancreas-mlx es un repositorio de Hugging Face publicado por MedMLX que empaqueta, en formato MLX safetensors, el checkpoint PancCTMultiTalentV2 ResEncUNet-L de nnU-Net para segmentacion 3D de pancreas y cancer pancreatico en tomografias computarizadas (CT). El modelo original es obra de Omer Durugol, Maximilian Rokuss y coautores, y procede del ecosistema MIC-DKFZ/nnUNet; MedMLX no lo reentrena, sino que convierte los pesos publicados en Zenodo (registro 17212158) para ejecutarlos en Apple Silicon mediante MLX y Metal.
+nnunet-pancreas-mlx es un repositorio de inferencia que empaqueta el checkpoint PancCTMultiTalentV2 del modelo nnU-Net (variante ResEncUNet-L) para segmentación 3D de páncreas y cáncer pancreático en tomografías computarizadas (CT). El modelo original fue desarrollado por Omer Durugol, Maximilian Rokuss y coautores en el marco del proyecto MIC-DKFZ/nnUNet, y este repositorio lo convierte a formato MLX safetensors para su ejecución en Apple Silicon mediante Metal, sin reentrenamiento.
 
-La relevancia de esta publicacion es de infraestructura: permite ejecutar inferencia de segmentacion medica 3D en hardware de consumo Apple (chips M-series) sin GPU dedicada, algo poco habitual en pipelines de imagen medica basados en nnU-Net. El repositorio ocupa 0,4 GB y se distribuye bajo licencia CC-BY-4.0, con la advertencia explicita de que es para investigacion y educacion y no esta validado para uso clinico.
+La arquitectura subyacente es una red convolucional 3D completa (nnU-Net en su configuración ResEncUNet-L), diseñada específicamente para segmentación de imágenes médicas volumétricas. El modelo recibe volúmenes NIfTI de CT pancreático y produce máscaras de segmentación para páncreas y tumor. La conversión a MLX permite inferencia local en hardware Apple, lo que resulta relevante para investigación y educación en imagen médica sin depender de infraestructura GPU en la nube.
 
-Al tratarse de un modelo de segmentacion de imagen y no de un modelo de lenguaje, no dispone de parametros de contexto, capacidades conversacionales ni soporte multilingue en el sentido habitual; los campos correspondientes se marcan como no disponibles o no aplicables.
+El repositorio ocupa 0,4 GB y está etiquetado como modelo de investigación, no validado para uso clínico. Su licencia es CC-BY-4.0, con advertencias sobre las licencias de los datasets de entrenamiento originales (incluyendo PANORAMA, CC-BY-NC-4.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnU-Net ResEncUNet-L (encoder residual U-Net 3D), checkpoint PancCTMultiTalentV2 |
+| Arquitectura | nnU-Net ResEncUNet-L (red convolucional 3D completa, encoder-decoder con conexiones residuales) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de segmentacion de imagen) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors MLX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (etiqueta de idioma del repositorio; no aplica a la tarea de segmentacion) |
-| Licencia | CC-BY-4.0 (checkpoint en Zenodo); avisos adicionales sobre datasets de entrenamiento |
-| Formato de pesos | safetensors (MLX), tamano del repo 0,4 GB |
-| Pipeline | image-segmentation |
-| Entrada / salida | CT pancreatico 3D en NIfTI / mascara de segmentacion de pancreas y cancer |
-| Libreria | mlx (Apple Silicon, Metal, Python 3.13) |
+| Longitud de contexto | no aplica (modelo de segmentación de imágenes, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors MLX; no se especifican cuantizaciones) |
+| Idiomas soportados | inglés (etiqueta de idioma del repositorio; el modelo procesa imágenes, no texto) |
+| Licencia | CC-BY-4.0 (con advertencias sobre licencias de datasets de entrenamiento) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un nnU-Net con configuracion ResEncUNet-L, una U-Net 3D con bloques residuales en el encoder, entrenada con el metodo MultiTalent (arXiv:2303.14444) para segmentacion medica multi-dataset, y afinada con la estrategia PANTHER de fine-tuning multi-etapa y ensembling descrita en arXiv:2508.21775 para segmentacion de tumores pancreaticos. El checkpoint concreto es PancCTMultiTalentV2, orientado a CT pancreatico.
+El modelo es una red convolucional 3D completa basada en nnU-Net, en su variante ResEncUNet-L, que incorpora bloques residuales en el encoder y decoder. Está especializada en segmentación volumétrica de páncreas y cáncer pancreático en CT. El checkpoint original, PancCTMultiTalentV2, proviene del método PANTHER (arXiv:2508.21775), una estrategia de fine-tuning multi-etapa y ensamblado para segmentación de tumores pancreáticos en MRI diagnóstica y terapéutica. El preentrenamiento se basa en MultiTalent (arXiv:2303.14444), un enfoque multi-dataset para segmentación de imágenes médicas.
 
-MedMLX no ha reentrenado el modelo: ha convertido el checkpoint publicado a safetensors MLX y ha adaptado los metadatos de fold y trainer del pipeline de nnU-Net. El numero de tokens, la composicion exacta del dataset y los detalles de aumentado no estan disponibles en la informacion proporcionada; la model card indica que el entrenamiento upstream uso datasets como PANORAMA, con licencia CC-BY-NC-4.0, y que el `dataset.json` original incluye un campo de licencia CC-BY-SA-4.0.
+La conversión a MLX se realizó sin reentrenamiento: MedMLX adaptó los pesos a safetensors MLX y ajustó los metadatos de fold y trainer. No se dispone de información sobre el número de tokens, composición exacta del dataset, ni si se aplicaron técnicas de RLHF/DPO (no aplicables a un modelo de segmentación). No se mencionan innovaciones técnicas adicionales como decodificación especulativa o atención lineal, al no ser un modelo de lenguaje.
 
 ## Capacidades
 
-- Segmentacion 3D de pancreas en CT abdominal.
-- Segmentacion de cancer pancreatico (etiquetas de pancreas y tumor en CT axial y coronal, segun la imagen de ejemplo de la model card).
-- Procesamiento de volumenes NIfTI como entrada y generacion de mascaras de segmentacion como salida.
-- Ejecucion en Apple Silicon mediante MLX y Metal, con Python 3.13.
-- Integracion con la CLI y el servidor MCP de MedMLX (`medmlx run nnunet-pancreas`).
-- Uso como modulo Python (`nnunet_mlx.named_models.pancreas.run`).
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es un modelo puramente de vision/segmentacion.
+- Segmentación 3D de páncreas y cáncer pancreático en volúmenes CT en formato NIfTI.
+- Procesamiento de imágenes médicas volumétricas con entrada NIfTI y salida de máscaras de segmentación.
+- Inferencia local en Apple Silicon mediante MLX y Metal.
+- Integración con CLI de MedMLX y servidor MCP para flujos de trabajo automatizados.
+- Ejecución mediante paquete Python independiente (nnunet-mlx) con API programática.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües (es un modelo de segmentación de imágenes, no de lenguaje).
+- No dispone de modo thinking, visión general ni audio.
 
 ## Casos de uso
 
-- Investigacion en imagen medica abdominal: segmentar pancreas y tumor en cohortes de CT para estudios de volumetria y analisis retrospectivo, aprovechando que el modelo es un checkpoint nnU-Net validado en la literatura (PANTHER/MultiTalent).
-- Prototipado en portatil Apple Silicon: ejecutar inferencia local de segmentacion 3D sin GPU NVIDIA, util para investigadores que desarrollan en Mac y quieren validar pipelines antes de escalar a cluster.
-- Preprocesado de datasets para entrenamiento: generar mascaras iniciales de pancreas/tumor que luego se revisan y corrigen manualmente, reduciendo el tiempo de anotacion.
-- Educacion y docencia: demostrar el funcionamiento de nnU-Net y de la inferencia MLX en cursos de imagen medica computacional, dado que la licencia permite uso educativo.
-- Integracion en herramientas de escritorio: la CLI de MedMLX y el servidor MCP permiten incorporar la segmentacion a aplicaciones locales de visualizacion o analisis en macOS.
-- Evaluacion comparativa de frameworks: medir rendimiento de MLX frente a PyTorch/CUDA en la misma arquitectura nnU-Net para decidir la plataforma de despliegue en investigacion.
-- Reproducibilidad de resultados publicados: al ser una conversion sin reentrenamiento del checkpoint de Zenodo, sirve para verificar que los pesos originales producen las mismas mascaras en MLX.
+- Investigación en segmentación pancreática: el modelo permite reproducir y evaluar la segmentación de páncreas y tumor en CT usando el checkpoint PancCTMultiTalentV2 en hardware Apple Silicon, facilitando experimentos locales sin GPU en la nube.
+- Educación y formación en imagen médica: estudiantes e investigadores pueden ejecutar el modelo en un Mac con Apple Silicon para visualizar y comprender la segmentación volumétrica de páncreas y cáncer pancreático en CT.
+- Prototipado de pipelines de análisis de imagen médica: la API Python (`nnunet_mlx.named_models.pancreas.run`) permite integrar la segmentación en scripts de procesamiento de volúmenes NIfTI para investigación.
+- Automatización de flujos de trabajo con MCP: el servidor MCP de MedMLX permite invocar la segmentación desde agentes o herramientas externas en entornos de investigación.
+- Evaluación comparativa de métodos de segmentación: el modelo sirve como referencia para comparar resultados de segmentación pancreática en CT frente a otras implementaciones.
+- Desarrollo de aplicaciones de investigación en Apple Silicon: el formato MLX safetensors permite desplegar inferencia local en Mac para estudios de imagen médica sin depender de servicios en la nube.
+- Reproducibilidad de resultados del paper PANTHER: al estar convertido desde el checkpoint publicado sin reentrenamiento, permite reproducir la segmentación del método original en un entorno MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas (Dice, Hausdorff, etc.) ni comparativas numericas; solo remite a los papers originales (arXiv:2508.21775 y arXiv:2303.14444) para el rendimiento del metodo upstream.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: no disponible de forma explicita; el repositorio de pesos ocupa 0,4 GB, pero la memoria de inferencia para volumenes CT 3D completos depende del tamano de la imagen y del sliding window de nnU-Net, y no se documenta.
-- GPU recomendadas: Apple Silicon con Metal (chips M-series); no se especifica modelo minimo ni cantidad de memoria unificada.
-- Cabe en consumer GPU: si, en equipos Apple Silicon; no se documenta soporte para GPU NVIDIA/AMD en esta publicacion (el formato es MLX).
-- Opciones de despliegue: MLX via `nnunet-mlx>=0.12.0`, CLI de MedMLX (`uv tool install "medmlx[segment,mcp]"`), servidor MCP de MedMLX, y descarga de pesos con `huggingface-hub` fijando la revision `70d41a6a7d12d3b31e8bfdeb89ff238bd33a0edc`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,4 GB en disco; el modelo está diseñado para Apple Silicon con Metal, no para GPU NVIDIA.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con soporte Metal. No se especifican GPUs NVIDIA.
+- Cabe en consumer GPU: no aplica en el sentido tradicional; está orientado a Apple Silicon, no a GPUs NVIDIA consumer.
+- Opciones de despliegue: MLX (Apple Silicon), CLI de MedMLX (`medmlx run nnunet-pancreas`), paquete Python `nnunet-mlx>=0.12.0`, servidor MCP de MedMLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
+- Requisitos de entorno: Python 3.13, Apple Silicon, Metal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nnunet-pancreas-mlx (este) | nnU-Net ResEncUNet-L (PancCTMultiTalentV2) | Segmentacion 3D pancreas y cancer en CT | MLX safetensors, Apple Silicon | CC-BY-4.0 (con avisos de datasets) | Hugging Face, 95 descargas |
-| Checkpoint original PancCTMultiTalentV2 (Zenodo 17212158) | nnU-Net ResEncUNet-L | Segmentacion 3D pancreas y cancer | Pesos nnU-Net, PyTorch | CC-BY-4.0 | Zenodo |
-| nnU-Net generico (MIC-DKFZ/nnUNet) | nnU-Net (multiples configuraciones) | Segmentacion medica multi-dataset | PyTorch | Apache-2.0 (codigo) | GitHub |
-| MultiTalent (arXiv:2303.14444) | nnU-Net multi-dataset | Segmentacion medica multi-organo | PyTorch | no disponible | Paper |
+| nnunet-pancreas-mlx | nnU-Net ResEncUNet-L (CNN 3D) | no disponible | no aplica | CC-BY-4.0 | MLX safetensors, Apple Silicon |
+| Checkpoint original PancCTMultiTalentV2 (MIC-DKFZ/nnUNet) | nnU-Net ResEncUNet-L (CNN 3D) | no disponible | no aplica | CC-BY-4.0 (Zenodo) | Pesos originales en Zenodo 17212158 |
+| Otros modelos de segmentación pancreática | no disponible | no disponible | no aplica | no disponible | no disponible |
 
-La diferencia principal frente al checkpoint original es el runtime: este repositorio permite inferencia en Apple Silicon con MLX, mientras que el original esta pensado para PyTorch/CUDA. No se dispone de datos comparativos de rendimiento entre ambos.
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No validado para uso clinico: la model card indica explicitamente "For research and education. Not validated for clinical use."
-- Ambiguedad de licencias en los datos de entrenamiento: el checkpoint se publica como CC-BY-4.0, pero el entrenamiento uso datasets como PANORAMA (CC-BY-NC-4.0) y el `dataset.json` upstream contiene un campo CC-BY-SA-4.0; las implicaciones para uso downstream no estan resueltas independientemente.
-- Restriccion de uso comercial potencial: la presencia de datos CC-BY-NC en el entrenamiento puede limitar el uso comercial aunque el archivo de pesos figure como CC-BY-4.0; conviene revisar el NOTICE antes de uso comercial.
-- Riesgo de alucinacion en segmentacion: como todo modelo de segmentacion, puede producir falsos positivos o mascaras incompletas en tumores pequenos o casos fuera de distribucion; no hay metricas publicadas en esta ficha para acotar el error.
-- Dependencia de plataforma: los pesos estan en formato MLX y requieren Apple Silicon con Metal y Python 3.13; no son directamente utilizables en CUDA sin reconversion.
-- Sin datos de cuantizacion ni de requisitos de memoria: no se documentan variantes ligeras ni el consumo de memoria para volumenes grandes.
-- Repositorio con poca traccion: 95 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia comunitaria sobre su funcionamiento.
-- No incluye imagenes de entrenamiento en el repositorio; solo pesos convertidos.
+- No validado para uso clínico: el repositorio indica explícitamente que es para investigación y educación.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje; el riesgo es de segmentación incorrecta en casos fuera de distribución.
+- Limitaciones de contexto o idioma: no aplica (modelo de imagen); el etiquetado de idioma es inglés pero el modelo no procesa texto.
+- Restricciones de licencia: el checkpoint original se publica bajo CC-BY-4.0, pero el modelo upstream fue entrenado con datasets que incluyen PANORAMA, licenciado CC-BY-NC-4.0. El `dataset.json` upstream contiene un campo de licencia CC-BY-SA-4.0. Las implicaciones para uso downstream no se han resuelto de forma independiente. Se debe citar el release de Zenodo de Omer Durugol y Maximilian Rokuss e identificar cambios al redistribuir.
+- Caveats para producción: no se incluyen imágenes de entrenamiento en el repositorio; la conversión a MLX se hizo sin reentrenamiento; el modelo depende de Apple Silicon y Metal, lo que limita su despliegue a ese ecosistema; no hay benchmarks publicados en la información disponible.
+- El repositorio tiene 137 descargas y 0 likes en el momento de la consulta, lo que indica adopción limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MedMLX/nnunet-pancreas-mlx
-- Pagina del modelo MedMLX: https://medmlx.org/models/nnunet-mlx/
+- Página del modelo MedMLX: https://medmlx.org/models/nnunet-mlx/
+- Guía de inicio MedMLX: https://medmlx.org/get-started/
 - GitHub MedMLX nnunet-mlx: https://github.com/MedMLX/nnunet-mlx
-- Documentacion de ejecucion: https://github.com/MedMLX/nnunet-mlx/blob/main/README.md#run
-- GitHub MedMLX CLI: https://github.com/MedMLX/medmlx
-- Repositorio original nnU-Net: https://github.com/MIC-DKFZ/nnUNet
-- Paper PANTHER (arXiv:2508.21775): https://arxiv.org/abs/2508.21775
-- Paper MultiTalent (arXiv:2303.14444): https://arxiv.org/abs/2303.14444
-- Pesos originales en Zenodo: https://zenodo.org/records/17212158
-- DOI Zenodo: https://doi.org/10.5281/zenodo.17212158
-- Paper MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
 - Archivos del repositorio: https://huggingface.co/MedMLX/nnunet-pancreas-mlx/tree/main
+- Paper MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Repositorio original nnU-Net: https://github.com/MIC-DKFZ/nnUNet
+- Paper original PANTHER: https://arxiv.org/abs/2508.21775
+- Pesos originales en Zenodo: https://zenodo.org/records/17212158
+- DOI del release Zenodo: https://doi.org/10.5281/zenodo.17212158
+- Documentación de ejecución MedMLX: https://github.com/MedMLX/nnunet-mlx/blob/main/README.md#run
+- Paper MultiTalent: https://arxiv.org/abs/2303.14444
+- Repositorio MedMLX CLI: https://github.com/MedMLX/medmlx

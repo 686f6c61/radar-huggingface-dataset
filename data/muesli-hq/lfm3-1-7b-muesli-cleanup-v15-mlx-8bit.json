@@ -5,7 +5,7 @@
   "author": "Muesli-HQ",
   "url": "https://huggingface.co/Muesli-HQ/lfm3-1.7b-muesli-cleanup-v15-mlx-8bit",
   "created_at": "2026-11-27T07:57:02.000Z",
-  "updated_at": "2026-11-27T07:59:42.000Z",
+  "updated_at": "2026-12-20T08:47:54.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

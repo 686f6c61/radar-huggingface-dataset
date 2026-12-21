@@ -1,83 +1,108 @@
 # MATLOWAI/krea-2-turbo-shrink
 
 ## Resumen
-`MATLOWAI/krea-2-turbo-shrink` es un repositorio de adaptadores LoRA y "deltas" de pesos destilados para Krea 2, un modelo de generación de imágenes texto-a-imagen de 13.000 millones de parámetros desarrollado por Krea. El autor, MATLOWAI, extrae deltas de pesos completos mediante SVD de la diferencia entre un checkpoint Turbo ya fusionado (26,28 GB) y el modelo base `krea-2-raw`, obteniendo LoRAs de rango 1 (9,10 MB) y rango 4 (31,03 MB) que aplican el efecto Turbo sin necesidad de almacenar un segundo checkpoint completo de 26,3 GB.
 
-El repositorio incluye además "Zero-Hook DeTangle Basins" de 529 KB, adaptadores de rango 2 en FP32 que actúan como ajustes de diversidad sin hooks explícitos, y una rejilla experimental 2D "Coastline-Mirror" que disocia el control de geometría global (bloques 06-14) del control de iluminación y props (bloques 17-23). Todo el material está orientado a ComfyUI y a la investigación reproducible sobre destilación de modelos de difusión.
+Krea 2 Turbo Shrink es una colección de LoRAs extraídos por diferencia de pesos (weight-diff) a partir del checkpoint fusionado Krea 2 Turbo (13B) sobre la base Krea 2 Raw. El autor, MATLOWAI, aplica una extracción SVD sobre la resta `(krea-2-turbo − krea-2-raw)` para obtener adaptadores de rango bajo que reproducen el comportamiento turbo sobre el modelo base sin necesidad de disponer de un LoRA oficial, que no existe para esta familia. El repositorio incluye además LoRAs "Zero-Hook DeTangle Basins" de 529 KB que actúan como basins de diversidad sin hooks explícitos.
 
-La relevancia actual del proyecto es metodológica: demuestra que es posible comprimir un modelo Turbo fusionado en adaptadores de pocos megabytes aplicables sobre el modelo base, reduciendo el espacio en disco y facilitando la experimentación con combinaciones de LoRAs de distintos rangos y factores de escala.
+La relevancia del proyecto es metodológica: demuestra que es posible destilar el efecto de un checkpoint turbo fusionado en adaptadores de 9,1 MB (rango 1) o 31,0 MB (rango 4) en BF16, y que apilando esos adaptadores con los basins Zero-Hook se multiplica por 2,08 la diversidad DINO en prompts OOD no vistos (20,93 frente a 10,08) manteniendo señalización legible. No obstante, el propio autor advierte de que no es un "shrink" del checkpoint: sigue siendo necesario cargar el checkpoint completo `krea-2-raw`, y los hooks BF16 sin fusionar son más lentos (3,16-3,45 s) que el Turbo fusionado en int8 (1,69 s).
+
+El repositorio ocupa 0,1 GB y contiene 8 archivos verificados, incluyendo recetas de uso para ComfyUI mediante `MAIDialTurboUnclamp` o `LoraLoaderModelOnly`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión texto-a-imagen (base Krea 2); los artefactos del repo son LoRAs y deltas de pesos extraídos por SVD |
-| Parametros totales | 13B (modelo base Krea 2); los LoRAs incluidos van de 529 KB a 31,03 MB |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base Krea 2 de 13B, arquitectura no detallada en la información proporcionada) |
+| Parametros totales | 13B (modelo base Krea 2); los LoRAs son adaptadores de rango bajo (9,10 MB rango 1, 31,03 MB rango 4 en BF16) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (LoRAs de rango 1 y 4), FP32 (Zero-Hook DeTangle Basins); el checkpoint Turbo fusionado de referencia se ejecuta en int8 |
-| Idiomas soportados | no disponible |
-| Licencia | other (`inherits-upstream-base-and-adapter-license`: hereda la licencia del modelo base Krea 2 y del adaptador upstream) |
+| Tipos de cuantizacion | BF16 (adaptadores); FP32 (basins Zero-Hook); el checkpoint base turbo se distribuye en int8 según la model card |
+| Idiomas soportados | no disponible (modelo text-to-image) |
+| Licencia | other — inherits-upstream-base-and-adapter-license |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo base Krea 2 es un generador texto-a-imagen de 13.000 millones de parámetros. El repositorio no contiene el modelo base, sino adaptadores derivados de él. La técnica principal es la extracción de deltas de pesos completos: dado un checkpoint Turbo ya fusionado (26,28 GB) que nunca se distribuyó como LoRA, el autor resta el modelo base `krea-2-raw` y aplica una SVD exacta sobre la diferencia, obteniendo LoRAs de rango 1 (9,10 MB en BF16) y rango 4 (31,03 MB en BF16). Estos adaptadores se aplican sobre `krea-2-raw` con 4 pasos de muestreo y CFG 1,0.
 
-Los "Zero-Hook DeTangle Basins" son LoRAs de rango 2 en FP32 (529 KB cada uno) que modifican la diversidad de salida sin requerir hooks de atención explícitos; según la model card, el basin 1 presenta un SNR de 31,1× y una atenuación de 17,2×. La rejilla 2D "Coastline-Mirror" (experimentos 15 y 16B) muestra una doble disociación en profundidad: los bloques tempranos-medios (06, 10, 14) controlan la geometría global del paisaje (por ejemplo, espejar la costa del Pacífico y el muelle izquierda-derecha), mientras que los bloques tardíos (17, 20, 23) controlan de forma independiente la iluminación de estudio y los props (de "ivory soleado" a "claroscuro melancólico"). No se dispone de datos sobre el dataset de entrenamiento del modelo base ni sobre el proceso de RLHF/DPO.
+El repositorio no entrena un modelo desde cero: extrae adaptadores LoRA mediante SVD de la diferencia de pesos entre el checkpoint fusionado Krea 2 Turbo y el modelo base Krea 2 Raw. El resultado son dos variantes principales: un LoRA de rango 1 (8,68 MiB / 9,10 MB en BF16) y un LoRA de rango 4 (29,59 MiB / 31,03 MB en BF16), ambos pensados para aplicarse sobre `krea-2-raw`. Adicionalmente se incluyen "Zero-Hook DeTangle Basins" de 529,2 KiB en FP32, que funcionan como adaptadores de diversidad sin requerir hooks de atención explícitos.
+
+La innovación técnica destacada es el "2D Coastline-Mirror Grid" (experimentos 15 y 16B), una disociación doble por profundidad: los bloques tempranos-medios B06+10+14 controlan la geometría global del paisaje (el canal `c7` refleja la costa del Pacífico y el muelle izquierda↔derecha), mientras que los bloques tardíos B17+20+23 controlan de forma independiente la iluminación de estudio y los props (de "sunlit ivory" a "moody chiaroscuro"). Los basins Zero-Hook se combinan con SNR 31,1× y 17,2× en modo quiet.
 
 ## Capacidades
-- Generación de imágenes texto-a-imagen mediante el modelo base Krea 2 con los LoRAs aplicados.
-- Aceleración Turbo: los deltas de rango 1 y rango 4 reproducen el comportamiento del checkpoint Turbo fusionado en 4 pasos con CFG 1,0.
-- Aumento de diversidad OOD (out-of-distribution): la combinación de R1 (9,10 MB) con tres Zero-Hook DeTangle Basins (529 KB cada uno) más que duplica el DINO OOD (20,93 frente a 10,08) según la model card.
-- Control espacial disociado: la rejilla 2D permite ajustar por separado geometría global (bloques tempranos) e iluminación/props (bloques tardíos).
-- Recuperación de nitidez: el LoRA de rango 4 con factor de escala M=0,25 recupera la nitidez (lap 18,21 frente a 18,54 del modelo completo) manteniendo +70% de DINO y +40% de LumD.
-- Integración con ComfyUI mediante nodos `MAIDialTurboUnclamp` o `LoraLoaderModelOnly`.
-- Soporte de tool calling, agentes, visión, audio o razonamiento multi-paso: no disponible (el modelo es exclusivamente texto-a-imagen).
+
+- Generación de texto a imagen (pipeline `text-to-image`) sobre el modelo base Krea 2 Raw.
+- Aplicación de comportamiento turbo (4 pasos, CFG 1,0) mediante LoRA extraído por SVD.
+- Control de diversidad OOD mediante apilado de LoRA rango 1 + tres basins Zero-Hook (2,08× DINO en 20 prompts no vistos).
+- Recuperación de nitidez con LoRA rango 4 y `M=0.25` (lap 18,21 frente a 18,54 del modelo completo).
+- Disociación independiente de geometría global y de iluminación/props mediante la rejilla 2D Coastline-Mirror.
+- Compatibilidad con ComfyUI mediante `MAIDialTurboUnclamp` y `LoraLoaderModelOnly`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
 
 ## Casos de uso
-- Generación de imágenes rápida en producción: aplicar el LoRA de rango 1 sobre `krea-2-raw` con 4 pasos y CFG 1,0 permite obtener resultados Turbo sin almacenar un segundo checkpoint de 26,3 GB, lo que reduce el espacio en disco y el tiempo de carga en pipelines de inferencia.
-- Exploración de diversidad creativa: combinar el LoRA R1 con los Zero-Hook DeTangle Basins (529 KB cada uno) multiplica por más de dos la diversidad OOD medida por DINO, útil para generar variaciones de una misma escena sin cambiar el prompt.
-- Control de iluminación y composición en flujos de diseño: usar la rejilla 2D Coastline-Mirror para ajustar la iluminación (bloques 17-23) de forma independiente a la geometría del paisaje (bloques 06-14), por ejemplo para pasar de una escena diurna a claroscuro manteniendo la composición.
-- Investigación en destilación de modelos de difusión: el método de extracción de deltas por SVD sobre checkpoints fusionados sirve como referencia reproducible para comprimir modelos Turbo en LoRAs de pocos megabytes.
-- Integración en ComfyUI para artistas técnicos: los nodos `MAIDialTurboUnclamp` y `LoraLoaderModelOnly` permiten aplicar los adaptadores con control fino de `mean_clamp` y `gate_steps` sin salir del entorno de nodos.
-- Evaluación A/B interactiva: el Space asociado permite inspeccionar píxeles con sliders de comparación y vídeo HD antes de descargar los pesos, útil para validar la calidad subjetiva de cada combinación de LoRAs.
-- Prototipado de pipelines de imagen con requisitos de almacenamiento reducidos: equipos con espacio limitado en disco pueden sustituir el checkpoint Turbo completo por el LoRA de 9,10 MB o 31,03 MB aplicado sobre el modelo base.
+
+- Exploración de diversidad en generación de imágenes: apilando el LoRA rango 1 (9,10 MB) con los tres basins Zero-Hook de 529 KB se obtiene 2,08× DINO en prompts OOD, útil para pipelines que necesitan variaciones diversas sin reentrenar.
+- Control de iluminación y composición en producción: la disociación por bloques (B06+10+14 para geometría, B17+20+23 para luz y props) permite ajustar la iluminación de una escena sin alterar la disposición del paisaje.
+- Reproducción de comportamiento turbo sobre Krea 2 Raw: aplicar el LoRA rango 4 con `M=0.25` permite generar en 4 pasos con CFG 1,0 manteniendo nitidez cercana al modelo completo (lap 18,21 vs 18,54).
+- Investigación en extracción de pesos: el método weight-diff + SVD sirve como referencia para destilar checkpoints fusionados en adaptadores de rango bajo cuando no existe un LoRA oficial.
+- Integración en ComfyUI: los archivos safetensors se cargan directamente con `LoraLoaderModelOnly` o `MAIDialTurboUnclamp` para flujos de trabajo de generación de imágenes.
+- Evaluación comparativa de métodos de destilación: los experimentos 14, 15, 16B y 39 documentados permiten reproducir y comparar estrategias de basins Zero-Hook frente a hooks explícitos.
+- Generación de cartelería y señalización legible: el LoRA rango 1 con basins produce señalización nítida ("BOULANGERIE 1924") en prompts OOD, adecuado para pruebas de fidelidad textual.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo es de generación de imágenes. La model card sí reporta métricas internas de evaluación visual:
 
-| Metrica | Valor reportado | Contexto |
+| Metrica | Resultado | Referencia / contexto |
 |---|---|---|
-| DINO OOD (20 prompts) | 20,93 con R1 + 3× Zero-Hook; 10,08 sin ellos | Exp 39, 400 renders; más que duplica la diversidad OOD |
-| Nitidez (lap) | 16,61 con R1; 18,21 con R4 M=0,25; 18,54 referencia completa | Trade-off de suavidad en R1 |
-| CLIP | 29,72 con R1; 30,26 referencia completa | Ligeramente inferior en R1 |
-| LumD | +40% con R4 M=0,25 | Mejora de luminancia percibida |
-| Tiempo de inferencia | 3,16-3,45 s con hooks BF16 sin fusionar; 1,69 s con Turbo int8 fusionado | Los LoRAs BF16 son más lentos hasta fusionarse |
-| SNR Zero-Hook Basin 1 | 31,1× (17,2× en modo quiet) | Exp 14 |
+| DINO OOD (20 prompts, Exp 39) | 20,93 | 10,08 del modelo base (2,08×) |
+| Lap (nitidez) | 16,61 | 18,54 del modelo completo |
+| CLIP | 29,72 | 30,26 del modelo completo |
+| Lap con R4 `M=0.25` | 18,21 | 18,54 del modelo completo |
+| DINO con R4 `M=0.25` | +70% | frente al base |
+| LumD con R4 `M=0.25` | +40% | frente al base |
+| Tiempo de inferencia (hooks BF16 sin fusionar) | 3,16-3,45 s | Turbo fusionado int8: 1,69 s |
+| SNR de basins Zero-Hook | 31,1× (17,2× quiet) | — |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base Krea 2 tiene 13B parámetros y el checkpoint Turbo fusionado pesa 26,28 GB, por lo que se requiere una GPU con al menos ~26-30 GB de VRAM para cargarlo en BF16, o menos si se cuantiza a int8.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo base se infieren A100 40/80 GB, H100 o RTX 4090 (24 GB, ajustada) para el checkpoint completo; los LoRAs añaden entre 0,5 MB y 31 MB, despreciable frente al modelo base.
-- Cabe en consumer GPU: el LoRA en sí (529 KB a 31 MB) cabe en cualquier GPU; el modelo base de 13B en BF16 no cabe en GPUs de 24 GB sin cuantización.
-- Opciones de despliegue: ComfyUI (nodos `MAIDialTurboUnclamp` y `LoraLoaderModelOnly`), y presumiblemente cualquier runtime que cargue el modelo base Krea 2 y aplique LoRAs en formato safetensors; vLLM, llama.cpp, Ollama o TGI no están mencionados y no son aplicables a un modelo de difusión.
-- Latencia y throughput estimados: 4 pasos con CFG 1,0 para el Turbo; 3,16-3,45 s por render con hooks BF16 sin fusionar y 1,69 s con Turbo int8 fusionado, según la model card.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 13B y requiere cargar el checkpoint completo `krea-2-raw`, por lo que la VRAM vendrá determinada por el checkpoint base y su cuantización (no por los LoRAs, que ocupan entre 9 MB y 31 MB).
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU de consumo: no confirmado en la información proporcionada; depende del checkpoint base de 13B.
+- Opciones de despliegue: ComfyUI (con `MAIDialTurboUnclamp` o `LoraLoaderModelOnly`), según las recetas de la model card.
+- Latencia y throughput: los hooks BF16 sin fusionar tardan 3,16-3,45 s; el Turbo fusionado en int8 tarda 1,69 s. No se detalla el hardware de medida.
 
 ## Comparativa con modelos similares
-No disponible. La información proporcionada no incluye comparativas con modelos de generación de imágenes alternativos (por ejemplo, FLUX, SDXL o Ideogram). La model card sí menciona otros repositorios de la misma colección Turbo Shrink (Ideogram 4.6, MiniMax-H3, MOSS-Image, Z-Image, LTX-2.5, Qwen-Image 2.1, FLUX.2-Klein), pero no ofrece datos comparativos de rendimiento entre ellos más allá de las métricas propias de cada uno.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Krea 2 Turbo Shrink (este repo) | LoRAs 9,10-31,03 MB sobre base 13B | no disponible | 2,08× DINO OOD; lap 18,21 con R4 | other (hereda upstream) | Hugging Face, 0 descargas |
+| Ideogram 4.6 Turbo Shrink | LoRAs 820 KB-5,69 MB sobre base 9,3B | no disponible | 0,76 s en 2 pasos (Exp 64/66C) | other (hereda upstream) | Hugging Face (misma colección) |
+| MiniMax-H3 Turbo Shrink | LoRAs 463 KB-21,4 MB sobre base 22B | no disponible | +15% a +47% nitidez en vídeo | other (hereda upstream) | Hugging Face (misma colección) |
+| MOSS-Image Turbo Shrink | LoRAs 265 KB-1,91 MB sobre base 5B DiT | no disponible | 0,98 s; 82% del DINO del teacher | other (hereda upstream) | Hugging Face (misma colección) |
 
 ## Limitaciones y advertencias
-- Licencia: `other` con herencia de la licencia del modelo base Krea 2 y del adaptador upstream; es necesario revisar las condiciones de Krea 2 antes de cualquier uso comercial.
-- Los LoRAs BF16 sin fusionar son más lentos que el checkpoint Turbo int8 fusionado (3,16-3,45 s frente a 1,69 s por render) hasta que se fusionan en el modelo base.
-- El LoRA de rango 1 produce imágenes ligeramente más suaves (lap 16,61 frente a 18,54) y con CLIP algo inferior (29,72 frente a 30,26); el rango 4 con M=0,25 mitiga esta pérdida.
-- El repositorio no contiene el modelo base Krea 2; es imprescindible disponer de `krea-2-raw` para usar los adaptadores.
-- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación del modelo base en la documentación proporcionada.
-- Las métricas reportadas (DINO, CLIP, lap, LumD) son evaluaciones internas del autor sobre 20 prompts OOD y 400 renders; no son benchmarks estandarizados y no se han validado de forma independiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-12-14), por lo que no hay evidencia comunitaria de uso en producción.
+
+- No es un "shrink" del checkpoint: sigue siendo obligatorio cargar el checkpoint completo `krea-2-raw`; los LoRAs solo aportan el delta turbo.
+- Los hooks BF16 sin fusionar son más lentos (3,16-3,45 s) que el Turbo fusionado en int8 (1,69 s).
+- El LoRA rango 1 con basins Zero-Hook reduce ligeramente la nitidez (lap 16,61 frente a 18,54) y el CLIP (29,72 frente a 30,26) del modelo completo.
+- La licencia es "other" y hereda las restricciones del modelo base y del adaptador upstream; no se especifican términos de uso comercial en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes, sin validación comunitaria todavía.
+- Los resultados de benchmarks se basan en evaluaciones "eyeball-verified" del autor, no en benchmarks estándar independientes.
+- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de idioma (es un modelo text-to-image).
+- Los archivos están pensados para ComfyUI; no se documenta compatibilidad con otros frameworks de inferencia.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/MATLOWAI/krea-2-turbo-shrink
-- Space interactivo Turbo Shrink (A/B con sliders y vídeo): https://huggingface.co/spaces/MATLOWAI/turbo-shrink
+- Space interactivo Turbo Shrink: https://huggingface.co/spaces/MATLOWAI/turbo-shrink
 - Metodología completa: https://huggingface.co/spaces/MATLOWAI/turbo-shrink#tab=t-method
 - ComfyUI-Dials: https://github.com/matlowai/ComfyUI-Dials
 - Código de investigación DeTangle: https://github.com/matlowai/DeTangle
-- Repositorios hermanos de la colección: ideogram-4.6-turbo-shrink, minimax-h3-turbo-shrink, moss-image-turbo-shrink, z-image-turbo-shrink, ltx-2.5-turbo-shrink, qwen-image-2.1-turbo-shrink y flux2-klein-9b-turbo-shrink, todos bajo https://huggingface.co/MATLOWAI/
+- Repositorio hermano Ideogram 4.6: https://huggingface.co/MATLOWAI/ideogram-4.6-turbo-shrink
+- Repositorio hermano MiniMax-H3: https://huggingface.co/MATLOWAI/minimax-h3-turbo-shrink
+- Repositorio hermano MOSS-Image: https://huggingface.co/MATLOWAI/moss-image-turbo-shrink
+- Repositorio hermano Z-Image: https://huggingface.co/MATLOWAI/z-image-turbo-shrink
+- Repositorio hermano LTX-2.5: https://huggingface.co/MATLOWAI/ltx-2.5-turbo-shrink
+- Repositorio hermano Qwen-Image 2.1: https://huggingface.co/MATLOWAI/qwen-image-2.1-turbo-shrink
+- Repositorio hermano FLUX.2-Klein: https://huggingface.co/MATLOWAI/flux2-klein-9b-turbo-shrink
+- Suite OOD 20 prompts (Exp 39): https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=krea2_exp39_ood20
+- Rejilla 2D Camera × Lighting (Exp 16B): https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=krea2_exp16b_2d_grid
+- Disociación de profundidad 2×2 (Exp 15): https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=krea2_exp15_depth_dissoc
+- Basins Zero-Hook 529 KB (Exp 14): https://huggingface.co/spaces/MATLOWAI/turbo-shrink#suite=krea2_exp14_detangle_529kb

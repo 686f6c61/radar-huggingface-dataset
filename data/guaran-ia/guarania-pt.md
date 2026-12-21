@@ -1,79 +1,81 @@
 # guaran-ia/guarania-pt
 
 ## Resumen
+GuaranIA-PT es un adaptador LoRA de tipo PEFT sobre el modelo base google/gemma-4-12B, desarrollado por el equipo tecnico del proyecto GuaranIA, una iniciativa financiada por el BID orientada a construir infraestructura y recursos de IA para la lengua guarani. El adaptador se ha entrenado mediante preentrenamiento continuado (continual pretraining) con LoRA de rango 256 sobre un corpus de 84,7 millones de tokens compuesto principalmente por Kuatia (corpus en guarani/jopara), complementado con muestras de texto educativo en espanol e ingles para mitigar el olvido de capacidades multilingues.
 
-`guaran-ia/guarania-pt` es un repositorio de modelo publicado en Hugging Face por la organizacion `guaran-ia`, distribuido bajo licencia GPL-3.0. El nombre del identificador sugiere un modelo orientado al guaraní (posiblemente en variante paraguaya o con sufijo `pt` de "pretrained" o "Portuguese"), pero la model card no aporta ninguna descripcion funcional, arquitectonica ni de entrenamiento, por lo que no es posible confirmar su proposito real ni su naturaleza tecnica a partir de la informacion disponible.
-
-El repositorio se creo y actualizo el 15 de diciembre de 2026 y, en el momento de la consulta, registra 0 descargas y 0 "likes", sin pipeline declarado y sin idiomas listados en los metadatos. Se trata, por tanto, de una publicacion sin traccion ni documentacion asociada.
-
-Su relevancia actual es limitada: no hay evidencia publicada de arquitectura, tamano, contexto ni rendimiento. Cualquier evaluacion tecnica seria requiere contactar con el autor o inspeccionar directamente los archivos de pesos del repositorio.
+El modelo no es un modelo instruido ni de chat: esta disenado para continuar texto a partir de un prefijo, no para seguir ordenes ni responder en formato de asistente. Su relevancia radica en que amplia la cobertura del guarani en modelos de lenguaje de gran escala mediante una tecnica eficiente en parametros (LoRA), reutilizando la arquitectura multimodal de Gemma 4 12B y distribuyendo unicamente el adaptador (4,2 GB en el repositorio) bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | GPL-3.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer multimodal (base google/gemma-4-12B) con adaptador LoRA PEFT |
+| Parametros totales | 12B en el modelo base; adaptador LoRA de rango 256 (alpha 512, dropout 0,05) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (secuencia de entrenamiento: 2.048 tokens) |
+| Tipos de cuantizacion | No disponible de forma explicita; el ejemplo de uso menciona configurar cuantizacion soportada por el entorno |
+| Idiomas soportados | Multilingue, con enfasis en guarani (gn), espanol (es) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
+El adaptador se aplica sobre google/gemma-4-12B, un modelo base multimodal de 12.000 millones de parametros. El entrenamiento consistio en preentrenamiento continuado con LoRA (rango 256, alpha 512, dropout 0,05), secuencia de 2.048 tokens, 4 epocas, tasa de aprendizaje 2e-5 con schedule coseno y minimo 2e-6, batch por dispositivo de 1 con acumulacion de gradientes de 8, y precision bfloat16. Se utilizo el framework Guaratune (PEFT 0.18.1, Transformers 5.24.1, PyTorch 2.13.0+cu126, Datasets 4.0.0).
 
-La model card no describe la arquitectura del modelo: no se indica si se trata de un transformer denso, un modelo MoE, un SSM o una arquitectura hibrida, ni se especifica el numero de capas, dimensiones ocultas o mecanismo de atencion. Tampoco se documenta el proceso de entrenamiento: no hay datos sobre volumen de tokens, composicion del corpus, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
-
-El unico dato tecnico verificable es la licencia GPL-3.0 declarada en los metadatos y en el frontmatter de la model card. No hay informacion sobre tokenizador, vocabulario ni soporte de herramientas.
+El corpus de entrenamiento suma 84.700.948 tokens. La mezcla combina Kuatia (version compiled_full) como corpus principal, con muestras de FineWeb-Edu refinado en espanol y en ingles, cada una aproximadamente el 10 % del recuento de tokens de Kuatia, seleccionadas con semilla fija 20260721. El pipeline de preparacion de datos de Guaratune excluye fuentes de evaluacion solapadas de Kuatia antes del particionado para reducir la fuga en benchmarks, y separa las selecciones de entrenamiento y validacion de FineWeb-Edu.
 
 ## Capacidades
-
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay evidencia de soporte de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se indica soporte de tool calling ni function calling.
-- No se indica soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues ni idiomas concretos.
-- No se mencionan modos especiales (thinking mode, vision, audio) ni etiquetas think.
+- Generacion de texto por continuacion de prefijo (text completion), no instrucciones ni chat.
+- Cobertura reforzada del guarani/jopara, con retencion de capacidades en espanol e ingles.
+- Capacidad multilingue heredada del modelo base Gemma 4 12B.
+- El modelo base soporta entradas multimodales (imagen, audio, video), pero esta release no ha sido evaluada para esas tareas.
+- No dispone de soporte verificado de tool calling, function calling ni agentes multi-paso.
+- No dispone de modo de razonamiento (thinking mode) ni etiquetas think documentadas.
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas con la informacion disponible, ya que se desconocen la arquitectura, el tamano, el contexto, los idiomas y las capacidades del modelo. A continuacion se enumeran escenarios que solo serian evaluables si el autor publicase documentacion tecnica:
-
-- Procesamiento de texto en guarani: el identificador sugiere un posible enfoque en esta lengua, pero sin model card no se puede confirmar ni disenar un caso de uso.
-- Traduccion automatica guarani-castellano: requeriria confirmar que el modelo fue entrenado con pares de traduccion, dato no disponible.
-- Generacion de texto en produccion: no se puede evaluar sin conocer tamano, contexto y licencia de uso.
-- Integracion en pipelines de CI/CD: no hay informacion sobre tool calling ni formato de pesos.
-- Atencion al cliente multilingue: no se documentan idiomas soportados.
-- Investigacion linguistica sobre lenguas autoctonas: el modelo podria ser relevante si se publicase su corpus de entrenamiento, actualmente no disponible.
+- Continuacion de texto en guarani: generar parrafos o articulos a partir de un prefijo en guarani, aprovechando el corpus Kuatia para tareas de redaccion asistida y completado de documentos.
+- Investigacion linguistica y corpus: producir continuaciones controladas para analisis de estilo, cobertura lexica o comparacion de variantes del guarani.
+- Educacion y materiales didacticos: completar textos escolares o ejercicios en guarani y espanol a partir de inicios de frase, util en la creacion de contenido educativo.
+- Evaluacion de olvido catastrofico: servir como caso de estudio de preentrenamiento continuado con LoRA para medir la retencion de espanol e ingles tras el ajuste.
+- Prototipado de asistentes en guarani: punto de partida para quien necesite construir un modelo instruido, aplicando posteriormente un ajuste de instrucciones sobre este adaptador.
+- Traduccion asistida por continuacion: generar equivalencias o explicaciones en guarani a partir de prefijos bilingues, siempre con revision humana por no ser un modelo instruido.
+- Generacion de datos sinteticos en guarani: ampliar corpus de entrenamiento mediante continuaciones de prefijos reales, con filtrado posterior.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que esta release no ha evaluado el efecto del adaptador en idiomas fuera de la mezcla de preentrenamiento continuado, ni en tareas de imagen, audio o video.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y la cuantizacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el modelo base de 12B en bfloat16 requiere aproximadamente 24 GB de VRAM solo para pesos; con cuantizacion de 8 bits rondaria 12-14 GB y en 4 bits aproximadamente 7-8 GB (estimaciones orientativas, no publicadas por el autor).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; GPUs consumer de 12-16 GB con cuantizacion.
+- Cabe en GPU consumer: si, en RTX 4090 con bfloat16 ajustado o en GPUs de 12-16 GB con cuantizacion.
+- Opciones de despliegue: Transformers con PEFT y device_map="auto" (ejemplo oficial); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y el adaptador PEFT no es directamente compatible con formatos GGUF sin fusion previa.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre parametros, contexto ni rendimiento del modelo, y tampoco se identifican alternativas comparables en la misma categoria a partir de los datos proporcionados.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GuaranIA-PT (este) | 12B base + LoRA r256 | No disponible (entrenamiento 2.048) | Preentrenamiento continuado en guarani | Apache 2.0 | Hugging Face (adaptador) |
+| Gemma 4 12B | 12B | No disponible | Modelo base multimodal | Segun modelo base | Hugging Face |
+| Modelos especificos de guarani | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos publicados de otros adaptadores comparables de guarani en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, entrenamiento ni capacidades.
-- Riesgo de alucinacion: no evaluable sin documentacion ni benchmarks.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no documentadas; los metadatos no listan idiomas.
-- Restriccion de licencia: GPL-3.0 es una licencia copyleft fuerte; su uso en productos propietarios o servicios comerciales puede obligar a liberar el codigo derivado, lo que debe revisarse con cuidado antes de integrarlo en produccion.
-- Repositorio sin traccion (0 descargas, 0 likes) y sin pipeline declarado: no hay evidencia de que los pesos sean utilizables o esten completos.
-- Fecha de creacion y actualizacion identicas (15 de diciembre de 2026): no hay historial de mantenimiento.
+- No es un modelo instruido ni de chat: no sigue ordenes ni responde como asistente; su uso previsto es la continuacion de texto.
+- Riesgo de alucinacion y de outputs incorrectos, sesgados o inadecuados para decisiones de alto impacto.
+- El efecto del adaptador en idiomas fuera de la mezcla (guarani, espanol, ingles) no ha sido evaluado.
+- No evaluado en tareas multimodales (imagen, audio, video) pese a que el modelo base las soporta.
+- La licencia Apache 2.0 aplica al adaptador; el uso del modelo base Gemma 4 12B queda sujeto a los terminos de dicho modelo.
+- La longitud de contexto efectiva del adaptador no esta documentada; el entrenamiento uso secuencias de 2.048 tokens.
+- Repositorio con muy baja adopcion (34 descargas, 0 likes) y creado en diciembre de 2026: sin validacion comunitaria extensa.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/guaran-ia/guarania-pt
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Hugging Face del adaptador: https://huggingface.co/guaran-ia/guarania-pt
+- Modelo base: https://huggingface.co/google/gemma-4-12B
+- Proyecto GuaranIA: https://www.guarania.org
+- Dataset Kuatia: https://huggingface.co/datasets/guaran-ia/kuatia
+- FineWeb-Edu espanol refinado: https://huggingface.co/datasets/guaran-ia/fineweb-edu-es-refined
+- FineWeb-Edu refinado: https://huggingface.co/datasets/guaran-ia/fineweb-edu-refined
+- Framework Guaratune: https://github.com/guaran-ia/guaratune
+- Configuracion de datos Gemma 4 en Guaratune: https://github.com/guaran-ia/guaratune/blob/main/configs/data/gemma4_cpt.yaml
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

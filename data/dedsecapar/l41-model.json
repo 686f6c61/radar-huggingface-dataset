@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "dedsecapar/l41-model",
+  "slug": "dedsecapar-l41-model",
+  "author": "dedsecapar",
+  "url": "https://huggingface.co/dedsecapar/l41-model",
+  "created_at": "2026-12-21T02:47:54.000Z",
+  "updated_at": "2026-12-21T02:47:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "l41",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 990594,
+  "parameters_human": "990594",
+  "storage_bytes": 3965048,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

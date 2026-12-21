@@ -2,81 +2,103 @@
 
 ## Resumen
 
-NativeRUA-9B-CPT es un modelo de lenguaje de 9.409.813.744 parametros publicado por el usuario Good-Fellow en Hugging Face bajo licencia MIT. El identificador del repositorio y la etiqueta de arquitectura `qwen3_5` indican que se trata de un ajuste o continuacion de preentrenamiento (CPT, continued pre-training) sobre la familia Qwen 3.5, orientado presumiblemente al idioma o dominio "RUA" (no se especifica en la informacion disponible que significa exactamente ese sufijo).
+NativeRUA-9B-CPT es un checkpoint fundacional de preentrenamiento continuo (Stage-1 CPT) del proyecto Native-RUA, desarrollado por el grupo Good-Fellow y presentado en el articulo arXiv:2612.28879 ("Native-RUA: Learning to Use Robots Beyond Action Policies"). Se construye sobre el backbone Qwen/Qwen3.5-9B, un modelo hibrido Gated-DeltaNet + GQA con 9.409.813.744 parametros, y anade un encoder de vision congelado (ViT) para entrada pura RGB.
 
-El modelo se distribuye en formato safetensors con un tamano de repositorio de 18,8 GB, coherente con pesos en precision de 16 bits para un modelo de ~9,4 mil millones de parametros. Es relevante como ejemplo de modelo derivado de Qwen 3.5 mediante preentrenamiento continuado, una tecnica cada vez mas habitual para adaptar modelos base a dominios o idiomas concretos sin pasar por un ajuste supervisado completo.
+El modelo resuelve un problema concreto de la robotica de manipulacion: unificar en un unico VLM de 9B la localizacion de pixeles en rejilla de coordenadas 2D, el levantamiento geometrico 3D calibrado (triangulacion multivista y proyeccion sobre plano de soporte) y la generacion de subobjetivos en Python relativos a objetos, sin depender de modelos de segmentacion externos como SAM 3, sensores de profundidad, politicas de bajo nivel congeladas ni skills por tarea.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia MIT, sin descripcion tecnica, datos de entrenamiento ni resultados de evaluacion. Toda la informacion adicional de esta ficha procede de los metadatos del Hub.
+Su relevancia radica en que sirve como inicializacion compartida para todos los modelos downstream de Stage-2 SFT y Stage-3 RL del proyecto, que cubren los benchmarks RoboDojo, RoboTwin 2.0, LIBERO y el despliegue real en el robot bimanual Tianji Marvin M6. Se entrena durante 1 epoca con FSDP2/HSDP sobre trayectorias robot-code multi-benchmark combinadas con 127.000 muestras de VQA con Chain-of-Thought general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiqueta de modelo: qwen3_5) |
+| Arquitectura | Transformer hibrido Gated-DeltaNet + GQA (backbone Qwen3.5-9B) con encoder de vision ViT congelado |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | No disponible (no consta que sea MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo safetensors en el repo) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | No disponible (checkpoint publicado en BF16) |
+| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16, ~18,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. La etiqueta `qwen3_5` sugiere que el modelo parte de la familia Qwen 3.5, habitualmente basada en transformer decoder-only, pero no hay confirmacion explicita en los datos disponibles. El sufijo "CPT" del nombre indica preentrenamiento continuado: se parte de un modelo base ya preentrenado y se continua el entrenamiento sobre un corpus adicional, en este caso presumiblemente relacionado con el dominio o idioma "RUA".
+El modelo parte de Qwen/Qwen3.5-9B, un backbone hibrido que combina capas Gated-DeltaNet con atencion GQA, y le incorpora un encoder de vision ViT congelado que procesa entrada pura RGB (sin profundidad, `depth=False`, y sin skills predefinidas, `skills=False`). El checkpoint se publica en BF16 con pesos en `model.safetensors` de aproximadamente 18,8 GB.
 
-No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas. Todo ello debe considerarse no disponible.
+El entrenamiento corresponde a la Stage-1 de preentrenamiento continuo (CPT) durante 1 epoca, distribuido con FSDP2/HSDP y con el encoder de vision congelado. Los datos son trayectorias robot-code procedentes de varios benchmarks combinadas con 127.000 muestras de VQA con Chain-of-Thought general (`general_vqa_cot.tar` del dataset Good-Fellow/NativeRUA-Dataset). El objetivo de esta fase es instilar en el modelo el grounding en rejilla de coordenadas, la sintaxis de API Python acotada por eventos y el razonamiento espacial, preservando al mismo tiempo las capacidades multimodales generales del backbone.
 
 ## Capacidades
 
-- Generacion de texto en el dominio o idioma para el que fue adaptado mediante CPT (no especificado).
-- Capacidades heredadas del modelo base Qwen 3.5 (razonamiento, codigo, matematicas): no confirmadas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas del Hub esta vacio).
-- Modo de razonamiento con etiquetas think: no disponible.
+- Generacion de texto y razonamiento multimodal sobre imagenes y texto.
+- Localizacion de pixeles en rejilla de coordenadas 2D sobre imagenes RGB.
+- Levantamiento geometrico 3D calibrado: triangulacion multivista y proyeccion sobre plano de soporte.
+- Generacion de subobjetivos en Python relativos a objetos, con sintaxis de API acotada por eventos.
+- Control cerrado en bucle (closed-loop) puro RGB para manipulacion robotica.
+- Razonamiento espacial y Chain-of-Thought multimodal (entrenado con 127.000 muestras de VQA CoT).
+- Capacidades multimodales generales preservadas tras el CPT.
+- Soporte de etiquetas think en el formato de salida (usado en el entrenamiento SFT con `THINK_WEIGHT=0.6`).
+- No se documenta soporte de tool calling, function calling ni modo agente generico en la informacion disponible.
 
 ## Casos de uso
 
-- Adaptacion a dominio especifico: el modelo esta pensado para tareas de generacion de texto en el dominio "RUA" tras un preentrenamiento continuado; se usaria como base para ajuste fino posterior (SFT) en tareas de ese dominio.
-- Generacion de texto en idioma o registro concreto: al haber continuado el preentrenamiento sobre un corpus especifico, puede emplearse para completar o redactar texto con la distribucion linguistica de ese corpus, siempre que se valide su calidad.
-- Punto de partida para SFT y DPO: los modelos CPT se usan habitualmente como checkpoint intermedio antes de aplicar ajuste supervisado con datos etiquetados, reduciendo el coste frente a entrenar desde cero.
-- Investigacion sobre preentrenamiento continuado: sirve como referencia reproducible para estudiar el efecto del CPT sobre un modelo Qwen 3.5 de ~9B comparando con el modelo base.
-- Inferencia local con cuantizacion: al ser un modelo de ~9,4B en safetensors, puede convertirse a GGUF y ejecutarse en GPUs de consumo con cuantizaciones de 4-8 bits, aunque no se han publicado cuantizaciones oficiales.
-- Evaluacion comparativa de dominio: util para medir ganancias o perdidas de rendimiento frente al modelo base en benchmarks generales y de dominio tras el CPT.
+- Inicializacion para SFT de robotica: el checkpoint sirve como base compartida para todos los modelos Stage-2 SFT y Stage-3 RL del proyecto, de modo que un equipo que quiera entrenar su propio agente de manipulacion parte de un modelo ya adaptado a coordenadas, geometria 3D y codigo Python de subobjetivos.
+- Manipulacion robotica con camaras RGB: al no requerir sensores de profundidad ni modelos de segmentacion externos, es adecuado para robots con hardware limitado a camaras RGB, como el Tianji Marvin M6 bimanual.
+- Generacion de codigo de control de robot: el modelo produce subobjetivos en Python relativos a objetos, lo que permite integrarlo en pipelines de ejecucion donde el codigo generado se ejecuta como acciones de manipulacion.
+- Investigacion en embodied AI: como checkpoint fundacional de un articulo con benchmarks publicados (RoboDojo, RoboTwin 2.0, LIBERO), sirve de punto de partida reproducible para comparar recetas de CPT y RL en manipulacion.
+- Razonamiento espacial multimodal: las 127.000 muestras de VQA CoT y el grounding en rejilla de coordenadas lo hacen util en tareas de localizacion y comprension espacial sobre imagenes.
+- Evaluacion de tecnicas de entrenamiento: al ser un checkpoint intermedio (Stage-1) con receta documentada (FSDP2/HSDP, 1 epoca, encoder congelado), es util para estudiar el efecto del CPT sobre capacidades multimodales generales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks para el checkpoint NativeRUA-9B-CPT en si, ya que es una inicializacion intermedia. La model card publica los resultados de los checkpoints downstream de la familia Native-RUA-9B, que parten de este CPT:
+
+| Checkpoint | Etapa / Backbone | Benchmark | Rendimiento clave |
+|---|---|---|---|
+| NativeRUA-9B-CPT | Stage-1 CPT (Qwen3.5-9B) | Inicializacion compartida | Robot code multi-benchmark + 127k CoT VQA |
+| NativeRUA-9B-RoboDojo | Stage-2 SFT + Stage-3 RL + Consolidation | RoboDojo (42 tareas, 3 semillas / 6.300 episodios) | 52,9 % SR / 61,7 Score (sin Open) · 51,3 % SR / 59,8 Score (All 5-Dim) |
+| NativeRUA-9B-RoboTwin | Clean-Only 4-Round SFT + Step-GRPO | RoboTwin 2.0 (50 tareas, 100 semillas / 10.000 episodios) | 70,8 % Clean · 55,6 % Zero-Shot Rand. · 63,2 % Avg. (0/50 zero-SR) |
+| NativeRUA-9B-Libero | Visual-Grid SFT + 14-Round Step-GRPO | LIBERO Series (19.930 episodios oficiales) | 95,8 % LIBERO-2k · 74,2 % PRO (7,9k) · 83,3 % Plus (10k) · 84,4 % Avg. |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 19-20 GB solo para pesos, mas overhead de activaciones y KV cache; se recomienda al menos 24 GB.
-- VRAM estimada en cuantizacion de 8 bits: ~10-11 GB; en 4 bits: ~6-7 GB (estimaciones teoricas, sin cuantizaciones oficiales publicadas).
-- GPUs recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para FP16; GPUs de 8-12 GB para cuantizaciones de 4-8 bits.
-- Cabe en GPU de consumo: si, en RTX 4090 en FP16 (ajustado) y en GPUs como RTX 3090/4080/4070 con cuantizacion.
-- Opciones de despliegue: vLLM, TGI o transformers para FP16; llama.cpp/Ollama tras conversion a GGUF (no hay GGUF oficial en el repo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 18,8 GB solo para pesos, mas overhead de activaciones y del encoder de vision; en la practica se recomienda al menos 24 GB de VRAM para inferencia en BF16.
+- GPU recomendadas: A100 (40/80 GB), H100 (80 GB) o GPUs con 24 GB o mas para inferencia en BF16.
+- Cabe en GPU consumer de gama alta con 24 GB (por ejemplo, RTX 4090) en BF16 con margen ajustado; no se documentan pesos cuantizados en el repositorio, por lo que no se puede confirmar el comportamiento en GPUs de menos VRAM.
+- Opciones de despliegue: la model card solo documenta `transformers` y descarga via `huggingface-cli`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF publicados no se puede confirmar su uso con llama.cpp u Ollama.
+- Entrenamiento: la receta oficial usa FSDP2/HSDP, lo que implica despliegue multi-GPU para el Stage-2 SFT y Stage-3 RL.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NativeRUA-9B-CPT | 9,41B | No disponible | MIT | Hugging Face (repo safetensors) |
-| Qwen 3.5 base de ~9B (modelo de partida presumible) | ~9B | No disponible en esta ficha | Segun Qwen (no disponible aqui) | Hugging Face |
-| Alternativas de ~9B (p. ej. Gemma, Llama de tamano similar) | ~8-9B | No disponible en esta ficha | Variable | Hugging Face |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia estructural, el modelo comparte backbone con Qwen/Qwen3.5-9B (mismo numero de parametros y arquitectura hibrida Gated-DeltaNet + GQA), pero anade el encoder de vision y el CPT especifico de robotica; no se han publicado metricas de Qwen3.5-9B en esta informacion para comparar.
 
-No se dispone de datos de rendimiento del modelo ni de comparativas oficiales; la comparativa se limita a parametros y licencia.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| NativeRUA-9B-CPT | 9,41B | No disponible | Apache-2.0 | VLM robotico, Stage-1 CPT sobre Qwen3.5-9B |
+| Qwen/Qwen3.5-9B | 9B (backbone) | No disponible | No disponible en esta informacion | Backbone base sin adaptacion robotica |
+| Otros VLM roboticos de 9B | No disponible | No disponible | No disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, por lo que no se puede evaluar la composicion del corpus ni posibles sesgos introducidos en el CPT.
-- Riesgo de alucinacion: al no haber datos de evaluacion ni de alineacion (RLHF/DPO no confirmados), el riesgo de alucinacion es desconocido y debe validarse en produccion.
-- Idioma y dominio: el campo de idiomas del Hub esta vacio; no se confirma que el modelo mantenga las capacidades multilingues del base tras el CPT.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni documentacion sobre el origen de los datos de entrenamiento.
-- Sin cuantizaciones oficiales ni resultados de benchmarks: el despliegue en produccion requiere conversion y evaluacion propias.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validacion externa.
+- Es un checkpoint intermedio de Stage-1 CPT, no un modelo final: la model card lo describe explicitamente como inicializacion compartida para Stage-2 SFT y Stage-3 RL, por lo que su rendimiento en tareas de manipulacion sin fine-tuning posterior no esta garantizado.
+- Riesgo de alucinacion en la generacion de coordenadas y codigo Python: el modelo produce localizaciones y subobjetivos que deben validarse en el bucle de control antes de ejecutarse en un robot real.
+- Limitacion de idioma: la model card solo declara ingles (`language: en`), aunque el backbone Qwen3.5 puede tener capacidades multilingues no documentadas en esta ficha.
+- Longitud de contexto no documentada: no se puede evaluar su comportamiento en conversaciones o trayectorias largas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-9B tiene su propia licencia que debe verificarse por separado.
+- El checkpoint se publica unicamente en BF16 (~18,8 GB) sin versiones cuantizadas, lo que limita el despliegue en hardware con menos de 24 GB de VRAM.
+- La receta de entrenamiento depende de scripts y entorno especificos del repositorio WZDTHU/NativeRUA (`nativerua-train`), lo que anade dependencias externas para reproducir el pipeline.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Good-Fellow/NativeRUA-9B-CPT
+- Modelo en Hugging Face: https://huggingface.co/Good-Fellow/NativeRUA-9B-CPT
+- Articulo arXiv: https://arxiv.org/abs/2612.28879
+- Pagina del proyecto: https://wzdthu.github.io/NativeRUA/
+- Repositorio GitHub: https://github.com/WZDTHU/NativeRUA
+- Coleccion en Hugging Face: https://huggingface.co/collections/Good-Fellow/nativerua
+- Dataset: https://huggingface.co/datasets/Good-Fellow/NativeRUA-Dataset
+- Licencia: https://github.com/WZDTHU/NativeRUA/blob/main/LICENSE
+- Checkpoint downstream RoboDojo: https://huggingface.co/Good-Fellow/NativeRUA-9B-RoboDojo
+- Checkpoint downstream RoboTwin: https://huggingface.co/Good-Fellow/NativeRUA-9B-RoboTwin
+- Checkpoint downstream Libero: https://huggingface.co/Good-Fellow/NativeRUA-9B-Libero
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

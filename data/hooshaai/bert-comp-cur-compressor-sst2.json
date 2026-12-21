@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 58,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,16 @@
       "value": 72.48
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Pokémon GO Showcase Calculator | PogoTrades",
+      "url": "https://pogotrades.com/tools/pokemon-go-showcase-calculator",
+      "snippet": "21 hours ago · Calculate a Pokémon GO Showcase score range from height, weight, XXL status, and IVs, then compare candidates …Read more"
+    },
+    {
+      "title": "Pokémon GO Showcase Calculator | Pokémon GO Coordinates",
+      "url": "https://pokemongocoordinates.com/showcase/",
+      "snippet": "Calculate and compare Pokémon GO Showcase scores using a Pokémon’s height, weight, appraisal IVs and XXL bonus."
+    }
+  ]
 }

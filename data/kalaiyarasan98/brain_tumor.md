@@ -2,83 +2,86 @@
 
 ## Resumen
 
-`Kalaiyarasan98/brain_tumor` es un repositorio de Hugging Face publicado por el usuario Kalaiyarasan98 bajo licencia MIT. Por el identificador y el tamano del repositorio (0,1 GB), todo apunta a un modelo de vision artificial orientado a la clasificacion o segmentacion de tumores cerebrales a partir de imagenes medicas, presumiblemente resonancias magneticas. No obstante, la model card publicada no contiene ninguna descripcion tecnica: se limita a declarar la licencia MIT, sin especificar arquitectura, datos de entrenamiento ni metricas.
+`Kalaiyarasan98/brain_tumor` es un proyecto de clasificacion de imagenes de resonancia magnetica (MRI) cerebral mediante redes neuronales convolucionales (CNN), publicado en Hugging Face bajo licencia MIT. El autor, Kalaiyarasan98, lo presenta como una iniciativa educativa y de investigacion cuyo objetivo es demostrar como el aprendizaje profundo puede asistir en el analisis de imagenes medicas, clasificando las imagenes en cuatro categorias: glioma, meningioma, tumor pituitario y ausencia de tumor.
 
-El repositorio no declara pipeline, idiomas soportados ni etiquetas de tarea mas alla de `region:us`. Registra cero descargas y cero likes en el momento de la consulta, y fue creado y actualizado el mismo dia (14 de diciembre de 2026), lo que sugiere una publicacion reciente y sin validacion por parte de la comunidad.
+No se trata de un modelo de lenguaje ni de un modelo fundacional, sino de un clasificador de vision por computador entrenado con TensorFlow/Keras y empaquetado junto a una interfaz web (Streamlit o Flask). El repositorio ocupa 0,2 GB, lo que sugiere que contiene los pesos del modelo y posiblemente parte del codigo y artefactos asociados. El propio autor advierte de forma explicita que el proyecto es solo educativo y no debe emplearse para diagnosticos medicos.
 
-Su relevancia actual es limitada: se trata de un artefacto sin documentacion ni benchmarks publicados, por lo que no puede recomendarse para uso en produccion ni en entornos clinicos sin una evaluacion independiente previa. Esta ficha recoge unicamente los datos verificables del repositorio e indica explicitamente como "no disponible" todo aquello que el autor no ha documentado.
+Su relevancia actual es limitada: no cuenta con descargas ni con documentacion tecnica detallada (arquitectura, dataset exacto, metricas), por lo que debe considerarse una demostracion academica mas que un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | CNN (red neuronal convolucional) implementada en TensorFlow/Keras |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no aplica a priori a un modelo de vision) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 0,1 GB) |
-| Pipeline declarado | no disponible |
-| Tamano del repositorio | 0,1 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | `.keras` (formato nativo de Keras 3) segun la estructura del proyecto |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El tamano del repositorio (0,1 GB) es compatible con una red convolucional de tamano moderado o con un transformer de vision de parametros reducidos, pero no es posible confirmar ninguna de estas hipotesis con los datos disponibles.
+La model card describe el uso de una CNN generica construida con TensorFlow/Keras para clasificar imagenes MRI en cuatro clases (glioma, meningioma, tumor pituitario y sin tumor). El flujo de trabajo incluye recoleccion del dataset, preprocesamiento de las imagenes (redimensionado y normalizacion), division en conjuntos de entrenamiento, validacion y test, construccion y entrenamiento de la CNN, evaluacion y despliegue mediante una interfaz web.
 
-Tampoco hay informacion sobre el conjunto de datos de entrenamiento, el numero de imagenes utilizadas, la procedencia de las mismas, la resolucion de entrada ni si se aplicaron tecnicas de aumento de datos, validacion cruzada o ajuste fino supervisado. No consta que se haya realizado RLHF, DPO ni ninguna otra fase de alineacion, algo por otra parte habitual en modelos de vision medica.
+No se especifican en la informacion disponible el numero de capas, canales, funciones de activacion, hiperparametros de entrenamiento, epocas, tamano de las imagenes de entrada, ni el numero de tokens o muestras del dataset. Tampoco se indica si se empleo aumento de datos, transferencia de aprendizaje o tecnicas de regularizacion. El autor menciona como mejora futura "experimentar con modelos de transferencia", lo que sugiere que la version actual no utiliza un backbone preentrenado.
 
 ## Capacidades
 
-- Clasificacion o analisis de imagenes medicas cerebrales: inferido del identificador del repositorio, no confirmado por el autor.
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Clasificacion de imagenes MRI cerebrales en cuatro categorias: glioma, meningioma, tumor pituitario y no tumor.
+- Preprocesamiento de imagenes (redimensionado y normalizacion) integrado en el pipeline.
+- Interfaz web para subir una imagen MRI y mostrar la categoria predicha junto a una puntuacion de confianza.
+- Visualizacion de resultados mediante Matplotlib y soporte de carga de imagenes con OpenCV.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
+- No incluye modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-Dado que el autor no ha documentado la tarea, las entradas ni las salidas del modelo, los siguientes casos son escenarios hipoteticos propios de un modelo de clasificacion de tumores cerebrales. No deben interpretarse como usos validados del repositorio.
-
-- Triaje asistido de resonancias magneticas: un modelo de este tipo podria preclasificar estudios cerebrales para priorizar la revision por parte de un radiologo. Requeriria validacion clinica externa antes de cualquier uso real.
-- Herramienta docente en radiologia: serviria para ilustrar tecnicas de clasificacion de imagenes medicas en cursos y practicas, siempre con fines formativos y no diagnosticos.
-- Prototipo de investigacion en pipelines de vision medica: podria integrarse como componente inicial en un flujo de preprocesado y clasificacion que despues se sustituya por un modelo validado.
-- Benchmark interno de modelos de clasificacion medica: util como punto de comparacion frente a arquitecturas documentadas y con metricas publicas.
-- Experimentacion con tecnicas de explicabilidad (Grad-CAM, mapas de saliencia): permitiria estudiar que regiones de la imagen activan el modelo, con valor metodologico.
-- Prueba de concepto de despliegue ligero en entornos con recursos limitados: el tamano de 0,1 GB sugiere que podria ejecutarse en CPU o en GPU de gama baja, aunque no hay datos de latencia.
+- Demostracion educativa en aulas y cursos de deep learning: el proyecto permite mostrar de extremo a extremo el ciclo de vida de un clasificador de imagenes medicas, desde el preprocesamiento hasta el despliegue en Streamlit, usando un caso realista y visualmente atractivo.
+- Prototipado de pipelines de clasificacion de imagenes medicas: sirve como plantilla base para que estudiantes o investigadores noveles adapten el codigo (`train.py`, `preprocess.py`, `app.py`) a otros datasets o clases.
+- Investigacion preliminar sobre clasificacion de tumores cerebrales: puede emplearse como punto de partida para comparar arquitecturas CNN o tecnicas de transferencia de aprendizaje sobre el mismo dataset.
+- Experimentos de vision por computador con TensorFlow/Keras: el repositorio incluye scripts de entrenamiento e inferencia utiles para practicar el flujo completo con el formato `.keras`.
+- Integracion en aplicaciones de divulgacion cientifica: la interfaz web permite que un publico no tecnico suba una imagen y observe la prediccion y su nivel de confianza, siempre con fines ilustrativos.
+- Base para proyectos academicos de fin de grado o master: el autor propone explicitamente mejoras como modelos de transferencia y visualizaciones de IA explicable, lo que lo convierte en un esqueleto razonable para trabajos tutelados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud, sensibilidad, especificidad, AUC ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un archivo `results/accuracy.png`, pero no se incluyen cifras de exactitud, precision, recall, F1 ni matriz de confusion en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con un repositorio de 0,1 GB, es plausible que quepa en GPU de consumo e incluso en CPU, pero no hay confirmacion oficial.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: probable por el tamano del repositorio, no confirmada.
-- Opciones de despliegue: no disponible (no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni frameworks de vision como PyTorch o TensorFlow).
+- VRAM estimada para inferencia: no disponible; al tratarse de una CNN pequena en formato `.keras` (repositorio de 0,2 GB), es probable que quepa en GPUs consumer, pero no se confirma en la informacion.
+- GPU recomendadas: no disponibles. Por el tipo de modelo (CNN en TensorFlow), cualquier GPU NVIDIA con soporte CUDA seria suficiente en principio, aunque no hay datos oficiales.
+- Compatibilidad con GPU consumer: probable en tarjetas como RTX 3060 o superiores, sin confirmacion del autor.
+- Opciones de despliegue: Streamlit (`streamlit run app.py`) o Flask segun la model card; inferencia con TensorFlow/Keras. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre este modelo (arquitectura, tarea exacta, metricas) para establecer una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kalaiyarasan98/brain_tumor | CNN para clasificacion MRI | no disponible | no aplica | MIT | Hugging Face (0 descargas) |
+| Alternativas CNN medicas en Hugging Face | CNN de clasificacion de imagenes | no disponible | no aplica | variable | no disponible |
+| Backbones preentrenados (p. ej., ResNet, EfficientNet) | CNN de vision general | millones de parametros (variable) | no aplica | variable | ampliamente disponibles |
+
+No se dispone de comparativas oficiales publicadas por el autor ni de modelos equivalentes concretos identificados en la informacion proporcionada. Cualquier comparacion cuantitativa con alternativas requeriria datos que no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo declara la licencia MIT, sin descripcion, datos de entrenamiento ni metricas.
-- Sin validacion clinica: no hay evidencia publicada de sensibilidad, especificidad ni rendimiento diagnostico. No debe usarse en decisiones medicas.
-- Riesgo de sesgos desconocido: se desconoce la composicion del dataset de entrenamiento y su representatividad demografica.
-- Riesgo de alucinacion o error de clasificacion: inherente a cualquier modelo de vision medica no validado, y agravado por la falta de informacion.
-- Idiomas y contexto: no aplicables o no documentados.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero la licencia no sustituye la validacion tecnica ni regulatoria (por ejemplo, marcado CE como producto sanitario en la UE).
-- Repositorio sin traccion: cero descargas y cero likes, creado y actualizado el mismo dia, lo que indica ausencia de revision por parte de la comunidad.
-- Para produccion: no recomendado sin auditoria independiente del modelo, de los datos y de los resultados.
+- El propio autor indica que el proyecto es solo educativo y no esta destinado a diagnosticos medicos; no debe usarse en entornos clinicos sin validacion.
+- No se publican metricas de rendimiento (exactitud, sensibilidad, especificidad), por lo que se desconoce su fiabilidad real.
+- El rendimiento depende de la calidad del dataset, que no se detalla (tamano, procedencia, distribucion de clases).
+- Riesgo de sobreajuste y de generalizacion limitada a imagenes con caracteristicas distintas a las del conjunto de entrenamiento.
+- No se documenta la arquitectura exacta ni el preprocesamiento aplicado, lo que dificulta la reproducibilidad.
+- La licencia MIT permite uso comercial, pero el aviso del autor restringe de facto su uso a fines educativos y de investigacion.
+- No hay informacion sobre sesgos del dataset ni sobre el impacto de la demografia de los pacientes en las predicciones.
+- No se especifican requisitos de version de TensorFlow/Keras ni de dependencias, lo que puede complicar la reproduccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kalaiyarasan98/brain_tumor
+- Hugging Face: https://huggingface.co/Kalaiyarasan98/brain_tumor
+- Repositorio de codigo: no disponible (la model card incluye una plantilla `git clone <your-repository-url>` sin URL concreta)
+- Paper: no disponible
+- Demo: no disponible
+- Blog o documentacion adicional: no disponible

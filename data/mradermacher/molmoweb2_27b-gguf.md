@@ -2,52 +2,52 @@
 
 ## Resumen
 
-`mradermacher/molmoweb2_27B-GGUF` es la version cuantizada en formato GGUF del modelo `allenai/molmoweb2_27B`, desarrollado por el Allen Institute for AI (Ai2). Se trata de un modelo multimodal especializado en tareas de agente web, automatizacion de navegador y computer-use, es decir, interpretar capturas de pantalla de interfaces web y ejecutar acciones sobre ellas. El modelo base cuenta con 26.895.998.464 parametros (aproximadamente 27B) y fue entrenado sobre los datasets `allenai/MolmoWebMix2`, `MolmoWebMix2-VQA` y `MolmoWebMix2-Grounding`.
+`mradermacher/molmoweb2_27B-GGUF` es la version cuantizada en formato GGUF del modelo `allenai/molmoweb2_27B`, desarrollado por el Allen Institute for AI (AI2). Se trata de un modelo multimodal especializado en tareas de agente web, computer-use y automatizacion de navegador: interpreta capturas de pantalla y texto para decidir acciones sobre interfaces web, lo que lo orienta a flujos de navegacion autonoma y grounding visual de elementos de interfaz.
 
-La relevancia de esta ficha radica en que ofrece una distribucion en GGUF del modelo original, lo que permite su despliegue en entornos con `llama.cpp`, Ollama u otros motores compatibles, incluyendo hardware de consumo, algo que no es posible con los pesos originales en formato transformers. La cuantizacion la realiza mradermacher, un tercero, no el autor original del modelo, y se publica bajo licencia Apache 2.0. El modelo esta etiquetado unicamente para ingles (`en`).
+El modelo base cuenta con aproximadamente 26.900 millones de parametros (26.895.998.464 segun los metadatos del Hub) y fue entrenado sobre los conjuntos de datos MolmoWebMix2, MolmoWebMix2-VQA y MolmoWebMix2-Grounding. Esta publicacion de mradermacher ofrece cuantizaciones estaticas en GGUF, ademas de ficheros `mmproj` para el componente multimodal, lo que permite ejecutar el modelo en entornos con llama.cpp y herramientas compatibles sin necesidad de GPU de gama alta.
 
-La informacion disponible es limitada: no se proporcionan detalles sobre arquitectura interna, longitud de contexto, datos de entrenamiento (numero de tokens, composicion), ni resultados de benchmarks. Esta ficha refleja fielmente esa escasez de datos y marca como "no disponible" todo aquello que no consta en la informacion proporcionada.
+Su relevancia radica en que cubre un nicho poco poblado en modelos abiertos: agentes capaces de operar navegadores y aplicar acciones sobre paginas a partir de observaciones visuales, con licencia Apache 2.0 y disponibilidad publica en pesos cuantizados. El repo ocupa 189,8 GB en total, e incluye variantes desde Q2_K (11,2 GB) hasta Q8_0 (28,7 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal con componente de vision, segun tags `multimodal` y ficheros `mmproj`) |
-| Parametros totales | 26.895.998.464 (aproximadamente 27B) |
+| Arquitectura | no disponible (modelo multimodal transformer; detalles de la arquitectura base no publicados en la informacion disponible) |
+| Parametros totales | 26.895.998.464 (~26,9 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; ademas mmproj-Q8_0 y mmproj-f16 para el componente multimodal |
-| Idiomas soportados | ingles (`en`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con ficheros `mmproj` separados para la parte multimodal) |
+| Formato de pesos | GGUF (cuantizaciones estaticas) y pesos originales del modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base `allenai/molmoweb2_27B`. Los metadatos y tags indican que es un modelo multimodal (`multimodal`), orientado a agentes web (`web-agent`, `computer-use`, `browser-automation`), con un componente de proyeccion multimodal distribuido en ficheros `mmproj` (Q8_0 y f16). El numero de parametros totales es de 26.895.998.464. No consta si emplea un transformer denso, MoE o una arquitectura hibrida, ni si utiliza tecnicas como decodificacion especulativa o atencion lineal.
+La informacion disponible no detalla la arquitectura interna del modelo base `allenai/molmoweb2_27B` (tipo de transformer, atencion, capas, etc.). Los metadatos confirman que se trata de un modelo multimodal conversacional, con un componente de vision independiente empaquetado en los ficheros `mmproj` (Q8_0 de 0,7 GB y f16 de 1,0 GB) que acompana a los pesos cuantizados. El modelo base se distribuye en formato transformers y esta etiquetado como `endpoints_compatible`.
 
-En cuanto al entrenamiento, la model card cita tres datasets de Ai2: `allenai/MolmoWebMix2`, `allenai/MolmoWebMix2-VQA` y `allenai/MolmoWebMix2-Grounding`. Estos nombres sugieren un entrenamiento orientado a tareas de comprension visual de paginas web (VQA) y localizacion/grounding de elementos en pantalla, coherente con el proposito de automatizacion de navegador. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica destacable mas alla de su enfoque especifico en agentes web.
+El entrenamiento se realizo sobre tres datasets de AI2: `allenai/MolmoWebMix2`, `allenai/MolmoWebMix2-VQA` (preguntas y respuestas visuales) y `allenai/MolmoWebMix2-Grounding` (localizacion de elementos en pantalla). No se especifica en la informacion proporcionada el numero de tokens, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. Las cuantizaciones de mradermacher son estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf) y el autor indica que existen variantes ponderadas con imatrix en el repositorio `mradermacher/molmoweb2_27B-i1-GGUF`.
 
 ## Capacidades
 
-- Comprension multimodal de capturas de pantalla de paginas web y interfaces de usuario.
-- Automatizacion de navegador y computer-use: interpretacion de elementos de interfaz y ejecucion de acciones sobre ellos.
-- Tareas de grounding visual (localizacion de elementos en pantalla), segun el dataset `MolmoWebMix2-Grounding`.
-- Respuesta a preguntas visuales sobre contenido web (VQA), segun `MolmoWebMix2-VQA`.
-- Generacion de texto conversacional (tag `conversational`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: orientado a agentes web por diseno, aunque no se detallan mecanismos concretos.
+- Generacion de texto conversacional en ingles.
+- Comprension visual: procesamiento de capturas de pantalla e imagenes mediante el componente `mmproj`.
+- Grounding visual: localizacion de elementos de interfaz en pantalla, segun el dataset MolmoWebMix2-Grounding.
+- VQA (visual question answering) sobre contenido de paginas y pantallas.
+- Agente web y computer-use: planificacion de acciones sobre navegador y automatizacion de tareas.
+- Soporte multimodal con entrada de imagen y texto combinados.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento extendido (thinking mode): no disponible en la informacion proporcionada.
 - Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Capacidades especiales adicionales (modo thinking, audio, etc.): no disponible.
 
 ## Casos de uso
 
-- Automatizacion de tareas repetitivas en navegador: el modelo puede interpretar capturas de pantalla de una web y decidir acciones sobre formularios, botones o enlaces, integrándose en un bucle de agente que ejecuta las acciones via Playwright o Selenium. Es adecuado por su entrenamiento especifico en `browser-automation`.
-- Extraccion de datos de paginas web: dado su entrenamiento en VQA sobre contenido web, puede responder preguntas sobre lo que aparece en una captura (precios, campos, textos) sin necesidad de parsear el DOM.
-- Localizacion de elementos de interfaz (grounding): util para generar coordenadas de elementos objetivo en pantalla, facilitando clics y selecciones en pipelines de computer-use.
-- Testing automatizado de interfaces: el modelo puede verificar visualmente si un flujo de UI se comporta como se espera comparando capturas y respondiendo sobre el estado de la pagina.
-- Asistentes de accesibilidad web: interpretar la pantalla y describir o guiar acciones para usuarios con dificultades visuales, aprovechando la combinacion de vision y comprension de interfaz.
-- Agentes de automatizacion de back-office: combinado con un orquestador, puede rellenar y validar formularios web internos en tareas administrativas, siempre que el entorno sea en ingles.
-- Despliegue en hardware de consumo: al estar en GGUF con cuantizaciones desde Q2_K hasta Q8_0, permite ejecutar el modelo en estaciones de trabajo con GPU consumer o incluso CPU, algo inviable con los pesos originales.
+- Automatizacion de navegador para tareas repetitivas: el modelo puede recibir capturas de pantalla de una pagina y decidir clics, relleno de formularios o navegacion entre secciones, aprovechando su entrenamiento en MolmoWebMix2 para agentes web.
+- Testing de interfaces web (QA visual): integrado en pipelines de pruebas, el modelo analiza capturas y detecta elementos rotos o mal renderizados mediante grounding visual.
+- Asistentes de accesibilidad: descripcion de paginas y localizacion de controles a partir de imagenes, usando las capacidades VQA y de grounding.
+- Extraccion de datos de paginas con estructura variable: el modelo interpreta visualmente el layout y responde preguntas sobre el contenido, util cuando el HTML es dinamico o poco accesible.
+- Agentes de compra o reserva: flujos multi-paso donde el modelo observa el estado de la pagina tras cada accion y decide el siguiente paso.
+- Prototipado de agentes computer-use en local: con las cuantizaciones Q4_K_M (16,9 GB) o Q5_K_M (19,5 GB) puede ejecutarse en una GPU de consumo de 24 GB para experimentar con automatizacion de escritorio o navegador sin depender de APIs.
+- Evaluacion de modelos de agentes web en investigacion: el formato GGUF y la licencia Apache 2.0 facilitan reproducir experimentos y comparar cuantizaciones.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +55,53 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Con Q4_K_M (aproximadamente 16-17 GB para un modelo de 27B) se requiere del orden de 16-18 GB de VRAM; con Q8_0, alrededor de 28-30 GB; con Q2_K, en torno a 10-11 GB. Los ficheros `mmproj` anaden entre 0,7 GB (Q8_0) y 1,0 GB (f16) para el componente multimodal. El tamano total del repositorio es de 17,2 GB.
-- GPU recomendadas: para cuantizaciones altas (Q8_0, Q6_K), GPUs de 24-32 GB como RTX 3090/4090 o A6000; para cuantizaciones medias (Q4_K_M), RTX 4090 (24 GB) o RTX 3090; para cuantizaciones bajas (Q3/Q2), GPUs de 12-16 GB.
-- Cabe en GPU consumer: si, en RTX 4090 con cuantizaciones Q4_K_M o inferiores; en GPUs de 12-16 GB solo con cuantizaciones Q3/Q2 y posiblemente descarga parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier motor compatible con GGUF; los ficheros `mmproj` permiten el uso multimodal en llama.cpp. No se menciona soporte en vLLM o TGI para esta version GGUF.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni el componente mmproj):
+  - Q2_K: ~11,2 GB
+  - Q3_K_S: ~12,2 GB
+  - Q3_K_M: ~13,6 GB
+  - Q3_K_L: ~14,9 GB
+  - IQ4_XS: ~15,6 GB
+  - Q4_K_S: ~15,7 GB
+  - Q4_K_M: ~16,9 GB
+  - Q5_K_S: ~18,8 GB
+  - Q5_K_M: ~19,5 GB
+  - Q6_K: ~22,2 GB
+  - Q8_0: ~28,7 GB
+  - Sumar ~0,7 GB (mmproj Q8_0) o ~1,0 GB (mmproj f16) para el componente multimodal.
+- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible; por tamano, Q4_K_M y Q5_K_M encajan en GPUs de 24 GB (RTX 4090, RTX 3090) con margen limitado para KV cache; Q8_0 requiere ~30 GB o mas (A100 40 GB, H100, o configuraciones multi-GPU).
+- Cabe en GPU de consumo: si, en GPUs de 24 GB con cuantizaciones Q4_K_M o inferiores; en GPUs de 16 GB solo con cuantizaciones Q3 o Q2 y contexto reducido.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama y otros frontends basados en llama.cpp; el modelo base en formato transformers puede servirse con vLLM o TGI, aunque la informacion no confirma compatibilidad especifica.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a caracteristicas verificables:
+
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| allenai/molmoweb2_27B (base) | 26.895.998.464 | no disponible | Agente web multimodal | apache-2.0 | Hugging Face (pesos originales) |
-| mradermacher/molmoweb2_27B-GGUF (este) | 26.895.998.464 | no disponible | Agente web multimodal cuantizado | apache-2.0 | Hugging Face (GGUF) |
-| Alternativas de agente web / computer-use | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas de la misma categoria.
+| molmoweb2_27B (GGUF, mradermacher) | ~26,9 B | no disponible | Agente web multimodal | apache-2.0 | GGUF en Hugging Face |
+| allenai/molmoweb2_27B (base) | ~26,9 B | no disponible | Agente web multimodal | apache-2.0 | Pesos transformers en Hugging Face |
+| Alternativas de agentes web abiertos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo esta etiquetado unicamente para ingles (`en`); su rendimiento en castellano u otros idiomas no esta garantizado.
+- Idioma: el modelo solo declara soporte de ingles; el rendimiento en castellano no esta documentado.
 - Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta; como modelo generativo multimodal aplicado a interfaces, existe riesgo de interpretar incorrectamente elementos de pantalla, por lo que se recomienda validacion en produccion.
-- Longitud de contexto: no disponible, lo que impide evaluar su idoneidad para conversaciones o paginas muy largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datasets de entrenamiento (Ai2) por si imponen requisitos adicionales.
-- Cuantizacion de terceros: esta version GGUF la produce mradermacher, no Ai2; la calidad puede degradarse respecto a los pesos originales, especialmente en cuantizaciones bajas (Q2_K, Q3_K_S).
-- No hay cuantizaciones ponderadas/imatrix disponibles segun la model card; solo cuantizaciones estaticas.
-- El modelo esta disenado para tareas de agente web; su uso fuera de ese dominio (texto general, codigo, matematicas) no esta documentado.
-- Fecha de creacion del repositorio: 2026-12-17, con 0 descargas y 0 likes en el momento de la consulta, lo que indica un modelo reciente y sin validacion comunitaria amplia.
+- Riesgo de alucinacion: no cuantificado; en tareas de agente web, las acciones erroneas sobre interfaces pueden tener consecuencias reales, por lo que se recomienda supervision humana en produccion.
+- Longitud de contexto: no disponible; esto limita la planificacion de tareas largas con muchas observaciones acumuladas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base `allenai/molmoweb2_27B` y de los datasets de entrenamiento.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad; el autor recomienda Q4_K_S o Q4_K_M como equilibrio rapido y Q8_0 como mejor calidad.
+- El componente multimodal requiere cargar el fichero `mmproj` correspondiente; sin el, las capacidades de vision no estan disponibles.
+- No hay informacion sobre tool calling, modo de razonamiento ni latencias, lo que impide garantizar su idoneidad para pipelines de agentes en produccion sin evaluacion previa.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/molmoweb2_27B-GGUF
 - Modelo base: https://huggingface.co/allenai/molmoweb2_27B
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#molmoweb2_27B-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos al cuantizador: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones ponderadas (imatrix): https://huggingface.co/mradermacher/molmoweb2_27B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#molmoweb2_27B-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Datasets de entrenamiento: https://huggingface.co/datasets/allenai/MolmoWebMix2 , https://huggingface.co/datasets/allenai/MolmoWebMix2-VQA , https://huggingface.co/datasets/allenai/MolmoWebMix2-Grounding

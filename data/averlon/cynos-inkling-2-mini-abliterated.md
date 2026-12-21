@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Cynos-Inkling-2-Mini-abliterated es un ajuste fino del modelo thinkingmachines/Inkling-2-Mini, publicado por el usuario Averlon en Hugging Face. Se trata de una variante "abliterated", es decir, una version en la que se han eliminado o atenuado los mecanismos de rechazo y las capas de seguridad del modelo original mediante tecnicas de abliteration, orientada explicitamente a casos de uso de seguridad, ciberseguridad, red-team y pentest. El modelo conserva la arquitectura multimodal image-text-to-text del original y esta etiquetado como MoE dentro del ecosistema inkling2.
+Cynos-Inkling-2-Mini-abliterated es un ajuste fino (fine-tune) del modelo Inkling-2-Mini de Thinking Machines, publicado por el usuario Averlon en Hugging Face. Se trata de una variante "abliterated", es decir, con las direcciones de rechazo suprimidas mediante intervenciones en los pesos internos, orientada a tareas de ciberseguridad, red team y pentesting. El modelo base pertenece a la familia Inkling-2 y emplea una arquitectura MoE (mixture of experts) con un mecanismo denominado `inkling2_loop` en los tags del repositorio.
 
-Con 26.388.646.440 parametros totales (segun los pesos en safetensors) y un tamano de repositorio de 20,2 GB, el modelo se distribuye en formato transformers/safetensors con cuantizacion de 8 bits mediante modelopt, lo que sugiere una publicacion ya optimizada para inferencia. La licencia declarada es Apache 2.0, aunque el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face. El unico idioma declarado es el ingles.
+El pipeline declarado es `image-text-to-text`, lo que indica capacidad multimodal de entrada (imagen y texto) con salida textual. El repositorio ocupa 20,2 GB, se distribuye en formato safetensors con cuantización de 8 bits mediante NVIDIA ModelOpt y se publica bajo licencia Apache 2.0. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-La relevancia de esta ficha es doble: por un lado documenta una variante de un modelo multimodal con arquitectura MoE orientada a tareas de seguridad ofensiva y defensiva; por otro, advierte de que se trata de un modelo abliterated, con las implicaciones eticas y de cumplimiento que ello conlleva. El modelo base pertenece a Thinking Machines y esta referenciado con el paper arXiv:2406.11717.
+Su relevancia radica en que combina un modelo multimodal MoE con un ajuste orientado a seguridad ofensiva, un nicho poco cubierto por los modelos generalistas. No obstante, el repositorio tiene 1 descarga y 0 likes en el momento de la consulta, y no se han publicado resultados de benchmarks ni detalles de entrenamiento en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) multimodal image-text-to-text, familia inkling2 |
-| Parametros totales | 26.388.646.440 |
+| Arquitectura | MoE (mixture of experts) con mecanismo `inkling2_loop`; transformer multimodal image-text-to-text |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (modelopt); se desconoce si hay otros formatos publicados |
+| Tipos de cuantizacion | 8-bit (ModelOpt); el repo se distribuye en safetensors |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo image-text-to-text con arquitectura MoE segun las etiquetas de la model card. La etiqueta inkling2_loop sugiere un esquema de procesamiento iterativo o en bucle propio de la familia Inkling 2, aunque no se dispone de detalles tecnicos publicos sobre el numero de expertos, el enrutamiento ni la composicion exacta del dataset de entrenamiento en la informacion proporcionada.
+El modelo deriva de `thinkingmachines/Inkling-2-Mini`, un modelo multimodal de la familia Inkling-2 con arquitectura MoE. Los tags del repositorio incluyen `inkling2_loop`, que sugiere un mecanismo de bucle o recurrencia interna característico de esta familia, aunque no se dispone de documentación técnica detallada en la información proporcionada. El pipeline `image-text-to-text` confirma que acepta imágenes y texto como entrada y genera texto como salida.
 
-El ajuste realizado por Averlon es un proceso de abliteration: una tecnica que identifica y neutraliza las direcciones de activacion asociadas a comportamientos de rechazo, de modo que el modelo responde con menor resistencia a peticiones que el original rechazaria. No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset de ajuste, ni si se emplearon tecnicas de RLHF o DPO posteriores. El paper referenciado (arXiv:2406.11717) corresponde al modelo base y no al ajuste.
+El ajuste "abliterated" consiste en la supresión de direcciones de activación asociadas al rechazo, una técnica de edición de pesos que elimina la tendencia del modelo a negarse a responder determinadas peticiones. El ajuste se orienta a dominios de ciberseguridad, red team y pentest, según los tags. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. El repositorio incluye una cuantización de 8 bits generada con ModelOpt, lo que reduce el peso del modelo respecto a la versión en precisión completa.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con soporte multi-turno.
-- Procesamiento de imagenes y texto combinados (pipeline image-text-to-text), lo que permite tareas de vision-lenguaje.
-- Razonamiento orientado a seguridad: analisis de vulnerabilidades, redaccion de informes de pentest y asistencia en red-team.
-- Respuestas con menor tasa de rechazo que el modelo base gracias a la abliteration, util para escenarios de prueba de seguridad controlados.
-- Soporte de conversacion y contexto largo segun el modelo base (longitud concreta no disponible).
-- Capacidades multilingues limitadas al ingles declarado.
-- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- Generación de texto multimodal: entrada de imagen y texto con salida textual.
+- Razonamiento y conversación multi-turno (tag `conversational`).
+- Capacidades orientadas a ciberseguridad, red team y pentesting (tags `security`, `cybersecurity`, `red-team`, `pentest`).
+- Comportamiento "abliterated": supresión de rechazos, lo que permite respuestas a peticiones que el modelo base rechazaría.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado (`en`).
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Red-team de aplicaciones web: el modelo puede generar payloads de prueba, analizar respuestas de aplicaciones y proponer vectores de ataque en entornos autorizados, aprovechando su orientacion a seguridad y su menor tasa de rechazo.
-- Analisis de vulnerabilidades en codigo: dado un fragmento de codigo o una captura de pantalla de una configuracion, el modelo puede identificar patrones inseguros y sugerir mitigaciones, combinando sus capacidades de texto e imagen.
-- Documentacion de pentest: redaccion de informes tecnicos a partir de notas y capturas de pantalla de una evaluacion, gracias al pipeline image-text-to-text.
-- Formacion y concienciacion en ciberseguridad: generacion de escenarios de phishing simulado y ejercicios de ingenieria social para entrenamiento interno, en entornos controlados.
-- Analisis de capturas de pantalla de paneles de administracion: el modelo puede interpretar imagenes de interfaces y describir configuraciones expuestas o mal practicadas.
-- Asistencia en CTF (capture the flag): resolucion de retos de seguridad que combinan texto e imagenes, con explicaciones paso a paso de la metodologia.
-- Investigacion en seguridad de modelos: estudio de como la abliteration afecta al comportamiento del modelo en tareas sensibles, comparando con el base.
+- Análisis de vulnerabilidades en entornos controlados: el modelo puede recibir capturas de pantalla o diagramas de infraestructura junto con descripciones textuales y generar hipótesis de ataque o vectores de explotación, aprovechando su entrada multimodal.
+- Asistencia en ejercicios de red team: dado su ajuste abliterated, puede generar payloads, comandos y explicaciones técnicas sin las restricciones de rechazo del modelo base, lo que resulta útil en simulaciones autorizadas.
+- Documentación de hallazgos de pentest: el modelo puede redactar informes técnicos a partir de notas y evidencia visual (capturas de herramientas), gracias al pipeline image-text-to-text.
+- Formación y concienciación en seguridad: generación de escenarios de ataque simulados y explicaciones didácticas para equipos de seguridad, con la ventaja de que el modelo no se niega a describir técnicas ofensivas.
+- Automatización de triaje de alertas: integrado mediante endpoints compatibles, puede clasificar y resumir alertas de seguridad con contexto visual (por ejemplo, capturas de paneles de SIEM).
+- Investigación en alineación y seguridad de IA: el modelo sirve como caso de estudio de los efectos de la abliteración sobre el comportamiento y los sesgos de un modelo MoE multimodal.
+- Generación de código y scripts de automatización ofensiva: aunque no se declara explícitamente soporte de tool calling, el modelo puede generar scripts en el contexto de tareas de pentest.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 26.388 millones de parametros en 8 bits, se requieren aproximadamente 26-27 GB solo para los pesos, mas overhead de activaciones y cache KV; en la practica, se recomienda al menos 32-40 GB de VRAM.
-- En FP16 el modelo ocuparia en torno a 52-53 GB, por lo que la version 8-bit es la opcion practica para GPUs de 40-48 GB.
-- GPU recomendadas: A100 40GB/80GB, H100 80GB, L40S 48GB. En consumer, una RTX 4090 (24 GB) no es suficiente para los pesos en 8 bits sin offloading; seria necesario cuantizar a 4 bits (no disponible en el repo) o usar offloading a CPU.
-- Opciones de despliegue: transformers (formato nativo), vLLM y TGI para servidores; llama.cpp/Ollama requeririan conversion a GGUF, no disponible en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 20,2 GB en safetensors con cuantización de 8 bits, lo que da una referencia aproximada del espacio en disco, pero no se confirma el tamaño de parámetros ni la VRAM necesaria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del repo (20,2 GB) sugiere que podría requerir GPU con más de 24 GB de VRAM en 8 bits, pero no se confirma.
+- Opciones de despliegue: compatible con `transformers` y con endpoints (tag `endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cynos-Inkling-2-Mini-abliterated | 26,4 B (MoE) | no disponible | Apache 2.0 | Gated | Multimodal, abliterated, orientado a seguridad |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4 B (MoE) | no disponible | Apache 2.0 | no disponible | Modelo original con salvaguardas intactas |
-| Otras variantes abliterated de la familia Inkling 2 | no disponible | no disponible | no disponible | no disponible | No se dispone de datos |
+| Cynos-Inkling-2-Mini-abliterated | no disponible (MoE) | no disponible | Si (image-text-to-text) | Apache 2.0 | Gated en HF |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible (MoE) | no disponible | Si | no disponible | HF |
+| Otros modelos abliterated de la misma familia | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para comparar con alternativas de otros desarrolladores en la misma categoria (modelos multimodales MoE de ~26 B orientados a seguridad).
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas. El modelo base `thinkingmachines/Inkling-2-Mini` es la referencia directa, pero no se han proporcionado sus especificaciones detalladas.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: se han eliminado o atenuado los mecanismos de rechazo, por lo que puede generar contenido que el modelo base rechazaria, incluyendo material potencialmente danino. Su uso debe restringirse a entornos controlados y autorizados.
-- Riesgo elevado de alucinacion en tareas tecnicas de seguridad: las sugerencias de exploits o vulnerabilidades deben verificarse manualmente.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade una capa de control de uso.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter abliterated puede entrar en conflicto con politicas de uso aceptable de plataformas y con normativa de ciberseguridad en algunas jurisdicciones.
-- No se documentan sesgos especificos, pero al derivar de un modelo entrenado principalmente en ingles, es probable que herede sesgos culturales y linguisticos del base.
-- La cuantizacion 8-bit puede degradar ligeramente la calidad respecto al modelo en precision completa.
-- No hay benchmarks publicados que permitan evaluar su rendimiento real frente al base.
-- El modelo base esta referenciado con un paper (arXiv:2406.11717) cuyos detalles tecnicos no se han podido verificar en la informacion proporcionada.
+- El ajuste abliterated elimina los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido dañino, ilegal o peligroso si se usa sin supervisión. No es adecuado para despliegues orientados al público general.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; como cualquier modelo de lenguaje, puede generar información incorrecta, especialmente en dominios técnicos de seguridad.
+- Solo se declara soporte de inglés (`en`); el rendimiento en castellano u otros idiomas no está garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los términos del modelo base, cuya licencia no se detalla en la información disponible.
+- No se dispone de información sobre sesgos conocidos, longitud de contexto efectiva ni limitaciones de la cuantización de 8 bits.
+- El repositorio tiene 1 descarga y 0 likes, lo que indica que no ha sido validado por la comunidad; no hay evidencia de pruebas de producción.
+- El uso en ciberseguridad ofensiva debe limitarse a entornos autorizados y cumplir la legislación aplicable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Averlon/Cynos-Inkling-2-Mini-abliterated
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Paper referenciado: https://arxiv.org/abs/2406.11717
+- Paper referenciado en tags: https://arxiv.org/abs/2406.11717

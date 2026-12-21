@@ -5,7 +5,7 @@
   "author": "Le-Labs",
   "url": "https://huggingface.co/Le-Labs/Nemotron-Cascade-3-30B-A3B-Uncensored",
   "created_at": "2026-12-20T16:11:53.000Z",
-  "updated_at": "2026-12-20T16:21:04.000Z",
+  "updated_at": "2026-12-21T00:07:06.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
