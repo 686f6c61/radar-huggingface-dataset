@@ -41,8 +41,8 @@
   "trending_score": 0,
   "parameters": 15002556640,
   "parameters_human": "15.00B",
-  "storage_bytes": 20146667296,
-  "storage_human": "20.1 GB",
+  "storage_bytes": 13456184576,
+  "storage_human": "13.5 GB",
   "context_length": 524288,
   "base_model": "openbmb/MiniCPM5-15B-A2.5B, master-is-six/MiniCPM5-15B-A2.5B-Uncensored-Abliterated",
   "formats": [

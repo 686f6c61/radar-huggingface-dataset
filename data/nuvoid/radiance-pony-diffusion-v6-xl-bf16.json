@@ -9,7 +9,7 @@
   "license": "cdla-permissive-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

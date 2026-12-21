@@ -27,8 +27,8 @@
   "trending_score": 0,
   "parameters": 148145152,
   "parameters_human": "148.1M",
-  "storage_bytes": 495811458,
-  "storage_human": "496 MB",
+  "storage_bytes": 470020658,
+  "storage_human": "470 MB",
   "context_length": null,
   "base_model": "manjunathshiva/opendecider-nano",
   "formats": [

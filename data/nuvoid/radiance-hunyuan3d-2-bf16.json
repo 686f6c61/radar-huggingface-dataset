@@ -9,7 +9,7 @@
   "license": "tencent-hunyuan-3d-2.0-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-3d",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

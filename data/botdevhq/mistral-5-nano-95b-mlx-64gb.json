@@ -5,7 +5,7 @@
   "author": "botdevhq",
   "url": "https://huggingface.co/botdevhq/Mistral-5-Nano-95B-MLX-64GB",
   "created_at": "2026-12-18T05:24:49.000Z",
-  "updated_at": "2026-12-20T04:08:50.000Z",
+  "updated_at": "2026-12-20T07:48:11.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -128,7 +128,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 1214,
+  "downloads_30d": 2428,
   "trending_score": 0,
   "parameters": 18493639727,
   "parameters_human": "18.49B",

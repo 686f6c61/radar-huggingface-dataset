@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Llama-3.1-8B-DbyD-234W-2to4-FT es una cuantizacion multi-bitwidth del modelo Llama-3.1-8B de Meta, desarrollada por el grupo Drop-by-Drop (DbyD). Su particularidad es que un unico checkpoint puede ejecutarse a 2, 3 o 4 bits por peso sin necesidad de recuantizar: las precisiones bajas son prefijos de las altas, de modo que el cambio de precision se hace en tiempo de ejecucion mediante `set_bits()`.
+Llama-3.1-8B-DbyD-234W-2to4-FT es un checkpoint cuantizado del modelo Llama-3.1-8B de Meta, publicado por el grupo Drop-by-Drop. Su particularidad es que implementa una cuantizacion de precision variable ("any-precision") mediante codebooks aditivos: un unico archivo de pesos permite ejecutar el modelo a 2, 3 o 4 bits por peso sin necesidad de recuantizar ni recargar el modelo. Las precisiones inferiores son prefijos de las superiores, de modo que el cambio de bitwidth es inmediato en tiempo de ejecucion.
 
-El modelo resuelve el problema de disponer de una sola copia de pesos que cubra varios presupuestos de memoria, algo util en despliegues donde la VRAM disponible varia entre nodos o donde se quiere degradar la precision dinamicamente. Metodologicamente se basa en codebooks aditivos, rotacion Block-Hadamard y fine-tuning KL tipo Matryoshka, y acompana al articulo "Multi-Bitwidth Quantization for LLMs Using Additive Codebooks" (ICLR 2027, arXiv:2606.12876).
+La tecnica subyacente, descrita en el articulo "Multi-Bitwidth Quantization for LLMs Using Additive Codebooks" (ICLR 2027, arXiv:2606.12876), combina rotacion Block-Hadamard, calibracion por capas y fine-tuning KL de tipo Matryoshka sobre 2, 3 y 4 bits. El checkpoint ocupa 5,6 GB en el repositorio de Hugging Face y declara 4.545.056.768 parametros en los metadatos del Hub.
 
-El checkpoint ocupa 5,6 GB en el Hub con 4.545.056.768 parametros de pesos completos y hereda la licencia Llama 3.1 Community License del modelo base.
+Es relevante porque propone una alternativa practica a los esquemas de cuantizacion fija (GPTQ, AWQ, bitsandbytes): un mismo artefacto sirve para distintos presupuestos de memoria y latencia, lo que simplifica el despliegue en entornos con recursos heterogeneos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 8B), pesos cuantizados con codebooks aditivos |
+| Arquitectura | Transformer decoder-only (Llama 3.1), pesos cuantizados con codebooks aditivos |
 | Parametros totales | 4.545.056.768 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens en la evaluacion publicada (el modelo base Llama 3.1 soporta hasta 131.072) |
-| Tipos de cuantizacion | 2, 3 y 4 bits por peso en un mismo checkpoint (any-precision); 4 codebooks aditivos de 8 bits, grupos de 8 pesos |
-| Idiomas soportados | no disponible |
-| Licencia | llama3.1 (Llama 3.1 Community License) |
-| Formato de pesos | safetensors (repo de 5,6 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens en la evaluacion publicada; el modelo base Llama 3.1 soporta hasta 131.072 tokens (no verificado en este checkpoint) |
+| Tipos de cuantizacion | 2, 3 y 4 bits por peso en un mismo checkpoint (any-precision); 4 codebooks aditivos, codigos de 8 bits, grupos de 8 pesos |
+| Idiomas soportados | No disponible en la informacion proporcionada (heredados del modelo base Llama 3.1: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes, segun la documentacion de Meta) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | Safetensors (libreria transformers, con codigo de carga propio `load_dbyd`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Llama-3.1-8B, un transformer decoder-only con atencion por grupos de consulta (GQA), y aplica cuantizacion aditiva con 4 codebooks de 8 bits sobre grupos de 8 pesos. Antes de cuantizar se aplica una rotacion Block-Hadamard con bloques de 256 y signos aleatorios, tecnica que reduce los valores atipicos y mejora la robustez de la cuantizacion.
+El modelo parte de Llama-3.1-8B, un transformer decoder-only de 8.000 millones de parametros con atencion por grupos (GQA) y RoPE. Sobre esa base se aplica la cuantizacion Drop-by-Drop: cuatro codebooks aditivos con codigos de 8 bits y grupos de 8 pesos, precedidos de una rotacion Block-Hadamard (bloque de 256 con signos aleatorios) que reduce valores atipicos antes de cuantizar.
 
-El proceso de calibracion usa el conjunto de entrenamiento de WikiText-2 (1024 secuencias de 4096 tokens), seguido de una calibracion capa por capa y un fine-tuning KL tipo Matryoshka que optimiza simultaneamente las precisiones de 2, 3 y 4 bits. Gracias a esa estructura anidada, las representaciones de 2 bits son prefijos de las de 3 y 4 bits, lo que permite cambiar de precision sin recargar el checkpoint. No se indica en la informacion disponible el numero de tokens de preentrenamiento original (corresponde al modelo base de Meta) ni si hubo RLHF o DPO adicional.
+El proceso de entrenamiento de la cuantizacion incluye calibracion sobre el conjunto de entrenamiento de WikiText-2 (1024 secuencias de 4096 tokens), calibracion capa por capa y, finalmente, fine-tuning con perdida KL de tipo Matryoshka sobre 2, 3 y 4 bits. Este ultimo paso es el que permite que las representaciones de menor precision sean prefijos coherentes de las de mayor precision, habilitando el cambio de bitwidth sin recarga. No se indica en la informacion disponible si hubo RLHF o DPO adicionales sobre el modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y otros idiomas heredados de Llama 3.1 (la model card no detalla la lista de idiomas).
-- Razonamiento, codigo y matematicas heredados del modelo base Llama-3.1-8B.
-- Cambio dinamico de precision en inferencia (2, 3 o 4 bits por peso) sin recuantizar ni recargar pesos.
-- Compatibilidad con la libreria `transformers` y con text-generation-inference / endpoints compatibles (segun los tags del Hub).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de texto autoregresiva en ingles y otros idiomas heredados de Llama 3.1.
+- Razonamiento, codigo y matematicas, con el rendimiento degradado segun el bitwidth seleccionado (ver tabla de perplejidad).
+- Ejecucion con precision conmutable en tiempo de ejecucion (2, 3 o 4 bits) mediante `model.set_bits(n)`.
+- Compatibilidad con el ecosistema transformers y con text-generation-inference (tags del Hub).
+- Soporte de tool calling y function calling: no disponible de forma explicita en la model card; el modelo base Llama 3.1 lo soporta, pero no se verifica en este checkpoint cuantizado.
+- Capacidades de agente y razonamiento multi-paso: no documentadas especificamente para este checkpoint.
+- Capacidades multimodales (vision, audio): no disponibles; es un modelo solo de texto.
 
 ## Casos de uso
 
-- Despliegue con presupuesto de VRAM variable: un mismo checkpoint sirve para GPUs con poca memoria (2 bits) y para nodos con mas VRAM (4 bits), seleccionando la precision en tiempo de ejecucion con `set_bits()`.
-- Servidores de inferencia con degradacion controlada: en picos de carga se puede bajar a 2 o 3 bits para aumentar el throughput o el numero de instancias concurrentes sin cambiar de artefacto.
-- Investigacion en cuantizacion: el checkpoint permite reproducir y comparar las curvas de perplejidad a 2, 3 y 4 bits del articulo DbyD frente a otros metodos.
-- Prototipado en estaciones de trabajo con una sola GPU consumer: a 2 bits el modelo cabe en GPUs de gama media, facilitando pruebas locales de generacion de texto.
-- Evaluacion de calidad por precision: util para medir el impacto de la cuantizacion en tareas concretas (resumen, codigo, QA) antes de fijar la precision de produccion.
-- Fine-tuning ligero o evaluacion comparativa sobre Llama 3.1: al mantener la arquitectura del base, se puede integrar en pipelines existentes de `transformers` que ya usan Llama-3.1-8B.
+- Despliegue con presupuesto de memoria variable: un mismo checkpoint sirve para servir a 4 bits en GPU con holgura y bajar a 2 bits cuando la carga o la memoria disponible lo exijan, sin descargar ni recuantizar pesos.
+- Prototipado rapido en GPU de consumo: con 2 bits el modelo cabe en tarjetas de 8-12 GB, permitiendo experimentar con Llama 3.1-8B en equipos domesticos antes de pasar a un despliegue mayor.
+- Servicio de generacion de texto en produccion con text-generation-inference: el tag `text-generation-inference` y `endpoints_compatible` indican compatibilidad con endpoints gestionados, util para APIs de texto con requisitos de latencia moderados.
+- Evaluacion de tecnicas de cuantizacion: investigadores que comparen esquemas any-precision frente a GPTQ, AWQ o bitsandbytes pueden usar este checkpoint como referencia reproducible con perplejidades publicadas en WikiText-2 y C4.
+- Fine-tuning ligero o adaptacion de dominio: al cargarse con transformers y `load_dbyd`, se puede integrar en pipelines de ajuste con LoRA sobre la representacion de 4 bits, manteniendo la opcion de inferir a menor precision.
+- Clasificacion y extraccion de informacion en lotes: tareas de etiquetado o resumen por lotes donde el throughput importa mas que la calidad maxima, ejecutando a 3 bits con una perdida de perplejidad acotada (6,99 frente a 5,84 en FP16).
+- Chat y asistentes de texto en entornos con GPU compartida: la conmutacion de bitwidth permite degradar la precision bajo picos de carga sin reiniciar el servicio.
 
 ## Benchmarks y rendimiento
 
-Perplejidad publicada en la model card (contexto 4096, valores menores son mejores):
+Perplejidad publicada en la model card (contexto de 4096 tokens, ejecucion unica):
 
-| Precision | Bits/peso medidos | WikiText-2 | C4 |
+| Bits | Bits/peso medidos | WikiText-2 | C4 |
 |---|---|---|---|
 | FP16 (base) | 16 | 5,84 | 8,43 |
-| 4 bits | 4,01 | 6,19 | 9,10 |
-| 3 bits | 3,01 | 6,99 | 10,44 |
-| 2 bits | 2,01 | 11,13 | 17,49 |
+| 4 | 4,01 | 6,19 | 9,10 |
+| 3 | 3,01 | 6,99 | 10,44 |
+| 2 | 2,01 | 11,13 | 17,49 |
 
-Los datos proceden de una unica ejecucion segun el autor. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. El autor remite al articulo (arXiv:2606.12876) para metricas adicionales y comparaciones con metodos del estado del arte.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,6 GB de pesos para el checkpoint completo a 4 bits cargado; en ejecucion a 2 bits el consumo de pesos baja a unos 2,3 GB (2,01 bits/peso sobre 4.545 millones de parametros), a 3 bits unos 3,4 GB y a 4 bits unos 4,6 GB, mas overhead de activaciones y cache KV.
-- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090 (24 GB) permite cargar el checkpoint completo con holgura.
-- GPU consumer: cabe en GPUs de 8 GB o mas ejecutando a 2 bits; a 4 bits conviene al menos 12-16 GB para dejar margen a activaciones y contexto.
-- Opciones de despliegue: `transformers` con el modulo `dbyd_hf` incluido en el repo (carga con `load_dbyd`), text-generation-inference y endpoints compatibles segun los tags del Hub. No se documenta soporte para llama.cpp, Ollama ni vLLM en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin overhead de activaciones ni cache KV): aproximadamente 2,3 GB a 2 bits, 3,4 GB a 3 bits y 4,5 GB a 4 bits, calculados a partir de los bits/peso medidos (2,01, 3,01 y 4,01) sobre 4.545 millones de parametros. Con cache KV y overhead de runtime, anadir entre 1 y 3 GB segun longitud de contexto.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 6000 Ada para servicio en produccion; RTX 4090 (24 GB) para desarrollo y despliegue a 4 bits con contexto largo.
+- GPU de consumo: cabe en RTX 3090/4090 (24 GB) a cualquier bitwidth; a 2 bits es viable en tarjetas de 8-12 GB (RTX 3060 12 GB, RTX 4070) con contexto moderado.
+- Opciones de despliegue: transformers con el codigo `hf.dbyd_hf` del repositorio GitHub del autor; text-generation-inference (tag del Hub); no se documenta soporte para llama.cpp, Ollama, vLLM ni TGI estandar sin el codigo de carga especifico.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Perplejidad WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-DbyD-234W-2to4-FT | 4.545 M | 4096 evaluados (base hasta 131.072) | 2/3/4 bits en un checkpoint | Llama 3.1 Community | Hugging Face |
-| meta-llama/Llama-3.1-8B (base) | 8.030 M | 131.072 | FP16/BF16 | Llama 3.1 Community | Hugging Face |
-| Cuantizaciones GGUF de Llama-3.1-8B (p. ej. Q2_K, Q4_K_M) | 8.030 M | 131.072 | una precision fija por archivo | Llama 3.1 Community | Hugging Face |
+| Llama-3.1-8B-DbyD-234W-2to4-FT (este) | 4.545 M | 4096 evaluados | 6,19 (4 bits) / 6,99 (3 bits) / 11,13 (2 bits) | Llama 3.1 Community | Hugging Face, codigo de carga propio |
+| Llama-3.1-8B (FP16 base) | 8.030 M | 131.072 | 5,84 | Llama 3.1 Community | Hugging Face, transformers estandar |
+| Llama-3.1-8B cuantizado con GPTQ/AWQ (4 bits) | ~8.030 M | 131.072 | No disponible en la informacion | Llama 3.1 Community | Hugging Face, vLLM/TGI estandar |
 
-La ventaja diferencial de DbyD frente a las cuantizaciones GGUF es el formato any-precision: un solo archivo cubre varias precisiones, mientras que GGUF requiere un fichero distinto por nivel de cuantizacion. No se dispone de comparativas de rendimiento frente a otros metodos en la informacion proporcionada.
+La ventaja diferencial de este checkpoint es la conmutacion de bitwidth sin recarga; su desventaja frente a GPTQ/AWQ es que requiere codigo de carga especifico (`load_dbyd`) en lugar de los formatos estandar soportados por vLLM o llama.cpp.
 
 ## Limitaciones y advertencias
 
-- A 2 bits la perplejidad se degrada notablemente (WikiText-2 pasa de 5,84 a 11,13), por lo que esa precision debe validarse en la tarea concreta antes de usarla en produccion.
-- Los resultados publicados provienen de una unica ejecucion y solo cubren perplejidad; no hay evaluaciones de tareas (razonamiento, codigo, matematicas) ni de sesgos.
-- La evaluacion se realizo con contexto de 4096 tokens; no se documenta el comportamiento con contextos mas largos del modelo base.
-- La lista de idiomas soportados no esta disponible en la model card.
-- Licencia Llama 3.1 Community License: impone restricciones de uso comercial (politica de uso aceptable y obligaciones de atribucion); los pesos fueron modificados por cuantizacion, lo que debe reflejarse al redistribuirlos.
-- Depende de un modulo de carga propio (`dbyd_hf`) incluido en el repo; no es un checkpoint estandar de `transformers` sin ese codigo.
-- Riesgo de alucinacion y sesgos heredados de Llama-3.1-8B, potencialmente amplificados por la cuantizacion a bajas precisiones.
+- La perplejidad a 2 bits se degrada notablemente (11,13 en WikiText-2 frente a 5,84 en FP16), por lo que 2 bits solo es recomendable cuando la calidad no es critica.
+- Los resultados publicados provienen de una unica ejecucion; no hay intervalos de confianza ni evaluaciones repetidas.
+- No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) para este checkpoint; el rendimiento en razonamiento, codigo y matematicas a cada bitwidth no esta verificado.
+- La carga requiere el repositorio GitHub del autor (`liza-babaoglu/Drop-by-Drop`) y la funcion `load_dbyd`; no es un checkpoint estandar de transformers ni funciona con herramientas de inferencia habituales sin adaptacion.
+- Licencia Llama 3.1 Community: uso comercial permitido con condiciones (politica de uso aceptable, atribucion "Built with Llama", umbral de 700 millones de usuarios mensuales para licencia separada).
+- Los pesos fueron modificados por cuantizacion; los sesgos y riesgos de alucinacion del modelo base Llama 3.1 se heredan y pueden amplificarse a menor precision.
+- El contexto evaluado es de 4096 tokens; el comportamiento a contextos largos (hasta 131.072 en el modelo base) no esta verificado tras la cuantizacion.
+- No se documenta soporte multilingue especifico del checkpoint; los idiomas se heredan del modelo base sin evaluacion publicada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Drop-by-Drop/Llama-3.1-8B-DbyD-234W-2to4-FT
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Codigo de carga (GitHub): https://github.com/liza-babaoglu/Drop-by-Drop
 - Articulo (arXiv): https://arxiv.org/abs/2606.12876
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B

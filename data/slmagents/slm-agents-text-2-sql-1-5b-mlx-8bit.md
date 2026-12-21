@@ -2,91 +2,111 @@
 
 ## Resumen
 
-SLMAgents Text-to-SQL 1.5B — MLX 8-bit es una conversión cuantizada a 8 bits en formato MLX del modelo `slmagents/slm-agents-text-2-sql-1.5b-onnx`, desarrollado por slmagents. Se trata de un modelo de lenguaje pequeño (SLM) especializado en traducción de lenguaje natural a SQL (text-to-SQL / NL2SQL) para dialectos como SQLite, PostgreSQL y MySQL, pensado para ejecutarse en local sobre Apple Silicon mediante `mlx-lm` o LM Studio (MLX).
+SLMAgents Text2SQL-R1-1.5B MLX-8bit es la edición cuantizada a 8 bits en formato MLX del modelo SLMAgents-Text2SQL-R1-1.5B, desarrollado por slmagents. Se trata de un modelo de lenguaje especializado en traducción de lenguaje natural a SQL (text-to-SQL) orientado a ejecución local en Apple Silicon mediante la librería `mlx-lm` y LM Studio.
 
-El modelo deriva de `Qwen/Qwen2.5-Coder-1.5B-Instruct` (arquitectura `Qwen2ForCausalLM`, 28 capas, dimensión oculta 1536, 12 cabezas de consulta y 2 de clave/valor, contexto de 32.768 tokens) y fue ajustado con QLoRA (4-bit NF4, cómputo en `bfloat16`) sobre el dataset `trl-lab/SQaLe-text-to-SQL-dataset`. Su relevancia radica en ofrecer generación de SQL de forma privada y sin conexión en hardware de consumo, con un peso de 1,65 GB y licencia Apache 2.0.
+El modelo parte de una base Qwen2.5-Coder de 1.5B parámetros y ha sido ajustado específicamente para generar consultas SQL válidas y ejecutables sobre esquemas de bases de datos relacionales (SQLite, PostgreSQL, MySQL, DuckDB), incorporando capacidades de razonamiento y autocorrección. Su relevancia radica en que ofrece un rendimiento declarado del 85% de exactitud de ejecución en Spider 1.0 Dev y en un benchmark propio de comercio electrónico de 15 tablas, compitiendo con modelos en la nube de OpenAI según los datos del autor.
+
+Esta variante MLX-8bit ocupa aproximadamente 1.65 GB en disco y está pensada para despliegue en equipos con chips Apple (M1/M2/M3/M4), permitiendo inferencia local sin conexión a servicios externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer decoder-only) |
-| Parametros totales | 1.5B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | MLX 8-bit (8,501 bits/peso); variantes MLX 4-bit, GGUF (Q4_K_M, Q5_K_M, Q6_K, Q8_0, F16) y ONNX INT4 |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only basada en Qwen2.5-Coder (familia Qwen2) |
+| Parametros totales | 1.5B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit (MLX 8bit); la familia incluye también GGUF Q8_0 y ONNX INT4 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 1,64 GB (1.564 MiB) |
+| Formato de pesos | safetensors (MLX, librería `mlx-lm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2 (`Qwen2ForCausalLM`), con 28 capas, dimensión oculta de 1536, 12 cabezas de consulta y 2 cabezas de clave/valor (GQA), y una ventana de contexto de 32.768 tokens. Parte de `Qwen/Qwen2.5-Coder-1.5B-Instruct` y se ajustó mediante QLoRA en precisión 4-bit NF4 con cómputo en `bfloat16`, usando `trl` (`SFTTrainer`) y `peft`, con fusión de adaptadores antes de la exportación canónica a ONNX (`onnxruntime_genai.models.builder`, `-p int4 -e cpu`, tamaño de bloque 32).
+El modelo se basa en Qwen2.5-Coder-1.5B, un transformer decoder-only de la familia Qwen2. El ajuste se realizó sobre el modelo base SLMAgents-Text2SQL-R1-1.5B, que a su vez fue entrenado con datasets de text-to-SQL como `trl-lab/SQaLe-text-to-SQL-dataset` y `xlangai/spider`. La model card menciona técnicas de razonamiento estilo R1, autocorrección y "weight-space programming", así como etiquetas think para el modo de razonamiento.
 
-El entrenamiento se realizó sobre el dataset `trl-lab/SQaLe-text-to-SQL-dataset`. La variante aquí descrita es una conversión posterior a MLX en 8 bits (8,501 bits/peso) del export ONNX, orientada a Metal en Apple Silicon. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni el uso de RLHF o DPO.
+Esta versión concreta es una cuantización a 8 bits en formato MLX del modelo original, realizada por el autor para su ejecución eficiente en Apple Silicon. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de consultas SQL a partir de esquemas DDL (`CREATE TABLE`) y preguntas en lenguaje natural.
-- Soporte de dialectos SQL: SQLite, PostgreSQL y MySQL (con instrucciones de sistema que restringen el dialecto de salida).
-- Formato de prompt ChatML de Qwen (`<|im_start|>` / `<|im_end|>`) con plantilla de chat incluida (`chat_template.jinja`).
-- Generación en modo greedy por defecto (`do_sample: false`), adecuada para salidas deterministas de SQL.
-- Capacidad conversacional básica (pipeline `text-generation`, etiqueta `conversational`).
-- Especialización en razonamiento sobre esquemas: uso de JOINs, subconsultas correlacionadas, comprobaciones `IS NULL`/`IS NOT NULL` y agregaciones (`SUM`, `COUNT`, `AVG`) según las reglas del prompt de sistema.
-- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido.
+- Generación de consultas SQL a partir de lenguaje natural y un esquema de base de datos proporcionado.
+- Soporte declarado para dialectos SQLite, PostgreSQL, MySQL y DuckDB.
+- Razonamiento con etiquetas think y modo de autocorrección para refinar consultas.
+- Generación de SQL ejecutable (el autor reporta 100% de SQL válido en sus benchmarks).
+- Capacidad de manejar esquemas de producción con múltiples tablas (hasta 15 tablas en el benchmark del autor), claves foráneas no coincidentes y valores NULL.
+- Soporte de conversación multi-turno mediante plantilla de chat (pipeline `text-generation`, `conversational`).
+- No se declaran capacidades de visión, audio ni tool calling genérico.
 
 ## Casos de uso
 
-- Asistentes de consulta sobre bases de datos locales: el modelo traduce preguntas en inglés a SQL ejecutable contra SQLite, PostgreSQL o MySQL, permitiendo a usuarios no técnicos consultar datos sin escribir SQL.
-- Integración en aplicaciones de escritorio para macOS: al estar en formato MLX 8-bit (1,65 GB), puede embeberse en apps nativas de Apple Silicon con `mlx-lm` o LM Studio sin depender de la nube.
-- Generación de consultas en pipelines de analítica interna: dado un esquema DDL, produce consultas de agregación (`SUM`, `COUNT`, `AVG`) para informes automatizados sobre tablas de negocio.
-- Prototipado de agentes de bases de datos: el modelo actúa como componente NL2SQL dentro de un agente mayor que valida y ejecuta la consulta generada, con contexto de hasta 32.768 tokens para esquemas grandes.
-- Herramientas de BI y notebooks: autocompletado o generación de consultas a partir de preguntas formuladas en lenguaje natural sobre esquemas documentados.
-- Entornos con requisitos de privacidad: al ejecutarse completamente en local, es apto para consultar bases de datos sensibles sin enviar esquemas ni datos a servicios externos.
-- Educación y formación en SQL: genera consultas de referencia a partir de enunciados, útil para comparar soluciones o explicar patrones de JOIN y subconsultas.
+- Asistentes de consulta a bases de datos en local: el modelo traduce preguntas en inglés a SQL ejecutable sobre esquemas SQLite/PostgreSQL/MySQL, permitiendo a analistas no técnicos consultar datos sin escribir SQL a mano.
+- Integración en herramientas de BI o notebooks: se puede invocar desde Python con `mlx-lm` para generar consultas a partir de preguntas y ejecutarlas contra la base de datos, con la ventaja de que los datos no salen del equipo.
+- Automatización de informes sobre esquemas de comercio electrónico: el autor valida el modelo en un esquema de 15 tablas con agregaciones multi-tabla, adecuado para generar consultas de métricas de ventas, inventario o clientes.
+- Agentes de datos en pipelines internos: al soportar modo de razonamiento y autocorrección, puede encadenarse en un flujo donde se genera SQL, se ejecuta, se detecta el error y se corrige la consulta.
+- Desarrollo de aplicaciones de escritorio en macOS: gracias al formato MLX y al tamaño de 1.65 GB, puede embeberse en apps nativas para Apple Silicon que ofrezcan consultas SQL asistidas sin depender de la nube.
+- Prototipado rápido de interfaces NL2SQL: útil para validar ideas de producto o demos internas en equipos de desarrollo con Mac, evitando costes de API y latencia de red.
+- Evaluación comparativa de modelos text-to-SQL: sirve como referencia local de bajo coste para comparar con modelos en la nube en tareas de generación de SQL sobre esquemas propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Datos declarados por el autor del modelo (no verificados):
+
+| Modelo | Parametros / Tamano | E-Commerce 20 EX | E-Com Valid SQL | Spider Dev 100 EX | Spider Valid SQL | Spider Norm. Exact Match | Latencia media (E-Com) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SLMAgents Text2SQL-R1-1.5B (Self-Correct + Exec-Vote) | 1.5B (1.65 GB) | 85.0% | 100.0% | 85.0% | 100.0% | 45.0% | 6624 ms |
+| SLMAgents Text2SQL-R1-1.5B-GGUF (Q8_0 Self-Correct) | 1.5B (1.65 GB) | 85.0% | 100.0% | 80.0% | 98.0% | 44.0% | 509 ms |
+| SLMAgents Text2SQL-R1-1.5B-MLX-8bit (1-Pass Greedy) | 1.5B (1.65 GB) | 75.0% | 90.0% | 80.0% | 97.0% | 44.0% | 602 ms |
+| SLMAgents Text2SQL-R1-1.5B-ONNX (Pure-CPU INT4 1-Pass) | 1.5B (998 MB) | 75.0% | 100.0% | 80.0% | 97.0% | 44.0% | 2566 ms |
+| OpenAI gpt-6-luna | Cloud API | 75.0% | 100.0% | 83.0% | 100.0% | 22.0% | 2346 ms |
+| OpenAI gpt-5.6-luna | Cloud API | 75.0% | 100.0% | 85.0% | 100.0% | 16.0% | 2256 ms |
+| OpenAI gpt-4.1-mini | Cloud API | 80.0% | 100.0% | 87.0% | 100.0% | 20.0% | 1452 ms |
+| OpenAI gpt-4o-mini | Cloud API | 70.0% | 100.0% | 84.0% | 100.0% | 17.0% | 1211 ms |
+| Defog SQLCoder-7B-2 (Q4_K_M) | 7.0B (4.1 GB) | 70.0% | 90.0% | 58.0% | 78.0% | 0.0% | 2128 ms |
+| Microsoft Phi-3.5-mini-instruct (4-bit) | 3.8B (2.2 GB) | 70.0% | 95.0% | 51.0% | 71.0% | 4.0% | 1953 ms |
+| Meta Llama-3.2-3B-Instruct (4-bit) | 3.2B (1.8 GB) | 45.0% | 80.0% | 61.0% | 85.0% | 14.0% | 863 ms |
+| Qwen2.5-Coder-3B-Instruct (4-bit) | 3.1B (1.7 GB) | 70.0% | 95.0% | 69.0% | 89.0% | 17.0% | 1004 ms |
+| Prem-1B-SQL (Q4_K_M) | 1.3B (873 MB) | 50.0% | 85.0% | 86.0% | 96.0% | 44.0% | 500 ms |
+| Qwen2.5-Coder-1.5B-Instruct (Base) | 1.5B (868 MB) | 55.0% | 80.0% | 60.0% | 80.0% | 19.0% | 912 ms |
+
+Además, el model-index oficial declara para el modelo base SLMAgents Text2SQL-R1-1.5B un 85% de exactitud de ejecución y un 100% de SQL válido tanto en Spider 1.0 Dev (zero-shot SQLite) como en el benchmark SLMAgents Production E-Commerce 15-Table. Todas estas cifras son declaradas por el autor y no están verificadas de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 1,65 GB de pesos en MLX 8-bit, más overhead de activaciones y tokenizador; la variante MLX 4-bit ocupa 880 MB.
-- GPU recomendadas: Apple Silicon (Metal) con `mlx-lm` o LM Studio (MLX); el modelo está optimizado para chips de la serie M de Apple.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada; para otras plataformas existen variantes GGUF (986 MB – 3,09 GB) y ONNX INT4 (998 MB).
-- Opciones de despliegue: `mlx-lm` (CLI y Python), LM Studio (MLX); variantes alternativas para Ollama, LM Studio y `llama.cpp` (GGUF) y `onnxruntime-genai` (ONNX).
-- Latencia y throughput estimados: no disponible.
+- VRAM/unified memory estimada: aproximadamente 1.65 GB de pesos en 8 bits; se recomienda al menos 3-4 GB de memoria unificada libre para el modelo, el contexto y el overhead de MLX.
+- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con Metal. El modelo está diseñado específicamente para esta plataforma.
+- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; no está pensado para GPUs NVIDIA/AMD en esta variante (para eso están las versiones GGUF u ONNX de la familia).
+- Opciones de despliegue: `mlx-lm` (Python) y LM Studio (backend MLX). Para otros entornos, usar las variantes GGUF (llama.cpp, Ollama) u ONNX de la colección del autor.
+- Latencia y throughput: el autor reporta 602 ms de latencia media por consulta en modo 1-pass greedy sobre el benchmark de comercio electrónico, y 80% de exactitud de ejecución en Spider en una pasada greedy de 520 ms. No se dispone de datos de throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| SLMAgents Text-to-SQL 1.5B MLX 8-bit | 1.5B | 32.768 | MLX 8-bit (safetensors) | Apache 2.0 | Especializado en text-to-SQL; 1,65 GB |
-| SLMAgents Text-to-SQL 1.5B GGUF | 1.5B | 32.768 | GGUF (Q4_K_M a F16) | Apache 2.0 | Misma familia; 986 MB – 3,09 GB; para `llama.cpp`/Ollama |
-| SLMAgents Text-to-SQL 1.5B ONNX INT4 | 1.5B | 32.768 | ONNX INT4 | Apache 2.0 | Export canónico; 998 MB; CPU con `onnxruntime-genai` |
-| Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32.768 | safetensors | Apache 2.0 | Modelo base general de código, no especializado en SQL |
+| Modelo | Parametros | Contexto | Spider EX (declarado) | Licencia | Disponibilidad / formato |
+|---|---:|---|---:|---|---|
+| SLMAgents Text2SQL-R1-1.5B MLX-8bit | 1.5B | No disponible | 80-85% | Apache 2.0 | MLX 8bit, local en Apple Silicon |
+| Prem-1B-SQL (Q4_K_M) | 1.3B | No disponible | 86% | No disponible en la informacion | GGUF, local |
+| Defog SQLCoder-7B-2 (Q4_K_M) | 7.0B | No disponible | 58% | No disponible en la informacion | GGUF, local |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | No disponible | 60% | Apache 2.0 | Multiples formatos |
+| OpenAI gpt-4o-mini | No disponible (cloud) | No disponible | 84% | Propietaria | API en la nube |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+El modelo destaca por combinar un tamano de 1.5B con un rendimiento en Spider comparable a modelos en la nube segun los datos del autor, y por su licencia Apache 2.0 permisiva. Prem-1B-SQL obtiene una exactitud similar en Spider con menor tamano, pero el modelo de slmagents reporta mejor rendimiento en el benchmark de produccion de 15 tablas (85% frente a 50%).
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés como idioma; las preguntas en otros idiomas pueden degradar la calidad de la consulta generada.
-- Riesgo de alucinación de tablas, columnas o sintaxis SQL inexistentes; el prompt de sistema exige ceñirse al esquema, pero no lo garantiza.
-- Requiere barreras de solo lectura: nunca debe ejecutarse el SQL generado directamente contra una base de datos de producción sin validación previa.
-- La cuantización a 8 bits introduce pérdida de precisión respecto al modelo original; no se documenta el impacto en exactitud de las consultas.
-- El recuento de parámetros (1.5B) proviene del nombre del modelo y no está verificado.
-- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de sus términos.
-- No se documentan sesgos específicos ni evaluación de robustez frente a esquemas malformados o consultas ambiguas.
+- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; deben interpretarse con cautela.
+- El modelo solo declara soporte de ingles; el rendimiento en otros idiomas no está documentado.
+- La longitud de contexto no está especificada, lo que dificulta planificar esquemas de base de datos muy grandes.
+- Al ser un modelo de 1.5B, el riesgo de alucinacion en nombres de columnas, tablas o sintaxis SQL existe, especialmente con esquemas no vistos durante el entrenamiento.
+- La cuantizacion a 8 bits puede introducir una ligera degradacion respecto al modelo original, aunque el autor reporta resultados cercanos.
+- Esta variante MLX solo es utilizable en Apple Silicon; en otros entornos hay que recurrir a las versiones GGUF u ONNX de la familia.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene revisar las licencias de los datasets de entrenamiento (Spider, SQaLe) si se planea redistribucion o uso comercial intensivo.
+- El modelo está especializado en text-to-SQL; no es adecuado para tareas generales de generacion de texto o razonamiento fuera de ese dominio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/slmagents/slm-agents-text-2-sql-1.5b-MLX-8bit
-- Modelo base ONNX: https://huggingface.co/slmagents/slm-agents-text-2-sql-1.5b-onnx
-- Variante GGUF: https://huggingface.co/slmagents/slm-agents-text-2-sql-1.5b-GGUF
-- Variante MLX 4-bit: https://huggingface.co/slmagents/slm-agents-text-2-sql-1.5b-MLX-4bit
-- Colección: https://huggingface.co/collections/slmagents/slmagents-text-to-sql-15b-6b2413bf5975c2e1610456c7
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Dataset: https://huggingface.co/datasets/trl-lab/SQaLe-text-to-SQL-dataset
-- Documentación: https://www.slmagents.ai/sql.html
-- Demo Space: https://huggingface.co/spaces/slmagents/SLM-Agents
-- Licencia: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo en Hugging Face: https://huggingface.co/slmagents/slm-agents-text-2-sql-1.5b-MLX-8bit
+- Modelo base: https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B
+- Coleccion de la familia Text2SQL-R1-1.5B: https://huggingface.co/collections/slmagents/slmagents-text2sql-r1-15b-6b2413bf5975c2e1610456c7
+- Documentacion del autor: https://www.slmagents.ai/sql.html
+- Dataset Spider: https://huggingface.co/datasets/xlangai/spider
+- Dataset SQaLe text-to-SQL: https://huggingface.co/datasets/trl-lab/SQaLe-text-to-SQL-dataset
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

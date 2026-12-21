@@ -2,116 +2,114 @@
 
 ## Resumen
 
-BiRefNet-matting-FP16-ComfyUI es un empaquetado en un unico archivo safetensors de 444 MB del modelo BiRefNet-matting original de ZhengPeng7, adaptado por strangelab para su uso directo en ComfyUI como nodo de generacion de mascaras (matting) y eliminacion de fondos. El modelo resuelve el problema de separar el primer plano del fondo en imagenes con bordes suaves (pelo, plumas, transparencias), produciendo una mascara alfa de alta calidad en lugar de una segmentacion binaria.
+BiRefNet-matting-FP16-ComfyUI es un paquete de pesos en formato FP16 de un solo archivo, empaquetado por el usuario strangelab, que adapta el modelo de segmentación y matting BiRefNet-matting de ZhengPeng7 para su uso directo en ComfyUI como nodo de eliminación de fondos. El objetivo es facilitar la generación de máscaras alfa de alta calidad (matting de bordes suaves) en flujos de trabajo de ComfyUI sin necesidad de instalar el modelo original completo ni configurar dependencias adicionales.
 
-La relevancia de este empaquetado radica en que reduce el peso del modelo a la mitad (444 MB frente a los 885 MB del modelo original) manteniendo una precision practicamente identica en la metrica de error alfa (soft alpha MAE de 0,1104 frente a 0,1104 en el conjunto de 39 fotos de seleccion), lo que facilita su despliegue en entornos con recursos limitados como GPUs de consumo o incluso CPU. Se distribuye con licencia MIT y esta orientado a flujos de trabajo de edicion de imagen y generacion de contenido en ComfyUI.
+El modelo resuelve el problema de separar el sujeto del fondo en imágenes fotorrealistas, incluyendo detalles finos como pelo, pelaje y bordes semitransparentes, algo que los modelos de segmentación binaria no capturan bien. Es relevante porque reduce el peso del checkpoint a unos 444 MB (frente a los 884 MB del modelo original en FP32) manteniendo una precisión de matting prácticamente idéntica, lo que facilita su despliegue en equipos con recursos limitados.
+
+La ficha se basa en la información publicada en Hugging Face y en los resultados declarados por el autor en el model-index, que comparan distintas variantes sobre el conjunto AIM-500 de nobg.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiRefNet (red de segmentacion de resolucion dual basada en transformer, heredada del modelo base ZhengPeng7/BiRefNet-matting) |
+| Arquitectura | BiRefNet (red de segmentación de doble referencia con atención bilateral), según el modelo base ZhengPeng7/BiRefNet-matting |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | FP16 (unico formato publicado en este repositorio) |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente linguistico) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | FP16 (checkpoint único de 444.473.596 bytes); el modelo base original en FP32 ocupa 884.878.856 bytes |
+| Idiomas soportados | no disponible (modelo de imagen, independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (archivo unico de 444 MB, libreria diffusion-single-file) |
+| Formato de pesos | safetensors (single-file para ComfyUI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de ZhengPeng7/BiRefNet-matting, una red de segmentacion de imagen basada en transformer con mecanismo de resolucion dual (BiRefNet), disenada especificamente para tareas de matting de alta precision. La arquitectura combina un backbone de vision con modulos de agregacion multi-escala para preservar detalles finos en los bordes, lo que la hace adecuada para separar sujetos con contornos complejos como pelo o pelaje.
+El modelo deriva de ZhengPeng7/BiRefNet-matting y conserva la arquitectura BiRefNet, una red de segmentación diseñada para tareas de alta resolución y matting de bordes suaves mediante mecanismos de atención bilateral y referencias duales entre ramas de segmentación y detalle. El paquete publicado por strangelab no reentrena el modelo: es una conversión a FP16 y un empaquetado en un único archivo safetensors orientado al ecosistema ComfyUI (librería declarada: diffusion-single-file).
 
-El empaquetado de strangelab no modifica la arquitectura ni el entrenamiento del modelo base: se limita a convertir los pesos a FP16 y a consolidarlos en un unico archivo safetensors compatible con el nodo de carga de ComfyUI. No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de refinamiento posteriores (RLHF, DPO u otras), ya que la model card no detalla el proceso de entrenamiento del modelo original.
+No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento ni si el modelo base empleó RLHF o DPO, ya que la model card publicada no detalla el proceso de entrenamiento. La única información de evaluación disponible son las métricas declaradas por el autor sobre el conjunto AIM-500 de nobg, comparando el paquete compacto de matting con el blueprint de ComfyUI, el modelo original en FP32, y las variantes V2 Lite DIS5K, V2 DIS5K y V2 HRSOD, ejecutadas en ComfyUI 0.49.0 a 1024 píxeles, FP32, CPU Apple M4 con seis hilos.
 
 ## Capacidades
 
-- Generacion de mascaras alfa (alpha matting) de alta precision para separar primer plano y fondo en imagenes.
-- Segmentacion de sujetos con bordes suaves, adecuada para pelo, pelaje, plumas y objetos semitransparentes.
-- Eliminacion de fondos (background removal) en flujos de trabajo de ComfyUI mediante nodos de carga de un solo archivo.
-- Integracion directa con ComfyUI 0.49.0 y con el plugin ComfyUI-RMBG, con resultados de mascara identicos al modelo original en el conjunto de prueba (39 de 39 mascaras de 8 bits coincidentes).
-- Procesamiento a resolucion de 1024 px en los benchmarks publicados.
-- No es un modelo de lenguaje: no soporta generacion de texto, tool calling, agentes ni capacidades multilingues.
+- Generación de máscaras alfa (alpha matting) para eliminación de fondos en imágenes fotorrealistas.
+- Segmentación de sujetos con bordes suaves, adecuada para pelo, pelaje, ropa y objetos semitransparentes.
+- Integración directa como nodo en ComfyUI mediante archivo safetensors de un solo componente.
+- Procesamiento de imágenes a resolución 1024 píxeles en las pruebas declaradas.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo, al ser un modelo exclusivamente de visión para mask-generation.
+- No se declaran modos especiales como thinking, visión adicional o audio.
 
 ## Casos de uso
 
-- Eliminacion de fondos en produccion de contenido grafico: el modelo genera una mascara alfa limpia que permite sustituir el fondo de fotos de producto o retratos en un pipeline de ComfyUI, con un error alfa global (whole alpha MAE) de 0,0095 en el conjunto de 39 fotos de seleccion.
-- Recorte de mascotas y animales: el empaquetado esta especialmente orientado a cutouts de animales (soft alpha MAE de 0,0893 en las 4 fotos de animales del conjunto AIM-500), donde los contornos de pelaje son criticos.
-- Automatizacion de catalogos de e-commerce: procesamiento por lotes de imagenes de producto para generar fondos transparentes antes de componerlas sobre fondos de marca, aprovechando el bajo peso del modelo (444 MB) para ejecutarlo en GPUs de consumo.
-- Integracion en flujos de generacion de imagen con IA: uso de la mascara alfa como entrada para inpainting, composicion o control de regiones en pipelines de difusion dentro de ComfyUI.
-- Edicion de video cuadro a cuadro: extraccion de mascaras por fotograma para rotoscopia asistida, con un tiempo de calentamiento mediano de 7,4-7,8 segundos por imagen en CPU Apple M4 (seis hilos) a 1024 px.
-- Prototipado en equipos sin GPU dedicada: al estar en FP16 y pesar 444 MB, el modelo puede ejecutarse en CPU para pruebas y validacion antes de desplegar en un entorno con GPU.
-- Comparacion y seleccion de modelos de matting: el repositorio incluye mediciones frente a variantes V2 Lite, V2 DIS5K y V2 HRSOD, lo que permite usar estos datos para elegir el modelo adecuado segun el equilibrio entre precision y tiempo de inferencia.
+- Eliminación de fondos en producción fotográfica: el modelo genera máscaras alfa con error MAE global de 0,005078 en el paquete compacto sobre las 16 fotos del conjunto de evaluación, lo que permite sustituir fondos de retratos y productos con calidad de matting.
+- Flujos de trabajo en ComfyUI para diseño gráfico: al ser un archivo safetensors único de 444 MB, se carga como nodo de mask-generation sin dependencias externas, integrándose en pipelines de composición de imágenes.
+- Recorte de animales y mascotas: el paquete está orientado explícitamente a cutouts de animales y objetos; en el subconjunto de animales (4 fotos) obtiene un MAE de alfa suave de 0,08934, el mejor de los subconjuntos evaluados.
+- Procesamiento por lotes en equipos con recursos limitados: la versión FP16 reduce el peso a la mitad respecto al modelo original (444 MB frente a 884 MB) con un MAE de 0,110422 frente a 0,110428 del original sobre las 39 fotos de selección, lo que permite desplegarlo en estaciones de trabajo sin GPU dedicada.
+- Automatización de catálogos de e-commerce: generación masiva de recortes con fondo transparente para fichas de producto, usando el nodo de ComfyUI dentro de un pipeline de procesamiento de imágenes.
+- Integración en aplicaciones de edición de vídeo o fotografía: el modelo puede alimentar etapas de composición donde se requiere una máscara alfa precisa antes de aplicar efectos o reemplazos de fondo.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden del model-index declarado por el autor (no verificados). Las mediciones se realizaron con ComfyUI 0.49.0 a 1024 px, FP32, en CPU Apple M4 con seis hilos, sobre el conjunto nobg/AIM-500.
+Resultados declarados por el autor sobre AIM-500 (nobg), ComfyUI 0.49.0 a 1024, FP32, CPU Apple M4 con seis hilos. Los valores de MAE son menores cuanto mejor es el resultado; los tiempos son la mediana en caliente.
 
-Conjunto de 39 fotos de seleccion:
+Conjunto de 39 fotos de selección:
 
-| Modelo | Tamano (bytes) | Soft alpha MAE | Whole alpha MAE | Tiempo mediano (s) |
+| Variante | Tamano (bytes) | Soft alpha MAE | Whole alpha MAE | Mediana (s) |
 |---|---|---|---|---|
-| ComfyUI blueprint (referencia) | 444.473.596 | 0,128624 | 0,014310 | 7,603 |
-| Compact matting (este empaquetado) | 444.473.596 | 0,110422 | 0,009509 | 7,373 |
-| Original matting | 884.878.856 | 0,110428 | 0,009511 | 7,589 |
+| Compact matting (este paquete) | 444.473.596 | 0,110422 | 0,009509 | 7,373 |
+| Original matting (FP32) | 884.878.856 | 0,110428 | 0,009511 | 7,589 |
+| ComfyUI blueprint | 444.473.596 | 0,128624 | 0,014310 | 7,603 |
 | V2 Lite DIS5K | 70.840.762 | 0,280189 | 0,039442 | 3,019 |
 | V2 DIS5K | 624.812.706 | 0,287903 | 0,041369 | 8,210 |
 | V2 HRSOD | 624.812.706 | 0,310858 | 0,042626 | 8,559 |
 
 Conjunto de 16 fotos adicionales sin grupo transparente dedicado:
 
-| Modelo | Soft alpha MAE | Whole alpha MAE | Tiempo mediano (s) |
-|---|---|---|---|
-| ComfyUI blueprint | 0,136237 | 0,005801 | 7,566 |
-| Compact matting | 0,125290 | 0,005078 | 7,776 |
+| Variante | Tamano (bytes) | Soft alpha MAE | Whole alpha MAE | Mediana (s) |
+|---|---|---|---|---|
+| Compact matting | 444.473.596 | 0,125290 | 0,005078 | 7,776 |
+| ComfyUI blueprint | 444.473.596 | 0,136237 | 0,005801 | 7,566 |
 
-Desglose por categoria (conjunto de 16 fotos, soft alpha MAE):
+Desglose por subconjunto (4 fotos cada uno) en las 16 fotos adicionales:
 
-| Categoria | Compact matting | ComfyUI blueprint |
+| Subconjunto | Compact matting (soft MAE) | ComfyUI blueprint (soft MAE) |
 |---|---|---|
-| Retrato (4 fotos) | 0,127798 | 0,115863 |
-| Animal (4 fotos) | 0,089340 | 0,099962 |
-| Opaco (4 fotos) | 0,165973 | 0,177464 |
-| Otros-STM (4 fotos) | 0,118048 | 0,151661 |
+| Retrato | 0,127798 | 0,115863 |
+| Animal | 0,089340 | 0,099962 |
+| Opaco | 0,165973 | 0,177464 |
+| Otros-STM | 0,118048 | 0,151661 |
 
-Otros datos declarados: 26 de 39 fotos con menor error soft que el blueprint en el conjunto de seleccion; 11 de 16 en el conjunto adicional; 0 mascaras nativas identicas al matting original en el conjunto de seleccion; 39 de 39 mascaras de 8 bits identicas al matting original al usar el plugin ComfyUI-RMBG a 1024 px en FP16 sobre Apple M4 Metal.
+Otros datos declarados: en las 16 fotos adicionales, el paquete compacto obtiene menor error suave que el blueprint en 11 de ellas; en las 39 fotos de selección, en 26. Con el plugin ComfyUI-RMBG a 1024, FP16 y Metal en Apple M4, las máscaras alfa de 8 bits son idénticas al matting original en 39 de 39 fotos. Con el nodo nativo, las máscaras idénticas al original son 0 de 39.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el archivo de pesos ocupa 444 MB en FP16, por lo que la huella en memoria es reducida y cabe en GPUs con 4 GB o menos.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM es suficiente; el modelo se ha validado en CPU Apple M4 (seis hilos) y en Apple M4 Metal mediante ComfyUI-RMBG.
-- Cabe en GPU de consumo: si, incluidas RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria unificada.
-- Opciones de despliegue: ComfyUI (nodo de carga de safetensors de un solo archivo), plugin ComfyUI-RMBG; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: tiempo mediano de calentamiento de 7,37-7,78 segundos por imagen a 1024 px en CPU Apple M4 con seis hilos; no se publican datos de latencia en GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint pesa 444 MB en FP16, por lo que la memoria necesaria para los pesos es inferior a 1 GB, a la que hay que sumar la memoria de activaciones a 1024 píxeles.
+- GPU recomendadas: no se especifican; las pruebas declaradas se ejecutaron en CPU Apple M4 con seis hilos, lo que indica que el modelo es viable sin GPU dedicada.
+- Cabe en GPU de consumo: sí, por el tamaño reducido del checkpoint; no se detallan modelos concretos.
+- Opciones de despliegue: ComfyUI (nodo nativo y plugin ComfyUI-RMBG), mediante archivo safetensors de un solo componente; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: mediana en caliente de 7,373 s (compacto) y 7,589 s (original) sobre 39 fotos en CPU Apple M4; 7,776 s (compacto) y 7,566 s (blueprint) sobre 16 fotos. No se declara throughput en imágenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Soft alpha MAE (39 fotos) | Tiempo mediano (s) | Licencia | Disponibilidad |
+| Modelo | Tamano | Soft alpha MAE (39 fotos) | Whole alpha MAE (39 fotos) | Mediana (s) | Licencia |
 |---|---|---|---|---|---|
-| BiRefNet-matting-FP16-ComfyUI (este) | 444 MB | 0,110422 | 7,373 | MIT | Hugging Face |
-| BiRefNet-matting original | 885 MB | 0,110428 | 7,589 | MIT (segun modelo base) | Hugging Face (ZhengPeng7) |
-| BiRefNet V2 Lite DIS5K | 71 MB | 0,280189 | 3,019 | no disponible | Hugging Face |
-| BiRefNet V2 DIS5K | 625 MB | 0,287903 | 8,210 | no disponible | Hugging Face |
-| BiRefNet V2 HRSOD | 625 MB | 0,310858 | 8,559 | no disponible | Hugging Face |
+| BiRefNet-matting-FP16-ComfyUI (compacto) | 444 MB | 0,110422 | 0,009509 | 7,373 | MIT |
+| BiRefNet-matting original (FP32) | 884 MB | 0,110428 | 0,009511 | 7,589 | MIT |
+| ComfyUI blueprint | 444 MB | 0,128624 | 0,014310 | 7,603 | no disponible |
+| BiRefNet V2 Lite DIS5K | 70,8 MB | 0,280189 | 0,039442 | 3,019 | no disponible |
+| BiRefNet V2 DIS5K | 624,8 MB | 0,287903 | 0,041369 | 8,210 | no disponible |
+| BiRefNet V2 HRSOD | 624,8 MB | 0,310858 | 0,042626 | 8,559 | no disponible |
 
-El empaquetado de strangelab iguala en precision al modelo original con la mitad de peso y un tiempo de inferencia ligeramente inferior, mientras que las variantes V2 son mas rapidas (V2 Lite) pero con un error alfa entre 2,5 y 2,8 veces mayor.
+El paquete compacto iguala en precisión al modelo original FP32 con la mitad de tamaño y un tiempo ligeramente inferior, y supera claramente al blueprint de ComfyUI y a las variantes V2 en las métricas declaradas, a costa de un tiempo de inferencia mayor que V2 Lite DIS5K.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados no estan verificados (campo `verified: false` en el model-index) y se han medido en CPU Apple M4, por lo que el rendimiento en GPU puede diferir.
-- El modelo esta orientado a matting de animales y objetos; su comportamiento en escenas complejas con multiples sujetos o fondos muy texturizados no esta documentado.
-- No se dispone de informacion sobre sesgos del modelo base ni sobre su comportamiento en imagenes con personas de distintos tonos de piel u otras caracteristicas demograficas.
-- Riesgo de alucinacion no aplica en el sentido linguistico, pero si existe riesgo de mascaras incorrectas en imagenes fuera de la distribucion de entrenamiento.
-- La licencia MIT permite uso comercial, pero se recomienda verificar la licencia del modelo base ZhengPeng7/BiRefNet-matting antes de desplegar en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria del empaquetado.
-- Al ser un archivo unico en FP16, no se ofrecen variantes cuantizadas (INT8, GGUF) en este repositorio.
-- La fecha de creacion del repositorio (2026-12-18) es posterior a la fecha actual en algunos contextos, lo que puede indicar metadatos inconsistentes.
+- Sesgos conocidos: no se declaran sesgos específicos en la información disponible; al ser un modelo de segmentación, puede fallar en escenas con fondos complejos o sujetos poco contrastados.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de máscaras incorrectas en imágenes ambiguas; el error suave es mayor en el subconjunto de objetos opacos (0,165973).
+- Limitaciones de contexto o idioma: no aplica idioma; la evaluación declarada se realizó a 1024 píxeles y no se documenta el comportamiento a otras resoluciones.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución y sin garantías; conviene revisar la licencia del modelo base ZhengPeng7/BiRefNet-matting.
+- Caveats para producción: las métricas del model-index están marcadas como no verificadas (verified: false) y proceden del propio autor; las pruebas se hicieron en CPU Apple M4, por lo que el rendimiento en GPU no está documentado. Con el nodo nativo de ComfyUI las máscaras de 8 bits no coinciden exactamente con el matting original (0 de 39), mientras que con el plugin ComfyUI-RMBG sí (39 de 39), lo que puede afectar a la reproducibilidad entre flujos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/strangelab/BiRefNet-matting-FP16-ComfyUI
 - Modelo base: https://huggingface.co/ZhengPeng7/BiRefNet-matting
-- Dataset de evaluacion: https://huggingface.co/datasets/nobg/AIM-500
-- Plugin ComfyUI-RMBG: no disponible (mencionado en la model card sin enlace)
-- Paper de BiRefNet: no disponible en la informacion proporcionada
+- Conjunto de evaluación AIM-500 (nobg): https://huggingface.co/datasets/nobg/AIM-500
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.

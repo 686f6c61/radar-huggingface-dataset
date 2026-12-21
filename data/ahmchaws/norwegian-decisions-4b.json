@@ -5,7 +5,7 @@
   "author": "ahmchaws",
   "url": "https://huggingface.co/ahmchaws/norwegian-decisions-4b",
   "created_at": "2026-12-14T13:46:11.000Z",
-  "updated_at": "2026-12-19T23:08:04.000Z",
+  "updated_at": "2026-12-20T14:56:37.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -46,7 +46,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 871,
+  "downloads_30d": 1234,
   "trending_score": 0,
   "parameters": 3880263168,
   "parameters_human": "3.88B",

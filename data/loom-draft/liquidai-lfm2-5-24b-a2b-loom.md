@@ -2,127 +2,111 @@
 
 ## Resumen
 
-`loom-draft/LiquidAI-LFM2.5-24B-A2B-loom` es un paquete de ejecucion para el runtime AMD Loom (proyecto `ROCm/hrx-system`) que empaqueta el checkpoint GGUF sin modificar `LiquidAI/LFM2.5-24B-A2B-Q4_K_M.gguf`, publicado por LiquidAI. No es un modelo nuevo: es una distribucion en formato `.loom` (programas y una tarjeta `model.json`) generada con la herramienta `loom-port` a partir del GGUF oficial de LFM2.5-24B-A2B, un modelo Mixture-of-Experts con 24.000 millones de parametros totales y aproximadamente 2.000 millones activos por token (de ahi el sufijo A2B).
+LFM2.5-24B-A2B-loom es un paquete de despliegue para AMD Loom (extensión `.loom` y ficha `model.json`) generado a partir del checkpoint GGUF sin modificar `LiquidAI/LFM2.5-24B-A2B-GGUF` (`LFM2.5-24B-A2B-Q4_K_M.gguf`). No es un modelo nuevo ni un fine-tuning: es un port generado con la herramienta `loom-port` (commit `85a695125d`) contra ROCm/hrx-system `cffb8e5e85`, orientado a GPUs AMD Strix Halo (APU con memoria unificada).
 
-Su relevancia es de infraestructura: permite servir el modelo en GPUs AMD Strix Halo (APU con memoria unificada) mediante `loom-serve` y el servidor Lemonade, con una API compatible con OpenAI (`/v1/chat/completions`). La model card reporta mediciones de rendimiento frente a llama.cpp ROCm sobre runners AMD DevLab Dispatch con limite de 85 W, con ventajas de entre el 3 % y el 13 % en decode y prefill en varios escenarios, aunque con retrocesos en contexto largo.
+Su relevancia es de infraestructura: permite servir el modelo LFM2.5-24B-A2B (arquitectura MoE con 24B parámetros totales y 2B activos, según la nomenclatura del checkpoint base) sobre el runtime Loom en lugar de llama.cpp, con una API compatible con OpenAI (`/v1/chat/completions`). El paquete se publica como borrador de runtime: la versión publicada de hrx-loom 0.3.0 y Lemonade todavía no pueden servirlo, y es necesario compilar `loom-serve` desde el mismo commit de loom-port.
 
-El paquete se publica bajo licencia MIT y esta marcado explicitamente como runtime en borrador (*draft*): las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade todavia no pueden servirlo sin compilar `loom-serve` desde un commit concreto de `loom-port`.
+El autor es `loom-draft`, la licencia declarada es MIT y el repositorio tiene un tamaño de 0,0 GB, lo que indica que el paquete no incluye los pesos y estos se descargan por separado con `loom-fetch`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base: LiquidAI/LFM2.5-24B-A2B; el sufijo A2B indica Mixture-of-Experts con ~2B parametros activos) |
-| Parametros totales | 24.000 millones (segun el nombre del modelo) |
-| Parametros activos | Aproximadamente 2.000 millones (segun el sufijo A2B) |
-| Longitud de contexto | 40.960 tokens por peticion (segun la model card del paquete Loom) |
-| Tipos de cuantizacion | Q4_K_M (unico checkpoint empaquetado) |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (según la nomenclatura del checkpoint base LFM2.5-24B-A2B); detalles internos no disponibles |
+| Parametros totales | 24B (según nombre del checkpoint base) |
+| Parametros activos | 2B (según nombre del checkpoint base) |
+| Longitud de contexto | 40.960 tokens por petición (límite del preset servido) |
+| Tipos de cuantizacion | Q4_K_M (GGUF de origen) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (checkpoint base) empaquetado como programas `.loom` + `model.json` |
-| Tamano del repo | 0,0 GB (segun metadatos de Hugging Face) |
-| Concurrencia | 1 peticion concurrente |
-| Tokens maximos de salida | 4.096 (preset `max_tokens`) |
-| API | Estilo OpenAI `/v1/chat/completions` |
+| Formato de pesos | Programas `.loom` + `model.json`; pesos GGUF descargados aparte vía `loom-fetch` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base LFM2.5-24B-A2B ni su proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo unico deducible del nombre y de los metadatos es que se trata de un modelo Mixture-of-Experts de 24.000 millones de parametros totales con unos 2.000 millones activos por token, distribuido por LiquidAI en formato GGUF.
+La arquitectura corresponde al modelo base LiquidAI LFM2.5-24B-A2B, un modelo de mezcla de expertos (MoE) con 24B parámetros totales y 2B activos por token, según la denominación del checkpoint. Este repositorio no aporta información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO), por lo que esos datos se consideran no disponibles.
 
-El paquete Loom en si no modifica los pesos: la model card indica que los programas `.loom` se generaron con `loom-port` (commit `c78994a957`) a partir del GGUF `LFM2.5-24B-A2B-Q4_K_M.gguf` sin intervencion de un LLM en el bucle de generacion. El runtime se construyo contra `ROCm/hrx-system` (commit `4804a0259e`) con backports propios de `loom-port`. No se menciona decodificacion especulativa: la model card indica que no hay cabeza MTP en el GGUF ni drafter publicado para este modelo exacto, y marca la decodificacion especulativa como no aplicable.
+La innovación técnica de este paquete es el propio port: `loom-port` genera kernels y programas `.loom` a partir del GGUF sin modificar los pesos y sin intervención de un LLM en el bucle. El paquete se sirve con `loom-serve` sobre `amdgpu://` con `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria). El preset limita la concurrencia a 1 petición y la salida máxima a 4.096 tokens. No hay decodificación especulativa: el GGUF no incluye cabeza MTP y no existe drafter publicado para este modelo exacto.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de hasta 40.960 tokens por peticion.
-- Salida de hasta 4.096 tokens por peticion (preset `max_tokens`).
-- Tool calling: estado "no determinado" en la model card.
-- Razonamiento / modo thinking: estado "no determinado". No se confirma soporte de etiquetas think.
-- Esfuerzo de razonamiento: no aplicable segun la model card.
-- Decodificacion especulativa: no aplicable (sin cabeza MTP ni drafter).
+- Generación de texto y conversación multi-turno a través de una API compatible con OpenAI (`/v1/chat/completions`).
+- Contexto de hasta 40.960 tokens por petición, con prefill medido hasta documentos de 32k tokens.
+- Concurrencia de 1 petición simultánea en el preset publicado.
+- Salida máxima de 4.096 tokens configurada en el preset.
+- Tool calling: no determinado en la ficha del paquete.
+- Razonamiento / modo thinking: no determinado.
+- Esfuerzo de razonamiento: no aplicable.
 - Entrada de imagen: no aplicable.
 - Entrada/salida de audio: no aplicable.
-- Concurrencia: 1 peticion simultanea.
-- Capacidades multilingues: no disponibles.
+- Decodificación especulativa: no aplicable.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Servicio local de chat en APU AMD Strix Halo: el paquete esta pensado para ejecutarse con `loom-serve` sobre `amdgpu://` con memoria unificada, lo que permite desplegar un MoE de 24B en cuantizacion Q4_K_M en equipos sin GPU discreta de gran VRAM.
-- Integracion con Lemonade: `lemonade pull loom-draft/LiquidAI-LFM2.5-24B-A2B-loom` descarga y sirve el modelo como endpoint compatible con OpenAI, util para prototipos de asistentes locales en estaciones de trabajo.
-- Procesamiento de documentos de hasta 32k tokens: con 40.960 tokens de contexto y un prefill medido de 1.787 tok/s a 32k, es adecuado para resumir o responder preguntas sobre documentos largos en un unico turno.
-- Evaluacion de rendimiento de runtimes AMD: el paquete incluye mediciones frente a llama.cpp ROCm con metodologia detallada, por lo que sirve como banco de pruebas reproducible para comparar motores de inferencia en Strix Halo.
-- Desarrollo de pipelines de inferencia con API OpenAI: al exponer `/v1/chat/completions`, se puede conectar a clientes y frameworks existentes sin adaptadores propios.
-- Experimentacion con cuantizacion Q4_K_M en MoE: util para estudiar el equilibrio entre calidad y velocidad de un modelo de 24B con ~2B activos en hardware de consumo con memoria unificada.
-- Pruebas de correctitud de kernels generados: la model card define puertas de validacion (`kernel_tests`, `golden`, `compare`, `kl`) que permiten auditar la fidelidad numerica del runtime frente a llama.cpp y a una ejecucion f32 de referencia.
+- Servicio local de chat en equipos AMD Strix Halo: el paquete se instala con `lemonade pull` o con `loom-fetch` y se sirve con `loom-serve`, ofreciendo un endpoint `/v1/chat/completions` local sin depender de la nube. Es adecuado porque el preset está ajustado a memoria unificada de APU y a una sola petición concurrente.
+- Procesamiento de documentos largos: con 40.960 tokens de contexto y un prefill medido de 1.795,5 tok/s en documentos de 32k, el modelo puede resumir o extraer información de documentos extensos en una sola pasada.
+- Evaluación de rendimiento de runtimes alternativos: el paquete incluye benchmarks reproducibles frente a llama.cpp ROCm `b1412` sobre el mismo GGUF y el mismo runner, útil para equipos que comparan motores de inferencia en AMD.
+- Integración en pipelines de desarrollo con API OpenAI-compatible: cualquier cliente que hable el protocolo de chat completions puede apuntar a `http://127.0.0.1:8080` sin cambios de código, siempre que se asuma una sola petición concurrente.
+- Prototipado de asistentes de código o razonamiento con un MoE de 2B activos: el coste por token generado es bajo (107,6 tok/s en prompt corto en Strix Halo a 85 W), lo que permite iterar rápido en local.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia MIT del paquete facilita su redistribución e integración en productos internos, sujeto a las condiciones del modelo base.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de rendimiento del runtime Loom frente a llama.cpp ROCm (`llamacpp-rocm/b1411`) sobre AMD DevLab Dispatch Strix Halo a 85 W, con el mismo GGUF y los mismos prompts. No se publican benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.).
+Rendimiento medido en AMD DevLab Dispatch Strix Halo a 85 W frente a llama.cpp ROCm `b1412` con el mismo GGUF y los mismos prompts (mediana de 3 sesiones):
 
 | Metrica | Loom | Margen vs mejor llama.cpp |
 |---|---|---|
-| Decode tok/s, prompt corto | 108,0 | +11 % |
-| Decode tok/s, contexto 2k | 104,2 | +13 % |
-| Decode tok/s, contexto 32k | 66,7 | -7 % |
-| Prefill tok/s, documento 1k | 1.906,0 | -18 % |
-| Prefill tok/s, documento 2k | 2.311,8 | +3 % |
-| Prefill tok/s, documento 8k | 2.579,2 | +5 % |
-| Prefill tok/s, documento 16k | 2.199,6 | -1 % |
-| Prefill tok/s, documento 32k | 1.787,1 | -11 % |
-| 4 streams, decode agregado | no medido | no disponible |
-| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+| Decode tok/s, prompt corto | 107,6 | +7 % |
+| Decode tok/s, contexto 2k | 103,9 | +12 % |
+| Decode tok/s, contexto 32k | 69,3 | -4 % |
+| Prefill tok/s, documento 1k | 1.975,0 | -13 % |
+| Prefill tok/s, documento 2k | 2.321,0 | +4 % |
+| Prefill tok/s, documento 8k | 2.591,3 | +5 % |
+| Prefill tok/s, documento 16k | 2.210,3 | +0 % |
+| Prefill tok/s, documento 32k | 1.795,5 | -10 % |
+| 4 streams, decode agregado | no medido | no medido |
+| Decodificación especulativa | no aplicable | no aplicable |
 
-Metodologia resumida: medianas de 3 sesiones; Loom servido con espera activa (`completion_spin_ns=4294967295`) y `--pool_backing=fixed`; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`; sin barrido de ajuste en ninguno de los dos motores; margen calculado como (Loom / max(ROCm, Vulkan) - 1) x 100 %. Medicion del 17 de diciembre de 2026 en un runner X2-LA03-S03-D07. Los margenes dentro de +-3 % se consideran empate. El techo roofline no se calculo.
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las puertas de corrección del port (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "sin evidencia" en la ficha del paquete.
 
 ## Requisitos de hardware
 
-- GPU objetivo: AMD Strix Halo (APU con memoria unificada), segun la model card y las mediciones en runners AMD DevLab Dispatch.
-- VRAM estimada: no disponible de forma explicita. Un MoE de 24B en Q4_K_M ocupa del orden de 13-14 GB de pesos, pero la informacion proporcionada no confirma la cifra ni el consumo total del runtime.
-- GPUs recomendadas: no se indican modelos concretos; el runtime es especifico de AMD (`amdgpu://`) y no se menciona soporte para NVIDIA.
-- Cabe en GPU de consumo: si, en APUs Strix Halo con memoria unificada; no hay datos para GPUs discretas de consumo.
-- Opciones de despliegue: `loom-serve` (instalado via `pipx install "hrx-loom[hf]==0.3.0"`, aunque la model card advierte que la version publicada 0.3.0 no puede servir estos programas y hay que compilar `loom-serve` desde el commit `c78994a957` de `loom-port` con Bazel) y Lemonade (`lemonade pull loom-draft/LiquidAI-LFM2.5-24B-A2B-loom`, con la misma advertencia de borrador).
-- Latencia y throughput: decode de 108,0 tok/s en prompt corto, 104,2 tok/s a 2k y 66,7 tok/s a 32k; prefill entre 1.787,1 y 2.579,2 tok/s segun longitud del documento, medidos a 85 W en Strix Halo.
+- VRAM/memoria: no disponible de forma explícita; el checkpoint es un MoE de 24B en Q4_K_M y el objetivo declarado es Strix Halo, APU con memoria unificada, por lo que se ejecuta sobre memoria compartida en lugar de VRAM dedicada.
+- GPU recomendadas: AMD Strix Halo (medido en runners DevLab Dispatch X2-LA03-S03-D02). No hay datos para NVIDIA ni para otras GPU AMD.
+- GPU de consumo: no hay confirmación de funcionamiento en RTX 4090 u otras GPU de consumo; el runtime es específico de AMD (`amdgpu://`).
+- Opciones de despliegue: `loom-serve` (compilado desde el commit `85a695125d` de loom-port) y Lemonade para la descarga del paquete (no para servirlo en la versión publicada).
+- Latencia y throughput: decode de 107,6 tok/s en prompt corto, 103,9 tok/s a 2k y 69,3 tok/s a 32k; prefill entre 1.795,5 y 2.591,3 tok/s según longitud del documento, en Strix Halo a 85 W.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos en la informacion proporcionada para una comparativa de calidad. La unica comparacion disponible es de motor de inferencia, no de modelo:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM2.5-24B-A2B-loom (este paquete) | 24B totales / 2B activos | 40.960 tokens (preset) | 107,6 tok/s decode (Strix Halo, 85 W) | MIT | Paquete `.loom` en HF; requiere `loom-serve` compilado |
+| LiquidAI/LFM2.5-24B-A2B-GGUF (base) | 24B totales / 2B activos | no disponible | Referencia del benchmark; llama.cpp ROCm `b1412` como comparador | no disponible en esta ficha | GGUF público en HF |
+| llama.cpp ROCm `b1412` sirviendo el mismo GGUF | 24B totales / 2B activos | 65.536 (`-c 65536`) | Base de comparación: Loom gana hasta +12 % en decode 2k y pierde hasta -13 % en prefill 1k | no aplica (runtime) | Disponible |
 
-| Aspecto | Loom (este paquete) | llama.cpp ROCm b1411 |
-|---|---|---|
-| Modelo | LFM2.5-24B-A2B Q4_K_M | LFM2.5-24B-A2B Q4_K_M |
-| Hardware | Strix Halo, 85 W | Strix Halo, 85 W |
-| Decode, prompt corto | 108,0 tok/s | ~97 tok/s (inferido del +11 %) |
-| Decode, 2k | 104,2 tok/s | ~92 tok/s (inferido del +13 %) |
-| Decode, 32k | 66,7 tok/s | ~72 tok/s (inferido del -7 %) |
-| Prefill, 1k | 1.906,0 tok/s | ~2.324 tok/s (inferido del -18 %) |
-| Prefill, 8k | 2.579,2 tok/s | ~2.456 tok/s (inferido del +5 %) |
-| Prefill, 32k | 1.787,1 tok/s | ~2.008 tok/s (inferido del -11 %) |
-| Estado | Draft runtime | Version estable |
-
-Los valores de llama.cpp son aproximados y se derivan de los margenes porcentuales publicados; la model card no incluye las cifras absolutas de llama.cpp.
+No hay datos suficientes para comparar con otros modelos de la misma categoría (MoE de ~24B) porque la información proporcionada solo cubre el paquete Loom y su comparación con llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Runtime en borrador: las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde el commit `c78994a957` de `loom-port`.
-- Las puertas de correctitud (`kernel_tests`, `golden`, `compare`, `kl`) aparecen como "sin evidencia" en la model card, por lo que no hay validacion publicada de fidelidad numerica frente a la referencia.
-- Concurrencia limitada a 1 peticion simultanea; no apto para cargas con multiples usuarios concurrentes sin escalado horizontal.
-- Sin decodificacion especulativa: no hay cabeza MTP en el GGUF ni drafter publicado para este modelo.
-- Tool calling y modo de razonamiento sin determinar; no se deben asumir en produccion sin pruebas previas.
-- Sin soporte de imagen ni audio.
-- Rendimiento inferior a llama.cpp en contexto largo (decode a 32k: -7 %; prefill a 32k: -11 %; prefill a 1k: -18 %).
-- Especifico de hardware AMD (`amdgpu://`); no hay indicacion de soporte para NVIDIA u otras plataformas.
-- La licencia MIT del paquete Loom no necesariamente cubre los pesos del modelo base; la model card del paquete no detalla la licencia de `LiquidAI/LFM2.5-24B-A2B-GGUF`, por lo que conviene verificarla antes de uso comercial.
-- Riesgo de alucinacion y sesgos: no se publican evaluaciones de calidad, sesgo o seguridad del modelo base en la informacion disponible.
-- El repositorio muestra 0,0 GB de tamano y 79 descargas, lo que sugiere que los artefactos pueden no estar completos o que las cifras de metadatos no reflejan el contenido real.
-- Los resultados de busqueda web obtenidos corresponden a productos no relacionados (Loom de grabacion de video, Loom de moda), por lo que no aportan informacion tecnica sobre este modelo.
+- Runtime en borrador: hrx-loom 0.3.0 publicado y Lemonade no pueden servir estos programas; hay que compilar `loom-serve` desde el commit `85a695125d` de loom-port.
+- Sin evidencia de corrección: las puertas `kernel_tests`, `golden`, `compare` y `kl` aparecen como "sin evidencia", por lo que no está verificado que la salida coincida token a token con la referencia de llama.cpp.
+- Concurrencia limitada a 1 petición simultánea en el preset publicado, lo que descarta cargas de trabajo con múltiples usuarios concurrentes.
+- Salida máxima de 4.096 tokens en el preset; contextos de 32k muestran una caída de decode del 36 % respecto a prompt corto (69,3 frente a 107,6 tok/s).
+- Sin decodificación especulativa disponible: no hay cabeza MTP en el GGUF ni drafter publicado para este modelo.
+- Tool calling, razonamiento y muestreo figuran como "no determinado"; no deben asumirse en producción sin verificación previa.
+- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe.
+- Licencia MIT del paquete, pero la licencia y condiciones del modelo base LiquidAI LFM2.5-24B-A2B no se detallan en la información disponible y deben consultarse antes de uso comercial.
+- Riesgo de alucinación y sesgos: no hay información publicada en esta ficha.
+- El repositorio no contiene los pesos (tamaño 0,0 GB); la descarga se realiza por separado con `loom-fetch`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/loom-draft/LiquidAI-LFM2.5-24B-A2B-loom
+- Repositorio Hugging Face: https://huggingface.co/loom-draft/LiquidAI-LFM2.5-24B-A2B-loom
 - Modelo base GGUF: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B-GGUF
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/
-- Ejecucion de benchmark DevLab Dispatch: https://github.com/loom-fun/loom-port/actions/runs/50128246742
+- Ejecución de benchmark (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50575313465

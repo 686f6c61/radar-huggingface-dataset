@@ -5,7 +5,7 @@
   "author": "benthecarman",
   "url": "https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-GGUF",
   "created_at": "2026-12-04T15:46:58.000Z",
-  "updated_at": "2026-12-15T04:17:05.000Z",
+  "updated_at": "2026-12-21T07:00:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
   ],
   "likes": 49,
   "downloads_30d": 1041647,
-  "trending_score": 21,
+  "trending_score": 20.299999999999997,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
   "storage_bytes": 949603643115,
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "spellbreak/Qwen4-35B-A3B-uncensored-GGUF",
+  "renamed_at": "2026-12-21T07:21:30.097Z",
   "benchmarks": [],
   "sources": []
 }

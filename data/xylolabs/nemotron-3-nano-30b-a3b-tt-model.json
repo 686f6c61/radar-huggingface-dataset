@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Nemotron-3-Nano-30B-A3B-tt-model",
   "created_at": "2026-12-13T10:58:59.000Z",
-  "updated_at": "2026-12-20T04:16:52.000Z",
+  "updated_at": "2026-12-20T22:11:28.000Z",
   "license": "nvidia-nemotron-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "vllm",
     "text-generation",
     "base_model:nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
-    "base_model:finetune:nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
     "license:other",
     "region:us"
   ],

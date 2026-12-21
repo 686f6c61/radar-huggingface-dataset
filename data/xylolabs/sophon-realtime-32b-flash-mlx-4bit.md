@@ -2,94 +2,100 @@
 
 ## Resumen
 
-Sophon-Realtime-32B-Flash-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo adventists-ai/Sophon-Realtime-32B-Flash-BF16, publicada por Xylolabs. El modelo base pertenece a la familia Qwen3 (segun los tags del repositorio) y cuenta con 32.762.123.264 parametros, lo que lo situa en la categoria de modelos densos de aproximadamente 32B. Esta version esta pensada especificamente para ejecutarse en Apple Silicon mediante la libreria MLX, reduciendo el peso del repositorio a 19 GB frente a los aproximadamente 65 GB que ocuparia el modelo en BF16.
+Sophon-Realtime-32B-Flash-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (framework MLX) del modelo adventists-ai/Sophon-Realtime-32B-Flash-BF16, publicada por Xylolabs. El modelo base pertenece a la familia Qwen3 segun las etiquetas del repositorio, con 32.000 millones de parametros nominales y una orientacion conversacional y de generacion de texto.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo de 32B en equipos de consumo con memoria unificada relativamente modesta (desde 36 GB), algo impensable con los pesos en precision completa. La cuantizacion emplea una mezcla de precisiones (4, 6 y 8 bits) con calibracion Hessian OBS y grupos afines de tamano 64, manteniendo normas, escalas y sesgos en BF16 para preservar la fidelidad numerica.
+El paquete resuelve un problema practico: ejecutar un modelo de 32B en equipos Apple con memoria unificada limitada (desde 36 GB) manteniendo una fidelidad alta respecto al modelo en BF16. Para ello emplea una cuantizacion mixta 4-bit/6-bit/8-bit con calibracion OBS basada en Hessiano y grupos afines de tamano 64, con normas, escalas y sesgos en BF16.
 
-El modelo esta etiquetado como text-generation y conversational, con licencia Apache 2.0, lo que facilita su uso comercial. No obstante, la informacion publicada por el autor se centra casi exclusivamente en el proceso de cuantizacion y en las metricas de divergencia respecto al modelo BF16; los detalles sobre arquitectura interna, datos de entrenamiento, capacidades y benchmarks de tarea no aparecen en la model card disponible.
+Su relevancia actual radica en que permite desplegar localmente un modelo de 32B en MacBook Pro y Mac Studio con 32K de contexto, con una divergencia KL media de 0,019234 y un 94,64 % de acuerdo top-1 frente a la referencia BF16 en WikiText-2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Qwen3, segun tags); detalles internos no disponibles |
-| Parametros totales | 32.762.123.264 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
-| Tipos de cuantizacion | 4-bit MLX con mezcla 4/6/8-bit, affine g=64, calibracion Hessian OBS; normas, escalas y sesgos en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de la familia Qwen3 (según etiquetas del repo; detalles internos no disponibles) |
+| Parametros totales | 32B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32K (según tabla de hardware de la model card) |
+| Tipos de cuantizacion | 4-bit/6-bit/8-bit mixto, afin g=64, calibracion OBS con Hessiano; normas, escalas y sesgos en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX), repositorio de 19,0 GB |
+| Libreria | mlx / mlx-lm |
+| Modelo base | adventists-ai/Sophon-Realtime-32B-Flash-BF16 (commit 9a08b689) |
+| Variante emparejada | Xylolabs/Sophon-Realtime-32B-Flash-MLX-8bit (34,81 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base mas alla de los tags, que lo asocian a la familia Qwen3. Se trata, por tanto, de un transformer denso de aproximadamente 32B parametros. Tampoco se detallan los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO), ni innovaciones tecnicas como decodificacion especulativa o atencion lineal, ya que la informacion proporcionada se limita a la cuantizacion.
+El modelo base es un transformer de la familia Qwen3, segun las etiquetas del repositorio. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card no documenta el proceso de entrenamiento del modelo original.
 
-El trabajo de Xylolabs se centra en la cuantizacion: aplica una estrategia de precision mixta (4, 6 y 8 bits) con calibracion basada en el metodo Hessian OBS (Optimal Brain Surgeon) y grupos afines de tamano 64, manteniendo en BF16 las normas, escalas y sesgos. El resultado es un artefacto de 18,98 GB que, segun las metricas del autor, alcanza una divergencia KL media de 0,019234 frente al BF16 en WikiText-2 y de 0,013142 en prosa reservada, con una concordancia top-1 del 94,64 % y 95,30 % respectivamente.
+La innovacion tecnica del paquete publicado es la cuantizacion: una mezcla de precisiones 4-bit, 6-bit y 8-bit con grupos afines de tamano 64, calibrada mediante OBS (Optimal Brain Surgeon) con informacion de Hessiano, manteniendo normas, escalas y sesgos en BF16. La evaluacion se realizo midiendo divergencia KL y acuerdo top-1 frente a la referencia BF16 en WikiText-2 y en prosa reservada, lo que permite cuantificar la perdida de fidelidad de forma reproducible. El repositorio incluye un archivo BENCHMARKS.md con la comparativa completa frente a la variante de 8 bits.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es text-generation y el tag conversational sugiere uso en dialogos multi-turno.
-- Razonamiento y generacion de codigo: presumiblemente heredadas del modelo base Qwen3, aunque no se documentan explicitamente en la model card.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Ejecucion nativa en Apple Silicon via MLX, con soporte de contexto de 32K segun la tabla de hardware.
+- Generacion de texto conversacional y de proposito general (pipeline text-generation, etiqueta conversational).
+- Razonamiento y generacion de codigo: capacidades esperables por su base Qwen3, aunque no documentadas explicitamente en la model card.
+- Capacidades multilingues: no documentadas; el campo de idiomas figura como no disponible.
+- Tool calling y function calling: no documentado en la informacion disponible.
+- Modo de razonamiento extendido (etiquetas think): no documentado en la informacion disponible.
+- Vision o audio: no disponible; el pipeline declarado es unicamente text-generation.
+- Ejecucion local en Apple Silicon mediante MLX (mlx-lm), con CLI `mlx_lm.generate`.
 
 ## Casos de uso
 
-- Inferencia local en MacBook Pro: con 36 GB de memoria unificada el modelo cabe con 32K de contexto, lo que permite ejecutar un 32B en un portatil para tareas de generacion y asistencia sin conexion a la nube.
-- Prototipado y desarrollo en Mac Studio: con 64-128 GB se puede mantener el modelo cargado y trabajar con contextos largos de 32K para analisis de documentos extensos.
-- Asistente conversacional de escritorio: el tag conversational y el contexto de 32K permiten mantener dialogos multi-turno con historial amplio en aplicaciones locales.
-- Evaluacion comparativa de cuantizaciones: las metricas KL y top-1 publicadas permiten a investigadores medir el impacto de la cuantizacion 4-bit frente a 8-bit y BF16 en sus propios pipelines.
-- Generacion de texto por lotes en equipos Apple: el formato MLX y el peso reducido (18,98 GB) facilitan tareas de generacion offline en hardware de consumo.
-- Investigacion sobre cuantizacion: el uso de Hessian OBS con precision mixta sirve como referencia metodologica para estudiar tecnicas de compresion en modelos de 32B.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con hasta 32K de contexto en equipos con 36 GB o mas de memoria unificada, sin depender de la nube y con licencia Apache 2.0.
+- Generacion de codigo en estaciones de trabajo Apple: integrable en flujos de desarrollo local mediante mlx-lm; la cuantizacion 4-bit reduce el peso a 18,98 GB, lo que permite mantener el modelo cargado junto al IDE en un MacBook Pro de 48 GB.
+- Procesamiento de documentos largos: con 32K de contexto puede resumir, extraer informacion o responder preguntas sobre contratos, informes o articulos tecnicos de decenas de paginas en local.
+- Prototipado de agentes y pipelines de IA: util como modelo de desarrollo en Mac antes de desplegar la version BF16 o 8-bit en infraestructura de servidor, gracias a la fidelidad medida frente a la referencia.
+- Analisis de datos y generacion de informes: redaccion de resumenes tecnicos, transformacion de texto estructurado y generacion de documentacion a partir de fuentes locales.
+- Evaluacion comparativa de cuantizaciones: el paquete incluye metricas KL y top-1 frente a BF16, lo que lo convierte en una referencia practica para estudiar el impacto de la cuantizacion mixta en modelos de 32B.
+- Uso en entornos con requisitos de privacidad: al ejecutarse integramente en local con MLX, los datos no salen del equipo, adecuado para sectores con restricciones de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de la cuantizacion (divergencia KL y concordancia top-1) frente al modelo BF16 de referencia. No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+La model card publica metricas de fidelidad de la cuantizacion frente al modelo BF16 de referencia (divergencia KL media y acuerdo top-1):
 
-| Metrica | MLX 4-bit OBS | MLX 8-bit |
-|---|---:|---:|
-| Tamano | 18,98 GB | 34,81 GB |
-| WikiText-2 KL | 0,019234 | 0,001346 |
-| WikiText-2 top-1 | 94,64 % | 98,54 % |
-| Held-out KL | 0,013142 | 0,000927 |
-| Held-out top-1 | 95,30 % | 98,88 % |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs MLX 4-bit OBS (mixto 4/6/8-bit, g=64, BF16 norms/scales/biases) | 18,98 GB | 0,019234 | 94,64 % | 0,013142 | 95,30 % |
+| Xylolabs MLX 8-bit | 34,81 GB | 0,001346 | 98,54 % | 0,000927 | 98,88 % |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La comparativa completa frente a otras cuantizaciones esta en el archivo BENCHMARKS.md del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: el modelo ocupa 18,98 GB en disco; se recomienda al menos 36 GB de memoria unificada para cargarlo con contexto de 32K.
-- Equipos compatibles segun la model card: MacBook Pro con 36 GB, MacBook Pro o Mac mini con 48 GB, MacBook Pro o Mac Studio con 64 GB, Mac Studio con 128 GB y Mac Studio Ultra con 256 GB.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica directamente, ya que el formato es MLX para Apple Silicon; no se documenta soporte en CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (desde 36 GB).
-- Opciones de despliegue: MLX (mlx_lm.generate); no se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Memoria unificada necesaria: el paquete ocupa 18,98 GB en disco; la model card indica que cabe con 32K de contexto desde 36 GB de memoria unificada.
+- Equipos recomendados por el autor: MacBook Pro (36 GB, 48 GB, 64 GB), Mac mini (48 GB), Mac Studio (64 GB, 128 GB) y Mac Studio Ultra (256 GB), todos con 32K de contexto.
+- GPU CUDA: no aplica; esta cuantizacion es especifica de Apple Silicon (MLX) y no se distribuye en formato GGUF ni para vLLM/TGI.
+- Despliegue: mlx-lm (`mlx_lm.generate --model Xylolabs/Sophon-Realtime-32B-Flash-MLX-4bit --prompt "Hello"`); tambien existe una variante 8-bit de 34,81 GB para equipos con mas memoria.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
+- Alternativa en servidor: para GPUs NVIDIA convendria usar el modelo base BF16 o generar una cuantizacion GGUF/AWQ a partir de el, no disponible en este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano | Licencia | Formato |
-|---|---|---:|---:|---|---|
-| Sophon-Realtime-32B-Flash-MLX-4bit | 32,76B | 32K | 18,98 GB | Apache 2.0 | MLX safetensors |
-| Sophon-Realtime-32B-Flash-MLX-8bit | 32,76B | 32K | 34,81 GB | Apache 2.0 | MLX safetensors |
-| Sophon-Realtime-32B-Flash-BF16 | 32,76B | no disponible | no disponible | Apache 2.0 | safetensors |
+| Modelo | Parametros | Contexto | Cuantizacion / tamano | Licencia | Plataforma |
+|---|---|---|---|---|---|
+| Sophon-Realtime-32B-Flash-MLX-4bit (este) | 32B (nominal) | 32K | 4/6/8-bit mixto, 18,98 GB | Apache 2.0 | Apple Silicon (MLX) |
+| Sophon-Realtime-32B-Flash-MLX-8bit | 32B (nominal) | 32K | 8-bit, 34,81 GB | Apache 2.0 | Apple Silicon (MLX) |
+| adventists-ai/Sophon-Realtime-32B-Flash-BF16 | 32B (nominal) | no disponible | BF16 | Apache 2.0 | GPU / servidor |
 
-No se dispone de datos de rendimiento de tarea para comparar con modelos de otras familias; la comparativa se limita a las variantes de cuantizacion del mismo modelo base.
+La comparativa con modelos de otras familias (por ejemplo, otros Qwen3 de 32B cuantizados en GGUF) no esta disponible en la informacion proporcionada. La diferencia clave entre las tres variantes es el compromiso fidelidad/memoria: la 4-bit reduce el tamano un 45 % respecto a la 8-bit (18,98 GB frente a 34,81 GB) a costa de pasar de 0,001346 a 0,019234 de KL en WikiText-2.
 
 ## Limitaciones y advertencias
 
-- Solo es ejecutable en Apple Silicon mediante MLX; no hay pesos GGUF ni soporte CUDA documentado, lo que limita su despliegue en servidores con GPU NVIDIA.
-- La cuantizacion 4-bit introduce degradacion medible: divergencia KL de 0,019 en WikiText-2 y concordancia top-1 del 94,64 %, inferior al 98,54 % de la version 8-bit.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base en la informacion proporcionada.
-- La model card no detalla los datos de entrenamiento del modelo base, por lo que no se puede evaluar la composicion del dataset ni posibles sesgos de origen.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base adventists-ai/Sophon-Realtime-32B-Flash-BF16.
-- El contexto maximo documentado es de 32K; no se confirma si el modelo base soporta ventanas mayores.
-- Las metricas publicadas son de fidelidad de cuantizacion, no de calidad de tarea; no sustituyen a una evaluacion en el caso de uso concreto.
+- Sesgos conocidos: no documentados en la model card; al ser una cuantizacion de un modelo Qwen3, hereda los sesgos del modelo base.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; la cuantizacion 4-bit introduce una divergencia KL de 0,019234 frente a BF16, con un 5,36 % de desacuerdo top-1 en WikiText-2, lo que puede amplificar errores en tareas sensibles.
+- Limitaciones de contexto: el contexto indicado es 32K segun la tabla de hardware; no se documenta si el modelo base soporta ventanas mayores.
+- Idioma: el campo de idiomas figura como no disponible; no hay garantia documentada de rendimiento en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base adventists-ai/Sophon-Realtime-32B-Flash-BF16, ya que la model card no detalla obligaciones adicionales de atribucion.
+- Plataforma: exclusivo de Apple Silicon con MLX; no es desplegable en GPUs NVIDIA ni en servidores Linux sin reconvertir los pesos.
+- Recuento de parametros sin verificar: el tamano de 32B proviene del nombre del modelo, no de un recuento auditado.
+- Madurez: repositorio con 213 descargas y 1 like en el momento de la consulta; la variante 4-bit se publico el 2026-12-04, por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-MLX-4bit
+- Hugging Face: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-MLX-4bit
 - Modelo base BF16: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash-BF16
-- Version MLX 8-bit: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-MLX-8bit
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante 8-bit: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-MLX-8bit
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/sophon-realtime-32b-flash-mlx-4bit/
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de la herramienta de cuantizacion (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -25,7 +25,7 @@
     "base_model:finetune:DavidAU/LFM2.5-1.2B-Instruct-Thinking-Claude-High-Reasoning",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 160,
   "trending_score": 0,
   "parameters": 1432519552,

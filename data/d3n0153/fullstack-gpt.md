@@ -2,93 +2,103 @@
 
 ## Resumen
 
-fullstack-gpt-chat es un modelo de lenguaje de tipo GPT de aproximadamente 176 millones de parámetros, desarrollado por el usuario d3n0153 como proyecto personal de aprendizaje. Se entrenó desde cero en PyTorch puro y se publica en formato GGUF (f16) para su uso con llama.cpp y Ollama. El modelo está orientado a generación de texto conversacional en inglés y se presenta explícitamente como un artefacto educativo, no como un producto.
+`fullstack-gpt` (también publicado como `fullstack-gpt-chat` en formato GGUF) es un modelo de lenguaje de tipo GPT de aproximadamente 176,1 millones de parámetros, desarrollado íntegramente desde cero en PyTorch por el autor individual d3n0153. No se trata de un modelo derivado de un checkpoint existente, sino de un proyecto de aprendizaje de pila completa (tokenizador, pipeline de datos, bucle de entrenamiento, evaluación y despliegue) entrenado de principio a fin en una única GPU RTX 5090 local, sin infraestructura en la nube.
 
-La relevancia de este modelo es metodológica: documenta de forma transparente todo el stack de entrenamiento (tokenizador, pipeline de datos, bucle de entrenamiento, evaluación y despliegue) realizado por una sola persona en una única GPU RTX 5090. La arquitectura emplea componentes estándar de los transformers modernos (RoPE, SwiGLU, RMSNorm, LM head con pesos atados y FlashAttention-2 vía SDPA), con un vocabulario de 100.256 tokens y una longitud de contexto de 1.024 tokens.
+El modelo emplea una arquitectura transformer decoder-only con RoPE, SwiGLU, RMSNorm, cabeza LM atada (*tied LM head*) y atención mediante SDPA (FlashAttention-2). Se preentrenó sobre un subconjunto de FineWeb-Edu (~2.000 millones de tokens) y se ajustó por instrucciones con `smol-smoltalk` (452.637 ejemplos, 1 época, ~48 minutos). La versión publicada en este repositorio es un único archivo GGUF en precisión f16 de 342 MB, con vocabulario de 100.256 tokens y una ventana de contexto de 1.024 tokens.
 
-El modelo se afinó con instrucciones sobre el conjunto smol-smoltalk (452.637 ejemplos, 1 época) tras un preentrenamiento sobre una porción de FineWeb-Edu de aproximadamente 2.000 millones de tokens. Su alcance es limitado: genera inglés localmente coherente y mayormente gramatical, con conocimiento del mundo superficial y deriva temática frecuente.
+Su relevancia es principalmente educativa y de referencia: demuestra que es viable construir y desplegar un LLM conversacional completo con recursos de consumo, y sirve como caso de estudio reproducible de ingeniería de extremo a extremo. El propio autor lo describe explícitamente como un "juguete" (*toy*) con conocimiento del mundo superficial y deriva temática frecuente; no está pensado para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT decoder-only (RoPE, SwiGLU, RMSNorm, LM head con pesos atados, FlashAttention-2 vía SDPA) |
-| Parametros totales | 176.106.240 (~176M) |
+| Arquitectura | Transformer decoder-only (GPT) con RoPE, SwiGLU, RMSNorm, tied LM head y SDPA (FlashAttention-2) |
+| Parametros totales | 176.106.240 (~176,1 M) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | f16 (único formato publicado) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | f16 (único formato publicado en este repo) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (f16, 342 MB, 110 tensores) |
+| Formato de pesos | GGUF (archivo único `fullstack-gpt-chat.gguf`, 342 MB, 110 tensores) |
 | Vocabulario | 100.256 tokens |
+| Pipeline | text-generation |
 | Modelo base | d3n0153/fullstack-gpt |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo GPT construido desde cero en PyTorch puro. Incorpora codificación posicional rotatoria (RoPE), activación SwiGLU en las capas feed-forward, normalización RMSNorm, LM head con pesos atados al embedding de entrada y atención con FlashAttention-2 implementada mediante SDPA. El vocabulario es de 100.256 tokens y la ventana de contexto es de 1.024 tokens.
+El modelo es un transformer decoder-only de escala pequeña (~176 M de parámetros) implementado en PyTorch puro. Incorpora las mejoras estándar de los LLM modernos: codificación posicional rotatoria (RoPE), activación SwiGLU en el bloque feed-forward, normalización RMSNorm, cabeza de lenguaje atada a los embeddings de entrada y atención escalada con SDPA, que en GPU aprovecha kernels tipo FlashAttention-2. El vocabulario es de 100.256 tokens y la ventana de contexto de 1.024 posiciones.
 
-El entrenamiento consta de dos fases. Primero, un preentrenamiento sobre una porción de FineWeb-Edu de aproximadamente 2.000 millones de tokens, cuyo checkpoint base se aloja en el repositorio del proyecto. Después, un ajuste supervisado (SFT) sobre smol-smoltalk con 452.637 ejemplos durante 1 época, lo que supone 28.289 pasos completados en unos 48 minutos en una única RTX 5090. Todo el proceso se ejecutó en una GPU local privada, sin infraestructura en la nube. La exportación a GGUF se realizó en dtype f16 tras pruebas de paridad frente a llama.cpp. La plantilla de chat es `### Instruction:` / `### Response:` con el token de parada `<|end|>`, y debe coincidir exactamente entre entrenamiento e inferencia.
+El entrenamiento se dividió en dos fases. El preentrenamiento utilizó un subconjunto de FineWeb-Edu de aproximadamente 2.000 millones de tokens (licencia ODC-By), partiendo de cero. El ajuste por instrucciones (SFT) empleó el conjunto `smol-smoltalk` (452.637 ejemplos, licencia Apache-2.0) durante 1 época, equivalente a 28.289 pasos, con una duración aproximada de 48 minutos en una sola RTX 5090. No se documenta RLHF ni DPO. La exportación a GGUF se realizó en precisión f16 tras pruebas de paridad frente a llama.cpp. La plantilla de chat es `### Instruction:` / `### Response:` con token de parada `<|end|>`, y debe coincidir exactamente entre entrenamiento e inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con coherencia local y gramática mayormente correcta.
-- Seguimiento básico de instrucciones gracias al ajuste SFT sobre smol-smoltalk.
-- Razonamiento superficial y conocimiento del mundo limitado; deriva temática frecuente en conversaciones largas.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés (etiqueta de idioma `en`).
-- No se documenta modo thinking, visión ni audio.
-- Compatible con endpoints y con el ecosistema llama.cpp/Ollama mediante la plantilla de chat indicada.
+- Generación de texto en inglés con coherencia local y gramática mayoritariamente correcta.
+- Conversación de un solo turno o multi-turno muy corto, siempre dentro de una ventana de 1.024 tokens.
+- Adherencia básica a formato tras el ajuste por instrucciones (plantilla `### Instruction:` / `### Response:`).
+- Respuestas plausibles a preguntas de conocimiento común muy elemental (por ejemplo, capitales de países).
+- Generación de párrafos de estilo blog que mantienen un tema durante frases cortas.
+- No dispone de soporte documentado de tool calling ni function calling.
+- No dispone de capacidades de agente ni de razonamiento multi-paso fiables.
+- No es multimodal (sin visión ni audio).
+- No dispone de modo de razonamiento explícito ni etiquetas think.
+- Multilingüe: no; solo inglés.
 
 ## Casos de uso
 
-- Aprendizaje y docencia sobre el stack completo de LLM: el modelo sirve como referencia reproducible para estudiar tokenización, pipeline de datos, bucle de entrenamiento, evaluación y exportación a GGUF, ya que todo el código está disponible en el repositorio del proyecto.
-- Pruebas de integración de llama.cpp y Ollama: al ser un GGUF pequeño (342 MB) con plantilla de chat documentada, es útil para validar pipelines de despliegue local y comprobar la coincidencia de plantillas sin consumir recursos significativos.
-- Experimentos de cuantización y paridad numérica: el autor documenta pruebas de paridad frente a llama.cpp en f16, lo que lo convierte en un caso de prueba pequeño para validar conversiones y comparar salidas entre implementaciones.
-- Generación de texto de baja latencia en hardware de consumo: con 176M de parámetros y contexto de 1.024 tokens, cabe en cualquier GPU consumer moderna y permite iterar rápidamente en prototipos de generación de texto en inglés.
-- Evaluación de técnicas de SFT: al partir de un checkpoint base público en el repositorio del proyecto y aplicar un SFT documentado (smol-smoltalk, 1 época), sirve para reproducir y comparar recetas de ajuste supervisado a pequeña escala.
-- Benchmark educativo de entrenamiento desde cero: permite medir tiempos y costes reales de preentrenamiento (~2B tokens) y SFT (~48 min en RTX 5090) como referencia para planificar proyectos similares.
-- Base para experimentos de investigación en modelos pequeños: su licencia Apache-2.0 y su tamaño reducido facilitan usarlo como punto de partida para estudios de escalado, tokenizadores o plantillas de chat.
+- Docencia y aprendizaje de LLM de extremo a extremo: el modelo y su repositorio de código permiten recorrer todas las etapas (tokenizador, pipeline de datos, entrenamiento, evaluación, exportación a GGUF y despliegue en llama.cpp u Ollama) con un coste de cómputo de una sola GPU de consumo. Es adecuado porque el proyecto está diseñado explícitamente como artefacto formativo reproducible.
+- Experimentación con cuantización y exportación GGUF: al publicarse un único archivo f16 de 342 MB, sirve para practicar la conversión a otras precisiones (q8_0, q4_K_M, etc.) y medir el impacto en perplejidad y latencia en llama.cpp, sin necesidad de GPUs de datacenter.
+- Pruebas de integración de plantillas de chat: su plantilla estricta (`### Instruction:` / `### Response:` con `<|end|>`) y su `Modelfile` de ejemplo permiten validar pipelines de despliegue en Ollama y llama.cpp, incluyendo la coincidencia exacta entre plantilla de entrenamiento e inferencia.
+- Evaluación comparativa de perplejidad en FineWeb-Edu: el autor reporta métricas sobre 4,21 M de tokens retenidos (loss 3,1426; perplejidad 23,16; 4,534 bits/token), lo que permite usar el modelo como línea base de referencia en experimentos de preentrenamiento a pequeña escala.
+- Generación de texto de relleno o prototipado de interfaces: para demos locales de chat, pruebas de UI o validación de flujos de streaming en llama.cpp/Ollama donde no se requiere calidad de producción y se prioriza un modelo ligero y de licencia permisiva.
+- Estudio de deriva temática y alucinación en modelos pequeños: su comportamiento documentado (respuestas que se desvían tras una frase, errores aritméticos como devolver "2, 3, 4, 5" al pedir tres primos) lo convierte en un caso útil para ilustrar los límites de los LLM de escala reducida y diseñar métricas de evaluación de factualidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+El autor reporta únicamente métricas de perplejidad sobre el split de preentrenamiento (FineWeb-Edu, 4,21 M de tokens retenidos, respetando fronteras de documento):
+
+| Metrica | Checkpoint base (`ckpt_003815`) | Checkpoint SFT |
+|---|---|---|
+| Loss | 3,1426 | no disponible |
+| Perplejidad | 23,16 | 161,59 |
+| Bits por token | 4,534 | no disponible |
+
+El autor advierte que la perplejidad de 161,59 del checkpoint SFT sobre el split de preentrenamiento es esperable, ya que el ajuste por instrucciones desplaza la distribución fuera del texto web crudo, y no constituye una métrica de calidad conversacional. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,7 GB en f16 (342 MB de pesos más overhead de contexto y runtime); el modelo es muy pequeño y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el entrenamiento se realizó en una RTX 5090, pero la inferencia funciona en GPUs de gama baja e incluso en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna (RTX 30/40/50, GTX 16xx, integradas con suficiente memoria compartida).
-- Opciones de despliegue: llama.cpp (`llama-cli -m fullstack-gpt-chat.gguf -sn 1024 -t 8`), Ollama (con el Modelfile y la plantilla de chat del proyecto), y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el tamaño reducido sugiere latencias muy bajas, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: ~0,35 GB en f16 (archivo de 342 MB) más overhead de contexto y runtime; en cuantizaciones de 4 bits cabría por debajo de 150 MB.
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM libre es suficiente; el modelo se entrenó en una RTX 5090, pero la inferencia funciona en GPUs muy modestas.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli -m fullstack-gpt-chat.gguf -sn 1024 -t 8`), Ollama (con el `Modelfile` proporcionado por el autor) y cualquier runtime compatible con GGUF. No se documenta soporte de vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| fullstack-gpt-chat | ~176M | 1.024 | Apache-2.0 | GGUF f16 | Entrenado desde cero, SFT con smol-smoltalk, proyecto educativo |
-| GPT-2 (small) | 124M | 1.024 | MIT | safetensors, GGUF | Referencia clásica de tamaño similar; no es instruction-tuned por defecto |
-| SmolLM-135M | 135M | 2.048 | Apache-2.0 | safetensors, GGUF | Modelo pequeño de HuggingFaceTB con entrenamiento a mayor escala |
-| Qwen2.5-0.5B | ~494M | 32.768 | Apache-2.0 | safetensors, GGUF | Alternativa más grande y con contexto mucho mayor |
+| fullstack-gpt (este) | ~176 M | 1.024 | Inglés | Apache-2.0 | Entrenado desde cero, proyecto individual, GGUF f16 |
+| SmolLM2-135M | 135 M | 8.192 | Inglés | Apache-2.0 | Entrenado por Hugging Face con corpus mayor y contexto mucho mayor |
+| GPT-2 (124M) | 124 M | 1.024 | Inglés | MIT | Modelo histórico de OpenAI, ampliamente disponible en GGUF |
+| Qwen2.5-0.5B | ~500 M | 32.768 | Multilingüe | Apache-2.0 | Mayor escala y contexto, adecuado para tareas algo más exigentes |
 
-La comparación se basa en características públicas de los modelos citados; no se dispone de resultados de benchmarks del modelo evaluado para comparar rendimiento numérico.
+La comparativa se ofrece a título orientativo por categoría (modelos de menos de 1.000 M de parámetros); no se dispone de benchmarks comparativos publicados en la información proporcionada para establecer diferencias cuantitativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El propio autor lo describe como un "toy": genera inglés localmente coherente pero con conocimiento del mundo superficial y deriva temática frecuente; no es apto como producto.
-- Riesgo alto de alucinación y de respuestas incorrectas en dominios factuales debido al tamaño reducido y a la escala de preentrenamiento (~2B tokens).
-- Contexto muy limitado (1.024 tokens), lo que restringe conversaciones multi-turno largas y tareas que requieran documentos extensos.
-- Solo inglés; no hay soporte multilingüe documentado.
-- La plantilla de chat debe coincidir exactamente con la de entrenamiento (`### Instruction:` / `### Response:` con `<|end|>`); una plantilla distinta degrada la calidad de las respuestas.
-- Licencia Apache-2.0 permisiva para uso comercial, pero las limitaciones técnicas hacen desaconsejable su uso en producción real.
-- Los datos de entrenamiento provienen de FineWeb-Edu (ODC-By) y smol-smoltalk (Apache-2.0); pueden heredarse sesgos presentes en esas fuentes.
-- No se han publicado evaluaciones cuantitativas ni benchmarks, por lo que no hay evidencia medida de calidad más allá de la descripción cualitativa del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay comunidad ni soporte documentado.
+- El propio autor lo califica como "toy": conocimiento del mundo superficial, deriva temática frecuente y coherencia limitada a frases o párrafos cortos.
+- Riesgo alto de alucinación factual: los hechos se degradan más allá de una frase (el ejemplo documentado mezcla la Revolución Francesa con el Acuerdo de París).
+- Errores aritméticos y lógicos evidentes (por ejemplo, devolver "2, 3, 4, 5" al pedir tres números primos).
+- Ventana de contexto muy reducida (1.024 tokens), lo que limita conversaciones multi-turno y documentos largos.
+- Solo inglés; no hay soporte multilingüe.
+- La plantilla de chat debe coincidir exactamente con la de entrenamiento (`### Instruction:` / `### Response:` y token de parada `<|end|>`); cualquier desviación degrada la calidad de forma notable.
+- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento tienen sus propias licencias (FineWeb-Edu ODC-By, smol-smoltalk Apache-2.0) que conviene revisar en despliegues reales.
+- No apto para producción ni para tareas que requieran fiabilidad factual, razonamiento multi-paso o tool calling.
+- El proyecto no documenta evaluación de sesgos; al entrenarse sobre FineWeb-Edu y smol-smoltalk, puede heredar sesgos presentes en esos corpus.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/d3n0153/fullstack-gpt
 - Código del proyecto: https://github.com/dennishenle/fullstack-gpt
-- Dataset smol-smoltalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Demo en vivo: no disponible (el autor indica que se añadirá cuando se publique)
+- Demo en vivo (Space): pendiente de publicación según la model card
+- Dataset de SFT: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Dataset de preentrenamiento: FineWeb-Edu (ODC-By)

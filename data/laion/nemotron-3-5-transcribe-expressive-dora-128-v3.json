@@ -5,7 +5,7 @@
   "author": "laion",
   "url": "https://huggingface.co/laion/Nemotron-3.5-Transcribe-Expressive-DoRA-128-v3",
   "created_at": "2026-12-20T17:15:53.000Z",
-  "updated_at": "2026-12-20T17:16:01.000Z",
+  "updated_at": "2026-12-20T17:29:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

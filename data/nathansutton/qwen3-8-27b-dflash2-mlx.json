@@ -22,7 +22,7 @@
     "conversational",
     "arxiv:2602.06036",
     "base_model:Qwen/Qwen3.8-27B",
-    "base_model:finetune:Qwen/Qwen3.8-27B",
+    "base_model:drafter:Qwen/Qwen3.8-27B",
     "license:apache-2.0",
     "region:us"
   ],

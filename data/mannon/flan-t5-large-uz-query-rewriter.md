@@ -2,108 +2,87 @@
 
 ## Resumen
 
-`Mannon/flan-t5-large-uz-query-rewriter` es un modelo de reescritura de consultas (query rewriting) en uzbeko, obtenido mediante fine-tuning con LoRA de `google/flan-t5-large`. Su funcion es transformar transcripciones ruidosas de ASR (reconocimiento automatico del habla) de llamadas telefonicas en preguntas limpias y completas, listas para alimentar un sistema de recuperacion (RAG) en un pipeline de voz a voz de baja latencia. Forma parte del trabajo "Enhancing Retrieval Robustness through ASR-Aware Query Rewriting in Low-Latency Voice-to-Voice RAG for Uzbek".
+`Mannon/flan-t5-large-uz-query-rewriter` es un modelo seq2seq derivado de `google/flan-t5-large` (780 millones de parámetros) afinado mediante LoRA para reescribir transcripciones ruidosas de ASR en uzbeko y convertirlas en preguntas limpias y completas en el mismo idioma. El autor es el usuario de Hugging Face Mannon y el modelo está pensado como pieza intermedia de pipelines de atención al cliente basados en voz y de sistemas RAG sobre documentación en uzbeko.
 
-El modelo se distribuye en la raiz del repositorio como un checkpoint completo de flan-t5-large con el adaptador LoRA fusionado (safetensors en fp32), listo para `AutoModelForSeq2SeqLM`, y en la carpeta `adapter/` como adaptador LoRA original (r=16, alpha=32, dropout 0.05, modulos objetivo `q` y `v`, 4,7 M de parametros). El tokenizador es el de flan-t5-large sin cambios. El autor lo marca explicitamente como version de prueba, entrenada y evaluada unicamente con datos sinteticos.
+El problema que resuelve es concreto: las transcripciones de ASR en uzbeko llegan con repeticiones, muletillas, errores de reconocimiento y variantes tipográficas de apóstrofos (`oʻ`, `gʻ`), lo que degrada la recuperación en un sistema RAG o la respuesta de un asistente. Este modelo normaliza esa entrada antes de pasarla al recuperador o al generador de respuestas.
 
-Su relevancia radica en el nicho: muy pocos modelos publicos abordan la reescritura de consultas en uzbeko para RAG vocal, y este ejemplo documenta de forma transparente el pipeline completo (generacion de datos, entrenamiento, evaluacion y codigo de inferencia), lo que lo hace util como referencia metodologica ademas de como componente desplegable.
+Es relevante porque el uzbeko es un idioma de bajos recursos con poca cobertura de modelos especializados, y la propuesta reutiliza un backbone T5 ya entrenado en instrucciones con un ajuste LoRA ligero (rank 16 sobre las proyecciones q y v), lo que reduce el coste de entrenamiento y mantiene la licencia Apache 2.0 del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5 (encoder-decoder transformer), base `google/flan-t5-large` |
-| Parametros totales | no disponible (el autor indica que el recuento de parametros no esta verificado; el adaptador LoRA tiene 4,7 M de parametros) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens de entrada (truncado al final); 64 tokens de salida |
-| Tipos de cuantizacion | no disponible (pesos en fp32; al ser safetensors estandar es convertible a GGUF/8-bit/4-bit con herramientas externas) |
-| Idiomas soportados | uzbeko (`uz`) |
+| Arquitectura | Transformer encoder-decoder (T5), ajuste LoRA sobre `google/flan-t5-large` |
+| Parametros totales | 780 M (modelo base `google/flan-t5-large`, segun la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens de entrada / 64 tokens de salida (limites de entrenamiento) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada por el autor) |
+| Idiomas soportados | Uzbeko (`uz`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint completo con LoRA fusionado) + adaptador PEFT en `adapter/` |
-| Tamano del repo | 3,2 GB |
-| Pipeline | text2text-generation (etiquetado como text-generation en el Hub) |
+| Formato de pesos | safetensors (raiz del repo con LoRA fusionado; carpeta `adapter/` con el adaptador LoRA y `training_args.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/flan-t5-large`, un transformer encoder-decoder de la familia T5 afinado con instrucciones. Sobre el se aplico un adaptador LoRA con rango 16, alpha 32, dropout 0,05 y modulos objetivo `q` y `v` (4,7 M de parametros entrenables). La configuracion de entrenamiento fue: learning rate 5e-5, batch 8 con acumulacion de gradientes 4, weight decay 0,01, label smoothing 0,1, schedule coseno con warmup del 10 %, optimizador Adafactor, 5 epocas y seleccion del mejor checkpoint por ROUGE-L en validacion. El adaptador se fusiono posteriormente en los pesos base para publicar el modelo completo en la raiz.
+El modelo parte de `google/flan-t5-large`, un transformer encoder-decoder de 780 M de parámetros preentrenado y ajustado con instrucciones. Sobre ese backbone se aplica un ajuste LoRA con PEFT: rango 16, alpha 32, dropout 0.05, módulos objetivo `q` y `v`. El resultado se fusiona en la raíz del repositorio, de modo que el checkpoint se carga directamente con `AutoModelForSeq2SeqLM` sin necesidad de aplicar el adaptador por separado; la carpeta `adapter/` conserva el adaptador original y los hiperparámetros de entrenamiento.
 
-Los datos son completamente sinteticos: se parte de preguntas limpias en uzbeko de un conjunto de dominio legal (CQA-Lex, mas algunas frases convertidas en preguntas) y se corrompen con reglas para simular ASR: muletillas de apertura de llamada ("alo, eshitilyaptimi, haligi ..."), muletillas intermedias, una palabra repetida, sustituciones foneticas ("qanday" -> "qanaqa", "kredit" -> "kiredit") y variantes de apostrofes. No se uso audio ni un sistema ASR real. De un pool de 15.200 pares se usaron 5.000 para reescritura (4.000 entrenamiento / 500 validacion / 500 test) mas 110 pares de evaluacion reservados (4 de ellos alargados deliberadamente por encima de 128 tokens). El formato de registro es JSON con `call_id`, `instruction`, `input` y `output`; la entrada es el prefijo de instruccion mas la transcripcion normalizada en apostrofes, con maximo 128 tokens.
+Los hiperparámetros documentados son: 5 épocas, batch efectivo de 32 (8 x acumulación de gradiente 4), learning rate 5e-5, scheduler coseno con 62 pasos de warmup (10 %), weight decay 0.01, label smoothing 0.1, optimizador AdamW en precisión bf16, semilla 42 y selección del mejor checkpoint por ROUGE-L de validación. La tarea se formula como instrucción textual: se antepone la frase "Rewrite the noisy Uzbek ASR transcript into a clean, complete Uzbek question:" a la transcripción y el modelo genera la pregunta reescrita. En inferencia se recomienda búsqueda por haz con 4 haces, `no_repeat_ngram_size=3` y `early_stopping=True`. No se documenta el volumen ni la composición del dataset de entrenamiento, ni si hubo etapas de RLHF o DPO (en un seq2seq de este tipo no es lo habitual).
 
 ## Capacidades
 
-- Reescritura de consultas: convierte transcripciones ruidosas de ASR en preguntas limpias y completas en uzbeko.
-- Eliminacion de ruido de ASR simulado: muletillas, palabras repetidas, sustituciones foneticas y variantes de apostrofes.
-- Normalizacion de apostrofes uzbekos (`oʻ`, `gʻ` -> `o'`, `g'`) como paso previo recomendado en el pipeline de inferencia.
-- Generacion condicionada por instruccion textual (prefijo fijo "Rewrite the noisy Uzbek ASR transcript into a clean, complete Uzbek question:").
-- Integracion en pipelines RAG: la salida esta pensada para alimentar un recuperador (el paper usa ModernUzBERT + BM25 + RRF, no incluido en el repo).
-- No soporta tool calling, function calling ni uso como agente multi-paso.
-- No tiene modo de razonamiento extendido, vision ni audio.
-- Multilingue: solo uzbeko; no se documenta comportamiento en otros idiomas.
+- Generación de texto seq2seq orientada a reescritura de consultas: convierte transcripciones ASR ruidosas en preguntas limpias y completas en uzbeko.
+- Normalización de entrada: el ejemplo de uso del autor aplica una sustitución de variantes de apóstrofo (`ʻ`, `ʼ`, backtick, comillas tipográficas, etc.) por el apóstrofo ASCII antes de tokenizar, para homogeneizar `oʻ` y `gʻ`.
+- Manejo de repeticiones y muletillas propias del habla espontánea (el ejemplo de la model card incluye "joylashgan joylashgan" y "alo, eshitilyaptimi").
+- Integración en pipelines de ASR y RAG como paso de preprocesado previo a la recuperación.
+- Soporte de instrucciones en inglés para definir la tarea, con salida en uzbeko.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Atencion al cliente con IVR vocal en uzbeko: la transcripcion ASR de la llamada se pasa al modelo para obtener una pregunta limpia que se envia al recuperador de la base de conocimiento; el limite de 128 tokens encaja con consultas habladas cortas.
-- RAG de voz a voz de baja latencia: el modelo se situa entre el ASR y el retriever; con ~232 ms por consulta (beam search 4, batch 20 en V100S) es viable en un bucle conversacional de turnos rapidos.
-- Normalizacion de consultas para buscadores internos en uzbeko: limpiar entradas de usuario con ruido tipico de dictado por voz antes de la busqueda lexica o vectorial.
-- Prototipado academico de query rewriting para idiomas de bajos recursos: el repo incluye pipeline de datos, entrenamiento, evaluacion (ROUGE, exact match, Recall@k, MRR@k, BERTScore) y tests unitarios, util como plantilla reproducible.
-- Generacion de datos sinteticos de ruido ASR: el script `build_real_uzbek_dataset.py` sirve para construir pares ruido/pregunta limpia en otros dominios legales o administrativos.
-- Filtro de preprocesado en sistemas de transcripcion de reuniones o llamadas: convertir fragmentos hablados en preguntas formuladas antes de indexarlos o responderlos.
-- Evaluacion comparativa de tecnicas de adaptacion eficiente (LoRA) sobre modelos T5 en un idioma especifico, con configuracion y metricas publicadas.
+- Atención al cliente por voz en uzbeko: la transcripción del ASR se pasa por el reescritor antes de consultar la base de conocimiento; el modelo elimina muletillas y repeticiones y produce una pregunta canónica que mejora la precisión del recuperador.
+- Preprocesado de pipelines RAG: insertar el modelo como nodo entre el ASR y el retriever para normalizar la consulta del usuario y reducir falsos negativos por ruido de reconocimiento.
+- Búsqueda sobre documentación legal o técnica en uzbeko: el ejemplo de la model card muestra una consulta sobre la zona sanitaria y normativa, un dominio donde las transcripciones suelen ser largas y con errores; el reescritor condensa la intención en una pregunta recuperable.
+- Analítica de llamadas: normalizar lotes de transcripciones para clasificarlas, agruparlas por tema o alimentar dashboards de motivos de contacto.
+- Enrutado de tickets: generar una pregunta limpia que se use como clave para asignar el ticket al departamento o al agente adecuado.
+- Generación de FAQs a partir de llamadas reales: reescribir las consultas frecuentes de los clientes para publicarlas como preguntas frecuentes en uzbeko.
+- Evaluación de calidad de ASR: usar la pregunta reescrita como referencia para medir la fidelidad semántica de la transcripción original.
 
 ## Benchmarks y rendimiento
 
-Metricas reportadas por el autor (ROUGE a nivel de palabra sobre texto en minusculas y con apostrofes normalizados):
-
-| Conjunto | n | ROUGE-1 | ROUGE-L | Exact match |
-|---|---|---|---|---|
-| Split de test de reescritura | 500 | 88,41 | 88,41 | 9,2 % |
-| 110 pares reservados (sinteticos, mismo procedimiento) | 110 | 83,57 | 83,57 | 5,45 % |
-
-Comprobaciones adicionales (NVIDIA V100S):
-
-| Metrica | Valor |
-|---|---|
-| Tokens `<unk>` en test tras normalizar apostrofes | 0 |
-| Tokens por palabra de transcripcion | 4,75 |
-| Entradas de test truncadas por superar 128 tokens | 29,0 % |
-| Latencia por consulta (beam search 4, batch 20) | ~232 ms |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ni comparaciones con otros modelos en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente indica que la selección del checkpoint se hizo por ROUGE-L de validación, sin publicar el valor numérico ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el checkpoint completo se publica en fp32 y el repo ocupa 3,2 GB. Como referencia orientativa, un T5-large (~770 M de parametros) en fp32 ronda los 3 GB de pesos, por lo que la inferencia cabe con holgura en GPU de 8-16 GB; en cuantizaciones de 8 o 4 bits (convertibles con herramientas externas, no publicadas en el repo) el consumo baja a ~1-2 GB.
-- GPU recomendadas: el autor midio latencia en NVIDIA V100S; cualquier GPU con >=8 GB (RTX 3060/4060/4090, A10, L4, A100, H100) es suficiente para inferencia.
-- Cabe en GPU de consumo: si, en tarjetas consumer de 8 GB o mas en fp32, y en 4-6 GB con cuantizacion.
-- Opciones de despliegue: `transformers` (`AutoModelForSeq2SeqLM`), text-generation-inference (el Hub lo marca como `endpoints_compatible`), y conversion a GGUF/llama.cpp/Ollama o vLLM/TGI segun soporte de T5 en cada runtime (no documentado en el repo).
-- Latencia y throughput: ~232 ms por consulta con beam search de 4 y batch 20 en V100S; no se reporta throughput agregado.
+- VRAM estimada para inferencia en fp32: en torno a 3,1 GB solo para pesos (780 M de parámetros); en bf16/fp16 aproximadamente 1,6 GB; en cuantización de 8 bits alrededor de 0,8-1 GB y en 4 bits alrededor de 0,5 GB. Estas cifras son estimaciones a partir del tamaño del backbone, no datos publicados por el autor.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 y 8 GB para fp32; cabe con holgura en RTX 3060, RTX 4060, RTX 4090, A10, L4, A100 y H100.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores; también es viable en CPU para volúmenes bajos, dado el tamaño del modelo.
+- Opciones de despliegue: `transformers` con `AutoModelForSeq2SeqLM` (uso documentado por el autor), Text Generation Inference (el repo incluye el tag `text-generation-inference` y `endpoints_compatible`), y exportación a ONNX o cuantización con herramientas estándar para servir en CPU. No se documenta compatibilidad con llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles. Con 64 tokens de salida y búsqueda por haz de 4, la latencia esperada es de decenas de milisegundos en GPU de gama media, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Mannon/flan-t5-large-uz-query-rewriter` | base flan-t5-large (no verificado) + LoRA 4,7 M | 128 tokens entrada / 64 salida | Reescritura de consultas uzbeko | Apache 2.0 | Version de prueba, datos sinteticos |
-| `google/flan-t5-large` (base) | ~780 M (dato externo, no en la ficha) | 512 tokens (dato externo) | Instrucciones generales multilingues | Apache 2.0 | Modelo base; no especializado en uzbeko ni en reescritura ASR |
-| `google/flan-t5-base` / `small` | no disponible en la informacion | no disponible | Instrucciones generales | Apache 2.0 | Alternativas mas ligeras del mismo linaje, sin fine-tuning uzbeko |
+| `Mannon/flan-t5-large-uz-query-rewriter` | 780 M | 128 tokens de entrada / 64 de salida | Reescritura de consultas en uzbeko | Apache 2.0 | Hugging Face (208 descargas) |
+| `google/flan-t5-large` | 780 M | 512 tokens | Instrucciones generales multilingues | Apache 2.0 | Hugging Face |
+| `google/mt5-large` | 1,2 B | 512 tokens | Seq2seq multilingue (incluye turquico) | Apache 2.0 | Hugging Face |
+| `Qwen2.5-1.5B-Instruct` | 1,5 B | 32 768 tokens | Instrucciones multilingues, soporte parcial de uzbeko | Apache 2.0 | Hugging Face |
 
-No se dispone de otros modelos comparables de query rewriting en uzbeko en la informacion proporcionada; la comparativa con alternativas especificas de la misma tarea queda como "no disponible".
+La ventaja diferencial frente a `google/flan-t5-large` y `google/mt5-large` es la especialización en la tarea y el idioma: un modelo genérico no está ajustado para limpiar transcripciones ASR en uzbeko ni para el formato de instrucción concreto. Frente a un LLM decoder-only como `Qwen2.5-1.5B-Instruct`, el reescritor es más pequeño y rápido, pero su ventana de contexto es mucho menor (128 tokens) y no soporta conversación multi-turno ni tool calling. No hay datos de benchmarks que permitan comparar rendimiento de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Todos los pares de entrenamiento y evaluacion son sinteticos (ruido por reglas sobre preguntas limpias); el modelo no se ha entrenado ni evaluado con salida ASR real de llamadas reales, a diferencia del corpus del paper.
-- Sesgo de plantillas: cuatro plantillas de preguntas sobre normas legales cubren aproximadamente el 72 % de las 15.200 salidas, y muchas respuestas citan fragmentos de documento entre comillas angulares («...»). En preguntas libres fuera de esas plantillas el modelo puede distorsionar palabras o insertar citas «...» incorrectas (el autor da un ejemplo de "nafaqaga chiqmoqchi edim..." deformado).
-- El ruido de entrada es limitado: muletillas ("alo", "haligi", "eee", "a-a-a"), palabras repetidas y variantes ortograficas; no cubre errores ASR mas severos.
-- Truncamiento: el 29 % de las entradas de test superan los 128 tokens y se cortan al final (habitualmente una formula de cortesia), lo que puede perder informacion de la consulta.
-- Exact match bajo (9,2 % en test, 5,45 % en reservados): las salidas son parafrasis, no copias literales; no usar donde se exija fidelidad exacta.
-- Solo uzbeko; no hay garantia de comportamiento en otros idiomas.
-- Licencia Apache 2.0: permite uso comercial, pero el autor marca el modelo como version de prueba y advierte de su naturaleza sintetica.
-- El script de evaluacion de recuperacion del repo usa TF-IDF sobre las propias preguntas de referencia y no reproduce el retriever del paper (ModernUzBERT + BM25 + RRF); los numeros de recuperacion del paper no son directamente verificables con el codigo publicado.
-- No se proporcionan datos de sesgos sociales ni de seguridad; al ser un modelo pequeno de reescritura, el riesgo principal es la deformacion de la consulta, no la generacion de contenido danino.
+- Ventana de contexto muy corta: 128 tokens de entrada y 64 de salida, límites fijados en entrenamiento; transcripciones más largas se truncan y pueden perder información relevante.
+- Entrenado exclusivamente para uzbeko; no se garantiza comportamiento correcto en otros idiomas ni en mezcla de idiomas.
+- Especializado en una única tarea (reescritura de consultas); no es un asistente general ni soporta tool calling, agentes o razonamiento multi-paso.
+- Riesgo de alucinación: al ser un seq2seq generativo, puede introducir contenido ausente en la transcripción o reformular en exceso la intención original; conviene validar en producción.
+- No se documenta el dataset de entrenamiento, su tamaño ni su procedencia, por lo que no se pueden evaluar sesgos ni cobertura de dominios.
+- El preprocesado de apóstrofos es responsabilidad del usuario: el ejemplo de la model card aplica una sustitución explícita antes de tokenizar, y omitirla puede degradar la calidad de la salida.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base `google/flan-t5-large`, también Apache 2.0.
+- Solo 208 descargas y 0 likes en el momento de la consulta: es un modelo poco validado por la comunidad, sin benchmarks públicos ni informes de terceros.
+- El recuento de parámetros del repo (3,2 GB) incluye pesos en fp32 y el adaptador; no debe usarse para inferir el tamaño real del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Mannon/flan-t5-large-uz-query-rewriter
 - Modelo base: https://huggingface.co/google/flan-t5-large
-- Paper citado en la model card: "Enhancing Retrieval Robustness through ASR-Aware Query Rewriting in Low-Latency Voice-to-Voice RAG for Uzbek" (no se proporciona URL en la informacion disponible)
-- Repositorio de codigo: incluido en la carpeta `code/` del propio repo de Hugging Face (no se proporciona URL independiente)
-- Resultado de busqueda web proporcionado: https://stackoverflow.com/questions/26714426/what-is-the-meaning-of-google-translate-query-params (no relacionado con el modelo; se incluye por ser el unico enlace de la busqueda)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

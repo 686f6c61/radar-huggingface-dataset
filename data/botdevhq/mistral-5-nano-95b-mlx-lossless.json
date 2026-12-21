@@ -5,7 +5,7 @@
   "author": "botdevhq",
   "url": "https://huggingface.co/botdevhq/Mistral-5-Nano-95B-MLX-Lossless",
   "created_at": "2026-12-18T03:35:23.000Z",
-  "updated_at": "2026-12-18T22:57:30.000Z",
+  "updated_at": "2026-12-20T07:48:13.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -127,7 +127,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 2211,
+  "downloads_30d": 3902,
   "trending_score": 0,
   "parameters": 100162354911,
   "parameters_human": "100.16B",

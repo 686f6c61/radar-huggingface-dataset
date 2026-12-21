@@ -1,0 +1,114 @@
+{
+  "schema": 2,
+  "id": "audarai/Audar-ASR-V2-Edge",
+  "slug": "audarai-audar-asr-v2-edge",
+  "author": "audarai",
+  "url": "https://huggingface.co/audarai/Audar-ASR-V2-Edge",
+  "created_at": "2026-12-17T17:21:09.000Z",
+  "updated_at": "2026-12-20T10:43:51.000Z",
+  "license": "restricted-research",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "automatic-speech-recognition",
+    "asr",
+    "speech-recognition",
+    "arabic",
+    "arabic-asr",
+    "dialectal-arabic",
+    "emirati-arabic",
+    "saudi-arabic",
+    "gulf-arabic",
+    "medical-asr",
+    "clinical-asr",
+    "apple-silicon",
+    "sglang-omni",
+    "on-device",
+    "edge-ai",
+    "audar",
+    "ar",
+    "en",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1889383771,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Open Universal Arabic ASR Leaderboard (6-Set Macro, 46,848 clips)",
+      "metric": "Official 6-Set Macro WER (%)",
+      "value": 17.6
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Open Universal Arabic ASR Leaderboard (6-Set Macro, 46,848 clips)",
+      "metric": "Official 6-Set Avg CER (%)",
+      "value": 6.84
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Open Universal Arabic ASR Leaderboard (6-Set Macro, 46,848 clips)",
+      "metric": "Official 6-Set no_ta_ya WER (%)",
+      "value": 16.09
+    },
+    {
+      "task": "Arabic Dialectal ASR (UAE Emirati)",
+      "dataset": "Casablanca UAE (813 clips)",
+      "metric": "WER (%)",
+      "value": 16.31
+    },
+    {
+      "task": "Arabic Dialectal ASR (UAE Emirati)",
+      "dataset": "Casablanca UAE (813 clips)",
+      "metric": "CER (%)",
+      "value": 5.08
+    },
+    {
+      "task": "Arabic Dialectal ASR (Saudi SADA)",
+      "dataset": "SADA Official Test (6,188 clips)",
+      "metric": "WER (%)",
+      "value": 26.89
+    },
+    {
+      "task": "Arabic Dialectal ASR (Saudi SADA)",
+      "dataset": "SADA Official Test (6,188 clips)",
+      "metric": "CER (%)",
+      "value": 12.23
+    },
+    {
+      "task": "Arabic Clinical Medical ASR (Gulf Clinics)",
+      "dataset": "SullyHQ/open-clinical-conversations-ar (10 Emirati UAE Clinics, Arabic turns)",
+      "metric": "10-UAE Clinics Arabic WER (%)",
+      "value": 10.15
+    }
+  ],
+  "sources": []
+}

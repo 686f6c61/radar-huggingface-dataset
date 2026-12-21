@@ -2,92 +2,95 @@
 
 ## Resumen
 
-`MakinoKF/rebot_pick_multiple_bolt_relative2_wrist_groot-n1.7-v1` es una política robótica de imitación publicada por el usuario MakinoKF en el Hub de Hugging Face, entrenada con la librería LeRobot sobre la arquitectura GR00T N1.7 de NVIDIA. El modelo consume el estado propioceptivo del robot (vector de 7 dimensiones) y una única imagen de cámara de muñeca de resolución 480x640, y produce una acción de 7 dimensiones, lo que corresponde a una tarea concreta de manipulación: recoger múltiples tornillos con una configuración relativa de muñeca.
+`rebot_pick_multiple_bolt_relative2_wrist_groot-n1.7-v1` es una política robótica de imitación publicada por el usuario MakinoKF en Hugging Face, entrenada con la librería LeRobot sobre la arquitectura GR00T N1.7 de NVIDIA. Su propósito concreto es ejecutar la tarea "pick the bolt" (recoger un perno) sobre un robot `rebot_b601_follower`, tomando como entrada el estado articular de 7 dimensiones y una imagen de cámara de 480x640 píxeles, y produciendo una acción de 7 dimensiones a 30 FPS.
 
-La relevancia de esta ficha es acotada: no es un modelo de propósito general, sino un checkpoint de política específico para un robot y un dataset determinados (`rebot_pick_multiple_bolt_dataset_20261126_173134_tag_relative_tag_2`). Su interés radica en que ejemplifica el flujo actual de entrenamiento de políticas robóticas con modelos fundacionales abiertos: GR00T N1.7 como backbone de razonamiento visión-lenguaje y un transformer de acciones con flow matching, ajustado con 90.000 pasos de entrenamiento supervisado.
+El modelo se construye sobre el backbone Cosmos-Reason2/Qwen3-VL junto con un transformer de acciones con flow matching, que predice acciones condicionadas por visión, lenguaje y propriocepción. Los pesos completos ocupan unos 3.144 millones de parámetros y el repositorio pesa 25,2 GB, lo que refleja el tamaño del backbone multimodal más la cabeza de acciones.
 
-El repositorio ocupa 12,6 GB y declara 3.144.016.000 parámetros en los metadatos del Hub, coherente con un backbone Cosmos-Reason2/Qwen3-VL de varios miles de millones de parámetros. La licencia es Apache 2.0.
+Su relevancia es acotada pero clara: es un ejemplo reproducible de ajuste fino de un modelo fundacional de robótica open source para una tarea industrial de precisión (manipulación de tornillería), con licencia Apache 2.0 y un flujo de entrenamiento y despliegue totalmente documentado mediante comandos de LeRobot.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GR00T N1.7: backbone Cosmos-Reason2/Qwen3-VL mas transformer de acciones con flow matching |
-| Parametros totales | 3.144.016.000 (metadatos del Hub) |
+| Arquitectura | GR00T N1.7 (backbone Cosmos-Reason2/Qwen3-VL + transformer de acciones con flow matching) |
+| Parametros totales | 3.144.016.000 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo recibe instrucciones de tarea en texto, p. ej. "pick the bolt.") |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria LeRobot) |
+| Formato de pesos | safetensors (repositorio de 25,2 GB) |
+
+Datos adicionales de la política: tipo de robot `rebot_b601_follower`, cámaras `top` y `right`, entrada `observation.state` de forma `(7,)` y `observation.images.right` de forma `(3, 480, 640)`, salida `action` de forma `(7,)`.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura GR00T N1.7 de NVIDIA, descrita en la model card como un modelo fundacional abierto y cross-embodiment para razonamiento y habilidades de robots humanoides. Combina un backbone visión-lenguaje Cosmos-Reason2/Qwen3-VL con un transformer de acciones basado en flow matching que predice acciones condicionadas por visión, lenguaje y propiocepción. En esta política concreta, las entradas son `observation.state` (shape `(7,)`) y `observation.images.right` (shape `(3, 480, 640)`), y la salida es `action` (shape `(7,)`).
+GR00T N1.7 es un modelo fundacional cross-embodiment de NVIDIA para razonamiento y habilidades robóticas generalizadas. Combina un backbone de visión-lenguaje Cosmos-Reason2/Qwen3-VL con un transformer de acciones entrenado con flow matching, que genera las acciones condicionadas por la observación visual, la instrucción en lenguaje natural y el estado proprioceptivo del robot. En esta ficha concreta, el modelo ha sido ajustado para una sola tarea y una sola morfología de robot.
 
-El ajuste se realizó con LeRobot 0.6.0 sobre el dataset `MakinoKF/rebot_pick_multiple_bolt_dataset_20261126_173134_tag_relative_tag_2`. La configuración de entrenamiento documentada es: 90.000 pasos, batch size 1, optimizador AdamW, learning rate 0,0001 y semilla 42. No se documenta el número de tokens ni la composición del dataset, ni si hubo etapas de RLHF o DPO; al tratarse de una política de imitación, el entrenamiento es supervisado sobre demostraciones.
+El ajuste se realizó con LeRobot 0.6.0 sobre el dataset `MakinoKF/rebot_pick_multiple_bolt_dataset_20261126_173134_tag_relative_tag_2`, compuesto por 159 episodios y 41.540 frames a 30 FPS, todos etiquetados con la tarea "pick the bolt.". La configuración de entrenamiento fue de 140.000 pasos, batch size 1, optimizador AdamW, learning rate 1e-4 y semilla 42. No se documenta en la información disponible el número de tokens de entrenamiento del modelo base, la composición del dataset original de GR00T ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de acciones de manipulación robótica de 7 dimensiones a partir de estado propioceptivo e imagen de muñeca.
-- Condicionamiento por instrucción en lenguaje natural mediante el parámetro `--task` en el script de rollout.
-- Percepción visual de una única cámara (`observation.images.right`, 480x640, 3 canales).
-- Ejecución de una tarea específica: recogida de múltiples tornillos con configuración relativa de muñeca.
-- Integración con el ecosistema LeRobot para rollout y reentrenamiento mediante CLI (`lerobot-rollout`, `lerobot-train`).
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Control robótico por imitación: genera acciones de 7 grados de libertad a partir de estado articular e imagen.
+- Condicionamiento por lenguaje: acepta una instrucción de tarea en texto ("pick the bolt.") como parte de la entrada.
+- Percepción visual: procesa imágenes RGB de 480x640 desde cámara `right` (la model card declara también cámara `top` en la configuración del robot).
+- Política de un solo paso por frame a 30 FPS, adecuada para control en tiempo real.
+- Soporte de despliegue mediante `lerobot-rollout` con estrategia `base`.
+- No se documentan capacidades de tool calling, agentes multi-paso, visión generalista, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Recogida automatizada de tornillos en línea de montaje: la política está entrenada específicamente para esta tarea y puede desplegarse con `lerobot-rollout` sobre un robot compatible con la configuración de 7 grados de libertad y una cámara de muñeca.
-- Base para ajuste fino en tareas de pick-and-place similares: al estar construida sobre GR00T N1.7, puede reentrenarse con `lerobot-train --policy.type=groot` sobre nuevos datasets de manipulación con la misma interfaz de observación.
-- Investigación en imitación robótica: sirve como referencia reproducible de un pipeline completo LeRobot (dataset, entrenamiento, checkpoint y rollout) con hiperparámetros documentados.
-- Evaluación de modelos fundacionales cross-embodiment: permite comparar el comportamiento de GR00T N1.7 en una tarea concreta frente a otras políticas entrenadas con el mismo framework.
-- Prototipado de estaciones de trabajo colaborativas: la ventana de observación reducida (una cámara y estado de 7 dimensiones) simplifica el hardware necesario para pruebas en laboratorio.
-- Generación de datos sintéticos o aumentados: el checkpoint puede ejecutarse en bucle para registrar trayectorias adicionales que alimenten futuros entrenamientos.
+- Recogida automatizada de pernos en línea de montaje: el modelo ejecuta la tarea "pick the bolt." sobre el robot `rebot_b601_follower` con control a 30 FPS, integrándose en una celda de ensamblaje donde la posición del perno varía entre ciclos.
+- Punto de partida para ajuste fino en tareas de manipulación de tornillería: el repositorio sirve como checkpoint base para entrenar variantes con nuevos objetos, posiciones o cámaras usando `lerobot-train --policy.type=groot`.
+- Validación de pipelines de imitación en laboratorio: permite reproducir de extremo a extremo el flujo grabar datos, entrenar y desplegar con LeRobot, útil para comparar configuraciones de cámaras o tasas de muestreo.
+- Investigación en modelos fundacionales cross-embodiment: sirve como referencia de cómo se adapta GR00T N1.7 a una morfología concreta y a una tarea estrecha con 159 episodios.
+- Benchmark interno de precisión de agarre: al estar acotado a una tarea y un robot, facilita medir tasas de éxito y tiempos de ciclo frente a políticas entrenadas desde cero.
+- Despliegue en entornos de bajo presupuesto de datos: con 41.540 frames y 140.000 pasos de entrenamiento, demuestra que un ajuste fino de un backbone multimodal grande puede abordar una tarea industrial específica sin un dataset masivo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente: "No evaluation results have been provided for this policy yet."
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que todavía no se han proporcionado resultados de evaluación en robot real para esta política.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 3.144.016.000 parámetros en safetensors, la inferencia en precisión completa requeriría del orden de 12-13 GB solo para pesos, más overhead de activaciones y del backbone visual.
-- GPU recomendadas: no disponible en la documentación; el comando de entrenamiento de ejemplo usa `--policy.device=cuda`, sin especificar modelo de GPU.
-- Cabe en GPU de consumo: no confirmado; por tamaño de pesos, sería necesario al menos una GPU con 16 GB o más en precisión reducida, pero no se documenta soporte de cuantización.
-- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--strategy.type=base`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política robótica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 3.144 millones de parámetros en safetensors, la inferencia en precisión completa requeriría del orden de 6-12 GB solo para pesos, más activaciones del backbone visual, pero no hay cifras oficiales.
+- GPU recomendadas: no disponible. El entrenamiento se realizó con `--policy.device=cuda`, sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio (25,2 GB) sugiere que la carga completa no cabe en GPUs de consumo de gama media sin cuantización, pero no se documentan opciones de cuantización.
+- Opciones de despliegue: LeRobot (`lerobot-rollout` con `--strategy.type=base` y `--policy.path`), y entrenamiento con `lerobot-train --policy.type=groot`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la política está pensada para operar a 30 FPS según la tasa de captura del dataset.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MakinoKF/rebot_pick_multiple_bolt_relative2_wrist_groot-n1.7-v1 | 3.144.016.000 | no disponible | Pick de multiples tornillos (7-DoF) | Apache 2.0 | Hugging Face Hub |
-| GR00T N1.7 (NVIDIA, base) | no disponible en esta ficha | no disponible | Modelo fundacional cross-embodiment | no disponible en esta ficha | GitHub NVIDIA/Isaac-GR00T |
-| Otras politicas LeRobot | no disponible | no disponible | Imitacion robotica | variable | Hugging Face Hub |
+No se dispone de datos de rendimiento de este modelo ni de alternativas evaluadas en el mismo entorno, por lo que la comparación cuantitativa no está disponible. A nivel cualitativo, las alternativas de la misma categoría son:
 
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (GR00T N1.7 ajustado) | 3.144 M | no disponible | sin evaluación publicada | Apache 2.0 | Hugging Face, 38 descargas |
+| GR00T N1.7 base (NVIDIA) | no disponible | no disponible | no disponible | no disponible en esta ficha | Isaac-GR00T en GitHub |
+| Políticas de imitación LeRobot (ACT, Diffusion Policy) | no disponible | no disponible | no disponible | no disponible | Hugging Face / LeRobot |
 
 ## Limitaciones y advertencias
 
-- Política específica de tarea: entrenada únicamente para recoger múltiples tornillos con una configuración relativa de muñeca; no generaliza a otras tareas sin reentrenamiento.
-- Dependencia de hardware: requiere un robot con estado de 7 dimensiones y una cámara de muñeca a 480x640; cualquier cambio de configuración invalida la política.
-- Sin evaluación publicada: no hay tasas de éxito en robot real, por lo que el rendimiento en producción es desconocido.
-- Riesgo de sobreajuste al dataset: 90.000 pasos con batch size 1 sobre un único dataset puede favorecer el ajuste a las condiciones de captura (iluminación, posiciones de objeto, robot concreto).
-- Sesgos y alucinaciones: no aplican en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de acciones erróneas o inseguras ante entradas fuera de distribución.
-- Licencia Apache 2.0: permite uso comercial, pero el backbone GR00T N1.7 y sus dependencias (Cosmos-Reason2/Qwen3-VL) deben verificarse por separado en sus repositorios originales.
-- Idiomas: no disponible; el condicionamiento por lenguaje depende del backbone y no se documenta cobertura multilingüe.
-- Contexto: no disponible; no se especifica longitud máxima de instrucción ni de historial.
+- Tarea única: la política está entrenada exclusivamente para "pick the bolt." y no se documenta generalización a otros objetos o instrucciones.
+- Morfología fija: solo se ha validado (según la model card) para el robot `rebot_b601_follower` con las cámaras `top` y `right`; cambiar el robot o la configuración de cámaras invalida la política.
+- Sin evaluación publicada: no hay tasas de éxito en robot real, por lo que no se puede afirmar su fiabilidad en producción.
+- Dataset pequeño: 159 episodios y 41.540 frames pueden provocar sobreajuste a posiciones, iluminación y distractor concretos del entorno de grabación.
+- Riesgo de alucinación motora: al ser una política de imitación sin modelo explícito de incertidumbre, puede generar acciones fuera de distribución ante situaciones no vistas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia del backbone subyacente (Cosmos-Reason2/Qwen3-VL y GR00T) debe verificarse por separado antes de desplegar en producción.
+- Idiomas: no se documenta el conjunto de idiomas soportados para la instrucción textual; la tarea está en inglés.
+- Repositorio de gran tamaño (25,2 GB): la descarga y el almacenamiento en caché pueden ser problemáticos en entornos con espacio limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MakinoKF/rebot_pick_multiple_bolt_relative2_wrist_groot-n1.7-v1
+- Modelo en Hugging Face: https://huggingface.co/MakinoKF/rebot_pick_multiple_bolt_relative2_wrist_groot-n1.7-v1
 - Dataset de entrenamiento: https://huggingface.co/datasets/MakinoKF/rebot_pick_multiple_bolt_dataset_20261126_173134_tag_relative_tag_2
-- Repositorio GR00T N1.7 (NVIDIA): https://github.com/NVIDIA/Isaac-GR00T
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
-- Guía LeRobot para GR00T: https://huggingface.co/docs/lerobot/main/en/groot
-- Documentación LeRobot: https://huggingface.co/docs/lerobot/index
+- Visualización del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=MakinoKF/rebot_pick_multiple_bolt_dataset_20261126_173134_tag_relative_tag_2
+- GR00T N1.7 (NVIDIA Isaac-GR00T): https://github.com/NVIDIA/Isaac-GR00T
+- LeRobot: https://github.com/huggingface/lerobot
+- Guía de GR00T en LeRobot: https://huggingface.co/docs/lerobot/main/en/groot
+- Documentación de LeRobot: https://huggingface.co/docs/lerobot/index
 - Instalación de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
 - Guía de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
 - Grabación de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Cheat-sheet de CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentación de inferencia y rollout: https://huggingface.co/docs/lerobot/main/en/inference
+- Referencia de comandos CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
+- Documentación de inferencia: https://huggingface.co/docs/lerobot/main/en/inference

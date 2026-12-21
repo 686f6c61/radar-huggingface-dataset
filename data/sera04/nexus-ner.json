@@ -5,7 +5,7 @@
   "author": "Sera04",
   "url": "https://huggingface.co/Sera04/nexus-ner",
   "created_at": "2026-12-20T18:51:48.000Z",
-  "updated_at": "2026-12-20T18:52:25.000Z",
+  "updated_at": "2026-12-20T19:46:55.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Sera04/kazakh-russian-ner",
+  "renamed_at": "2026-12-21T05:36:11.223Z",
   "benchmarks": [],
   "sources": []
 }

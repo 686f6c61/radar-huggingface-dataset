@@ -5,7 +5,7 @@
   "author": "communitylabs",
   "url": "https://huggingface.co/communitylabs/Muse-Glimmer-1.5-30B-int4-ov",
   "created_at": "2026-12-19T23:13:52.000Z",
-  "updated_at": "2026-12-19T23:14:22.000Z",
+  "updated_at": "2026-12-20T19:57:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

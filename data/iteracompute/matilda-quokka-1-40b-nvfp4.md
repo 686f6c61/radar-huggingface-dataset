@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Matilda-Quokka-1-40B-NVFP4 es una cuantizacion en precision mixta NVFP4 (W4A16) del modelo base Maincode/Matilda-Quokka-1-40B, un transformer hibrido denso de 40.000 millones de parametros desarrollado por Maincode y cuantizado por IteraCompute. El modelo combina 96 capas hibridas: 72 capas Gated DeltaNet (atencion recurrente lineal con compuertas) y 24 capas de atencion completa, con hidden_size de 5120, intermediate_size de 17408 y un vocabulario de 248.000 tokens.
+Matilda-Quokka-1-40B-NVFP4 es una cuantizacion de precision mixta en formato NVFP4 (W4A16) del modelo denso Maincode/Matilda-Quokka-1-40B, publicada por IteraCompute. El modelo base es un transformer hibrido de 40.000 millones de parametros con 96 capas que combina 72 capas de Gated DeltaNet (atencion recurrente lineal) con 24 capas de atencion completa, orientado a tareas de razonamiento y generacion de texto conversacional.
 
-El problema que resuelve esta variante es el coste de despliegue: el checkpoint BF16 original ocupa 72,88 GiB y requiere 1-2 GPU de 80 GB, mientras que esta version NVFP4 lo comprime a 24,02 GiB (-67,0%), lo que permite ejecutarlo en una unica RTX 5090 de 32 GB o una L40S de 48 GB. La cuantizacion aplica NVFP4 E2M1 con group_size=16 y escalas FP8-E4M3 a las 600 proyecciones lineales 2D, manteniendo en BF16 nativo todos los modulos sensibles (compuertas de estado Gated DeltaNet, embeddings, lm_head, layer norms y QK-norms) para preservar la estabilidad del estado recurrente en las 96 capas.
+La relevancia de esta version radica en la compresion: reduce el checkpoint de 72,88 GiB en BF16 a 24,02 GiB (una reduccion del 67,0 %) manteniendo una fidelidad de cuantizacion declarada de 20,461 dB de SQNR medio, lo que permite desplegar un modelo de 40B en una unica GPU consumer de 32 GB como la RTX 5090 o en una L40S de 48 GB. La cuantizacion usa NVFP4 E2M1 con group_size=16 y escalas FP8-E4M3, y preserva en BF16 nativo los modulos sensibles: las puertas de estado de las 72 capas Gated DeltaNet, los embeddings de 248K, la lm_head y todas las layer norms.
 
-Es relevante ahora porque demuestra que un modelo de razonamiento de 40B con arquitectura hibrida puede desplegarse en hardware consumer Blackwell sin perdida apreciable de fidelidad (SQNR medio de 20,461 dB, RMSE aproximado del 9,48%). La licencia Apache-2.0 y la trazabilidad completa del proceso de cuantizacion (commit fijado, SHA256SUMS, quantization-run.json) facilitan su adopcion en entornos de produccion.
+La licencia es Apache-2.0, los idiomas declarados son ingles, chino y multilingue, y la libreria de despliegue indicada es vLLM. Se trata de una build tecnica de cuantizacion, no de un modelo nuevo: hereda las capacidades del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 96 capas (72 Gated DeltaNet + 24 Full-Attention), QuokkaForCausalLM |
-| Parametros totales | 40B (modelo denso, sin parametros activos) |
+| Arquitectura | Transformer hibrido: 72 capas Gated DeltaNet + 24 capas de atencion completa (96 capas en total) |
+| Parametros totales | 40B (modelo denso, segun el nombre y los tags del repo) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 E2M1 W4A16 con group_size=16 y escalas FP8-E4M3; modulos sensibles en BF16 nativo |
-| Idiomas soportados | Ingles, chino y multilingue |
+| Tipos de cuantizacion | NVFP4 W4A16 (E2M1, group_size=16, escalas FP8-E4M3); modulos sensibles en BF16 nativo |
+| Idiomas soportados | Ingles, chino, multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (compressed-tensors), 6 shards, 2.477 tensores, 24,02 GiB |
+| Formato de pesos | safetensors (compressed-tensors), 6 shards, 2.477 tensores |
+
+Datos adicionales del checkpoint: hidden_size=5120, intermediate_size=17408, vocabulario de 248K con embeddings no atados (untied), 600 proyecciones lineales cuantizadas (19,12 GiB) mas 4,91 GiB de modulos en BF16 nativo. Tamano del repo en Hugging Face: 25,8 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido de 96 capas que alterna 72 capas Gated DeltaNet con 24 capas de atencion completa. Gated DeltaNet es un mecanismo de atencion lineal recurrente con compuertas que reduce el coste computacional frente a la atencion cuadratica clasica, manteniendo un estado recurrente por capa. La configuracion incluye hidden_size=5120, intermediate_size=17408 y un vocabulario de 248.000 tokens con embeddings y lm_head no atados (untied).
+El modelo base es un transformer hibrido de 96 capas que alterna capas de Gated DeltaNet (una variante de atencion lineal recurrente con compuertas que gestiona el estado de forma eficiente en memoria) con capas de atencion completa. Esta combinacion busca reducir el coste cuadratico de la atencion en contextos largos manteniendo la capacidad de recuperacion de informacion de la atencion clasica. El vocabulario es de 248.000 tokens y los embeddings de entrada y la lm_head no estan atados.
 
-La cuantizacion de IteraCompute aplica NVFP4 a las 600 proyecciones lineales 2D (19,12 GiB del checkpoint) y conserva 4,91 GiB en BF16 nativo. Los modulos protegidos incluyen todas las compuertas de estado de las 72 capas Gated DeltaNet (in_proj_a, in_proj_b, conv1d, A_log, dt_bias), los embeddings y lm_head de 248K, y todas las layer norms y QK-norms. Las proyecciones hermanas cofusionadas comparten escalas globales NVFP4 exactas. El proceso se ejecuto mediante cuantizacion en streaming desde el commit 86b1d4e3462822e60f077c1454d501cd24adfb15, con validacion estructural previa (scripts/validate_artifact.py) y ficheros SHA256SUMS y quantization-run.json. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+La cuantizacion de IteraCompute se aplica sobre el commit fijado 86b1d4e3462822e60f077c1454d501cd24adfb15 del modelo base mediante cuantizacion en streaming. Las 600 proyecciones lineales 2D se cuantizan a NVFP4 E2M1 con grupo de 16 y escalas por bloque en FP8-E4M3, con una escala global en FP32 cofusionada. Se protegen en BF16 nativo todas las puertas de estado de las capas Gated DeltaNet (in_proj_a, in_proj_b, conv1d, A_log, dt_bias), los embeddings, la lm_head y las layer norms y QK-norms. El repositorio incluye SHA256SUMS, un quantization-run.json y un script de validacion estructural (validate_artifact.py). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento (el modelo base esta etiquetado como reasoning model).
-- Razonamiento multi-paso y cadenas de pensamiento (el tag reasoning indica soporte de modo de razonamiento extendido).
-- Generacion de codigo y matematicas (capacidad esperada de un modelo de razonamiento de 40B, aunque no se detalla en la informacion disponible).
-- Capacidades multilingues: ingles, chino y otros idiomas.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
-- Modo de pensamiento (thinking mode): el tag reasoning sugiere soporte, sin detalles adicionales.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
+- Razonamiento: el modelo base esta etiquetado como modelo de razonamiento (tag reasoning); la model card no detalla si emplea etiquetas think.
+- Codigo y matematicas: no hay informacion especifica en la documentacion disponible; se asume lo heredado del modelo base, sin datos verificables.
+- Soporte multilingue: ingles y chino declarados explicitamente, mas etiqueta multilingue.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (vision, audio, thinking mode): no disponible; el modelo es solo de texto.
 
 ## Casos de uso
 
-- Razonamiento en produccion con una sola GPU: el modelo puede desplegarse en una RTX 5090 de 32 GB o L40S de 48 GB gracias a sus 24,02 GiB de pesos, lo que permite servir tareas de razonamiento multi-paso sin infraestructura de 80 GB.
-- Asistentes conversacionales multilingues: con soporte de ingles, chino y multilingue, es adecuado para atencion al cliente o chatbots que requieran alternar idiomas en la misma conversacion.
-- Generacion de codigo asistida: un modelo de 40B con modo de razonamiento puede integrarse en pipelines de desarrollo para completar, revisar o explicar codigo, siempre que se valide el soporte de tool calling en el modelo base.
-- Analisis de documentos largos: la arquitectura hibrida con 72 capas Gated DeltaNet reduce el coste de atencion en secuencias largas, lo que favorece tareas de resumen y extraccion sobre documentos extensos (la longitud de contexto exacta no esta disponible).
-- Investigacion sobre cuantizacion FP4: el checkpoint sirve como referencia reproducible para estudiar la fidelidad de NVFP4 en modelos hibridos, con SQNR medio de 20,461 dB y metricas verificables.
-- Despliegue en entornos con restricciones de memoria: para equipos con una unica GPU consumer Blackwell, esta variante permite ejecutar un modelo de 40B que en BF16 exigiria 72,88 GiB.
-- Evaluacion comparativa NVFP4 frente a MXFP4: IteraCompute publica una build hermana MXFP4 (~24,1 GiB) para comparar fidelidad y compatibilidad entre GPUs Blackwell, Hopper/Ampere (Marlin) y AMD ROCm.
+- Despliegue de un modelo de 40B en una unica GPU consumer: la cuantizacion NVFP4 reduce el peso a 24,02 GiB, por lo que cabe en una RTX 5090 de 32 GB y permite servir el modelo en local sin infraestructura multi-GPU.
+- Razonamiento en produccion con vLLM: el repo esta preparado para vLLM (library_name vllm, formato compressed-tensors), lo que facilita servir un endpoint de generacion de texto con batching continuo en una L40S de 48 GB.
+- Atencion al cliente multilingue: el modelo soporta ingles y chino y conversacion multi-turno; su arquitectura hibrida con 72 capas Gated DeltaNet esta disenada para mantener costes de memoria estables en conversaciones largas, aunque la longitud de contexto exacta no esta publicada.
+- Procesamiento de documentos largos en chino e ingles: las capas Gated DeltaNet reducen el coste de atencion en secuencias extensas, lo que resulta adecuado para resumen y extraccion sobre textos largos en esos dos idiomas.
+- Evaluacion de cuantizacion en investigacion: el checkpoint incluye SQNR por modulo (20,461 dB medio, 20,43 dB minimo), SHA256SUMS y quantization-run.json, lo que permite reproducir y auditar el impacto de NVFP4 frente al modelo BF16.
+- Prototipado de asistentes conversacionales en estaciones de trabajo: con 24,02 GiB de pesos, un equipo con una RTX 5090 o una L40S puede ejecutar el modelo en local para desarrollo y pruebas sin depender de la nube.
+- Comparacion de formatos de cuantizacion: la existencia de una build hermana MXFP4 (22,96 GiB, 18,958 dB de SQNR) permite evaluar el compromiso entre fidelidad y compatibilidad de hardware en pipelines propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son metricas de fidelidad de cuantizacion:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de fidelidad de cuantizacion:
 
 | Metrica | Valor |
 |---|---|
-| Tamano del checkpoint BF16 | 72,88 GiB (78,25 GB) |
-| Tamano del checkpoint NVFP4 | 24,02 GiB (25,80 GB) |
-| Reduccion de VRAM | -67,0% |
-| SQNR medio de proyecciones lineales | 20,461 dB |
+| SQNR medio (proyecciones lineales) | 20,461 dB |
 | SQNR minimo | 20,43 dB |
-| RMSE aproximado | 9,48% |
-| Proyecciones cuantizadas | 600 (19,12 GiB) |
-| Modulos preservados en BF16 | 4,91 GiB |
+| RMSE aproximado | 9,48 % |
+| Tamano del checkpoint | 24,02 GiB (25,80 GB) frente a 72,88 GiB en BF16 (-67,0 %) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 24,02 GiB de pesos en NVFP4; con overhead de KV cache y activaciones, el modelo cabe en una GPU de 32 GB.
-- GPU recomendadas: 1x RTX 5090 (32 GB, Blackwell), 1x L40S (48 GB), NVIDIA PRO 6000 o B200 para maximo rendimiento Blackwell.
-- Compatibilidad consumer: si, en RTX 5090 de 32 GB; no cabe en GPUs de 24 GB.
-- Modelo BF16 de referencia: requiere 1-2 GPU de 80 GB (A100/H100) o 2 GPU de 48 GB.
-- Opciones de despliegue: vLLM (libreria declarada en el repo, con soporte de compressed-tensors NVFP4); la build hermana MXFP4 anade compatibilidad con Marlin (Hopper/Ampere) y AMD ROCm.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 24,02 GiB de pesos; con cache KV y overhead de ejecucion se recomienda una GPU de 32 GB o superior.
+- GPU recomendadas: RTX 5090 de 32 GB (Blackwell, soporte nativo NVFP4), L40S de 48 GB; el modelo base BF16 requiere 1 o 2 A100/H100 de 80 GB o 2 GPU de 48 GB.
+- GPU consumer: si, cabe en una RTX 5090 de 32 GB. No cabe en GPU consumer de 24 GB con este formato NVFP4.
+- Opciones de despliegue: vLLM (libreria indicada en el repo, con compressed-tensors); no se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Tamano en disco | SQNR / rendimiento | Licencia |
 |---|---|---|---|---|---|
-| IteraCompute/Matilda-Quokka-1-40B-NVFP4 | 40B denso | No disponible | NVFP4 W4A16 (24,02 GiB) | Apache-2.0 | 1x RTX 5090 32 GB / L40S 48 GB |
-| Maincode/Matilda-Quokka-1-40B (BF16) | 40B denso | No disponible | BF16 (72,88 GiB) | Apache-2.0 | 1-2x 80 GB o 2x 48 GB |
-| IteraCompute/Matilda-Quokka-1-40B-MXFP4 | 40B denso | No disponible | MXFP4 (~24,1 GiB) | Apache-2.0 | 1x RTX 5090, Marlin, AMD ROCm |
+| IteraCompute/Matilda-Quokka-1-40B-NVFP4 | 40B denso | No disponible | 24,02 GiB | 20,461 dB SQNR | Apache-2.0 |
+| IteraCompute/Matilda-Quokka-1-40B-MXFP4 | 40B denso | No disponible | 22,96 GiB | 18,958 dB SQNR | Apache-2.0 |
+| Maincode/Matilda-Quokka-1-40B (BF16) | 40B denso | No disponible | 72,88 GiB | Referencia BF16 | Apache-2.0 |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas con modelos de otros autores. La comparativa se limita a las tres variantes del mismo modelo base publicadas por Maincode e IteraCompute.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas con otros modelos de 40B de la competencia.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce un error de cuantizacion medido (RMSE aproximado del 9,48%, SQNR medio de 20,461 dB); aunque los modulos sensibles se conservan en BF16, no se han publicado evaluaciones de tareas que cuantifiquen el impacto en calidad.
-- La compatibilidad de NVFP4 esta orientada a NVIDIA Blackwell (RTX 5090, PRO 6000, B200); para Hopper/Ampere o AMD ROCm debe usarse la build MXFP4.
-- No se dispone de informacion sobre sesgos conocidos, tasas de alucinacion ni limitaciones de contexto del modelo base.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar cargas de trabajo con secuencias largas sin validacion previa.
-- El soporte de tool calling y de agentes no esta confirmado en la informacion proporcionada.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y la cuantizacion deben verificarse contra los terminos del repositorio original de Maincode.
-- El recuento de parametros no esta verificado por la plataforma; el tamano de 40B procede de la model card del autor.
-- El modelo se publico el 18 de diciembre de 2026 y no registra descargas ni likes, por lo que no existe validacion comunitaria independiente.
+- La cuantizacion NVFP4 introduce una perdida de fidelidad medible (SQNR medio de 20,461 dB, RMSE aproximado del 9,48 % en las proyecciones lineales); puede degradar tareas sensibles a precision como matematicas o codigo, aunque no hay evaluaciones publicadas que lo cuantifiquen.
+- El soporte NVFP4 esta orientado a GPU NVIDIA Blackwell; en hardware Hopper, Ampere o AMD es preferible la build MXFP4 hermana.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad del modelo base ni de esta cuantizacion.
+- Sesgos conocidos: no disponibles en la documentacion proporcionada.
+- Cobertura de idiomas: solo ingles y chino estan declarados de forma explicita; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no esta publicada, lo que dificulta planificar casos de uso con secuencias largas.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y de las dependencias de vLLM y compressed-tensors.
+- El modelo es solo de texto; no incluye vision ni audio.
+- El repositorio tiene 62 descargas y 0 likes en el momento de la consulta: es una build reciente y poco validada por la comunidad.
 
 ## Enlaces
 
@@ -99,5 +96,5 @@ No se dispone de datos de benchmarks que permitan comparar el rendimiento en tar
 - Modelo base: https://huggingface.co/Maincode/Matilda-Quokka-1-40B
 - Build hermana MXFP4: https://huggingface.co/IteraCompute/Matilda-Quokka-1-40B-MXFP4
 - Coleccion de cuantizaciones FP4 de IteraCompute: https://huggingface.co/collections/IteraCompute/nvfp4-and-mxfp4-open-weight-quantizations-6b17b7402d966c3919ccd775
-- Web de IteraCompute (modelos): https://iteracompute.com/models/
+- Pagina de modelos de IteraCompute: https://iteracompute.com/models/
 - IteraBot Desktop: https://iteracompute.com/harness/

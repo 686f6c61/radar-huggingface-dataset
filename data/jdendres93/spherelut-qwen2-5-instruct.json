@@ -5,10 +5,10 @@
   "author": "jdendres93",
   "url": "https://huggingface.co/jdendres93/SphereLUT-Qwen2.5-Instruct",
   "created_at": "2026-12-17T04:08:16.000Z",
-  "updated_at": "2026-12-17T05:47:07.000Z",
+  "updated_at": "2026-12-20T11:52:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": "spherelut",
   "languages": [
     "en"
@@ -30,6 +30,7 @@
     "constrained-decoding",
     "cuda",
     "avx512",
+    "text-generation",
     "en",
     "arxiv:2412.15115",
     "base_model:Qwen/Qwen2.5-7B-Instruct",

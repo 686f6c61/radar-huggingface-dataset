@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/mmBERT-base-new-32768",
   "created_at": "2026-03-18T16:59:23.000Z",
-  "updated_at": "2026-12-15T02:44:35.000Z",
+  "updated_at": "2026-12-16T14:36:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": 123650304,
   "parameters_human": "123.7M",

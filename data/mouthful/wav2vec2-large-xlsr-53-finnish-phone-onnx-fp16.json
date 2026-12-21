@@ -16,8 +16,8 @@
     "wav2vec2",
     "speech",
     "phoneme-recognition",
-    "base_model:mouthful/wav2vec2-large-xlsr-53-finnish-phone",
-    "base_model:quantized:mouthful/wav2vec2-large-xlsr-53-finnish-phone",
+    "base_model:mouthfool/wav2vec2-large-xlsr-53-finnish-phone",
+    "base_model:quantized:mouthfool/wav2vec2-large-xlsr-53-finnish-phone",
     "license:apache-2.0",
     "region:us"
   ],
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mouthfool/wav2vec2-large-xlsr-53-finnish-phone-onnx-fp16",
+  "renamed_at": "2026-12-21T10:46:53.504Z",
   "benchmarks": [],
   "sources": []
 }

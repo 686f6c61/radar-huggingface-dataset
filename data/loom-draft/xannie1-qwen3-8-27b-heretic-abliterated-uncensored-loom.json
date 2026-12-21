@@ -5,7 +5,7 @@
   "author": "loom-draft",
   "url": "https://huggingface.co/loom-draft/xannie1-Qwen3.8-27B-Heretic-Abliterated-Uncensored-loom",
   "created_at": "2026-12-15T04:44:16.000Z",
-  "updated_at": "2026-12-19T17:42:31.000Z",
+  "updated_at": "2026-12-20T22:19:07.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 149,
+  "downloads_30d": 170,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -48,14 +48,14 @@
       "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …Read more"
     },
     {
-      "title": "Free screen recorder for Mac and PC | Loom",
-      "url": "https://www.loom.com/",
-      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
-    },
-    {
       "title": "Moins mais mieux · Loom",
       "url": "https://www.loom.fr/",
       "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
+    },
+    {
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "So much more than a screen recorder Edit your videos like a pro Loom’s intuitive editor lets you trim, stitch clips, add eye-catching …Read more"
     },
     {
       "title": "Vêtements Homme · Loom",

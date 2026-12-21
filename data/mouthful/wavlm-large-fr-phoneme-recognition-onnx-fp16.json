@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mouthfool/wavlm-large-fr-phoneme-recognition-onnx-fp16",
+  "renamed_at": "2026-12-21T10:46:55.016Z",
   "benchmarks": [],
   "sources": []
 }

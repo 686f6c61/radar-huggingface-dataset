@@ -5,7 +5,7 @@
   "author": "benANONYMOUS",
   "url": "https://huggingface.co/benANONYMOUS/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF.MLX",
   "created_at": "2026-12-16T02:41:56.000Z",
-  "updated_at": "2026-12-19T02:59:50.000Z",
+  "updated_at": "2026-12-21T05:48:02.000Z",
   "license": "heabsy-model-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -16,23 +16,23 @@
   ],
   "tags": [
     "gguf",
-    "llama.cpp",
     "heabsy",
     "deepseek",
     "deepseek-v4.1",
     "uncensored",
     "abliterated",
-    "reasoning",
-    "tool-calling",
-    "long-context",
     "moe",
+    "strata",
+    "maya",
     "image-text-to-text",
     "en",
-    "multilingual",
+    "zh",
+    "ja",
     "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
     "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
-    "license:other",
+    "license:unlicense",
     "region:us",
+    "imatrix",
     "conversational"
   ],
   "likes": 0,
@@ -40,8 +40,8 @@
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",
-  "storage_bytes": 1551787706576,
-  "storage_human": "1551.8 GB",
+  "storage_bytes": 2432179423949,
+  "storage_human": "2432.2 GB",
   "context_length": 1048576,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214, heabsy/DeepSeek-V4.1-Flash-1214-Uncensored",
   "formats": [
@@ -56,11 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Best Cross-Chain Swap Platforms 2026: Symbiosis Vs 1inch Vs Li.Fi, …",
-      "url": "https://flashift.app/blog/best-cross-chain-swap-platforms-in-2025-symbiosis-1inch-li-fi-and-rango/",
-      "snippet": "May 4, 2026 · Stop using risky bridges. Discover the best cross-chain swap platforms of 2026. Compare Symbiosis, 1inch, Li.Fi, and …Read more"
-    }
-  ]
+  "sources": []
 }

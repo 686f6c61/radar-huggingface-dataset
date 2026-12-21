@@ -2,122 +2,142 @@
 
 ## Resumen
 
-AtomicChat-FLUX-3-Image-Klein-pup-Uncensored-loom es un paquete de inferencia en formato Loom (`.loom` y `model.json`) publicado por el usuario `loom-draft` sobre el checkpoint GGUF `AtomicChat/FLUX-3-Image-Klein-pup-Uncensored-GGUF` en cuantizacion Q8_0. El paquete no contiene pesos nuevos ni un modelo entrenado desde cero: es una adaptacion generada automaticamente con la herramienta `loom-port` (commit `c78994a957`) para ejecutar el GGUF original en el runtime Loom sobre GPU AMD (ROCm/hrx-system), con especial atencion a los aceleradores Strix Halo.
+AtomicChat-FLUX-3-Image-Klein-pup-Uncensored-loom es un paquete de inferencia en formato Loom (programas `.loom` y una tarjeta `model.json`) generado por el autor loom-draft a partir del checkpoint GGUF sin modificar AtomicChat/FLUX-3-Image-Klein-pup-Uncensored-GGUF, en cuantizacion Q8_0. No se trata de un modelo nuevo ni de un reentrenamiento: es un port de empaquetado que traduce un GGUF ya existente a los programas nativos del runtime Loom, orientado a hardware AMD (ROCm/hrx-system) y, segun la model card, optimizado para APU Strix Halo.
 
-El modelo subyacente pertenece a la familia FLUX-3-Image-Klein-pup, un modelo de generacion de imagen de la familia FLUX, en su variante "Uncensored" y con el sufijo "pup". Sin embargo, el paquete Loom expone una API compatible con OpenAI (`/v1/chat/completions`) con un preset de chat, contexto de 40.960 tokens y 4.096 tokens maximos de salida, y la propia model card indica que la entrada de imagen no esta soportada por Loom aunque el modelo original si la tenga.
+El paquete se genera con la herramienta loom-port (commit `85a695125d`) sin intervencion de un LLM en el bucle, y declara soporte de una API compatible con OpenAI (`/v1/chat/completions`) servida mediante `loom-serve` o Lemonade. Su relevancia es acotada: interesa a quien quiera ejecutar este checkpoint concreto sobre GPUs AMD con el runtime Loom y comparar su rendimiento frente a llama.cpp ROCm, no como modelo generalista nuevo.
 
-Su relevancia es fundamentalmente de infraestructura: demuestra la portabilidad de checkpoints GGUF a un runtime alternativo a llama.cpp sobre hardware AMD, con mediciones publicadas frente a llama.cpp ROCm en runners Strix Halo a 85 W. El repositorio tiene 135 descargas, 0 likes y un tamano de 0,0 GB en el momento de la consulta, y se trata de un runtime en estado de borrador (draft) que no puede servirse con versiones publicadas de hrx-loom 0.3.0 ni con Lemonade sin compilar desde el commit indicado.
+El repositorio tiene un tamano de 0,0 GB, 293 descargas y 0 likes en el momento de la consulta, y se publica bajo licencia MIT. La model card advierte explicitamente de que se trata de un runtime en borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade todavia no pueden servir estos programas y es necesario compilar `loom-serve` desde el mismo commit de loom-port.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de generacion de imagen de la familia FLUX; el paquete Loom expone un preset de chat) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 40.960 tokens por peticion |
-| Tipos de cuantizacion | Q8_0 (GGUF de origen) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (hereda la del checkpoint GGUF base; no se detalla en la informacion proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 40.960 tokens por peticion (limite del preset Loom); llama.cpp de referencia configurado con `-c 65536` |
+| Tipos de cuantizacion | Q8_0 (unico checkpoint referenciado: `FLUX-3-Image-Klein-pup-Uncensored-Q8_0.gguf`) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (Q8_0) empaquetado como programa `.loom` + `model.json` |
-| Modelo base | AtomicChat/FLUX-3-Image-Klein-pup-Uncensored-GGUF |
+| Formato de pesos | GGUF de origen, empaquetado como programas `.loom` + `model.json` para el runtime Loom |
 | Salida maxima | 4.096 tokens (preset `max_tokens`) |
 | Concurrencia | 1 peticion concurrente |
-| API | OpenAI-style `/v1/chat/completions` |
-| Runtime | Loom sobre ROCm/hrx-system (AMD) |
+| Dispositivo objetivo | AMD (amdgpu via ROCm/hrx-system); benchmarks en Strix Halo a 85 W |
+| Backend de API | OpenAI-style `/v1/chat/completions` en `127.0.0.1:8080` |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna del modelo base en la documentacion proporcionada: no se indican numero de parametros, tipo de transformer, datos de entrenamiento, numero de tokens vistos ni si hubo RLHF, DPO o cualquier otra etapa de alineamiento. El nombre sugiere un modelo de difusion de la familia FLUX (generacion de imagen), pero no se aporta detalle tecnico verificable.
+No se dispone de informacion sobre la arquitectura interna del modelo subyacente: la model card del paquete Loom no describe capas, atencion, tipo de transformer ni datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Todo lo que se sabe es que el checkpoint de origen es un GGUF cuantizado en Q8_0 publicado por AtomicChat bajo el nombre FLUX-3-Image-Klein-pup-Uncensored, y que el paquete Loom lo consume sin modificar ("unmodified GGUF checkpoint").
 
-Lo que si esta documentado es la capa de empaquetado Loom: los programas `.loom` se generaron con `loom-port` (commit `c78994a957`), compilado contra ROCm/hrx-system `4804a0259e` con backports del runtime, y el propio autor advierte que las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlos todavia. Se requiere compilar `loom-serve` desde ese commit con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`. El paquete se sirve con `--pool_backing=fixed` (memoria reservada por adelantado) y, para las mediciones publicadas, con `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU). No hay cabezal MTP en el GGUF ni drafter publicado para este modelo concreto, por lo que la decodificacion especulativa no aplica.
+La innovacion tecnica del repositorio no esta en el modelo sino en el runtime: loom-port genera programas `.loom` especificos para el grafo del checkpoint, y `loom-serve` los ejecuta sobre ROCm/hrx-system con dos opciones destacadas en la guia de arranque: `completion_spin_ns=4294967295`, que activa espera activa (spin) de las finalizaciones de GPU consumiendo CPU mientras hay trabajo en vuelo, y `--pool_backing=fixed`, que reserva de antemano el pool de memoria del preset en lugar de crecer de forma elastica. No hay cabezal MTP en el GGUF ni drafter publicado para este modelo exacto, por lo que la decodificacion especulativa queda marcada como no aplicable en las mediciones.
 
 ## Capacidades
 
-- Generacion de texto mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 40.960 tokens por peticion y hasta 4.096 tokens de salida.
-- Concurrencia limitada a una peticion simultanea.
-- Tool calling: no determinado en la model card.
-- Razonamiento / modo thinking: no determinado.
-- Razonamiento con esfuerzo configurable: no aplica.
-- Decodificacion especulativa: no aplica (sin cabezal MTP ni drafter para este modelo).
-- Entrada de imagen: no soportada por Loom, aunque el modelo original si la tiene.
-- Entrada/salida de audio: no aplica.
-- Muestreo: no determinado.
+- Generacion de texto via API compatible con OpenAI (`/v1/chat/completions`), con peticiones de tipo chat y campo `messages`.
+- Contexto de hasta 40.960 tokens por peticion segun el preset Loom.
+- Salida limitada a 4.096 tokens por defecto (`max_tokens` del preset).
+- Concurrencia de 1 peticion simultanea.
+- Tool calling: estado "no determinado" en la tabla de features de la model card.
+- Razonamiento / modo thinking: estado "no determinado".
+- Reasoning effort: no aplicable.
+- Decodificacion especulativa: no aplicable (sin cabezal MTP ni drafter para este checkpoint).
+- Entrada de imagen: no soportada por Loom, aunque la model card indica que el modelo upstream si la tiene.
+- Entrada/salida de audio: no aplicable.
+- Muestreo (sampling): estado "no determinado".
 - Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de portabilidad de GGUF a runtimes alternativos: usar el paquete para medir el rendimiento de Loom frente a llama.cpp ROCm con el mismo GGUF, mismo runner y mismos prompts, tal como hace el propio autor en sus benchmarks. Es adecuado porque el paquete incluye la configuracion exacta de servidor y las condiciones de medida reproducibles.
-- Pruebas de inferencia en AMD Strix Halo: desplegar `loom-serve` con `--device=amdgpu://` y `--pool_backing=fixed` para validar el funcionamiento del runtime ROCm en aceleradores de memoria unificada a 85 W. Es el escenario para el que se genero el paquete.
-- Integracion en pipelines con API OpenAI-compatible: usar el endpoint `/v1/chat/completions` como sustituto de un servidor compatible con OpenAI en herramientas que ya consumen ese protocolo, con la limitacion de una sola peticion concurrente.
-- Experimentacion con el modelo base sin censura: el checkpoint de origen es la variante "Uncensored" de FLUX-3-Image-Klein-pup, por lo que el paquete sirve como via de acceso a ese checkpoint en entornos AMD, siempre que se respeten las politicas de contenido aplicables.
-- Prototipado de inferencia con contexto largo: el preset admite hasta 40.960 tokens, lo que permite probar cargas de documentos extensos (los benchmarks miden prefill de 32.000 tokens) en un entorno de desarrollo.
-- Analisis de rendimiento de prefill y decode: los datos publicados de tok/s en decodificacion (24,8 tok/s con prompt corto) y prefill (1.135,8 tok/s con documento de 1k) permiten dimensionar cargas de trabajo y comparar con llama.cpp antes de invertir en despliegue.
+- Evaluacion de rendimiento en APUs AMD Strix Halo: el paquete incluye mediciones frente a llama.cpp ROCm y permite reproducir el benchmark en un runner DevLab Dispatch con el mismo GGUF y los mismos prompts, util para decidir entre motores de inferencia en ese hardware.
+- Servicio local de chat con API OpenAI: `loom-serve` expone `/v1/chat/completions` en `127.0.0.1:8080`, de modo que clientes y SDK compatibles con OpenAI pueden apuntar a ese endpoint sin cambios de codigo, con contexto de hasta 40.960 tokens.
+- Procesamiento de documentos largos en local: el prefill medido llega a 1.153,5 tok/s con documentos de 2k tokens y 826,6 tok/s con 32k, lo que hace viable resumir o consultar documentos extensos en una unica peticion de hasta 40.960 tokens.
+- Integracion con Lemonade: el flujo `lemonade pull loom-draft/AtomicChat-FLUX-3-Image-Klein-pup-Uncensored-loom` permite desplegar el paquete desde el gestor de Lemonade una vez que la version publicada soporte el runtime requerido.
+- Banco de pruebas de portabilidad GGUF a Loom: sirve para validar la cadena loom-port + hrx-system sobre un checkpoint concreto y comparar prefill/decode con llama.cpp antes de portar otros modelos.
+- Prototipado de pipelines de generacion de texto en estaciones de trabajo con GPU AMD: con 25,0 tok/s de decode en prompt corto y 22,0 tok/s tras 32k de contexto, es adecuado para tareas interactivas de un solo usuario, no para servicio de alta concurrencia (1 peticion concurrente).
+- Verificacion de compilacion del runtime: el paquete documenta el comando exacto de Bazel (`bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`) para construir `loom-serve` desde el commit de loom-port, util como caso de prueba de builds reproducibles de hrx-system.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento del runtime Loom frente a llama.cpp ROCm `llamacpp-rocm/b1410` sobre un runner AMD DevLab Dispatch Strix Halo a 85 W, con el mismo GGUF, los mismos prompts y sin barrido de ajustes. Valores en tokens por segundo:
+La model card incluye una comparativa de rendimiento frente a llama.cpp ROCm `llamacpp-rocm/b1412` sobre AMD DevLab Dispatch Strix Halo a 85 W, con el mismo GGUF, mismo runner y mismos prompts. Valores medianos de 3 sesiones.
 
 | Metrica | Loom | Margen vs mejor llama.cpp |
 |---|---|---|
-| Decode tok/s, prompt corto | 24,8 | -1 % |
-| Decode tok/s, contexto 2k | 24,5 | -2 % |
-| Decode tok/s, contexto 32k | 21,8 | -2 % |
-| Prefill tok/s, documento 1k | 1.135,8 | +8 % |
-| Prefill tok/s, documento 2k | 1.164,1 | +5 % |
-| Prefill tok/s, documento 8k | 1.141,2 | +0 % |
-| Prefill tok/s, documento 16k | 1.038,8 | -4 % |
-| Prefill tok/s, documento 32k | 910,6 | -8 % |
-| 4 streams, decode agregado | No medido | No medido |
-| Decodificacion especulativa, tokens aceptados | No aplica | No aplica |
+| Decode tok/s, prompt corto | 25,0 | +0 % |
+| Decode tok/s, contexto 2k | 24,6 | -1 % |
+| Decode tok/s, contexto 32k | 22,0 | -1 % |
+| Prefill tok/s, documento 1k | 1133,8 | +7 % |
+| Prefill tok/s, documento 2k | 1153,5 | +4 % |
+| Prefill tok/s, documento 8k | 1135,8 | -1 % |
+| Prefill tok/s, documento 16k | 1034,7 | -5 % |
+| Prefill tok/s, documento 32k | 826,6 | -16 % |
+| 4 streams, decode agregado tok/s | no medido | no medido |
+| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
 
-Metodologia resumida: valores medianos de 3 sesiones; Loom cronometrado por el cliente y llama.cpp por su servidor; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`; sin drafting en ninguno de los dos motores; margen calculado como `(Loom / max(ROCm, Vulkan) - 1) × 100 %`; un margen dentro de ±3 % se considera empate. Roofline no calculado. Medido el 2026-12-17 en el runner X2-LA03-S01-D03, Linux, con `loom-serve` del commit `c78994a957` de loom-port (hrx-system `4804a02`). No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros).
+Metodologia declarada: Loom servido con espera activa (`completion_spin_ns=4294967295`) y `--pool_backing=fixed`; llama.cpp ROCm con `-ngl 99 -cram 0 -c 65536 -np 1`; sin barrido de tuning en ninguno de los dos motores; sin drafting en ninguna fila de un solo stream; margen dentro de +-3 % considerado empate; roofline no calculado. Medicion del 2026-12-19 en el runner X2-LA05-S01-D03.
+
+Tabla de correctitud (gates) de la model card:
+
+| Gate | Descripcion | Resultado |
+|---|---|---|
+| `kernel_tests` | Tests unitarios de los kernels generados frente a implementaciones de referencia | sin evidencia |
+| `golden` | Referencia de llama.cpp grabada sobre el mismo GGUF: tokens greedy y top-5 log-probs, prompts cortos y documentos de 1k-32k | sin evidencia |
+| `compare` | Salida greedy frente a la referencia de llama.cpp, token a token; toda divergencia es un casi-empate | sin evidencia |
+| `kl` | Cercania de la distribucion del siguiente token | no disponible (texto cortado en la model card) |
+
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: GPU AMD con ROCm, en particular aceleradores Strix Halo (memoria unificada). Las mediciones se hicieron en un runner AMD DevLab Dispatch Strix Halo con limite de potencia de 85 W.
-- VRAM estimada: no disponible. El checkpoint es Q8_0, pero no se indica el numero de parametros ni el tamano de los pesos en el repositorio (0,0 GB reportados).
-- GPU recomendadas: no disponible mas alla de la referencia a Strix Halo. No se documenta compatibilidad con A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no disponible.
-- Despliegue: `loom-serve` (hrx-loom 0.3.0 o compilado desde el commit `c78994a957` de loom-port) o Lemonade (`lemonade pull`), con la advertencia de que las versiones publicadas no sirven estos programas todavia. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para este paquete concreto.
-- Latencia y throughput: 24,8 tok/s de decode con prompt corto y 1.135,8 tok/s de prefill con documento de 1k en Strix Halo a 85 W, segun la tabla anterior. Con `completion_spin_ns=4294967295` se usa CPU en espera activa mientras hay trabajo en GPU.
+- VRAM estimada para inferencia: no disponible. El paquete no publica el tamano del checkpoint Q8_0 ni el consumo de memoria del preset; el repo ocupa 0,0 GB porque solo contiene los programas `.loom` y la tarjeta `model.json`, no los pesos.
+- GPU objetivo: AMD con ROCm/hrx-system; las mediciones se hicieron en AMD Strix Halo (APU) con limite de potencia de 85 W.
+- GPU recomendadas: no disponible; la unica referencia empirica es Strix Halo en runners DevLab Dispatch. No hay datos para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no disponible; el dispositivo declarado es `amdgpu://` y no se menciona soporte CUDA.
+- Opciones de despliegue: `loom-serve` (hrx-loom 0.3.0 o build desde loom-port `85a695125d` con Bazel) y Lemonade (`lemonade pull`). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: decode de 25,0 tok/s en prompt corto, 24,6 tok/s a 2k y 22,0 tok/s a 32k; prefill de 1133,8 tok/s a 1k, 1153,5 tok/s a 2k, 1135,8 tok/s a 8k, 1034,7 tok/s a 16k y 826,6 tok/s a 32k.
+- Concurrencia: 1 peticion simultanea; la fila de 4 streams no se midio.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este paquete (Loom) | llama.cpp ROCm b1410 (mismo GGUF) | Checkpoint GGUF de origen |
+| Aspecto | Este paquete (Loom) | Mismo GGUF en llama.cpp ROCm b1412 | Checkpoint GGUF base AtomicChat |
 |---|---|---|---|
-| Formato | `.loom` + `model.json` | GGUF Q8_0 | GGUF Q8_0 |
-| Runtime | Loom / hrx-loom | llama.cpp | llama.cpp, Loom u otros |
-| Contexto | 40.960 tokens | 65.536 tokens configurados (`-c 65536`) | No disponible |
-| Decode (prompt corto) | 24,8 tok/s | ~25,0 tok/s (margen -1 %) | No disponible |
-| Prefill (1k) | 1.135,8 tok/s | ~1.051 tok/s (margen +8 %) | No disponible |
-| Licencia | MIT | MIT (llama.cpp) | MIT (segun el paquete) |
-| Disponibilidad | 135 descargas, 0 likes | Ampliamente disponible | Repositorio AtomicChat |
+| Formato | Programas `.loom` + `model.json` | GGUF directo | GGUF (`Q8_0`) |
+| Runtime | hrx-loom / loom-serve (borrador) | llama.cpp ROCm | Cualquier runtime GGUF compatible |
+| Decode, prompt corto | 25,0 tok/s | referencia (+0 %) | no disponible |
+| Decode, 32k | 22,0 tok/s | referencia (-1 %) | no disponible |
+| Prefill, 2k | 1153,5 tok/s | referencia (+4 %) | no disponible |
+| Prefill, 32k | 826,6 tok/s | referencia (-16 %) | no disponible |
+| Contexto por peticion | 40.960 tokens | 65.536 configurados | no disponible |
+| Concurrencia | 1 | `-np 1` en el benchmark | no disponible |
+| Entrada de imagen | no soportada por Loom | no disponible | soportada segun la model card |
+| Licencia | MIT | MIT (llama.cpp) | MIT |
+| Estado | Runtime en borrador, gates de correctitud sin evidencia | Version estable publicada | Publicado en Hugging Face |
 
-No se dispone de datos para comparar con otros modelos de generacion de imagen de tamano o categoria similares.
+No se dispone de datos de otros modelos de la misma categoria para comparar parametros, contexto o calidad.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde el commit `c78994a957` de loom-port.
-- La entrada de imagen no esta soportada por Loom, aunque el modelo original si la tenga; el paquete se expone como preset de chat.
-- Concurrencia de una sola peticion: no apto para cargas con multiples usuarios simultaneos sin escalado externo.
-- Tool calling, razonamiento, modo thinking y muestreo figuran como "no determinado" en la model card.
-- Las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "no evidence": no hay evidencia publicada de que los kernels generados coincidan con la implementacion de referencia de llama.cpp.
-- El modelo base es una variante "Uncensored": conviene revisar las politicas de contenido aplicables antes de usarlo en produccion.
-- No hay informacion sobre sesgos, idiomas soportados, riesgo de alucinacion ni datos de entrenamiento del modelo base.
-- La licencia MIT se declara en el paquete; no se detallan restricciones adicionales del checkpoint de origen.
-- El repositorio reporta 0,0 GB de tamano, por lo que no se puede verificar el peso real de los artefactos desde los metadatos.
+- Runtime en borrador: los programas provienen de loom-port `85a695125d` y las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servirlos; hay que compilar `loom-serve` desde ese commit con Bazel.
+- Ausencia de evidencia de correctitud: los gates `kernel_tests`, `golden` y `compare` figuran como "sin evidencia" y el gate `kl` aparece incompleto en la model card; no hay verificacion publicada de que la salida coincida con la referencia de llama.cpp.
+- Sin benchmarks de calidad: no hay resultados de MMLU, HumanEval, GSM8K ni similares para el modelo subyacente en la informacion proporcionada.
+- Capacidades sin determinar: tool calling, modo thinking/razonamiento y muestreo figuran como "no determinado", por lo que no deben asumirse en produccion.
+- Entrada de imagen no soportada por Loom aunque el modelo upstream la tenga: la funcionalidad multimodal queda fuera en este paquete.
+- Concurrencia limitada a 1 peticion y salida maxima de 4.096 tokens: no apto para servicios multiusuario sin escalado externo.
+- Caida de rendimiento en contextos largos: el prefill a 32k queda un 16 % por debajo de llama.cpp y el margen empeora al crecer el documento.
+- Dependencia de hardware AMD: el dispositivo declarado es `amdgpu://`; no hay informacion de soporte en NVIDIA ni en CPU.
+- Repositorio sin pesos: el tamano de 0,0 GB indica que solo contiene programas y tarjeta, no el GGUF; el despliegue depende de descargar el checkpoint base por separado.
+- Licencia MIT declarada, sin restricciones comerciales explicitas en la informacion disponible, pero el nombre del checkpoint incluye "Uncensored", lo que implica ausencia de filtros de seguridad y riesgo de generar contenido inapropiado; conviene evaluar requisitos regulatorios antes de uso en produccion.
+- Sesgos conocidos y riesgo de alucinacion: no disponibles; no hay evaluaciones publicadas.
+- Idiomas soportados: no disponibles.
+- Advertencia de seguridad de la propia model card: los programas se generaron con loom-port sin LLM en el bucle; no hay auditoria de seguridad de los kernels generados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/loom-draft/AtomicChat-FLUX-3-Image-Klein-pup-Uncensored-loom
-- Modelo base: https://huggingface.co/AtomicChat/FLUX-3-Image-Klein-pup-Uncensored-GGUF
-- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
+- Checkpoint base GGUF: https://huggingface.co/AtomicChat/FLUX-3-Image-Klein-pup-Uncensored-GGUF
+- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Generador loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
-- Lemonade: https://lemonade-server.ai/docs/guide/install/
-- Ejecucion de benchmarks (DevLab Dispatch run 49990512135): https://github.com/loom-fun/loom-port/actions/runs/49990512135
-
-Nota: las busquedas web devolvieron unicamente resultados sobre Loom (la aplicacion de grabacion de pantalla) y la marca de ropa Loom, sin relacion con este runtime de inferencia; no se han incluido por no ser relevantes.
+- Documentacion de Lemonade: https://lemonade-server.ai/docs/guide/install/
+- Ejecucion del benchmark (DevLab Dispatch run 50526158043): https://github.com/loom-fun/loom-port/actions/runs/50526158043
+- `info.json` con throughput bruto y fuentes de medicion: https://huggingface.co/loom-draft/AtomicChat-FLUX-3-Image-Klein-pup-Uncensored-loom/blob/main/info.json

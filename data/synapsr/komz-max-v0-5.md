@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Komz Max v0.5 es un modelo de reconocimiento automático del habla (ASR) especializado en bretón (incluidos los cuatro dialectos, con énfasis en gwenedeg/vannetais) y francés, desarrollado por Synapsr dentro de la familia Komz. Se distribuye como un fine-tune de `whisper-large-v3-turbo` convertido a CTranslate2 y empaquetado para su uso directo con `faster-whisper`, lo que permite una integración inmediata en pipelines de transcripción en producción.
+Komz Max v0.5 es un modelo de reconocimiento automático del habla (ASR) especializado en bretón (incluidos los cuatro dialectos, con atención particular al gwenedeg o vannetais) y en francés, desarrollado por Synapsr dentro de la familia Komz. Se trata de un fine-tuning de whisper-large-v3-turbo convertido a CTranslate2 y distribuido en formato faster-whisper, por lo que funciona como reemplazo directo en pipelines existentes de faster-whisper sin cambios de API.
 
-El modelo aborda un nicho con poca cobertura de calidad: la transcripción de bretón hablado, una lengua regional con recursos limitados y variación dialectal fuerte. Frente al modelo base de Whisper y a otros fine-tunes públicos, el autor reporta mejoras sustanciales en WER y CER sobre conjuntos de evaluación independientes, tanto en bretón rural como en gwenedeg ciego y en radio francesa bilingüe.
+El modelo resuelve un problema concreto: la transcripción fiable de audio en bretón, una lengua de bajos recursos con muy poca cobertura en los sistemas ASR generalistas, manteniendo además un rendimiento sólido en francés para escenarios bilingües (radio, entrevistas, medios públicos). Se publica en FP16 (1,62 GB) e INT8 (819 MB), con licencia MIT, lo que facilita su integración tanto en servidores como en equipos modestos.
 
-La versión 0.5 se presenta como el "flagship" de la familia en el momento de su publicación, con pesos en FP16 (1,62 GB) e INT8 (819 MB) y licencia MIT, lo que facilita su uso comercial. El propio autor señala que existe una versión posterior (`komz-max-v1`) con mejores métricas, por lo que v0.5 debe considerarse una referencia intermedia dentro de la evolución del proyecto.
+Es relevante ahora porque el autor lo ha marcado como versión archivada: existe una versión posterior (komz-max-v1.1) con mejoras sustanciales (Selaou 12,55 %, Public Gold 33,29 %, Vannetais 10,30 % y 9 veces menos alucinaciones RAW). v0.5 se conserva por reproducibilidad, pero para proyectos nuevos se recomienda migrar a v1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) fine-tuneado desde `whisper-large-v3-turbo`, convertido a CTranslate2 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio estándar de Whisper, 30 s por segmento) |
+| Arquitectura | Whisper (encoder-decoder transformer) whisper-large-v3-turbo, convertido a CTranslate2 |
+| Parametros totales | no disponible (derivado de whisper-large-v3-turbo, ~809 M en el original; no confirmado en la ficha) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper, no confirmada en la ficha) |
 | Tipos de cuantizacion | FP16 (1,62 GB) e INT8 (819 MB) |
-| Idiomas soportados | bretón (br, incluidos dialectos gwenedeg/vannetais) y francés (fr) |
+| Idiomas soportados | bretón (br, incluidos gwenedeg/vannetais) y francés (fr) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (compatible con faster-whisper) |
-| Modelo base | Synapsr/komz-max-v0.4 |
-| Tamano del repositorio | 2,4 GB |
-| Libreria | faster-whisper |
-| Pipeline | automatic-speech-recognition |
+| Formato de pesos | CTranslate2 (model.bin), compatible con faster-whisper; tamano del repo 2,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `whisper-large-v3-turbo`, la variante reducida de Whisper large-v3 de OpenAI, y se fine-tunea sobre datos específicos de bretón y francés. La conversión a CTranslate2 permite ejecutar la inferencia con `faster-whisper`, reduciendo el consumo de memoria y aumentando el throughput frente a la implementación original de Whisper.
+El modelo parte de whisper-large-v3-turbo de OpenAI, un transformer encoder-decoder con decodificador reducido a 4 capas, y se ha ajustado (fine-tuning) sobre el checkpoint previo Synapsr/komz-max-v0.4. La conversión a CTranslate2 permite ejecutar inferencia con faster-whisper, con soporte de cuantización FP16 e INT8 y decodificación con beam search (los resultados publicados usan beam=5).
 
-El autor indica que los manifiestos de entrenamiento de Komz se verificaron con solapamiento cero (0/0) de hablante, episodio, audio y texto respecto a los conjuntos de evaluación, lo que refuerza la validez de las métricas reportadas. No se detallan en la información disponible el número de tokens de audio, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a ASR). Tampoco se documentan innovaciones arquitectónicas propias más allá del fine-tuning y la conversión a CTranslate2.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de audio de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente en ASR). Sí se documenta el uso de prompts de contexto (por ejemplo, prompt="Gwenedeg") para mejorar el reconocimiento del dialecto vannetais, y se menciona en la documentación del proyecto la existencia de datos de evaluación propios (Selaou) y de advertencias sobre contaminación con Common Voice 22.0 en versiones posteriores.
 
 ## Capacidades
 
-- Transcripción de voz a texto en bretón (los cuatro dialectos, con especial atención a gwenedeg/vannetais) y en francés.
-- Reconocimiento de audio bilingüe bretón/francés, con evaluación específica sobre radio francesa bilingüe.
-- Soporte de decodificación con beam search (`beam=5` en la configuración principal reportada) y `without_timestamps=True`.
-- Soporte de prompt inicial para sesgar el reconocimiento hacia una variante dialectal concreta (por ejemplo, `prompt=Gwenedeg` mejora las métricas en el conjunto Vannetais).
-- Compatibilidad directa con `faster-whisper` y CTranslate2, lo que permite su uso como reemplazo directo del modelo base.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción ASR.
+- Transcripción de voz a texto (speech-to-text) en bretón y francés, con soporte de los cuatro dialectos del bretón, incluido el gwenedeg/vannetais.
+- Reconocimiento bilingüe bretón-francés en audio de radio y medios.
+- Decodificación con beam search (beam=5 en los resultados publicados) y modo sin timestamps (without_timestamps=True en la configuración principal).
+- Soporte de prompts de contexto para sesgar el reconocimiento hacia un dialecto concreto (p. ej., prompt="Gwenedeg").
+- Ejecución en FP16 e INT8 mediante faster-whisper / CTranslate2.
+- No dispone de capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Transcripción de archivos de radio en bretón: el modelo está evaluado específicamente sobre radio bretona (Selaou-Expert-Clean, Selaou-Gold) con WER en torno al 14 %, lo que lo hace adecuado para digitalizar y buscar contenido de emisoras regionales.
-- Subtitulado de contenido audiovisual en bretón: la ventana de 30 s por segmento de Whisper y la salida con marcas de tiempo permiten generar subtítulos sincronizados para vídeo divulgativo o educativo en bretón.
-- Archivo y preservación lingüística: con WER del 37,40 % sobre Public Gold (archivos rurales BSDB/CRBC y Lingua Libre), el modelo sirve como primera pasada de transcripción en corpus dialectales que después se revisan manualmente.
-- Transcripción de gwenedeg/vannetais con prompt dialectal: el uso de `prompt=Gwenedeg` reduce el WER al 12,50 % en el conjunto ciego Vannetais, lo que lo hace útil para proyectos centrados en esa variante.
-- Atención al cliente o servicios públicos bilingües bretón/francés: el modelo transcribe audio en ambos idiomas, adecuado para sistemas de dictado o atención telefónica en regiones donde se usa el bretón.
-- Pipeline de ASR en producción con requisitos de memoria ajustados: la variante INT8 (819 MB) permite desplegar el modelo en servidores modestos o incluso en equipos locales con GPU consumer, manteniendo un WER muy cercano al de FP16 (14,42 % frente a 14,09 % en Selaou-Expert-Clean).
-- Evaluación comparativa de ASR para lenguas minoritarias: el modelo sirve como referencia pública (licencia MIT) para comparar avances en bretón frente a Whisper base u otros fine-tunes.
+- Archivado y transcripción de radio en bretón: el modelo está evaluado específicamente sobre audio de radio bretón (Selaou-Expert-Clean, Selaou-Gold), con WER en torno al 14 %, lo que lo hace adecuado para digitalizar emisiones de radios asociativas y medios en lengua bretona.
+- Subtitulado de contenido audiovisual bilingüe bretón-francés: su rendimiento en francés (WER 11,28 % en el test de radio francesa) permite procesar programas con intervenciones en ambos idiomas sin cambiar de modelo.
+- Procesamiento de dialecto vannetais: con el prompt "Gwenedeg" el WER baja a 12,50 % (CER 4,42 %) en el conjunto ciego de evaluación, por lo que es útil para entrevistas y grabaciones de hablantes de gwenedeg.
+- Integración en pipelines existentes de faster-whisper: al ser un modelo CTranslate2, se puede sustituir el checkpoint de Whisper por este sin reescribir el código de inferencia, manteniendo la API de faster-whisper.
+- Despliegue en equipos con recursos limitados: la variante INT8 (819 MB) permite ejecutar transcripción en CPU o GPU de gama media con una degradación mínima (WER 14,42 % frente a 14,09 % en FP16 en Selaou-Expert-Clean).
+- Investigación lingüística y corpus orales: la salida de transcripciones con CER bajo (7,54-7,76 % en los conjuntos Selaou) facilita la creación de corpus anotados para estudios del bretón.
+- Evaluación comparativa de ASR para lenguas de bajos recursos: sirve como línea base reproducible (el repositorio se mantiene intacto) frente a versiones posteriores de la familia Komz.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente). Configuración principal: FP16, beam=5, `without_timestamps=True`.
+Datos declarados por el autor (no verificados, `verified: false`). Configuración principal: FP16, beam=5.
 
-| Conjunto de evaluación | Segmentos | WER FP16 | CER FP16 | WER INT8 | CER INT8 |
-|---|---|---|---|---|---|
-| Selaou-Expert-Clean Breton Radio Test | 365 | 14,09 % | 7,58 % | 14,42 % | 7,76 % |
-| Selaou-Gold v1 Breton Radio Test | 410 | 14,11 % | 7,54 % | 14,42 % | 7,72 % |
-| Selaou-Vannetais-Eval Blind Gwenedeg (prompt=Gwenedeg) | 559 | 12,50 % | 4,42 % | 12,62 % | 4,50 % |
-| Selaou-Vannetais-Eval Blind Gwenedeg (default) | 559 | 13,28 % | 4,64 % | no disponible | no disponible |
-| Public Gold Breton Dev (Full) | 2.725 | 37,40 % | 20,09 % | 37,48 % | 20,23 % |
-| Public Gold Breton Dev (600 segs, paridad v4) | 600 | 39,15 % | 20,11 % | no disponible | no disponible |
-| Mozilla Common Voice 22.0 Breton Test (Full) | 2.865 | 5,55 % | 1,34 % | 5,37 % (beam=5) / 4,75 % (beam=1) | no disponible |
-| French Radio 20 Blind Bilingual Test | 20 | 11,28 % | 5,32 % | 11,47 % | 5,29 % |
+| Conjunto de evaluación | Métrica | FP16, beam=5 | INT8, beam=5 |
+|---|---|---|---|
+| Selaou-Expert-Clean Breton Radio (365 segs) | WER | 14,09 | 14,42 |
+| Selaou-Expert-Clean Breton Radio (365 segs) | CER | 7,58 | 7,76 |
+| Selaou-Gold v1 Breton Radio (410 segs) | WER | 14,11 | 14,42 |
+| Selaou-Gold v1 Breton Radio (410 segs) | CER | 7,54 | 7,72 |
+| Selaou-Vannetais-Eval Blind Gwenedeg (559 segs), prompt=Gwenedeg | WER | 12,50 | 12,62 |
+| Selaou-Vannetais-Eval Blind Gwenedeg (559 segs), prompt=Gwenedeg | CER | 4,42 | 4,50 |
+| Selaou-Vannetais-Eval Blind Gwenedeg (559 segs), default | WER | 13,28 | no disponible |
+| Selaou-Vannetais-Eval Blind Gwenedeg (559 segs), default | CER | 4,64 | no disponible |
+| Public Gold Breton Dev (2.725 segs; 91,8 % BSDB/CRBC + 7,7 % Lingua Libre) | WER | 37,40 | 37,48 |
+| Public Gold Breton Dev (2.725 segs) | CER | 20,09 | 20,23 |
+| Public Gold Breton Dev, subconjunto 600 segs (paridad v4) | WER | 39,15 | no disponible |
+| Mozilla Common Voice 22.0 Bretón (2.865 segs) | WER | 5,55 | 5,37 (beam=5); 4,75 (beam=1) |
+| Mozilla Common Voice 22.0 Bretón (2.865 segs) | CER | 1,34 | no disponible |
+| French Radio 20 Blind Bilingual (20 segs) | WER | 11,28 | 11,47 |
+| French Radio 20 Blind Bilingual (20 segs) | CER | 5,32 | 5,29 |
 
-El autor reporta además que, en el corte de 600 segmentos de Public Gold, v0.5 mejora a Komz Max v0.4 (46,03 % WER) en 6,88 puntos y a `Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton` (52,21 % WER / 29,79 % CER) en aproximadamente 13–15 puntos de WER y 9,7 puntos de CER. También advierte de un caveat sobre Common Voice 22.0 (posible contaminación en el conjunto de test) que debe tenerse en cuenta al interpretar el 5,55 % de WER.
+Nota: el autor advierte de una salvedad (caveat) respecto a Common Voice 22.0, por lo que esos resultados deben interpretarse con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,6 GB en FP16 y 0,8 GB en INT8 para los pesos, más overhead de inferencia; en la práctica, menos de 3 GB en FP16 y menos de 2 GB en INT8 para audio de 30 s.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100, H100 y similares. También es viable en CPU con CTranslate2, aunque con mayor latencia.
-- Cabe en GPU consumer: sí, en modelos como GTX 1660, RTX 2060, RTX 3050 o superiores, especialmente en INT8.
-- Opciones de despliegue: `faster-whisper` (recomendado, es la librería declarada), CTranslate2 directamente, y servidores compatibles con faster-whisper (por ejemplo, contenedores de inferencia propios). No se menciona soporte nativo para vLLM, Ollama o TGI, que no están orientados a ASR.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB en FP16 y 0,8 GB en INT8 solo para los pesos; con overhead de runtime de faster-whisper, el consumo real es algo superior (del orden de 2-3 GB en FP16 y 1-1,5 GB en INT8, estimación orientativa no publicada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para FP16 (RTX 3050, RTX 4060, T4, L4); en INT8 puede ejecutarse incluso en CPU con un rendimiento razonable.
+- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer actuales, incluidas las de gama de entrada.
+- Opciones de despliegue: faster-whisper (librería nativa del modelo), CTranslate2 directamente, y servidores compatibles con la API de Whisper; no se mencionan vLLM, llama.cpp ni Ollama (no aplicables a este formato).
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | WER Public Gold | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | WER bretón (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Komz Max v0.5 | no disponible (Whisper large-v3-turbo) | 30 s por segmento | 37,40 % | MIT | Hugging Face |
-| Komz Max v0.4 | no disponible (Whisper large-v3-turbo) | 30 s por segmento | 46,03 % (600 segs) | MIT (según repo base) | Hugging Face |
-| Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton | no disponible (Whisper large-v3-turbo) | 30 s por segmento | 52,21 % | no disponible | Hugging Face |
-| Komz Max v1 | no disponible (Whisper large-v3-turbo) | 30 s por segmento | 33,84 % | no disponible | Hugging Face |
+| Komz Max v0.5 | Fine-tune de whisper-large-v3-turbo (CTranslate2) | br, fr | Selaou ~14,1 %; Public Gold 37,40 %; Vannetais 12,50 % (con prompt) | MIT | Hugging Face (archivado, se recomienda v1.1) |
+| Komz Max v1.1 | Versión posterior de la misma familia | br, fr | Selaou 12,55 %; Public Gold 33,29 %; Vannetais 10,30 %; 9× menos alucinaciones RAW | MIT (según la familia) | Hugging Face |
+| Komz Max v1 | Versión flagship posterior | br, fr | Public Gold 33,84 %; Selaou 13,55 %; Vannetais 10,09 %; FR 9,18 % | no disponible en la información | Hugging Face |
+| whisper-large-v3-turbo (OpenAI) | Modelo base | multilingüe (incluye br) | no disponible | MIT | Hugging Face / OpenAI |
 
-Los datos de v0.4 y del modelo de Bretagne provienen de la propia model card de v0.5; los de v1 provienen del aviso de nueva versión incluido en la misma model card. No se dispone de comparativas con Whisper large-v3-turbo original en los conjuntos de evaluación del autor.
+No se dispone de datos de benchmarks de whisper-large-v3-turbo en bretón en la información proporcionada para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Las métricas de benchmarks están declaradas por el autor y marcadas como no verificadas (`verified: false`); conviene validarlas en el dominio de uso concreto.
-- El autor advierte de un caveat de contaminación en Mozilla Common Voice 22.0, por lo que el WER de 5,55 % debe interpretarse con cautela.
-- El WER sobre Public Gold (37,40 %) es notablemente alto en comparación con los conjuntos de radio (≈14 %), lo que indica que el rendimiento depende fuertemente del dominio y del dialecto.
-- El modelo está especializado en bretón y francés; no se garantiza un rendimiento aceptable en otros idiomas.
-- No se documentan sesgos específicos, pero al ser un fine-tune de Whisper hereda los sesgos y errores del modelo base.
-- Riesgo de alucinación en segmentos de audio con ruido, silencios largos o habla solapada, comportamiento típico de Whisper.
-- La licencia MIT permite uso comercial, pero el modelo base (Whisper) tiene su propia licencia que conviene revisar antes de redistribuir.
-- Existe una versión posterior (`komz-max-v1`) con mejores métricas; v0.5 puede quedar obsoleta para nuevos despliegues.
+- Versión archivada: el propio autor indica que v0.5 está superada por komz-max-v1.1 y recomienda esta última para proyectos nuevos; v0.5 solo se mantiene por reproducibilidad.
+- Resultados no verificados: todos los benchmarks del model-index tienen `verified: false` y proceden del autor.
+- Caveat de Common Voice 22.0: el autor advierte explícitamente de una salvedad en la evaluación sobre CV22, por lo que el WER de 5,55 % no debe tomarse como comparable sin revisar dicha advertencia.
+- Riesgo de alucinación: la documentación de versiones posteriores menciona la reducción de alucinaciones RAW (9× menos en v1.1), lo que implica que v0.5 presenta una tasa de alucinaciones mayor en audio difícil o con ruido.
+- Diferencia grande entre conjuntos: el WER en Public Gold (37,40 %) es muy superior al de Selaou (~14 %), lo que sugiere sensibilidad a la variabilidad de dominio, calidad de audio y mezcla de fuentes.
+- Cobertura lingüística limitada: solo bretón y francés; no está pensado para otros idiomas ni para traducción.
+- Dependencia del prompt para dialectos: el mejor resultado en vannetais requiere pasar el prompt "Gwenedeg"; sin él el WER empeora (13,28 % frente a 12,50 %).
+- Licencia MIT: permisiva para uso comercial, pero el modelo base whisper-large-v3-turbo también es MIT, por lo que no hay restricciones adicionales conocidas.
+- No apto para tareas fuera de ASR: no genera texto libre, no hace razonamiento ni tool calling.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Synapsr/komz-max-v0.5
-- Modelo base: https://huggingface.co/Synapsr/komz-max-v0.4
-- Versión posterior: https://huggingface.co/Synapsr/komz-max-v1
-- Proyecto Komz: https://komz.synapsr.io
-- faster-whisper (repositorio): https://github.com/SYSTRAN/faster-whisper
-- Modelo comparado de Bretagne: https://huggingface.co/Bretagne/whisper-large-v3-turbo-audio_breton-transcription_breton
+- Versión recomendada: https://huggingface.co/Synapsr/komz-max-v1.1
+- Versión flagship v1: https://huggingface.co/Synapsr/komz-max-v1
+- Versión base v0.4: https://huggingface.co/Synapsr/komz-max-v0.4
+- Colección Komz: https://huggingface.co/collections/Synapsr/komz-breton-speech-to-text-6b12d00fc342c49b1d325f03
+- Sitio del proyecto: https://komz.synapsr.io
+- faster-whisper: https://github.com/SYSTRAN/faster-whisper

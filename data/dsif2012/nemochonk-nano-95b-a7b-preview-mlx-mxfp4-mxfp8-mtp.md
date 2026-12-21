@@ -2,108 +2,101 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP es una conversión cuantizada para Apple Silicon (formato MLX) del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario dsif2012. Se trata de un modelo de lenguaje de arquitectura híbrida MoE con 95.000 millones de parámetros totales y 7.000 millones activos, pensado para inferencia local en equipos Mac con memoria unificada de 96 GB o superior.
+NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP es una conversion a formato MLX para Apple Silicon del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral AI, publicada por el usuario dsif2012. Se trata de un modelo MoE hibrido de 95.000 millones de parametros totales con 7.000 millones activos, disenado para inferencia en texto sobre hardware Apple (Mac con chip de la serie M). La conversion preserva los 512 expertos enrutados por capa en MXFP4 nativo sin perdida, cuantiza las proyecciones densas a MXFP8 y conserva la cabeza MTP nativa de profundidad 3 para decodificacion especulativa.
 
-La conversión preserva los 512 expertos enrutados por capa MoE en MXFP4 nativo sin pérdida (repack bit-exacto desde OCP MXFP4), cuantiza las proyecciones densas, GDP, DSA y la cabeza LM a MXFP8 (bloque 32, UE8M0) y conserva la cabeza MTP nativa de profundidad 3 para decodificación especulativa. El resultado ocupa 51,9 GiB en 13 shards y elimina los tensores del codificador de visión (~3,11 GiB) para inferencia solo de texto.
-
-Su relevancia radica en que permite ejecutar un modelo de 95B en un Mac Studio de 128 GB con velocidades de decodificación de entre 69 y 95,8 tok/s según el motor y el modo de decodificación especulativa, algo inalcanzable con cuantizaciones genéricas de 4 bits que degradarían los expertos ya nativos en 4 bits.
+El modelo resuelve el problema de ejecutar un MoE de gran escala en memoria unificada de Mac sin degradar la fidelidad de los pesos: los expertos ya venian en MXFP4 de origen, por lo que recuantizarlos a 6 bits anadiria unos 22 GiB sin ganancia de calidad. El resultado ocupa 51,9 GiB en disco (13 shards, 1.546 tensores) y esta pensado para Mac de 96 GB o superiores (128 GB ideal). Es relevante porque permite inferencia local de un modelo de 95B con decodificacion especulativa nativa en equipos de escritorio Apple, algo poco habitual en esta categoria de tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 32 capas GDP (num_householder=3) + 8 capas DSA (topk=2048, NoPE, MQA 16:1), 3-stream Wide Residual, 4 FFN densas con squared-ReLU, 30 capas Latent MoE (512 expertos, top-10, latente de 768 dimensiones) |
-| Parametros totales | 95B (según nombre del modelo; recuento sin verificar) |
-| Parametros activos | 7B (según nombre del modelo) |
-| Longitud de contexto | No disponible explícitamente; las capas DSA usan topk=2048 con atención dispersa |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados, group_size=32, bits=4) + MXFP8 (proyecciones densas/GDP/DSA/LM-head, group_size=32, bits=8, UE8M0); embed_tokens y routers MoE en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight (etiquetada como "other") |
-| Formato de pesos | safetensors (MLX), 13 shards, 1.546 tensores, 51,9 GiB |
+| Arquitectura | Hibrida: 32 capas GDP (`num_householder=3`) + 8 capas DSA (`topk=2048`, NoPE, MQA 16:1), 3-stream Wide Residual, 4 FFN densas squared-ReLU, 30 capas Latent MoE |
+| Parametros totales | 95B (aproximado, segun nombre del modelo) |
+| Parametros activos | 7B (aproximado, segun nombre del modelo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados, group_size=32, 4 bits), MXFP8 (proyecciones densas/GDP/DSA/LM-head, group_size=32, 8 bits), BF16 (embeddings y routers MoE) |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight (licencia "other") |
+| Formato de pesos | safetensors (MLX), 13 shards, 1.546 tensores |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida que combina capas GDP (con `num_householder=3`) y capas DSA (atención dispersa con `topk=2048`, sin codificación posicional y MQA con ratio 16:1). Incluye un bloque 3-stream Wide Residual, cuatro FFN densas con activación squared-ReLU y 30 capas Latent MoE con 512 expertos enrutados, top-10 y dimensión latente de 768. La cabeza MTP nativa tiene profundidad 3 y se conserva bajo el prefijo `mtp.*` para decodificación especulativa.
+La arquitectura es un transformer hibrido MoE con dos tipos de capas de atencion: 32 capas GDP (Gated Delta Product, con `num_householder=3`) y 8 capas DSA (Deep Sparse Attention, con `topk=2048`, sin positional encoding y MQA con ratio 16:1). Incluye un bloque de 3-stream Wide Residual, 4 FFN densas con activacion squared-ReLU y 30 capas Latent MoE con 512 expertos enrutados, top-10 y dimension latente de 768. La cabeza MTP (Multi-Token Prediction) nativa tiene profundidad 3 y contiene una capa DSA mas una Latent MoE de 512 expertos en MXFP4.
 
-No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO). La conversión realizada por dsif2012 es un repack sin pérdida de los expertos desde OCP MXFP4 (`uint8` E2M1 + `uint8` UE8M0) a `QuantizedSwitchLinear` de MLX con `mode="mxfp4"`, con diferencia máxima absoluta de 0,0 frente a la referencia FP32. Las proyecciones no expertas se cuantizan con `mx.quantize` a MXFP8. El tokenizador es `tekken.json` original con la plantilla de chat de Mistral V15, verificado token a token frente a `mistral_common` V15.
+El proceso de conversion parte de `mistralai/NemoChonk-Nano-95B-A7B-Preview` (58,98 GiB, 60.861 tensores). Los expertos enrutados se reempaquetan sin perdida desde OCP MXFP4 (`uint8` E2M1 + `uint8` UE8M0) a `QuantizedSwitchLinear` de MLX con `mode="mxfp4"`, `group_size=32` y `bits=4`, con diferencia maxima absoluta de 0,0 frente a la referencia FP32. Las proyecciones densas, GDP, DSA y LM-head se cuantizan con `mx.quantize(..., group_size=32, bits=8, mode='mxfp8')`. Los embeddings y los routers MoE se mantienen en BF16. Se omiten los tensores del codificador de vision (`vision_encoder.*`, `patch_merger.*`, `vision_language_adapter.*`, unos 3,11 GiB) para inferencia solo de texto. El tokenizador es el original `tekken.json` con la plantilla de chat de Mistral V15, verificado con coincidencia token a token frente a `mistral_common` V15.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y otros idiomas (idiomas exactos no disponibles).
-- Razonamiento y matemáticas (el ejemplo de uso incluido es "What is 17 * 23?").
-- Decodificación especulativa nativa mediante la cabeza MTP de profundidad 3, con ganancias de hasta 1,38× en velocidad de decodificación.
-- Atención dispersa DSA con `topk=2048`, adecuada para contextos largos con crecimiento reducido de la caché KV.
-- Compatible con `mlx-lm` (línea base) y `oMLX` (con decodificación especulativa MTP nativa).
-- No incluye capacidades de visión: los tensores del codificador visual fueron omitidos en esta conversión.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno en modo solo texto (el codificador de vision fue omitido en esta conversion).
+- Razonamiento y generacion de codigo, segun las capacidades heredadas del modelo base de Mistral.
+- Decodificacion especulativa nativa mediante la cabeza MTP de profundidad 3 conservada bajo `mtp.*`, compatible con `oMLX`; `mlx-lm` la ignora automaticamente en `sanitize()`.
+- Atencion dispersa DSA con `topk=2048` y MQA 16:1, que reduce el crecimiento de la KV cache en contextos largos.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac Studio: ejecutar el modelo en un Mac Studio M5 Max de 128 GB con `mlx-lm` o `oMLX`, obteniendo entre 69 y 95,8 tok/s de decodificación en contexto corto. Es adecuado porque el checkpoint está optimizado para memoria unificada de Apple Silicon y cabe en ~52 GiB.
-- Decodificación especulativa de alto rendimiento: activar `mtp_enabled: true` con `mtp_draft_tokens` 1 o 2 en `oMLX` para alcanzar 95,8 tok/s, un 38% más que la línea base sin MTP.
-- Procesamiento de documentos largos con atención dispersa: aprovechar las capas DSA con `topk=2048` para tareas de needle-in-a-haystack y recuperación en contextos extensos, donde la caché KV crece muy poco (prefill medido de 1.547,7 tok/s en 2.751 tokens con 100% de recall).
-- Asistentes conversacionales privados sin conexión: desplegar el modelo en local para conversaciones multi-turno sin enviar datos a la nube, gracias a su formato MLX y a la ausencia de dependencias de servidores externos.
-- Evaluación de arquitecturas MoE híbridas: usar el checkpoint como referencia para investigar el comportamiento de capas GDP, DSA y Latent MoE con 512 expertos en hardware consumer de Apple.
-- Integración en pipelines de desarrollo con `mlx-lm`: generar texto desde línea de comandos con `python -m mlx_lm generate` para pruebas rápidas de prompting y temperatura.
-- Comparación de variantes de cuantización: el autor publica cuatro builds (MXFP4+MXFP8 y MXFP4+BF16, en versiones Preview y Uncensored) para evaluar el equilibrio entre tamaño en disco y fidelidad.
+- Inferencia local en Mac de escritorio: ejecutar un MoE de 95B (7B activos) en un Mac Studio de 96 o 128 GB con `mlx-lm` o `oMLX`, aprovechando la memoria unificada y el limite de GPU cableada de macOS (~75% de la RAM).
+- Generacion de texto de larga duracion con contexto extenso: la atencion DSA con `topk=2048` y MQA 16:1 mantiene un crecimiento de KV cache muy reducido, lo que permite sesiones largas sin agotar la memoria.
+- Decodificacion especulativa en produccion local: con `oMLX` y MTP activado se puede acelerar el decode respecto al modo baseline de `mlx-lm`, util para asistentes interactivos.
+- Prototipado de agentes y pipelines de razonamiento: al ser un MoE con solo 7B activos, el coste por token es bajo en relacion con el total de parametros, adecuado para iterar en local antes de desplegar.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece variantes MXFP4+MXFP8 (51,9 GiB) y MXFP4+BF16 (55,7 GiB), lo que permite medir el impacto de la cuantizacion de las proyecciones densas en calidad y velocidad.
+- Investigacion sobre arquitecturas hibridas GDP+DSA: el checkpoint permite estudiar el comportamiento de capas Gated Delta Product y Deep Sparse Attention en un modelo de escala 95B.
+- Reproduccion de conversaciones con plantilla Mistral V15: el tokenizador `tekken.json` y la plantilla de chat verificados frente a `mistral_common` facilitan la integracion en aplicaciones que ya usan el ecosistema Mistral.
 
 ## Benchmarks y rendimiento
 
-Medidos en un Mac Studio M5 Max (128 GB) con el build `Uncensored-MXFP4-MXFP8-MTP` (el autor advierte de que otros servicios locales estaban residentes durante las pruebas):
+Medidos en un Apple Mac Studio M5 Max con 128 GB de RAM ejecutando `Uncensored-MXFP4-MXFP8-MTP` (con otros servicios locales residentes durante las pruebas):
 
-| Motor / Modo | Contexto | Prefill | Decode | Memoria Metal pico |
+| Motor / modo | Contexto | Prefill | Decode | Memoria Metal pico |
 |---|---|---:|---:|---:|
-| `mlx-lm` (línea base) | Corto | 105,8 tok/s | 72,8 tok/s | 50,3 GiB (54,0 GB) |
-| `oMLX` (`mtp_enabled=False`) | Corto | — | 69,2 tok/s | 50,4 GiB |
-| `oMLX` (`mtp_enabled=True, depth=1`) | Corto | — | 95,8 tok/s (1,38×) | 52,1 GiB |
-| `oMLX` (`mtp_enabled=True, depth=2`) | Corto | — | 95,6 tok/s (1,38×) | 52,1 GiB |
-| `oMLX` (`mtp_enabled=True, depth=3`) | Corto | — | 91,6 tok/s (1,32×) | 52,1 GiB |
-| DSA dispersa needle-in-a-haystack (S > topk=2048) | 2.751 tok | 1.547,7 tok/s | 53,2 tok/s | 52,2 GiB (100% recall) |
+| `mlx-lm` (baseline, PR #2203) | Corto | 105,8 tok/s | 72,8 tok/s | 50,3 GiB (54,0 GB) |
+| `oMLX` (PR #6564, `mtp_enabled=False`) | Corto | no disponible | 69,2 tok/s | 50,4 GiB |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint ocupa 51,9 GiB en disco; el pico de memoria Metal medido es de 50,3–52,2 GiB.
-- Mac recomendados: 96 GB o superior, con 128 GB como configuración ideal, asumiendo el límite por defecto de memoria cableada a GPU de macOS (~75% de la RAM: 96 GB → ~72 GB, 128 GB → ~96 GB).
-- No cabe en GPU consumer NVIDIA de 24 GB ni en Mac de 64 GB.
-- Motores de despliegue: `mlx-lm` (rama con soporte NemoChonk, PR ml-explore/mlx-lm#2203) y `oMLX` (rama `feat/nemochonk-support`, PR jundot/omlx#6564).
-- Throughput: 69,2–95,8 tok/s en decodificación en contexto corto; prefill de 105,8 tok/s en contexto corto y 1.547,7 tok/s en el caso DSA dispersa.
-- Latencia: no disponible de forma explícita.
-- Tiempo de conversión: ~92 s en M5 Max con conversión streaming mmap.
+- VRAM/RAM estimada: 51,9 GiB en disco para la variante MXFP4+MXFP8; pico de memoria Metal medido de 50,3-50,4 GiB.
+- Mac recomendado: 96 GB o superior; 128 GB ideal. Se asume el limite de GPU cableada por defecto de macOS (~75% de la RAM: 96 GB da ~72 GB y 128 GB da ~96 GB).
+- Variante MXFP4+BF16: 55,7 GiB en disco, tambien para 96 GB+ (128 GB ideal).
+- No cabe en GPUs consumer de 24 GB ni en Mac de 48 o 64 GB; para esos equipos el autor publica builds `oQ2e` (~36 GiB, 48/64 GB) y `oQ3e` (~47 GiB, 64 GB) con vision y MTP nativo.
+- Opciones de despliegue: `mlx-lm` (requiere el PR ml-explore/mlx-lm#2203) y `oMLX` (requiere el PR jundot/omlx#6564, con decodificacion especulativa MTP nativa y rollback de estado GDP sin recomputo).
+- Throughput medido: 72,8 tok/s de decode en `mlx-lm` y 69,2 tok/s en `oMLX` sin MTP; prefill de 105,8 tok/s en `mlx-lm` a contexto corto.
+- Tiempo de conversion: ~92 s en un M5 Max mediante mmap en streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | Tamaño en disco | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP (este) | 95B totales / 7B activos | MXFP4 expertos + MXFP8 densos | 51,9 GiB | mistral-5-ecosystem-open-weight | Apple Silicon (MLX) |
-| NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-BF16-MTP | 95B / 7B activos | MXFP4 expertos + BF16 densos | 55,7 GiB | mistral-5-ecosystem-open-weight | Apple Silicon (MLX) |
-| NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP | 95B / 7B activos | MXFP4 expertos + MXFP8 densos | 51,9 GiB | mistral-5-ecosystem-open-weight | Apple Silicon (MLX) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B / 7B activos | Nativa (MXFP4 + BF16) | 58,98 GiB | mistral-5-ecosystem-open-weight | Multiplataforma |
-
-No se dispone de datos de benchmarks de calidad para comparar el rendimiento frente a modelos de otros fabricantes de tamaño similar.
+| NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP (este) | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight | Hugging Face, MLX | Solo texto, MTP nativo, 51,9 GiB |
+| NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-BF16-MTP | 95B / 7B activos | no disponible | mistral-5-ecosystem-open-weight | Hugging Face, MLX | Variante con densas en BF16, 55,7 GiB, techo de fidelidad sin perdida |
+| NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | 95B / 7B activos | no disponible | mistral-5-ecosystem-open-weight | Hugging Face, oMLX | Build oficial con vision Pixtral y MTP, ~54 GiB, 96/128 GB |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B / 7B activos | no disponible | no disponible | Hugging Face | 58,98 GiB, 60.861 tensores, incluye codificador de vision |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no evaluado en la información disponible; se trata de un modelo Preview y no se publican benchmarks de calidad.
-- Contexto e idioma: la longitud máxima de contexto no está especificada; los idiomas soportados figuran como no disponibles.
-- Licencia: `mistral-5-ecosystem-open-weight` (etiquetada como "other"); es necesario revisar el archivo LICENSE.md del repositorio para conocer las restricciones de uso comercial.
-- Solo texto: los tensores del codificador de visión fueron omitidos, por lo que no hay capacidades multimodales en este build.
-- Requiere versiones específicas de software: `mlx-lm` y `oMLX` con soporte para la arquitectura NemoChonk (ramas de PR aún no fusionadas en el momento de la publicación).
-- El recuento de parámetros del nombre (95B/7B) no está verificado por la plataforma; no debe inferirse VRAM a partir de él.
-- Las mediciones de rendimiento se realizaron con otros servicios residentes en la máquina, por lo que pueden variar en condiciones limpias.
-- El modelo base es una versión Preview, sujeta a cambios y sin garantías de estabilidad para producción.
-- Descargas: 0 en el momento de la consulta; el ecosistema de herramientas es incipiente.
+- El modelo es solo texto: se omitieron los tensores del codificador de vision, por lo que no admite entrada de imagenes.
+- Requiere versiones especificas de las librerias: `mlx-lm` con el PR #2203 o `oMLX` con el PR #6564; sin ellas la arquitectura `nemochonk` no se carga.
+- La licencia `mistral-5-ecosystem-open-weight` es una licencia "other" con condiciones propias; es necesario revisar `LICENSE.md` antes de cualquier uso comercial.
+- Riesgo de alucinacion y sesgos: no hay informacion publicada en la model card sobre evaluaciones de seguridad, sesgos o tasas de alucinacion.
+- Longitud de contexto e idiomas soportados no estan documentados en la informacion disponible.
+- Los datos de rendimiento se midieron en un M5 Max de 128 GB con otros servicios residentes, por lo que las cifras pueden variar en otros equipos.
+- El recuento de parametros no esta verificado por Hugging Face; el tamano de 95B/7B procede del nombre del modelo y de la model card.
+- La cabeza MTP solo se aprovecha en `oMLX`; en `mlx-lm` se ignora, por lo que no hay ganancia de decodificacion especulativa en ese motor.
 
 ## Enlaces
 
-- Hugging Face (este build): https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP
+- Repositorio Hugging Face: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Build Uncensored-MXFP4-MXFP8-MTP: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP
-- Build Uncensored-MXFP4-BF16-MTP: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-BF16-MTP
-- Build Preview-MXFP4-BF16-MTP: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-BF16-MTP
-- PR de `mlx-lm`: https://github.com/ml-explore/mlx-lm/pull/2203
-- PR de `oMLX`: https://github.com/jundot/omlx/pull/6564
-- Rama de `mlx-lm` con soporte NemoChonk: https://github.com/dsif2012/mlx-lm/tree/add-nemochonk
-- Rama de `oMLX` con soporte NemoChonk: https://github.com/dsif2012/omlx/tree/feat/nemochonk-support
+- Variante Uncensored MXFP4+MXFP8: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP
+- Variante Uncensored MXFP4+BF16: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-BF16-MTP
+- Variante Preview MXFP4+BF16: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-BF16-MTP
+- Build oQ4e con vision y MTP: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+- Build oQ3e con vision y MTP: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-oQ3e-mtp
+- Build oQ2e con vision y MTP: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-oQ2e-mtp
+- Coleccion de 6 modelos: https://huggingface.co/collections/dsif2012/nemochonk-nano-95b-a7b-mlx-mtp-6b24355420354b8287418de9
+- PR de soporte en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2203
+- PR de soporte en oMLX: https://github.com/jundot/omlx/pull/6564
+- Repositorio oMLX: https://github.com/jundot/omlx

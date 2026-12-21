@@ -5,7 +5,7 @@
   "author": "cortex-ai-acri",
   "url": "https://huggingface.co/cortex-ai-acri/NOVA-Spark-7-950",
   "created_at": "2026-12-17T15:42:41.000Z",
-  "updated_at": "2026-12-17T15:42:42.000Z",
+  "updated_at": "2026-12-20T17:34:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",
@@ -145,7 +145,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": 7996156490,
   "parameters_human": "8.00B",
@@ -162,8 +162,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "cortex-ai-acri/Project-Spark-7-Ch-950",
+  "renamed_at": "2026-12-21T07:44:58.290Z",
   "benchmarks": [],
   "sources": []
 }

@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 409,
+  "downloads_30d": 413,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "TBnasa-1/vox-model",
+  "renamed_at": "2026-12-21T05:51:40.505Z",
   "benchmarks": [],
   "sources": []
 }

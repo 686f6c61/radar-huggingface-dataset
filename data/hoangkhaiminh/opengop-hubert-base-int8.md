@@ -2,113 +2,111 @@
 
 ## Resumen
 
-OpenGOP (`opengop-hubert-base-int8`) es un modelo de evaluacion de pronunciacion del ingles para hablantes no nativos, desarrollado por el usuario hoangkhaiminh y publicado bajo licencia Apache-2.0. Se construye sobre el backbone `facebook/hubert-base-ls960` de HuBERT, un transformer convolucional de audio preentrenado con aproximadamente 95 millones de parametros, y se distribuye en formato ONNX Runtime con cuantizacion selectiva INT8 para inferencia en CPU sin dependencias de Kaldi ni de PyTorch.
+OpenGOP (`opengop-hubert-base-int8`) es un modelo de evaluación automática de pronunciación en inglés para hablantes no nativos, desarrollado por el usuario hoangkhaiminh y publicado bajo licencia Apache-2.0. Se construye sobre el codificador HuBERT-Base de Facebook (`facebook/hubert-base-ls960`) y se distribuye en formato ONNX Runtime con cuantización selectiva INT8, lo que permite inferencia en CPU sin dependencias de Kaldi ni de PyTorch en tiempo de ejecución.
 
-El modelo resuelve la evaluacion de pronunciacion a multiples granularidades: fonema, palabra (con acento) y enunciado completo (precision, fluidez, prosodia y puntuacion total). Su propuesta diferencial es ofrecer un pipeline completamente libre de GPL y sin Kaldi, con un encoder INT8 de 122 MB y un modulo Mini-GOPT de 9,9 MB, lo que permite ejecucion en CPU de 2 vCPU con latencias medianas de 686 ms en x86 y 68-87 ms en Apple M1.
+El modelo evalúa la pronunciación a tres granularidades: fonema, palabra (incluyendo acento léxico) y enunciado completo (precisión, fluidez, prosodia y puntuación total), todo en una sola pasada de ONNX Runtime. Incorpora además indicaciones articulatorias orientadas a hablantes con L1 vietnamita y otros contextos de segunda lengua (ESL).
 
-Es relevante porque cubre un nicho practico (evaluacion automatica de pronunciacion para aprendizaje de ingles como segunda lengua) con una licencia permisiva y despliegue ligero, algo poco habitual en un area dominada por herramientas con dependencias GPL o modelos de mayor tamano.
+Su relevancia actual radica en que ofrece una alternativa completamente libre de GPL y de Kaldi para evaluación de pronunciación, con un tamaño reducido (~122 MB de codificador INT8 más ~10 MB del módulo Mini-GOPT) y latencias de ~690 ms en CPU x86 de 2 vCPU o ~70–90 ms en Apple M1, lo que lo hace viable para despliegues en servidor ligero, aplicaciones de aprendizaje de idiomas y entornos embebidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | HuBERT-Base (transformer convolucional de audio) con cuantizacion selectiva INT8 en ONNX Runtime |
-| Parametros totales | No disponible (backbone HuBERT-Base de ~95 M; el repo ocupa 0,2 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de audio; ventana de entrada no especificada) |
-| Tipos de cuantizacion | INT8 selectiva (encoder de 122,0 MB) y FP32 de referencia (377,9 MB) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | HuBERT-Base (transformer encoder) con cabeza CTC y módulo Mini-GOPT de 5 folds |
+| Parametros totales | no disponible (codificador INT8 ~122 MB; Mini-GOPT ~10 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio dependiente de la duración del enunciado) |
+| Tipos de cuantizacion | INT8 selectivo (ONNX); se documenta también FP32 y Full INT8 como referencias |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (ONNX Runtime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `facebook/hubert-base-ls960`, un backbone HuBERT-Base de tipo transformer convolucional de audio preentrenado sobre LibriSpeech. Sobre ese backbone se anade una cabeza CTC y un modulo denominado Mini-GOPT de 5 folds (9,9 MB) que produce las puntuaciones de pronunciation assessment. La inferencia se realiza en una sola pasada de ONNX Runtime sobre CPU, con cuantizacion selectiva INT8 que excluye las capas `Conv1d` de la cuantizacion: segun la model card, cuantizar esas capas provoca una caida de rendimiento (de 0,687 a 0,583 en PCC de fonema en HuBERT-Base).
+El modelo parte del codificador HuBERT-Base (`facebook/hubert-base-ls960`), un transformer preentrenado con objetivos de predicción enmascarada sobre unidades acústicas. Sobre él se añade una cabeza CTC y un módulo Mini-GOPT de 5 folds (~10 MB) que combina 52 características por fonema (CTC, GOP-AF y prosodia) con tramas acústicas SUPERB agrupadas por spans. La cuantización es selectiva: se cuantizan a INT8 los bloques del transformer pero se preservan en mayor precisión las capas `Conv1d`, ya que la cuantización completa de estas degrada notablemente la precisión (Phone PCC cae de 0,69 a 0,58 en HuBERT-Base).
 
-El entrenamiento utiliza `openslr/librispeech_asr` (train-clean-100, CC-BY-4.0) para el anclaje CTC y `mispeech/speechocean762` (CC-BY-4.0) para la evaluacion de pronunciacion, con el diccionario `cmusphinx/cmudict` (BSD-2-Clause). La model card menciona una funcion de perdida `ImbLoss` y un componente `GOP-AF` (Goodness of Pronunciation con ajuste de articulacion) que mejoran los resultados frente a MSE plano en el estudio de ablacion a 5 semillas. No se detalla el numero exacto de tokens de audio de entrenamiento ni si hubo etapas de RLHF o DPO (no aplica en un modelo de clasificacion de audio).
+Una innovación destacable es el cálculo exacto de GOP-AF con CTC prefix-suffix en $O(TL)$, que obtiene las $K$ verosimilitudes de deleción leave-one-out en una sola pasada forward+backward (diferencia máxima 0,0 frente al cálculo ingenuo $O(KTL)$), con una aceleración de ~25×–75× en CPU. El entrenamiento combina `LibriSpeech train-clean-100` (CC-BY-4.0) y `speechocean762` (CC-BY-4.0), sin datos de `L2-ARCTIC`, lo que permite generalización zero-shot a otros L1 no vistos. La pérdida del Mini-GOPT usa SmoothL1 ponderada por frecuencia inversa más pérdida PCC, con supervisión focal de acento multisílaba.
 
 ## Capacidades
 
-- Evaluacion de pronunciacion de ingles no nativo a nivel de fonema, palabra (incluido acento) y enunciado.
-- Puntuaciones de precision, fluidez, prosodia y total por enunciado.
-- Deteccion de errores de pronunciacion a nivel de fonema (MDD) con AUROC de 0,9457.
-- Salida de goodness of pronunciation (GOP) basada en alineamiento CTC.
-- Inferencia en CPU sin Kaldi, sin PyTorch y sin dependencias GPL.
-- Coaching articulatorio integrado para hablantes de vietnamita y L2 (segun la model card).
-- Ejecucion en navegador mediante variante WASM (`opengop-distilhubert-int8`).
-- No soporta generacion de texto, tool calling, agentes ni vision: es un modelo de clasificacion de audio.
+- Evaluación de pronunciación a nivel de fonema (Phone Accuracy PCC), palabra (Word Accuracy PCC) y enunciado (Accuracy, Fluency, Prosody y Total PCC).
+- Detección de errores de pronunciación a nivel de fonema (Mispronunciation Detection AUROC).
+- Puntuación de acento léxico y supervisión focal de acento multisílaba.
+- Cálculo de Goodness of Pronunciation (GOP) mediante CTC prefix-suffix exacto.
+- Inferencia en CPU con ONNX Runtime, sin Kaldi ni PyTorch en producción.
+- Indicaciones articulatorias integradas para hablantes con L1 vietnamita y contextos ESL.
+- Generalización zero-shot a acentos L1 no vistos en entrenamiento.
+- No dispone de tool calling, agentes, generación de texto ni capacidades multimodales; es un modelo específico de clasificación/evaluación de audio.
 
 ## Casos de uso
 
-- Evaluacion automatica de pronunciacion en plataformas de aprendizaje de ingles: el modelo puntua fonemas, palabras y enunciados completos en una sola pasada, lo que permite ofrecer feedback detallado al estudiante sin infraestructura GPU.
-- Correccion de acento y articulacion para hablantes de vietnamita: el coaching articulatorio integrado y el soporte L2 lo hacen adecuado para aplicaciones de ESL dirigidas a ese colectivo.
-- Deteccion de errores de pronunciacion en tiempo real en aplicaciones moviles: la variante DistilHuBERT INT8 (50,5 MB) con latencias de 52-61 ms en Apple M1 permite integrarse en apps de practica conversacional.
-- Evaluacion de candidatos en pruebas de nivel oral: el pipeline CPU-only con licencia Apache-2.0 facilita el despliegue en entornos corporativos sin dependencias GPL.
-- Investigacion en evaluacion de pronunciacion: el modelo sirve como baseline reproducible y libre de GPL frente a GOPT o WavLM, con resultados publicados en speechocean762.
-- Integracion en herramientas de transcripcion y analisis de habla: el encoder HuBERT-Base INT8 puede reutilizarse como extractor de caracteristicas de audio en pipelines de analisis fonetico.
-- Evaluacion offline en navegador: la variante WASM permite corregir pronunciacion localmente sin enviar audio a servidores, util en contextos de privacidad.
+- Aplicaciones de aprendizaje de inglés para hablantes no nativos: el modelo puntúa pronunciación a nivel de fonema, palabra y enunciado, permitiendo mostrar al usuario exactamente qué fonemas fallan y cómo mejorar la prosodia.
+- Evaluación automática de exámenes de speaking: con ~690 ms por enunciado en 2 vCPU, puede procesar lotes de grabaciones en servidores modestos para calificar pruebas de fluidez y precisión.
+- Coaching articulatorio para hablantes vietnamitas: las indicaciones específicas para L1 vietnamita permiten detectar errores típicos (como la deleción de consonantes finales) y ofrecer feedback dirigido.
+- Integración en plataformas web o móviles: el formato ONNX INT8 (~122 MB) y la variante DistilHuBERT (~50 MB) permiten despliegue en navegador (WASM) o en dispositivos con recursos limitados.
+- Detección de errores de pronunciación en tiempo real: el AUROC de 0,95 en detección de mispronunciación a nivel de fonema lo hace adecuado para sistemas de alerta inmediata durante la práctica oral.
+- Investigación en adquisición de segundas lenguas: la evaluación multi-granularidad y la generalización zero-shot a L1 no vistos facilitan estudios comparativos entre distintos acentos sin necesidad de reentrenar.
+- Pipelines de evaluación de calidad de TTS o doblaje: puede usarse para medir la naturalidad y corrección fonética de audio sintetizado en inglés.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en `speechocean762` (conjunto de test oficial, 125 hablantes no vistos). Los valores de INT8 selectiva se evaluan sobre n = 1.000 enunciados estratificados; FP32 y ablaciones sobre n = 400.
+Resultados declarados por el autor sobre `speechocean762` (test oficial, n=1.000 estratificado por hablante, 125 hablantes no vistos), inferencia ONNX INT8 selectivo en CPU:
 
 | Metrica | Valor |
 |---|---|
-| Phoneme Accuracy PCC (Selective INT8 ONNX) | 0,6662 |
-| Word Accuracy PCC (Selective INT8 ONNX) | 0,6442 |
-| Utterance Fluency PCC (Selective INT8 ONNX) | 0,8144 |
-| Utterance Prosodic PCC (Selective INT8 ONNX) | 0,8246 |
-| Utterance Total PCC (Selective INT8 ONNX) | 0,8000 |
-| Phoneme Mispronunciation Detection AUROC (<1.0) | 0,9457 |
+| Phoneme Accuracy PCC | 0,67 |
+| Word Accuracy PCC | 0,64 |
+| Utterance Accuracy PCC | 0,79 |
+| Utterance Fluency PCC | 0,81 |
+| Utterance Prosodic PCC | 0,82 |
+| Utterance Total PCC | 0,80 |
+| Phoneme Mispronunciation Detection AUROC (<1.0) | 0,95 |
 
-Comparativa declarada en la model card (seleccion):
+Comparativa declarada por el autor frente a otros sistemas (mismos datos, n=1.000 para INT8 selectivo, n=400 para FP32 y ablaciones):
 
-| Sistema | Licencia | Tamano (MB) | Phone PCC | Utt Total PCC |
-|---|---|---|---|---|
-| GOPT (LibriSpeech, ICASSP'22) | BSD | — | 0,612 | 0,742 |
-| Whisper-Base Audio-Only (INT8) | MIT | 25,9 | — | 0,700 |
-| WavLM-Base-Plus Audio-Only (INT8) | CC-BY-SA | 122,2 | — | 0,719 |
-| OpenGOP HuBERT-Base (FP32) | Apache-2.0 | 377,9 | 0,687 | 0,801 |
-| OpenGOP HuBERT-Base (Selective INT8) | Apache-2.0 | 122,0 | 0,666 | 0,800 |
-| OpenGOP DistilHuBERT (Selective INT8) | Apache-2.0 | 50,5 | 0,654 | 0,800 |
+| Sistema | Licencia | Tamano (MB) | Phone PCC | MDD AUROC | Utt Total PCC |
+|---|---|---|---|---|---|
+| GOPT (LibriSpeech, ICASSP'22) | BSD | — | 0,61 | — | 0,74 |
+| Whisper-Base Audio-Only (INT8) | MIT | ~26 | — | — | 0,70 |
+| WavLM-Base-Plus Audio-Only (INT8) | CC-BY-SA | ~122 | — | — | 0,72 |
+| OpenGOP HuBERT-Base (FP32) | Apache-2.0 | ~378 | 0,69 | 0,95 | 0,80 |
+| OpenGOP HuBERT-Base (Selective INT8) | Apache-2.0 | ~122 | 0,67 | 0,95 | 0,80 |
+| OpenGOP DistilHuBERT (Selective INT8) | Apache-2.0 | ~50 | 0,65 | 0,94 | 0,80 |
 
-Nota: los resultados INT8 de la model card no estan verificados (`verified: false`). La model card indica ademas que con el conjunto completo (n = 2.500) el ensemble de 5 folds en PyTorch alcanza 0,6723 en Phone PCC y 0,8034 en Utt Total para HuBERT-Base.
+Ablación de cuantización declarada por el autor: Full INT8 (incluyendo `Conv1d`) degrada Phone PCC de 0,69 a 0,58 y Utt Total PCC de 0,80 a 0,76 en HuBERT-Base; en DistilHuBERT, de 0,66 a 0,55 y de 0,81 a 0,74 respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: el encoder INT8 ocupa 122,0 MB y el modulo Mini-GOPT 9,9 MB; la variante DistilHuBERT INT8 ocupa 50,5 MB. No requiere GPU.
-- GPU recomendadas: no aplica; el modelo esta disenado para CPU. Puede ejecutarse en cualquier GPU via ONNX Runtime si se desea.
-- Cabe en GPU de consumo: si, aunque su proposito es CPU-only; tambien en Apple M1 (68-87 ms en HuBERT-Base, 52-61 ms en DistilHuBERT).
-- Opciones de despliegue: ONNX Runtime (CPU), variante WASM para navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de audio).
-- Latencia y throughput estimados: 686 ms medianos en 2 vCPU x86 (HuBERT-Base INT8) y 184 ms (DistilHuBERT INT8); 68-87 ms y 52-61 ms respectivamente en Apple M1.
+- VRAM/RAM estimada: ~122 MB para el codificador INT8 más ~10 MB del Mini-GOPT en HuBERT-Base; ~50 MB más ~10 MB en la variante DistilHuBERT.
+- GPU recomendadas: no requiere GPU; el modelo está optimizado para CPU con ONNX Runtime. Puede ejecutarse en cualquier GPU compatible con ONNX Runtime si se desea, pero no hay datos de rendimiento en GPU.
+- Cabe en cualquier equipo consumer: funciona en CPU x86 de 2 vCPU (~690 ms por enunciado) y en Apple M1 (~70–90 ms). La variante DistilHuBERT baja a ~185 ms en 2 vCPU x86 y ~55–65 ms en M1.
+- Opciones de despliegue: ONNX Runtime (CPU), ONNX Runtime Web/WASM para navegador. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: ~690 ms mediana por enunciado en 2 vCPU x86 para HuBERT-Base INT8; ~185 ms para DistilHuBERT INT8; ~70–90 ms y ~55–65 ms respectivamente en Apple M1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Tamano | Licencia | Kaldi-Free | Phone PCC | Utt Total PCC |
-|---|---|---|---|---|---|---|
-| OpenGOP HuBERT-Base INT8 | HuBERT-Base | 122,0 MB | Apache-2.0 | Si | 0,666 | 0,800 |
-| OpenGOP DistilHuBERT INT8 | DistilHuBERT | 50,5 MB | Apache-2.0 | Si | 0,654 | 0,800 |
-| GOPT (ICASSP'22) | HuBERT | No disponible | BSD | No | 0,612 | 0,742 |
-| Whisper-Base Audio-Only INT8 | Whisper-Base | 25,9 MB | MIT | Si | No disponible | 0,700 |
-| WavLM-Base-Plus Audio-Only INT8 | WavLM-Base-Plus | 122,2 MB | CC-BY-SA | Si | No disponible | 0,719 |
-
-Los datos comparativos proceden de la propia model card; no se han verificado de forma independiente. No se dispone de comparativas con otros modelos de evaluacion de pronunciacion fuera de las citadas.
+| Modelo | Parametros / tamano | Contexto | Rendimiento (Utt Total PCC) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenGOP HuBERT-Base INT8 | ~122 MB codificador + ~10 MB Mini-GOPT | no disponible | 0,80 | Apache-2.0 | Hugging Face (ONNX) |
+| OpenGOP DistilHuBERT INT8 | ~50 MB codificador + ~10 MB Mini-GOPT | no disponible | 0,80 | Apache-2.0 | Hugging Face (ONNX) |
+| GOPT (LibriSpeech, ICASSP'22) | no disponible | no disponible | 0,74 | BSD | Requiere Kaldi |
+| Whisper-Base Audio-Only INT8 | ~26 MB | no disponible | 0,70 | MIT | Hugging Face |
+| WavLM-Base-Plus Audio-Only INT8 | ~122 MB | no disponible | 0,72 | CC-BY-SA | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evaluacion multilingue.
-- Los resultados de benchmarks declarados por el autor no estan verificados (`verified: false`) y proceden de subconjuntos estratificados (n = 1.000 o n = 400), no del conjunto completo en todos los casos.
-- La cuantizacion INT8 completa (incluyendo `Conv1d`) degrada notablemente el rendimiento; es necesario usar la variante selectiva publicada.
-- El modelo realiza evaluacion de pronunciacion, no generacion de texto; no debe esperarse razonamiento, codigo ni capacidades conversacionales.
-- La licencia Apache-2.0 permite uso comercial, pero las dependencias de datos (LibriSpeech CC-BY-4.0, speechocean762 CC-BY-4.0, cmudict BSD-2-Clause) imponen obligaciones de atribucion.
-- No se detallan sesgos demograficos ni el comportamiento con acentos no representados en speechocean762 (hablantes predominantemente sinohablantes).
-- No hay informacion sobre el tamano exacto de la ventana de audio de entrada ni sobre el comportamiento con audio de baja calidad o ruido.
+- Solo soporta inglés; no evalúa pronunciación en otros idiomas.
+- Entrenado con `LibriSpeech` (hablantes nativos) y `speechocean762` (L1 mandarín); la generalización a otros L1 es zero-shot y puede degradarse en acentos muy alejados.
+- El feedback articulatorio específico está orientado a L1 vietnamita; para otros L1 el soporte es genérico.
+- Riesgo de alucinación no aplica en el sentido de generación de texto, pero sí puede haber puntuaciones poco fiables en audio con ruido, solapamientos o enunciados muy cortos.
+- La cuantización Full INT8 (incluyendo `Conv1d`) degrada notablemente la precisión; debe usarse la variante selectiva INT8.
+- Los resultados de benchmarks están declarados por el autor y no están verificados (`verified: false` en el model-index).
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base HuBERT-Base y los datasets asociados tienen sus propias licencias (Apache-2.0, CC-BY-4.0, BSD-2-Clause) que deben respetarse.
+- No es un modelo generativo: no produce texto, código ni respuestas conversacionales; su única salida son puntuaciones de pronunciación y características acústicas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hoangkhaiminh/opengop-hubert-base-int8
 - Modelo base: https://huggingface.co/facebook/hubert-base-ls960
+- Dataset LibriSpeech: https://huggingface.co/datasets/openslr/librispeech_asr
 - Dataset speechocean762: https://huggingface.co/datasets/mispeech/speechocean762
-- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
-- Diccionario CMUdict: https://github.com/cmusphinx/cmudict
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mouthfool/japanese-hubert-base-phoneme-ctc-v4-onnx-fp16",
+  "slug": "mouthfool-japanese-hubert-base-phoneme-ctc-v4-onnx-fp16",
+  "author": "mouthfool",
+  "url": "https://huggingface.co/mouthfool/japanese-hubert-base-phoneme-ctc-v4-onnx-fp16",
+  "created_at": "2026-12-17T19:45:26.000Z",
+  "updated_at": "2026-12-17T19:45:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "hubert",
+    "speech",
+    "phoneme-recognition",
+    "ja",
+    "base_model:prj-beatrice/japanese-hubert-base-phoneme-ctc-v4",
+    "base_model:quantized:prj-beatrice/japanese-hubert-base-phoneme-ctc-v4",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 35,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 189132280,
+  "storage_human": "189 MB",
+  "context_length": null,
+  "base_model": "prj-beatrice/japanese-hubert-base-phoneme-ctc-v4",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

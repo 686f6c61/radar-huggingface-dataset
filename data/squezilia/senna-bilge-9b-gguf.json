@@ -26,8 +26,8 @@
     "text-generation",
     "tr",
     "en",
-    "base_model:Squezilia/Senna-Bilge-9B",
-    "base_model:quantized:Squezilia/Senna-Bilge-9B",
+    "base_model:Squezilia/Senna-Bilge-9B-2612",
+    "base_model:quantized:Squezilia/Senna-Bilge-9B-2612",
     "license:other",
     "endpoints_compatible",
     "region:us",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Squezilia/Senna-Bilge-9B-2612-GGUF",
+  "renamed_at": "2026-12-21T05:46:03.176Z",
   "benchmarks": [],
   "sources": []
 }

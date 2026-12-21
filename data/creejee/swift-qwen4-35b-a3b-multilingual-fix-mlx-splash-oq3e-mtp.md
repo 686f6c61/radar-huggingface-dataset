@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp es una cuantización híbrida de 3 bits para Apple Silicon (formato MLX, motor oMLX/Splash) derivada de la familia Qwen4-35B-A3B, un modelo MoE (mixture of experts) de 35.000 millones de parámetros totales y 3.000 millones activos. El autor, CreeJee, construye el modelo mediante un merge en un solo paso de cuatro componentes: la base `ukisai/Swift-Qwen4-35B-A3B`, la cuantización `mlx-community/Swift-Qwen4-35B-A3B-oQ3e-mtp`, y dos LoRA de corrección (`Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA`). El resultado es una build orientada a Macs con memoria unificada de 16–24 GB.
+Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp es una receta de cuantización y fusión de pesos publicada por CreeJee sobre la familia Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parámetros totales y 3.000 millones activos. El repositorio no entrena un modelo nuevo: combina mediante merge en FP32 el tronco base `ukisai/Swift-Qwen4-35B-A3B` con dos LoRA de corrección (`Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA` y `LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA`) y lo empaqueta en formato MLX para Apple Silicon con cuantización híbrida `oQ3e-mtp` (expertos enrutados a 3 bits, tronco y `lm_head` a 8 bits).
 
-Su relevancia radica en la combinación de tres técnicas: cuantización selectiva (expertos MoE en 3 bits, tronco de atención y `lm_head` en 8 bits), decodificación especulativa con `DFlash2` y `MTP` (multi-token prediction), y offload del módulo PLE (N-gram) a SSD, que reduce la memoria residente a aproximadamente 17,1 GiB frente a los 29,1 GiB en disco. Además, incorpora soporte de visión y pipeline `image-text-to-text`, lo que la convierte en una opción poco habitual para inferencia multimodal local en hardware Apple.
+El resultado ocupa unos 29,1 GiB en disco en 7 shards y, con la opción de offload de PLE a SSD (`qwen4_ple_ssd_offload: true`), se queda en unos 17,1 GiB residentes, lo que lo hace ejecutable en Macs de 16 a 24 GB de memoria unificada. Incluye soporte de visión (pipeline `image-text-to-text`), decodificación especulativa con DFlash2 y MTP, y correcciones orientadas a multilingüismo y a fugas de idioma.
+
+Su relevancia es práctica: demuestra cómo llevar un MoE de 35B a hardware de consumo Apple sin reentrenar, mediante fusión controlada de LoRA y cuantización selectiva por tipo de peso. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido con módulo PLE (N-gram) y atención/GDN; base Qwen4 |
-| Parametros totales | 35.000 millones (según nombre del modelo; recuento no verificado) |
-| Parametros activos | 3.000 millones (A3B, según nombre del modelo) |
+| Arquitectura | Transformer MoE con capas de atención/GDN y PLE (N-gram), formato `qwen4_moe` |
+| Parametros totales | 35B (según nomenclatura del modelo; recuento no verificado en la model card) |
+| Parametros activos | 3B (según nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ3e-mtp: expertos MoE en 3 bits, tronco y `lm_head` en 8 bits (`group_size=64`), PLE en 4 bits (`group_size=32`) |
-| Idiomas soportados | no disponibles (etiquetas: `korean`, `multilingual-fix`) |
+| Tipos de cuantizacion | Híbrida `oQ3e-mtp`: expertos enrutados a 3 bits, tronco y `lm_head` a 8 bits (`group_size=64`), PLE a 4 bits (`group_size=32`); KV cache en int8 opcional |
+| Idiomas soportados | no disponible (etiquetas indican `korean` y `multilingual-fix`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | MLX safetensors (7 shards, ~29,1 GiB en disco) |
-| Libreria / motor | MLX, oMLX / Splash |
-| Memoria residente | ~17,1 GiB con `qwen4_ple_ssd_offload: true` |
-| Decodificacion especulativa | DFlash2 (`RadixArk/Qwen4-35B-A3B-Dflash2`) + MTP (1207) |
-| Pipeline | image-text-to-text (visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer MoE con 35B parámetros totales y 3B activos por token. Sobre esa base, el autor aplica dos LoRA de corrección —una para fuga de lenguaje (`langleak-fix`) y otra multilingüe (`Multilingual-Fix`)— y las fusiona en FP32 junto con el tronco en BF16 de `ukisai/Swift-Qwen4-35B-A3B`. El merge afecta a 573 claves repartidas en 191 módulos (190 pesos de atención/GDN del tronco más `lm_head`), con 2.114 claves no objetivo verificadas como idénticas byte a byte. La verificación estática reporta `trunk_q8_min_cos = 0.999943` y `mlx_trunk_min_cos = 0.999883`, lo que indica una fidelidad alta respecto al modelo original.
+El modelo subyacente es un MoE de tipo Qwen4 con 35B parámetros totales y 3B activos, con capas de atención/GDN y un componente PLE (N-gram) que la model card describe con 41,0 GB en BF16 en las variantes `oQh` y que aquí se cuantiza a 4 bits con `group_size=32`. La receta de CreeJee no entrena: hace un merge en FP32 de 190 pesos del tronco (atención/GDN) con el LoRA `langleak-fix` de Baguvics (`scale=1.0`) y del `lm_head` con el LoRA `Multilingual-Fix` de LPFchan (v3.2, `r=37`, `scale=0.80`), partiendo del BF16 de `ukisai/Swift-Qwen4-35B-A3B`, y cuantiza una sola vez a 8 bits.
 
-La innovación técnica principal es la cuantización híbrida `oQ3e-mtp`: los expertos enrutados se comprimen a 3 bits mientras el tronco de atención y la cabeza de salida permanecen en 8 bits, preservando calidad en las capas críticas. El módulo PLE (N-gram) se cuantiza a 4 bits con `group_size=32` y puede descargarse a SSD, reduciendo la memoria residente. El modelo admite además decodificación especulativa con DFlash2 y MTP, y una variante de modo pensamiento/agente con parámetros de muestreo diferenciados (`temperature=0.75`, `top_p=0.90`, `top_k=20` en thinking; `temperature=0.70`, `top_p=0.80`, `top_k=20` en non-thinking). No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+La verificación estática reportada cubre 573 claves parcheadas en 191 módulos, con 2.114 claves no objetivo byte-idénticas y una similitud coseno mínima de 0,999943 en el tronco cuantizado y 0,999883 en MLX. El build incorpora decodificación especulativa mediante DFlash2 (`RadixArk/Qwen4-35B-A3B-Dflash2`) y MTP con 1207 tokens, además de offload del PLE a SSD para reducir la memoria residente. No se documentan datos de entrenamiento, número de tokens ni procesos de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno.
-- Razonamiento y modo pensamiento (thinking mode) con parámetros de muestreo específicos.
-- Capacidades de visión e imagen-texto (pipeline `image-text-to-text`).
-- Soporte multilingüe con correcciones específicas (etiqueta `korean`, `multilingual-fix`).
-- Modo agente y razonamiento multi-paso (etiqueta `agent` en la matriz de variantes).
+- Razonamiento con modo thinking y modo agente (parámetros de muestreo diferenciados en la model card).
+- Capacidades de visión: el pipeline declarado es `image-text-to-text` y la etiqueta `vision` está presente.
+- Soporte multilingüe con correcciones específicas de fuga de idioma (`langleak-fix`) y multilingüismo (`multilingual-fix`), con etiqueta `korean`.
 - Decodificación especulativa con DFlash2 y MTP para acelerar la generación.
-- Compatibilidad con `trust_remote_code` en oMLX/Splash.
-- No se documenta explícitamente tool calling o function calling en la información disponible.
+- Ejecución en Apple Silicon mediante MLX y el runtime Splash/oMLX, con KV cache en int8.
+- Capacidad de offload del PLE a SSD para ajustarse a memoria unificada limitada.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo cabe en 16–24 GB de memoria unificada con el offload del PLE, lo que permite ejecutar un MoE de 35B en un MacBook Pro sin GPU dedicada, gestionando conversaciones multi-turno con contexto razonable.
-- Análisis de imágenes en local: al soportar `image-text-to-text`, puede describir imágenes, extraer texto de capturas o responder preguntas sobre diagramas sin enviar datos a la nube, útil en entornos con requisitos de privacidad.
-- Generación de código asistida en el editor: con 3B parámetros activos y decodificación especulativa, ofrece latencia baja para autocompletado y explicación de código en un flujo de desarrollo local.
-- Traducción y corrección multilingüe: las LoRA `Multilingual-Fix` y `langleak-fix` están orientadas a reducir mezcla de idiomas y fugas de lenguaje, adecuadas para tareas de traducción o redacción en varios idiomas con control de idioma de salida.
-- Agentes de razonamiento multi-paso: el modo agente con thinking mode permite descomponer tareas en pasos intermedios, útil para planificación y resolución de problemas en local.
-- Prototipado de investigación en alineación: la familia incluye una pista "Heretic" no censurada para investigación creativa y de alineación, aunque esta build concreta es la versión estándar.
-- Despliegue en Apple Silicon con Splash: `splash serve` con `--kv-format int8` permite servir el modelo como API local para integrarlo en pipelines de pruebas o demos.
+- Asistente conversacional local en Mac: con ~17,1 GiB residentes y KV cache int8, el modelo puede mantener conversaciones multi-turno en equipos de 16 a 24 GB de memoria unificada sin depender de la nube.
+- Procesamiento de documentos con imágenes: al declarar pipeline `image-text-to-text`, puede extraer y resumir información de capturas, diagramas o páginas escaneadas en flujos de trabajo locales.
+- Generación de código asistida en el escritorio del desarrollador: el modo agente con temperatura 0,75 y `top_p=0,90` está pensado para tareas de varios pasos sobre repositorios locales.
+- Atención al cliente en varios idiomas: las correcciones de fuga de idioma y multilingüismo reducen respuestas en el idioma equivocado, un fallo frecuente en modelos pequeños.
+- Investigación de alineación y evaluación de cuantizaciones: el repositorio incluye verificación estática de fidelidad del merge, útil para comparar el impacto de la cuantización 3-bit en expertos frente al tronco 8-bit.
+- Despliegue en entornos con memoria restringida: el offload del PLE a SSD permite servir el modelo en Macs de 16 GB donde una carga completa de 29 GiB no cabría.
+- Aceleración de inferencia mediante decodificación especulativa: integrando DFlash2 y MTP se reduce la latencia en generación larga, adecuado para asistentes interactivos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica de fidelidad reportada es la verificación estática del merge: `trunk_q8_min_cos = 0.999943`, `mlx_trunk_min_cos = 0.999883`, 573 claves parcheadas en 191 módulos y 2.114 claves no objetivo idénticas byte a byte.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la fidelidad del merge: similitud coseno mínima de 0,999943 en el tronco cuantizado y 0,999883 en MLX, sobre 573 claves parcheadas y 2.114 claves no objetivo byte-idénticas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria residente estimada: ~17,1 GiB con `qwen4_ple_ssd_offload: true`; ~29,1 GiB en disco (7 shards).
-- Hardware objetivo: Macs con 16–24 GB de memoria unificada (recomendado); la matriz del autor cubre desde 16 GB hasta 64 GB+ según variante.
-- GPU recomendadas: Apple Silicon (M-series) con memoria unificada; no está pensado para CUDA en esta build (existen variantes Basalt para `sm_120` CUDA).
-- Cabe en GPU consumer: sí, en Macs de 16–24 GB; en GPUs NVIDIA consumer requeriría las variantes GGUF o Basalt, no esta build MLX.
-- Opciones de despliegue: oMLX / Splash (`splash serve ... --kv-format int8`), con `trust_remote_code: true` y decodificación especulativa `RadixArk/Qwen4-35B-A3B-Dflash2`.
-- Latencia y throughput: no disponibles; se recomienda activar DFlash2 + MTP para acelerar la generación.
+- VRAM/memoria unificada: ~17,1 GiB residentes con `qwen4_ple_ssd_offload: true`; ~29,1 GiB en disco en 7 shards.
+- Hardware objetivo: Apple Silicon con 16 a 24 GB de memoria unificada (recomendado por el autor); la matriz de variantes cubre de 16 a 64 GB+ según cuantización.
+- GPU consumer: no está pensado para GPU NVIDIA; existen variantes GGUF (`GSQ-RCO`, Unsloth UD) y Basalt (`sm_120` CUDA) en repositorios hermanos para 8 a 48 GB de VRAM.
+- Despliegue: runtime Splash/oMLX (`splash serve ... --kv-format int8`), con `trust_remote_code: true`; variantes GGUF para llama.cpp y afines.
+- Latencia y throughput: no disponibles; se recomienda DFlash2 y MTP para acelerar la decodificación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp (este) | 35B totales / 3B activos | no disponible | MLX 3-bit híbrido | Apache 2.0 | Hugging Face, 117 descargas |
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ6e-mtp | 35B / 3B | no disponible | MLX 6-bit | Apache 2.0 | Hugging Face (misma familia) |
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-GSQ-RCO-GGUF | 35B / 3B | no disponible | GGUF IQ2_S..IQ3_S | Apache 2.0 | Hugging Face (misma familia) |
-| Swift-Qwen4-35B-A3B-Multilingual-Fix-Basalt | 35B / 3B | no disponible | NVFP4 / MXFP8 / IQ3 | Apache 2.0 | Hugging Face (misma familia) |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp | 35B totales / 3B activos | no disponible | Apache 2.0 | MLX safetensors, 7 shards |
+| Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp | 35B / 3B | no disponible | Apache 2.0 | MLX safetensors, 5 bits |
+| Swift-Qwen4-35B-A3B-Multilingual-Fix-GSQ-RCO-GGUF | 35B / 3B | no disponible | Apache 2.0 | GGUF (`IQ2_S` a `IQ3_S`) |
+| ukisai/Swift-Qwen4-35B-A3B (base) | 35B / 3B | no disponible | no disponible | BF16 |
 
-Las alternativas directas son las otras variantes de la misma familia (oQ4e, oQ6e, oQ8e, GGUF, Strata, Basalt), que difieren en cuantización y motor de inferencia. No se dispone de datos de benchmarks para comparar rendimiento entre ellas.
+Las variantes comparten arquitectura y difieren en cuantización y motor de ejecución; no hay datos de benchmarks que permitan comparar rendimiento entre ellas.
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros no está verificado; el tamaño real de pesos y la VRAM deben inferirse de la información de shards (~29,1 GiB en disco, ~17,1 GiB residente), no del nombre.
-- La cuantización a 3 bits en expertos puede degradar calidad respecto a la versión BF16; la verificación de coseno solo cubre el tronco y `lm_head`, no los expertos.
-- Requiere `trust_remote_code: true`, lo que implica ejecutar código del repositorio; revisar antes de usar en producción.
-- Depende de Apple Silicon y del motor oMLX/Splash; no es portable a CUDA sin usar otra variante.
-- El offload del PLE a SSD introduce latencia dependiente del almacenamiento; en Macs con 16 GB puede ser el cuello de botella.
-- Riesgo de alucinación no cuantificado; no hay benchmarks publicados.
-- Idiomas soportados no disponibles; las etiquetas sugieren coreano y multilingüe, pero no se detalla la cobertura.
-- Licencia Apache 2.0 permite uso comercial, pero las LoRA base y el modelo original pueden tener condiciones adicionales que conviene verificar.
-- La longitud de contexto no está documentada.
+- El recuento de parámetros no está verificado en la model card; el tamaño de 35B/3B proviene de la nomenclatura y no debe usarse para inferir VRAM directamente.
+- La cuantización a 3 bits de los expertos enrutados puede degradar calidad frente a las variantes de 5, 6 u 8 bits; no se publican evaluaciones que lo cuantifiquen.
+- El modelo depende de `trust_remote_code: true`, lo que implica ejecutar código del repositorio.
+- Requiere el runtime Splash/oMLX y Apple Silicon; no es portable a GPU NVIDIA sin usar las variantes GGUF o Basalt.
+- No se documentan sesgos conocidos, longitud de contexto ni idiomas soportados de forma explícita.
+- Riesgo de alucinación no evaluado; al ser un merge de LoRA sobre un modelo base, hereda las limitaciones del base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los modelos base y LoRA fusionados.
+- La model card menciona una pista "Heretic" (uncensored) en repositorios hermanos; esta ficha corresponde a la pista estándar.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ3e-mtp
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Cuantización base MLX: https://huggingface.co/mlx-community/Swift-Qwen4-35B-A3B-oQ3e-mtp
+- Base MLX: https://huggingface.co/mlx-community/Swift-Qwen4-35B-A3B-oQ3e-mtp
 - LoRA langleak-fix: https://huggingface.co/Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA
 - LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Modelo especulativo DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Variante 4-bit: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit
+- Modelo DFlash2 para decodificación especulativa: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Variante 4bit: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-4bit
+- Variante 5-bit: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ5e-mtp
 - Variante 6-bit: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ6e-mtp
 - Variante 8-bit: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-MLX-Splash-oQ8e-mtp
 - Variante GGUF GSQ-RCO: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Multilingual-Fix-GSQ-RCO-GGUF

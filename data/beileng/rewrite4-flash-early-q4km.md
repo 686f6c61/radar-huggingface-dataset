@@ -2,96 +2,92 @@
 
 ## Resumen
 
-`rewrite4-flash` es un modelo de lenguaje especializado en la reescritura de texto generado por IA para eliminar el llamado "sabor a IA" (八股, fórmula vacía) en narrativa china, especialmente novelas web y roleplay de taberna. Lo desarrolla el autor independiente `beileng` como un ajuste fino (fine-tuning) del modelo base `Qwen/Qwen4-35B-A3B`, una arquitectura MoE (mezcla de expertos) que activa solo 3B parámetros por token. El modelo no está pensado para crear ni continuar historias, sino para recibir un texto degradado por otro LLM y devolver una versión reescrita con sintaxis natural, párrafos limpios y coherencia de personas y voces.
+rewrite4-flash es un modelo de generacion de texto especializado en la reescritura de novelas web y textos de rol en chino, con el objetivo concreto de eliminar el llamado "estilo AI" (八股, estructuras formulaicas y giros repetitivos tipicos de texto generado por IA). Lo desarrolla el usuario `beileng` sobre el modelo base Qwen/Qwen4-35B-A3B, una arquitectura MoE de Qwen con 35B parametros totales y aproximadamente 3B activos por token. El repositorio publicado es un checkpoint temprano de SFT puro (v18, step 2742) en formato GGUF Q4_K_M, destinado a `llama.cpp`.
 
-El repositorio publicado es un checkpoint intermedio de la fase SFT (supervised fine-tuning) previa al RL, identificado como `v18-sft`, `step 2742`, y no la versión final. Se distribuye en formato GGUF con cuantización Q4_K_M (~31 GiB) e incluye la tabla de embeddings PLE de 20.5B en `IQ4_NL` para poder descargarla a memoria del sistema. La licencia es Apache 2.0 y el único idioma declarado es el chino (`zh`).
+La relevancia practica del modelo es su enfoque de nicho: no es un modelo de proposito general, sino un rewriter afinado especificamente para reescribir pasajes de ficcion china manteniendo coherencia de persona gramatical, genero de pronombres y consistencia de hablantes. El autor advierte de que ya existe una version posterior con alineamiento por RL (GRM + BRPO) que supera a este checkpoint en calidad de des-formulacion, consistencia y estabilidad logica, por lo que este repositorio debe considerarse una version de investigacion o de despliegue temprano.
 
-La relevancia actual del modelo radica en su enfoque de "puntuación JEV" (un clasificador `jevnovel3 0.8B` que asigna probabilidad de texto artificial a cada frase) y en su soporte nativo de decodificación especulativa MTP, que según el autor permite superar los 1.200 tokens/s en generación de cadenas de pensamiento largas con una sola GPU.
+El paquete GGUF integra una tabla PLE (per-layer token embedding) de 20,5B parametros embebida en el fichero y una capa nativa de decodificacion especulativa MTP (multi-token prediction). El modelo esta cuantizado con una matriz de importancia `imatrix_v18.dat` calculada sobre 96 chunks de 2048 tokens de contexto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Gated DeltaNet, QSA (atención dispersa) y 20.5B PLE lookup table; MTP nativo (k=2) |
-| Parámetros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parámetros activos | 3B por token |
-| Longitud de contexto | No disponible en la información proporcionada (el autor usa 14.336 tokens en sus pruebas, pero no se declara el máximo) |
-| Tipos de cuantización | Q4_K_M (MoE主干) + IQ4_NL (PLE) en este repo; NVFP4 en repo hermano |
-| Idiomas soportados | Chino (`zh`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); NVFP4 para vLLM/SGLang en repo separado |
+| Arquitectura | Transformer MoE con PLE (per-layer token embedding) y capa MTP nativa; variante `qwen4exp` |
+| Parametros totales | 56.376.690.560 (metadatos Hub); ~35B en el modelo base Qwen4-35B-A3B |
+| Parametros activos | ~3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | 14336 o 16384 recomendados; calibracion imatrix con 2048 tokens |
+| Tipos de cuantizacion | Q4_K_M (este repo); IQ4_NL para la tabla PLE; Q3_K_M y NVFP4 en otros repos del autor |
+| Idiomas soportados | Chino (zh) |
+| Licencia | Apache-2.0 (sujeta a los terminos de Qwen) |
+| Formato de pesos | GGUF (llama.cpp); tambien NVFP4 y LoRA en repos hermanos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen4-35B-A3B`, un transformer MoE con 35B parámetros totales y 3B activos por token, que combina Gated DeltaNet, atención dispersa QSA y una tabla de embeddings PLE de 20.5B parámetros. El fine-tuning se realizó sobre el dataset `v18`, que según la model card incorpora 2.064 muestras de novela ligera japonesa moderna corregidas manualmente, además de material clásico, con el objetivo de eliminar errores tipográficos, frases mixtas y cambios de sujeto. El entrenamiento usa un scheduler WSD (warmup-stable-decay) con doble tasa de aprendizaje diferencial para los expertos enrutados, sin weight decay en pasos vacíos, para corregir el infraentrenamiento de los 256 expertos dispersos.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35B parametros totales y unos 3B activos por token. Sobre esa base, el autor aplica un ajuste fino supervisado (SFT puro) orientado a la tarea de reescritura de novelas web en chino, con instrucciones propias (`INSTRUCTION.txt`) que incluyen reglas de verificacion de persona, pronombres de genero y consistencia de hablantes. El checkpoint publicado corresponde al step 2742 de la version v18 del dataset de entrenamiento.
 
-El checkpoint publicado es puramente SFT y no ha pasado por RL. El autor anuncia que la versión final incorporará un GRM (generative reward model) pairwise específico de 35B-A3B y RL online BRPO. La decodificación especulativa MTP (`nextn`, k=2) viene integrada en el propio checkpoint GGUF. El proceso de cuantización usó una matriz de calibración `imatrix` de cuatro dominios (96 chunks × 2048 de contexto).
+La innovacion tecnica mas destacable es la integracion de una tabla PLE (per-layer token embedding) de 20,5B parametros dentro del propio GGUF, cuantizada a IQ4_NL y usada unicamente mediante consulta dispersa (no participa en multiplicaciones matriciales). Esto permite que el fichero total ocupe ~31,2 GiB mientras que el esqueleto MoE y de atencion que realmente entra en VRAM ronda los 19 GiB. El modelo incluye ademas una capa nativa de decodificacion especulativa MTP. Segun el autor, el entrenamiento posterior con RL (GRM + BRPO) produce una version intermedia claramente superior en calidad de reescritura, consistencia y robustez en dominios marginales.
 
 ## Capacidades
 
-- Reescritura de texto narrativo chino para eliminar fórmulas de IA, con diagnóstico previo de personajes, género gramatical, punto de vista y ambientación dentro de etiquetas think.
-- Eliminación de errores gramaticales, sintaxis mezclada y cambios de sujeto en textos de novela web y novela ligera.
-- Gestión de anclas de persona y hablante para evitar confusiones en diálogos con múltiples personajes.
-- Salida con párrafos normalizados exclusivamente con `\n\n`.
-- Preservación de hechos argumentales y personalidad de los personajes.
-- Capacidad de reescritura "atrevida" a temperaturas altas (hasta T=1,10) sin colapso sintáctico según el autor.
-- Soporte de decodificación especulativa MTP para acelerar la generación.
-- No se declaran capacidades de tool calling, agentes, visión ni audio en la información disponible.
+- Generacion y reescritura de texto en chino, orientada a ficcion, novelas web y textos de rol.
+- Eliminacion de estructuras formulaicas y giros repetitivos ("des-formulacion" de estilo AI).
+- Mantenimiento de persona gramatical, pronombres de genero y consistencia de hablantes entre fragmentos.
+- Razonamiento en cadena de pensamiento largo (el autor recomienda hasta 10240 tokens de generacion).
+- Decodificacion especulativa nativa via capa MTP.
+- Compatible con endpoints tipo OpenAI (`endpoints_compatible`).
+- No se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Limpieza de manuscritos generados por IA para editoriales de novela web: el modelo recibe el texto con puntuaciones JEV por frase y devuelve una versión con menor probabilidad de detección como artificial, manteniendo la trama intacta.
-- Preprocesado en pipelines de publicación de ficción seriada: se integra antes de la revisión humana para normalizar párrafos y corregir errores de sintaxis en lotes de capítulos.
-- Roleplay de taberna (酒馆 RP): reescritura de respuestas generadas por otros modelos para que suenen más naturales y mantengan la voz del personaje.
-- Corrección de diálogos multijugador: el anclaje de hablante evita que se atribuyan frases al personaje equivocado en escenas con varios interlocutores.
-- Adaptación de novelas ligeras japonesas al chino: las 2.064 muestras específicas de este subgénero permiten ajustar el registro y las expresiones típicas.
-- Generación de variantes de un mismo pasaje para selección editorial: con temperatura 0,98-1,05 y `min_p` bajo, el modelo produce reescrituras con menor solapamiento de 4-gramas (0,24-0,30) para elegir la mejor.
-- Despliegue local en GPU de consumo: la cuantización Q4_K_M con PLE en `IQ4_NL` permite ejecutarlo en tarjetas de 24 GB descargando la tabla PLE a RAM del sistema mediante `-ot` en llama.cpp.
+- Reescritura de novelas web en chino: el modelo recibe un capitulo o fragmento con estilo formulaico y devuelve una version con variacion lexica y sintactica, manteniendo la trama y los personajes. Es el caso de uso principal y para el que fue entrenado.
+- Limpieza de textos generados por IA en pipelines editoriales: se integraria como etapa de post-procesado entre la generacion y la publicacion, con contexto de 14336-16384 tokens para procesar capitulos completos de una pasada.
+- Adaptacion de guiones o dialogos de rol: gracias a las reglas de consistencia de hablantes y pronombres, es adecuado para textos con multiples personajes donde la coherencia de quien habla es critica.
+- Investigacion sobre estilistica y deteccion de texto IA: el modelo sirve como referencia de "texto reescrito" frente a "texto original" en experimentos de clasificacion o evaluacion con jueces automaticos (el autor menciona un scorer `jevnovel3 0.8B`).
+- Despliegue local en estaciones de trabajo con GPU de 24 GiB: con `-ot "per_layer_token_embd=CPU"` se puede ejecutar en una RTX 4090 o similar, lo que lo hace viable para escritores o pequenos estudios sin infraestructura cloud.
+- Servicio de reescritura por lotes en servidor: la variante NVFP4 del mismo checkpoint esta pensada para despliegue de alta concurrencia en vLLM.
+- Fine-tuning adicional: el repositorio hermano de LoRA permite adaptar el modelo a dominios concretos (por ejemplo, un genero narrativo especifico) partiendo de este checkpoint.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla comparativa de la versión `v18` frente a versiones anteriores, con 13 textos de prueba de distintos géneros. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
-
-| Modelo y parámetros | JEV medio ↓ | Frases residuales ≥0,20 ↓ | Frases residuales ≥0,35 ↓ | Solapamiento 4-gramas | Ratio de longitud | Tasa de cierre normal | Tasa de párrafo `\n\n` |
-|---|---|---|---|---|---|---|---|
-| Entrada AIGC original | 0,1692 | 173 | 92 | 1,000 | 1,000 | — | — |
-| `rewrite4-medium` (27B, v15) | No disponible (tabla truncada) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone del resto de filas de la tabla porque la información proporcionada está cortada. El autor afirma que la velocidad de inferencia es 2,5 a 4 veces superior a la del modelo denso de 27B, superando los 1.200 tokens/s en generación de cadenas de pensamiento con una sola GPU y concurrencia múltiple.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a un informe tecnico (`TECHNICAL_REPORT.md`) que, segun la model card, contiene 13 evaluaciones comparativas y experimentos de muestreo, pero los numeros no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF Q4_K_M ocupa ~31 GiB; con la tabla PLE (20.5B en IQ4_NL) descargada a RAM del sistema mediante `-ot`, cabe en GPU de 24 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para el GGUF Q4_K_M con offload de PLE; A100/H100 para NVFP4 en vLLM/SGLang.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) usando llama.cpp con `-ot` para la tabla PLE.
-- Opciones de despliegue: llama.cpp (GGUF), vLLM y SGLang (NVFP4).
-- Latencia y throughput: el autor reporta más de 1.200 tokens/s en generación de cadenas de pensamiento largas con una sola GPU y concurrencia múltiple; no se detallan latencias por petición.
+- VRAM para inferencia: ~19 GiB para el esqueleto MoE y de atencion en Q4_K_M; el fichero completo con la tabla PLE ocupa ~31,2 GiB.
+- GPU de 24 GiB (RTX 4090, RTX 3090, A10, L4): ejecutable si se descarga la tabla PLE a RAM del sistema con `-ot "per_layer_token_embd=CPU"`.
+- GPU de 48 GiB o mas (A6000, A100 80GB, H100): carga del modelo completo en VRAM sin descarga parcial.
+- Despliegue: `llama.cpp` / `llama-server` (rama principal reciente con soporte `qwen4exp`); variante NVFP4 para vLLM en alta concurrencia.
+- Parametros de muestreo recomendados: `temperature=0.90`, `min_p=0.08`, `top_p=1.0`, `top_k=0`, `repeat_penalty=1.0`, `max_tokens=10240`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| `rewrite4-flash` (este) | 35B | 3B | No disponible | Apache 2.0 | GGUF, NVFP4 | Checkpoint SFT intermedio, especializado en reescritura china |
-| `rewrite4-medium` | 27B denso | 27B | No disponible | No disponible | No disponible | Versión anterior, dataset v15, 2,5-4× más lento según el autor |
-| `Qwen/Qwen4-35B-A3B` | 35B | 3B | No disponible | No disponible | No disponible | Modelo base sin fine-tuning; no especializado en reescritura |
-
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| rewrite4-flash (este) | ~35B MoE (3B activos) | 14336-16384 | Reescritura de novelas web en chino, SFT temprano | Apache-2.0 | GGUF Q4_K_M, NVFP4, LoRA |
+| rewrite4-flash (checkpoint intermedio RL) | ~35B MoE (3B activos) | no disponible | Mismo enfoque, alineado con GRM + BRPO | Apache-2.0 | GGUF Q4_K_M, Q3_K_M, NVFP4 |
+| Qwen4-35B-A3B (base) | ~35B MoE (3B activos) | no disponible | Modelo generalista multilingue | Apache-2.0 | safetensors, GGUF |
+| rewrite4-medium (version anterior) | no disponible | no disponible | Reescritura, version previa | Apache-2.0 | segun repos del autor |
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint SFT intermedio (`v18-sft`, step 2742), no la versión final; el autor advierte que puede presentar comportamientos no pulidos.
-- Solo soporta chino (`zh`); no se declara soporte multilingüe.
-- Especializado en reescritura, no en creación ni continuación de historias; usarlo fuera de ese flujo puede dar resultados deficientes.
-- El autor declara que el modelo es solo para investigación y prohíbe usos ilegales o contrarios a las normas.
-- La cuantización Q4_K_M no ha sido reevaluada con la suite completa de evaluación offline; el autor solo reporta que la versión FP8 del mismo modelo base fue estable en pruebas ciegas de 13 textos × 3 semillas.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales no detalladas aquí.
-- El uso de `top_p`/`top_k`/`repetition_penalty` está desaconsejado por el autor; usarlos puede inducir errores gramaticales.
+- Modelo de nicho: solo soporta chino y esta entrenado para reescritura, no para creacion desde cero ni continuacion de texto.
+- Checkpoint temprano de SFT: el propio autor recomienda usar la version intermedia con RL para despliegue diario, por mejor calidad de reescritura, consistencia y estabilidad logica.
+- Riesgo de alucinacion y de deriva de trama en pasajes muy largos, aunque el autor recomienda contextos de 14336-16384 tokens y hasta 10240 tokens de generacion para mitigarlo.
+- Sensibilidad a parametros de muestreo: con `top_p` o `top_k` distintos de los recomendados aparecen errores gramaticales y sustituciones lexicas forzadas.
+- Licencia: Apache-2.0 para los pesos, pero sujeta a los terminos oficiales de Qwen; el autor restringe el uso a fines de investigacion y prohibe generacion ilegal.
+- Requiere una version reciente de `llama.cpp` con soporte `qwen4exp`; versiones antiguas no cargaran el modelo.
+- La cuantizacion IQ4_NL de la tabla PLE introduce perdida adicional respecto a los pesos originales; no se han publicado evaluaciones de esa perdida en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/beileng/rewrite4-flash-early-q4km
-- Repositorio NVFP4: https://huggingface.co/beileng/rewrite4-flash-early-nvfp4
-- Colección de checkpoints tempranos: https://huggingface.co/collections/beileng/rewrite4-flash-6b1d6649badee1f4161b53bb
-- Colección principal `rewrite4`: https://huggingface.co/collections/beileng/rewrite4-6b12da71701a893f6d11a983
+- Informe tecnico: https://huggingface.co/beileng/rewrite4-flash-early-q4km/blob/main/TECHNICAL_REPORT.md
+- Coleccion de checkpoints intermedios (RL, recomendada): https://huggingface.co/collections/beileng/rewrite4-flashbrpo-6b266c8c240dc30859539fbe
+- Checkpoint intermedio GGUF Q4_K_M: https://huggingface.co/beileng/rewrite4-flash-in-brpo-q4km
+- Checkpoint intermedio GGUF Q3_K_M: https://huggingface.co/beileng/rewrite4-flash-in-brpo-q3km
+- Checkpoint intermedio NVFP4: https://huggingface.co/beileng/rewrite4-flash-in-brpo-nvfp4
+- Coleccion de checkpoints tempranos: https://huggingface.co/collections/beileng/rewrite4-flash-6b1d6649badee1f4161b53bb
+- Version temprana NVFP4: https://huggingface.co/beileng/rewrite4-flash-early-nvfp4
+- Adaptador LoRA temprano: https://huggingface.co/beileng/rewrite4-flash-early-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

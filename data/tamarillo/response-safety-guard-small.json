@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/response-safety-guard-small",
   "created_at": "2026-11-23T20:20:59.000Z",
-  "updated_at": "2026-12-16T17:12:57.000Z",
+  "updated_at": "2026-12-20T15:20:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -47,6 +47,7 @@
     "transformers.js",
     "distillation",
     "tamarillo",
+    "content-moderation",
     "en",
     "ar",
     "zh",
@@ -157,31 +158,5 @@
       "value": 0.9529
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Tamarillo ... The tamarillo (Solanum betaceum) is a tree or shrub in the flowering plant family Solanaceae (the nightshade family). It …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Le tamarillo se décline en deux variétés : l’une avec une peau orangée et une chair jaune, l’autre affichant une peau bordeaux et …Read more"
-    },
-    {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Un tamarillo bien entretenu est un arbuste qui fructifiera généreusement. L’arrosage, la fertilisation et la taille sont les …Read more"
-    }
-  ]
+  "sources": []
 }

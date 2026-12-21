@@ -60,43 +60,43 @@
       "task": "Multi-Granularity Pronunciation Assessment",
       "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Phoneme Accuracy PCC (Selective INT8 ONNX)",
-      "value": 0.6537
+      "value": 0.65
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
       "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Word Accuracy PCC (Selective INT8 ONNX)",
-      "value": 0.6289
+      "value": 0.63
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
       "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Utterance Accuracy PCC (Selective INT8 ONNX)",
-      "value": 0.7827
+      "value": 0.78
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
       "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Utterance Fluency PCC (Selective INT8 ONNX)",
-      "value": 0.8267
+      "value": 0.83
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
       "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Utterance Prosodic PCC (Selective INT8 ONNX)",
-      "value": 0.8301
+      "value": 0.83
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
       "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Utterance Total PCC (Selective INT8 ONNX)",
-      "value": 0.7997
+      "value": 0.8
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
       "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Phoneme Mispronunciation Detection AUROC (<1.0)",
-      "value": 0.9449
+      "value": 0.94
     }
   ],
   "sources": []

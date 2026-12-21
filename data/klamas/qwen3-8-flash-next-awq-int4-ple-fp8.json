@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "klamas/Qwen3.8-Flash-Next-AWQ-INT4-ple-fp8",
+  "slug": "klamas-qwen3-8-flash-next-awq-int4-ple-fp8",
+  "author": "klamas",
+  "url": "https://huggingface.co/klamas/Qwen3.8-Flash-Next-AWQ-INT4-ple-fp8",
+  "created_at": "2026-12-21T05:47:21.000Z",
+  "updated_at": "2026-12-21T06:03:32.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_exp",
+    "image-text-to-text",
+    "conversational",
+    "base_model:cyankiwi/Qwen3.8-Flash-Next-AWQ-INT4",
+    "base_model:quantized:cyankiwi/Qwen3.8-Flash-Next-AWQ-INT4",
+    "license:other",
+    "endpoints_compatible",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 78550400915,
+  "parameters_human": "78.55B",
+  "storage_bytes": 137132277248,
+  "storage_human": "137.1 GB",
+  "context_length": null,
+  "base_model": "cyankiwi/Qwen3.8-Flash-Next-AWQ-INT4",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How To Use a Drill - This Old House",
+      "url": "https://www.thisoldhouse.com/tool-lab/how-to-use-a-drill",
+      "snippet": "Jun 4, 2026 · Does your next DIY project require a drill and some pilot holes? Here's everything you need to know about how to use …"
+    }
+  ]
+}

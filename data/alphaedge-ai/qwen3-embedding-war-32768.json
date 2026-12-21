@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/Qwen3-Embedding-war-32768",
   "created_at": "2026-03-16T17:03:54.000Z",
-  "updated_at": "2026-12-14T18:06:48.000Z",
+  "updated_at": "2026-12-16T14:36:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5,
+  "downloads_30d": 37,
   "trending_score": 0,
   "parameters": 471316480,
   "parameters_human": "471.3M",

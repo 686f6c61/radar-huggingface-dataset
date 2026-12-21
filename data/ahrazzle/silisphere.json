@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SiliSphere",
   "created_at": "2026-11-28T15:23:50.000Z",
-  "updated_at": "2026-12-18T13:46:08.000Z",
+  "updated_at": "2026-12-21T02:15:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -18,8 +18,7 @@
     "safetensors",
     "holosphere_v5",
     "text-generation",
-    "siliquant",
-    "silisphere",
+    "moissanite-labs",
     "holosphere",
     "aletheia",
     "lattice-quantization",
@@ -33,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 337,
+  "downloads_30d": 341,
   "trending_score": 0,
   "parameters": 1556992,
   "parameters_human": "1.6M",
@@ -50,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahrazzle/Holosphere-v5-A16-BlockH4-SECDED-mlabs",
+  "renamed_at": "2026-12-21T06:44:55.490Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "NarasimhaSaladi/open-jev",
+  "slug": "narasimhasaladi-open-jev",
+  "author": "NarasimhaSaladi",
+  "url": "https://huggingface.co/NarasimhaSaladi/open-jev",
+  "created_at": "2026-12-21T05:35:38.000Z",
+  "updated_at": "2026-12-21T05:37:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "lora",
+    "qwen3",
+    "multiple-choice",
+    "permutation-invariant",
+    "calibration",
+    "text-classification",
+    "dataset:avbiswas/bev-decision-150K",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:adapter:Qwen/Qwen3-0.6B",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34975328,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multiple-choice / yes-no / rating questions",
+      "dataset": "bev-decision-150K (2,000 held-out test questions)",
+      "metric": "Accuracy (all tasks)",
+      "value": 0.616
+    },
+    {
+      "task": "Multiple-choice / yes-no / rating questions",
+      "dataset": "bev-decision-150K (2,000 held-out test questions)",
+      "metric": "Multiple-choice accuracy",
+      "value": 0.613
+    },
+    {
+      "task": "Multiple-choice / yes-no / rating questions",
+      "dataset": "bev-decision-150K (2,000 held-out test questions)",
+      "metric": "Yes/no accuracy",
+      "value": 0.707
+    },
+    {
+      "task": "Multiple-choice / yes-no / rating questions",
+      "dataset": "bev-decision-150K (2,000 held-out test questions)",
+      "metric": "Yes/no ROC-AUC",
+      "value": 0.714
+    },
+    {
+      "task": "Multiple-choice / yes-no / rating questions",
+      "dataset": "bev-decision-150K (2,000 held-out test questions)",
+      "metric": "Rating accuracy (5 levels)",
+      "value": 0.464
+    },
+    {
+      "task": "Multiple-choice / yes-no / rating questions",
+      "dataset": "bev-decision-150K (2,000 held-out test questions)",
+      "metric": "Rating within ±1 level",
+      "value": 0.778
+    }
+  ],
+  "sources": []
+}

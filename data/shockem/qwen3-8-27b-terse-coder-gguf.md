@@ -1,94 +1,103 @@
 # Shockem/Qwen3.8-27b-Terse-Coder-GGUF
 
 ## Resumen
-Qwen3.8-27b-Terse-Coder-GGUF es la distribucion en formato GGUF del ajuste fino Shockem/Qwen3.8-27b-Terse-Coder, construido sobre Qwen/Qwen3.8-27B (27.320.697.856 parametros, ~27,3B). El modelo base pertenece a la familia Qwen3 desarrollada por Qwen Team (Alibaba Cloud), y este ajuste concreto lo publica el usuario Shockem. El objetivo declarado es reducir el consumo de tokens de razonamiento en tareas de codigo a aproximadamente una decima parte respecto del modelo original, manteniendo la correccion funcional.
 
-La relevancia practica esta en el coste de inferencia: en cargas agenticas y de generacion de codigo, el gasto dominante suele ser la longitud de la cadena de pensamiento y el reenvio del historial completo en cada paso. Un modelo que produce respuestas correctas con menos tokens de deliberacion reduce latencia, coste por tarea y presion sobre la ventana de contexto. El repositorio incluye proyector de vision (mmproj), plantilla de chat especifica con reglas anti-ruminacion y builds de cuantizacion Q4_K_M a Q8_0.
+Qwen3.8-27b-Terse-Coder-GGUF es la distribucion en formato GGUF del fine-tune Qwen3.8-27b-Terse-Coder, publicado por el usuario Shockem. Se trata de un ajuste fino de Qwen/Qwen3.8-27B orientado a tareas de programacion, cuyo objetivo es reducir aproximadamente a una decima parte el numero de tokens de cadena de razonamiento en tareas de codigo manteniendo la correccion de las respuestas.
 
-El modelo se distribuye bajo licencia Apache 2.0, igual que el modelo base, y esta pensado para despliegue local con llama.cpp u otros runtimes compatibles con GGUF, asi como para servir en vLLM usando la variante NVFP4 o el merge fp16.
+El modelo conserva la arquitectura del Qwen3.8-27B base (27.320.697.856 parametros) e incorpora una capa de borrador MTP (multi-token prediction) en los pesos GGUF, aunque llama.cpp no la utiliza. El repositorio ofrece cuantizaciones Q4_K_M, Q5_K_M, Q6_K y Q8_0, ademas de dos proyectores de vision (mmproj en f16 y Q8_0), lo que indica soporte multimodal de imagenes.
+
+Su relevancia actual radica en el ahorro de tokens de razonamiento en flujos agenticos de programacion: segun el autor, el modelo mantiene la precision en benchmarks de codigo y matematicas (HE+ 91.5, MBPP+ 79.4, GSM8K 98.5, GPQA 79.8 en vLLM) mientras reduce el consumo de tokens, lo que abarata y acelera el despliegue en produccion. La licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3; detalles de capas y atencion no disponibles en la informacion proporcionada) |
-| Parametros totales | 27.320.697.856 (~27,3B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de llama-server (`-c 32768`); maximo nativo no disponible |
-| Tipos de cuantizacion | Q4_K_M (~16,8 GB), Q5_K_M (~19,5 GB), Q6_K (~22,4 GB), Q8_0 (~29,0 GB); proyector de vision mmproj-f16 (~0,9 GB) y mmproj-Q8_0 (~0,6 GB) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (familia Qwen3.8; capa MTP de prediccion multi-token incluida en los pesos) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible de forma explicita; el ejemplo de servidor usa -c 32768 y se menciona un suelo de sesion de 49152 tokens para agentes |
+| Tipos de cuantizacion | Q4_K_M (~16,8 GB), Q5_K_M (~19,5 GB), Q6_K (~22,4 GB), Q8_0 (~29,0 GB); proyectores de vision mmproj-f16 (~0,9 GB) y mmproj-Q8_0 (~0,6 GB) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con `chat_template.jinja` incluido); el modelo fuente se distribuye como merge fp16 y existe build NVFP4 para vLLM |
+| Formato de pesos | GGUF (repo de 135,2 GB en total) |
 
 ## Arquitectura y entrenamiento
-No se dispone de detalle sobre el numero de capas, configuracion de atencion, numero de tokens de entrenamiento ni composicion del dataset del ajuste fino. La model card indica que se trata de un fine-tune del modelo Qwen3.8-27B orientado a codigo, con aproximadamente una decima parte de los tokens de razonamiento en tareas de codigo y correccion preservada. La procedencia publicada incluye un merge fp16 (Shockem/Qwen3.8-27b-Terse-Coder), un adaptador LoRA (Shockem/Qwen3.8-27b-Terse-Coder-LoRA) y un build NVFP4 para vLLM.
 
-Elementos tecnicos destacables: el GGUF incorpora la capa draft MTP (multi-token prediction) del modelo, aunque llama.cpp no la utiliza y emite avisos sobre tensores `blk.N.nextn.*` no usados; la decodificacion especulativa es una funcionalidad del lado de vLLM. El repositorio incluye un proyector de vision, lo que implica soporte multimodal en el modelo base. La plantilla de chat (Shockem/froggeric-terse-coder, basada en froggeric/Qwen-Fixed-Chat-Templates) incorpora reglas anti-ruminacion para tool calling que, segun el autor, afectan el comportamiento agentico y se inyectan incluso junto a system prompts personalizados.
+El modelo es un fine-tune de Qwen/Qwen3.8-27B realizado por Shockem (denominado "round 8, final"), con un ajuste orientado a reducir el razonamiento superfluo en tareas de codigo. Segun la model card, el fine-tune logra aproximadamente 1/10 de los tokens de cadena de razonamiento en tareas de codigo respecto al modelo base, preservando la correccion. Los pesos completos en fp16 se publican en Shockem/Qwen3.8-27b-Terse-Coder, el adaptador LoRA de la linea de entrenamiento en Shockem/Qwen3.8-27b-Terse-Coder-LoRA y una build para vLLM en Shockem/Qwen3.8-27b-Terse-Coder-NVFP4.
+
+La arquitectura subyacente es la de Qwen3.8-27B, con una capa de borrador MTP (multi-token prediction) presente en los GGUF como tensores `blk.N.nextn.*`; llama.cpp los ignora (emitiendo avisos) y la decodificacion especulativa es una caracteristica del lado de vLLM. El modelo incorpora un proyector de vision (mmproj) para entrada de imagenes. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO.
+
+Un elemento tecnico destacable es el chat template: se recomienda usar Shockem/froggeric-terse-coder (basado en froggeric/Qwen-Fixed-Chat-Templates, incluido en el repo como `chat_template.jinja`), que incorpora reglas anti-rumiacion para tool calling con las que se evaluo el modelo; servirlo sin esa plantilla altera el comportamiento agentico.
 
 ## Capacidades
-- Generacion de codigo con verificacion funcional reportada por el autor (HE+ 91,5 y MBPP+ 79,4 en el repositorio fuente).
-- Razonamiento matematico y de dominio cientifico (GSM8K 98,5 y GPQA 79,8 reportados en el repositorio fuente, medidos con vLLM).
-- Modo de razonamiento con presupuesto de deliberacion ajustable mediante `reasoning_effort`; el texto de pensamiento llega en el campo `reasoning_content`.
-- Tool calling y function calling, con reglas anti-ruminacion en la plantilla de chat para evitar repeticion de pasos ya ejecutados.
-- Flujos agenticos multi-paso (evaluados por el autor en Terminal-Bench 4.0, septiembre de 2026, con vLLM local).
-- Procesamiento de imagenes mediante el proyector mmproj incluido en el repositorio.
+
+- Generacion de codigo y tareas de programacion, con razonamiento reducido (aproximadamente 1/10 de tokens de cadena de razonamiento frente al base).
+- Razonamiento de multiples pasos con modo de pensamiento: el texto de razonamiento llega en el campo `reasoning_content` (un turno con `content` vacio y `reasoning_content` no vacio es normal).
+- Escalado de deliberacion mediante `reasoning_effort`: el modelo aumenta el razonamiento en problemas dificiles (mediana de ~900 tokens de razonamiento en GPQA).
+- Tool calling / function calling, con reglas anti-rumiacion en la plantilla de chat recomendada; el autor reporta cero bucles de llamadas a herramientas en las trayectorias medidas.
+- Capacidades agenticas multi-paso, evaluadas en Terminal-Bench 4.0.
+- Vision: soporte de entrada de imagenes mediante los proyectores mmproj (f16 o Q8_0).
+- Matematicas y razonamiento cientifico (GSM8K 98.5, GPQA 79.8 segun el repo fuente).
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Salidas deliberadamente concisas en codigo rutinario (respuestas tipicas de 25-150 tokens; mediana de pensamiento ~38 tokens), con escalado del razonamiento en problemas dificiles (mediana ~900 tokens de razonamiento en GPQA).
 
 ## Casos de uso
-- Asistencia de codigo en IDE o CLI: el modelo genera parches y explicaciones breves (25-150 tokens por respuesta rutinaria), lo que reduce latencia percibida y coste por interaccion en editores con autocompletado o chat integrado.
-- Pipelines de CI/CD con revision automatica de codigo: su soporte de tool calling permite invocar linters, ejecutar tests y leer resultados dentro de un bucle agentico acotado, con la plantilla de chat adecuada para evitar pasos repetidos.
-- Agentes de terminal y automatizacion de tareas de ingenieria: el autor lo evaluo en Terminal-Bench 4.0; encaja en harnesses que limitan el historial a ~3 resultados de herramienta recientes y recortan blobs antiguos a ~4k caracteres.
-- Razonamiento tecnico con presupuesto controlado: para problemas de matematicas o ciencia (GPQA, GSM8K) se puede subir `reasoning_effort` solo en las consultas dificiles, manteniendo el resto del trafico barato.
-- Despliegue local en estaciones de trabajo con dos GPU de consumo: el build Q4_K_M (~16,8 GB) corre a ~22 tok/s en 2x RTX 5060 Ti segun el smoke test del autor, lo que habilita asistencia de codigo sin depender de la nube.
-- Analisis de capturas y diagramas tecnicos: con el proyector mmproj-f16 (~0,9 GB) el modelo puede procesar imagenes junto al contexto textual, util para interpretar diagramas de arquitectura o errores en capturas de pantalla.
-- Servicio de inferencia con vLLM y decodificacion especulativa: usando el build NVFP4 o el merge fp16 se aprovecha la capa MTP para reducir latencia en despliegues con GPU de datacenter.
+
+- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD o asistentes de IDE para generar y revisar codigo, reduciendo el coste de tokens de razonamiento gracias a su ajuste "terse" (aproximadamente 1/10 de los tokens de cadena de razonamiento del base).
+- Agentes de terminal y automatizacion de tareas: evaluado en Terminal-Bench 4.0, es adecuado para agentes que ejecutan comandos y editan archivos, siempre que se sirva con la plantilla de chat incluida y se gestione el contexto (mantener ~3 resultados de herramientas recientes y limitar blobs antiguos a ~4k caracteres).
+- Asistente de programacion con entrada visual: gracias a los proyectores mmproj, puede analizar capturas de pantalla, diagramas o errores mostrados en imagen junto con el codigo.
+- Razonamiento tecnico y resolucion de problemas dificiles: con `reasoning_effort` elevado, el modelo escala la deliberacion en problemas complejos (GPQA, matematicas), siendo util en tareas de diagnostico y analisis.
+- Atencion al cliente tecnica en codigo: puede gestionar conversaciones multi-turno con contexto largo (el ejemplo de servidor usa 32768 tokens y se menciona un suelo de 49152 para agentes), respondiendo con razonamiento breve.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (~16,8 GB) permiten ejecutarlo en configuraciones de doble GPU consumer (el autor reporta ~22 tok/s en 2x RTX 5060 Ti) para desarrollo y pruebas sin depender de la nube.
+- Evaluacion y prototipado rapido de agentes: al estar en GGUF y ser compatible con llama.cpp, permite probar flujos agenticos en local antes de pasar a un despliegue vLLM con decodificacion especulativa MTP.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| HE+ | 91,5 | Medido con vLLM en el repositorio fuente |
-| MBPP+ | 79,4 | Medido con vLLM en el repositorio fuente |
-| GSM8K | 98,5 | Medido con vLLM en el repositorio fuente |
-| GPQA | 79,8 | Medido con vLLM en el repositorio fuente |
+Resultados reportados en el repositorio fuente (mediciones en vLLM; el GGUF Q4_K_M solo se verifico con una prueba de humo):
 
-El autor advierte que el build GGUF Q4_K_M solo fue verificado mediante smoke test (generacion de codigo correcta, parseo del razonamiento y ~22 tok/s en 2x RTX 5060 Ti), por lo que los numeros anteriores corresponden al modelo fuente y no a la cuantizacion. No se han publicado comparaciones con modelos similares en la informacion disponible.
+| Benchmark | Resultado |
+|---|---|
+| HE+ | 91.5 |
+| MBPP+ | 79.4 |
+| GSM8K | 98.5 |
+| GPQA | 79.8 |
+
+No se han publicado resultados de benchmarks adicionales en la informacion disponible. El autor advierte que la calidad del GGUF Q4_K_M debe validarse en el hardware propio antes de confiar en el.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: ~16,8 GB (Q4_K_M), ~19,5 GB (Q5_K_M), ~22,4 GB (Q6_K), ~29,0 GB (Q8_0); sumar ~0,9 GB (mmproj-f16) o ~0,6 GB (mmproj-Q8_0) si se usa vision.
-- GPU recomendadas: no disponibles de forma explicita; el autor reporta ~22 tok/s con 2x RTX 5060 Ti en Q4_K_M. Para Q8_0 y contexto largo hacen falta GPU con 32 GB o mas (por ejemplo, A100 40 GB, H100, RTX 5090) o reparto entre varias GPU.
-- GPU de consumo: Q4_K_M cabe en GPUs de 24 GB (RTX 4090, RTX 3090) con margen para contexto moderado; en 16 GB requiere offload parcial de capas (`-ngl`) y aceptar menor velocidad.
-- Opciones de despliegue: llama.cpp / llama-server (comando de ejemplo con `--mmproj`, `-ngl 99`, `-c 32768`), Ollama y otros runtimes GGUF; vLLM con el build NVFP4 o el merge fp16 para decodificacion especulativa MTP.
-- Latencia y throughput: ~22 tok/s en 2x RTX 5060 Ti con Q4_K_M (unica medida publicada). El autor recomienda no fijar `min_p` en vLLM bajo decodificacion especulativa MTP y dejar el sampling al servidor (temp 0,6 / top_k 20 / top_p 0,95 / repetition_penalty 1,05).
+
+- VRAM estimada para inferencia segun cuantizacion: Q4_K_M ~16,8 GB, Q5_K_M ~19,5 GB, Q6_K ~22,4 GB, Q8_0 ~29,0 GB; sumar ~0,6-0,9 GB si se usa el proyector de vision.
+- GPU recomendadas: no se especifican modelos concretos; el autor reporta ~22 tok/s en 2x RTX 5060 Ti con Q4_K_M.
+- Cabe en GPU consumer: si, en configuraciones de doble GPU consumer para Q4_K_M; las cuantizaciones mayores requieren mas VRAM.
+- Opciones de despliegue: llama.cpp (llama-server, con `-ngl 99 -c 32768` y `--mmproj` para vision), vLLM (donde la decodificacion especulativa MTP esta disponible), y build NVFP4 para vLLM en Shockem/Qwen3.8-27b-Terse-Coder-NVFP4.
+- Latencia y throughput: ~22 tok/s en 2x RTX 5060 Ti con Q4_K_M (prueba de humo del autor); sin datos adicionales.
+- Notas de servido: dejar que el servidor gestione el muestreo (temp 0.6 / top_k 20 / top_p 0.95 / repetition_penalty 1.05); no enviar `min_p` (vLLM lo rechaza con decodificacion especulativa MTP); max_tokens por turno de 4-8k es generoso (respuestas rutinarias de 25-150 tokens, pensamiento mediano ~38 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.8-27b-Terse-Coder-GGUF | ~27,3B | 32.768 en configuracion de ejemplo | Apache 2.0 | GGUF (+ mmproj) | Ajuste fino orientado a codigo con razonamiento reducido; benchmarks del repositorio fuente |
-| Qwen/Qwen3.8-27B (base) | ~27,3B | no disponible | Apache 2.0 | safetensors (fp16) | Modelo original sin el ajuste de concision; referencia de procedencia |
-| Shockem/Qwen3.8-27b-Terse-Coder (merge fp16) | ~27,3B | no disponible | Apache 2.0 | safetensors / fp16 | Mismo ajuste en precision completa; benchmarks HE+/MBPP+/GSM8K/GPQA medidos con vLLM |
-| Shockem/Qwen3.8-27b-Terse-Coder-NVFP4 | ~27,3B | no disponible | Apache 2.0 | NVFP4 | Build para vLLM con decodificacion especulativa MTP |
+| Qwen3.8-27b-Terse-Coder-GGUF (este) | 27,3B | No disponible (~32k en ejemplo) | HE+ 91.5 / MBPP+ 79.4 / GSM8K 98.5 / GPQA 79.8 (vLLM) | Apache 2.0 | GGUF |
+| Qwen/Qwen3.8-27B (base) | 27B | No disponible | No disponible en la informacion | Apache 2.0 | No disponible |
+| Shockem/Qwen3.8-27b-Terse-Coder (fp16) | 27,3B | No disponible | Mismos resultados de referencia (vLLM) | Apache 2.0 | safetensors (inferido) |
+| Shockem/Qwen3.8-27b-Terse-Coder-NVFP4 | 27,3B | No disponible | No disponible | Apache 2.0 | NVFP4 para vLLM |
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto de alternativas de otros autores en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa con modelos de terceros.
+No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que la comparativa de rendimiento se limita a los resultados del modelo fuente.
 
 ## Limitaciones y advertencias
-- Los benchmarks publicados corresponden al modelo fuente medido con vLLM; el build GGUF Q4_K_M solo paso un smoke test, por lo que la calidad tras cuantizar debe validarse en hardware propio.
-- Servir sin la plantilla de chat incluida (`chat_template.jinja` o Shockem/froggeric-terse-coder) cambia el comportamiento agentico y puede provocar repeticion de pasos ya completados.
-- La capa MTP presente en el GGUF no se usa en llama.cpp y genera avisos sobre tensores `blk.N.nextn.*`; la decodificacion especulativa solo esta disponible en vLLM.
-- En vLLM con MTP, `min_p` es rechazado; conviene omitir parametros de sampling y dejar que el servidor aplique los valores de la configuracion.
-- El coste real en agentes depende en gran medida del harness: el autor midio ~270k+ tokens de entrada por tarea con historial ilimitado, y recomienda limitar a ~3 resultados de herramienta recientes y recortar blobs antiguos a ~4k caracteres.
-- Un turno con `content` vacio y `reasoning_content` no vacio es normal, no un error; los clientes deben manejarlo.
-- Sesgos conocidos, idiomas efectivamente soportados y riesgos de alucinacion especificos: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0, permisiva para uso comercial; conservar avisos de atribucion al modelo base (© Qwen Team, Alibaba Cloud).
-- El repositorio ocupa 135,2 GB por incluir todas las cuantizaciones y proyectores; descargar solo los archivos necesarios.
+
+- Riesgo de alucinacion: no se documenta; como modelo de codigo, requiere validacion de las salidas generadas.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de contexto o idioma: no se especifica la longitud de contexto oficial ni los idiomas soportados; el autor recomienda gestionar el contexto en agentes (mantener ~3 resultados de herramientas recientes, limitar blobs antiguos a ~4k caracteres) porque el historial sin acotar puede alcanzar ~270k+ tokens de entrada por tarea.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion; misma licencia que el modelo base (© Qwen Team, Alibaba Cloud).
+- Caveats para produccion: es imprescindible usar la plantilla de chat incluida (Shockem/froggeric-terse-coder) o el comportamiento agentico cambia (modo de fallo "repite pasos ya hechos"); la capa MTP del GGUF no se usa en llama.cpp y genera avisos; la calidad del GGUF Q4_K_M solo se verifico con una prueba de humo, por lo que debe validarse en el hardware propio; no enviar `min_p` en vLLM con decodificacion especulativa MTP.
+- El modelo es un fine-tune de terceros (Shockem), no oficial de Qwen; la procedencia y el linaje se documentan en los repos enlazados.
 
 ## Enlaces
+
 - Repositorio GGUF: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder-GGUF
-- Modelo fuente (merge fp16): https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder
-- Build vLLM NVFP4: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder-NVFP4
+- Modelo fuente fp16: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder
+- Build NVFP4 para vLLM: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder-NVFP4
 - Adaptador LoRA: https://huggingface.co/Shockem/Qwen3.8-27b-Terse-Coder-LoRA
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Plantilla de chat: https://huggingface.co/Shockem/froggeric-terse-coder
-- Plantillas Qwen corregidas: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Plantilla de chat recomendada: https://huggingface.co/Shockem/froggeric-terse-coder
+- Plantillas de chat Qwen corregidas: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates

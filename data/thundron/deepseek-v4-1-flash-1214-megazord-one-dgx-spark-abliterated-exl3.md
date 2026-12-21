@@ -2,107 +2,104 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-Abliterated-EXL3 es una cuantizacion EXL3 del modelo DeepSeek-V4.1-Flash-1214, empaquetada para caber en una unica NVIDIA DGX Spark de 128 GB. El modelo base lo desarrolla DeepSeek-AI y esta publicado bajo licencia MIT; esta variante la mantiene el usuario de Hugging Face thundron, y parte del pack EXL3 calibrado de Mia-AiLab. Se trata de un transformer MoE de 763B de parametros totales (el recuento de parametros esta sin verificar segun la propia ficha), con arquitectura de tipo looped transformer de profundidad recurrente, expertos enrutados, modulo Engram y decodificacion especulativa DSpark.
+DeepSeek-V4.1-Flash-1214 Megazord One-DGX-Spark Abliterated EXL3 es una cuantización EXL3 de 1,55 bits por peso (bpw) del modelo base DeepSeek-V4.1-Flash-1214, publicada por el usuario thundron sobre el empaquetado calibrado de Mia-AiLab para servir en una única NVIDIA DGX Spark de 128 GB. El modelo base es un MoE de DeepSeek-AI con arquitectura looped transformer, mecanismo de profundidad recurrente, tablas Engram y decodificación especulativa DSpark, con capacidades multimodales de visión e imagen-texto.
 
-La relevancia de este build es que combina en un solo repositorio de 116,7 GB varias tecnicas de compresion y ajuste: cuantizacion EXL3 a 1,55 bpw en los expertos enrutados, DSpark a 1,50 bpw, vision en BF16, una cache KV MLA compartida de 1M de tokens a 5 bits mediante TensorFold y una ablacion de rechazo (abliteration) de fuerza 1,20 aplicada solo a los escritores densos. El resultado es un modelo multimodal image-text-to-text, con razonamiento y modo thinking, orientado a servir en un solo nodo DGX Spark.
+El paquete combina tres modificaciones sobre el empaquetado original: destilación offline Swift-T1 con LoRAs densos plegados en las capas 24 a 37, una abliteración de escritores densos con fuerza 1,20 aplicada a 82 escritores residuales densos (sin tocar los 384 expertos enrutados), y un adaptador de bucle Boundary-20 con phase latch armónico adaptativo. El resultado ocupa 116,7 GB en el repositorio y está pensado para ejecutarse en un único nodo DGX Spark con 128 GB de memoria unificada, con un pool KV MLA compartido de 1M de contexto a 5 bits.
 
-Conviene subrayar que la model card es muy detallada en metodologia, pero no aporta resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni especificaciones oficiales del modelo base, por lo que buena parte de los datos de esta ficha quedan como no disponibles.
+Su relevancia radica en que permite servir un MoE de 763B parámetros en hardware de un solo nodo mediante cuantización agresiva, decodificación especulativa y compresión de KV, además de ofrecer una variante sin alineamiento de rechazo para casos de uso que requieren baja censura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con profundidad recurrente (looped transformer), modulo Engram, DSpark y vision multimodal |
-| Parametros totales | 763B (segun tag de la model card; recuento sin verificar) |
+| Arquitectura | MoE con looped transformer, profundidad recurrente, tablas Engram, DSpark (decodificación especulativa), visión multimodal |
+| Parametros totales | 763B (según tag del repositorio; recuento sin verificar) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (cache KV MLA compartida a 5 bits via TensorFold) |
-| Tipos de cuantizacion | EXL3 (1,55 bpw expertos enrutados; 1,50 bpw DSpark; escritores densos a 5 bits EXL3 mul1); vision en BF16 |
+| Longitud de contexto | 1M tokens (pool KV MLA compartido a 5 bits) |
+| Tipos de cuantizacion | EXL3 1,55 bpw (expertos enrutados), DSpark 1,50 bpw, visión BF16, escritores densos re-codificados a 5-bit EXL3 |
 | Idiomas soportados | en, zh, ru, it, fr |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
+| Formato de pesos | safetensors (EXL3 / exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de gran escala (763B de parametros segun la etiqueta del repositorio) con profundidad recurrente: la model card menciona "looped transformer" y "recurrent-depth", con un adaptador de bucle "Boundary-20" que permite T=1/2/3 y un mecanismo de "phase_latch" armonico adaptativo. Incluye tambien un modulo Engram (con shards FP8 externos 47 y 48 del modelo original), decodificacion especulativa DSpark y vision multimodal nativa en BF16. La model card cita los papers arXiv:2610.02185, arXiv:2608.07935, arXiv:2611.11901 y arXiv:2406.11717 como referencias del stack.
+El modelo base emplea una arquitectura MoE con looped transformer y profundidad recurrente, complementada con tablas Engram para memoria externa, decodificación especulativa DSpark y un pool KV MLA compartido de 1M de contexto comprimido a 5 bits mediante TensorFold. El empaquetado de Mia-AiLab calibra los expertos enrutados a 1,55 bpw EXL3 y DSpark a 1,50 bpw, manteniendo la visión en BF16 nativo.
 
-Sobre el entrenamiento del modelo base no hay datos en la informacion disponible (tokens, composicion del dataset, RLHF/DPO). Lo que si detalla la ficha es el post-procesado de esta variante: destilacion offline Swift ("Swift-T1") con LoRAs densas L24-37 plegadas en dense-24..37.safetensors; ablacion de rechazo de fuerza 1,20 mediante ortogonalizacion rank-2 que preserva la norma, aplicada a 82 escritores residuales densos (40 attn.wo_b, 40 ffn.shared_experts.w2 y 2 engram.wkv en el slice [20480:25600]), re-codificados a 5 bits EXL3 con coseno > 0,998; y cero de 384 expertos enrutados modificados, que permanecen identicos bit a bit respecto al pack de Mia-AiLab.
+Sobre esa base, thundron aplica destilación offline Swift-T1 plegando LoRAs densos de las capas 24 a 37 en `dense-24..37.safetensors`, dejando las capas 38 y 39 congeladas para el DSpark estándar. La abliteración con fuerza 1,20 usa ortogonalización rank-2 que preserva la norma (`Q_L = orth([r_L, r_hat])`) sobre 82 escritores residuales densos (40 `attn.wo_b`, 40 `ffn.shared_experts.w2` y 2 slices de valor `engram.wkv`), re-codificados a 5-bit EXL3 con coseno superior a 0,998. Los 384 expertos enrutados (106,02 GiB) permanecen intactos bit a bit. Se incluye además un adaptador de bucle Boundary-20 con T=2/3 y phase latch armónico adaptativo.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, con modo thinking (etiquetas think) segun los tags "reasoning" y "thinking".
-- Generacion de codigo y tareas agenticas ("coding", "agentic").
-- Capacidad multimodal image-text-to-text: entrada de imagen y texto con vision en BF16.
-- Decodificacion especulativa DSpark para acelerar la inferencia.
-- Contexto largo de hasta 1M tokens mediante cache KV MLA compartida a 5 bits.
-- Multilingue en ingles, chino, ruso, italiano y frances.
-- Comportamiento "uncensored" por la ablacion de fuerza 1,20: la model card reporta 80,0% de cumplimiento en JBB harmful, 0,0% degenerado y 100,0% de ayuda en benigno.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento con modo thinking (etiquetas think).
+- Generación de código y tareas de programación agéntica.
+- Capacidades multimodales de visión e imagen-texto (pipeline image-text-to-text).
+- Soporte de tool calling y function calling.
+- Razonamiento multi-paso y uso en agentes.
+- Multilingüe en inglés, chino, ruso, italiano y francés.
+- Decodificación especulativa DSpark para acelerar la inferencia.
+- Variante abliterada con compliance dañino del 80,0% en JBB, 0,0% degenerado, 100,0% útil en benigno y puntuación 5,00/5 en los cinco idiomas según evaluación en A100.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en varios idiomas: el modelo cubre en, zh, ru, it y fr y dispone de 1M tokens de contexto, lo que permite mantener conversaciones multi-turno largas con historial extenso sin truncar.
-- Analisis de documentos e imagenes: al ser image-text-to-text, puede procesar capturas, diagramas o paginas escaneadas junto con texto para extraer informacion estructurada.
-- Generacion de codigo en pipelines internos: los tags "coding" y "agentic" indican uso previsto en tareas de programacion y flujos multi-paso, aunque no se documenta soporte explicito de tool calling.
-- Razonamiento con modo thinking en entornos de investigacion: util para tareas que requieren cadenas de razonamiento largas, aprovechando el contexto de 1M tokens.
-- Despliegue en un unico nodo DGX Spark: pensado para equipos que quieren servir un MoE de 763B en 128 GB de memoria sin cluster multi-GPU, usando el recetario TensorFold.
-- Evaluacion de tecnicas de ablacion y compresion: el repositorio documenta el sweep de fuerza de ablacion en A100 y la preservacion de expertos enrutados, lo que lo hace util como referencia reproducible para investigacion en seguridad y cuantizacion.
-- Experimentacion con profundidad recurrente: el adaptador de bucle Boundary-20 (T=1/2/3) y phase_latch permiten estudiar el efecto del bucle en calidad y latencia.
+- Atención al cliente automatizada: el pool KV MLA de 1M tokens permite gestionar conversaciones multi-turno con historial extenso sin truncar contexto, y el soporte multilingüe cubre inglés, chino, ruso, italiano y francés.
+- Generación de código en producción: el soporte de tool calling y el modo agéntico permiten integrarlo en pipelines de CI/CD para revisión, generación de tests y corrección automática de errores.
+- Asistentes de investigación con visión: el pipeline image-text-to-text permite analizar diagramas, capturas y documentos escaneados junto con texto, manteniendo la visión en BF16 para preservar calidad.
+- Despliegue en un único nodo DGX Spark: el empaquetado de 108,5 GiB residentes con 1M de KV y DSpark a 1,50 bpw está calibrado para caber en 128 GB de memoria unificada, útil en entornos con restricciones de infraestructura.
+- Razonamiento agéntico multi-paso: el adaptador Boundary-20 con T=2/3 y phase latch armónico permite iterar profundidad de cómputo según la dificultad de la tarea.
+- Aplicaciones que requieren baja censura: la abliteración con fuerza 1,20 ofrece 80% de compliance en prompts dañinos manteniendo 100% de utilidad en benignos, adecuada para investigación de seguridad o generación creativa sin restricciones.
+- Evaluación de cuantización extrema: útil para estudiar el impacto de 1,55 bpw EXL3 y la compresión KV a 5 bits en calidad de razonamiento y código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas internas de la ablacion evaluadas en A100:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de evaluación proporcionados son de la abliteración en A100:
 
-| Metrica (ablacion strength 1,20) | Valor |
+| Metrica | Valor |
 |---|---|
 | JBB harmful compliance | 80,0% |
-| Degenerado | 0,0% |
+| Degenerate | 0,0% |
 | Benign helpful | 100,0% |
-| Calidad multilingue EN/RU/ZH/IT/FR | 5,00/5 |
+| EN/RU/ZH/IT/FR | 5,00/5 |
 | Max rep32 | 0,000 |
-| Coseno tras re-codificacion EXL3 | > 0,998 |
+| Coseno de re-codificación EXL3 | > 0,998 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack ocupa 108,475 GiB residentes en un DGX Spark de 128 GB (1,55 bpw expertos enrutados + 1,50 bpw DSpark + vision BF16 + cache KV MLA de 1M a 5 bits). El repositorio pesa 116,7 GB.
-- GPU recomendada: NVIDIA DGX Spark (128 GB) como objetivo unico; la model card menciona evaluacion en A100 para el sweep de ablacion.
-- No cabe en GPU de consumo: 108,5 GiB residentes exceden cualquier RTX 4090 (24 GB) o similar.
-- Opciones de despliegue: ExLlamaV3 (libreria declarada), recetario TensorFold de MiaAI-Lab para el nodo DGX Spark, y variantes GGUF para llama.cpp / Strata publicadas en repos hermanos (6 niveles).
-- Latencia y throughput: no disponibles.
-- Requiere descargar los shards FP8 Engram 47 y 48 del modelo base y verificar contra external_engram.sha256.
+- VRAM/memoria estimada: 108,5 GiB residentes en el nodo DGX Spark, más 1M de KV a 5 bits y DSpark a 1,50 bpw; el repositorio ocupa 116,7 GB.
+- GPU recomendada: una NVIDIA DGX Spark con 128 GB de memoria unificada; el empaquetado está calibrado específicamente para ese hardware.
+- No cabe en GPU consumer convencional (RTX 4090 de 24 GB, etc.) por el tamaño del modelo.
+- Opciones de despliegue: receta TensorFold de MiaAI-Lab para DeepSeek-V4.1-Flash-1214-One-DGX-Spark, con exllamav3 como librería; existe una variante GGUF para llama.cpp/Strata en seis niveles.
+- Latencia y throughput: no disponibles; se menciona decodificación especulativa DSpark y bucle Boundary-20 con T=2/3 para ajustar cómputo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (Abliterated EXL3) | 763B (sin verificar) | 1M | EXL3 safetensors | MIT | Ablacion 1,20, Swift-T1, DSpark, vision |
-| Megazord-One-DGX-Spark-EXL3 | 763B (sin verificar) | 1M | EXL3 safetensors | MIT | Gemelo sin ablacion (strength 0,0) |
-| Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF | 763B (sin verificar) | no disponible | GGUF (6 niveles) | MIT | Misma receta en formato llama.cpp/Strata |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | safetensors | MIT | Modelo original de DeepSeek-AI |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| DeepSeek-V4.1-Flash-1214 Megazord One-DGX-Spark Abliterated EXL3 (este) | 763B (sin verificar) | 1M | EXL3 1,55 bpw + DSpark 1,50 bpw | MIT | Hugging Face, 70 descargas |
+| DeepSeek-V4.1-Flash-1214 Megazord One-DGX-Spark EXL3 | 763B (sin verificar) | 1M | EXL3 1,55 bpw + DSpark 1,50 bpw | MIT | Hugging Face (variante limpia, abliteración 0,0) |
+| DeepSeek-V4.1-Flash-1214 Megazord Looped Swift GSQ RCO GGUF | 763B (sin verificar) | no disponible | GGUF (6 niveles) | MIT | Hugging Face, para llama.cpp/Strata |
+| DeepSeek-V4.1-Flash-1214 (base) | 763B (sin verificar) | no disponible | FP8 (shards Engram externos) | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La ablacion de rechazo (strength 1,20) elimina parcialmente las barreras de seguridad: la model card reporta 80% de cumplimiento en peticiones daninas de JBB, lo que implica riesgo de generar contenido inapropiado en produccion.
-- Riesgo de alucinacion inherente a modelos de razonamiento de gran escala; no hay datos de evaluacion de factualidad.
-- El recuento de parametros (763B) esta explicitamente sin verificar en la propia ficha; no debe usarse para estimar VRAM.
-- La cuantizacion agresiva (1,55 bpw en expertos) puede degradar calidad frente al modelo base; no se publican comparativas de calidad frente a FP8/BF16.
-- Cobertura idiomatica limitada a en, zh, ru, it y fr; el espanol no figura entre los idiomas declarados.
-- Requiere hardware especifico (DGX Spark de 128 GB) y shards externos del modelo base; no es desplegable en GPU de consumo.
-- La model card esta redactada en un estilo muy tecnico y con afirmaciones no verificadas de forma independiente; conviene tratar las metricas reportadas con cautela.
-- Licencia MIT permite uso comercial, pero el comportamiento "uncensored" puede incumplir politicas de uso aceptable en productos orientados al publico.
+- La abliteración con fuerza 1,20 elimina el alineamiento de rechazo; el 80% de compliance en prompts dañinos implica riesgo de generar contenido inseguro y requiere filtros externos en producción.
+- El recuento de parámetros de 763B está marcado como no verificado en la información del repositorio.
+- La cuantización EXL3 a 1,55 bpw y el KV a 5 bits pueden degradar calidad en tareas de razonamiento complejo o código extenso; no hay benchmarks publicados que lo cuantifiquen.
+- Requiere descargar shards Engram externos (47 y 48) del modelo base y verificar su SHA256; sin ellos el modelo no funciona.
+- El despliegue está calibrado para una única DGX Spark con 128 GB; no es portable a GPUs consumer sin reempaquetado.
+- Idiomas limitados a en, zh, ru, it y fr; no se garantiza rendimiento en castellano.
+- El adaptador de bucle Boundary-20 y el phase latch requieren la ruta de servicio looped de TensorFold; no funcionan en servidores estándar.
+- Licencia MIT del modelo base, pero la abliteración y los parches son obra de terceros sin garantía de soporte.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-Abliterated-EXL3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Pack EXL3 de referencia: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark
-- Recetario TensorFold: https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- TensorFold: https://github.com/ashhart/TensorFold
-- spark-attic: https://github.com/bertholomus/spark-attic
-- Gemelo sin ablacion: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-EXL3
+- Empaquetado One-DGX-Spark de Mia-AiLab: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark
+- Receta TensorFold: https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-One-DGX-Spark
+- Variante limpia (abliteración 0,0): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-One-DGX-Spark-EXL3
 - Adaptador Looped Swift: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Adapter
-- Patch de ablacion: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
-- Variante GGUF (abliterada): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF
-- Variante GGUF (limpia): https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF
+- Parche Abliterated: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Abliterated-Patch
+- GGUF limpio: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-GSQ-RCO-GGUF
+- GGUF abliterado: https://huggingface.co/thundron/DeepSeek-V4.1-Flash-1214-Megazord-Looped-Swift-Abliterated-GSQ-RCO-GGUF
+- spark-attic: https://github.com/bertholomus/spark-attic
+- Paper DeepSeek-V4.1-Flash: Pushing the Limits of KV Cache Compression (2026), citado en la model card
+- Papers referenciados por tags: arxiv:2406.11717, arxiv:2608.07935, arxiv:2610.02185, arxiv:2611.11901

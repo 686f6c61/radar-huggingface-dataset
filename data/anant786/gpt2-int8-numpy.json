@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "ANANT786/gpt2-int8-numpy",
+  "slug": "anant786-gpt2-int8-numpy",
+  "author": "ANANT786",
+  "url": "https://huggingface.co/ANANT786/gpt2-int8-numpy",
+  "created_at": "2026-12-21T06:52:46.000Z",
+  "updated_at": "2026-12-21T06:53:31.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "gpt2",
+    "quantization",
+    "int8",
+    "from-scratch",
+    "text-generation",
+    "base_model:openai-community/gpt2",
+    "base_model:finetune:openai-community/gpt2",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 125284220,
+  "storage_human": "125 MB",
+  "context_length": null,
+  "base_model": "openai-community/gpt2",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Language modeling",
+      "dataset": "data/sample.txt (342 tokens)",
+      "metric": "Perplexity, int8 per-row (this model)",
+      "value": 32.727
+    },
+    {
+      "task": "Language modeling",
+      "dataset": "data/sample.txt (342 tokens)",
+      "metric": "Perplexity, original float32 GPT-2",
+      "value": 29.828
+    }
+  ],
+  "sources": []
+}

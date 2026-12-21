@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/whisper-large-v3-turbo-DEEPX",
   "created_at": "2026-12-15T01:46:37.000Z",
-  "updated_at": "2026-12-17T15:46:25.000Z",
+  "updated_at": "2026-12-21T02:56:32.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

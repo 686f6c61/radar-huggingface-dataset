@@ -2,90 +2,81 @@
 
 ## Resumen
 
-HIVEX baseline checkpoints es un repositorio de pesos de politicas entrenadas con aprendizaje por refuerzo, publicado por hivex-research como material suplementario del articulo HIVEX. No es un modelo de lenguaje: contiene los checkpoints de los dos baselines del paper, uno basado en ML-Agents (PPO) y otro en TorchRL (IPPO, MAPPO, HAPPO y QMIX), orientados a entornos multiagente de simulacion en Unity. El repositorio se organiza en un archivo por experimento, con las politicas exportadas en ONNX o como modulos serializados con `torch.save`.
+HIVEX checkpoints es un repositorio de pesos entrenados que contiene las políticas de los dos baselines del artículo HIVEX, un trabajo de investigación sobre aprendizaje por refuerzo multiagente en entornos de simulación Unity. El repositorio lo publica la organización hivex-research y no es un modelo de lenguaje: es un conjunto de checkpoints de políticas RL para cinco entornos (WindFarmControl, WildfireResourceManagement, OceanPlasticCollection, DroneBasedReforestation y AerialWildfireSuppression) destinados a reproducir los resultados del paper y servir de línea base para comparaciones.
 
-El interes practico es acotado y muy especifico: sirve para reproducir los resultados del paper, reanudar entrenamientos, comparar algoritmos de RL multiagente sobre los mismos entornos y reutilizar politicas ya entrenadas para tareas de reforestacion con drones y supresion aerea de incendios. El repositorio ocupa 2,6 GB y se distribuye con licencia MIT.
+El repositorio agrupa dos familias de entrenamiento: políticas PPO implementadas con ML-Agents (exportadas a ONNX y con estado del entrenador en PyTorch) y políticas TorchRL con varios algoritmos (IPPO, MAPPO, HAPPO y QMIX en entornos de acciones discretas). El tamaño total del repositorio es de 13,2 GB, lo que refleja la acumulación de múltiples ejecuciones, semillas y configuraciones por entorno.
 
-No se trata de un transformer ni de un modelo generativo: no hay parametros en el sentido habitual, no hay ventana de contexto ni soporte de idiomas. Las secciones de esta ficha se adaptan a esa naturaleza y los campos que no aplican se marcan como no disponibles.
+Su relevancia es metodológica: proporciona checkpoints reproducibles y trazables (con `manifest.json` que lista ejecuciones y ficheros) para investigaciones de coordinación multiagente, escalabilidad por número de agentes y ablaciones de coordinación, con código de entrenamiento, entornos y resultados publicados en repositorios separados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politicas de aprendizaje por refuerzo multiagente (ML-Agents PPO y TorchRL: IPPO, MAPPO, HAPPO, QMIX) sobre entornos Unity |
-| Parametros totales | no disponible (depende de cada politica y configuracion) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones tipo GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Arquitectura | Políticas de aprendizaje por refuerzo (redes neuronales de política); PPO en ML-Agents y PPO/IPPO, MAPPO, HAPPO y QMIX en TorchRL |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`Agent.onnx`), PyTorch (`checkpoint.pt`, `policy.pt`, `policy_best.pt`), YAML de configuracion, JSON de metadatos |
-| Tamano del repositorio | 2,6 GB |
-| Libreria declarada | ml-agents |
-| Pipeline | reinforcement-learning |
+| Formato de pesos | ONNX (`Agent.onnx`), PyTorch (`checkpoint.pt`, `policy.pt`, `policy_best.pt`), YAML de configuración y JSON de metadatos |
 
 ## Arquitectura y entrenamiento
 
-El repositorio agrupa dos familias de entrenamiento. La primera, ML-Agents PPO, incluye por cada ejecucion un `Agent.onnx` (politica exportada, cargable por el motor de inferencia de ML-Agents o cualquier runtime ONNX), un `Agent/checkpoint.pt` con el estado del entrenador para reanudar y un `configuration.yaml` con la configuracion del run. Los experimentos cubiertos son `<Environment>` (todas las tareas y niveles de terreno o patrones de disposicion, con tres semillas), `<Environment>_agent_count` (pruebas de escalabilidad) y `<Environment>_ablation` (ablaciones de coordinacion).
+Los checkpoints corresponden a políticas entrenadas mediante aprendizaje por refuerzo multiagente en entornos Unity. La familia ML-Agents usa PPO con el entrenador de ML-Agents; cada ejecución incluye `Agent.onnx` (política exportada, cargable por el motor de inferencia de ML-Agents o cualquier runtime ONNX), `Agent/checkpoint.pt` (estado del entrenador para reanudar) y `configuration.yaml` (configuración del entrenamiento). Los experimentos cubren cada entorno con todos los niveles de tarea y patrones de terreno o disposición (tres semillas), ejecuciones de escalabilidad por número de agentes (`_agent_count`) y ablaciones de coordinación (`_ablation`).
 
-La segunda familia, TorchRL, contiene por ejecucion `policy.pt` (politica final), `policy_best.pt` (la de mejor retorno de evaluacion durante el entrenamiento, usada en los tests) y `done.json` con parametros, semilla y presupuesto del run. Los algoritmos son `ppo` (IPPO), `mappo`, `happo` y, en entornos de acciones discretas, `qmix`. Los experimentos son `<Environment>` con observaciones vectoriales y `<Environment>_camera` para reforestacion con drones y supresion aerea de incendios con camaras. Las politicas son modulos serializados del pipeline TorchRL de hivex (`src/hivex/training/baseline/torchrl`), que tambien las carga para evaluacion.
-
-Los ficheros `manifest.json` y `manifest_ml_agents.json` listan el numero de runs y archivos de cada archivo comprimido. No se documentan en la informacion disponible el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO, ya que no aplican a este tipo de artefacto.
+La familia TorchRL entrena con los algoritmos `ppo` (IPPO), `mappo`, `happo` y, en los entornos de acciones discretas, `qmix`. Cada ejecución guarda `policy.pt` (política final), `policy_best.pt` (la de mejor retorno de evaluación durante el entrenamiento, usada en los tests) y `done.json` con parámetros, semilla y presupuesto de la ejecución. Los experimentos incluyen observaciones vectoriales y, para DroneBasedReforestation y AerialWildfireSuppression, variantes con cámaras (`_camera`). Las políticas son módulos guardados con `torch.save` del pipeline TorchRL de hivex, que también los carga para evaluación. No se dispone de datos sobre número de tokens, composición de datasets ni uso de RLHF/DPO, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Control de politicas multiagente en entornos de simulacion Unity, con observaciones vectoriales y, en los experimentos `_camera`, observaciones visuales.
-- Ejecucion de inferencia via ONNX Runtime o el motor de inferencia de ML-Agents para las politicas PPO exportadas.
-- Reanudacion de entrenamientos a partir del estado del entrenador (`checkpoint.pt`).
-- Evaluacion comparativa de algoritmos: IPPO, MAPPO, HAPPO y QMIX sobre los mismos entornos y presupuestos.
-- Analisis de escalabilidad con distinto numero de agentes (`_agent_count`).
-- Estudios de ablacion de mecanismos de coordinacion (`_ablation`).
-- No incluye generacion de texto, razonamiento simbolico, codigo, matematicas, tool calling, capacidades multilingues ni modos de pensamiento.
+- Control de políticas en cinco entornos de simulación: WindFarmControl, WildfireResourceManagement, OceanPlasticCollection, DroneBasedReforestation y AerialWildfireSuppression.
+- Coordinación multiagente en entornos con múltiples agentes y tareas de escalabilidad por número de agentes.
+- Políticas con observaciones vectoriales y, en dos entornos, políticas con entrada de cámara (observaciones visuales).
+- Algoritmos de entrenamiento: PPO (ML-Agents), IPPO, MAPPO, HAPPO y QMIX (acciones discretas).
+- Exportación a ONNX para inferencia con el motor de ML-Agents o cualquier runtime ONNX.
+- Reanudación de entrenamiento desde el estado del entrenador (`checkpoint.pt`).
+- No dispone de generación de texto, razonamiento lingüístico, código, matemáticas, tool calling ni capacidades multilingües.
 
 ## Casos de uso
 
-- Reproduccion de resultados del paper HIVEX: cargar `policy_best.pt` o `Agent.onnx` de cada experimento y ejecutar la evaluacion con el pipeline TorchRL o el motor de ML-Agents para verificar los retornos publicados.
-- Comparativa de algoritmos de RL multiagente: usar los checkpoints de IPPO, MAPPO, HAPPO y QMIX sobre el mismo entorno para medir diferencias de retorno, estabilidad y coste de entrenamiento bajo identicas condiciones de semilla y presupuesto.
-- Reanudacion y ajuste fino de entrenamientos: partir de `Agent/checkpoint.pt` y `configuration.yaml` para continuar un run de ML-Agents con cambios controlados en hiperparametros.
-- Investigacion en reforestacion con drones: emplear las politicas de `<Environment>_camera` para estudiar el efecto de observaciones visuales frente a vectoriales en tareas de siembra coordinada.
-- Supresion aerea de incendios en simulacion: reutilizar las politicas entrenadas como referencia o linea base en experimentos de coordinacion de flotas con observaciones de camara.
-- Docencia y prototipado en RL multiagente: los entornos y las politicas permiten montar practicas reproducibles sin entrenar desde cero, dado el coste computacional que ello implica.
-- Validacion de pipelines de despliegue ONNX: `Agent.onnx` sirve para probar integraciones de inferencia en C#, Python u otros runtimes compatibles con ONNX.
+- Reproducción de resultados del artículo HIVEX: cargar `policy_best.pt` o `Agent.onnx` con el pipeline de hivex o ML-Agents y evaluar los retornos de test en cada entorno para verificar las cifras publicadas en hivex-results.
+- Línea base para nuevos métodos de RL multiagente: usar los checkpoints de IPPO, MAPPO, HAPPO y QMIX como referencia cuantitativa al comparar un algoritmo propio en los mismos entornos y semillas.
+- Estudio de escalabilidad por número de agentes: emplear las ejecuciones `_agent_count` para analizar cómo degrada o mejora el rendimiento de la política al aumentar el número de agentes en WindFarmControl, WildfireResourceManagement y el resto de entornos.
+- Ablaciones de coordinación: utilizar los checkpoints `_ablation` para aislar el efecto de mecanismos de coordinación en el rendimiento final, comparando configuraciones con y sin dichos mecanismos.
+- Investigación con observaciones visuales: cargar las políticas `_camera` de DroneBasedReforestation y AerialWildfireSuppression para estudiar el rendimiento de políticas con entrada de cámara frente a las de observaciones vectoriales.
+- Despliegue de inferencia en Unity o en un runtime ONNX: integrar `Agent.onnx` en el motor de inferencia de ML-Agents para ejecutar la política entrenada dentro de una escena Unity o en un servicio ONNX externo.
+- Reanudación y ajuste fino de entrenamientos: partir de `checkpoint.pt` y `configuration.yaml` para continuar un entrenamiento con más presupuesto o modificar hiperparámetros sin empezar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a los logs, retornos de test y figuras en el repositorio `hivex-results`, pero no incluye cifras en el propio repositorio de checkpoints.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a los logs, retornos de test y figuras del repositorio hivex-results, pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de politicas pequenas de RL (redes densas o convolucionales segun el experimento), la inferencia es ligera y cabe con holgura en GPUs de consumo, pero no se documentan cifras concretas.
-- GPU recomendadas: no disponible en la informacion proporcionada. Para reentrenamiento o ajuste fino conviene una GPU con suficiente memoria para el simulador Unity y el entrenador; para inferencia basta una GPU modesta o incluso CPU con ONNX Runtime.
-- Cabe en GPU de consumo: previsiblemente si, dado el tipo de politica, aunque no se confirma con datos del autor.
-- Opciones de despliegue: ONNX Runtime o el motor de inferencia de ML-Agents para `Agent.onnx`; el pipeline TorchRL de `src/hivex/training/baseline/torchrl` para los `.pt`; el simulador Unity es necesario para ejecutar los entornos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; depende del tamaño de cada política y del entorno, no especificado en la información.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: motor de inferencia de ML-Agents o cualquier runtime ONNX para `Agent.onnx`; pipeline TorchRL de hivex (`src/hivex/training/baseline/torchrl`) para cargar `policy.pt` y `policy_best.pt`.
+- Latencia y throughput estimados: no disponible.
+- Nota de almacenamiento: el repositorio completo ocupa 13,2 GB, por lo que conviene descargar solo los archivos del entorno y experimento necesarios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Algoritmos | Entornos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HIVEX baseline checkpoints | Checkpoints RL multiagente | PPO (ML-Agents), IPPO, MAPPO, HAPPO, QMIX | Unity (reforestacion con drones, supresion de incendios, variantes de escalabilidad y ablacion) | MIT | Hugging Face + repos GitHub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre otros repositorios de checkpoints directamente comparables en la documentacion proporcionada.
+No disponible. No se han proporcionado modelos comparables en la información; los checkpoints son específicos de los entornos HIVEX y de los algoritmos IPPO, MAPPO, HAPPO, QMIX y PPO de ML-Agents, sin datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un modelo generativo: no puede usarse para texto, codigo, vision general ni tareas fuera de los entornos para los que fue entrenado.
-- Las politicas estan acopladas a la version concreta de los entornos de `hivex-environments` y al pipeline de entrenamiento; cambios en observaciones, acciones o recompensas pueden invalidarlas.
-- Los checkpoints de ML-Agents y TorchRL no son intercambiables entre si; cada familia requiere su runtime correspondiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la comunidad sobre su funcionamiento.
-- No se documentan sesgos, tasas de alucinacion ni limitaciones de contexto o idioma porque no aplican a este tipo de artefacto.
-- La licencia MIT permite uso comercial, pero la responsabilidad sobre el comportamiento de las politicas en entornos reales (por ejemplo, despliegue fisico de drones) recae en el usuario; los resultados en simulacion no garantizan transferencia al mundo real.
-- El repositorio no incluye los entornos ni el codigo de entrenamiento; es necesario clonar los repositorios complementarios para reproducir los experimentos.
+- No es un modelo de lenguaje: no admite prompts de texto, generación, tool calling ni capacidades multilingües.
+- Los checkpoints están ligados a los entornos de hivex-environments y al pipeline de carga de hivex; no son directamente transferibles a otros entornos sin reentrenamiento.
+- Los datos de rendimiento (retornos de test, logs y figuras) están en un repositorio externo (hivex-results) y no se incluyen en la model card.
+- No se especifican tamaños de política ni requisitos de cómputo; la evaluación en producción requeriría medirlos.
+- Licencia MIT: permite uso comercial y modificación con atribución, pero no se detallan restricciones adicionales sobre los entornos o datos de simulación.
+- El repositorio tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; no hay evidencia de validación comunitaria en la información disponible.
+- Riesgo de sobreajuste a las semillas y configuraciones concretas de los experimentos; las políticas `policy.pt` no son necesariamente las de mejor rendimiento (para tests se indica `policy_best.pt`).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hivex-research/hivex-checkpoints
-- Resultados, logs y figuras: https://github.com/hivex-research/hivex-results
-- Codigo de entrenamiento y configuraciones: https://github.com/hivex-research/hivex
+- Hugging Face: https://huggingface.co/hivex-research/hivex-checkpoints
+- Resultados y figuras: https://github.com/hivex-research/hivex-results
+- Código de entrenamiento y configuraciones: https://github.com/hivex-research/hivex
 - Entornos: https://github.com/hivex-research/hivex-environments

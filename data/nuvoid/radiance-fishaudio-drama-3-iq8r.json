@@ -9,7 +9,7 @@
   "license": "fish-audio-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-speech",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

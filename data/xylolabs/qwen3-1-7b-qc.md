@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Qwen3-1.7B-QC es una version cuantizada del modelo Qwen/Qwen3-1.7B preparada por Xylolabs para ejecutarse sobre aceleradores NPU Hexagon de Qualcomm mediante binarios de contexto QNN y el backend `onnxruntime-qnn`. No es un modelo nuevo: es una redistribucion del modelo base en formato ONNX/QNN, con pesos cuantizados a W4A16 (4 bits de peso, 16 bits de activacion) y KV cache en UINT8, pensada para inferencia en dispositivos con NPU Hexagon (por ejemplo, el SoC QCS6490 DragonWing con HTP v68).
+Qwen3-1.7B-QC es una version cuantizada del modelo Qwen/Qwen3-1.7B de Alibaba, publicada por Xylolabs y empaquetada como contextos binarios QNN para la NPU Hexagon de Qualcomm. No es un modelo nuevo: es un artefacto de despliegue optimizado para ejecutar el transformer de 1.700 millones de parametros en hardware Qualcomm mediante ONNX Runtime con el backend QNN (onnxruntime-qnn).
 
-El modelo base Qwen3-1.7B es un decoder transformer de 28 capas con atencion GQA, 1.700 millones de parametros, orientado a generacion de texto, razonamiento, codigo y capacidades multilingues (en, zh, ko y ja). La variante QC reduce el peso en disco a aproximadamente 1,09 GB (o 781,5 MB en la variante AR=64) y limita la longitud de contexto a 1024 tokens, lo que la hace adecuada para despliegues en edge con memoria muy restringida.
+El modelo conserva la arquitectura original del Qwen3-1.7B: un decoder de 28 capas con atencion GQA (grouped-query attention). La cuantizacion aplicada es W4A16 (pesos en 4 bits, activaciones en 16 bits) con cache KV en UINT8, y la longitud de contexto compilada en los binarios es de 1024 tokens. El repositorio ocupa 2,5 GB e incluye binarios de contexto QNN ademas de scripts de ejecucion.
 
-Su relevancia actual radica en que permite ejecutar un LLM de 1.7B en hardware movil/edge con NPU Qualcomm, algo poco habitual en el ecosistema open source, a cambio de una ventana de contexto reducida y un rendimiento de generacion limitado (6,73 tokens/s en `tg32`).
+Su relevancia es practica: permite desplegar un LLM de 1,7B en dispositivos con NPU Hexagon (por ejemplo, la plataforma QCS6490 DragonWing) con un consumo de memoria RSS de unos 207 MB en modo burst y una velocidad de generacion de 6,73 tokens/s, lo que abre la puerta a inferencia local en dispositivos embebidos o de borde sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder, 28 capas, atencion GQA (modelo base Qwen3-1.7B) |
-| Parametros totales | 1.700 millones (modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) + KV cache UINT8 |
-| Idiomas soportados | Ingles, chino, coreano, japones (segun tags; la model card declara en, zh, ko) |
+| Arquitectura | Transformer decoder, 28 capas, GQA (grouped-query attention) |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens (ctx_len compilado en los binarios QNN) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), KV cache UINT8 |
+| Idiomas soportados | en, zh, ko, ja (segun tags del repo) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX / QNN context binaries (libreria `onnxruntime`) |
+| Formato de pesos | ONNX / QNN context binaries (onnxruntime-qnn) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde integramente al modelo base Qwen/Qwen3-1.7B: un decoder transformer de 28 capas con atencion de tipo grouped-query attention (GQA). No se ha reentrenado ni ajustado el modelo; el trabajo de Xylolabs consiste en la conversion y cuantizacion del checkpoint original (commit `70d244cc86cc`) a binarios de contexto QNN compilados para el Hexagon Tensor Processor (HTP) v68 de Qualcomm.
+El modelo base Qwen3-1.7B es un transformer decoder de 28 capas con atencion GQA, entrenado por Alibaba. Esta version no ha sido reentrenada: Xylolabs toma los pesos del checkpoint `70d244cc86cc` de Qwen/Qwen3-1.7B y los convierte a contextos binarios QNN para la NPU Hexagon (HTP v68 en el caso de QCS6490).
 
-La cuantizacion aplicada es W4A16 con KV cache en UINT8, lo que reduce drasticamente el espacio de memoria necesario para los pesos y la cache de atencion, a costa de una posible perdida de precision en tareas sensibles. No se dispone de informacion sobre el proceso de calibracion de la cuantizacion, el dataset utilizado para ello ni sobre tecnicas adicionales como decodificacion especulativa o atencion lineal. Tampoco se documenta si el modelo conserva el modo de razonamiento (etiquetas think) del Qwen3 original en esta conversion.
+La innovacion tecnica de este artefacto no esta en el modelo sino en el pipeline de cuantizacion y empaquetado: cuantizacion W4A16 con cache KV en UINT8, compilacion de contextos QNN para ejecucion en el Hexagon Tensor Processor, y scripts de inferencia (`run_qnn_llm.py`) que usan onnxruntime-qnn. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base y no se detallan en la model card de esta version cuantizada.
 
 ## Capacidades
 
-- Generacion de texto en ingles, chino, coreano y japones.
-- Razonamiento y resolucion de problemas de complejidad media, heredados del modelo base Qwen3-1.7B.
-- Generacion de codigo y matematicas basicas (capacidades del modelo base, no verificadas especificamente en la version cuantizada).
-- Ejecucion en NPU Qualcomm Hexagon mediante `onnxruntime-qnn`, con soporte de modo `burst`.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso en esta conversion.
-- No se documenta soporte de vision, audio ni modo thinking en la model card de la version QC.
-- Ventana de contexto limitada a 1024 tokens, lo que restringe conversaciones multi-turno largas.
+- Generacion de texto autoregresiva en ingles, chino, coreano y japones.
+- Razonamiento y respuesta a preguntas de proposito general, heredados del Qwen3-1.7B.
+- Generacion de codigo y matematicas basicas (capacidades del modelo base, no verificadas en esta cuantizacion).
+- Ejecucion en NPU Hexagon de Qualcomm mediante ONNX Runtime con backend QNN.
+- Inferencia en dos modos de atencion: `AR=1` (autoregresivo token a token) y `AR=64` (bloques de 64 tokens), segun los binarios incluidos.
+- No se documenta soporte de tool calling, function calling, modo thinking ni capacidades de vision o audio en la informacion disponible.
+- No se documenta soporte de agentes ni razonamiento multi-paso en la model card.
 
 ## Casos de uso
 
-- Asistentes locales en dispositivos edge con NPU Qualcomm: el modelo cabe en aproximadamente 1 GB de pesos y 207 MB de RSS en QCS6490, permitiendo generar respuestas en dispositivo sin conexion a la nube para consultas cortas (menos de 1024 tokens de contexto).
-- Clasificacion y extraccion de informacion en movil: para tareas de etiquetado de texto, resumen de mensajes cortos o extraccion de entidades en aplicaciones Android/embebidas con SoC DragonWing, aprovechando la latencia de prefill de 190,69 tokens/s.
-- Autocompletado y generacion de texto en aplicaciones de productividad offline: con 6,73 tokens/s de generacion, es viable para sugerencias breves o respuestas de pocas frases en editores, notas o formularios.
-- Prototipado de pipelines de IA en edge: sirve como banco de pruebas para desarrolladores que quieran integrar LLMs en dispositivos con Hexagon NPU antes de escalar a modelos mayores o a la nube.
-- Traduccion y asistencia multilingue basica entre ingles, chino, coreano y japones en contextos de menos de 1024 tokens, por ejemplo traduccion de frases o parrafos cortos en interfaces de usuario.
-- Investigacion en cuantizacion y despliegue en NPU: el repositorio incluye benchmarks y scripts (`run_qnn_llm.py`) utiles para estudiar el impacto de W4A16 y KV UINT8 en calidad y rendimiento sobre hardware Qualcomm.
+- Inferencia local en dispositivos de borde con NPU Hexagon: el modelo se ejecuta en QCS6490 DragonWing con 207 MB de RSS y 6,73 tokens/s en generacion, lo que permite asistentes de texto offline en hardware embebido sin GPU.
+- Asistentes de voz o texto en dispositivos IoT: con 1,7B de parametros y cuantizacion W4A16 cabe en memoria de sistemas empotrados y responde en ingles, chino, coreano y japones.
+- Prototipado de pipelines ONNX Runtime + QNN: sirve como referencia para validar la integracion de onnxruntime-qnn antes de portar modelos mayores a la misma plataforma.
+- Clasificacion y resumen de texto corto en el dispositivo: con contexto de 1024 tokens es adecuado para tareas de una sola pasada sobre entradas breves (notas, mensajes, titulares).
+- Generacion de respuestas en aplicaciones de accesibilidad o interfaces sin conexion: al no requerir nube, reduce latencia de red y mantiene los datos en el dispositivo.
+- Evaluacion comparativa de cuantizacion W4A16 + UINT8 KV: el repositorio incluye benchmarks y scripts que permiten medir el impacto de la precision en throughput y temperatura en hardware Qualcomm.
+- Educacion e investigacion sobre despliegue en NPU: util para estudiar el flujo completo desde un checkpoint de Hugging Face hasta contextos QNN ejecutables.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible corresponden a la medicion en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
+Datos publicados en la model card, medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
 
 | Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
 |---|---|---|---|---|---|
-| QCS6490 DragonWing | W4A16 + UINT8 KV | 1.09 GB / 781.5 MB | 190.69 | 6.73 | 207 MB / 50.4 °C |
+| QCS6490 DragonWing | W4A16 + UINT8 KV | 1,09 GB / 781,5 MB | 190,69 | 6,73 | 207 MB / 50,4 °C |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 1,09 GB para el binario AR=1 y 781,5 MB para AR=64, con un RSS medido de 207 MB en ejecucion sobre QCS6490.
-- Hardware objetivo: NPU Qualcomm Hexagon HTP v68 (QCS6490 DragonWing); no se documenta compatibilidad con otras versiones de HTP.
-- No esta pensado para GPU consumer (RTX 4090, etc.) ni para A100/H100: el formato es ONNX/QNN especifico de Hexagon.
-- Opciones de despliegue: `onnxruntime` + `onnxruntime-qnn`, con el script `run_qnn_llm.py` incluido en el repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento medido: prefill `pp128` de 190,69 tokens/s y generacion `tg32` de 6,73 tokens/s en QCS6490; temperatura de 50,4 °C.
-- Latencia: no disponible de forma explicita; puede inferirse a partir de `tg32` (aproximadamente 148 ms por token generado).
+- Hardware objetivo: NPU Hexagon de Qualcomm (HTP v68 en QCS6490 DragonWing); no esta pensado para GPU convencional.
+- Memoria: RSS de 207 MB en modo burst con `ctx_len=1024`; el binario AR=1 ocupa 1,09 GB y el AR=64 ocupa 781,5 MB en disco.
+- No cabe en el sentido tradicional de "consumer GPU": el formato QNN esta compilado para Hexagon, no para CUDA ni ROCm.
+- Despliegue: ONNX Runtime con backend QNN (`onnxruntime-qnn`), script `run_qnn_llm.py` incluido en el repo.
+- Throughput medido: 190,69 tokens/s en prefill (pp128) y 6,73 tokens/s en generacion (tg32).
+- Temperatura observada: 50,4 °C en carga en el dispositivo de referencia.
+- No se dispone de datos de latencia para otras plataformas Qualcomm ni para GPUs.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-1.7B-QC | 1.7B | 1024 | ONNX/QNN, Hexagon NPU | Apache-2.0 | Hugging Face (170 descargas) |
-| Qwen/Qwen3-1.7B | 1.7B | No disponible en esta ficha (modelo base) | Safetensors, GPU/CPU | Apache-2.0 | Hugging Face |
-| Otros modelos 1-2B en ONNX para edge | No disponible | No disponible | ONNX Runtime | Variable | No disponible |
+| Qwen3-1.7B-QC (este) | 1,7B | 1024 (compilado) | ONNX/QNN para Hexagon | Apache-2.0 | Hugging Face, 172 descargas |
+| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible en esta ficha | safetensors | Apache-2.0 | Hugging Face |
+| Modelos 1-2B en GGUF para CPU | ~1-2B | variable | GGUF | variable | llama.cpp / Ollama |
 
-La comparativa con alternativas cuantizadas para NPU Qualcomm no esta disponible en la informacion proporcionada; la referencia mas directa es el propio modelo base Qwen3-1.7B, del que esta version hereda capacidades pero con contexto reducido a 1024 tokens y precision W4A16.
+La comparativa directa con otras cuantizaciones del mismo Qwen3-1.7B (por ejemplo, GGUF para CPU o AWQ/GPTQ para GPU) no esta disponible en la informacion proporcionada. La diferencia clave frente al modelo base es el formato y el hardware objetivo: QNN para NPU Hexagon frente a safetensors para GPU/CPU.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion W4A16 y el KV cache UINT8 pueden degradar la calidad respecto al modelo base; no se publican evaluaciones de calidad que cuantifiquen esta perdida.
-- Ventana de contexto de solo 1024 tokens, insuficiente para tareas que requieran documentos largos o conversaciones multi-turno extensas.
-- El modelo esta compilado especificamente para Hexagon HTP v68 (QCS6490); no es portable a otras NPU o GPUs sin reconversion.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
-- Riesgo de alucinacion inherente a modelos de 1.7B, especialmente en tareas de conocimiento factual.
-- Sesgos conocidos del modelo base Qwen3-1.7B no documentados en esta ficha.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar el archivo NOTICE y las condiciones del modelo base Qwen3-1.7B.
-- Proyecto comunitario independiente: no esta afiliado ni respaldado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
-- El repositorio tiene un tamano de 4,4 GB, muy superior al tamano de los binarios individuales, por lo que la descarga completa puede ser costosa en entornos con ancho de banda limitado.
+- Contexto limitado a 1024 tokens en los binarios QNN; no sirve para tareas que requieran ventanas largas.
+- Cuantizacion W4A16 y KV en UINT8: puede degradar la calidad respecto al modelo base en tareas sensibles a precision (matematicas, codigo).
+- Solo se documentan cuatro idiomas (en, zh, ko, ja); el espanol no esta listado como soportado.
+- No se documenta soporte de tool calling, agentes ni modo thinking; no asumir estas capacidades en produccion.
+- Riesgo de alucinacion propio de un modelo de 1,7B sin datos de evaluacion publicados en esta version.
+- Licencia Apache-2.0 heredada del modelo base; revisar NOTICE para atribuciones.
+- Proyecto comunitario independiente: no esta afiliado ni respaldado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
+- El formato QNN esta ligado a hardware Hexagon concreto; no es portable a GPU o CPU sin reconversion.
+- El modelo fue creado en diciembre de 2026 segun los metadatos del repo; verificar vigencia y compatibilidad con versiones actuales de onnxruntime-qnn.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-1.7B-QC
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-1.7B-QC
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B/tree/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
-- Repositorio del proyecto (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos (referenciado en la model card): BENCHMARKS.md dentro del repositorio de Hugging Face
-- Licencia: LICENSE y NOTICE dentro del repositorio de Hugging Face
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3-1.7b-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

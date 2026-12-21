@@ -1,53 +1,59 @@
 # Xylolabs/Qwen3-VL-4B-Instruct-MLX-6bit
 
 ## Resumen
-Esta ficha describe `Xylolabs/Qwen3-VL-4B-Instruct-MLX-6bit`, una conversión cuantizada a 6 bits en formato MLX del modelo multimodal `Qwen/Qwen3-VL-4B-Instruct` de Alibaba Qwen. El modelo original es un transformer denso de 4 000 millones de parámetros que procesa imagen, vídeo y texto (pipeline `image-text-to-text`), con una ventana de contexto nativa de 256 000 tokens ampliable hasta 1 000 000. La versión de Xylolabs está pensada para ejecutarse con la librería MLX de Apple sobre silicio de la serie M, manteniendo una fidelidad alta respecto al original en BF16.
+Qwen3-VL-4B-Instruct-MLX-6bit es una cuantizacion en 6 bits del modelo multimodal Qwen3-VL-4B-Instruct de Alibaba Qwen, convertida al formato MLX para su ejecucion en hardware Apple Silicon. El modelo original es un vision-language model denso de 4.000 millones de parametros que procesa imagenes, video y texto de forma unificada, con una ventana de contexto nativa de 256.000 tokens ampliable hasta 1.000.000. Esta version cuantizada reduce el peso a 3,44 GB, lo que permite ejecutarlo en portatiles y equipos de escritorio con chip M-series de Apple.
 
-El interés de esta variante es práctico: el repositorio ocupa 3,4 GB y permite desplegar un modelo visión-lenguaje de 4B en equipos con memoria unificada modesta, algo imposible con los pesos BF16 completos. La model card reporta métricas de divergencia KL frente a la referencia BF16 (0,003875 en WikiText-2, con un 97,84 % de coincidencia top-1), lo que sitúa esta cuantización muy cerca de la pérdida imperceptible.
+La relevancia de esta ficha reside en que combina un modelo multimodal de ultima generacion con una cuantizacion de 6 bits que, segun las metricas publicadas por el autor, mantiene un 97,84 % de acuerdo top-1 con la referencia BF16 en WikiText-2 y una divergencia KL de 0,003875, muy inferior a la de la variante de 4 bits (KL 0,056242, top-1 88,06 %). Es, por tanto, un punto intermedio adecuado para entornos donde la VRAM o la memoria unificada es limitada pero no se quiere sacrificar calidad.
 
-La licencia Apache 2.0 del modelo base se mantiene, lo que facilita su uso comercial. El modelo original destaca por sus capacidades de agente visual (operación de GUIs), OCR en 32 idiomas, percepción espacial 2D/3D y comprensión de vídeo de larga duración.
+La ficha cubre tanto la version cuantizada MLX como las capacidades heredadas del modelo base Qwen3-VL-4B-Instruct, que incluye soporte de agentes visuales, razonamiento espacial 2D/3D, OCR en 32 idiomas y comprension de video de larga duracion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (vision-language) con Interleaved-MRoPE, DeepStack y alineación texto-marca temporal |
-| Parametros totales | 4B (modelo base Qwen3-VL-4B-Instruct; recuento sin verificar por parte del autor de la ficha) |
-| Parametros activos | no aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | 256K tokens nativos, ampliable a 1M |
-| Tipos de cuantizacion | 6 bits (MLX); el autor publica tambien variantes de 4 y 8 bits |
-| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base menciona OCR en 32 idiomas) |
+| Arquitectura | Transformer multimodal denso (vision encoder ViT + LLM decoder) con Interleaved-MRoPE, DeepStack y alineacion texto-marca temporal |
+| Parametros totales | 4B (modelo base Qwen3-VL-4B-Instruct) |
+| Parametros activos | no disponible (arquitectura densa, no MoE) |
+| Longitud de contexto | 256.000 tokens nativos, ampliable a 1.000.000 |
+| Tipos de cuantizacion | 6 bits (esta version); el autor publica tambien 4 bits y 8 bits |
+| Idiomas soportados | no disponibles en la model card; el modelo base soporta OCR en 32 idiomas |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), libreria `mlx` |
+| Formato de pesos | safetensors (MLX, libreria mlx) |
+| Tamano del repo | 3,4 GB |
+| Pipeline | image-text-to-text |
+| Libreria | mlx |
+| Modelo base | Qwen/Qwen3-VL-4B-Instruct (commit ebb281ec70b0) |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen3-VL-4B-Instruct es un transformer denso que combina un codificador visual tipo ViT con un decodificador de lenguaje. Incorpora tres innovaciones arquitectónicas declaradas por el autor: Interleaved-MRoPE, que reparte las frecuencias posicionales entre tiempo, anchura y altura para mejorar el razonamiento sobre vídeo de horizonte largo; DeepStack, que fusiona características de varios niveles del ViT para afinar la alineación imagen-texto; y una alineación texto-marca temporal que sustituye a T-RoPE para localizar eventos con precisión temporal.
+El modelo base Qwen3-VL-4B-Instruct es un transformer multimodal denso que combina un codificador de vision (ViT) con un decodificador de lenguaje. La model card del autor original destaca tres innovaciones arquitectonicas: Interleaved-MRoPE, que asigna frecuencias posicionales sobre tiempo, ancho y altura para mejorar el razonamiento en video de largo horizonte; DeepStack, que fusiona caracteristicas multi-nivel del ViT para capturar detalles finos y afinar la alineacion imagen-texto; y alineacion texto-marca temporal, que sustituye a T-RoPE para localizar eventos con precision temporal en video.
 
-No se dispone en la información proporcionada del número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en el modelo original. La model card de Qwen menciona un preentrenamiento visual más amplio y de mayor calidad que generaciones anteriores. Esta variante concreta no reentrena el modelo: Xylolabs convierte y cuantiza los pesos originales a 6 bits con MLX y publica métricas de fidelidad frente a BF16.
+No se dispone de datos detallados sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La model card del modelo base menciona un preentrenamiento "mas amplio y de mayor calidad" para reconocimiento visual, pero no cuantifica los datos. La cuantizacion MLX de 6 bits ha sido realizada por Xylolabs y evaluada frente a la referencia BF16 mediante divergencia KL y acuerdo top-1 en WikiText-2, conjunto de chat y conjunto held-out.
 
 ## Capacidades
-- Generación de texto y razonamiento multimodal sobre imágenes, vídeos y documentos.
-- Comprensión de vídeo de larga duración (horas) con indexación a nivel de segundo.
-- OCR en 32 idiomas, robusto ante poca luz, desenfoque, inclinación y caracteres poco frecuentes o antiguos.
-- Percepción espacial 2D y 3D: posiciones de objetos, puntos de vista y oclusiones; grounding para IA encarnada.
-- Agente visual: reconocimiento de elementos de GUI de PC y móvil, invocación de herramientas y ejecución de tareas.
-- Generación de código visual: produce Draw.io, HTML, CSS y JavaScript a partir de imágenes o vídeos.
-- Razonamiento STEM y matemático con análisis causal y respuestas basadas en evidencia.
-- Reconocimiento visual amplio: personajes, productos, monumentos, flora y fauna.
-- Comprensión de texto a la par de LLM puros, con fusión texto-visión sin pérdida.
-- Soporte de conversación multi-turno con contexto largo.
+- Generacion de texto y comprension multimodal unificada (imagen, video y texto).
+- Razonamiento visual y espacial: juicio de posiciones de objetos, puntos de vista y oclusiones; grounding 2D y 3D para IA encarnada.
+- Agente visual: opera interfaces graficas de PC y movil, reconoce elementos, comprende funciones e invoca herramientas.
+- Generacion de codigo visual: produce Draw.io, HTML, CSS y JavaScript a partir de imagenes o video.
+- Comprension de video de larga duracion con indexacion a nivel de segundo y recuperacion completa.
+- OCR en 32 idiomas, robusto en baja luz, desenfoque e inclinacion; mejor manejo de caracteres raros y jerga.
+- Razonamiento STEM y matematico con analisis causal y respuestas basadas en evidencia.
+- Reconocimiento visual amplio: celebridades, anime, productos, monumentos, flora y fauna.
+- Comprension de texto a la par de LLM puros mediante fusion texto-vision sin perdida.
+- Soporte de tool calling y function calling segun las capacidades del modelo base (no detallado en la model card de la cuantizacion).
+- Capacidades multilingues: no disponibles en la model card de esta cuantizacion; el modelo base declara OCR en 32 idiomas.
 
 ## Casos de uso
-- Automatización de atención al cliente con soporte de imágenes: el modelo puede recibir capturas o fotos del usuario junto al texto y responder en conversaciones multi-turno aprovechando la ventana de 256K tokens, adecuado para incidencias que requieren contexto acumulado.
-- Agente de operación de interfaces: reconocer elementos de una GUI de escritorio o móvil, invocar herramientas y completar flujos de trabajo, útil para pruebas automatizadas de aplicaciones o asistentes de accesibilidad.
-- Digitalización y extracción de documentos: procesar facturas, formularios o libros escaneados con OCR multilingüe y parseo de estructura de documentos largos, aprovechando el contexto extendido para documentos de muchas páginas.
-- Análisis de vídeo de vigilancia o contenido: localizar eventos con marcas temporales precisas e indexar a nivel de segundo en grabaciones de varias horas.
-- Generación de prototipos de interfaz: a partir de una captura o maqueta, producir código HTML/CSS/JS o diagramas Draw.io para acelerar el desarrollo front-end.
-- Asistencia en robótica o IA encarnada: usar el grounding 3D y la percepción espacial para razonar sobre posiciones y oclusiones de objetos en entornos físicos.
-- Despliegue local en Mac para prototipado: gracias a los 3,4 GB del formato MLX 6 bits, un desarrollador puede probar un modelo visión-lenguaje en un portátil Apple sin GPU dedicada.
+- Atencion al cliente multimodal: el modelo puede procesar capturas de pantalla o fotos enviadas por el usuario junto con texto, manteniendo conversaciones multi-turno gracias a la ventana de 256.000 tokens del modelo base.
+- Automatizacion de tareas en GUI: como agente visual, reconoce botones, campos y menus en interfaces de PC o movil, invoca herramientas y completa flujos de trabajo en entornos de escritorio Apple Silicon.
+- Generacion de codigo a partir de disenos: convierte mockups o capturas de interfaces en HTML, CSS, JavaScript o diagramas Draw.io, util en pipelines de prototipado rapido.
+- Procesamiento de documentos escaneados: el OCR en 32 idiomas y el analisis de estructura de documentos largos permiten extraer texto e informacion de facturas, contratos o formularios con baja calidad de imagen.
+- Analisis de video para investigacion: con contexto ampliable a 1M tokens y alineacion texto-marca temporal, permite localizar eventos concretos en videos de horas y responder preguntas sobre ellos.
+- Razonamiento espacial para robotica o IA encarnada: el grounding 2D/3D y la percepcion de oclusiones y puntos de vista son utiles en tareas de manipulacion y navegacion.
+- Asistente de accesibilidad en macOS: al ejecutarse en MLX sobre Apple Silicon, puede integrarse en aplicaciones nativas que describan imagenes o lean documentos en pantalla sin depender de la nube.
+- Clasificacion y moderacion de contenido visual: el reconocimiento amplio de objetos, productos y escenas permite filtrar o etiquetar imagenes en flujos de moderacion.
 
 ## Benchmarks y rendimiento
-La model card de Xylolabs publica métricas de fidelidad de la cuantización frente a la referencia BF16, no resultados de benchmarks de tareas:
+La model card de la cuantizacion publica metricas de fidelidad frente a la referencia BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K, etc.). No se han publicado resultados de benchmarks de tarea en la informacion disponible para esta cuantizacion.
 
 | Variante | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -55,41 +61,42 @@ La model card de Xylolabs publica métricas de fidelidad de la cuantización fre
 | Xylolabs MLX 8-bit | 4,27 GB | 0,002275 | 98,22 % | 0,001722 | 98,20 % | 0,003709 | 97,69 % | no disponible |
 | Xylolabs MLX 4-bit | 2,32 GB | 0,056242 | 88,06 % | 0,054782 | 89,84 % | 0,057289 | 88,00 % | no disponible |
 
-El modelo base Qwen3-VL-4B-Instruct incluye gráficas de rendimiento multimodal y de texto puro en su model card, pero los valores numéricos no están disponibles en la información proporcionada. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible para esta variante cuantizada.
+La model card del modelo base incluye graficas de rendimiento multimodal y de texto puro para las variantes 4B y 8B, pero no se han transcrito valores numericos en la informacion proporcionada.
 
 ## Requisitos de hardware
-- VRAM/memoria unificada estimada: unos 3,4 GB para los pesos en 6 bits, más overhead de activaciones y caché KV; con contexto largo la memoria de caché crece de forma significativa.
-- Hardware objetivo: Apple Silicon (serie M1, M2, M3, M4) mediante MLX. No está pensado para GPU NVIDIA ni CUDA.
-- Cabe en equipos consumer: cualquier Mac con 8 GB o más de memoria unificada puede cargar los pesos; para contexto largo se recomienda 16 GB o más.
-- Despliegue: `mlx_lm.generate` (según la model card) y el ecosistema MLX; para el modelo base en otros entornos, vLLM, TGI o transformers con `Qwen3VLForConditionalGeneration`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: el repo pesa 3,4 GB en 6 bits; en Apple Silicon se necesita memoria unificada suficiente para los pesos mas la cache KV y las activaciones del codificador de vision. Con contexto largo (256K), la cache KV crece de forma significativa y puede superar los 8-16 GB adicionales segun la longitud efectiva.
+- GPU recomendadas: chips Apple M-series (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con al menos 8 GB de memoria unificada para contexto corto; 16 GB o mas para contexto medio; 32 GB o mas para contexto largo o video.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon; no esta pensado para GPU NVIDIA en este formato (MLX es especifico de Apple).
+- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate`), segun la model card; otras herramientas MLX del ecosistema Apple. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs Qwen3-VL-4B-Instruct MLX 6-bit | 4B (denso) | 256K (hasta 1M) | MLX safetensors | apache-2.0 | Cuantizacion 6 bits para Apple Silicon, 3,44 GB |
-| Xylolabs Qwen3-VL-4B-Instruct MLX 4-bit | 4B (denso) | 256K (hasta 1M) | MLX safetensors | apache-2.0 | 2,32 GB, mayor perdida (KL 0,056, top-1 88 %) |
-| Xylolabs Qwen3-VL-4B-Instruct MLX 8-bit | 4B (denso) | 256K (hasta 1M) | MLX safetensors | apache-2.0 | 4,27 GB, fidelidad ligeramente superior |
-| Qwen/Qwen3-VL-4B-Instruct (BF16) | 4B (denso) | 256K (hasta 1M) | safetensors | apache-2.0 | Referencia sin cuantizar, mayor huella de memoria |
+| Xylolabs/Qwen3-VL-4B-Instruct-MLX-6bit | 4B | 256K (ampliable a 1M) | MLX safetensors 6-bit | apache-2.0 | Cuantizacion MLX para Apple Silicon, 3,44 GB |
+| Xylolabs/Qwen3-VL-4B-Instruct-MLX-8bit | 4B | 256K (ampliable a 1M) | MLX safetensors 8-bit | apache-2.0 | Mayor fidelidad (top-1 98,22 %), 4,27 GB |
+| Xylolabs/Qwen3-VL-4B-Instruct-MLX-4bit | 4B | 256K (ampliable a 1M) | MLX safetensors 4-bit | apache-2.0 | Menor tamano (2,32 GB) pero caida notable (top-1 88,06 %) |
+| Qwen/Qwen3-VL-4B-Instruct (BF16) | 4B | 256K (ampliable a 1M) | safetensors BF16 | apache-2.0 | Modelo base de referencia, mayor peso y requisitos |
+
+No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Es una cuantización a 6 bits: aunque la fidelidad es alta, existe una divergencia medible frente a BF16 (KL 0,003875 en WikiText-2) que puede acumularse en tareas de razonamiento largo.
-- El formato MLX solo funciona en Apple Silicon; no es portable a CUDA ni a otros aceleradores sin reconversión.
-- Riesgo de alucinación inherente al modelo base, especialmente en OCR de documentos degradados o en razonamiento visual complejo.
-- El recuento de parámetros figura como no verificado por el autor de la ficha; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- No se dispone de información sobre sesgos específicos del modelo base en la documentación proporcionada.
-- La ventana de 256K consume mucha memoria de caché KV; en equipos con 8 GB puede ser inviable usar el contexto completo.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los avisos del modelo base Qwen por si hubiera condiciones adicionales no reflejadas aquí.
-- El repositorio tiene pocas descargas (53) y ningún like en el momento de la consulta; es una conversión de terceros, no oficial de Qwen.
+- La cuantizacion a 6 bits introduce una divergencia respecto a BF16 (KL 0,003875 en WikiText-2), aceptable pero no nula; en tareas sensibles a precision puede ser preferible la variante de 8 bits.
+- El formato MLX es especifico de Apple Silicon; no es directamente ejecutable en GPU NVIDIA ni en CPU x86 sin conversiones adicionales.
+- No se detallan sesgos conocidos en la informacion proporcionada; al ser un modelo entrenado con datos web a gran escala, es previsible que herede sesgos de esos datos.
+- Riesgo de alucinacion presente como en cualquier LLM multimodal; las respuestas sobre imagenes o video deben verificarse en contextos criticos.
+- La ventana de contexto de 256K-1M implica un consumo de memoria elevado en cache KV; en equipos con poca memoria unificada habra que limitar la longitud efectiva.
+- La licencia apache-2.0 permite uso comercial, pero se recomienda revisar los avisos del modelo base Qwen3-VL-4B-Instruct por si existen condiciones adicionales no reflejadas en esta ficha.
+- El recuento de parametros de la model card no esta verificado; el tamano del repo (3,4 GB) es el dato fiable para estimar memoria.
+- No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K) para esta cuantizacion; las metricas disponibles son solo de fidelidad frente a BF16.
 
 ## Enlaces
-- [Hugging Face: Xylolabs/Qwen3-VL-4B-Instruct-MLX-6bit](https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-6bit)
-- [Modelo base: Qwen/Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct)
-- [Variante MLX 8-bit](https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-8bit)
-- [Variante MLX 4-bit](https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-4bit)
-- [Qwen Chat](https://chat.qwenlm.ai/)
-- Paper referenciado: arXiv:2505.09388
-- Paper referenciado: arXiv:2502.13923
-- Paper referenciado: arXiv:2409.12191
-- Paper referenciado: arXiv:2308.12966
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-6bit
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
+- Variante 8-bit: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-8bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-MLX-4bit
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/qwen3-vl-4b-instruct-mlx-6bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Chat Qwen: https://chat.qwenlm.ai/
+- Referencias arXiv citadas en los tags: arxiv:2505.09388, arxiv:2502.13923, arxiv:2409.12191, arxiv:2308.12966

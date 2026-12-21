@@ -2,101 +2,98 @@
 
 ## Resumen
 
-EL-ANKA es un adaptador LoRA para reconocimiento automático del habla (ASR) especializado en dariya argelina (`arq`), desarrollado por el colectivo Algerian NLP (Kamel Touati). Se construye sobre el backbone encoder-decoder de `openai/whisper-medium` (763,9 M de parámetros congelados) al que se añaden 69,2 M de parámetros entrenables (rango 64, alpha 128), alcanzando un total de 833,1 M de parámetros. El modelo resuelve un problema concreto: la baja cobertura de las variantes magrebíes del árabe en los sistemas ASR multilingües, que suelen degradarse notablemente fuera del árabe estándar moderno.
+Hadra-ASR-whisper-medium (nombre interno EL-ANKA) es un adaptador LoRA de reconocimiento automático del habla (ASR) para dariya argelina (`arq`), desarrollado por el colectivo Algerian NLP (Kamel Touati) sobre el backbone Whisper-medium de OpenAI. Añade 69,2 millones de parámetros entrenables (rango 64, alpha 128) sobre un encoder-decoder congelado de 763,9 millones, hasta un total de 833,1 millones de parámetros.
 
-El adaptador se entrenó con un currículo de tres fases sobre 77.150 enunciados de audio argelino (31.661 pasos acumulados), empleando los corpus OddAdmix de Kahwa Podcast, Loubna Stories y Rawi Stories. La entrada es audio mono a 16 kHz procesado en ventanas de 30 segundos, el formato nativo de Whisper.
+El modelo resuelve la transcripción de audio en un dialecto árabe poco cubierto por los sistemas ASR generalistas, mediante un currículo de entrenamiento en tres fases sobre 77.150 enunciados de habla argelina (31.661 pasos acumulados). El repositorio ocupa 0,3 GB, se distribuye con PEFT y safetensors, y declara tasas de error de palabra (WER) por debajo del 1 % en tres conjuntos de test de OddAdmix.
 
-La relevancia actual del modelo reside en su especialización estrecha y en el reducido coste de despliegue: al ser un adaptador PEFT sobre un backbone congelado, el repositorio ocupa 0,3 GB y permite servir ASR de dariya sobre infraestructura modesta. La licencia MIT del adaptador facilita su integración comercial, aunque los pesos del backbone Whisper mantienen su propia licencia.
+Es relevante porque combina un backbone ampliamente soportado (Whisper) con una adaptación ligera y desplegable en hardware modesto, orientada a un idioma de bajos recursos con pocas alternativas públicas de calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper-medium encoder-decoder (transformer) + adaptador LoRA (r=64, alpha=128) |
-| Parametros totales | 833,1 M (763,9 M backbone congelado + 69,2 M LoRA entrenables, 8,31 %) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventanas de audio de 30 s, limite nativo de Whisper) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; el backbone admite las cuantizaciones de Whisper en el runtime elegido) |
-| Idiomas soportados | dariya argelina (`arq`); se recomienda forzar `language="arabic"` en la generacion |
-| Licencia | MIT (adaptador) |
-| Formato de pesos | safetensors (adaptador PEFT); backbone en safetensors desde el repositorio base |
-| Entrada de audio | 16 kHz mono float32, chunks de 30 s, 80 mel bins x 3000 frames |
-| Libreria | peft (compatible con transformers) |
-| Tamano del repositorio | 0,3 GB |
-| Modelo base | openai/whisper-medium |
+| Arquitectura | Whisper-medium encoder-decoder con adaptador LoRA (r=64, alpha=128) |
+| Parametros totales | 833,1 M (763,9 M backbone congelado + 69,2 M LoRA, 8,31 %) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Audio de 16 kHz mono en ventanas de 30 s (chunks de Whisper) |
+| Tipos de cuantizacion | No disponible (el repo distribuye adaptador LoRA en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | Dariya argelina (`arq`); transcripcion forzada con `language="arabic"` |
+| Licencia | algerian-nlp-community-model-1.0 (terminos upstream de Whisper aplicables) |
+| Formato de pesos | PEFT / safetensors (adaptador sobre openai/whisper-medium) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Whisper-medium: un transformer encoder-decoder con atención completa, preprocesado log-Mel de 80 canales y decodificación autorregresiva condicionada por tokens de idioma y tarea. Sobre el backbone congelado se aplica un adaptador LoRA de rango 64 y alpha 128, que inyecta 69,2 M de parámetros entrenables en las proyecciones del modelo. No se modifica la arquitectura base ni se introduce decodificación especulativa ni atención lineal.
+El modelo parte de `openai/whisper-medium`, un transformer encoder-decoder de 763,9 millones de parametros, y añade un adaptador LoRA de rango 64 y alpha 128 con 69,2 millones de parametros entrenables. El backbone permanece congelado; solo se actualizan los pesos del adaptador, lo que reduce el coste de entrenamiento y el tamano del artefacto (0,3 GB).
 
-El entrenamiento siguió un currículo de tres fases sobre 77.150 enunciados argelinos, con 31.661 pasos acumulados. Los datos provienen de tres colecciones OddAdmix: Kahwa Podcast (23.264 filas de entrenamiento), Loubna Stories (48.590 filas) y Rawi Stories (5.296 filas). No se documentan en la información disponible el volumen total de horas, la composición exacta del dataset, ni si se aplicaron etapas de RLHF o DPO (poco habituales en ASR). Tampoco se detallan los hiperparámetros de entrenamiento más allá del currículo y el rango LoRA.
+El entrenamiento se organizo en un curriculo de tres fases sobre 77.150 enunciados de habla argelina, con 31.661 pasos acumulados, usando los conjuntos de audio de OddAdmix (Kahwa podcast, Loubna stories y Rawi stories). La model card indica LoRA y QLoRA entre las tecnicas empleadas, pero no detalla la composicion exacta del dataset, el numero de tokens de audio, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones de decodificacion (decodificacion especulativa, atencion lineal, etc.). La entrada se procesa como audio mono a 16 kHz en chunks de 30 segundos, con extraccion de caracteristicas estandar de Whisper (80 mel bins, 3000 frames por segundo de audio).
 
 ## Capacidades
 
-- Transcripción de voz a texto en dariya argelina (`arq`) sobre audio de 16 kHz mono.
-- Procesamiento de audio en ventanas de 30 segundos con `chunk_length_s=30`, lo que permite transcripciones de duración arbitraria mediante troceado.
-- Generación de subtítulos y transcripción de contenido largo (podcasts, entrevistas, narraciones, vídeos de YouTube).
-- Salida de texto en escritura árabe, con normalización de diacríticos, tatweel y variantes alif/ya documentada por el autor.
-- Adaptación de dominio adicional: al ser un adaptador PEFT, sirve como punto de partida para especializaciones regionales o temáticas posteriores.
-- No soporta síntesis de voz, generación de audio, traducción automática ni idiomas distintos de la dariya argelina.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo ASR).
+- Reconocimiento automatico del habla en dariya argelina (`arq`), con transcripcion en escritura arabe.
+- Procesamiento de audio de 16 kHz mono en ventanas de hasta 30 segundos, con encadenamiento de chunks para audio largo.
+- Transcripcion forzada de idioma mediante `generate_kwargs={"language": "arabic", "task": "transcribe"}`.
+- Integracion con el ecosistema Hugging Face `transformers` (pipeline de ASR) y PEFT para cargar el adaptador.
+- No se documentan capacidades de traduccion, diarizacion de hablantes, timestamps por palabra, tool calling, agentes ni modo de razonamiento.
+- Capacidad multilingue limitada: el modelo esta especializado en dariya argelina; no se reportan resultados en arabe estandar (MSA) ni en otros dialectos.
 
 ## Casos de uso
 
-- Transcripción de podcasts argelinos: el modelo se entrenó específicamente sobre el corpus Kahwa Podcast y transcribe episodios completos troceando el audio en ventanas de 30 s con `chunk_length_s=30`, lo que lo hace adecuado para productoras que necesitan texto buscable de su catálogo.
-- Subtitulado de vídeo para creadores de contenido: la salida en escritura árabe normalizada permite generar ficheros SRT a partir de audio de YouTube o redes sociales, reduciendo el coste frente a servicios comerciales que cubren mal la dariya.
-- Archivística y documentación oral: digitalización de entrevistas y testimonios en dariya (por ejemplo, corpus de historias como Loubna o Rawi) para su indexación y consulta posterior mediante búsqueda textual.
-- Entrada de voz en aplicaciones locales: integración del adaptador en asistentes o apps argelinas que necesitan dictado en dariya, con un footprint de 0,3 GB que permite su despliegue en servidores modestos o incluso en estaciones de trabajo con GPU de gama media.
-- Investigación lingüística y sociolingüística: generación de transcripciones masivas para análisis de léxico, variación dialectal o estudios de corpus, usando el modelo como anotador automático previo a revisión humana.
-- Base para adaptación a dominios específicos: al ser un adaptador LoRA sobre Whisper-medium, equipos con datos propios (por ejemplo, llamadas de atención al cliente o terminología médica) pueden continuar el entrenamiento sin partir del backbone completo.
+- Transcripcion de podcasts argelinos: el modelo convierte episodios de audio en texto en dariya, con chunks de 30 s y WER declarado del 0,68 % en el conjunto Kahwa podcast, lo que lo hace adecuado para archivar y buscar contenido hablado.
+- Subtitulado de contenido de YouTube en dariya: el pipeline de ASR permite generar subtitulos automaticos para creadores norteafricanos, un nicho con poca cobertura de ASR comercial.
+- Analisis de entrevistas y material de campo: investigadores en linguistica o ciencias sociales pueden transcribir grabaciones en dariya con un adaptador ligero (0,3 GB) desplegable en una GPU consumer.
+- Sistemas de atencion al ciudadano en Argelia: transcripcion de llamadas o mensajes de voz en dariya para su posterior clasificacion o derivacion, aprovechando el bajo requisito de VRAM del backbone medium.
+- Archivado de patrimonio oral (cuentos, narraciones): el modelo reporta WER del 0,34 % en Loubna stories y del 0,95 % en Rawi stories, conjuntos orientados a narracion, lo que lo hace util para digitalizar relatos tradicionales.
+- Preprocesado para pipelines de NLP en dariya: transcripcion previa a tareas de analisis de sentimiento, resumen o traduccion, donde el texto normalizado en escritura arabe sirve de entrada a modelos de lenguaje.
+- Prototipado en local: al ser un adaptador PEFT sobre Whisper-medium, puede cargarse con `transformers` y `peft` en una unica GPU de gama media para pruebas de concepto sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card. Las cifras corresponden a una única ejecución, con semilla no registrada y decodificación no documentada; el propio autor indica que la reproducción independiente multi-semilla está pendiente.
+Resultados declarados por el autor en el model-index, medidos con el normalizador de texto dariya `normalize_darja_text` y en una unica ejecucion (semilla no registrada, `verified: false`):
 
 | Sistema | Kahwa Podcast (WER) | Loubna Stories (WER) | Rawi Stories (WER) |
 |---|---:|---:|---:|
 | EL-ANKA (LoRA) | 0,68 % | 0,34 % | 0,95 % |
 | EL-ANKA-Lite (LoRA) | 34,85 % | 14,87 % | 27,54 % |
 
-Las métricas se calcularon tras aplicar el normalizador `normalize_darja_text` (eliminación de diacríticos árabes, tatweel, unificación de alif y ya, y eliminación de puntuación). Los recuentos de filas de los splits de test no están documentados por el proveedor de los datasets. No se han publicado resultados en benchmarks estándar de ASR (Common Voice, FLEURS, MLS) en la información disponible.
+Notas: los recuentos de filas de los splits de test no estan documentados upstream (los splits de train contienen 23.264 / 48.590 / 5.296 filas). Las cifras proceden de una sola ejecucion con ajustes de decodificacion no documentados y estan pendientes de reproduccion independiente con multiples semillas. Los benchmarks de texto `DziriEval` y `MADAR` no cubren reconocimiento del habla y no se reportan.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador añade 69,2 M de parámetros sobre un backbone de 763,9 M. En fp16, el conjunto completo ronda los 1,7 GB de pesos; en fp32, unos 3,3 GB. Con cuantización int8 del backbone, el uso de pesos baja a aproximadamente 0,9-1 GB, más el espacio de activaciones y buffers de audio.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 en inferencia por lotes pequeños; A100, H100 o L4 para despliegues con concurrencia y throughput alto.
-- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB), RTX 4060 Ti, RTX 4070, RTX 4080 y RTX 4090, así como en GPUs de portátil con 6-8 GB.
-- Opciones de despliegue: `transformers` + `peft` con el pipeline `automatic-speech-recognition`, o servidores compatibles con Whisper (por ejemplo, implementaciones basadas en Faster-Whisper o vLLM con soporte de audio, sujeto a la compatibilidad del adaptador). No se documenta soporte nativo en llama.cpp ni Ollama para este adaptador.
-- Latencia y throughput: no disponibles en la información proporcionada. Como referencia cualitativa, el coste por segundo de audio es el de Whisper-medium con un adaptador LoRA de bajo rango, es decir, muy próximo al del backbone sin adaptar.
+- VRAM estimada para inferencia: el backbone Whisper-medium (763,9 M) en float16 ocupa aproximadamente 1,5-1,6 GB de pesos; con el adaptador LoRA (69,2 M, unos 0,14 GB en fp16) y overhead de activaciones para chunks de 30 s, el total se situa en torno a 2-3 GB de VRAM.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100 sin problemas. En CPU es viable pero con latencia mayor.
+- Cabe en GPU consumer: si, incluidas GPUs de gama de entrada con 4-6 GB.
+- Opciones de despliegue: `transformers` pipeline con `peft` (ruta documentada), y en principio cualquier runtime compatible con Whisper (vLLM, TGI, whisper.cpp/llama.cpp) si se fusiona el adaptador LoRA en los pesos base; la model card solo documenta el flujo con `transformers` + `peft`.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | WER dariya argelina |
+| Modelo | Parametros | Contexto audio | WER reportado (dariya) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EL-ANKA (este modelo) | 833,1 M (69,2 M entrenables) | Ventanas de 30 s | `arq` | MIT (adaptador) | 0,68 / 0,34 / 0,95 % (declarado, ejecución única) |
-| EL-ANKA-Lite | no disponible | Ventanas de 30 s | `arq` | no disponible | 34,85 / 14,87 / 27,54 % (declarado) |
-| openai/whisper-medium (base) | 763,9 M | Ventanas de 30 s | 99 idiomas, sin dariya específica | MIT (pesos originales) | no disponible para dariya en la información proporcionada |
-| Whisper-large-v3 | 1.550 M | Ventanas de 30 s | 99 idiomas, sin dariya específica | MIT | no disponible para dariya en la información proporcionada |
+| Hadra-ASR-whisper-medium (EL-ANKA) | 833,1 M (763,9 M + 69,2 M LoRA) | Chunks de 30 s a 16 kHz | 0,34-0,95 % en 3 splits OddAdmix (single run) | algerian-nlp-community-model-1.0 | Hugging Face, PEFT/safetensors |
+| EL-ANKA-Lite | No disponible | Chunks de 30 s a 16 kHz | 14,87-34,85 % en los mismos splits | algerian-nlp-community-model-1.0 | Hugging Face |
+| openai/whisper-medium (base) | 763,9 M | Chunks de 30 s a 16 kHz | No reportado para dariya | MIT (upstream) | Hugging Face |
+| Otros ASR para dariya | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con Whisper base y Whisper-large-v3 se ofrece como referencia de categoría (ASR multilingüe de código abierto); no se dispone de cifras de WER en dariya argelina para esos modelos en la información proporcionada, por lo que no puede cuantificarse la mejora relativa.
+La comparativa con sistemas ASR especificos para dariya de otros autores no esta disponible en la informacion proporcionada. Frente a Whisper-medium base, EL-ANKA añade 69,2 M de parametros entrenables y declara WER sub-1 % en los conjuntos evaluados, aunque sin comparacion directa publicada contra el backbone sin adaptar.
 
 ## Limitaciones y advertencias
 
-- Los WER declarados (0,34-0,95 %) proceden de una única ejecución, con semilla no registrada, decodificación no documentada y recuentos de test no publicados. Son cifras excepcionalmente bajas para ASR en un dialecto y deben tratarse como no verificadas hasta su reproducción independiente.
-- El modelo está entrenado exclusivamente para dariya argelina; su uso con árabe estándar, otros dialectos magrebíes o árabe oriental no está validado y probablemente degrade el rendimiento.
-- Riesgo de alucinación en pasajes de audio con ruido, música o silencios largos, comportamiento conocido en la familia Whisper; se recomienda filtrado de VAD y revisión humana en producción.
-- Sesgos derivados del corpus: los tres datasets de entrenamiento son podcasts, narraciones y contenido oral, por lo que la cobertura de habla espontánea, acentos rurales o vocabulario técnico puede ser limitada.
-- Problema de compatibilidad documentado: en `transformers 4.57.6`, `WhisperProcessor.from_pretrained` y, por tanto, `pipeline(...)` fallan con `AttributeError: 'list' object has no attribute 'keys'` porque `tokenizer_config.json` almacena `extra_special_tokens` como lista en lugar de mapping. El extractor de características y los pesos del adaptador no se ven afectados.
-- Licencia: el adaptador es MIT, pero los pesos del backbone Whisper-medium conservan la licencia de OpenAI; conviene revisar los términos del modelo base antes de un uso comercial.
-- No apto para síntesis de voz, generación de audio, traducción automática ni reconocimiento de idiomas fuera del ámbito argelino.
+- Los WER declarados (0,34-0,95 %) proceden de una unica ejecucion con semilla no registrada y sin verificacion independiente; son cifras optimistas que deben tratarse con cautela hasta su reproduccion.
+- Los recuentos de filas de los splits de test no estan documentados, lo que impide evaluar la significatividad estadistica de las metricas.
+- Posible sobreajuste a los tres conjuntos de OddAdmix usados en entrenamiento y evaluacion; el rendimiento en audio fuera de dominio (otras voces, ruido, acentos regionales) no esta medido.
+- Problema de compatibilidad conocido: en `transformers 4.57.6`, `WhisperProcessor.from_pretrained` y el `pipeline` lanzan `AttributeError: 'list' object has no attribute 'keys'` porque `tokenizer_config.json` almacena `extra_special_tokens` como lista en lugar de diccionario. El feature extractor y los pesos del adaptador no se ven afectados.
+- El modelo esta especializado exclusivamente en dariya argelina (`arq`); no hay evidencia de rendimiento en arabe estandar ni en otros dialectos.
+- Licencia `algerian-nlp-community-model-1.0`: es una licencia "other" con terminos propios (enlace en la model card); deben revisarse las restricciones de uso comercial y los terminos upstream de Whisper antes de desplegar en produccion.
+- Riesgo de alucinacion tipico de Whisper en audio con silencios, ruido o habla no arabe; se recomienda forzar `language="arabic"` y `task="transcribe"` y validar la salida.
+- El rendimiento reportado depende del normalizador `normalize_darja_text` (eliminacion de diacriticos, tatweel, normalizacion de alef y ya, puntuacion); comparaciones con otros sistemas sin el mismo normalizador no son equivalentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/algerian-nlp/Hadra-ASR-whisper-medium
+- Hugging Face: https://huggingface.co/algerian-nlp/Hadra-ASR-whisper-medium
 - Modelo base: https://huggingface.co/openai/whisper-medium
-- Variante ligera: https://huggingface.co/algerian-nlp/EL-ANKA-Lite
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Dataset Kahwa Podcast: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-kahwa-postcast
-- Dataset Loubna Stories: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-loubna-stories
-- Dataset Rawi Stories: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-rawi
-- Libreria PEFT: https://github.com/huggingface/peft
+- EL-ANKA-Lite: https://huggingface.co/algerian-nlp/EL-ANKA-Lite
+- Licencia del modelo: https://huggingface.co/algerian-nlp/EL-ANKA/resolve/main/LICENSE-MODEL
+- Paper de Whisper (arXiv:2212.04356): https://arxiv.org/abs/2212.04356
+- Dataset Kahwa podcast: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-kahwa-postcast
+- Dataset Loubna stories: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-loubna-stories
+- Dataset Rawi stories: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-rawi

@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/MiniCPM5-2B-QC",
   "created_at": "2026-12-14T14:17:15.000Z",
-  "updated_at": "2026-12-16T13:10:42.000Z",
+  "updated_at": "2026-12-21T02:54:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

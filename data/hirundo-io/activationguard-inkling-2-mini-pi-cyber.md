@@ -2,81 +2,74 @@
 
 ## Resumen
 
-ActivationGuard Inkling 2 Mini PI-Cyber es un modelo guardrail desarrollado por hirundo-io, construido como un fine-tune del modelo base thinkingmachines/Inkling-2-Mini. Su propósito específico es la detección de prompt injection (PI) y de usos maliciosos en el dominio de ciberseguridad (cyber-misuse), actuando como una capa de seguridad que clasifica entradas y salidas de otros modelos antes de que lleguen al usuario final o al sistema que los consume.
+ActivationGuard Inkling-2 Mini PI-Cyber es un modelo guardrail desarrollado por hirundo-io, especializado en la deteccion de prompt injection y de intentos de uso cibernetico malicioso. Se trata de un fine-tuning del modelo base thinkingmachines/Inkling-2-Mini, orientado a tareas de clasificacion y filtrado de seguridad dentro de pipelines de aplicaciones basadas en LLM.
 
-El modelo se distribuye bajo la familia de licencias propietarias hirundo-activationguard-guard-license y con acceso restringido (gated) en Hugging Face, lo que implica que cualquier uso requiere aceptar condiciones adicionales en la plataforma. Está etiquetado para despliegue con vLLM, lo que sugiere que el equipo lo ha preparado para servir en producción con motores de inferencia de alto rendimiento.
+El modelo pertenece a la familia ActivationGuard, cuyo enfoque combina senales de activacion interna con clasificacion de texto para identificar entradas adversariales. Su relevancia actual reside en la creciente necesidad de capas de defensa dedicadas frente a ataques de prompt injection y abusos de tipo cibernetico en sistemas en produccion, donde los modelos generativos generales no ofrecen garantias suficientes por si solos.
 
-La información pública disponible es muy limitada: el repositorio aparece con 0 GB de tamaño, 0 descargas y 0 likes en el momento de la consulta, y no se han publicado especificaciones técnicas, benchmarks ni detalles de entrenamiento en la información proporcionada. Esta ficha refleja exclusivamente lo que consta en los metadatos del repositorio y marca explícitamente como "no disponible" todo aquello que no se ha podido verificar.
+La informacion publica disponible es muy limitada: el repositorio no expone pipeline, idiomas, tamano de pesos ni datos de entrenamiento, y el acceso esta restringido (gated) en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune de thinkingmachines/Inkling-2-Mini) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (fine-tuning de thinkingmachines/Inkling-2-Mini) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | hirundo-activationguard-guard-license (propietaria, acceso gated) |
-| Formato de pesos | no disponible |
+| Licencia | hirundo-activationguard-guard-license |
+| Formato de pesos | no disponible (tamano de repo: 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura interna del modelo en la información proporcionada. Al tratarse de un fine-tune de thinkingmachines/Inkling-2-Mini, hereda la arquitectura del modelo base, pero no se especifica en los metadatos si se trata de un transformer denso, un modelo MoE o una arquitectura híbrida. Tampoco se detalla el número de parámetros ni la longitud de contexto soportada.
+No se ha publicado informacion detallada sobre la arquitectura del modelo en la informacion disponible. Se conoce unicamente que es un fine-tuning del modelo base thinkingmachines/Inkling-2-Mini, lo que sugiere una arquitectura transformer heredada del modelo original, pero no se especifican el numero de parametros, la longitud de contexto ni la composicion del dataset de entrenamiento.
 
-Respecto al entrenamiento, los tags indican que el modelo está especializado en dos tareas: detección de prompt injection (prompt-injection) y detección de uso malicioso en ciberseguridad (cyber-misuse). No se ha publicado información sobre el volumen de datos de entrenamiento, la composición del dataset, si se emplearon técnicas de RLHF/DPO ni qué innovaciones técnicas (por ejemplo, activaciones internas para detección, de ahí el nombre "ActivationGuard") se han aplicado. El tag vllm sugiere compatibilidad con el motor de inferencia vLLM, pero no se aportan más detalles.
+El nombre y las etiquetas del repositorio indican que el entrenamiento se ha orientado a dos tareas de seguridad: deteccion de prompt injection y deteccion de ciber-misuse (uso malicioso de capacidades ciberneticas). No hay datos publicados sobre el numero de tokens de entrenamiento, el uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal.
 
 ## Capacidades
 
-- Clasificación de seguridad orientada a la detección de prompt injection en entradas de usuario.
-- Detección de intentos de uso malicioso en el dominio de ciberseguridad (cyber-misuse), como la generación de contenido ofensivo o la solicitud de ayuda para actividades ilícitas.
-- Función de guardrail: pensado para interponerse entre el usuario y un modelo generativo, o entre un modelo generativo y el consumidor final.
-- Despliegue con vLLM según los tags del repositorio.
-- No se ha documentado soporte de tool calling, razonamiento multi-paso, capacidades multilingües, visión, audio ni modos de razonamiento extendido.
+- Clasificacion de entradas para detectar prompt injection.
+- Deteccion de intentos de uso cibernetico malicioso (cyber-misuse).
+- Funcionamiento como guardrail o capa de filtrado en pipelines de LLM.
+- Integracion con vLLM, segun las etiquetas del repositorio.
+- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni modos especiales como thinking mode.
 
 ## Casos de uso
 
-- Moderación de entradas en asistentes conversacionales: el modelo puede clasificar cada mensaje del usuario antes de pasarlo al LLM principal, bloqueando intentos de prompt injection dirigidos a manipular instrucciones del sistema.
-- Protección de agentes autónomos: en pipelines donde un agente ejecuta acciones, el guardrail filtra instrucciones maliciosas inyectadas en contenido externo (webs, documentos, correos) antes de que el agente las procese.
-- Filtrado de contenido en herramientas de ciberseguridad: detección de peticiones que buscan asistencia para actividades ofensivas (explotación, malware, evasión), permitiendo al operador rechazar o escalar esas solicitudes.
-- Cumplimiento y auditoría: registro de clasificaciones de seguridad para construir trazas auditables de qué entradas fueron bloqueadas y por qué, útil en entornos regulados.
-- Defensa en profundidad en plataformas de terceros: integración como capa adicional en APIs que exponen LLMs a usuarios no confiables, reduciendo la superficie de ataque de manipulación de instrucciones.
-- Investigación en seguridad de LLMs: uso como baseline o componente de evaluación en experimentos de red-teaming y medición de robustez frente a ataques de inyección.
+- Filtrado de entradas en chatbots de atencion al cliente: el modelo se situa delante del LLM principal para bloquear mensajes que contengan patrones de prompt injection antes de que lleguen al generador, reduciendo el riesgo de manipulacion de instrucciones del sistema.
+- Proteccion de agentes autonomos: en pipelines con tool calling, el guardrail analiza las entradas del usuario y las respuestas intermedias para detectar intentos de desviar al agente hacia acciones no autorizadas.
+- Defensa en aplicaciones RAG: antes de recuperar documentos o generar respuestas, el modelo clasifica la consulta del usuario y descarta aquellas que intenten exfiltrar el prompt del sistema o forzar el acceso a datos no permitidos.
+- Moderacion de contenido cibernetico: en plataformas que ofrecen asistencia tecnica, el modelo puede marcar peticiones relacionadas con explotacion de vulnerabilidades, malware o acceso no autorizado para su revision humana.
+- Seguridad en entornos de desarrollo asistido por IA: integrado en un IDE o en un asistente de codigo, filtra peticiones que intenten obtener codigo malicioso o instrucciones de ataque.
+- Monitorizacion de trafico en API de LLM: desplegado con vLLM como servicio independiente, clasifica en tiempo real las peticiones entrantes y permite aplicar politicas de bloqueo o escalado a revision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño del modelo base, no especificado).
+- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros del modelo.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM (según tags del repositorio); otras opciones no confirmadas.
+- Opciones de despliegue: vLLM (mencionado en las etiquetas del repositorio); no se confirma soporte de llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre este modelo (parámetros, contexto, rendimiento) para establecer una comparativa fiable con alternativas de la misma categoría. Los guardrails de prompt injection comparables habituales en el ecosistema open source (por ejemplo, clasificadores dedicados de la familia Llama Guard o modelos específicos de detección de inyección) no pueden contrastarse aquí sin datos del modelo evaluado.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ActivationGuard Inkling 2 Mini PI-Cyber | no disponible | no disponible | hirundo-activationguard-guard-license | gated |
-| Alternativas de la categoría | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes (parametros, contexto, benchmarks, licencia completa) para establecer una comparativa fiable con alternativas de la misma categoria. No disponible.
 
 ## Limitaciones y advertencias
 
-- La información pública es mínima: no hay especificaciones de tamaño, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar su idoneidad para producción.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede ralentizar la integración.
-- Licencia propietaria (hirundo-activationguard-guard-license): no se detallan los términos de uso comercial, redistribución ni modificación; es imprescindible revisarlos antes de desplegar.
-- Al ser un clasificador de seguridad, puede producir falsos positivos (bloqueo de peticiones legítimas de investigación en ciberseguridad) y falsos negativos (ataques de inyección novedosos que evadan la detección).
-- No se ha documentado el comportamiento multilingüe; si el modelo base está optimizado para inglés, su eficacia en castellano u otros idiomas puede ser limitada.
-- No se han publicado evaluaciones de sesgo ni de robustez frente a ataques adversariales.
-- El repositorio aparece con 0 GB de tamaño y 0 descargas, lo que sugiere que los pesos pueden no estar disponibles públicamente o que el modelo es muy reciente; conviene verificar la integridad de los artefactos antes de usarlos.
-- No debe considerarse un sustituto de otras capas de seguridad: su eficacia depende del modelo principal con el que se combine y del contexto de despliegue.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar el modelo.
+- Licencia personalizada (hirundo-activationguard-guard-license): deben revisarse los terminos antes de cualquier uso comercial o redistribucion.
+- No se ha publicado informacion sobre sesgos, tasas de falsos positivos o falsos negativos, ni sobre el rendimiento en idiomas distintos del que se haya usado en el entrenamiento.
+- Al ser un modelo de seguridad, existe riesgo de falsos positivos que bloqueen peticiones legitimas y de falsos negativos frente a ataques novedosos; se recomienda combinarlo con otras capas de defensa.
+- El tamano del repositorio aparece como 0.0 GB, por lo que no se puede verificar el formato ni la integridad de los pesos desde la informacion disponible.
+- No hay datos publicados sobre el modelo base Inkling-2-Mini en esta ficha, por lo que las capacidades heredadas no pueden confirmarse.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hirundo-io/activationguard-inkling-2-mini-pi-cyber
+- Hugging Face: https://huggingface.co/hirundo-io/activationguard-inkling-2-mini-pi-cyber
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini

@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "teochew-gonghang/Qwen3_ASR_Teochew_pinyin",
+  "slug": "teochew-gonghang-qwen3_asr_teochew_pinyin",
+  "author": "teochew-gonghang",
+  "url": "https://huggingface.co/teochew-gonghang/Qwen3_ASR_Teochew_pinyin",
+  "created_at": "2026-12-21T05:02:38.000Z",
+  "updated_at": "2026-12-21T05:09:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "zh",
+    "nan"
+  ],
+  "tags": [
+    "safetensors",
+    "teochew",
+    "teochew-asr",
+    "speech-recognition",
+    "pinyin",
+    "low-resource-language",
+    "automatic-speech-recognition",
+    "zh",
+    "nan",
+    "base_model:Qwen/Qwen3-ASR-1.7B",
+    "base_model:finetune:Qwen/Qwen3-ASR-1.7B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 196990790,
+  "storage_human": "197 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-ASR-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Teochew (dialecte) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Teochew_(dialecte)",
+      "snippet": "Le teochew, comme toutes les langues chinoises, est monosyllabique et tonal, c'est-à-dire que l'unité de son et de sens est la …"
+    },
+    {
+      "title": "Teochew people - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Teochew_people",
+      "snippet": "Teochew culinary traditions helped shape Thai cuisine, especially street food, while Teochew words entered everyday Thai …"
+    },
+    {
+      "title": "Teochew Min - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Teochew_Min",
+      "snippet": "Teochew, like other Southern Min varieties, is one of the few modern Sinitic languages which have voiced obstruents (stops, …"
+    },
+    {
+      "title": "Teochew — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Teochew",
+      "snippet": "Le dialecte teochew, (ou diojiu, chaozhou, chiuchow, teochiu, tiuchiu) du minnan, une langue sino-tibétaine han, provenant de cette …"
+    },
+    {
+      "title": "LES JEUNES TEOCHEW DE FRANCE",
+      "url": "https://www.jeunesteochew.com/",
+      "snippet": "Active au sein de l'association des Jeunes Teochew de France qu'elle a vu naître, elle cherche à fédérer les jeunes générations afin …"
+    }
+  ]
+}

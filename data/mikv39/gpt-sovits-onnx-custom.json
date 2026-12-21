@@ -5,7 +5,7 @@
   "author": "mikv39",
   "url": "https://huggingface.co/mikv39/gpt-sovits-onnx-custom",
   "created_at": "2026-10-04T20:03:14.000Z",
-  "updated_at": "2026-12-17T19:37:59.000Z",
+  "updated_at": "2026-12-20T13:11:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",

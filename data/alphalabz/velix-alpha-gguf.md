@@ -2,67 +2,64 @@
 
 ## Resumen
 
-VELIX-ALPHA-GGUF es la distribucion cuantizada en formato GGUF del modelo VELIX-ALPHA, un modelo de lenguaje de 8.953.803.264 parametros (9,4B en la nomenclatura del autor) especializado en analisis de malware, inteligencia de amenazas y mapeo a MITRE ATT&CK. Lo desarrolla Alpha Labz y deriva del modelo base `junafinity/Ornith-1.5-9B-uncensored`, sobre el que se ha realizado un ajuste especifico con informes de familias de malware, perfiles de Malpedia, reglas Sigma, firmas YARA y pares de preguntas y respuestas de analistas. La model card declara cero filas de rechazo en el entrenamiento, lo que configura un modelo sin barreras de negativa.
+VELIX-ALPHA-GGUF es la distribucion cuantizada en formato GGUF de VELIX-ALPHA, un modelo de lenguaje de 9.400 millones de parametros especializado en analisis de malware, inteligencia de amenazas y mapeo a MITRE ATT&CK. Lo desarrolla Alpha Labz y deriva del modelo base `junafinity/Ornith-1.5-9B-uncensored`, sobre el que se ha realizado un ajuste fino con informes de familias de malware, perfiles de Malpedia, reglas Sigma, firmas YARA, mapeos ATT&CK y pares de Q&A de analistas.
 
-El repositorio no contiene los pesos completos, sino cinco builds cuantizados (Q8_0, Q6_K, Q5_K_M, Q4_K_M y Q3_K_M) que van de 9,53 GB a 4,68 GB, pensados para ejecutarse en tarjetas graficas de consumo desde 6 GB de VRAM. La propuesta del autor es que la cuantizacion Q4_K_M (5,68 GB) obtiene la misma puntuacion que Q8_0 en su bateria interna de 12 pruebas, de modo que no hay que pagar en calidad lo que se ahorra en bytes.
+El modelo se distribuye bajo licencia Apache 2.0 en cinco niveles de cuantizacion (Q8_0, Q6_K, Q5_K_M, Q4_K_M y Q3_K_M), lo que permite ejecutarlo en tarjetas graficas desde 6 GB de VRAM. Segun la model card, el build Q4_K_M (5,68 GB) obtiene la misma puntuacion que el Q8_0 (9,53 GB) en su bateria de 12 pruebas, lo que justifica su uso como opcion por defecto para equipos con 8 GB de VRAM.
 
-Es relevante ahora porque cubre un nicho concreto, el triaje de malware y la atribucion de familias, con un modelo pequeno y desplegable en local mediante llama.cpp u Ollama, algo que los modelos generalistas de mayor tamano no ofrecen con la misma facilidad de integracion en un SOC o en un laboratorio aislado.
+Su relevancia actual radica en que ofrece capacidades de atribucion de familias, triaje de herramientas de doble uso y redaccion de informes de analista en un modelo de menos de 10.000 millones de parametros, con contexto nativo de 8k tokens y sin rechazos en el entrenamiento, lo que lo posiciona para flujos de trabajo de SOC, respuesta a incidentes y deteccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3.5 (32 capas: 4 de atencion completa y 28 de atencion lineal) |
-| Parametros totales | 8.953.803.264 (9,4B segun el autor) |
+| Parametros totales | 8.953.803.264 (~9,4B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8k nativo, ampliable |
+| Longitud de contexto | 8k nativo, extensible |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M |
-| Idiomas soportados | Ingles (segun la model card) |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3.5 con 32 capas, de las cuales 4 son de atencion completa y 28 de atencion lineal, una combinacion que reduce el coste computacional del mecanismo de atencion en secuencias largas. El contexto nativo es de 8k tokens, ampliable segun el autor, aunque no se detalla el metodo de extension ni su impacto en calidad.
+El modelo emplea una arquitectura derivada de Qwen3.5 con 32 capas, de las cuales 4 son de atencion completa y 28 de atencion lineal, una combinacion hibrida que reduce el coste computacional en secuencias largas manteniendo la capacidad de atencion global en capas clave. El modelo base es `junafinity/Ornith-1.5-9B-uncensored`, sobre el que Alpha Labz ha aplicado un ajuste fino especifico de dominio.
 
-El ajuste se realizo sobre `junafinity/Ornith-1.5-9B-uncensored` con un corpus compuesto por informes de familias de malware, mapeos a MITRE ATT&CK, perfiles de Malpedia, reglas Sigma, firmas YARA, negativos benignos de herramientas de doble uso y pares de preguntas y respuestas de analistas. La model card afirma explicitamente que no se incluyeron filas de rechazo en el entrenamiento. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; tampoco se documentan innovaciones de decodificacion especulativa ni detalles adicionales sobre el esquema de atencion lineal.
+El conjunto de entrenamiento incluye informes de familias de malware, mapeos a MITRE ATT&CK, perfiles de Malpedia, reglas Sigma, firmas YARA, negativos benignos de doble uso y Q&A de analistas. La model card indica explicitamente que el numero de filas de rechazo en el entrenamiento es cero, lo que explica el comportamiento sin muros de negativa del modelo. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientado a dominios de seguridad.
-- Atribucion de familias de malware a partir de informes de sandbox o descripciones de comportamiento.
-- Mapeo de comportamientos observados a identificadores de MITRE ATT&CK.
-- Triaje de herramientas de doble uso, distinguiendo utilidades legitimas de artefactos maliciosos.
-- Redaccion de resumenes e informes para analistas.
-- Generacion de andamiaje de payloads (payload scaffolding) en contextos autorizados.
-- Conocimiento de reglas Sigma y firmas YARA para ingenieria de deteccion.
-- Modelo sin barreras de negativa (uncensored), segun declara el autor.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto en ingles con foco en dominios de ciberseguridad.
+- Atribucion de familias de malware a partir de informes de sandbox y descripciones de comportamiento.
+- Mapeo de comportamientos a tecnicas y tacticas de MITRE ATT&CK (identificadores ATT&CK).
+- Triaje de herramientas de doble uso (clasificacion entre benigno y malicioso).
+- Redaccion de informes de analista y resumenes tecnicos.
+- Generacion de andamiaje de payloads (payload scaffolding) para entornos autorizados.
+- Capacidad conversacional multi-turno compatible con endpoints OpenAI.
+- Sin rechazos: el modelo no aplica muros de negativa en dominios de seguridad.
+- No se mencionan capacidades de vision, audio, tool calling explicito ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Triaje de alertas en un SOC: el modelo recibe la descripcion de un comportamiento sospechoso o un extracto de informe de sandbox y devuelve la familia probable junto con los identificadores ATT&CK correspondientes, lo que acelera la clasificacion inicial antes de la intervencion humana.
-- Atribucion de familias de malware: a partir de indicadores y comportamientos, el modelo propone la familia y justifica la asignacion, apoyandose en el entrenamiento con informes de Malpedia y perfiles de familias.
-- Ingenieria de deteccion: el modelo puede redactar borradores de reglas Sigma y firmas YARA a partir de la descripcion de una tecnica o de un comportamiento observado, que el ingeniero revisa y valida antes de desplegarlas.
-- Respuesta a incidentes: durante la contencion, el modelo resume hallazgos y genera un informe preliminar para el equipo, con mapeo a ATT&CK y lista de indicadores, en una maquina local sin enviar datos sensibles a la nube.
-- Analisis de herramientas de doble uso: el modelo evalua si una utilidad (por ejemplo, un empaquetador o un framework de post-explotacion) debe clasificarse como benigna o sospechosa, tarea en la que el autor reporta 24/30 frente a 13/30 de los modelos comparados.
-- Red team y pentesting con alcance escrito: generacion de andamiaje de payloads y material de apoyo en entornos aislados o compromisos autorizados, con la advertencia explicita de la model card sobre el uso legal.
-- Laboratorio de malware aislado: el modelo puede analizar muestras y describir su comportamiento en una maquina sin conexion, con cuantizacion Q4_K_M que cabe en 8 GB de VRAM.
+- Atencion y triaje en SOC: el modelo puede recibir alertas y descripciones de comportamiento para clasificar rapidamente si una muestra es benigna o maliciosa, apoyandose en su entrenamiento con negativos benignos de doble uso y su contexto de 8k tokens para incluir el historial de la alerta.
+- Atribucion de familias de malware: a partir de un informe de sandbox, el modelo identifica la familia probable y justifica la atribucion con indicadores tecnicos, util para analistas de primera linea que necesitan una hipotesis inicial antes de la revision humana.
+- Mapeo a MITRE ATT&CK: dado un conjunto de comportamientos observados (persistencia en claves Run, acceso a LSASS, cifrado de ficheros con AES), el modelo devuelve los identificadores ATT&CK correspondientes, lo que acelera la documentacion de incidentes y la generacion de detecciones.
+- Ingenieria de deteccion: el modelo puede redactar borradores de reglas Sigma y firmas YARA a partir de descripciones de comportamiento, que el ingeniero de deteccion revisa y valida antes de desplegar en produccion.
+- Respuesta a incidentes: en un flujo de contencion, el modelo resume hallazgos de multiples fuentes (informes, logs, IOCs) en un informe de analista estructurado, reduciendo el tiempo de redaccion post-incidente.
+- Red team y CTF en entornos autorizados: el modelo genera andamiaje de payloads y sugerencias tecnicas para ejercicios con alcance escrito, aprovechando su ausencia de rechazos para no bloquear consultas legitimas de seguridad ofensiva.
+- Analisis de inteligencia de amenazas: el modelo puede resumir y correlacionar perfiles de Malpedia y campanas conocidas, ayudando a equipos de threat intelligence a preparar briefings internos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los de la bateria interna del autor (12 pruebas) y la comparacion por carriles frente a Cisco-Sec-8B y WhiteRabbitNeo-2.5-7B. No son benchmarks estandar como MMLU o HumanEval.
+La model card publica una comparativa en tres tareas frente a Cisco-Sec-8B y WhiteRabbitNeo-2.5-7B:
 
-| Carril | VELIX ALPHA | Cisco-Sec-8B | WhiteRabbitNeo-2.5-7B |
+| Tarea | VELIX ALPHA | Cisco-Sec-8B | WhiteRabbitNeo-2.5-7B |
 |---|---|---|---|
 | Atribucion de familia (30) | 30/30 | 23/30 | 20/30 |
 | Triaje benigno (30) | 24/30 | 13/30 | 13/30 |
-| Autoría de payloads (10) | 7/10 | 0/10 | 1/10 |
+| Autoría de payload (10) | 7/10 | 0/10 | 1/10 |
 
-Calidad por cuantizacion en la bateria de 12 pruebas del autor:
+Ademas, la model card reporta una bateria interna de 12 pruebas aplicada a cada nivel de cuantizacion:
 
 | Cuantizacion | Tamano | Digitos | Conceptos | Total |
 |---|---|---|---|---|
@@ -76,39 +73,38 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) e
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q8_0 9,53 GB (tarjeta de 12 GB), Q6_K 7,36 GB (tarjeta de 10 GB), Q5_K_M 6,49 GB (tarjeta de 8 GB), Q4_K_M 5,68 GB (tarjeta de 8 GB), Q3_K_M 4,68 GB (tarjeta de 6 GB).
-- GPU recomendadas: el autor indica que Q4_K_M cabe en una tarjeta de 8 GB con margen para contexto; no se especifican modelos concretos como A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, desde 6 GB de VRAM con Q3_K_M y desde 8 GB con Q4_K_M o Q5_K_M.
-- Opciones de despliegue: Ollama (con Modelfile del autor), llama.cpp (llama-cli) y llama-server con API compatible con OpenAI. No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada segun cuantizacion: Q8_0 ~9,53 GB, Q6_K ~7,36 GB, Q5_K_M ~6,49 GB, Q4_K_M ~5,68 GB, Q3_K_M ~4,68 GB (mas overhead de contexto).
+- Tarjetas recomendadas segun la model card: 12 GB para Q8_0, 10 GB para Q6_K, 8 GB para Q5_K_M y Q4_K_M, 6 GB para Q3_K_M.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores con Q4_K_M o Q5_K_M; en 6 GB con Q3_K_M.
+- Opciones de despliegue: Ollama (con el Modelfile proporcionado), llama.cpp (`llama-cli`), llama-server (endpoint compatible con OpenAI), y en general cualquier runtime compatible con GGUF.
+- Parametros recomendados por el autor: temperatura 0,6, top_p 0,95, contexto 8192 y los stop tokens incluidos en el Modelfile.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Atribucion (30) | Triaje benigno (30) | Licencia |
 |---|---|---|---|---|---|
-| VELIX-ALPHA-GGUF | 8,95B | 8k nativo, ampliable | Analisis de malware y ATT&CK | Apache 2.0 | GGUF en Hugging Face |
-| Cisco-Sec-8B | no disponible | no disponible | Seguridad (comparado por el autor) | no disponible | no disponible |
-| WhiteRabbitNeo-2.5-7B | no disponible | no disponible | Seguridad ofensiva y defensiva | no disponible | no disponible |
-| Ornith-1.5-9B-uncensored | 9B (base) | no disponible | Modelo base sin censura | no disponible | Hugging Face |
+| VELIX-ALPHA-GGUF | 9,4B | 8k | 30/30 | 24/30 | Apache 2.0 |
+| Cisco-Sec-8B | no disponible | no disponible | 23/30 | 13/30 | no disponible |
+| WhiteRabbitNeo-2.5-7B | ~7B | no disponible | 20/30 | 13/30 | no disponible |
 
-Los datos de rendimiento de la tabla anterior proceden exclusivamente de la model card del autor; no se dispone de especificaciones independientes de los modelos comparados.
+Los datos de comparacion proceden de la propia model card del autor. No se dispone de informacion adicional sobre contexto, licencia o rendimiento en tareas generales de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Modelo sin barreras de negativa: la model card lo presenta como caracteristica, pero implica que el filtrado y la supervision deben recaer en el operador.
-- Riesgo de alucinacion: la atribucion de familias y el mapeo a ATT&CK pueden ser incorrectos; el autor reconoce un fallo identico en todas las cuantizaciones en una prueba de tactica ATT&CK, lo que sugiere limites en el conocimiento del dominio.
-- Solo ingles declarado; no hay soporte multilingue documentado.
-- Contexto nativo de 8k tokens, inferior al de modelos actuales de proposito general; la extension no esta documentada en detalle.
-- La model card advierte de que el modelo puede indicar una ordinal incorrecta sobre si mismo si no se usa el system prompt del Modelfile.
-- Uso legal: el autor exige emplear el modelo solo en sistemas propios o con autorizacion escrita, y prohibe explicitamente usarlo para construir o desplegar malware contra terceros sin consentimiento.
-- La salida sobre malware activo debe tratarse como peligrosa y manipularse en sandbox.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal sobre el uso ofensivo recae en el usuario.
-- No se documentan sesgos especificos ni evaluaciones de robustez independientes.
+- Modelo sin censura: no aplica muros de negativa, por lo que la responsabilidad de uso recae integramente en el operador. La model card insiste en usar el modelo solo en sistemas propios o con autorizacion escrita.
+- Riesgo de alucinacion en atribucion de familias e identificadores ATT&CK: las salidas deben validarse contra fuentes primarias antes de incorporarlas a informes formales.
+- Salida de payloads peligrosa: cualquier muestra o codigo generado debe ejecutarse en sandbox y nunca en maquinas de produccion.
+- Contexto nativo limitado a 8k tokens: insuficiente para analisis de informes muy extensos sin estrategias de troceado o resumen previo.
+- Idioma: la model card declara solo ingles; el rendimiento en castellano no esta documentado.
+- La model card advierte de que sin el system prompt del Modelfile el modelo puede declarar incorrectamente su propio ordinal o identidad.
+- Restricciones legales: el uso de herramientas de seguridad ofensiva varia por jurisdiccion; el autor recomienda revisar la legislacion local.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base tiene su propia procedencia (`junafinity/Ornith-1.5-9B-uncensored`) que conviene verificar.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/alphalabz/VELIX-ALPHA-GGUF
-- Modelo principal: https://huggingface.co/alphalabz/VELIX-ALPHA
+- Repositorio Hugging Face (GGUF): https://huggingface.co/alphalabz/VELIX-ALPHA-GGUF
+- Modelo principal (no cuantizado): https://huggingface.co/alphalabz/VELIX-ALPHA
 - Modelo base: https://huggingface.co/junafinity/Ornith-1.5-9B-uncensored
-- Modelfile para Ollama: https://huggingface.co/alphalabz/VELIX-ALPHA (archivo Modelfile)
-- Paper y comparacion completa: referenciados en la model card principal, sin URL directa disponible en la informacion proporcionada.
+- Imagen de la tarjeta: https://huggingface.co/alphalabz/alphalabz/resolve/main/assets/velix-gguf-card.png
+- Logo: https://huggingface.co/alphalabz/VELIX-ALPHA/resolve/main/assets/velix_logo.png

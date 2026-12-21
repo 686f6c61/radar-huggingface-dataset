@@ -2,95 +2,95 @@
 
 ## Resumen
 
-Aion 1.0 Instruct 2.3B MLX 4-bit es una cuantización en 4 bits del modelo instructivo Aion 1.0 Instruct 2.3B de Microsoft, publicada por Xylolabs y empaquetada para el framework MLX de Apple. El modelo base es un transformer de 2.300 millones de parámetros afinado para conversación y generación de texto, con soporte declarado para ocho idiomas (inglés, alemán, castellano, portugués, italiano, francés, chino y japonés) y una ventana de contexto de 32.000 tokens según la tabla de hardware de la model card.
+Aion-1.0-Instruct-2.3B-MLX-4bit es una cuantizacion en 4 bits para MLX del modelo instructivo Aion-1.0-Instruct-2.3B de Microsoft, publicada por Xylolabs. El repositorio incluye los pesos convertidos al formato de MLX (safetensors) junto con un puerto propio del codigo del modelo, `aion_instruct.py`, que permite ejecutarlo en el ecosistema Apple Silicon mediante `mlx-lm`.
 
-La relevancia de esta ficha concreta está en el formato: al estar cuantizado a 4 bits en MLX, el peso del repositorio es de 1,64 GB, lo que permite ejecutar un modelo de 2,3B en equipos Apple Silicon con memoria unificada modesta (desde 36 GB según la tabla del autor, aunque el tamaño real de los pesos permitiría entornos mucho más ajustados). Xylolabs incluye además su propio puerto del código del modelo (`aion_instruct.py`) y una comparativa de divergencia KL frente a los pesos BF16.
+El modelo resuelve el problema de ejecutar un modelo conversacional de 2.3B parametros en hardware Apple con memoria unificada, reduciendo el peso de 1.64 GB en 4 bits frente a los 2.43 GB de la variante 8-bit del mismo autor. La cuantizacion mantiene una divergencia KL media de 0.01738 y una tasa de acuerdo top-1 del 94.17% respecto a los pesos BF16 de referencia, evaluados en float32 sobre chat reservado y WikiText-2.
 
-La licencia es MIT tanto para los pesos cuantizados como, presumiblemente, para el modelo base. El repositorio acumula 638 descargas y fue creado en noviembre de 2026, con última actualización en diciembre de 2026.
+Es relevante para desarrolladores que despliegan modelos de chat multilingues (ocho idiomas) en Macs con Apple Silicon, con una ventana de contexto de 32K y licencia MIT, lo que facilita su uso comercial y su integracion en flujos locales sin GPU dedicada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles en la información proporcionada) |
-| Parámetros totales | 2,3B (según el nombre del modelo; recuento sin verificar) |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32K tokens (según la tabla de hardware de la model card) |
-| Tipos de cuantización | MLX 4-bit (esta ficha); existe también una variante MLX 8-bit del mismo autor |
+| Arquitectura | No disponible (el repo incluye `aion_instruct.py`, puerto MLX del codigo del modelo base) |
+| Parametros totales | 2.3B (segun el nombre del modelo base; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
+| Tipos de cuantizacion | 4-bit (MLX); existe variante 8-bit del mismo autor |
 | Idiomas soportados | en, de, es, pt, it, fr, zh, ja |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), con código de modelo personalizado `aion_instruct.py` |
+| Formato de pesos | safetensors (MLX), tamano del repo 1.7 GB, fichero de pesos 1.64 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de identificarlo como un transformer de 2,3B parámetros. La model card de esta cuantización no incluye datos sobre composición del dataset de entrenamiento, número de tokens, ni si hubo fases de RLHF o DPO. Tampoco se especifica si emplea innovaciones como decodificación especulativa o atención lineal.
+No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de transformer, atencion, capas, dimensiones) ni sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF o DPO. La model card de esta cuantizacion no documenta ninguno de esos detalles y se limita a describir el proceso de conversion a MLX 4-bit y la inclusion del fichero `aion_instruct.py`.
 
-Lo que sí documenta el autor es el proceso de cuantización: los pesos originales en BF16 de `microsoft/Aion-1.0-Instruct-2.3B` se convirtieron a MLX 4-bit, y se añadió un puerto propio del código del modelo (`aion_instruct.py`) que mlx-lm carga únicamente con `--trust-remote-code`. La evaluación de fidelidad se realizó en float32 sobre chat reservado y WikiText-2, midiendo divergencia KL media y acuerdo top-1 frente a los pesos BF16.
+La innovacion tecnica documentada es la propia cuantizacion: los pesos se convierten a 4 bits para MLX y se evalua la fidelidad frente a BF16 en float32 mediante divergencia KL media y acuerdo top-1. Los resultados reportados son 0.01738 de KL y 94.17% de top-1 para la variante 4-bit, frente a 0.00047 de KL y 98.96% de top-1 para la variante 8-bit de 2.43 GB. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en ocho idiomas.
-- Modo chat/instructivo (etiqueta `chat` y `conversational` en los tags).
-- Generación de texto condicionada por prompt largo, hasta 32K tokens de contexto.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión, audio o modo thinking: no disponibles en la información proporcionada.
-- Capacidades multilingües limitadas a los ocho idiomas declarados (en, de, es, pt, it, fr, zh, ja).
+- Generacion de texto conversacional en modo instructivo (etiqueta `aion_instruct`, pipeline `text-generation`).
+- Soporte multilingue en ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones.
+- Conversaciones multi-turno dentro de una ventana de contexto de 32K tokens.
+- Ejecucion local en Apple Silicon mediante MLX y `mlx-lm`.
+- No se documentan capacidades de vision, audio, tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- No se documenta un modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo cabe en 1,64 GB de pesos y se ejecuta con `mlx_lm.generate`, lo que permite desplegar un chatbot privado en un MacBook sin conexión a servicios externos.
-- Generación de texto en aplicaciones de escritorio para macOS: al integrarse vía MLX, se puede embeber en apps nativas de Apple Silicon con latencia baja y sin dependencia de CUDA.
-- Procesamiento de documentos de hasta 32K tokens: resúmenes, extracción de entidades o preguntas sobre contratos e informes que quepan en la ventana de contexto.
-- Atención al cliente multilingüe: cubre ocho idiomas y permite conversaciones multi-turno, adecuado para prototipos de soporte en mercados europeos y asiáticos.
-- Generación de contenido y redacción asistida: borradores, reescritura y respuestas a correos en entornos donde no se quiere enviar datos a la nube.
-- Evaluación e investigación de cuantización: sirve como caso de estudio para medir la degradación de un modelo instructivo pequeño al pasar de BF16 a 4 bits (KL 0,01738, top-1 94,17%).
-- Filtrado y clasificación de texto ligera: por su tamaño reducido, puede ejecutarse en paralelo a otras tareas en el mismo equipo.
+- Asistente conversacional local en Mac: el modelo puede atender chat multi-turno en el portatil o sobremesa del desarrollador gracias a sus 1.64 GB de pesos y 32K de contexto, sin necesidad de GPU dedicada ni conexion a la nube.
+- Prototipado rapido de aplicaciones de chat: con `mlx-lm` y una sola linea de comando se puede validar un flujo conversacional antes de invertir en infraestructura de servidor.
+- Atencion al cliente en varios idiomas: al cubrir ocho idiomas, sirve para respuestas automatizadas en espanol, portugues, italiano, frances, aleman, chino y japones en despliegues de bajo coste.
+- Generacion de texto en entornos con privacidad estricta: al ejecutarse en local con licencia MIT, es adecuado para procesar documentos internos que no pueden salir de la organizacion.
+- Educacion y experimentacion: su tamano reducido y su fidelidad del 94.17% top-1 frente a BF16 lo hacen util para ensenar tecnicas de cuantizacion y evaluar el impacto de 4 bits en la calidad.
+- Integracion en herramientas de escritorio para macOS: el formato MLX y el fichero `aion_instruct.py` permiten incrustar el modelo en aplicaciones nativas de Apple Silicon con requisitos de memoria moderados.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica metricas KL y top-1 frente a BF16 y frente a la variante 8-bit, lo que facilita estudios de compromiso entre tamano y calidad.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica métricas de fidelidad de cuantización frente a los pesos BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+La model card solo publica metricas de fidelidad de la cuantizacion frente a los pesos BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
 
-| Métrica | MLX 4-bit (Xylolabs) | MLX 8-bit (Xylolabs) |
+| Metrica | MLX 4-bit (1.64 GB) | MLX 8-bit (2.43 GB) |
 |---|---:|---:|
-| Tamaño | 1,64 GB | 2,432 GB |
-| Divergencia KL media (texto mixto) | 0,01738 | 0,00047 |
-| Acuerdo top-1 | 94,17% | 98,96% |
+| Divergencia KL media (texto mixto) | 0.01738 | 0.00047 |
+| Acuerdo top-1 | 94.17% | 98.96% |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+Evaluado en float32 sobre chat reservado y WikiText-2. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 1,64 GB de pesos en 4-bit; el autor indica que el modelo se ejecuta en equipos con 36 GB de memoria unificada o más, aunque el tamaño real de los pesos sugiere que cabría en configuraciones mucho más modestas.
-- GPU recomendadas según el autor: Apple Silicon M5 Max (32 o 40 núcleos GPU), M5 Ultra (80 núcleos GPU) en Mac Studio, y MacBook Pro de 14 pulgadas con M5 Max.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada; no se documenta soporte para GPUs NVIDIA o AMD en esta ficha (el formato es MLX).
-- Opciones de despliegue: `mlx-lm==0.32.2` con `--trust-remote-code`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada: 1.64 GB de pesos en 4 bits; con cache KV para 32K de contexto el consumo real sera mayor, aunque no se cuantifica en la model card.
+- Hardware objetivo: Apple Silicon con memoria unificada. La tabla del autor lista Mac Studio M5 Max (36, 48, 64 y 128 GB), Mac Studio M5 Ultra (96, 256 y 512 GB) y MacBook Pro 14 pulgadas M5 Max (32 y 40 nucleos de GPU).
+- No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) ni para consumer GPU de otras plataformas, ya que el formato es MLX.
+- Opciones de despliegue: `mlx-lm==0.32.2` con `mlx_lm.generate` y la bandera `--trust-remote-code` obligatoria para cargar `aion_instruct.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Xylolabs Aion 1.0 Instruct 2.3B MLX 4-bit | 2,3B | 32K | MLX 4-bit | MIT | Hugging Face |
-| Xylolabs Aion 1.0 Instruct 2.3B MLX 8-bit | 2,3B | 32K | MLX 8-bit | MIT | Hugging Face |
-| microsoft/Aion-1.0-Instruct-2.3B (base) | 2,3B | no disponible | BF16 | MIT (según herencia) | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento documentado |
+|---|---|---|---|---|---|
+| Aion-1.0-Instruct-2.3B-MLX-4bit (este) | 2.3B | 32K | MLX safetensors 4-bit | MIT | KL 0.01738, top-1 94.17% vs BF16 |
+| Aion-1.0-Instruct-2.3B-MLX-8bit (mismo autor) | 2.3B | 32K | MLX safetensors 8-bit | MIT | KL 0.00047, top-1 98.96% vs BF16 |
+| Aion-1.0-Instruct-2.3B (base, Microsoft) | 2.3B | No disponible | No disponible | No disponible en esta ficha | Referencia BF16 |
 
-No se dispone de datos de rendimiento en tareas para comparar con alternativas de otros autores; la comparación se limita a las variantes del mismo modelo publicadas por Xylolabs.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere `--trust-remote-code` para cargar `aion_instruct.py`; esto implica ejecutar código del autor del repositorio, con el riesgo de seguridad asociado.
-- Solo funciona con MLX; no es portable a llama.cpp, vLLM ni GPUs NVIDIA sin reconversión.
-- La cuantización 4-bit introduce una divergencia KL media de 0,01738 y un acuerdo top-1 del 94,17% frente a BF16, lo que puede degradar tareas sensibles a la precisión.
-- No hay datos publicados sobre sesgos, tasas de alucinación ni evaluación en tareas estándar.
-- El soporte multilingüe se limita a los ocho idiomas declarados; el rendimiento en cada uno no está documentado.
-- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base de Microsoft antes de desplegarlo en producción.
-- El recuento de parámetros del repositorio está sin verificar según la información de Hugging Face; no debe inferirse el tamaño del modelo a partir del tamaño de los pesos.
+- La cuantizacion 4-bit introduce una perdida medible de fidelidad: 94.17% de acuerdo top-1 frente a BF16, con divergencia KL de 0.01738, aproximadamente 37 veces mayor que la variante 8-bit.
+- Requiere `--trust-remote-code` para ejecutarse, porque `mlx-lm` solo carga `aion_instruct.py` con esa bandera; esto implica ejecutar codigo del repositorio y debe revisarse antes de usarlo en produccion.
+- Dependencia de MLX: no es portable a entornos CUDA ni a servidores Linux con GPU NVIDIA sin reconvertir los pesos.
+- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad del modelo base en la informacion disponible.
+- El contexto de 32K solo se indica en la tabla de hardware; no se detalla el comportamiento del modelo cerca del limite de la ventana.
+- El recuento de parametros (2.3B) proviene del nombre del modelo y no esta verificado, segun la propia nota del repositorio.
+- No se especifica el uso comercial mas alla de la licencia MIT, que en principio lo permite, pero no hay declaracion del autor sobre restricciones adicionales.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-MLX-4bit
-- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-MLX-8bit
+- Variante 8-bit: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-MLX-8bit
 - Modelo base: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/aion-1.0-instruct-2.3b-mlx-4bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Comparativa completa de ficheros: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-MLX-4bit/blob/main/BENCHMARKS.md
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

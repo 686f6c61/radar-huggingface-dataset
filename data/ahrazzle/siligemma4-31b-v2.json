@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/siligemma4-31b-v2",
   "created_at": "2026-12-05T14:43:48.000Z",
-  "updated_at": "2026-12-18T13:46:52.000Z",
+  "updated_at": "2026-12-21T02:16:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -14,7 +14,7 @@
   "tags": [
     "custom-cuda",
     "gemma4",
-    "sili-vertical",
+    "vertical",
     "slqw-v5",
     "quantized",
     "8gb-vram",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 120,
+  "downloads_30d": 122,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahrazzle/Gemma-4-31B-it-SLQW-v5-8GB-mlabs",
+  "renamed_at": "2026-12-21T06:45:01.877Z",
   "benchmarks": [],
   "sources": []
 }

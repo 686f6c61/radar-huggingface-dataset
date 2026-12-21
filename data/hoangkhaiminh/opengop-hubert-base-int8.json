@@ -57,39 +57,45 @@
   "benchmarks": [
     {
       "task": "Multi-Granularity Pronunciation Assessment",
-      "dataset": "speechocean762 (Official Test)",
+      "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Phoneme Accuracy PCC (Selective INT8 ONNX)",
-      "value": 0.6662
+      "value": 0.67
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
-      "dataset": "speechocean762 (Official Test)",
+      "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Word Accuracy PCC (Selective INT8 ONNX)",
-      "value": 0.6442
+      "value": 0.64
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
-      "dataset": "speechocean762 (Official Test)",
+      "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
+      "metric": "Utterance Accuracy PCC (Selective INT8 ONNX)",
+      "value": 0.79
+    },
+    {
+      "task": "Multi-Granularity Pronunciation Assessment",
+      "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Utterance Fluency PCC (Selective INT8 ONNX)",
-      "value": 0.8144
+      "value": 0.81
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
-      "dataset": "speechocean762 (Official Test)",
+      "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Utterance Prosodic PCC (Selective INT8 ONNX)",
-      "value": 0.8246
+      "value": 0.82
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
-      "dataset": "speechocean762 (Official Test)",
+      "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Utterance Total PCC (Selective INT8 ONNX)",
       "value": 0.8
     },
     {
       "task": "Multi-Granularity Pronunciation Assessment",
-      "dataset": "speechocean762 (Official Test)",
+      "dataset": "speechocean762 (Official Test, n=1,000 speaker-stratified)",
       "metric": "Phoneme Mispronunciation Detection AUROC (<1.0)",
-      "value": 0.9457
+      "value": 0.95
     }
   ],
   "sources": []

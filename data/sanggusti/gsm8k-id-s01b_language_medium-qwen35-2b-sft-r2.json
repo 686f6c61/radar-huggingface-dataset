@@ -5,7 +5,7 @@
   "author": "sanggusti",
   "url": "https://huggingface.co/sanggusti/gsm8k-id-s01b_language_medium-qwen35-2b-sft-r2",
   "created_at": "2026-12-08T07:17:38.000Z",
-  "updated_at": "2026-12-17T04:21:34.000Z",
+  "updated_at": "2026-12-21T12:09:22.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 94,
+  "downloads_30d": 95,
   "trending_score": 0,
   "parameters": 1881825088,
   "parameters_human": "1.88B",

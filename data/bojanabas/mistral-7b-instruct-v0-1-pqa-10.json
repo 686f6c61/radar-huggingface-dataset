@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "BojanaBas/Mistral-7B-Instruct-v0.1-pqa-10",
+  "slug": "bojanabas-mistral-7b-instruct-v0-1-pqa-10",
+  "author": "BojanaBas",
+  "url": "https://huggingface.co/BojanaBas/Mistral-7B-Instruct-v0.1-pqa-10",
+  "created_at": "2024-04-15T09:35:27.000Z",
+  "updated_at": "2026-12-21T06:14:13.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "en",
+    "dataset:BojanaBas/PQAref",
+    "license:agpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 109098378,
+  "storage_human": "109 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "darkc0de",
   "url": "https://huggingface.co/darkc0de/XORTRON-CYBERGEDDON-2027-GGUF",
   "created_at": "2026-12-13T13:43:52.000Z",
-  "updated_at": "2026-12-14T05:34:57.000Z",
+  "updated_at": "2026-12-21T07:41:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,12 +32,12 @@
     "conversational"
   ],
   "likes": 7,
-  "downloads_30d": 1288,
+  "downloads_30d": 1446,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 35944740448,
-  "storage_human": "35.9 GB",
+  "storage_bytes": 70806475144,
+  "storage_human": "70.8 GB",
   "context_length": 1048576,
   "base_model": "benthecarman/Qwen4-35B-A3B-uncensored, Qwen/Qwen4-35B-A3B",
   "formats": [
@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Trail map Saint-Lary-Soulan - ski resort",
-      "url": "https://www.skiresort.com/en/ski-resort/saint-lary-soulan/trail-map/",
-      "snippet": "Trail map of the ski resort Saint-Lary-Soulan, Trail map Saint-Lary-Soulan Season 2026/2027 - Interactive trail map Saint-Lary"
-    }
-  ]
+  "sources": []
 }

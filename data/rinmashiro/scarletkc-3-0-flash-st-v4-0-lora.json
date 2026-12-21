@@ -5,7 +5,7 @@
   "author": "RINMASHIRO",
   "url": "https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v4.0-LoRA",
   "created_at": "2026-12-18T22:15:05.000Z",
-  "updated_at": "2026-12-18T22:15:11.000Z",
+  "updated_at": "2026-12-20T16:34:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -25,6 +25,8 @@
     "sillytavern",
     "creative-writing",
     "dpo",
+    "not-for-all-audiences",
+    "nsfw",
     "image-text-to-text",
     "zh",
     "en",
@@ -35,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -52,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-LoRA",
+  "renamed_at": "2026-12-21T05:15:06.783Z",
   "benchmarks": [],
   "sources": []
 }

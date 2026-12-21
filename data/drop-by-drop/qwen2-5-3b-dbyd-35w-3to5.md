@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Qwen2.5-3B-DbyD-35W-3to5 es un checkpoint cuantizado del modelo Qwen2.5-3B mediante el metodo Drop-by-Drop (DbyD) de cuantizacion aditiva con codebooks, desarrollado por el grupo Drop-by-Drop. Su rasgo diferencial es que un unico fichero de pesos permite ejecutar el modelo a 3, 4 o 5 bits por peso sin recuantizar: las precisiones bajas son prefijos de las altas, de modo que el cambio de bitwidth se hace en tiempo de ejecucion con `set_bits()`.
+Qwen2.5-3B-DbyD-35W-3to5 es un checkpoint cuantizado del modelo Qwen2.5-3B de Alibaba Qwen, publicado por el proyecto Drop-by-Drop (DbyD). Su rasgo diferencial es que implementa una cuantizacion "any-precision": un unico fichero de pesos permite ejecutar el modelo a 3, 4 o 5 bits por peso, y las precisiones bajas son prefijos de las altas, de modo que se puede cambiar de bitwidth en tiempo de ejecucion sin recuantizar ni recargar el modelo.
 
-El modelo conserva la arquitectura Qwen2.5-3B (transformer decoder-only de 3.000 millones de parametros, con 2.049.940.480 parametros efectivos en los pesos del Hub) y resuelve un problema practico de despliegue: adaptar el coste de memoria y latencia al hardware disponible sin mantener varias copias del modelo. Es relevante ahora porque la cuantizacion de precision variable permite servir un mismo checkpoint en GPUs de distinta capacidad y ajustar el compromiso calidad/memoria en produccion.
+El metodo combina 5 codebooks aditivos con codigos de 8 bits y grupos de 8 pesos, junto con una rotacion Block-Hadamard de bloque 256 con signos aleatorios, y se calibra solo por capas sobre WikiText-2 train (1024 secuencias de 4096 tokens), sin fine-tuning end-to-end. Acompana al articulo "Multi-Bitwidth Quantization for LLMs Using Additive Codebooks", aceptado en ICLR 2027.
 
-El checkpoint ocupa 2,4 GB en el repositorio y se distribuye en formato safetensors con codigos de 8 bits, bajo licencia Qwen Research (uso no comercial).
+Es relevante ahora porque propone una alternativa practica a los esquemas de cuantizacion fija: en lugar de mantener varios checkpoints (por ejemplo, uno a 4 bits y otro a 3 bits), un solo artefacto cubre varios puntos de la curva calidad/memoria, lo que simplifica el despliegue en entornos con presupuesto de VRAM variable. La licencia heredada del modelo base es Qwen Research, solo para uso no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-3B) con cuantizacion aditiva DbyD |
-| Parametros totales | 2.049.940.480 (segun metadatos del Hub) |
+| Arquitectura | Transformer decoder-only (Qwen2), cuantizado con codebooks aditivos DbyD |
+| Parametros totales | 2.049.940.480 (modelo base Qwen2.5-3B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (contexto evaluado en la model card) |
-| Tipos de cuantizacion | 3, 4 y 5 bits por peso en un mismo checkpoint (any-precision) |
+| Longitud de contexto | 4096 tokens (contexto usado en la evaluacion del checkpoint); el maximo nativo del modelo base no se detalla en la informacion disponible |
+| Tipos de cuantizacion | 3, 4 y 5 bits por peso en un mismo checkpoint (any-precision); 5 codebooks aditivos, codigos de 8 bits, grupos de 8 pesos |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Research License (solo uso no comercial) |
-| Formato de pesos | safetensors |
+| Licencia | qwen-research (uso no comercial) |
+| Formato de pesos | safetensors (repo de 2.4 GB, libreria transformers con cargador propio `hf.dbyd_hf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B, un transformer decoder-only de la familia Qwen2.5. Sobre el se aplica el metodo Drop-by-Drop: 5 codebooks aditivos con codigos de 8 bits y grupos de 8 pesos, combinados con una rotacion Block-Hadamard (bloque de 256, signos aleatorios). La calibracion se realiza unicamente por capas sobre WikiText-2 train (1024 secuencias de 4096 tokens), sin fine-tuning end-to-end. Esta calibracion por capas es lo que permite que las precisiones de 3 y 4 bits sean prefijos de la de 5 bits y que el cambio de bitwidth no requiera recargar pesos.
+El checkpoint parte de Qwen2.5-3B, un transformer decoder-only de aproximadamente 2.050 millones de parametros. Sobre ese modelo se aplica la cuantizacion DbyD: cinco codebooks aditivos con codigos de 8 bits y agrupacion de 8 pesos, mas una rotacion Block-Hadamard (bloque de 256, signos aleatorios) que reduce los valores atipicos antes de cuantizar. La calibracion es exclusivamente por capas sobre WikiText-2 train (1024 secuencias de 4096 tokens), sin ajuste fino end-to-end.
 
-El metodo acompana al articulo "Multi-Bitwidth Quantization for LLMs Using Additive Codebooks", aceptado en ICLR 2027 (arXiv:2606.12876), de Babaoglu, Chen y Khisti. No se dispone de informacion sobre el proceso de entrenamiento original de Qwen2.5-3B en la informacion proporcionada.
+La innovacion principal es la estructura de prefijos: las representaciones de 3 bits son prefijos de las de 4 bits, y estas de las de 5 bits, de modo que un unico conjunto de pesos codifica las tres precisiones y el usuario puede cambiar de bitwidth mediante `model.set_bits()` sin recargar el modelo. El coste medido en bits por peso es 5.02, 4.02 y 3.01 para las configuraciones nominales de 5, 4 y 3 bits respectivamente.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generacion de codigo heredados de Qwen2.5-3B (no se detallan capacidades especificas en la model card).
-- Ejecucion a 3, 4 o 5 bits por peso con cambio dinamico de precision sin recargar el modelo.
-- Compatible con text-generation-inference y endpoints compatibles segun los tags del Hub.
-- Capacidades multilingues: no disponible.
-- Tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles y otros idiomas heredados de Qwen2.5-3B (la lista concreta de idiomas no esta disponible en la informacion proporcionada).
+- Razonamiento, codigo y matematicas en el nivel propio de un modelo de 3B, sin mejoras adicionales por la cuantizacion.
+- Ajuste dinamico de precision en inferencia: 3, 4 o 5 bits por peso desde el mismo checkpoint.
+- Compatibilidad con el ecosistema transformers y con text-generation-inference / endpoints compatibles (segun las etiquetas del Hub).
+- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento extendido especificas de este checkpoint; dependen del modelo base y no se detallan aqui.
 
 ## Casos de uso
 
-- Despliegue con presupuesto de memoria variable: servir el mismo checkpoint en GPUs con distinta VRAM seleccionando 3, 4 o 5 bits segun la capacidad disponible, sin mantener copias separadas del modelo.
-- Ajuste dinamico de calidad en produccion: ejecutar a 5 bits en horas valle o con hardware libre y bajar a 3 bits bajo carga para reducir memoria y latencia, cambiando con `set_bits()` sin recargar pesos.
-- Evaluacion comparativa de cuantizacion: usar el checkpoint para reproducir las curvas de perplejidad a 3, 4 y 5 bits frente a FP16 sobre WikiText-2 y C4 en contexto de 4096 tokens.
-- Prototipado en GPUs de consumo: con 2,4 GB de repositorio y 3 bits por peso, el modelo cabe en GPUs consumer para pruebas de generacion de texto conversacional.
-- Investigacion en cuantizacion any-precision: servir como referencia reproducible del metodo DbyD con calibracion por capas y rotacion Block-Hadamard.
-- Integracion en pipelines de transformers: cargar con `load_dbyd` desde el snapshot de Hugging Face y usar el tokenizer de Qwen2.5-3B para tareas de generacion de texto.
+- Despliegue con presupuesto de VRAM variable: cargar el checkpoint a 5 bits en una GPU con holgura y bajar a 3 bits en momentos de presion de memoria sin recargar pesos, gracias al diseno de prefijos.
+- Prototipado de aplicaciones conversacionales en equipos de investigacion: el modelo de 3B a 4 bits ocupa aproximadamente 1 GB de pesos, lo que permite iterar en GPUs de consumo.
+- Evaluacion de metodos de cuantizacion: el checkpoint sirve como referencia reproducible para comparar perplejidad a 3, 4 y 5 bits frente a FP16 (7.45 en WikiText-2).
+- Servicio de generacion de texto de bajo coste en entornos academicos no comerciales, aprovechando la licencia Qwen Research.
+- Experimentos de inferencia adaptativa: ajustar la precision segun la carga del servidor o la latencia objetivo mediante `set_bits()`.
+- Integracion en pipelines de transformers/TGI para tareas de resumen, reescritura o generacion asistida donde un modelo de 3B cuantizado a 4-5 bits es suficiente.
 
 ## Benchmarks y rendimiento
 
-Perplejidad del checkpoint con contexto de 4096 (menor es mejor), segun la model card (una sola ejecucion):
+Perplejidad medida por el autor (contexto 4096, una sola ejecucion):
 
-| Bits | Bits/peso medidos | WikiText-2 | C4 |
+| Precision | Bits/peso medidos | WikiText-2 | C4 |
 |---|---|---|---|
 | FP16 (base) | 16 | 7.45 | 11.14 |
-| 5 | 5.02 | 7.56 | 11.33 |
-| 4 | 4.02 | 8.03 | 11.93 |
-| 3 | 3.01 | 9.62 | 13.96 |
+| 5 bits | 5.02 | 7.56 | 11.33 |
+| 4 bits | 4.02 | 8.03 | 11.93 |
+| 3 bits | 3.01 | 9.62 | 13.96 |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) para este checkpoint.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,8 GB de pesos a 3 bits, 1,0 GB a 4 bits y 1,3 GB a 5 bits para 2.049.940.480 parametros, mas overhead de activaciones y KV cache para contexto de 4096.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cabe en GPUs consumer (por ejemplo, RTX 4090) en cualquiera de las tres precisiones.
-- Opciones de despliegue: transformers con el modulo `dbyd_hf` (`load_dbyd`), text-generation-inference y endpoints compatibles segun los tags del Hub. No se mencionan soporte de llama.cpp, Ollama ni vLLM.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para pesos: aproximadamente 1,3 GB a 5 bits, 1,0 GB a 4 bits y 0,8 GB a 3 bits, mas overhead de activaciones y cache KV para contexto de 4096 tokens.
+- Cabe en GPUs de consumo: RTX 3060 12 GB, RTX 4070, RTX 4090, entre otras, con margen amplio.
+- GPUs de datacenter (A100, H100) sobradas; el modelo no las requiere.
+- Opciones de despliegue: transformers con el cargador `hf.dbyd_hf` del repositorio GitHub del proyecto; etiquetas de compatibilidad con text-generation-inference y endpoints. No se documenta soporte para llama.cpp, Ollama ni vLLM en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-3B-DbyD-35W-3to5 | 2.049.940.480 | 4096 (evaluado) | 3/4/5 bits en un checkpoint | Qwen Research (no comercial) | Hugging Face |
-| Qwen2.5-3B (base) | 3B | no disponible en la informacion | FP16/BF16 | Qwen Research (no comercial) | Hugging Face |
-| Otras cuantizaciones de Qwen2.5-3B | 3B | no disponible | fija (p. ej. 4 u 8 bits) | depende del metodo | no disponible |
-
-No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada para comparar rendimiento.
+| Qwen2.5-3B-DbyD-35W-3to5 | 2,05 B | 4096 (evaluado) | 3/4/5 bits en un checkpoint | qwen-research (no comercial) | Perplejidad WikiText-2: 9.62 / 8.03 / 7.56 |
+| Qwen2.5-3B (base) | 2,05 B | no disponible en la informacion | FP16/BF16 | qwen-research (no comercial) | Perplejidad WikiText-2: 7.45 |
+| Otras cuantizaciones de Qwen2.5-3B (GPTQ, AWQ, GGUF) | 2,05 B | no disponible | fija por checkpoint | segun autor | No se aportan datos comparativos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Research: uso exclusivamente no comercial, igual que el modelo base; los pesos han sido modificados por cuantizacion.
-- Los resultados de perplejidad provienen de una unica ejecucion; la model card remite al articulo para la varianza entre ejecuciones.
-- A 3 bits la perplejidad empeora de forma notable (9.62 en WikiText-2 frente a 7.45 en FP16), por lo que conviene validar la calidad en la tarea concreta antes de bajar de 4 bits.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada (heredados del modelo base).
-- Idiomas soportados: no disponible.
-- El uso requiere cargar el modulo `dbyd_hf` incluido en el snapshot; no es un checkpoint estandar de transformers.
-- El repositorio tiene 1 descarga y 0 likes, por lo que no hay evidencia de uso en produccion.
+- Licencia Qwen Research: uso exclusivamente no comercial; no apta para produccion comercial sin licencia adicional de Qwen.
+- Los pesos han sido modificados por cuantizacion; la perplejidad empeora de forma notable a 3 bits (9.62 frente a 7.45 en FP16), por lo que 3 bits debe reservarse para escenarios con tolerancia a degradacion.
+- Los resultados de perplejidad provienen de una unica ejecucion; el propio autor remite al articulo para la varianza entre ejecuciones.
+- No hay datos de benchmarks de tareas ni de evaluaciones de sesgo o alucinacion en la informacion disponible.
+- La lista de idiomas soportados no esta documentada en la ficha; debe verificarse contra la model card de Qwen2.5-3B.
+- El cargador requiere codigo externo (`liza-babaoglu/Drop-by-Drop`); no es un checkpoint estandar cargable solo con `AutoModelForCausalLM`.
+- No se documenta soporte en llama.cpp, Ollama o vLLM, lo que limita las opciones de despliegue fuera de transformers/TGI.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Drop-by-Drop/Qwen2.5-3B-DbyD-35W-3to5
+- Modelo en Hugging Face: https://huggingface.co/Drop-by-Drop/Qwen2.5-3B-DbyD-35W-3to5
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B/blob/main/LICENSE
-- Articulo: https://arxiv.org/abs/2606.12876
+- Repositorio de codigo: https://github.com/liza-babaoglu/Drop-by-Drop
+- Articulo (arXiv): https://arxiv.org/abs/2606.12876

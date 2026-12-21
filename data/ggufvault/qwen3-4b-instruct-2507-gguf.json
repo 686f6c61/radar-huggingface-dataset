@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Qwen3-4B-Instruct-2507-GGUF",
   "created_at": "2026-12-13T11:16:44.000Z",
-  "updated_at": "2026-12-15T14:40:27.000Z",
+  "updated_at": "2026-12-20T18:22:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1919,
+  "downloads_30d": 1948,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

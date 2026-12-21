@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/Caelis-v2-FaddeevLeverrier-SU2-Cayley-mlabs",
   "created_at": "2026-12-14T02:56:55.000Z",
-  "updated_at": "2026-12-18T13:48:05.000Z",
+  "updated_at": "2026-12-21T02:16:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -41,7 +41,7 @@
   "storage_bytes": 1042668,
   "storage_human": "1 MB",
   "context_length": null,
-  "base_model": "ahrazzle/caelis-v1",
+  "base_model": "ahrazzle/Caelis-v1-CayleyMenger-mlabs",
   "formats": [
     "safetensors"
   ],

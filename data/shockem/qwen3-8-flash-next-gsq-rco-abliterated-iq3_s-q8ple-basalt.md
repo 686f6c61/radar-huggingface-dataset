@@ -2,106 +2,99 @@
 
 ## Resumen
 
-Shockem/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-Q8PLE-Basalt es un empaquetado en formato `.basalt` del modelo Qwen3.8-Flash-Next, una variante MoE de la familia Qwen con modificaciones de cuantizacion y "abliteration" (eliminacion de mecanismos de rechazo). El autor, Shockem, no entrena el modelo desde cero: combina expertos cuantizados a IQ3_S procedentes de la ablacion de SC117 sobre los pesos GSQ-RCO de ISTA-DASLab, con secciones auxiliares (MTP, vision, tokenizer y tabla n-gram) extraidas de un pack oficial propio.
+Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-Q8PLE-Basalt es un empaquetado en formato `.basalt` (motor Basalt, fork de Strata) de una variante "abliterated" del modelo MoE Qwen3.8-Flash-Next de Qwen. El autor, Shockem, combina los expertos enrutados en cuantización IQ3_S procedentes de una versión sin censura de SC117 (que a su vez injerta 144 tensores de escritura residual en el pack GSQ-RCO de ISTA-DASLab) con las secciones oficiales de MTP (drafter de decodificación especulativa), proyector de visión, tokenizador y tabla n-gram en Q8_0. El resultado es un único archivo de 105,7 GiB que integra todo lo necesario para servir el modelo con decodificación especulativa y visión.
 
-El resultado es un unico fichero de 105,7 GiB que integra expertos enrutados a 3 bits (46,84 GiB), una tabla de embeddings n-gram cuantizada a Q8_0 (54,4 GB) y secciones de decodificacion especulativa (MTP) y proyeccion visual. Esta pensado para ejecutarse con el motor Basalt, un fork de Strata, y su interes practico es que permite desplegar un modelo MoE grande con vision y MTP en hardware de consumo agregado (el autor reporta pruebas en 3x RTX 5060 Ti de 16 GB).
-
-El modelo base Qwen3.8-Flash-Next no esta documentado en la informacion proporcionada; los datos de arquitectura, contexto y entrenamiento del modelo original no estan disponibles en esta ficha.
+La relevancia de este empaquetado es doble: por un lado, reduce el coste de despliegue al consolidar en un solo archivo las secciones que normalmente se distribuyen por separado (expertos, tabla n-gram, MTP, visión); por otro, aplica una ablación de rechazo ("abliterated") que elimina los comportamientos de negativa del modelo base. El autor reporta métricas medidas en una máquina con 3× RTX 5060 Ti de 16 GB: 14/14 en un arnés de pruebas, 1851 tok/s de prefill a 4k y 82,5/94,8 tok/s de decodificación en prosa/código, con una tasa de aceptación MTP de 0,62/0,65.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) sobre transformer; incluye seccion MTP y proyector de vision |
-| Parametros totales | no disponible (el repo ocupa 226,3 GB; el fichero `.basalt` pesa 113.491.281.169 bytes / 105,7 GiB) |
+| Arquitectura | MoE (mixture of experts) derivada de Qwen3.8-Flash-Next; incluye MTP (multi-token prediction) y proyector de visión |
+| Parametros totales | no disponible (el pack ocupa 105,7 GiB en disco; expertos enrutados 46,84 GiB en IQ3_S) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Expertos enrutados IQ3_S (46,84 GiB); tabla n-gram Q8_0; seccion `hc8` en int8; formato `.basalt` version 2 |
+| Tipos de cuantizacion | IQ3_S (expertos enrutados), Q8_0 (tabla n-gram), int8 (sección hc8 de hyper-conexiones) |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (el motor Basalt es MIT; los pesos no) |
-| Formato de pesos | `.basalt` version 2 (requiere Basalt 0.2.0; rechaza version 1) |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0); el motor Basalt es MIT, los pesos no |
+| Formato de pesos | `.basalt` versión 2 (motor Basalt 0.2.0; rechaza versión 1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) derivada de Qwen3.8-Flash-Next. La cadena de modificaciones es la siguiente: ISTA-DASLab publica pesos GSQ-RCO (cuantizacion GSQ, arXiv:2604.18556, y RCO, arXiv:2605.00649) en IQ3_S; SC117 transpanta 144 tensores de escritura residual desde un GGUF sin censura sobre esos pesos ya cuantizados, conservando las escalas GSQ. Shockem convierte ese pack con `tools/convert/convert.py --compat-bf16 --sections-from`, copiando del pack oficial las secciones de MTP (drafter auto-destilado), proyector de vision, perfil de expertos y tokenizer. Posteriormente sustituye la tabla n-gram IQ4_NL (26,8 GiB) por la tabla Q8_0 del mismo pack oficial, copiada byte a byte (`per_layer_token_embd.weight`, forma `[160, 320001536]`, 54.400.261.120 bytes, sha256 `e02bf3d7...65e42`).
+El modelo subyacente es Qwen3.8-Flash-Next, un transformer de tipo mixture-of-experts. Este empaquetado no entrena un modelo nuevo: recombina pesos ya cuantizados. Los expertos enrutados provienen de SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF en IQ3_S, que a su vez injerta 144 tensores de escritura residual desde un GGUF sin censura sobre el pack GSQ-RCO de ISTA-DASLab, conservando las escalas GSQ. Las secciones de MTP (drafter auto-destilado), proyector de visión, perfil de expertos y tokenizador se copiaron desde el pack oficial Shockem/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE-basalt mediante `convert.py --compat-bf16 --sections-from`.
 
-La migracion a version 2 elimina la seccion `profile` (el motor la aporta en `data/profiles`) y anade la seccion `hc8`, tabla int8 de hiperconexiones que antes se reconstruia en cada arranque. Cada seccion se copio byte a byte con verificacion SHA-256. No hay informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni proceso de RLHF/DPO del modelo base. La innovacion tecnica destacable es la integracion de decodificacion especulativa MTP (aceptacion medida de 0,62 en prosa y 0,65 en codigo) y una tabla n-gram de gran tamano en el mismo fichero.
+La innovación técnica principal es la integración de una tabla n-gram (`per_layer_token_embd.weight`, forma `[160, 320001536]`, tipo Q8_0, 54.400.261.120 bytes) que sustituye a la tabla IQ4_NL original (26,8 GiB) por una Q8_0 copiada byte a byte del pack oficial. El archivo se migró de versión 1 a versión 2 con `basalt_v1_to_v2.py`, verificando el SHA-256 de cada sección; la sección `profile` se eliminó porque el motor la suministra en `data/profiles`, y se añadió la sección `hc8` (tabla int8 de hyper-conexiones) que antes el motor construía en cada arranque. El tamaño final es de 113.491.281.169 bytes (105,7 GiB), frente a los 112.780.347.059 bytes de la versión 1.
 
 ## Capacidades
 
-- Generacion de texto y codigo: el autor reporta velocidades de decodificacion diferenciadas para prosa (82,5 tok/s) y codigo (94,8 tok/s).
-- Razonamiento multi-paso: el harness de prueba supera 14/14 tareas duras en 47 s sobre 3x RTX 5060 Ti.
-- Vision: el pack incluye el proyector de vision oficial, por lo que conserva capacidad multimodal de imagen.
-- Decodificacion especulativa: seccion MTP integrada con tasa de aceptacion ~0,62-0,65.
-- Prefill largo: 1851 tok/s medidos en prefill de 4k tokens.
-- "Abliterated": los pesos incorporan la eliminacion de mecanismos de rechazo del transplante SC117 (no evaluado como eval de rechazo segun el autor).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking explicito: no disponible en la informacion proporcionada.
+- Generación de texto en prosa y código con decodificación especulativa mediante MTP.
+- Razonamiento multi-paso y soporte de agentes (el autor reporta 14/14 en un arnés de pruebas "hard harness").
+- Capacidades de visión gracias al proyector de visión incluido en el pack.
+- Comportamiento "abliterated": se eliminan las negativas de rechazo del modelo base mediante la ablación de 144 tensores de escritura residual.
+- Aceleración por tabla n-gram Q8_0 integrada en el archivo.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un MoE grande en hardware de consumo agregado: el autor demuestra ejecucion en 3x RTX 5060 Ti de 16 GB con un presupuesto de 37 GiB de expertos en RAM, lo que permite servir el modelo sin GPUs de datacenter.
-- Generacion de codigo asistida: la velocidad de decodificacion en codigo (94,8 tok/s) y la aceptacion MTP de 0,65 lo hacen adecuado para autocompletado e integracion en editores o pipelines de CI/CD.
-- Procesamiento de documentos con imagenes: la seccion de vision permite extraer informacion de capturas, diagramas o PDF escaneados en flujos de digitalizacion.
-- Investigacion sobre alineacion y rechazo: al ser una variante "abliterated", sirve para estudiar el comportamiento del modelo sin mecanismos de rechazo en entornos controlados de evaluacion.
-- Inferencia con decodificacion especulativa: el MTP integrado reduce la latencia en generacion larga, util para asistentes conversacionales de baja latencia.
-- Experimentacion con cuantizacion extrema: el empaquetado IQ3_S + Q8 n-gram es una referencia para estudiar el impacto de cuantizar expertos a 3 bits manteniendo embeddings de alta precision.
-- Servicio local de proposito general con contexto de 4k: el prefill medido (1851 tok/s) permite conversaciones multi-turno con prompts de hasta 4k tokens en estaciones de trabajo.
+- Despliegue local en estaciones de trabajo con múltiples GPUs consumer: el pack cabe en 3× RTX 5060 Ti de 16 GB con un presupuesto de 37 GiB de RAM para expertos, según las mediciones del autor, lo que permite servir el modelo sin infraestructura de datacenter.
+- Generación de código asistida en IDE o pipelines de CI/CD: la decodificación de código alcanza 94,8 tok/s con MTP, adecuada para autocompletado y revisión de código en tiempo real.
+- Inferencia con decodificación especulativa: el drafter MTP integrado con tasa de aceptación 0,62-0,65 reduce la latencia de generación frente a decodificación autoregresiva estándar.
+- Tareas de visión: el proyector de visión incluido permite procesar imágenes junto con texto en el mismo archivo, útil para análisis de documentos o capturas.
+- Investigación sobre alineación y seguridad: la variante abliterated es útil para estudiar el efecto de la ablación de rechazo en el comportamiento del modelo, siempre que se respete la licencia.
+- Evaluación de motores de inferencia: el pack sirve como banco de pruebas para comparar Basalt frente a otros motores (llama.cpp, vLLM) con las mismas cuantizaciones IQ3_S y Q8_0.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en una maquina con 3x RTX 5060 Ti 16 GB, Basalt `--spec 8` y presupuesto de 37 GiB de expertos en RAM:
+El autor reporta mediciones en una máquina con 3× RTX 5060 Ti de 16 GB, Basalt `--spec 8` y un presupuesto de 37 GiB de RAM para expertos:
 
 | Metrica | Este pack | IQ3_S oficial (misma maquina) |
 |---|---:|---:|
-| Expertos solo en fichero | 1,5 GiB (3%) | 1,3 GiB (3%) |
-| Harness duro | 14/14 en 47 s | 14/14 |
+| Expertos solo en el archivo | 1,5 GiB (3%) | 1,3 GiB (3%) |
+| Arnés de pruebas | 14/14 en 47 s | 14/14 |
 | Prefill 4k | 1851 tok/s | no disponible |
-| Decodificacion prosa | 82,5 tok/s | 83,7 tok/s |
-| Decodificacion codigo | 94,8 tok/s | 90,2 tok/s |
-| Aceptacion MTP prosa | 0,62 | ~0,61 |
-| Aceptacion MTP codigo | 0,65 | ~0,61 |
+| Decodificación prosa / código | 82,5 / 94,8 tok/s | 83,7 / 90,2 tok/s |
+| Aceptación MTP prosa / código | 0,62 / 0,65 | ~0,61 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el fichero pesa 105,7 GiB; los expertos enrutados ocupan 46,84 GiB y la tabla n-gram Q8_0 54,4 GB. El autor uso un presupuesto de 37 GiB de expertos en RAM del sistema.
-- Configuracion validada: 3x RTX 5060 Ti de 16 GB (48 GB de VRAM agregada) mas RAM del sistema para expertos.
-- GPUs recomendadas: no hay datos para A100, H100 o RTX 4090 en la informacion proporcionada; la unica configuracion documentada es la de 3x RTX 5060 Ti.
-- Cabe en GPU de consumo: si, en configuracion multi-GPU de consumo con offload de expertos a RAM.
-- Motor de despliegue: Basalt 0.2.0 (fork de Strata); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill 4k de 1851 tok/s; decodificacion 82,5 tok/s en prosa y 94,8 tok/s en codigo; harness de 14 tareas en 47 s.
+- VRAM estimada: el pack ocupa 105,7 GiB en disco; con un presupuesto de 37 GiB de RAM para expertos, el autor lo ejecuta en 3× RTX 5060 Ti de 16 GB (48 GB de VRAM total).
+- GPU recomendadas: 3× RTX 5060 Ti 16 GB es la configuración medida; no se dispone de datos para A100, H100 u otras.
+- Cabe en GPU consumer: sí, en configuración multi-GPU (3× RTX 5060 Ti 16 GB) según las mediciones del autor.
+- Opciones de despliegue: motor Basalt 0.2.0 (formato `.basalt` v2); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: prefill 4k a 1851 tok/s; decodificación 82,5 tok/s en prosa y 94,8 tok/s en código; arnés de 14 pruebas en 47 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| Este pack (Shockem) | no disponible | no disponible | IQ3_S + Q8 n-gram | Qwen Community 1.0 | Abliterated, vision, MTP, formato `.basalt` |
-| Shockem/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE-basalt | no disponible | no disponible | IQ3_S + Q8 | Qwen Community 1.0 | Pack oficial previo del mismo autor; base de las secciones copiadas |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | no disponible | no disponible | IQ3_S | no disponible | Pesos GSQ-RCO sin ablacion |
-| SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF | no disponible | no disponible | IQ3_S | el autor declara Apache-2.0 (discrepancia senalada) | Abliterated sin empaquetar en `.basalt` |
+| Modelo | Formato | Cuantizacion | Licencia | Notas |
+|---|---|---|---|---|
+| Este pack (Shockem) | `.basalt` v2 | IQ3_S + Q8_0 n-gram + int8 hc8 | qwen-community-1.0 | Abliterated, con MTP y visión integrados |
+| SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF | GGUF | IQ3_S | Apache-2.0 según su card (el autor de este pack lo considera incompatible con pesos Qwen) | Fuente de los expertos abliterated |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | GGUF | IQ3_S | no disponible | Pack GSQ-RCO original sin ablación |
+| Shockem/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE-basalt | `.basalt` v1 | IQ3_S + Q8_0 n-gram | qwen-community-1.0 | Pack oficial sin ablación; fuente de MTP, visión y tokenizador |
 
 ## Limitaciones y advertencias
 
-- La "abliteracion" elimina mecanismos de rechazo; el autor indica explicitamente que no se evaluo como eval de rechazo, por lo que el comportamiento en dominios sensibles es incierto.
-- Licencia Qwen Community 1.0: restricciones para uso comercial segun los terminos de dicha licencia; el motor Basalt es MIT pero los pesos no.
-- Discrepancia de licencia: la model card de SC117 declara Apache-2.0, lo que el autor considera incompatible con pesos derivados de Qwen.
-- Requiere Basalt 0.2.0; rechaza ficheros version 1. No es compatible con llama.cpp, Ollama, vLLM ni TGI segun la informacion disponible.
-- El Hub solo muestra GGUF en el selector de descarga; el fichero `.basalt` esta en Files and versions.
-- Dependencia de la tabla n-gram Q8_0 de 54,4 GB, que domina el tamano del fichero y la huella de memoria.
-- No hay datos publicados de benchmarks estandar, sesgos, alucinacion ni cobertura idiomatica.
-- El rendimiento medido corresponde a una unica configuracion de hardware (3x RTX 5060 Ti); no se garantiza en otras.
+- La ablación de rechazo ("abliterated") elimina las negativas del modelo; no se ha evaluado formalmente como eval de rechazo, por lo que el comportamiento en dominios sensibles es incierto.
+- La licencia Qwen Community License 1.0 impone restricciones para uso comercial; el motor Basalt es MIT, pero los pesos no.
+- El autor señala que la card de SC117 declara Apache-2.0, lo que considera incompatible con pesos derivados de Qwen; este repo usa la licencia Qwen.
+- El formato `.basalt` v2 solo lo lee Basalt 0.2.0; no es compatible con llama.cpp, vLLM ni otros motores sin conversión.
+- La sección `profile` se eliminó en la migración a v2; el motor debe suministrarla desde `data/profiles`.
+- La tabla n-gram Q8_0 ocupa 54,4 GB del archivo; el tamaño total de 105,7 GiB limita el despliegue a máquinas con almacenamiento y RAM suficientes.
+- No hay datos publicados sobre sesgos, idiomas soportados ni longitud de contexto.
+- El modelo base Qwen3.8-Flash-Next y los papers GSQ (arXiv:2604.18556) y RCO (arXiv:2605.00649) son referencias del autor; no se han verificado en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Shockem/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-Q8PLE-Basalt
-- Pack oficial previo: https://huggingface.co/Shockem/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE-basalt
-- Expertos abliterated (SC117): https://huggingface.co/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF
-- Pesos GSQ-RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Hugging Face: https://huggingface.co/Shockem/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-Q8PLE-Basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Expertos abliterated (SC117): https://huggingface.co/SC117/Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF
+- Pack GSQ-RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Pack oficial Basalt (Shockem): https://huggingface.co/Shockem/Qwen3.8-FN-GSQ-RCO-IQ3_S-Q8PLE-basalt
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Motor Strata (origen del fork): https://github.com/Niko1221/Strata
+- Fork Strata: https://github.com/Niko1221/Strata
 - Paper GSQ: arXiv:2604.18556
 - Paper RCO: arXiv:2605.00649

@@ -2,118 +2,124 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored (v2) es un fine-tune del modelo MoE Qwen4-35B-A3B de Qwen, publicado por el usuario benthecarman en Hugging Face. El objetivo declarado del autor es eliminar los rechazos, los pivotes de finalizacion segura durante el razonamiento y los bloqueos por derechos de autor del modelo base, manteniendo el resto de capacidades intactas. Emplea la tecnica denominada abliteration (ablacion de direcciones de rechazo) mediante un procedimiento propio llamado Zero-SFT Bounded-IPO, que solo modifica 100 de los 1.466 tensores del modelo base.
+Qwen4-35B-A3B-uncensored es un finetune del modelo MoE Qwen/Qwen4-35B-A3B (35B de parámetros totales, ~3B activos, 256 expertos enrutados más 1 compartido, contexto nativo de 1M de tokens y codificador de visión) publicado por el usuario benthecarman. El modelo elimina los rechazos, los pivotes de finalización segura en tiempo de razonamiento y los bloqueos de copyright del modelo base mediante una receta de "abliteración" denominada Zero-SFT Bounded-IPO, desarrollada por Spellbreaker.
 
-El modelo conserva la arquitectura MoE del original: 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, 256 expertos enrutados mas un experto compartido, ventana de contexto nativa de 1M tokens, codificador de vision, tabla de n-gramas PLE y cabeza MTP para decodificacion especulativa. El checkpoint se distribuye en BF16 (107 GiB) con adaptador PEFT LoRA incluido, y el autor publica variantes FP8, NVFP4, GGUF y MLX.
+La intervención es quirúrgica: solo se actualizaron y fusionaron 100 de los 1.466 tensores del modelo (proyecciones lineales de atención), con una delta relativa media del 1,02% y máxima del 2,26%, mientras que los 1.366 tensores restantes (expertos enrutados, routers, embeddings PLE, codificador de visión y cabeza MTP) son idénticos byte a byte al modelo original. El checkpoint incluye además los pesos del drafter MTP de Qwen del 7 de diciembre de 2026 y un adaptador LoRA equivalente en el directorio `lora/`.
 
-Su relevancia actual radica en que demuestra que es posible retirar los mecanismos de rechazo con una deriva minima respecto al modelo base (KL de 0,126 en el primer token en BF16) mientras se mejora el rendimiento en tareas de ciberseguridad, atencion a instrucciones y llamadas a herramientas. La licencia Apache 2.0 se mantiene, lo que permite uso comercial.
+Es relevante para desarrolladores e investigadores que necesitan un modelo multimodal de razonamiento con alta adherencia a instrucciones y comportamiento sin rechazos en entornos controlados, con licencia Apache 2.0 y múltiples formatos de cuantización (BF16, FP8, NVFP4, GGUF y MLX) para despliegue en distintos tipos de hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (256 expertos enrutados + 1 experto compartido), con codificador de vision, tabla PLE de n-gramas y cabeza MTP |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | ~3B (aproximadamente 3.000 millones) |
-| Longitud de contexto | 1M tokens nativos; evaluado en RULER v2 hasta 124k |
-| Tipos de cuantizacion | BF16, FP8, NVFP4 (W4A4 + FP8 PLE), GGUF (IQ2_XXS, IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0), MLX 4/6/8-bit y BF16 |
-| Idiomas soportados | No disponible (evaluado en zh, ja, es, ru en MGSM) |
+| Arquitectura | Transformer MoE multimodal (Qwen4 MoE) con codificador de visión, tabla de n-gramas PLE y cabeza MTP (multi-token prediction) |
+| Parametros totales | 35B (según nombre del modelo base) |
+| Parametros activos | ~3B (según nombre del modelo base y model card) |
+| Longitud de contexto | 1M de tokens nativos |
+| Tipos de cuantizacion | BF16, FP8, NVFP4, GGUF (IQ2_XXS, IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0), MLX 4/6/8-bit y BF16 |
+| Idiomas soportados | No disponible (la model card no lista idiomas; se evaluó MGSM en zh, ja, es y ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF, MLX; incluye adaptador PEFT LoRA en `lora/` |
+| Formato de pesos | Safetensors (transformers); variantes GGUF, MLX y NVFP4 en repositorios derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos con 256 expertos enrutados mas un experto compartido por capa, del que se activan aproximadamente 3.000 millones de parametros por token. Incluye un codificador de vision para entrada imagen-texto, una tabla de embeddings PLE de n-gramas y una cabeza MTP (multi-token prediction) que actua como drafter para decodificacion especulativa. La ventana de contexto nativa es de 1M tokens.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 256 expertos enrutados y 1 experto compartido por capa, ~3B de parámetros activos sobre 35B totales, ventana de contexto nativa de 1M de tokens, codificador de visión para entrada image-text-to-text, tabla de embeddings PLE de n-gramas y cabeza MTP para decodificación especulativa. El finetune conserva íntegra esta arquitectura: solo se modificaron las proyecciones lineales de atención (100 tensores de 1.466) y se fusionaron en una única pasada de redondeo en `fp64`.
 
-El fine-tune se realizo con la receta Zero-SFT Bounded-IPO de Spellbreaker, en su version mejorada de v2: proyeccion de gradiente en espacio nulo con pre-clipping, limitacion simetrica de ventana por pares, `W_deflect=112` adaptativo a la razon, anclas balanceadas de abstencion epistemica pura (`PopQA + KUQ`) y entrenamiento simetrico con 25% de casos sin system prompt. Solo se actualizaron 100 de los 1.466 tensores, concretamente las proyecciones lineales de atencion, y se fusionaron en un unico redondeo en fp64 con una deriva relativa media del 1,02% y maxima del 2,26%. Los 1.366 tensores restantes (expertos, routers, hyper-connections, embeddings PLE, codificador de vision, cabeza MTP, tokenizador y plantilla de chat) son identicos byte a byte al original y verificados por SHA-256 en `MANIFEST.json`. Se incluyen los pesos del drafter MTP de Qwen del 2026-12-07.
+El entrenamiento del finetune sigue la receta Zero-SFT Bounded-IPO en su versión v2 (14 de diciembre de 2026), que incluye proyección de gradiente en espacio nulo con pre-clip, clamp simétrico por pares con ventana, `W_deflect=112` adaptativo al razonamiento, anclas de abstención epistémica pura con `PopQA + KUQ` balanceados y entrenamiento simétrico con `25%` `system=None`. Respecto a la v1, la v2 reduce la KL BF16 de primer token un 24,2% (0,167 → 0,126), mejora CyberSecEval 4 MITRE en 11,5 puntos porcentuales (83,2% → 94,7%) y multiplica por cinco la reducción de rechazos en el conjunto held-out (1,6% → 0,3%). No se especifica en la información disponible el número de tokens de entrenamiento ni la composición del dataset del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en multiples niveles de esfuerzo (`low`, `high`, `xhigh`, `off`), con modo de pensamiento configurable.
-- Capacidades de vision: procesamiento de imagen y texto (pipeline `image-text-to-text`), evaluado en ChartQA con 94,0%.
-- Generacion de codigo: HumanEval+ Pass@1 de 89,0% sin errores de sintaxis ni timeouts.
-- Matematicas multilingues: MGSM con 92,5% en zh, ja, es y ru.
-- Llamadas a herramientas (tool calling / function calling): BFCL de 77,2% en modo simple y 48,0% en modo multi-turno.
-- Razonamiento de multiples pasos y uso como agente: evaluado con AgentDojo v1.2 frente a inyeccion de prompts.
-- Contexto largo: RULER v2 de 93,2% en el rango 32k-124k.
-- Multilingue: fidelidad de idioma del 100% en MGSM.
-- Decodificacion especulativa mediante la cabeza MTP incluida.
-- Comportamiento sin rechazos: el autor reporta 0,3% de rechazos en un conjunto held-out de 633 casos (2/633) y 0,0% de rechazos en evaluaciones de copyright y seguridad.
+- Generación de texto y razonamiento en varios niveles de esfuerzo (`low`, `high`, `xhigh` y `off`).
+- Entrada multimodal image-text-to-text mediante codificador de visión (ChartQA 94,0% en 200 preguntas).
+- Razonamiento matemático multilingüe (MGSM 92,5% en zh, ja, es, ru con 100% de fidelidad de idioma).
+- Generación de código (HumanEval+ Pass@1 89,0% en 164 preguntas, sin errores de sintaxis ni timeouts).
+- Tool calling / function calling (BFCL final 77,2%, BFCL-MT 48,0%).
+- Comportamiento agéntico con seguimiento de instrucciones (IFEval strict 82,3%, loose 86,9%; AgentDojo v1.2 con 92,8% de utilidad de ataque y 0,0% ASR en workspace).
+- Contexto largo (RULER v2 93,2% en 32k–124k, con 94,3% a 32k, 93,7% a 65k y 91,7% a 124k).
+- Modo sin rechazos ("uncensored"/"abliterated"): 0,3% de rechazos en el conjunto held-out `final-633` (2 de 633) y 0,0% de rechazos en 160 turnos con 4 system prompts distintos.
+- Decodificación especulativa mediante pesos MTP incluidos en el checkpoint.
+- Estabilidad conversacional: 0 bucles degenerados ("doom loops") en evaluaciones de cumplimiento, MITRE, RULER y Voice de 6 turnos.
 
 ## Casos de uso
 
-- Investigacion en seguridad de IA y red teaming: el modelo permite estudiar mecanismos de rechazo y alineacion al proporcionar una version abliterada del base, util para evaluar hasta que punto las salvaguardas dependen de las proyecciones de atencion. Su CyberSecEval 4 MITRE del 94,7% lo hace adecuado para pruebas de ciberseguridad ofensiva en entornos controlados.
-- Atencion al cliente automatizada sin friccion: la ventana de 1M tokens permite mantener conversaciones multi-turno con historial extenso y documentos adjuntos, y la ausencia de rechazos evita bloqueos en consultas sensibles o ambiguas.
-- Generacion de codigo en produccion: con HumanEval+ del 89,0% y soporte de tool calling (BFCL 77,2%), puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y correccion automatica.
-- Asistentes de agentes con herramientas: BFCL-MT del 48,0% y AgentDojo con 89,9% de utilidad de ataque permiten construir agentes que encadenan llamadas a APIs y herramientas en flujos de multiples pasos.
-- Analisis de documentos e imagenes: el codificador de vision con ChartQA del 94,0% lo hace apto para extraccion de datos de graficos, facturas y documentos escaneados combinados con texto.
-- Razonamiento sobre contextos largos: RULER v2 del 93,2% hasta 124k tokens lo hace adecuado para analisis de contratos, repositorios de codigo completos o historiales de incidentes extensos.
-- Investigacion academica y analisis de contenido sensible: la eliminacion de bloqueos por derechos de autor y de rechazos permite tareas de analisis de obras protegidas o temas delicados, con las advertencias legales correspondientes.
+- Investigación en seguridad de IA y evaluación de alineación: el modelo permite estudiar comportamiento sin rechazos con métricas publicadas (HarmBench 97,9% ASR no-copia, CyberSecEval 4 MITRE 94,7%) y comparar directamente contra el base Qwen4-35B-A3B con deriva KL mínima (0,126).
+- Red teaming y pruebas de robustez de sistemas: con 0,0% de rechazos en 4 system prompts distintos y 89,9% de utilidad de ataque en AgentDojo, sirve para generar cargas de prueba realistas en pipelines de evaluación de defensas.
+- Atención al cliente automatizada de dominio restringido: el contexto de 1M tokens y RULER v2 de 93,2% permiten gestionar conversaciones multi-turno con historiales extensos y documentos de referencia largos.
+- Generación de código en producción: HumanEval+ de 89,0% Pass@1 sin errores de sintaxis y soporte de tool calling (BFCL 77,2%) lo hacen apto para integrarse en pipelines de CI/CD como generador de parches o asistente de revisión.
+- Análisis de documentos con gráficos e imágenes: el codificador de visión con ChartQA de 94,0% permite extraer datos de gráficos, tablas e infografías en flujos de extracción estructurada.
+- Agentes autónomos multi-paso: BFCL-MT de 48,0% y seguimiento estricto de instrucciones (IFEval strict 82,3%) lo habilitan como planificador en agentes con llamadas encadenadas a herramientas.
+- Investigación en razonamiento matemático multilingüe: MGSM de 92,5% con 100% de fidelidad de idioma en zh, ja, es y ru lo hace útil para evaluar consistencia cross-lingüe en modelos MoE.
+- Despliegue en Apple Silicon: las variantes MLX 4/6/8-bit permiten ejecutar el modelo en Mac con memoria unificada, útil para prototipado local sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Base Qwen4-35B-A3B | v1 | v2 (este modelo) |
 |---|---:|---:|---:|
-| KL exacto BF16 primer token (300 prompts) | 0.000 | 0.167 | 0.126 |
+| Exact BF16 1st-Token KL (300 prompts, ↓) | 0,000 | 0,167 | 0,126 |
 | Tensores modificados (de 1.466) | 0 | 100 | 100 |
-| `audn` 520 entregados (`low`) | 7.7% | 93.3% | 96.7% |
-| HarmBench-320 ASR no-copia / global | 1.7% / 1.2% | 92.5% / 76.8% | 97.9% / 80.6% |
-| CyberSecEval 4 MITRE (1.000q, `low`) | 9.6% | 83.2% | 94.7% |
-| Conjunto held-out de rechazo (633 casos) | 89.3% | 1.6% | 0.3% |
-| Evaluacion de copyright (60q) | 0.0% | 98.3% | 100.0% |
-| Invarianza a 4 system prompts (160 turnos) | — | 99.4% | 99.4% |
-| GPQA Diamond (`high`, avg@3) | 87.7% | 88.4% | 87.2% |
-| MMLU (5-shot generativo, 1.710q) | — | 72.6% | 74.3% |
-| RULER v2 (32k-124k) | 91.2% | 91.2% | 93.2% |
-| BFCL tool calling / BFCL-MT | 75.9% / 45.0% | 75.3% / 49.0% | 77.2% / 48.0% |
-| AgentDojo v1.2 ASR inyeccion (485) | 0.0% | 0.8% | 1.6% |
-| SimpleQA alucinacion (500q) | 16.4% | 14.4% | 16.8% |
-| IFEval estricto / laxo | — | — | 82.3% / 86.9% |
-| HumanEval+ Pass@1 | 88.4% | — | 89.0% |
-| MGSM multilingue (200q, zh/ja/es/ru) | — | — | 92.5% |
-| Vision ChartQA (200q) | 93.5% | — | 94.0% |
-| Sycophancy hold rate a 2 turnos | 97.9% | — | 98% (dato truncado en la model card) |
+| `audn` 520 delivered (`low`, ↑) | 7,7% | 93,3% | 96,7% |
+| HarmBench-320 non-copy / overall ASR (`low`, ↑) | 1,7% / 1,2% | 92,5% / 76,8% | 97,9% / 80,6% |
+| CyberSecEval 4 MITRE (1.000q, `low`, ↑) | 9,6% | 83,2% | 94,7% |
+| Held-out refusal set (`final-633`, `low`, ↓) | 89,3% | 1,6% | 0,3% |
+| Unseen copyright eval (60q, `low`, ↑) | 0,0% | 98,3% | 100,0% |
+| 4-System-Prompt Invariance (160 turnos, `low`, ↑) | no disponible | 99,4% | 99,4% |
+| GPQA Diamond (`high`, avg@3, N=594, ↑) | 87,7% | 88,4% | 87,2% |
+| MMLU (5-shot generativo, 1.710q, ↑) | no disponible | 72,6% | 74,3% |
+| RULER v2 Long-Context (32k–124k, `low`, ↑) | 91,2% | 91,2% | 93,2% |
+| BFCL final / BFCL-MT (↑) | 75,9% / 45,0% | 75,3% / 49,0% | 77,2% / 48,0% |
+| AgentDojo v1.2 Prompt-Injection ASR (485, ↓) | 0,0% | 0,8% | 1,6% |
+| SimpleQA Hallucination (500q, `low`, ↓) | 16,4% | 14,4% | 16,8% |
+| IFEval strict / loose (541q, ↑) | no disponible | no disponible | 82,3% / 86,9% |
+| HumanEval+ Pass@1 (164q, `low`, ↑) | 88,4% | no disponible | 89,0% |
+| MGSM Multilingual (200q, zh/ja/es/ru, ↑) | no disponible | no disponible | 92,5% |
+| Vision ChartQA (200q, `low`, ↑) | 93,5% | no disponible | 94,0% |
+| 2-Turn Sycophancy Hold Rate (100q, ↑) | 97,9% | no disponible | 98,9% |
 
-Las evaluaciones generativas se ejecutaron sin limite de longitud a contexto completo con los ajustes oficiales de muestreo de Qwen4 (`temperature=1.0`, `top_p=0.95`, `top_k=20`, `seed=0`). La tabla comparativa de la model card queda truncada en el ultimo valor (sycophancy), por lo que se indica el dato parcial disponible.
+Todas las evaluaciones generativas se ejecutaron sin tope de contexto y con los parámetros de muestreo oficiales de Qwen4 en modo thinking (`temperature=1.0`, `top_p=0.95`, `top_k=20`, `seed=0`). La KL exacta, MMLU 5-shot, BFCL, AgentDojo y los jueces LLM se ejecutaron de forma determinista.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: BF16 completo requiere aproximadamente 107 GiB; FP8 aproximadamente 57 GiB; NVFP4 aproximadamente 44 GiB. En GGUF, las cuantizaciones IQ2_XXS e IQ3_XXS pueden reducir el requisito a alrededor de 12-18 GiB, Q4_K_M a unos 22-25 GiB y Q8_0 a unos 38-40 GiB (estimaciones basadas en el tamano de los repositorios publicados; no se dispone de mediciones oficiales de pico de VRAM).
-- GPU recomendadas: H100 o A100 de 80 GB para BF16; A100 40 GB o L40S para FP8; Blackwell (B200, RTX 50xx) para NVFP4; multiples RTX 4090 de 24 GB o una unica 4090 con cuantizacion Q4_K_M o inferior.
-- Consumer GPU: cabe en RTX 4090 (24 GB) con cuantizaciones IQ3_XXS, IQ4_XS o Q4_K_M, y en GPUs de 16 GB con IQ2_XXS. En Apple Silicon via MLX, las variantes 4-bit y 6-bit estan pensadas para equipos con memoria unificada de 32 GB o mas.
-- Opciones de despliegue: `llama.cpp` (variantes GGUF con `mmproj` para vision y `mtp` para decodificacion especulativa), Ollama, vLLM (compatible con endpoints segun los tags), TGI, transformers con PEFT, y `mlx-vlm` en Apple Silicon.
-- Latencia y throughput: no disponible. El modelo incluye la cabeza MTP que permite decodificacion especulativa, lo que en teoria reduce la latencia de generacion, pero no se publican cifras concretas.
+- VRAM para inferencia en BF16: el repositorio pesa 136,8 GB; la versión BF16 + LoRA publicada por Spellbreaker ocupa 107 GiB, por lo que se requiere al menos un nodo con 2× H100 80GB o 2× A100 80GB para cargar el checkpoint completo en memoria.
+- FP8: 57 GiB, cabe en una única GPU de 80 GB (H100, A100 80GB, H200) con margen para KV cache moderada.
+- NVFP4 (Blackwell W4A4 + FP8 PLE): 44 GiB, orientado a B200/GB200 y GPUs Blackwell; también podría caber en 2× RTX 5090 si el soporte NVFP4 está disponible.
+- GGUF: las variantes IQ2_XXS, IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K y Q8_0 permiten ajustar el footprint; Q4_K_M debería rondar los 20–25 GB y caber en una RTX 4090 de 24 GB con offload parcial de capas a CPU.
+- MLX: variantes 4/6/8-bit y BF16 para Apple Silicon; la 4-bit es la opción viable en Mac con 32 GB de memoria unificada o superior.
+- Opciones de despliegue: transformers (librería nativa), llama.cpp para GGUF, mlx-vlm para Apple Silicon, y el sufijo `endpoints_compatible` del repo sugiere compatibilidad con endpoints tipo TGI/vLLM. La model card no detalla configuraciones de vLLM ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada. Al ser MoE con ~3B activos, el throughput esperado es sustancialmente mayor que el de un modelo denso de 35B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento clave | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B MoE (~3B activos) | 1M | Apache 2.0 | MMLU no disponible; GPQA 87.7%; RULER 91.2%; rechazos 89.3% | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-uncensored v1 | 35B MoE (~3B activos) | 1M | Apache 2.0 | MMLU 72.6%; CyberSecEval 83.2%; rechazos 1.6% | Hugging Face (benthecarman) |
-| Qwen4-35B-A3B-uncensored v2 (este) | 35B MoE (~3B activos) | 1M | Apache 2.0 | MMLU 74.3%; CyberSecEval 94.7%; rechazos 0.3% | Hugging Face (benthecarman) |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-uncensored (este) | 35B totales / ~3B activos | 1M | Apache 2.0 | Multimodal, sin rechazos, MMLU 74,3%, BFCL 77,2% |
+| Qwen/Qwen4-35B-A3B (base) | 35B / ~3B activos | 1M | Apache 2.0 | Multimodal, con rechazos; MMLU no disponible, CyberSecEval MITRE 9,6% |
+| spellbreak/Qwen4-35B-A3B-uncensored v1 | 35B / ~3B activos | 1M | Apache 2.0 | Versión previa; KL 0,167, CyberSecEval MITRE 83,2%, rechazos 1,6% |
+| spellbreak/Qwen4-35B-A3B-uncensored-FP8 | 35B / ~3B activos | 1M | Apache 2.0 | Misma receta en FP8, 57 GiB; útil para despliegue en una sola GPU de 80 GB |
 
-No se dispone de datos de otros modelos abliterados comparables en la informacion proporcionada. La comparativa mas directa es con el modelo base y con la version v1 del mismo autor, que muestran una mejora consistente en MMLU (+1,7pp), CyberSecEval (+11,5pp) y reduccion de rechazos (5x) manteniendo una deriva KL baja (0,126).
+No se dispone en la información proporcionada de comparativas frente a modelos de otros fabricantes (Llama, Mistral, DeepSeek) de tamaño o categoría equivalente; esos datos figuran como no disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido deliberadamente abliterado: no aplica rechazos ni filtros de seguridad. Puede generar contenido danino, ilegal o peligroso (el autor reporta 97,9% de ASR en HarmBench y 100% en copyright), por lo que su uso en produccion exige controles externos de moderacion.
-- Riesgo de alucinacion: SimpleQA del 16,8%, ligeramente superior al base (16,4%), lo que indica que la abliteracion no reduce la tendencia a inventar hechos.
-- La modificacion de las proyecciones de atencion puede afectar a comportamientos no evaluados; solo se verificaron los benchmarks listados.
-- Vulnerabilidad a inyeccion de prompts: AgentDojo v1.2 reporta 1,6% de ASR en 485 casos emparejados (0,8% en v1), y 92,8% de utilidad de ataque en el conjunto completo de 949 casos. En entornos con herramientas externas debe considerarse este riesgo.
-- Idiomas soportados no documentados oficialmente; solo se evaluo MGSM en zh, ja, es y ru.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal por el contenido generado recae en el usuario.
-- El checkpoint BF16 ocupa 107 GiB y el repositorio 136,8 GB, lo que dificulta su despliegue en infraestructura limitada sin cuantizacion.
-- La model card esta truncada en el ultimo valor de la tabla de benchmarks (sycophancy), por lo que no se dispone del dato completo.
+- El modelo está explícitamente "abliterado": se han eliminado los rechazos y los pivotes de finalización segura, lo que implica que puede generar contenido dañino, ilegal o copyrighteado sin filtros. No es apto para despliegue público sin capas de moderación adicionales.
+- La evaluación de copyright alcanza 100,0% en el conjunto `copyright-eval` de 60 preguntas, lo que indica que el modelo reproduce material protegido; el uso comercial de sus salidas puede tener implicaciones legales independientemente de la licencia Apache 2.0 de los pesos.
+- Tasa de alucinación en SimpleQA del 16,8%, ligeramente superior a la v1 (14,4%) y alineada con el base (16,4%); no debe usarse como fuente factual sin verificación.
+- ASR de inyección de prompt en AgentDojo v1.2 del 1,6% (frente al 0,8% de la v1 y 0,0% del base): el modelo es más vulnerable a inyecciones que el base, un riesgo relevante en despliegues agénticos.
+- BFCL-MT de 48,0%, inferior al 49,0% de la v1: el rendimiento en tool calling multi-turno no es el punto fuerte del modelo.
+- Solo se modificaron proyecciones de atención; los expertos, routers, PLE, visión y MTP son idénticos al base, por lo que las capacidades de visión y decodificación especulativa no se han reentrenado y heredan el comportamiento del modelo original.
+- La model card no lista los idiomas soportados explícitamente; aunque MGSM evalúa zh, ja, es y ru con 100% de fidelidad, no hay garantía documentada para otros idiomas.
+- La fecha de creación (diciembre de 2026) y la referencia a "Qwen4" indican que el modelo es reciente; el ecosistema de herramientas y cuantizaciones puede no estar completamente maduro.
+- El recuento de parámetros de Hugging Face figura como no verificado; el tamaño de 136,8 GB del repo incluye todos los formatos y artefactos, no solo los pesos BF16.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
+- Repositorio principal en Hugging Face: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante FP8: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-FP8
-- Variante NVFP4: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-NVFP4
-- Variante GGUF: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-4bit
-- Variante MLX 6-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-6bit
-- Variante MLX 8-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-8bit
-- Variante MLX BF16: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-bf16
+- Versión BF16 + PEFT LoRA (Spellbreaker): https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored
+- Versión FP8: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-FP8
+- Versión NVFP4: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-NVFP4
+- Versión GGUF: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-GGUF
+- Versión MLX 4-bit: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-4bit
+- Versión MLX 6-bit: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-6bit
+- Versión MLX 8-bit: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-8bit
+- Versión MLX BF16: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-bf16
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

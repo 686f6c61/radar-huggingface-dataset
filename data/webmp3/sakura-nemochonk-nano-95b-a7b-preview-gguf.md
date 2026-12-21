@@ -2,92 +2,100 @@
 
 ## Resumen
 
-Sakura · NemoChonk-Nano-95B-A7B-Preview (GGUF) es una cuantizacion comunitaria en formato GGUF del modelo Mistral 5 Nano Preview, un modelo de mezcla de expertos (MoE) de 95.192.439.439 parametros totales con 6.7B activos por token, desarrollado por Mistral AI. El archivo empaqueta el modelo completo en 30.7 GB, pensado para Macs de 48 GB de memoria unificada y tarjetas graficas de 32 GB, con la posibilidad de ejecutarse en GPUs de 24 GB descargando parte de las capas de expertos a RAM del sistema mediante `--n-cpu-moe`.
+Sakura-NemoChonk-Nano-95B-A7B-Preview-GGUF es una redistribución comunitaria de cuantizaciones GGUF del modelo Mistral 5 Nano Preview (NemoChonk), un modelo de mezcla de expertos (MoE) de 95.192.439.439 parámetros totales y 6,7B de parámetros activos por token, desarrollado por Mistral AI. El repositorio, publicado por el usuario webmp3, empaqueta los pesos en tres archivos GGUF de 30,3 GB, 36,3 GB y 41,4 GB para su uso en Macs de 48 GB y 64 GB y en GPUs de 32 GB a 48 GB.
 
-La relevancia de esta publicacion radica en que permite ejecutar un MoE de ~95B en hardware de consumo mediante una cuantizacion agresiva de aproximadamente 2.6 bits por peso, combinando IQ2_XXS, IQ2_XS e IQ3_XXS en los expertos enrutados y Q6_K en atencion, experto compartido y proyecciones latentes. Es una release independiente de la comunidad, no oficial de Mistral, y el propio autor advierte de que no ha realizado pruebas reales de inferencia ni reclama puntuaciones de calidad para este archivo concreto.
+El modelo base es de tipo texto únicamente y está orientado a generación conversacional con niveles de esfuerzo de razonamiento configurables (`low`, `high` y `max`). Esta versión cuantizada emplea la técnica DMix e imatrix para comprimir los expertos a IQ2_XXS/IQ3_XXS, manteniendo las proyecciones de atención, el experto compartido y las proyecciones latentes en Q6_K, y el router, gating e indexer en Q8_0 o superior.
 
-El modelo es solo de texto, no incluye proyector de vision ni cabeza de prediccion multi-token, y esta construido sobre la version Preview, por lo que la release final de Mistral requerira archivos nuevos.
+Su relevancia radica en que permite ejecutar un modelo MoE de ~95B en hardware de consumo y estaciones de trabajo de gama alta mediante llama.cpp (build b13445 o superior), a costa de una pérdida de fidelidad frente al modelo original. No es una publicación oficial de Mistral y los archivos no han sido probados en inferencia real por el redistribuidor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, base Mistral 5 Nano Preview |
-| Parametros totales | 95.192.439.439 |
-| Parametros activos | 6.7B por token |
-| Longitud de contexto | 32.768 tokens (configurado en los ejemplos de ejecucion) |
-| Tipos de cuantizacion | GGUF DMix-Q2_K (~2.6 bits por peso): expertos enrutados mayoritariamente IQ2_XXS (up-projections de capas 3-25 en IQ2_XS, down-projections de capas 14-25 en IQ3_XXS), atencion/experto compartido/proyecciones latentes en Q6_K, router/gating/indexer en Q8_0 o superior |
+| Arquitectura | Mezcla de expertos (MoE), transformer |
+| Parámetros totales | 95.192.439.439 |
+| Parámetros activos | 6,7B por token |
+| Longitud de contexto | 32.768 tokens (configuración recomendada en llama.cpp) |
+| Tipos de cuantización | Q2_K (2,6 bits/peso medio), IQ3_XXS (3,05 bits/peso medio), Q3_K_S (3,5 bits/peso medio); expertos IQ2_XXS/IQ3_XXS, atención/shared expert/latentes Q6_K, router/gating/indexer Q8_0 o superior |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (MIT modificada) |
-| Formato de pesos | GGUF (un unico archivo de 30.7 GB) |
-| Tamano del repositorio | 30.7 GB |
-| Requiere | llama.cpp build b13445 o superior (soporte NemoChonk, PR 35028) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (MIT modificada) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 95.2B parametros totales y 6.7B activos por token, disenado por Mistral AI. La cuantizacion DMix-Q2_K reduce el modelo a unos 2.6 bits por peso de media, manteniendo las proyecciones criticas (atencion, experto compartido, proyecciones latentes) en Q6_K y los tensores de enrutamiento en Q8_0 o superior, mientras que los expertos enrutados se comprimen con cuantizacion IQ2_XXS, IQ2_XS e IQ3_XXS. Los expertos fueron recuantizados a partir de los pesos MXFP4 de Mistral, por lo que el archivo no es el modelo original.
+El modelo base es un transformer de mezcla de expertos con 95,2B de parámetros totales y 6,7B activos por token, lo que permite un coste de inferencia comparable a un modelo denso de ~7B pese al tamaño total. La cuantización redistribuida conserva las proyecciones de atención, el experto compartido y las proyecciones latentes en Q6_K, y el router, gating e indexer en Q8_0 o superior; los expertos se recuantizan desde los pesos MXFP4 originales de Mistral a IQ2_XXS/IQ3_XXS, y el archivo de 41,4 GB mantiene las down-projections de expertos de diez capas en los códigos MXFP4 propios de Mistral. La tabla de embeddings (0,9 GB) permanece en RAM del sistema y se almacena en Q4_K en el archivo de 30,3 GB.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo soporta un parametro de esfuerzo de razonamiento (`reasoning_effort`) con valores `low`, `high` (por defecto) y `max`, ajustable por peticion. Mistral recomienda temperatura 1.0, top_p 1.0 y min_p 0.005.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. El modelo soporta niveles de esfuerzo de razonamiento (`low`, `high` por defecto, `max`) configurables por petición mediante `"reasoning_effort"`. Los archivos no incluyen proyector de visión ni cabeza de predicción multi-token.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat (`-cnv` en llama-cli, `--jinja` para plantillas de chat).
-- Razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`) mediante el campo `reasoning_effort`.
-- Mezcla de expertos con 6.7B parametros activos por token, lo que reduce el coste computacional por token frente a un modelo denso de 95B.
-- API compatible con OpenAI a traves de `llama-server` en el puerto 8080.
-- Soporte de cuantizacion imatrix (etiqueta `imatrix` en el repositorio).
-- Solo texto: no incluye vision ni audio.
-- No incluye cabeza de prediccion multi-token en este archivo.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generación de texto conversacional en modo chat (`-cnv` en llama.cpp).
+- Razonamiento con esfuerzo configurable (`low`, `high`, `max`) por petición.
+- Razonamiento matemático y resolución de problemas (evaluado en GSM8K por el autor fuente).
+- Seguimiento de instrucciones (evaluado en IFEval por el autor fuente).
+- Soporte de plantilla Jinja (`--jinja`) para formatos de chat.
+- Capacidades multilingües: no disponible (idiomas no especificados).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente.
+- Visión y audio: no soportados (modelo solo texto).
 
 ## Casos de uso
 
-- Ejecucion local en Mac de 48 GB: el archivo de 30.7 GB cabe en memoria unificada de 48 GB con alrededor de 29.8 GB al cargar y 30.6 GB con contexto de 32K, permitiendo un MoE de 95B en un portatil o sobremesa Apple sin GPU dedicada.
-- Inferencia en GPU de 32 GB: cabe en tarjetas como RTX 5090 o similares de 32 GB, sirviendo una API compatible con OpenAI mediante `llama-server` para prototipos y desarrollo.
-- Despliegue en GPU de 24 GB con offload parcial: usando `--n-cpu-moe` se descargan algunas capas de expertos a RAM del sistema, aceptando menor velocidad a cambio de ejecutar el modelo en tarjetas de 24 GB como RTX 4090.
-- Evaluacion comparativa de cuantizaciones: el autor del archivo fuente publica divergencia KL frente al modelo original en seis conjuntos de prueba, comparando con AtomicChat IQ2_M e IQ2_XXS, lo que permite a investigadores medir el coste de la cuantizacion a ~2.6 bits.
-- Asistente conversacional local con razonamiento ajustable: el parametro `reasoning_effort` permite usar `low` para respuestas rapidas y `max` para tareas que requieren razonamiento profundo, todo dentro de un contexto de 32K tokens.
-- Integracion en LM Studio, Ollama o KoboldCpp: una vez que la version empaquetada de llama.cpp incluya el soporte de NemoChonk (build b13445 o superior), el archivo puede cargarse en estas aplicaciones de escritorio.
-- Investigacion sobre cuantizacion extrema de MoE: el archivo sirve como referencia para estudiar el impacto de IQ2_XXS/IQ3_XXS en modelos de mezcla de expertos con pesos originales en MXFP4.
+- Asistente conversacional local en estaciones de trabajo: el modelo puede gestionar conversaciones multi-turno con hasta 32.768 tokens de contexto usando llama-server con `--jinja`, adecuado para equipos con 32-48 GB de VRAM o Macs de 48-64 GB.
+- Razonamiento matemático asistido: el modelo base obtiene resultados sólidos en GSM8K según el autor fuente; la versión cuantizada no muestra diferencia medible en GSM8K (200 problemas) frente al original, por lo que es viable para resolución de problemas aritméticos en local.
+- Seguimiento de instrucciones estructuradas: con puntuaciones IFEval de 0,870 (30,3 GB), 0,875 (36,3 GB) y 0,895 (41,4 GB) frente a 0,905 del original, es adecuado para tareas de instrucción con requisitos de formato estrictos en entornos con recursos limitados.
+- Prototipado y evaluación de modelos MoE de gran tamaño: permite a investigadores probar un MoE de ~95B en hardware de consumo antes de decidir si escalar a infraestructura de servidor con el modelo sin cuantizar.
+- Despliegue en Mac con memoria unificada: los archivos de 30,3 GB y 36,3 GB están pensados para Macs de 48 GB (ajustando `iogpu.wired_limit_mb` si es necesario) y el de 41,4 GB para Macs de 64 GB.
+- Integración en aplicaciones de escritorio con llama.cpp: LM Studio, Ollama y KoboldCpp pueden cargar los archivos una vez que su llama.cpp incluya el soporte de NemoChonk (PR 35028, build b13445 o superior), aunque el redistribuidor no los ha probado.
+- Generación de texto con control de creatividad: la configuración recomendada por Mistral (temperatura 1.0, top_p 1.0, min_p 0.005) permite ajustar el muestreo para distintos perfiles de generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks propios de este archivo GGUF en la informacion disponible. La model card incluye imagenes con benchmarks publicados por Mistral del modelo original (medidos por Artificial Analysis a maximo esfuerzo de razonamiento) y una comparativa de divergencia KL del autor del archivo fuente frente a otras cuantizaciones comunitarias (AtomicChat IQ2_M e IQ2_XXS), pero los valores numericos no estan disponibles en el texto proporcionado. El autor de esta ficha advierte explicitamente de que una recuantizacion a ~2.6 bits puntua por debajo del modelo sin cuantizar y que no ha medido cuanto.
+No se han publicado resultados de benchmarks completos en la información disponible para esta versión cuantizada. El redistribuidor incluye una imagen con los benchmarks publicados por Mistral del modelo original (medidos por Artificial Analysis a máximo esfuerzo de razonamiento), pero no reproduce esos números en texto y advierte de que describen el modelo sin cuantizar.
+
+Datos parciales medidos por el autor fuente de los archivos (no reproducidos por el redistribuidor):
+
+| Métrica | 30,3 GB (Q2_K) | 36,3 GB (IQ3_XXS) | 41,4 GB (Q3_K_S) | Original |
+|---|---|---|---|---|
+| IFEval (200 prompts, estricto, low effort, greedy) | 0,870 | 0,875 | 0,895 | 0,905 |
+| GSM8K (200 problemas, low effort, greedy) | sin diferencia medible | sin diferencia medible | sin diferencia medible | referencia |
+| Coincidencia del token top con el original | ~89% | ~88% | ~91% | 100% |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: unos 29.8 GB al cargar y unos 30.6 GB con contexto de 32K, segun las cifras del repositorio fuente (no medidas por el autor de esta ficha).
-- GPU recomendadas: tarjetas de 32 GB (por ejemplo RTX 5090) para carga completa; GPUs de 24 GB (RTX 4090) con `--n-cpu-moe` para descargar parte de los expertos a RAM del sistema, con menor velocidad.
-- Macs: 48 GB de memoria unificada; si no cabe, se puede elevar el limite con `iogpu.wired_limit_mb`.
-- Cabe en GPU de consumo: si, en 32 GB directamente y en 24 GB con offload parcial de expertos.
-- Opciones de despliegue: llama.cpp build b13445 o superior (`llama-server`, `llama-cli`), con API compatible OpenAI; LM Studio, Ollama y KoboldCpp solo cuando su llama.cpp empaquetado incluya el soporte NemoChonk (no probado por el autor).
-- Latencia y throughput: no disponibles.
+- VRAM para pesos en GPU: 29,8 GB (Q2_K, archivo de 30,3 GB), 35,4 GB (IQ3_XXS, archivo de 36,3 GB) y 40,5 GB (Q3_K_S, archivo de 41,4 GB). La tabla de embeddings de 0,9 GB permanece en RAM del sistema.
+- GPUs recomendadas: 32 GB para Q2_K; 40 GB o superior para IQ3_XXS; 48 GB para Q3_K_S. No se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Macs: 48 GB para Q2_K (presupuesto por defecto) y para IQ3_XXS con presupuesto de GPU de 36 GiB; 64 GB para Q3_K_S. El presupuesto de memoria GPU por defecto en Mac puede elevarse con `iogpu.wired_limit_mb`.
+- Cabe en GPU de consumo de gama alta con 32 GB o más (por ejemplo, tarjetas de 32 GB y 48 GB); no cabe en GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp (build b13445 o superior, PR 35028), llama-server, llama-cli; LM Studio, Ollama y KoboldCpp una vez que su llama.cpp incluya el soporte (no probados por el redistribuidor). No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles. El redistribuidor indica que la prueba real de inferencia está "untested by us" en el momento del lanzamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Sakura NemoChonk-Nano-95B-A7B-Preview (GGUF DMix-Q2_K) | 95.2B | 6.7B | 32.768 | GGUF ~2.6 bpp, 30.7 GB | Mistral 5 Ecosystem Open-Weight | Cuantizacion comunitaria, sin benchmarks propios |
-| Mistral 5 Nano Preview (original) | 95.2B | 6.7B | no disponible | MXFP4 | Mistral 5 Ecosystem Open-Weight | Modelo base sin cuantizar; benchmarks publicados por Mistral |
-| AtomicChat IQ2_M (misma base) | 95.2B | 6.7B | no disponible | GGUF IQ2_M | Mistral 5 Ecosystem Open-Weight | Comparado por divergencia KL en el repo fuente |
-| AtomicChat IQ2_XXS (misma base) | 95.2B | 6.7B | no disponible | GGUF IQ2_XXS | Mistral 5 Ecosystem Open-Weight | Comparado por divergencia KL en el repo fuente |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sakura-NemoChonk-Nano-95B-A7B-Preview-GGUF (esta ficha) | 95,2B totales / 6,7B activos | 32.768 tokens (recomendado) | Mistral 5 Ecosystem Open-Weight License | GGUF en Hugging Face, 2.486 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | 95,2B totales / 6,7B activos | no disponible | Mistral 5 Ecosystem Open-Weight License | Pesos originales en Hugging Face |
+| Me-Daniel/NemoChonk-Nano-95B-A7B-Preview-GGUF (fuente de los archivos) | 95,2B totales / 6,7B activos | no disponible | Mistral 5 Ecosystem Open-Weight License | GGUF en Hugging Face, incluye un archivo adicional de 26,8 GB |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin vision: el archivo no incluye proyector de vision.
-- Sin cabeza de prediccion multi-token.
-- Construido sobre la version Preview: la release final de Mistral requerira archivos nuevos.
-- Inferencia real no probada por el autor de esta ficha: el archivo no fue cargado en llama.cpp ni usado para generar texto en el momento de la publicacion, y no se reclama ninguna puntuacion de calidad.
-- La cuantizacion a ~2.6 bits degrada la calidad respecto al modelo original; la magnitud de la degradacion no ha sido medida por el autor de esta ficha.
-- Los pesos de los expertos fueron recuantizados desde MXFP4, por lo que el archivo no es el modelo original.
-- Licencia: Mistral 5 Ecosystem Open-Weight License (MIT modificada). Las empresas que ofrezcan el modelo como servicio o con mas de 1.000 millones de dolares de ingresos anuales necesitan un acuerdo separado con Mistral.
-- Compatibilidad: requiere llama.cpp b13445 o superior; las aplicaciones con llama.cpp antiguo reportaran arquitectura desconocida.
-- Idiomas soportados: no disponibles en la informacion proporcionada.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
+- Ninguno de los archivos es el modelo original: la coincidencia del token top con el original es de ~89% (30,3 GB), ~88% (36,3 GB) y ~91% (41,4 GB) según el autor fuente.
+- La recuantización a 2,6-3,5 bits por peso reduce la calidad frente al modelo sin cuantizar; el redistribuidor no ha medido cuánto.
+- Sin proyector de visión ni cabeza de predicción multi-token: solo texto.
+- Construido para el modelo Preview; la versión final de Mistral requerirá archivos nuevos.
+- Prueba real de inferencia no realizada por el redistribuidor ("untested by us"); no se reclama ninguna puntuación de calidad propia.
+- Licencia: Mistral 5 Ecosystem Open-Weight License (MIT modificada). Las empresas que ofrezcan el modelo como servicio o con más de 1.000 millones de dólares de ingresos anuales necesitan un acuerdo separado con Mistral.
+- Requiere llama.cpp build b13445 o superior (PR 35028, fusionado el 17 de diciembre de 2026); las aplicaciones con llama.cpp antiguo reportarán arquitectura desconocida.
+- Idiomas soportados no disponibles; sesgos conocidos no disponibles; riesgo de alucinación no cuantificado en la información proporcionada.
+- Los archivos fueron copiados sin cambios desde Me-Daniel/NemoChonk-Nano-95B-A7B-Preview-GGUF (revisión `3580f5ed7a17`); el redistribuidor no los fabricó ni midió.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Repositorio GGUF: https://huggingface.co/webmp3/Sakura-NemoChonk-Nano-95B-A7B-Preview-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio fuente del archivo: https://huggingface.co/Me-Daniel/NemoChonk-Nano-95B-A7B-Preview-30.7GB-GGUF/tree/7e700b82edb75f6d8e24c4495e2f9ffbd68c83e3
-- Pull request de llama.cpp con soporte NemoChonk: PR 35028 (fusionado el 17 de diciembre de 2026, build b13445)
+- Repositorio fuente de los archivos: https://huggingface.co/Me-Daniel/NemoChonk-Nano-95B-A7B-Preview-GGUF/tree/3580f5ed7a17d52466f4d71044dd1e1d1c6ccb18
+- Licencia: LICENSE.md incluido en el repositorio
+- llama.cpp (soporte NemoChonk, PR 35028, build b13445 o superior): no se proporciona URL directa en la información disponible

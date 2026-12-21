@@ -22,8 +22,8 @@
     "base-model",
     "en",
     "dataset:roneneldan/TinyStories",
-    "base_model:Jadro-ML/Nejtron-25M-Base",
-    "base_model:quantized:Jadro-ML/Nejtron-25M-Base",
+    "base_model:Jadro-ML/Nejtron-1-25M-Base",
+    "base_model:quantized:Jadro-ML/Nejtron-1-25M-Base",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

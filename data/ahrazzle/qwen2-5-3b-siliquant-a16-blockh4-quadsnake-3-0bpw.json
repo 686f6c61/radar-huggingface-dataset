@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/Qwen2.5-3B-Siliquant-A16-BlockH4-QuadSnake-3.0bpw",
   "created_at": "2026-11-25T01:46:07.000Z",
-  "updated_at": "2026-12-18T13:48:38.000Z",
+  "updated_at": "2026-12-21T02:15:32.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -16,6 +16,7 @@
     "safetensors",
     "siliquant",
     "text-generation",
+    "moissanite-labs",
     "aletheia",
     "lattice-quantization",
     "a16-lattice",
@@ -33,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 714,
+  "downloads_30d": 717,
   "trending_score": 0,
   "parameters": 1628452742,
   "parameters_human": "1.63B",
@@ -50,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahrazzle/Qwen2.5-3B-A16-BlockH4-QuadSnake-3.0bpw-mlabs",
+  "renamed_at": "2026-12-21T06:44:44.967Z",
   "benchmarks": [],
   "sources": []
 }

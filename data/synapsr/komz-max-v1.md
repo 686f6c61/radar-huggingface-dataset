@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Komz Max v1.0 es un modelo de reconocimiento automatico del habla (ASR) especializado en breton (en sus cuatro variantes dialectales: Kerneveg, Leoneg, Tregerieg y Gwenedeg/Vannetais) y en frances, incluyendo escenarios de code-switching entre ambas lenguas. Lo desarrolla Synapsr en colaboracion con Lumy, con sede en Brest (Bretana), y se distribuye bajo licencia MIT. Es un fine-tuning completo del checkpoint vanilla `openai/whisper-large-v3-turbo` (809M parametros), entrenado desde cero para evitar cualquier contaminacion heredada de Common Voice.
+Komz Max v1.0 es un modelo de reconocimiento automático del habla (ASR) bilingüe para bretón (incluyendo las variantes KLT —Kerneveg, Leoneg y Tregerieg— y el gwenedeg o vannetais) y francés, desarrollado por Synapsr y Lumy en Brest (komz.bzh). Se construye como un ajuste fino completo desde los pesos originales de `openai/whisper-large-v3-turbo` (809M parámetros), partiendo de cero y sin contaminación heredada de Common Voice, sobre 1.951,7 horas únicas (2.338,7 horas efectivas) de audio curado con ROVER-3.
 
-El modelo resuelve un problema practico: el breton es una lengua minoritaria con muy pocos recursos ASR de calidad. Whisper vanilla obtiene un WER del 156,65 % en el benchmark Public Gold de breton, lo que lo hace inutilizable. Komz Max v1.0 baja esa cifra al 33,84 % y mantiene simultaneamente un rendimiento competitivo en frances (9,18 % en FR Radio 20). Se distribuye en formato CTranslate2 (FP16 e INT8), lo que lo hace directamente compatible con `faster-whisper`.
+El modelo aborda el problema de la transcripción de bretón, un idioma de bajos recursos con pocos sistemas ASR competitivos, y lo hace manteniendo la capacidad de alternancia de código (code-switching) con francés. Su relevancia radica en que combina un WER muy inferior al de las alternativas abiertas en bretón (33,84 % en Public Gold frente a 40,43 % del mejor baseline abierto) con una reducción drástica de alucinaciones en segmentos sin habla gracias a la calibración Calm-Whisper (de 76 % a 31 % en HardNegs sin VAD).
 
-La relevancia actual del modelo radica en su enfoque anti-alucinacion mediante la tecnica Calm-Whisper (paper arXiv:2505.12969), que reduce las alucinaciones en segmentos no hablados (musica, jingles) de un 76 % a un 31 % sin necesidad de VAD. Ademas, el autor documenta de forma transparente un firewall de fuga de datos de 7 vias para garantizar que las metricas reportadas no estan contaminadas.
+Se distribuye en formato CTranslate2, compatible directamente con `faster-whisper`, con pesos FP16 (1,62 GB) e INT8 cuantizados (777 MB), bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) |
+| Arquitectura | Whisper (transformer encoder-decoder) ajustado desde `openai/whisper-large-v3-turbo` |
 | Parametros totales | 809M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, propia de Whisper) |
-| Tipos de cuantizacion | FP16 (1,62 GB) e INT8 (`int8_float16`, 777 MB) |
-| Idiomas soportados | Breton (KLT y Gwenedeg) y frances, con code-switching |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
+| Tipos de cuantizacion | FP16 (raiz, 1,62 GB) e INT8 (`int8_float16`, subcarpeta `int8/`, 777 MB) |
+| Idiomas soportados | bretón (br) y francés (fr), con alternancia de código entre ambos |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (compatible con faster-whisper) |
+| Formato de pesos | CTranslate2 |
+| Tamano del repositorio | 2,4 GB |
+| Pipeline | automatic-speech-recognition |
+| Modelo base | openai/whisper-large-v3-turbo |
 
 ## Arquitectura y entrenamiento
 
-Komz Max v1.0 parte del checkpoint vanilla `openai/whisper-large-v3-turbo`, un transformer encoder-decoder de 809M parametros especializado en ASR multilingue. El fine-tuning se realizo sobre 1.951,7 horas unicas (2.338,7 horas efectivas) de audio curado mediante ROVER-3, lo que implica un proceso de seleccion y fusion de transcripciones para reducir ruido en las etiquetas. El entrenamiento se hizo desde el checkpoint original de OpenAI, sin pasar por versiones intermedias del propio autor, con un firewall de fuga de 7 vias (episodio, ruta y texto) que garantiza que los conjuntos de test no solapan con el de entrenamiento.
+Komz Max v1.0 parte de los pesos originales de Whisper Large v3 Turbo (809M parámetros, arquitectura encoder-decoder de transformer con ventana de audio de 30 segundos) y se reentrena desde cero, evitando la contaminación de Common Voice que afectaba a versiones anteriores. El entrenamiento emplea 1.951,7 horas únicas (2.338,7 horas efectivas) de audio curado mediante ROVER-3, cubriendo las variantes KLT y gwenedeg del bretón junto con francés.
 
-Sobre el modelo base se aplicaron varias tecnicas de refinamiento: Top-3 SWA (Stochastic Weight Averaging sobre las tres mejores checkpoints), 2D WiSE-FT (Weight Space Ensembling con el ancla vanilla de OpenAI para preservar capacidades en frances) y Calm-Whisper, una calibracion quirurgica de la self-attention del decoder descrita en arXiv:2505.12969 que reduce las alucinaciones en segmentos no hablados. El resultado se exporto a CTranslate2 en FP16 e INT8.
+El ajuste incorpora varias técnicas destacables: refinamiento con Top-3 SWA (Stochastic Weight Averaging), 2D WiSE-FT contra el ancla vanilla de OpenAI, y la calibración quirúrgica de la self-attention del decoder conocida como Calm-Whisper (arXiv:2505.12969). Esta última reduce las alucinaciones en segmentos sin voz de 76 % a 31 % en el conjunto HardNegs-100 sin VAD, con un impacto mínimo en la precisión de transcripción (el WER pre-Calm era de 32,75 % en Public Gold frente a 33,84 % post-Calm).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en breton en sus cuatro variantes dialectales (Kerneveg, Leoneg, Tregerieg y Gwenedeg/Vannetais).
-- Reconocimiento de frances con rendimiento competitivo (9,18 % WER en FR Radio 20).
-- Code-switching breton-frances dentro de la misma grabacion.
-- Transcripcion de audio rural y variado (Public Gold: 2.725 clips) y de emisiones de radio (Selaou-Expert y Selaou-v1).
-- Robustez frente a segmentos no hablados (musica, jingles) gracias a Calm-Whisper, sin necesidad de VAD.
-- Compatibilidad directa con `faster-whisper` y el ecosistema CTranslate2.
-- No soporta tool calling, agentes, vision ni audio mas alla del propio ASR.
+- Reconocimiento automático del habla en bretón (KLT y gwenedeg/vannetais) y francés, con soporte de alternancia de código entre ambos idiomas.
+- Transcripción de audio de hasta 30 segundos por ventana, con gestión de audio más largo mediante segmentación estándar de Whisper.
+- Reducción de alucinaciones en silencios y segmentos no verbales mediante la calibración Calm-Whisper.
+- Compatible con `faster-whisper` y el ecosistema CTranslate2, lo que permite inferencia acelerada en GPU y CPU.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión ni tool calling: es exclusivamente un modelo ASR.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripcion de archivos audiovisuales en breton: el modelo puede procesar emisiones de radio y television en las cuatro variantes dialectales, con un WER del 13,55 % en el benchmark Selaou-Expert de 365 clips de radio, lo que lo hace apto para subtitulado y archivo.
-- Digitalizacion de patrimonio oral: entrevistas, cuentos y grabaciones dialectales en Gwenedeg/Vannetais, donde el modelo logra un 10,09 % WER y 3,50 % CER en el benchmark Vannetais Blind de 559 clips, superando a todos los modelos open comparables.
-- Subtitulado automatizado en television y plataformas: la combinacion de buen rendimiento en frances (9,18 % WER) y breton permite generar subtitulos bilingues en contenido con code-switching, algo que ningun modelo open anterior cubria.
-- Investigacion linguistica: la transcripcion de corpus orales en breton rural y variado (33,84 % WER en Public Gold) facilita la anotacion de corpus para estudios dialectologicos y de variacion.
-- Asistentes de voz para servicios publicos en Bretana: el modelo puede integrarse en pipelines de `faster-whisper` para transcripcion en tiempo real de consultas en breton o frances, con la ventaja de que la version INT8 corre a 84-131x RT en RTX 5090.
-- Archivado de emisiones de radio en breton: con 410 clips de radio evaluados (Selaou-v1, 13,56 % WER), el modelo es adecuado para transcripcion masiva de fondos radiofonicos.
-- Deteccion de contenido no hablado: la reduccion de alucinaciones del 76 % al 31 % en HardNegs-100 RAW (sin VAD) permite usar el modelo en pipelines donde no se dispone de un detector de actividad de voz previo.
+- Transcripción de archivos de radio y televisión en bretón: el modelo logra un 13,55 % de WER en el conjunto Selaou-Expert (365 clips de radio) sin bucles de repetición, lo que lo hace adecuado para digitalizar archivos de emisoras bretonas.
+- Subtitulado de contenido audiovisual bilingüe bretón-francés: su entrenamiento en alternancia de código permite transcribir entrevistas o programas donde los hablantes cambian de idioma dentro de una misma frase.
+- Archivística y patrimonio oral: con 33,84 % de WER en Public Gold (2.725 clips rurales y variados), es la mejor opción abierta para transcribir grabaciones dialectales de las distintas variantes del bretón.
+- Atención al cliente o servicios públicos en Bretaña: puede integrarse en sistemas de transcripción de llamadas o mostradores donde se atiende en bretón y francés, gracias a su licencia MIT que permite uso comercial sin restricciones.
+- Investigación lingüística y corpus: permite generar transcripciones a escala de grabaciones de campo para estudios dialectológicos del gwenedeg, una variante con pocos recursos.
+- Sistemas de accesibilidad para hablantes de bretón: transcripción en tiempo real de clases, conferencias o reuniones con despliegue en GPUs de consumo mediante la versión INT8 de 777 MB.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark unificado de 7 tareas del autor (WER %, menor es mejor). Todos los modelos evaluados con el mismo protocolo (`benchmark_v1_unified.py`, `beam_size=5`, `without_timestamps=True`).
+Evaluación unificada con `benchmark_v1_unified.py` (normalización común, `without_timestamps=True`, `beam_size=5`). WER en %, menor es mejor.
 
-| Modelo | Parametros | Public Gold (2.725) | Selaou-Expert (365) | Vannetais Blind (559) | CV22 Full (2.865) | FR Radio 20 | HardNegs-100 RAW |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Komz Max v1.0 INT8 | 809M | 33,84 % | 13,55 % | 10,23 % | 14,28 % | 9,18 % | 31,0 % |
-| Komz Max v1.0 FP16 | 809M | 33,95 % | 13,56 % | 10,09 % | 14,40 % | 9,37 % | 31,0 % |
-| Komz Max v0.5 FP16 | 809M | 37,40 % | 14,09 % | 12,50 % | 5,55 %* | 11,28 % | 72,0 % |
-| Komz Pro v0.5 | 627M | 42,50 % | 16,93 % | 16,98 % | 15,87 % | 9,75 % | 46,0 % |
-| Komz Mini v0.5 | 115M | 41,49 % | 17,77 % | 20,78 % | 16,23 % | 11,85 % | 30,0 % |
-| bretagne-whisper-ct2 | Whisper Large | 56,21 % | 13,96 % | 33,25 % | 1,60 %* | 94,07 % | 100,0 % |
-| whisper-small-br | 244M | 40,43 % | 37,01 % | 39,56 % | 27,66 % | 106,12 % | 90,0 % |
-| vosk-model-br | Kaldi | 49,03 % | 31,21 % | 44,06 % | 28,17 % | 98,85 % | 97,0 % |
-| w2v-bert-br | w2v-BERT 2.0 | 77,85 % | 50,09 % | 50,83 % | 36,04 % | 99,43 % | 65,0 % |
-| mhubert-br | mHuBERT | 82,49 % | 60,76 % | 62,94 % | 47,46 % | 98,47 % | 92,0 % |
-| mms-1b-all (bre) | 1B | 87,62 % | 69,08 % | 73,85 % | 52,86 % | 88,53 % | 99,0 % |
-| whisper-large-v3-turbo | 809M | 156,65 % | 124,94 % | 124,14 % | 103,25 % | 4,59 % | 100,0 % |
+| Modelo | Public Gold Full (2.725) | Selaou-Expert (365) | Selaou-v1 (410) | Vannetais Blind (559) | CV22 Full (2.865) | FR Radio 20 | HardNegs-100 (RAW / +VAD) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Komz Max v1.0 INT8 (Calm-Whisper) | 33,84 | 13,55 | 13,56 | 10,23 / 10,17 | 14,28 | 9,18 | 31,0 / 41,0 |
+| Komz Max v1.0 FP16 (Calm-Whisper) | 33,95 | 13,56 | 13,60 | 10,09 / 10,21 | 14,40 | 9,37 | 31,0 / 42,0 |
+| Komz Max v1.0 FP16 (pre-Calm) | 32,75 | 13,43 | 13,43 | 10,03 / 10,13 | 14,86 | 9,18 | 76,0 / 43,0 |
+| Komz Max v0.5 (FP16) | 37,40 | 14,09 | 14,11 | 12,50 / 13,28 | 5,55 (con fuga CV) | 11,28 | 72,0 / 38,0 |
+| Komz Pro v0.5 (Parakeet-TDT 627M) | 42,50 | 16,93 | 17,08 | 16,98 | 15,87 | 9,75 | 46,0 / — |
+| Komz Mini v0.5 (FastConformer 115M) | 41,49 | 17,77 | 17,68 | 20,78 | 16,23 | 11,85 | 30,0 / — |
+| LumyAgency/bretagne-whisper-ct2 | 56,21 | 13,96 | 14,25 | 33,25 | 1,60 (con fuga CV) | 94,07 | 100,0 / — |
+| gweltou/whisper-small-br (244M) | 40,43 | 37,01 | 36,31 | 39,56 | 27,66 | 106,12 | 90,0 / — |
+| gweltou/vosk-model-br | 49,03 | 31,21 | 31,25 | 44,06 | 28,17 | 98,85 | 97,0 / — |
+| gweltou/w2v-bert-br | 77,85 | 50,09 | 50,18 | 50,83 | 36,04 | 99,43 | 65,0 / — |
+| gweltou/mhubert-br | 82,49 | 60,76 | 61,14 | 62,94 | 47,46 | 98,47 | 92,0 / — |
+| facebook/mms-1b-all (bre) | 87,62 | 69,08 | 69,21 | 73,85 | 52,86 | 88,53 | 99,0 / — |
+| openai/whisper-large-v3-turbo | 156,65 | 124,94 | 128,43 | 124,14 | 103,25 | 4,59 | 100,0 / — |
 
-*Nota: los valores marcados con asterisco (5,55 % y 1,60 % en CV22) presentan solapamiento con Common Voice segun el propio autor y no son comparables. Komz Max v1.0 se entreno desde el checkpoint vanilla con firewall de fuga, por lo que su 14,28-14,40 % en CV22 esta libre de contaminacion.
+Nota de transparencia: `bretagne-whisper` (1,60 %) y `Komz Max v0.5` (5,55 %) presentan solapamiento de frases con Common Voice. Komz Max v1.0 se entrenó desde los pesos vanilla de OpenAI con un firewall de fuga 7-way 0/0/0, por lo que su 14,28–14,40 % en CV22 es completamente limpio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,7-2,0 GB en FP16 y 0,8-1,0 GB en INT8 para inferencia.
-- GPU recomendadas: RTX 5090 (referencia del autor, 84-131x RT en INT8), RTX 4090, A100, H100. Cualquier GPU con al menos 2 GB de VRAM puede ejecutar el modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 2 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: `faster-whisper` (recomendado, formato nativo), CTranslate2, y cualquier framework compatible con modelos CTranslate2.
-- Latencia y throughput: 84-131x tiempo real en RTX 5090 con INT8 segun el autor; el resto de cifras no estan disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,6 GB con pesos FP16 y unos 0,8 GB con INT8 (`int8_float16`), más el overhead de activaciones y buffers de CTranslate2.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el modelo escala bien en RTX 4090, RTX 5090, A100 y H100.
+- Cabe en GPU de consumo: sí, en tarjetas desde 4 GB de VRAM (por ejemplo GTX 1650, RTX 3050 o superiores) usando la versión INT8.
+- Opciones de despliegue: `faster-whisper` (recomendado, compatible con CTranslate2), servidores basados en CTranslate2; también puede ejecutarse en CPU con INT8.
+- Latencia y throughput: el autor reporta 84–131× tiempo real (RT) en RTX 5090 con la versión INT8, con precisión casi idéntica a FP16 (13,55 % frente a 13,56 % en Selaou-Expert).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Public Gold WER | CV22 WER | Licencia | Formato |
-|---|---|---:|---:|---:|---|---|
-| Komz Max v1.0 | 809M | br, fr | 33,84 % | 14,28 % | MIT | CTranslate2 |
-| bretagne-whisper-ct2 | Whisper Large | br | 56,21 % | 1,60 %* | no disponible | CTranslate2 |
-| whisper-small-br | 244M | br | 40,43 % | 27,66 % | no disponible | Whisper |
-| mms-1b-all (bre) | 1B | 1.100+ | 87,62 % | 52,86 % | CC-BY-NC 4.0 | PyTorch |
+| Modelo | Parametros | Public Gold WER | Selaou-Expert WER | CV22 WER | FR Radio WER | Licencia |
+|---|---:|---:|---:|---:|---:|---|
+| Komz Max v1.0 (INT8) | 809M | 33,84 | 13,55 | 14,28 | 9,18 | MIT |
+| gweltou/whisper-small-br | 244M | 40,43 | 37,01 | 27,66 | 106,12 | no disponible |
+| LumyAgency/bretagne-whisper-ct2 | Whisper Large | 56,21 | 13,96 | 1,60 (con fuga) | 94,07 | no disponible |
+| facebook/mms-1b-all (bre) | 1B | 87,62 | 69,08 | 52,86 | 88,53 | no disponible |
+| openai/whisper-large-v3-turbo | 809M | 156,65 | 124,94 | 103,25 | 4,59 | MIT |
 
-Komz Max v1.0 es el unico de la comparativa con licencia MIT explicita y el unico que mantiene rendimiento simultaneo en breton y frances. Los modelos de `gweltou` no declaran licencia en la informacion disponible. MMS-1B de Meta tiene licencia CC-BY-NC 4.0, lo que restringe el uso comercial.
+Komz Max v1.0 supera a todos los modelos abiertos en bretón en Public Gold y Vannetais, y es el único que mantiene un rendimiento razonable en francés (9,18 % de WER) junto con el bretón. El Whisper vanilla de OpenAI solo es competitivo en francés (4,59 %), pero falla completamente en bretón (156,65 %).
 
 ## Limitaciones y advertencias
 
-- El WER en breton rural y variado sigue siendo alto en terminos absolutos (33,84 % en Public Gold), por lo que la transcripcion automatica requiere revision humana en produccion.
-- El rendimiento en frances es bueno (9,18 %) pero inferior al de Whisper vanilla (4,59 % en FR Radio 20), lo que refleja el compromiso del fine-tuning bilingue.
-- La tecnica Calm-Whisper reduce las alucinaciones en segmentos no hablados del 76 % al 31 %, pero no las elimina por completo; se recomienda VAD en produccion.
-- El modelo esta limitado a breton y frances; no cubre otras lenguas minoritarias ni el espanol.
-- No hay informacion publicada sobre sesgos demograficos, de genero o de edad en el dataset de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
-- La fecha de creacion del repositorio (2026-12-13) es futura respecto a la fecha actual, lo que puede indicar un error de metadatos o una publicacion programada.
-- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantias ni soporte.
+- El repositorio está marcado como versión archivada: el autor recomienda usar `Synapsr/komz-max-v1.1`, que mejora el WER en Selaou (12,55 %), CV22 (10,93 %) y francés (5,07 %), y reduce las alucinaciones RAW en un factor de 3,7.
+- Riesgo de alucinación en segmentos sin habla: aunque Calm-Whisper lo reduce al 31 % en HardNegs-100 sin VAD, sigue siendo un porcentaje significativo; se recomienda usar VAD en producción.
+- El WER en bretón sigue siendo alto en audio rural y variado (33,84 % en Public Gold), por lo que la transcripción automática requiere revisión humana para usos críticos.
+- En francés, el WER (9,18 %) es peor que el del Whisper vanilla (4,59 %); si el caso de uso es solo francés, el modelo base es mejor opción.
+- La longitud de contexto y los detalles de la ventana de audio no están documentados explícitamente en la model card; se asumen los 30 s estándar de Whisper.
+- Licencia MIT: permite uso comercial sin restricciones, pero no hay garantías explícitas sobre sesgos dialectales ni sobre el rendimiento en variantes del bretón no representadas en el entrenamiento.
+- El modelo es exclusivamente ASR; no debe usarse para tareas de generación de texto, razonamiento o visión.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Synapsr/komz-max-v1
-- Modelo anterior Komz Max v0.5: https://huggingface.co/Synapsr/komz-max-v0.5
-- Modelo Komz Pro v0.5: https://huggingface.co/Synapsr/komz-pro-v0.5
-- Modelo Komz Mini v0.5: https://huggingface.co/Synapsr/komz-mini-v0.5
+- Hugging Face: https://huggingface.co/Synapsr/komz-max-v1
+- Versión recomendada (v1.1): https://huggingface.co/Synapsr/komz-max-v1.1
+- Colección Komz — Breton Speech-to-Text: https://huggingface.co/collections/Synapsr/komz-breton-speech-to-text-6b12d00fc342c49b1d325f03
+- Komz Max v0.5: https://huggingface.co/Synapsr/komz-max-v0.5
+- Komz Pro v0.5: https://huggingface.co/Synapsr/komz-pro-v0.5
+- Komz Mini v0.5: https://huggingface.co/Synapsr/komz-mini-v0.5
+- Sitio del proyecto: https://komz.bzh
 - Paper Calm-Whisper: https://arxiv.org/abs/2505.12969
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Sitio del proyecto: https://komz.bzh

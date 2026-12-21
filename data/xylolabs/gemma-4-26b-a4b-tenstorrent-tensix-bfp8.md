@@ -2,107 +2,109 @@
 
 ## Resumen
 
-`Xylolabs/gemma-4-26B-A4B-Tenstorrent-Tensix-BFP8` es un paquete de pesos cuantizados en formato block floating point (BFP) del modelo base `google/gemma-4-26B-A4B`, preparado por Xylolabs para su ejecución en aceleradores NPU de Tenstorrent (arquitecturas Wormhole y Blackhole, núcleos Tensix). No es un modelo nuevo: es una redistribución optimizada del modelo multimodal image-text-to-text de Google, con los tensores de atención, MLP y expertos enrutados almacenados en `bfloat8_b` y el resto en `bf16`.
+`Xylolabs/gemma-4-26B-A4B-Tenstorrent-Tensix-BFP8` es un paquete de pesos cuantizados en formato block floating point (BFP8) de `google/gemma-4-26B-A4B`, preparado por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix (Wormhole y Blackhole). No es un modelo nuevo: es una redistribucion cuantizada del modelo base de Google, con pesos empaquetados en `bfloat8_b` para atencion, MLP y expertos enrutados, manteniendo el resto en `bf16`.
 
-La ficha se centra en la carpeta `bfp8-packed/`, que ocupa 30,168 GB empaquetados y presenta una divergencia media de KL de 0,00268 frente al modelo original, medida sobre 8.184 posiciones de WikiText-2 test y Wikipedia en coreano. El modelo base es un Mixture-of-Experts (MoE) de 26.000 millones de parámetros totales con aproximadamente 4.000 millones activos por token, según la nomenclatura A4B.
+El modelo base es multimodal (pipeline `image-text-to-text`) y de arquitectura Mixture-of-Experts con 26B parametros totales y 4B activos, segun el nombre del modelo. La variante BFP8 ocupa 30,168 GB empaquetada (frente a 17,926 GB de la variante BFP4) y presenta una divergencia media de KL de 0,00268 sobre 8.184 posiciones de WikiText-2 y Wikipedia en coreano, lo que indica una degradacion muy baja respecto al modelo original.
 
-Su relevancia radica en que permite desplegar un modelo MoE multimodal de gran tamaño sobre hardware no-GPU de Tenstorrent, con decodificación trazada y soporte de imagen y texto. El proyecto es una iniciativa comunitaria independiente, no afiliada ni patrocinada por Tenstorrent Inc.
+Su relevancia radica en que habilita la inferencia de un modelo MoE multimodal de gran tamano sobre hardware NPU de Tenstorrent, un ecosistema alternativo a GPU, con metricas de rendimiento publicadas para TT-QuietBox 2 (Blackhole). La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal image-text-to-text; inferencia sobre núcleos Tensix (tt-metal/ttnn) |
-| Parametros totales | 26B (según nombre del modelo base; recuento sin verificar) |
-| Parametros activos | ~4B (según sufijo A4B del modelo base; recuento sin verificar) |
+| Arquitectura | Transformer Mixture-of-Experts (segun nombre del modelo base; detalles no disponibles) |
+| Parametros totales | 26B (segun nombre del modelo base) |
+| Parametros activos | 4B (segun nombre del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Block floating point: `bfloat8_b` (atención, MLP y expertos enrutados) y `bf16` para el resto; también existe variante `bfloat4_b` en `bfp4-packed/` |
+| Tipos de cuantizacion | BFP8 (`bfloat8_b`) en atencion, MLP y expertos enrutados; resto en `bf16`. Variante alternativa BFP4 (`bfloat4_b`) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors empaquetados en formato Tensix (`bfp8-packed/`, `bfp4-packed/`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos Tensix empaquetados (carpetas `bfp8-packed/` y `bfp4-packed/`), no safetensors estandar; desembalables a BF16 con `tensix-bfp-gptq` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-26B-A4B` es un transformer Mixture-of-Experts con capacidades multimodales de entrada (imagen y texto). La versión publicada por Xylolabs no reentrena ni ajusta el modelo: aplica una cuantización de tipo block floating point con GPTQ (`tensix-bfp-gptq`) y empaqueta los pesos en un layout específico para los núcleos Tensix de Tenstorrent, de modo que puedan consumirse mediante `ttnn` y `tt-metal` sin conversión en tiempo de ejecución.
+El modelo subyacente, `google/gemma-4-26B-A4B`, es un Mixture-of-Experts multimodal con 26B parametros totales y 4B activos. La model card de esta variante no detalla la arquitectura interna, los datos de entrenamiento ni si hubo RLHF o DPO; esa informacion corresponde al modelo base de Google y no se reproduce aqui.
 
-La cuantización se aplica de forma selectiva: las capas de atención, las MLP y los expertos enrutados se almacenan en `bfloat8_b` (o `bfloat4_b` en la variante BFP4), mientras que el resto de tensores permanece en `bf16`. La calidad se evalúa con divergencia KL media sobre 8.184 posiciones de WikiText-2 test y Wikipedia en coreano (texto plano): 0,00268 para BFP8 y 0,04541 para BFP4. Los pesos pueden desempaquetarse a BF16 con la herramienta `tensix-bfp-gptq` (`python -m tensix_bfp.packed unpack`).
+La innovacion de esta publicacion es la cuantizacion block floating point orientada a Tensix: los tensores de atencion, MLP y expertos enrutados se almacenan en `bfloat8_b` (o `bfloat4_b` en la variante BFP4), con el resto en `bf16`. El proceso de cuantizacion es GPTQ (segun el repositorio `tensix-bfp-gptq`). La fidelidad se mide con KL divergence media sobre 8.184 posiciones de WikiText-2 y Wikipedia en coreano: 0,00268 para BFP8 y 0,04541 para BFP4. Ademas, la coincidencia greedy-32 con transformers es 32/32 en todas las configuraciones probadas, con PCC por capa >= 0,999977.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, heredados del modelo base Gemma 4.
-- Procesamiento multimodal image-text-to-text: acepta imagen y texto como entrada (soportado en Blackhole con `tensix-runner` a partir del commit `75a66da`).
-- Ejecución en NPU Tenstorrent Wormhole y Blackhole mediante `tensix-runner` y `tensix-kernels`.
-- Paralelismo de tensor (TP2 y TP4) para escalar a varias chips Blackhole (TT-QuietBox 2).
-- Decodificación trazada (traced decode) con coincidencia greedy verificada frente a transformers: 32/32 en 1 chip, TP2 y TP4, con PCC por capa ≥ 0,999977.
-- Soporte de decodificación especulativa MTP en el stack (desactivada en las mediciones publicadas).
-- Capacidades de tool calling, agentes o thinking mode: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento (heredadas del modelo base Gemma 4).
+- Procesamiento de imagen y texto (`image-text-to-text`), con soporte de inferencia multimodal via `--image` en `tensix-runner` a partir del commit `75a66da`.
+- Capacidades multilingues: no verificadas en esta variante; la evaluacion KL incluye Wikipedia en coreano, lo que sugiere cobertura multilingue en el modelo base.
+- Ejecucion en NPU Tenstorrent Wormhole y Blackhole mediante `tensix-runner` y kernels `tensix-kernels`.
+- Desembalaje a BF16 para uso en transformers u otros entornos.
+- No se documenta tool calling, function calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia multimodal en hardware Tenstorrent: desplegar un modelo MoE de 26B con entrada de imagen y texto sobre Blackhole p300c o TT-QuietBox 2, aprovechando el formato empaquetado para evitar conversiones en tiempo de ejecución.
-- Servicio de preguntas y respuestas sobre imágenes en entornos de borde o centros de datos con NPU: el modelo acepta `--image` en `tensix-runner` y mantiene coherencia numérica con transformers (PCC ≥ 0,999979), lo que permite sustituir GPUs por NPUs en pipelines existentes.
-- Evaluación de eficiencia energética: las mediciones publicadas (62,4 W y 0,612 J/tok en 1 chip Blackhole para BFP4) permiten usar este paquete para estudios de consumo por token en cargas de batch 1.
-- Prototipado de modelos MoE grandes en entornos con memoria limitada: la variante BFP8 reduce el peso empaquetado a 30,168 GB (frente a los 44 GB del repositorio completo), facilitando el ajuste en nodos con memoria restringida.
-- Investigación en cuantización block floating point: el paquete incluye métricas KL sobre dos corpus (inglés y coreano) y permite comparar BFP4 frente a BFP8 con la misma tubería de evaluación.
-- Integración en stacks de inferencia basados en tt-metal/ttnn: los pesos empaquetados se consumen directamente por `tensix-runner` con `tensix-kernels`, útil para equipos que desarrollan kernels o runners sobre Tensix.
-- Desempaquetado a BF16 para fine-tuning o evaluación en GPU: la herramienta `tensix-bfp-gptq` permite recuperar los pesos en BF16 y reutilizarlos en transformers.
+- Inferencia en hardware Tenstorrent: despliegue de un MoE multimodal de 26B parametros sobre TT-QuietBox 2 (Blackhole) usando `tensix-runner`, aprovechando el empaquetado BFP8 para reducir huella a 30,168 GB.
+- Evaluacion de cuantizacion block floating point: uso del paquete como referencia para medir el impacto de BFP8 frente a BFP4 (KL 0,00268 vs 0,04541) en tareas de generacion.
+- Investigacion en aceleradores alternativos a GPU: comparativa de rendimiento y eficiencia energetica (J/tok) en Blackhole p300c frente a soluciones GPU.
+- Prototipado multimodal en entornos de borde: tareas image-text-to-text sobre NPU con restricciones de consumo (62,4 W en 1 chip con BFP4, 120,4 W en TP2 con BFP8).
+- Pipeline de generacion de texto en produccion sobre infraestructura Tenstorrent: throughput de 87,51 tok/s (tg128) con BFP8 en TP2.
+- Validacion de fidelidad de cuantizacion: reproduccion de la comparativa greedy-32 (32/32) y PCC por capa (>= 0,999977) frente a transformers para auditar el proceso de empaquetado.
+- Desembalaje y reutilizacion: conversion a BF16 con `tensix-bfp-gptq` para integrar el modelo en entornos transformers estandar.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c con límite de placa de 180 W, batch 1, decodificación trazada sin MTP):
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c, limite de placa 180 W, batch 1, decodificacion trazada simple, MTP desactivado; `tensix-runner` `ce67aea`/`61c7a31`, `tensix-kernels` `02d7470`/`2dae43e`, TT-NN 0.83.0):
 
 | Carpeta | Chips | pp512 | tg128 | d4096 | Steady | W | J/tok |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `bfp4-packed/` | 1 | 2.519,67 | 89,28 | 80,54 | 101,85 | 62,4 | 0,612 |
 | `bfp4-packed/` | 2 (TP2) | 3.098,96 | 103,71 | 98,58 | 122,14 | 112,5 | 0,921 |
 | `bfp4-packed/` | 4 (TP4) | 3.338,33 | 105,24 | 99,80 | 123,21 | 199,6 | 1,620 |
+| `bfp8-packed/` | 2 (TP2) | 2.639,21 | 87,51 | 83,47 | 101,87 | 120,4 | 1,181 |
 
-Calidad de cuantización (KL media sobre 8.184 posiciones de WikiText-2 test y Wikipedia en coreano):
+Fidelidad de cuantizacion (KL media sobre 8.184 posiciones de WikiText-2 test y Wikipedia en coreano):
 
-| Carpeta | Formato | Tamano empaquetado (GB) | Mean KL |
-|---|---|---:|---:|
-| `bfp4-packed/` | `bfloat4_b` en atención, MLP y expertos; resto `bf16` | 17,926 | 0,04541 |
-| `bfp8-packed/` | `bfloat8_b` en atención, MLP y expertos; resto `bf16` | 30,168 | 0,00268 |
+| Formato | Tamano empaquetado (GB) | Mean KL |
+|---|---:|---:|
+| BFP4 | 17,926 | 0,04541 |
+| BFP8 | 30,168 | 0,00268 |
 
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las cifras de rendimiento publicadas corresponden únicamente a la variante BFP4; no hay mediciones de throughput para BFP8 en la model card.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para NPUs Tenstorrent (Wormhole y Blackhole), no para GPU.
-- Memoria de pesos: 30,168 GB empaquetados en BFP8; 17,926 GB en BFP4. El repositorio completo ocupa 44,0 GB.
-- GPU recomendadas: no disponible; el formato Tensix no es directamente consumible por GPUs. Para GPU habría que desempaquetar a BF16 con `tensix-bfp-gptq`.
-- Cabe en consumer GPU: no disponible para el formato empaquetado; en BF16 el modelo base de 26B supera la memoria de GPUs de consumo habituales.
-- Opciones de despliegue: `tensix-runner` con `tensix-kernels` sobre TT-NN 0.83.0; descarga con `hf download`; desempaquetado con `tensix-bfp-gptq`. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en la información proporcionada.
-- Latencia y throughput: en Blackhole p300c con BFP4, pp512 de 2.519,67 tok/s y tg128 de 89,28 tok/s con 1 chip; 3.098,96 y 103,71 con TP2; 3.338,33 y 105,24 con TP4. Consumo de 62,4 W (1 chip), 112,5 W (TP2) y 199,6 W (TP4); 0,612, 0,921 y 1,620 J/tok respectivamente. Para BFP8 no hay datos publicados.
+- Hardware objetivo: NPU Tenstorrent Wormhole y Blackhole (TT-QuietBox 2).
+- VRAM/VRAM equivalente: no aplica; el modelo corre en memoria de NPU Tensix. Tamano empaquetado: 30,168 GB (BFP8) y 17,926 GB (BFP4); el repo completo ocupa 44,0 GB.
+- Configuraciones medidas: 1, 2 (TP2) y 4 (TP4) chips Blackhole para BFP4; 2 chips (TP2) para BFP8.
+- Consumo: 62,4 W (BFP4, 1 chip) hasta 199,6 W (BFP4, TP4); 120,4 W para BFP8 en TP2.
+- Eficiencia: 0,612 J/tok (BFP4, 1 chip) a 1,620 J/tok (BFP4, TP4); 1,181 J/tok para BFP8 en TP2.
+- No cabe en GPU consumer: el paquete esta disenado para Tensix, no para CUDA. El desembalaje a BF16 permitiria ejecucion en GPU, pero los requisitos de VRAM no se detallan en la informacion disponible.
+- Opciones de despliegue: `tensix-runner` (repositorio XylolabsInc/tensix-runner) con `tensix-kernels`; desembalaje a BF16 con `tensix-bfp-gptq`; no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia/throughput: ver tabla de benchmarks (tg128 de 87,51 a 105,24 tok/s; pp512 de 2.519,67 a 3.338,33 tok/s segun configuracion).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Xylolabs/gemma-4-26B-A4B-Tenstorrent-Tensix-BFP8` | 26B totales, ~4B activos (sin verificar) | no disponible | Tensix BFP8 empaquetado, NPU Tenstorrent | apache-2.0 | Hugging Face, 172 descargas, 1 like |
-| `google/gemma-4-26B-A4B` (modelo base) | 26B totales, ~4B activos (sin verificar) | no disponible | Pesos originales para transformers | apache-2.0 (según esta ficha) | Hugging Face (modelo base referenciado) |
-| `Xylolabs/gemma-4-26B-A4B-Tenstorrent-Tensix` (variante BFP4) | 26B totales, ~4B activos (sin verificar) | no disponible | Tensix BFP4 empaquetado, NPU Tenstorrent | apache-2.0 | Mismo repositorio, carpeta `bfp4-packed/` |
+| `Xylolabs/gemma-4-26B-A4B-Tenstorrent-Tensix-BFP8` | 26B totales / 4B activos (base) | no disponible | Pesos Tensix empaquetados BFP8 | Apache 2.0 | Hugging Face (129 descargas, 1 like) |
+| `google/gemma-4-26B-A4B` (base) | 26B totales / 4B activos | no disponible | safetensors (formato original) | Apache 2.0 (segun esta variante) | Hugging Face |
+| Variante BFP4 del mismo paquete | 26B totales / 4B activos (base) | no disponible | Pesos Tensix empaquetados BFP4 (17,926 GB) | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoría (MoE multimodal cuantizado para NPU) en la información proporcionada.
+No se dispone de datos de benchmarks estandar para comparar con alternativas de la misma categoria; la comparativa se limita a formatos y metricas de cuantizacion del propio paquete.
 
 ## Limitaciones y advertencias
 
-- El paquete está acoplado al stack de Tenstorrent (`tt-metal`, `ttnn`, `tensix-runner`, `tensix-kernels`): no se puede cargar directamente en transformers ni en runners de GPU sin desempaquetar a BF16.
-- La cuantización introduce pérdida de calidad medible: KL media de 0,00268 en BFP8 y 0,04541 en BFP4 sobre el corpus evaluado. La evaluación cubre solo texto plano en inglés y coreano; no hay métricas de calidad para entradas de imagen.
-- El recuento de parámetros (26B totales, ~4B activos) proviene del nombre del modelo base y está marcado como no verificado; no debe inferirse el tamaño de los pesos ni los requisitos de memoria a partir de él.
-- Las mediciones de rendimiento publicadas son únicamente para BFP4, con batch 1, decodificación trazada y MTP desactivado; no representan cargas de producción con batch alto ni con decodificación especulativa.
-- La coincidencia con transformers se verificó solo en decodificación greedy de 32 tokens; no hay validación publicada para muestreo, contextos largos o entradas multimodales más allá de la ejecución básica con `--image`.
-- No se han publicado datos de sesgos, tasas de alucinación, idiomas soportados ni longitud de contexto.
-- La licencia Apache 2.0 se declara en el repositorio y en la model card, pero la información sobre la licencia del modelo base no se detalla más allá de esa afirmación.
-- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Es una redistribucion cuantizada, no un modelo entrenado por Xylolabs; cualquier sesgo o limitacion del modelo base `google/gemma-4-26B-A4B` se hereda.
+- La cuantizacion BFP8 introduce una divergencia de KL de 0,00268 respecto al modelo original; BFP4 aumenta a 0,04541, con mayor riesgo de degradacion en tareas sensibles.
+- El paquete esta orientado exclusivamente a NPU Tenstorrent (Wormhole/Blackhole) mediante `tensix-runner`; no es directamente ejecutable en GPU ni en entornos transformers sin desembalaje previo a BF16.
+- El desembalaje a BF16 requiere el repositorio `tensix-bfp-gptq` y aumenta el tamano de pesos significativamente respecto al formato empaquetado.
+- La longitud de contexto y los idiomas soportados no estan documentados en esta variante.
+- El soporte multimodal (`--image`) requiere `tensix-runner` en el commit `75a66da` o posterior.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplican las advertencias habituales de modelos generativos.
+- Licencia Apache 2.0 permite uso comercial, con las obligaciones de atribucion y aviso correspondientes; las modificaciones se documentan en `NOTICE`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-Tenstorrent-Tensix-BFP8
+- Hugging Face: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-Tenstorrent-Tensix-BFP8
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B
-- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
-- Repositorio `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
-- Benchmarks detallados: `BENCHMARKS.md` dentro del repositorio del modelo
-- Licencia: `LICENSE` dentro del repositorio del modelo
-- Modificaciones: `NOTICE` dentro del repositorio del modelo
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/gemma-4-26b-a4b-tenstorrent-tensix/
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/gemma-4-26B-A4B-Tenstorrent-Tensix-BFP8/blob/main/BENCHMARKS.md

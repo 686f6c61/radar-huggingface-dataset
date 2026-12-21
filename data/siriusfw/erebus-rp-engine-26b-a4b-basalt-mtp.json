@@ -5,15 +5,16 @@
   "author": "SiriusFW",
   "url": "https://huggingface.co/SiriusFW/Erebus-RP-Engine-26B-A4B-Basalt-MTP",
   "created_at": "2026-12-18T14:30:20.000Z",
-  "updated_at": "2026-12-18T15:13:16.000Z",
+  "updated_at": "2026-12-20T17:47:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "basalt",
   "languages": [
     "en"
   ],
   "tags": [
+    "basalt",
     "all genres",
     "conversational",
     "creative",

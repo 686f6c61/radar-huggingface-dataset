@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Carangas-26B-i1-GGUF",
+  "slug": "mradermacher-carangas-26b-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Carangas-26B-i1-GGUF",
+  "created_at": "2026-12-21T06:19:37.000Z",
+  "updated_at": "2026-12-21T06:49:19.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 26070385152,
+  "parameters_human": "26.07B",
+  "storage_bytes": 82868160128,
+  "storage_human": "82.9 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

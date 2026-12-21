@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "cagataydev/microduck-arena-summit",
+  "slug": "cagataydev-microduck-arena-summit",
+  "author": "cagataydev",
+  "url": "https://huggingface.co/cagataydev/microduck-arena-summit",
+  "created_at": "2026-12-21T05:20:42.000Z",
+  "updated_at": "2026-12-21T05:25:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "microduck-policy",
+    "simulation",
+    "hill-climb-1m5",
+    "robotics",
+    "base_model:jrubiosainz/hill-d18-s4-s3-6b4cc14d-20261218-sealed",
+    "base_model:merge:jrubiosainz/hill-d18-s4-s3-6b4cc14d-20261218-sealed",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10637866,
+  "storage_human": "11 MB",
+  "context_length": null,
+  "base_model": "jrubiosainz/hill-d18-s4-s3-6b4cc14d-20261218-sealed",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Slither.io ️ Play on CrazyGames",
+      "url": "https://www.crazygames.com/game/slitherio",
+      "snippet": "Slither.io is a popular .io snake game. You must grow your snake by consuming multi-colored orbs in a giant multiplayer arena. Avoid …"
+    }
+  ]
+}

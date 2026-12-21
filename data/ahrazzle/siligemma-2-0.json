@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SiliGemma-2.0",
   "created_at": "2026-11-28T11:15:07.000Z",
-  "updated_at": "2026-12-18T13:49:31.000Z",
+  "updated_at": "2026-12-21T02:15:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -16,8 +16,8 @@
   "tags": [
     "custom-cuda",
     "gemma4",
-    "siligemma",
-    "siliquant",
+    "gemma",
+    "moissanite-labs",
     "aletheia",
     "a16-lattice",
     "extended-hamming",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 718,
+  "downloads_30d": 720,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahrazzle/Gemma-4-E2B-it-A16-BlockH4-CUDA-sm86-v2-mlabs",
+  "renamed_at": "2026-12-21T06:44:47.980Z",
   "benchmarks": [],
   "sources": []
 }

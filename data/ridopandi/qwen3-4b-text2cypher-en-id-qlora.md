@@ -1,115 +1,105 @@
 # Ridopandi/qwen3-4b-text2cypher-en-id-qlora
 
-# qwen3-4b-text2cypher-en-id-qlora
-
 ## Resumen
 
-qwen3-4b-text2cypher-en-id-qlora es un adaptador QLoRA que se monta sobre el modelo base Qwen/Qwen3-4B (4.000 millones de parametros) para convertir preguntas en ingles o indonesio, junto con un esquema fijo de peliculas, en consultas Cypher de solo lectura para Neo4j. Lo desarrolla el usuario Ridopandi como prototipo de investigacion y pieza de portafolio, y esta publicado con licencia Apache 2.0. No es un modelo completo: el autor distribuye unicamente los pesos del adaptador, mientras que los pesos base de Qwen3-4B se descargan por separado.
+`Ridopandi/qwen3-4b-text2cypher-en-id-qlora` es un adaptador QLoRA bilingue (indonesio e ingles) sobre el modelo base Qwen3-4B, entrenado para traducir preguntas en lenguaje natural a consultas Cypher sobre el esquema de grafos de peliculas de Neo4j (Movies). Lo desarrolla el usuario de Hugging Face Ridopandi y se publica bajo licencia Apache 2.0.
 
-El problema que aborda es el text-to-cypher bilingue, es decir, traducir lenguaje natural a Cypher para consultar un grafo de conocimiento concreto. El adaptador se entreno con decodificacion sin razonamiento explicito (thinking desactivado) y generacion codiciosa, limitado a un unico esquema de grafo. Segun la evaluacion historica del autor, el adaptador alcanza 52/82 respuestas correctas en ingles (63,4 %) y 49/82 en indonesio (59,8 %), frente a 15/82 (18,3 %) y 11/82 (13,4 %) del modelo base preparado con NF4. El objetivo declarado de 62/82 por idioma no se alcanzo, por lo que el modelo se presenta como prototipo de investigacion y no como solucion de produccion.
+El adaptador resuelve un problema muy acotado: generar consultas Cypher correctas y ejecutables a partir de preguntas en dos idiomas, con especial atencion a la equivalencia semantica entre ambas versiones de la pregunta y a la robustez frente a variaciones del grafo. Segun la model card, pasa de 36/400 aciertos (9,00 %) con el modelo base a 178/400 (44,50 %) con el adaptador, una mejora de 35,50 puntos porcentuales sobre el mismo conjunto de evaluacion.
 
-Su relevancia radica en la transparencia del proceso: el autor publica resultados de validacion desglosados por epoca y tasa de aprendizaje, un explorador de validacion con los 74 ejemplos revisados y el detalle de las seis comprobaciones de correccion. Es un ejemplo util de como reportar un adaptador pequeno y especializado, incluyendo fracasos, en lugar de solo cifras agregadas.
+Es relevante porque demuestra un caso de uso de fine-tuning ligero (33 millones de parametros de adaptador, 0,3 GB de repositorio) para una tarea estructurada de generacion de consultas, con evaluacion publicada y reproducible en un notebook de Colab sobre GPU T4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso (Qwen3-4B) + adaptador LoRA (PEFT) |
-| Parametros totales | 4.000 millones en el modelo base; 33.030.144 parametros entrenables en el adaptador |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base Qwen3-4B (no especificado en la ficha para el adaptador) |
-| Tipos de cuantizacion | NF4 con doble cuantizacion (QLoRA) para el modelo base; adaptador en precision de entrenamiento |
-| Idiomas soportados | ingles (en) e indonesio (id) |
+| Arquitectura | Transformer decoder-only (Qwen3-4B) con adaptador LoRA/QLoRA acoplado |
+| Parametros totales | No disponible para el adaptador; 33.030.144 parametros de adaptador sobre Qwen/Qwen3-4B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen3-4B) |
+| Tipos de cuantizacion | QLoRA con cuantizacion NF4 de doble cuantizacion durante el entrenamiento; inferencia en FP16 sobre el modelo base cuantizado |
+| Idiomas soportados | Ingles (en) e indonesio (id) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base se descarga aparte |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El sistema combina el modelo denso Qwen3-4B con un adaptador LoRA entrenado mediante QLoRA. Durante el entrenamiento, los pesos base se mantienen congelados en NF4 con doble cuantizacion, y solo se actualizan las matrices de bajo rango. El adaptador tiene rango 16, alpha 32 y dropout 0,05, y se aplica a los modulos de proyeccion q/k/v/o y gate/up/down. El optimizador es AdamW con tasa de aprendizaje constante de 0,0002, batch efectivo de 8 y 150 actualizaciones por epoca, con semilla 42. La funcion de perdida supervisa el Cypher y el token EOS, mientras que los tokens del prompt y el salto de linea final quedan enmascarados.
+El modelo es un adaptador LoRA de rango 16 y alpha 32, con dropout 0,05, aplicado sobre Qwen/Qwen3-4B mediante QLoRA (cuantizacion NF4 con doble cuantizacion). El entrenamiento uso 3.192 ejemplos (1.596 pares de preguntas en indonesio e ingles con variantes de redaccion) del dataset `Ridopandi/movies-text2cypher-en-id-r4`, con optimizador AdamW, tasa de aprendizaje 0,0002, una epoca, tamano de lote 8, 399 pasos y semilla 456.
 
-Los datos provienen del dataset Ridopandi/movies-text2cypher-en-id-v3, con 600 pares de entrenamiento (1.200 filas bilingues), 37 pares de validacion y 82 pares de test historico. El checkpoint seleccionado corresponde a la epoca 1, paso 150, de una tasa de 0,0002, elegido por una regla de seleccion que prioriza primero el idioma mas debil, despues el recuento combinado de aciertos y, por ultimo, la NLL de validacion mas baja. La inferencia usa NF4 preparado con parametros base en FP32 y computo en FP16/autocast, desactiva el modo thinking y decodifica de forma codiciosa con limite de 256 tokens.
+La seleccion del checkpoint se hizo entre 12 entrenamientos, eligiendo el de mayor puntuacion combinada de validacion (179/300 sobre la referencia de validacion en el momento de la seleccion). La evaluacion final se ejecuto en una Tesla T4 con cuantizacion NF4 de doble cuantizacion, FP16, lote 8, decodificacion greedy, sin modo de razonamiento (sin etiquetas think) y un maximo de 256 tokens nuevos. Las consultas generadas se validaron contra Neo4j 5.26.30.
 
 ## Capacidades
 
-- Generacion de consultas Cypher de solo lectura a partir de preguntas en ingles o indonesio.
-- Traduccion condicionada a un esquema fijo de grafo de peliculas (un unico esquema).
-- Soporte bilingue limitado a ingles e indonesio.
-- Generacion alineada con la estructura del esquema y produccion de token EOS para marcar el final de la consulta.
-- Integracion con Neo4j para la ejecucion de la consulta generada y la recuperacion de filas.
-- Decodificacion determinista (greedy) que favorece la reproducibilidad frente a la diversidad.
+- Generacion de consultas Cypher a partir de preguntas en lenguaje natural en indonesio e ingles.
+- Traduccion implicita entre ambos idiomas: la misma pregunta en indonesio e ingles produce consultas equivalentes en 71/200 pares evaluados.
+- Razonamiento sobre esquema de grafo: uso de `MATCH`, `WHERE`, `WITH`, agregaciones (`count`, `DISTINCT`) y filtros por propiedades como `m.released`.
+- Manejo de semantica de agregacion (por ejemplo, contar peliculas distintas cuando un actor tiene varios creditos en la misma pelicula).
+- Generacion de borradores de consulta para revision humana antes de su ejecucion; el notebook de ejemplo no se conecta a ninguna base de datos.
+- Capacidades generales de Qwen3-4B heredadas del modelo base (generacion de texto, codigo, matematicas, tool calling, agentes), aunque el adaptador esta especializado en la tarea text-to-Cypher.
 
 ## Casos de uso
 
-- Consultas a grafos de peliculas en Neo4j: el adaptador traduce preguntas como el numero de peliculas del grafo a Cypher ejecutable, util para interfaces de analisis sobre un esquema conocido.
-- Asistentes de consulta bilingues: al soportar ingles e indonesio, permite que usuarios de ambos idiomas formulen preguntas sobre el mismo grafo sin escribir Cypher.
-- Prototipo de investigacion en text-to-cypher: sirve como punto de partida reproducible para estudiar el efecto de QLoRA en tareas de traduccion a lenguaje de consulta.
-- Generacion de consultas de solo lectura en entornos controlados: al admitir unicamente consultas de lectura, encaja en escenarios donde no se debe permitir la escritura sobre la base de datos.
-- Material docente: los 74 ejemplos de validacion y las seis comprobaciones de correccion permiten ilustrar la evaluacion de modelos de generacion de codigo/consultas.
-- Base para ampliar a otros esquemas o idiomas: el pipeline de entrenamiento y la regla de seleccion de checkpoint son reutilizables para adaptadores similares.
-- Automatizacion de informes sobre un grafo fijo: con la ejecucion en Neo4j, se pueden encadenar preguntas predefinidas para extraer agregados concretos.
+- Asistente de consultas sobre grafos de peliculas en Neo4j: el modelo traduce preguntas de analistas o usuarios finales a Cypher ejecutable sobre el esquema Movies, con soporte para preguntas en indonesio e ingles en la misma interfaz.
+- Generacion de borradores de consulta para revision humana: el flujo del notebook produce la consulta y la muestra sin ejecutarla, lo que permite revisarla antes de lanzarla contra una base de datos con permisos de solo lectura.
+- Analitica conversacional bilingue: equipos que trabajan en indonesio e ingles pueden formular la misma pregunta en cualquiera de los dos idiomas y obtener consultas equivalentes, util para validacion cruzada.
+- Integracion en pipelines de datos: el adaptador puede invocarse desde scripts Python (`infer.py`) para convertir preguntas de negocio en consultas Cypher dentro de procesos de extraccion o informes automatizados.
+- Evaluacion y benchmarking de text-to-Cypher: el repositorio incluye `evaluation/results.jsonl` con 400 resultados, util como referencia para comparar otros adaptadores o modelos base en la misma tarea.
+- Prototipado en Google Colab: el notebook `try_model.ipynb` permite probar el adaptador en una GPU T4 gratuita, adecuado para demos y validacion rapida antes de desplegar en local.
+- Educacion y formacion en Neo4j: el modelo sirve para mostrar como se construyen consultas Cypher con agregaciones y filtros a partir de preguntas naturales, con ejemplos revisables.
 
 ## Benchmarks y rendimiento
 
-Resultados historicos publicados por el autor sobre 82 pares bilingues de test (164 entradas por variante). Una respuesta se considera correcta solo si supera las seis comprobaciones: admision de solo lectura, sintaxis, ejecucion, esquema, significado y resultado. Los fallos y salidas truncadas se mantienen en el denominador.
+Evaluacion sobre 200 pares de preguntas (400 preguntas en total), con el mismo esquema y configuracion de generacion para ambos modelos, una oportunidad por pregunta y contando los fallos:
 
-| Variante | Ingles correcto | Indonesio correcto |
-|---|---:|---:|
-| Base NF4 preparada | 15/82 (18,3 %) | 11/82 (13,4 %) |
-| Adaptador seleccionado | 52/82 (63,4 %) | 49/82 (59,8 %) |
-
-Validacion interna (37 pares por idioma) por tasa de aprendizaje y epoca:
-
-| LR constante | Epoca | Ingles /37 | Indonesio /37 | NLL validacion |
+| Modelo | Indonesia | Ingles | Ambos idiomas correctos en el mismo par | Combinado |
 |---|---:|---:|---:|---:|
-| 0,0002 | 1 (seleccionada) | 21 | 21 | 0,291827 |
-| 0,0002 | 2 | 15 | 18 | 0,355199 |
-| 0,0002 | 3 | 18 | 14 | 0,356251 |
-| 0,0002 | 4 | 20 | 18 | 0,495397 |
-| 0,0001 | 1 | 22 | 19 | 0,294355 |
-| 0,0001 | 2 | 17 | 16 | 0,354366 |
-| 0,0001 | 3 | 19 | 17 | 0,370541 |
-| 0,0001 | 4 | 17 | 20 | 0,438990 |
+| Qwen3-4B base | 16/200 | 20/200 | 12/200 | 36/400 (9,00 %) |
+| Qwen3-4B + R4 | 79/200 | 99/200 | 71/200 | 178/400 (44,50 %) |
 
-No se publicaron resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos anteriores son resultados especificos del proyecto, no una puntuacion oficial del dataset de origen ni un benchmark entre esquemas.
+Desglose por etapa de verificacion:
+
+| Etapa | Modelo base | Con R4 |
+|---|---:|---:|
+| Consulta ejecutable en Neo4j | 163 | 303 |
+| Tabla conforme a la referencia en Movies | 74 | 239 |
+| Tabla conforme a la referencia en los cuatro grafos | 58 | 231 |
+| Todos los requisitos, incluido el significado | 36 | 178 |
+
+La mejora es de 142 preguntas adicionales correctas, con intervalo bootstrap pareado del 95 % de 29,75 a 41,25 puntos porcentuales (10.000 remuestreos). El adaptador pasa 76/164 preguntas de curacion y 102/236 sinteticas. La evaluacion semantica final la realizaron dos evaluadores de IA de la misma familia, con un tercero para discrepancias; no hubo evaluacion humana final.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base en NF4 ocupa aproximadamente 2,5-3 GB de pesos, y en FP16 en torno a 8-9 GB. Con el adaptador cargado y el contexto de inferencia, se recomienda un minimo de 8 GB y con holgura 12-16 GB.
-- GPU recomendadas: para inferencia en FP16, una GPU de 16 GB o mas (T4, RTX 4080/4090, A100). El autor indica explicitamente el uso de una T4 GPU en el cuaderno de prueba.
-- Cabe en GPU de consumo: si, en NF4 cabe en tarjetas de 8-12 GB (por ejemplo RTX 3060 12 GB, RTX 4070); en FP16 conviene una GPU de 16 GB o superior.
-- Opciones de despliegue: el repositorio incluye infer.py con carga del adaptador mediante PEFT y transformers, ademas de requirements.txt. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no se distribuyen pesos en GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita; el adaptador ocupa 0,3 GB en el repositorio y se carga sobre Qwen3-4B. Con cuantizacion NF4 de doble cuantizacion y FP16, el modelo base de 4B cabe en GPU de 16 GB.
+- GPU recomendadas: Tesla T4 (usada en la evaluacion oficial), A100, H100 para mayor throughput; RTX 4090 como alternativa consumer de gama alta.
+- GPU consumer: si, cabe en GPUs con al menos 16 GB de VRAM en cuantizacion 4-bit; el notebook de Colab esta pensado para T4.
+- Opciones de despliegue: PyTorch con CUDA y soporte de cuantizacion 4-bit; el repositorio incluye `requirements.txt`, `verify.py` e `infer.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. La evaluacion uso lote 8, greedy y maximo 256 tokens nuevos, pero no se publican tiempos.
 
 ## Comparativa con modelos similares
 
-En la informacion proporcionada no se incluyen adaptadores ni modelos comparables de text-to-cypher con los que contrastar parametros, contexto o licencia de forma objetiva. Como referencia estructural, la alternativa directa es el propio modelo base Qwen/Qwen3-4B sin adaptador (mismo tamano y contexto; sin especializacion en Cypher; licencia propia del base), frente al cual el adaptador mejora la exactitud en la tarea segun los datos del autor. No se dispone de comparaciones publicadas con otros adaptadores de text-to-cypher.
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-4B base | 4B | No disponible | 36/400 (9,00 %) en el mismo conjunto | Apache 2.0 | Hugging Face |
+| Qwen3-4B + R4 (este) | 4B + 33M adaptador | No disponible | 178/400 (44,50 %) | Apache 2.0 | Hugging Face |
+| Otros adaptadores text-to-Cypher | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Este adaptador (sobre Qwen3-4B) | 33,03 M entrenables + 4 B base | 32.768 (base) | Text-to-cypher bilingue, un esquema | Apache 2.0 |
-| Qwen3-4B sin adaptador | 4 B | 32.768 | Generacion general | propia del base |
-| Otros adaptadores de text-to-cypher | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Prototipo de investigacion y portafolio: no esta validado para produccion ni para uso general.
-- Restringido a un unico esquema y un unico grafo de peliculas; el autor no redistribuye el fixture del grafo ni el servidor Neo4j.
-- Solo genera consultas de lectura; cualquier ejecucion debe realizarse con controles de solo lectura en Neo4j.
-- La revision semantica se hizo con un asistente de IA y no cuenta con revision humana independiente, por lo que los recuentos de acierto pueden estar sesgados.
-- El adaptador no alcanzo el objetivo declarado de 62/82 por idioma sobre el test historico.
-- Los pares de traduccion del test son observaciones correlacionadas, lo que limita la interpretacion estadistica.
-- La seleccion del checkpoint prioriza el idioma mas debil, de modo que el recuento combinado no es necesariamente el maximo posible.
-- No se realizo un test final nuevo para las fases posteriores ni para esta publicacion; los resultados no establecen una tasa de aprendizaje ni una epoca globalmente optima.
-- El desarrollo del autor advierte que un cargador generico con otra precision o ajustes de decodificacion puede producir salidas distintas de las documentadas.
-- Riesgo de alucinacion: puede generar Cypher sintacticamente valido pero semanticamente incorrecto; ejecutar y obtener filas no garantiza que el significado sea correcto.
-- Idiomas limitados a ingles e indonesio; no hay soporte documentado para otros idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero las restricciones practicas derivan del modelo base y de la necesidad de revisar cada consulta generada.
+- Resultados limitados al esquema Movies de Neo4j y a un unico adaptador seleccionado; no hay evidencia de generalizacion a otros esquemas de grafo.
+- 82 pares de curacion se usaron en evaluaciones previas del proyecto y 118 pares sinteticos provienen de 18 familias de preguntas, lo que puede inflar la estimacion.
+- Los evaluadores de IA pertenecen a la misma familia de modelos y pueden compartir sesgos; no hubo evaluacion humana final.
+- Caso de error documentado: en la pregunta 320, el usuario pedia titulos de 16 caracteres y el modelo filtro titulos que contenian esos caracteres.
+- En 7 preguntas el panel acepto la respuesta de R4 pero cuestiono la referencia; contando solo la adecuacion del candidato tras los cuatro grafos el resultado seria 185/400, aunque la puntuacion principal se mantiene en 178/400.
+- Las consultas generadas pueden ser incorrectas o no ejecutables (97 de 400 no se ejecutaron correctamente); se recomienda revision humana y cuenta de base de datos con permisos de solo lectura.
+- Cobertura linguistica limitada a indonesio e ingles.
+- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantias de calidad en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ridopandi/qwen3-4b-text2cypher-en-id-qlora
-- Dataset: https://huggingface.co/datasets/Ridopandi/movies-text2cypher-en-id-v3
-- Repositorio del proyecto: https://github.com/ridopandiSinaga/qwen-qlora-text-to-cypher
-- Cuaderno de prueba: try_model.ipynb (incluido en el repositorio de Hugging Face)
-- Explorador de validacion: demo/index.html (incluido en el repositorio de Hugging Face)
-- Resultados de evaluacion: evaluation.json (incluido en el repositorio de Hugging Face)
+- Dataset: https://huggingface.co/datasets/Ridopandi/movies-text2cypher-en-id-r4
+- Notebook de prueba: https://huggingface.co/Ridopandi/qwen3-4b-text2cypher-en-id-qlora/resolve/main/try_model.ipynb
+- Resultados de evaluacion (400 preguntas): https://huggingface.co/Ridopandi/qwen3-4b-text2cypher-en-id-qlora/blob/main/evaluation/results.jsonl
+- Notas de curacion de referencias: https://huggingface.co/datasets/Ridopandi/movies-text2cypher-en-id-r4/blob/main/curation/review_queue.jsonl
+- Modelo base Qwen/Qwen3-4B (revision usada): https://huggingface.co/Qwen/Qwen3-4B/tree/1cfa9a7208912126459214e8b04321603b3df60c

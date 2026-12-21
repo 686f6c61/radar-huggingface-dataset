@@ -5,7 +5,7 @@
   "author": "Technologicat",
   "url": "https://huggingface.co/Technologicat/Kokkoro-82M",
   "created_at": "2026-12-20T23:24:01.000Z",
-  "updated_at": "2026-12-20T23:39:46.000Z",
+  "updated_at": "2026-12-21T04:20:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -44,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

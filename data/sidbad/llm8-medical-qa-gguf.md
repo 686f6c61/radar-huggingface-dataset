@@ -2,80 +2,95 @@
 
 ## Resumen
 
-`SIDBAD/llm8-medical-qa-gguf` es un repositorio de pesos en formato GGUF publicado por el usuario SIDBAD en Hugging Face, orientado por su nombre a la respuesta de preguntas de ambito medico (medical QA). El repositorio se distribuye bajo licencia MIT y fue creado y actualizado el 18 de diciembre de 2026, sin descargas ni "likes" registrados en el momento de la consulta.
+LLM8 es una colección de modelos cuantizados en formato GGUF diseñados para responder preguntas biomédicas de tipo PubMedQA (sí/no/tal vez) a partir de un abstract, en entornos con recursos limitados y sin conexión. Lo publica el autor SIDBAD (repositorio GitHub `Sidbad12/LLM8`) como material suplementario de un artículo en MethodsX titulado *A lightweight edge-deployable language model for offline biomedical question answering in resource-constrained settings* (Aeron, Badjate, Barhatte, Jadhav).
 
-La model card asociada es practicamente vacia: unicamente contiene la declaracion de licencia (`license: mit`) y no incluye informacion sobre arquitectura, modelo base, datos de entrenamiento, contexto ni capacidades. Tampoco se declaran idiomas soportados ni pipeline de inferencia. Por todo ello, no es posible determinar con rigor que modelo subyacente contiene el repositorio ni validar su calidad.
+Los archivos derivan de dos modelos base: Qwen3.5-0.8B-Base (ajustado con LoRA, con un objetivo tipo "probe") y DistilGPT-2, ambos destilados a partir de etiquetas generadas por Llama-3.1-8B-Instruct. El repositorio ocupa 1,5 GB y contiene cuatro archivos GGUF con cuantizaciones Q8_0 y Q4_K_M, orientados a ejecución en CPU con llama.cpp.
 
-Su relevancia actual es limitada y debe tratarse con cautela: se trata de un artefacto sin documentacion tecnica, sin benchmarks y sin trazabilidad del modelo original, por lo que no es recomendable su uso en produccion ni en entornos clinicos sin una evaluacion independiente previa.
+Su relevancia radica en la combinación de tamaño mínimo (81,9 millones de parámetros en los pesos completos según metadatos del Hub), despliegue offline en dispositivos edge y una precisión reportada del 75,8 % en el conjunto de test oficial de PubMedQA (500 ítems) para la variante Qwen3.5-0.8B en Q8_0. Es un modelo de investigación, no un dispositivo médico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (derivado de Qwen3.5-0.8B-Base y DistilGPT-2) |
+| Parametros totales | 81.912.576 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M |
+| Idiomas soportados | Ingles (`en` en la model card) |
+| Licencia | Mixta: Qwen3.5-0.8B (licencia del modelo base, pendiente de verificar), DistilGPT-2 Apache-2.0; uso solo de investigacion |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El formato GGUF indica que los pesos estan preparados para su uso con motores de inferencia como llama.cpp u Ollama, pero no permite inferir la familia de arquitectura (transformer denso, MoE, SSM o hibrida) ni el modelo base a partir del cual se genero la cuantizacion.
+Los modelos son ajustes de tipo LoRA sobre Qwen3.5-0.8B-Base (semilla 3407) y sobre DistilGPT-2, destilados usando etiquetas producidas por Llama-3.1-8B-Instruct como profesor. El entrenamiento se realiza sobre el dataset PubMedQA, cuyo uso queda sujeto a la licencia del propio dataset.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La unica informacion verificable es la licencia MIT declarada en la model card.
+La inferencia no se basa en generación de texto libre: la etiqueta se obtiene leyendo las probabilidades de los tokens ` yes`, ` no` y ` maybe` tras el prompt. El formato de prompt y el código de scoring están en `edge/edge_bench.py` del repositorio de GitHub. Las ejecuciones reportadas se hicieron con llama.cpp (commit `5e2a182`), solo en CPU y con `--cache-ram 0`. Se reporta un archivo únicamente si su respuesta coincide con la del modelo sin cuantizar en al menos el 95 % de los ítems de test.
 
 ## Capacidades
 
-- Generacion de texto orientada, segun el nombre del repositorio, a respuesta de preguntas medicas (medical QA).
-- No hay evidencia publicada de soporte de tool calling o function calling.
-- No hay evidencia publicada de capacidades de agente ni de razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No se declaran capacidades especiales (modo de razonamiento, vision, audio u otras).
+- Clasificación de preguntas biomédicas de tipo PubMedQA en tres clases: sí, no y tal vez, a partir de un abstract.
+- Inferencia offline en dispositivos edge (CPU, sin GPU), pensada para entornos con recursos limitados.
+- Ejecución mediante llama.cpp en formato GGUF.
+- Soporte de cuantización Q8_0 y Q4_K_M con pérdida de precisión controlada.
+- No se documentan capacidades de generación libre, tool calling, agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Prototipado de asistentes de preguntas medicas en entornos de investigacion: el formato GGUF permite cargar el modelo en llama.cpp u Ollama para pruebas exploratorias, siempre que se valide antes su calidad y procedencia.
-- Educacion y formacion sanitaria (uso interno no clinico): podria emplearse como apoyo en sesiones de estudio o generacion de material divulgativo, con revision humana obligatoria de cada respuesta.
-- Evaluacion comparativa de modelos GGUF: util como punto de partida para medir en banco propio el rendimiento de un modelo medico cuantizado frente a alternativas documentadas.
-- Integracion en pipelines locales sin GPU dedicada: al ser GGUF, puede ejecutarse en CPU o en GPU de consumo mediante cuantizaciones ligeras, aunque no se dispone de datos de latencia.
-- Generacion de borradores de resumenes de literatura medica: como ayuda a la lectura, con verificacion posterior por parte de un profesional.
-- Investigacion sobre sesgos y alucinacion en dominios especializados: el modelo puede servir como caso de estudio para analizar el comportamiento de modelos medicos sin documentacion tecnica.
+- Triaje documental en investigación biomédica: dado un abstract y una pregunta de tipo PubMedQA, el modelo devuelve una etiqueta sí/no/tal vez útil para filtrar candidatos antes de revisión humana.
+- Despliegue en entornos sin conectividad: el formato GGUF y la ejecución solo en CPU permiten usar el modelo en portátiles, Raspberry Pi o dispositivos edge sin acceso a la nube.
+- Anotación asistida de datasets: como clasificador preliminar para preetiquetar pares pregunta-abstract que luego se validan manualmente.
+- Prototipado de asistentes clínicos de bajo coste en fase de investigación, siempre con supervisión humana y sin uso en atención al paciente.
+- Evaluación comparativa de cuantizaciones: los archivos Q8_0 y Q4_K_M permiten medir el impacto de la cuantización en precisión sobre PubMedQA.
+- Docencia y reproducción de experimentos: el código y los resultados están publicados en GitHub y Zenodo con DOI, lo que facilita replicar el pipeline de destilación y evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Precisión en el conjunto de test oficial de PubMedQA (500 ítems, Tabla 5 del artículo):
+
+| Archivo | Modelo base | Formato | Tamano (MiB) | Precision PubMedQA |
+|---|---|---|---|---|
+| `qwen35_08b_probe-Q8_0.gguf` | Qwen3.5-0.8B-Base (LoRA) | Q8_0 | 774,2 | 75,8 % |
+| `qwen35_08b_probe-Q4_K_M.gguf` | Qwen3.5-0.8B-Base (LoRA) | Q4_K_M | 509,9 | 75,4 % |
+| `distilgpt2_student-Q8_0.gguf` | DistilGPT-2 | Q8_0 | 87,1 | 67,0 % |
+| `distilgpt2_student-Q4_K_M.gguf` | DistilGPT-2 | Q4_K_M | 59,9 | 66,0 % |
+
+La model card indica que el archivo DistilGPT-2 Q4_K_M obtuvo un 90,6 % de coincidencia con el modelo sin cuantizar (por debajo del umbral del 95 %) y que el Qwen Q4_K_M falló esa comprobación en la CPU ARM de un teléfono. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros del modelo.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo; el formato GGUF facilita su ejecucion en CPU y en GPU de gama media con cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF (vLLM y TGI no soportan GGUF de forma nativa en todos los casos).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita; por tamaño de archivo, los GGUF van de 59,9 MiB (DistilGPT-2 Q4_K_M) a 774,2 MiB (Qwen3.5-0.8B Q8_0), por lo que caben en cualquier GPU consumer moderna con margen amplio.
+- GPU recomendadas: no se especifican; el artículo reporta ejecuciones solo en CPU.
+- Cabe en GPU consumer: sí, en cualquier tarjeta con al menos 1-2 GB de VRAM libre (RTX 3060, RTX 4090, etc.), aunque el diseño apunta a CPU.
+- Opciones de despliegue: llama.cpp (commit `5e2a182` en las pruebas reportadas), con `--cache-ram 0`; compatible con el ecosistema GGUF (Ollama, llama-cpp-python, etc. no verificados explícitamente).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable porque se desconocen los parametros, el contexto y el modelo base de `SIDBAD/llm8-medical-qa-gguf`. Como referencia de categoria (modelos GGUF orientados a QA medico), podrian considerarse alternativas documentadas del ecosistema abierto, pero la falta de datos del modelo analizado impide una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | PubMedQA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LLM8 Qwen3.5-0.8B Q8_0 | 81,9 M (metadatos Hub) | No disponible | 75,8 % | Mixta, solo investigacion | Hugging Face (GGUF) |
+| LLM8 DistilGPT-2 Q8_0 | 81,9 M (metadatos Hub) | No disponible | 67,0 % | Apache-2.0 (base) | Hugging Face (GGUF) |
+| Qwen3.5-0.8B-Base | ~0,8 B | No disponible | No disponible | Licencia Qwen3.5 | Hugging Face |
+| DistilGPT-2 | 82 M | 1024 tokens (estandar) | No disponible | Apache-2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| SIDBAD/llm8-medical-qa-gguf | no disponible | no disponible | MIT | minima (solo licencia) |
-| Alternativas GGUF de QA medico | no disponible | no disponible | variable | variable |
+No se dispone de datos comparativos con otros modelos biomédicos especializados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conoce el modelo base, los datos de entrenamiento ni el proceso de cuantizacion.
-- Riesgo elevado de alucinacion en un dominio critico como el medico, agravado por la falta de benchmarks y de evaluaciones publicadas.
-- Sesgos conocidos: no disponibles, pero al no haber informacion sobre el dataset de entrenamiento no puede descartarse un sesgo relevante.
-- Limitaciones de contexto e idioma: no disponibles.
-- La licencia MIT permite uso comercial, pero la falta de trazabilidad del modelo base podria plantear dudas sobre la licencia heredada del modelo original.
-- No apto para uso clinico ni para toma de decisiones sanitarias sin validacion profesional independiente.
-- Cero descargas y cero "likes" en el momento de la consulta: no existe evidencia de uso ni de validacion por parte de la comunidad.
+- Uso exclusivo en investigación: no es un dispositivo médico ni está validado para uso clínico; no debe emplearse en atención al paciente.
+- Tasa de error aproximada de una pregunta de cada cuatro en PubMedQA.
+- El modelo rara vez responde "tal vez", lo que sesga la distribución de etiquetas hacia sí/no.
+- Solo soporta inglés y tareas de clasificación sí/no/tal vez; no es un generador de texto general.
+- La licencia es mixta y el texto de la licencia de Qwen3.5-0.8B está pendiente de verificar según la propia model card; el uso comercial no está autorizado de forma clara.
+- El archivo DistilGPT-2 Q4_K_M no supera el umbral de fidelidad del 95 % frente al modelo sin cuantizar.
+- El archivo Qwen Q4_K_M falló la comprobación de fidelidad en CPU ARM de teléfono según el artículo.
+- Riesgo de alucinación no evaluado fuera del dominio PubMedQA; el método de scoring por probabilidades de tokens reduce la generación libre pero no elimina errores de clasificación.
+- Los datos de entrenamiento (PubMedQA) están sujetos a la licencia del propio dataset.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SIDBAD/llm8-medical-qa-gguf
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio GitHub (codigo y resultados): https://github.com/Sidbad12/LLM8
+- Archivo Zenodo (DOI): https://doi.org/10.5281/zenodo.25368526
+- Enlace de licencia indicado en la model card: https://github.com/Sidbad12/LLM8

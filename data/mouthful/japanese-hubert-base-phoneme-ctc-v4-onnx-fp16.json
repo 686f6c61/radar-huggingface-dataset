@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mouthfool/japanese-hubert-base-phoneme-ctc-v4-onnx-fp16",
+  "renamed_at": "2026-12-21T10:46:47.414Z",
   "benchmarks": [],
   "sources": []
 }

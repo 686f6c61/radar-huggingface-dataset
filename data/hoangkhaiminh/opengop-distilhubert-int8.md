@@ -2,107 +2,117 @@
 
 ## Resumen
 
-`opengop-distilhubert-int8` es un modelo de evaluación de pronunciación en inglés desarrollado por el usuario `hoangkhaiminh`, construido sobre `ntu-spml/distilhubert` (Apache-2.0). Convierte audio de voz en puntuaciones multigranulares de precisión (fonema, palabra con acento y enunciado con métricas de precisión, fluidez, prosodia, total y completitud) mediante un encoder CTC/SUPERB cuantizado selectivamente a INT8 y un scorer Transformer Pre-LN de cinco folds.
+`opengop-distilhubert-int8` es un sistema de evaluación de pronunciación del inglés (pronunciation assessment) desarrollado por el usuario `hoangkhaiminh` y publicado bajo licencia Apache-2.0. Se construye sobre el backbone `ntu-spml/distilhubert` (2 capas Transformer, también Apache-2.0) y se distribuye en formato ONNX con cuantización selectiva INT8, con el objetivo explícito de ejecutarse íntegramente en el navegador mediante WebAssembly (`onnxruntime-web`) sin enviar audio a servidores.
 
-Su relevancia radica en el despliegue en el borde: el encoder ocupa 50,5 MB en ONNX Selective INT8 (MatMul/Gemm en INT8, Conv1d de forma de onda en FP32) y funciona sin Kaldi ni dependencias GPL, lo que permite inferencia 100 % en navegador vía `onnxruntime-web`/WASM sin enviar audio fuera del dispositivo del estudiante. El modelo está orientado a inglés como segunda lengua (ESL) y se entrenó con LibriSpeech y speechocean762.
+El modelo resuelve la evaluación multi-granular de pronunciación para aprendices de inglés como segunda lengua (ESL): produce puntuaciones a nivel de fonema, palabra (incluyendo acento léxico) y enunciado (accuracy, fluency, prosody, total y completeness), además de detección de errores de pronunciación (mispronunciation detection). Su relevancia radica en combinar licencia permisiva (a diferencia de Kaldi/GOPT, con componentes GPL o BSD), ausencia de dependencias de Kaldi y un tamaño de encoder de ~50 MB, lo que permite inferencia en CPU a ~185 ms en 2 vCPU x86 y ~55-65 ms en Apple M1.
+
+El repositorio ocupa 0,1 GB e incluye el encoder CTC+SUPERB cuantizado, un scorer Transformer Pre-LN de 5 folds (~10 MB) y un head opcional en NumPy para habla espontánea. Está entrenado con `LibriSpeech train-clean-100` y `speechocean762`, y su evaluación se reporta sobre el split oficial de test de `speechocean762` (125 hablantes no vistos).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DistilHuBERT (Transformer, 2 capas) como encoder CTC/SUPERB + scorer Transformer Pre-LN de 5 folds |
+| Arquitectura | Encoder DistilHuBERT (Transformer de 2 capas) con cabeza CTC + SUPERB; scorer Transformer Pre-LN de 5 folds |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio; sin ventana de texto declarada) |
-| Tipos de cuantizacion | Selective INT8 (MatMul/Gemm INT8, Conv1d en FP32); se documenta tambien FP32 y Full INT8 como ablaciones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 selectivo (MatMul/Gemm en INT8, Conv1d de forma de onda en FP32); se reporta tambien ablacion Full INT8 |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`encoder_ctc_superb_int8.onnx` 50,5 MB; `mini_gopt_scorer.onnx` 9,9 MB; `tier1_utterance_head.json` 44,0 MB opcional) |
+| Formato de pesos | ONNX (`encoder_ctc_superb_int8.onnx` ~50 MB, `mini_gopt_scorer.onnx` ~10 MB), JSON de configuracion, head opcional en NumPy (`tier1_utterance_head.json` ~44 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `ntu-spml/distilhubert`, un Transformer destilado de 2 capas, y lo utiliza como encoder unificado de CTC y SUPERB. Sobre las representaciones del encoder se aplica un scorer Transformer Pre-LN entrenado con validación cruzada de 5 folds con separación por hablante, que produce las puntuaciones multigranulares. La cuantización es selectiva: las operaciones MatMul/Gemm se convierten a INT8 mientras que las convoluciones Conv1d que procesan la forma de onda cruda se mantienen en FP32, evitando el "acantilado" de cuantización documentado (Full INT8 con Conv1d degrada la PCC de fonema de 0,661 a 0,548).
+El sistema se compone de dos piezas principales: un encoder unificado CTC + SUPERB derivado de `ntu-spml/distilhubert` (Transformer de 2 capas, destilado de HuBERT) y un scorer Transformer Pre-LN entrenado con validación cruzada de 5 folds sobre particiones disjuntas por hablante. El encoder procesa la forma de onda cruda mediante convoluciones `Conv1d` que se mantienen en FP32 durante la cuantización, mientras que las operaciones `MatMul`/`Gemm` se cuantizan a INT8; esta cuantización selectiva evita la degradación observada en Full INT8 (caída de 0,11 en PCC de fonema y 0,07 en PCC total de enunciado respecto a FP32 emparejado).
 
-Los datos de entrenamiento declarados son `openslr/librispeech_asr` (train-clean-100, CC-BY-4.0) y `mispeech/speechocean762` (CC-BY-4.0), junto con el diccionario `cmusphinx/cmudict` (BSD-2-Clause). El autor reporta una tasa de error fonémica (PER) del 14,00 % en la etapa 1 CTC sobre `LibriSpeech dev-clean`. No se detallan en la información disponible el número exacto de tokens de audio, la composición completa del dataset ni si se aplicó RLHF/DPO (no aplica en un modelo de evaluación de pronunciación).
+El entrenamiento utiliza `LibriSpeech train-clean-100` (CC-BY-4.0) para el componente CTC/SUPERB y `speechocean762` (CC-BY-4.0, hablantes con L1 mandarín) para el scorer de evaluación de pronunciación, sin datos de `L2-ARCTIC`. El diccionario de fonemas proviene de `cmusphinx/cmudict` (BSD-2-Clause). No se especifica el número total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO. La innovación técnica destacable es la cuantización selectiva que preserva la paridad con FP32 (>0,99 en correlación a nivel de enunciado, ~0,99 a nivel de fonema) mientras reduce el encoder de ~94 MB a ~50 MB.
 
 ## Capacidades
 
-- Evaluación de pronunciación multigranular: precisión a nivel de fonema, palabra (incluyendo acento) y enunciado.
-- Métricas de enunciado: Accuracy, Fluency, Prosody, Total y Completeness.
-- Detección de mala pronunciación (Mispronunciation Detection) con AUROC reportado de 0,9449.
-- Inferencia en CPU y en navegador vía WebAssembly (`onnxruntime-web`), 100 % en cliente.
-- Modo con guion (scripted, con texto de referencia) y modo sin guion (unscripted / habla espontánea) mediante el head MLP opcional `tier1_utterance_head.json`.
-- Puntuación de hablantes no vistos (evaluado sobre 125 hablantes no vistos de speechocean762).
-- No soporta tool calling, agentes, visión, audio generativo ni razonamiento multi-paso: es un modelo de clasificación/regresión de audio.
+- Evaluación de pronunciación multi-granular: fonema, palabra (con acento léxico) y enunciado.
+- Métricas de enunciado: accuracy, fluency, prosody, total y completeness.
+- Detección de errores de pronunciación (mispronunciation detection) con AUROC reportado de 0,94 a nivel de fonema.
+- Evaluación de habla leída (scripted) y, mediante el head opcional `tier1_utterance_head.json`, de habla espontánea (`text=None`).
+- Inferencia en CPU y en navegador mediante WebAssembly (`onnxruntime-web`), sin dependencias de Kaldi.
+- Transferencia zero-shot entre L1: entrenado solo con L1 mandarín y nativo, se reporta buen rendimiento en detección de omisión de consonante final de sílaba en otras L1 (especialmente vietnamita).
+- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Aplicaciones de aprendizaje de inglés en navegador: el modelo corre en WASM en el cliente, de modo que el audio del estudiante nunca sale de su dispositivo, cumpliendo requisitos de privacidad (RGPD) sin infraestructura de servidor.
-- Evaluación automática de pronunciación en plataformas ESL: puntúa fonemas, palabras y enunciados con correlaciones de 0,65 a 0,83, suficiente para dar feedback granular al alumno en ejercicios de lectura.
-- Detección de errores de pronunciación en tiempo real: el AUROC de 0,9449 en detección de mala pronunciación permite resaltar fonemas problemáticos durante la práctica.
-- Integración en sistemas de tutoría con texto de referencia: el modo scripted compara la producción del alumno contra el texto esperado y devuelve métricas de precisión, fluidez y prosodia.
-- Evaluación de habla espontánea: con el head MLP opcional (`text=None`) se pueden puntuar respuestas libres sin transcripción de referencia.
-- Despliegue en dispositivos de borde: con 50,5 MB de encoder y latencias de 184 ms en 2 vCPU x86 y 52-61 ms en Apple M1, es viable en portátiles, tablets y entornos sin GPU.
-- Filtrado y control de calidad en pipelines de grabación: detectar automáticamente grabaciones con pronunciación deficiente antes de enviarlas a revisión humana.
+- Aplicaciones de aprendizaje de inglés en navegador: el modelo puede ejecutarse 100% en cliente vía `onnxruntime-web` (~50 MB de encoder) para dar feedback de pronunciación sin enviar audio a servidores, lo que simplifica el cumplimiento de privacidad (RGPD) en productos educativos.
+- Corrección de pronunciación en tiempo real en apps móviles o web: con latencias de ~185 ms en 2 vCPU x86 y ~55-65 ms en Apple M1, es viable dar feedback por palabra o fonema tras cada intento del alumno.
+- Evaluación automática de ejercicios de lectura en plataformas educativas: el scorer produce puntuaciones de accuracy, fluency y prosody a nivel de enunciado, adecuadas para calificar tareas de lectura en voz alta.
+- Detección de errores concretos de pronunciación: el AUROC de 0,94 en detección de errores a nivel de fonema permite señalar qué fonemas fallan, útil para sistemas de repetición dirigida (drill) sobre consonantes finales de sílaba.
+- Evaluación de habla espontánea en entrevistas o exámenes orales: usando el head opcional `tier1_utterance_head.json` con `text=None` se pueden puntuar respuestas sin transcripción de referencia.
+- Investigación en adquisición de segundas lenguas (SLA): la transferencia zero-shot entre L1 permite estudiar patrones de error por lengua materna sin reentrenar el modelo, aunque con la cautela de que solo se entrenó con L1 mandarín.
+- Integración en pipelines de evaluación a gran escala: al ser ONNX sin Kaldi, se puede desplegar en contenedores ligeros o funciones serverless con CPU estándar, sin GPUs.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en `speechocean762` (test oficial, n=1.000 utterances estratificadas por hablante, 125 hablantes no vistos; Selective INT8 ONNX):
+Resultados declarados por el autor sobre el split oficial de test de `speechocean762` (n=1.000 utterances estratificadas por hablante, 125 hablantes no vistos), en modo Selective INT8 ONNX. Todos los valores están marcados como no verificados en el model-index.
 
-| Metrica | Valor |
+| Metrica | Valor (Selective INT8 ONNX) |
 |---|---|
-| Phoneme Accuracy PCC | 0,6537 |
-| Word Accuracy PCC | 0,6289 |
-| Utterance Accuracy PCC | 0,7827 |
-| Utterance Fluency PCC | 0,8267 |
-| Utterance Prosodic PCC | 0,8301 |
-| Utterance Total PCC | 0,7997 |
-| Phoneme Mispronunciation Detection AUROC (<1,0) | 0,9449 |
+| Phoneme Accuracy PCC | 0,65 |
+| Word Accuracy PCC | 0,63 |
+| Utterance Accuracy PCC | 0,78 |
+| Utterance Fluency PCC | 0,83 |
+| Utterance Prosodic PCC | 0,83 |
+| Utterance Total PCC | 0,80 |
+| Phoneme Mispronunciation Detection AUROC (<1.0) | 0,94 |
 
-Comparativa declarada por el autor en la model card (mismos datos de test):
+Comparativa reportada por el autor en la model card (mismos datos de test):
 
-| Sistema | Licencia | Tamano (MB) | Phone PCC | Word PCC | Utt Acc | Utt Flu | Utt Pro | Utt Tot |
+| Sistema | Licencia | Tamano (MB) | Phone PCC | Word Acc PCC | Utt Acc | Utt Flu | Utt Pro | Utt Tot |
 |---|---|---|---|---|---|---|---|---|
-| GOPT (LibriSpeech, ICASSP'22) | BSD | — | 0,612 | 0,549 | — | — | — | 0,742 |
-| Whisper-Base Audio-Only (INT8) | MIT | 25,9 | — | — | 0,680 | 0,776 | 0,768 | 0,700 |
-| WavLM-Base-Plus Audio-Only (INT8) | CC-BY-SA | 122,2 | — | — | 0,701 | 0,783 | 0,772 | 0,719 |
-| OpenGOP DistilHuBERT (FP32) | Apache-2.0 | 94,2 | 0,661 | 0,643 | 0,807 | 0,822 | 0,811 | 0,814 |
-| OpenGOP DistilHuBERT (Selective INT8) | Apache-2.0 | 50,5 | 0,654 | 0,629 | 0,783 | 0,827 | 0,830 | 0,800 |
-| OpenGOP HuBERT-Base (Selective INT8) | Apache-2.0 | 122,0 | 0,666 | 0,644 | 0,785 | 0,814 | 0,825 | 0,800 |
+| GOPT (LibriSpeech, ICASSP'22) | BSD | no disponible | 0,61 | 0,53 | 0,71 | 0,75 | 0,76 | 0,74 |
+| Whisper-Base Audio-Only (INT8) | MIT | ~26 | no disponible | no disponible | 0,68 | 0,78 | 0,77 | 0,70 |
+| WavLM-Base-Plus Audio-Only (INT8) | CC-BY-SA | ~122 | no disponible | no disponible | 0,70 | 0,78 | 0,77 | 0,72 |
+| OpenGOP DistilHuBERT (FP32) | Apache-2.0 | ~94 | 0,66 | 0,64 | 0,81 | 0,82 | 0,81 | 0,81 |
+| OpenGOP DistilHuBERT (Selective INT8) | Apache-2.0 | ~50 | 0,65 | 0,63 | 0,78 | 0,83 | 0,83 | 0,80 |
+| OpenGOP HuBERT-Base (Selective INT8) | Apache-2.0 | ~122 | 0,67 | 0,64 | 0,79 | 0,81 | 0,82 | 0,80 |
 
-Nota del autor: las filas Selective INT8 se evalúan sobre n=1.000 utterances; FP32 y las ablaciones de cuantización sobre n=400; los ensambles de 5 folds con PyTorch usan el test oficial completo n=2.500 (47.369 fonemas), alcanzando 0,6372 Phone PCC y 0,7932 Utt Total (IC 95 % [0,7754, 0,8101]). La paridad FP32 vs Selective INT8 reportada es r=0,9985 en utterance total y r=0,9920 en fonema.
+Nota del autor: las filas Selective INT8 se evaluaron con n=1.000; las filas FP32 y Full INT8 con n=400 emparejadas.
+
+Ablación de cuantización reportada:
+
+| Modo de precision | Tamano encoder | Phone PCC | Utt Total PCC | Latencia CPU (2 vCPU) |
+|---|---|---|---|---|
+| FP32 (referencia) | ~94 MB | 0,66 | 0,81 | ~180 ms |
+| Selective INT8 | ~50 MB | 0,65 | 0,80 | ~185 ms |
+| Full INT8 (incl. Conv1d) | ~24 MB | 0,55 | 0,74 | ~210 ms |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: encoder de 50,5 MB y scorer de 9,9 MB en INT8; el head MLP opcional suma 44,0 MB. Inferencia en CPU sin GPU.
-- GPU recomendadas: no requiere GPU; funciona en CPU de 2 vCPU x86 (184 ms por inferencia) y Apple M1 (52-61 ms).
-- Cabe en cualquier equipo consumer: portátiles, tablets y navegadores con WebAssembly.
-- Opciones de despliegue: `onnxruntime` en Python/C++, `onnxruntime-web` (WASM) en navegador; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ONNX de audio).
-- Latencia y throughput: 184 ms en 2 vCPU x86 y 52-61 ms en Apple M1 según el autor; throughput no disponible.
+- VRAM estimada: no aplica estrictamente; el modelo está pensado para CPU. El encoder Selective INT8 ocupa ~50 MB en disco y el scorer ~10 MB, por lo que la memoria de trabajo es del orden de cientos de MB en CPU.
+- GPU recomendadas: no se reportan; el diseño prioriza CPU y WebAssembly. Funciona en cualquier CPU x86 o ARM moderna.
+- Cabe en GPU consumer: sí, aunque no es el objetivo; cualquier GPU con unos pocos GB de VRAM podría ejecutarlo vía ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (Python CPU), `onnxruntime-web` para navegador (WASM), y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput estimados: ~185 ms en 2 vCPU x86 y ~55-65 ms en Apple M1 por inferencia de encoder. El throughput no se reporta explícitamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (speechocean762) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| opengop-distilhubert-int8 | no disponible (encoder 50,5 MB) | no disponible | Phone PCC 0,654; Utt Tot 0,800 | Apache-2.0 | Hugging Face, ONNX |
-| OpenGOP HuBERT-Base (Selective INT8) | no disponible (encoder 122,0 MB) | no disponible | Phone PCC 0,666; Utt Tot 0,800 | Apache-2.0 | Hugging Face (mismo autor) |
-| GOPT (LibriSpeech, ICASSP'22) | no disponible | no disponible | Phone PCC 0,612; Utt Tot 0,742 | BSD | Publicación ICASSP'22 |
-| Whisper-Base Audio-Only (INT8) | no disponible | no disponible | Utt Acc 0,680; Utt Tot 0,700 | MIT | OpenAI / Hugging Face |
-| WavLM-Base-Plus Audio-Only (INT8) | no disponible | no disponible | Utt Acc 0,701; Utt Tot 0,719 | CC-BY-SA | Microsoft / Hugging Face |
+| Modelo | Licencia | Tamano encoder | Kaldi-Free | Phone PCC | Utt Total PCC | Disponibilidad |
+|---|---|---|---|---|---|---|
+| opengop-distilhubert-int8 | Apache-2.0 | ~50 MB | Sí | 0,65 | 0,80 | ONNX, WASM |
+| opengop-hubert-base-int8 | Apache-2.0 | ~122 MB | Sí | 0,67 | 0,80 | ONNX |
+| GOPT (LibriSpeech, ICASSP'22) | BSD | no disponible | No | 0,61 | 0,74 | Requiere Kaldi |
+| Whisper-Base Audio-Only (INT8) | MIT | ~26 MB | Sí | no disponible | 0,70 | ONNX |
+| WavLM-Base-Plus Audio-Only (INT8) | CC-BY-SA | ~122 MB | Sí | no disponible | 0,72 | ONNX |
 
-El modelo se posiciona como la variante ligera de OpenGOP HuBERT-Base: pierde ~0,012 en Phone PCC y ~0,014 en Utt Total a cambio de un encoder 2,4 veces menor y 3,7 veces menor latencia en CPU.
+La ventaja diferencial de `opengop-distilhubert-int8` frente a GOPT es la eliminación de Kaldi y una licencia Apache-2.0 limpia; frente a Whisper-Base y WavLM-Base-Plus, ofrece métricas de fonema y palabra además de las de enunciado, con un tamaño intermedio (~50 MB) y mejor PCC total de enunciado en los datos reportados por el autor.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`en`); no hay evaluación multilingüe.
-- El modelo está orientado a evaluación de pronunciación ESL; no es un modelo generativo ni de razonamiento.
-- Las métricas de la model card están declaradas por el autor y marcadas como `verified: false` en el model-index.
-- La cuantización Full INT8 (incluyendo Conv1d) degrada notablemente la precisión (Phone PCC 0,548 frente a 0,661 en FP32); debe usarse la variante Selective INT8.
-- El modo sin guion (habla espontánea) depende del head MLP opcional y no es necesario para el modo scripted.
-- Riesgo de sesgo por los datasets de entrenamiento (LibriSpeech, mayoritariamente lectura de dominio público en inglés) y por la distribución de hablantes de speechocean762.
-- No se documentan tasas de alucinación (no aplica a un modelo de regresión), pero sí posibles errores de puntuación en acentos no representados en el entrenamiento.
-- Licencia Apache-2.0 permite uso comercial, pero los datasets subyacentes tienen sus propias licencias (CC-BY-4.0, BSD-2-Clause) que deben respetarse.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- Los resultados de benchmarks están marcados como `verified: false` en el model-index; son cifras declaradas por el autor y no verificadas de forma independiente.
+- El modelo está entrenado solo con L1 mandarín (`speechocean762`) y hablantes nativos (`LibriSpeech`); la transferencia a otras L1 es zero-shot y, según el propio autor, las sustituciones vocálicas no tonales quedan conservadoras en el umbral por defecto.
+- Solo soporta inglés (`en`); no hay soporte multilingüe.
+- No es un modelo generativo: no sirve para transcripción libre, diálogo ni razonamiento; su única tarea es la evaluación de pronunciación.
+- La cuantización Full INT8 degrada notablemente el rendimiento (caída de 0,11 en PCC de fonema); debe usarse la variante Selective INT8 tal como se distribuye.
+- El head para habla espontánea (`tier1_utterance_head.json`, ~44 MB) es opcional y en NumPy puro; no está incluido en el flujo de scoring scripted en navegador.
+- Riesgo de sesgo por dominio: al entrenarse con datos de lectura y L1 mandarín, el rendimiento puede degradarse en acentos no representados o en condiciones acústicas ruidosas no vistas.
+- Aunque la licencia es Apache-2.0, los datasets subyacentes tienen sus propias licencias (CC-BY-4.0 para LibriSpeech y speechocean762, BSD-2-Clause para cmudict) que conviene revisar para uso comercial.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no hay evidencia de adopción comunitaria ni de mantenimiento a largo plazo.
 
 ## Enlaces
 
@@ -110,4 +120,4 @@ El modelo se posiciona como la variante ligera de OpenGOP HuBERT-Base: pierde ~0
 - Modelo base: https://huggingface.co/ntu-spml/distilhubert
 - Dataset speechocean762: https://huggingface.co/datasets/mispeech/speechocean762
 - Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
-- Diccionario CMUdict: https://github.com/cmusphinx/cmudict
+- Diccionario cmudict (upstream): https://github.com/cmusphinx/cmudict

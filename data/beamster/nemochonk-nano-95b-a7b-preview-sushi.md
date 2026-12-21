@@ -2,56 +2,69 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Sushi es una cuantizacion empaquetada del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario beamster. No es un modelo entrenado desde cero, sino un checkpoint cuantizado y reorganizado especificamente para sushi, un motor de inferencia nativo para Apple Silicon. El objetivo es hacer viable un modelo MoE de 95.000 millones de parametros totales y 7.000 millones activos en un Mac de 64 GB de RAM unificada, algo imposible con los pesos en BF16 originales.
+NemoChonk-Nano-95B-A7B-Preview-Sushi es un empaquetado cuantizado del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario beamster en Hugging Face. No es un modelo entrenado desde cero, sino una redistribucion en formatos propietarios (MXFP4, FAST6-G1 y FAST8) disenada especificamente para el motor de inferencia nativo de Apple Silicon llamado sushi, desarrollado por beamivalice. El objetivo es permitir ejecutar un modelo MoE de 95.000 millones de parametros totales y aproximadamente 7.000 millones activos en un Mac de 64 GB de RAM unificada.
 
-La cuantizacion combina varios formatos por componente: los expertos enrutados (28 capas MoE, 512 expertos, top-10) se almacenan en MXFP4, el tronco denso en FAST6-G1 (6,125 bits por peso) y el lm_head, embeddings y la torre de vision Pixtral de 30 capas en FAST8 (8,125 bits por peso). El resultado ocupa 49,05 GiB (52,67 GB) en disco y mantiene una calidad practicamente sin perdidas frente al modelo sin cuantizar, con un KLD medio de 0,007993 y una coincidencia top-1 del 96,73% en la evaluacion del autor.
+El empaquetado ocupa 49,05 GiB (52,67 GB) en disco y combina cuantizacion MXFP4 para los expertos enrutados de las 28 capas MoE, FAST6-G1 (6,125 bits por peso) para el tronco y FAST8 (8,125 bpw) para el cabezal de salida, los embeddings y la torre de vision Pixtral de 30 capas. El contexto maximo declarado es de 1.048.576 tokens mediante cache KV DSA en FP8. La licencia heredada del modelo base es Apache 2.0.
 
-Su relevancia es practica: permite ejecutar localmente un modelo multimodal de tipo image-text-to-text con contexto de hasta 1.048.576 tokens en hardware de consumo Apple, con soporte de decodificacion especulativa mediante una cabeza MTP incluida.
+Su relevancia radica en que demuestra una via practica para llevar modelos MoE de gran escala a hardware de consumo Apple con perdida de calidad medida y acotada (KLD medio de 0,007993 frente al modelo sin cuantizar), algo poco habitual en el ecosistema de cuantizacion para Mac.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (28 capas MoE con 512 expertos y top-10, tronco con 32 GDP + 8 DSA, torre de vision Pixtral de 30 capas) |
+| Arquitectura | Transformer MoE multimodal (32 capas GDP + 8 capas DSA, torre de vision Pixtral de 30 capas, cabezal MTP especulativo) |
 | Parametros totales | 95B (segun el nombre del modelo base) |
-| Parametros activos | 7B (A7B, segun el nombre del modelo base) |
-| Longitud de contexto | Hasta 1.048.576 tokens (cache KV DSA en FP8 + indexador FP8) |
-| Tipos de cuantizacion | MXFP4 (expertos), FAST6-G1 a 6,125 bpw (tronco y proyecciones MTP), FAST8 a 8,125 bpw (lm_head, embeddings, torre de vision), BF16/F32 (routers, indexadores DSA, normas y convoluciones) |
+| Parametros activos | A7B, aproximadamente 7B activos (top-10 sobre 512 expertos en 28 capas MoE) |
+| Longitud de contexto | Hasta 1.048.576 tokens (cache KV DSA en FP8 + indexador en FP8) |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), FAST6-G1 a 6,125 bpw (tronco y proyecciones MTP), FAST8 a 8,125 bpw (lm_head, embeddings y torre de vision), BF16/F32 (routers, indexadores DSA, normas y convoluciones) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato empaquetado propietario para sushi (no GGUF ni safetensors estandar); tamano del repo 60,4 GB |
+| Formato de pesos | Formato propietario de sushi (MXFP4, FAST6-G1, FAST8); no se distribuye en safetensors ni GGUF |
+| Tamano en disco | 49,05 GiB (52,67 GB) |
+| Entrada multimodal | Imagen y texto (pipeline image-text-to-text) |
+| Motor de inferencia | sushi 1.11+ sobre Apple Silicon con macOS 26.2 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de Mistral AI: 95.000 millones de parametros totales con 7.000 millones activos por token, 28 capas MoE con 512 expertos enrutados y seleccion top-10. El tronco combina 32 capas GDP y 8 capas DSA (atención dispersa), lo que explica el contexto de hasta 1.048.576 tokens con una cache KV en FP8 de 5.280 bytes por token (6.436 bytes por token con MTP). Incluye una torre de vision Pixtral de 30 capas (213 proyecciones lineales, con patch_conv y normas en BF16), lo que lo convierte en un modelo multimodal image-text-to-text.
+El modelo base es una arquitectura MoE multimodal de Mistral AI con dos tipos de capas de atencion o procesamiento: 32 capas GDP y 8 capas DSA (DeepSeek Sparse Attention, segun la nomenclatura de los indexadores DSA mencionados). El bloque MoE consta de 28 capas con 512 expertos enrutados cada una y seleccion top-10, lo que explica la relacion 95B totales / 7B activos. Incluye un cabezal MTP (multi-token prediction) pensado para decodificacion especulativa, y una torre de vision Pixtral de 30 capas con 213 capas lineales.
 
-Esta ficha corresponde a una cuantizacion, no a un entrenamiento nuevo: no hay datos sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO en la informacion disponible. La innovacion tecnica principal de este checkpoint es el esquema de cuantizacion mixta por componente (MXFP4 para expertos, FAST6-G1 para el tronco, FAST8 para capas sensibles) y la inclusion de una cabeza MTP para decodificacion especulativa, todo empaquetado para el motor sushi en Apple Silicon. La evaluacion del autor reporta un KLD medio de 0,007993, top-1 del 96,73%, NLL de 0,270591 y similitud coseno de 0,997098 frente al modelo sin cuantizar en 4.096 posiciones; en posiciones confiables (3.969 de 4.096) el KLD baja a 0,006996 y el top-1 sube al 96,93%.
+Esta ficha corresponde a una cuantizacion, no a un entrenamiento nuevo: no se dispone de informacion sobre el dataset, el numero de tokens de preentrenamiento ni si hubo RLHF o DPO en el modelo base. La innovacion tecnica del empaquetado es la asignacion diferenciada de precision por modulo: los expertos, que dominan el peso total (44,90 GB), se comprimen a MXFP4; el tronco usa FAST6-G1; y las capas mas sensibles (embeddings, lm_head y vision) se mantienen en FAST8. El autor reporta que el resultado es "practicamente sin perdida, no bit-exacto", con un KLD medio de 0,007993 y una coincidencia top-1 del 96,73% frente al modelo sin cuantizar en 4.096 posiciones.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso, con calidad practicamente equivalente al modelo base sin cuantizar segun la evaluacion de KLD del autor.
-- Procesamiento de imagenes y texto (pipeline image-text-to-text) mediante la torre de vision Pixtral de 30 capas, con resolucion de entrada de hasta 1540x1540.
-- Codigo y matematicas: las categorias code y math obtienen KLD de 0,00774 y 0,00273 respectivamente frente al modelo original.
-- Capacidad multilingue: la categoria multilingual del benchmark interno obtiene KLD de 0,00693 y top-1 del 97,27%; los idiomas concretos no estan disponibles.
-- Decodificacion especulativa mediante cabeza MTP incluida en el paquete, que acelera la generacion a costa de 1.156 bytes adicionales por token de contexto.
-- Contexto largo de hasta 1.048.576 tokens con cache KV en FP8 e indexador DSA en FP8.
+- Generacion de texto y razonamiento multimodal: acepta imagenes y texto como entrada (pipeline image-text-to-text).
+- Razonamiento y matematicas: el autor reporta KLD de 0,00273 y coincidencia top-1 del 98,83% en la categoria math frente al modelo original.
+- Generacion de codigo: categoria code evaluada con KLD de 0,00774 y top-1 del 96,88%.
+- Capacidad multilingue: existe una categoria multilingual en la evaluacion de calidad, aunque la lista de idiomas soportados no esta disponible.
+- Decodificacion especulativa mediante cabezal MTP incluido en el empaquetado (activable o desactivable con --no-mtp).
+- Vision: torre Pixtral de 30 capas incluida, con resolucion maxima de 1540x1540 y pico transitorio de codificacion de hasta 2,44 GiB.
+- Contexto largo: hasta 1.048.576 tokens con cache KV DSA en FP8 (5.280 B/token, 6.436 B/token con MTP).
 - Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local multimodal en un Mac de 64 GB: el modelo procesa imagenes y texto en local sin depender de la nube, con la torre de vision activada y un pico transitorio de 2,44 GiB en la codificacion de imagenes a resolucion maxima (1540x1540).
-- Analisis de documentos extensos: con contexto de hasta 1.048.576 tokens y una cache KV de 5.280 bytes por token, se pueden cargar libros tecnicos, contratos o repositorios completos en una sola ventana; 128k de contexto anaden solo 805 MiB con MTP.
-- Generacion de codigo en local: la categoria code mantiene un top-1 del 96,88% frente al modelo sin cuantizar, adecuado para autocompletado y revision de codigo en un entorno de desarrollo sin conexion.
-- Razonamiento matematico asistido: la categoria math presenta el KLD mas bajo del benchmark (0,00273) y top-1 del 98,83%, lo que lo hace apropiado para resolucion de problemas paso a paso en local.
-- Investigacion sobre cuantizacion MoE: el checkpoint sirve como caso de estudio de cuantizacion mixta por componente (MXFP4 + FAST6-G1 + FAST8) con metricas de degradacion publicadas por categoria.
-- Despliegue en estaciones de trabajo Apple Silicon de 96 GB o mas: con 100% de los pesos residentes sin ajustes, admite alta concurrencia y cache de prefijos en RAM para servidores de inferencia internos.
-- Prototipado de pipelines image-text-to-text: al ser un modelo de 7B parametros activos, la latencia por token es la de un modelo mucho menor que sus 95B totales, util para experimentar con entrada de imagenes y texto combinados.
+- Asistente multimodal local en Mac de 64 GB: el modelo cabe 100% en RAM con vision y MTP activados (50,5 GiB de factura estatica), lo que permite procesar imagenes y texto sin conexion a la nube en un equipo de escritorio Apple Silicon.
+- Analisis de documentos largos: con hasta 1.048.576 tokens de contexto y un coste de solo 805 MiB adicionales por cada 128k tokens de KV, es adecuado para resumir o consultar repositorios completos, expedientes o libros tecnicos en una sola pasada.
+- Generacion de codigo asistida en local: la categoria code mantiene un 96,88% de coincidencia top-1 con el modelo original, suficiente para autocompletado y refactorizacion en entornos donde no se permite enviar codigo a servicios externos.
+- Razonamiento matematico y STEM: las categorias math (98,83% top-1) y stem (97,66% top-1) son las de mayor fidelidad tras la cuantizacion, por lo que el modelo es apto para resolucion de problemas tecnicos y tutorizacion.
+- Prototipado de agentes con decodificacion especulativa: el cabezal MTP incluido acelera la generacion en el motor sushi y permite experimentar con flujos multi-paso en un solo equipo.
+- Investigacion sobre cuantizacion MoE: el empaquetado y sus metricas de KLD por categoria sirven como referencia reproducible para estudiar el impacto de MXFP4 en expertos y FAST6/FAST8 en el tronco.
+- Despliegue con vision desactivada en Mac de 64 GB sin ajustes de sistema: con --no-vision --no-mtp la factura baja a 47,2 GiB, lo que permite ejecucion 100% residente con la configuracion por defecto de macOS.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son la evaluacion de fidelidad de la cuantizacion frente al modelo sin cuantizar (8 categorias, 16 prompts, 4.096 posiciones):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica unicamente metricas de fidelidad de la cuantizacion frente al modelo base sin cuantizar, sobre 16 prompts y 4.096 posiciones:
 
-| Categoria | Mean KLD | Top-1 Agreement | Cosine Similarity |
+| Metrica global | Valor |
+|---|---|
+| KLD medio (4.096 posiciones) | 0,007993 |
+| Coincidencia top-1 | 96,73% |
+| NLL | 0,270591 |
+| Similitud coseno | 0,997098 |
+| KLD en posiciones confiadas (3.969/4.096) | 0,006996 |
+| Top-1 en posiciones confiadas | 96,93% |
+
+| Categoria | KLD medio | Top-1 | Similitud coseno |
 |---|---:|---:|---:|
 | code | 0,00774 | 96,88% | 0,99714 |
 | math | 0,00273 | 98,83% | 0,99817 |
@@ -61,40 +74,37 @@ Los unicos datos publicados en la informacion disponible son la evaluacion de fi
 | multilingual | 0,00693 | 97,27% | 0,99737 |
 | story | 0,01236 | 94,53% | 0,99706 |
 | stem | 0,00728 | 97,66% | 0,99760 |
-| **Global (4.096 posiciones)** | **0,007993** | **96,73%** | **0,997098** |
-
-En posiciones confiables (3.969 de 4.096): KLD 0,006996, top-1 96,93%, NLL 0,247279. Como referencia, mantener el tronco denso en FAST8 da 0,005676 KLD y 96,83% top-1. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: 49,05 GiB (52,67 GB) de pesos en disco; factura estatica medida de 50,5 GiB con vision y MTP activados, 48,9 GiB con --no-vision y 47,2 GiB con --no-vision --no-mtp.
-- Mac de 64 GB: modo 100% residente con vision, MTP y contexto de 128k requiere sudo sysctl iogpu.wired_limit_mb=57344 (limite de 56 GiB cableados; 50,5 GiB estaticos + 0,8 GiB de KV a 128k + 2,4 GiB de pico de vision).
-- Mac de 64 GB con macOS de serie (sin sysctl, limite GPU de 48 GiB): funciona con la cache de expertos Cooler (aproximadamente el 89% de los expertos residentes en RAM), o con --no-vision --no-mtp para 47,2 GiB 100% residentes.
-- Mac de 96 GB o mas: 100% residente sin ajustes, con margen para alta concurrencia y cache de prefijos en RAM.
-- Coste de contexto: 128k anaden 805 MiB con MTP (660 MiB sin MTP); 256k anaden 1,57 GiB (1,29 GiB sin MTP).
-- Despliegue: exclusivamente con el motor sushi 1.11 o superior sobre Apple Silicon con macOS 26.2 o posterior. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM unificada: 48,98 GiB de pesos residentes (vision y MTP activados); factura estatica total de 50,5 GiB con warmup, estado GDP, rollback MTP y scratch de prefill. Con --no-vision baja a 48,9 GiB y con --no-vision --no-mtp a 47,2 GiB.
+- Memoria por contexto: 128k tokens anaden 805 MiB con MTP (660 MiB sin MTP); 256k anaden 1,57 GiB (1,29 GiB sin MTP). Pico transitorio de codificacion de imagen de hasta 2,44 GiB a 1540x1540.
+- Mac de 64 GB: ejecucion 100% residente con vision, MTP y 128k de contexto requiere `sudo sysctl iogpu.wired_limit_mb=57344` (limite de 56 GiB cableados). Sin ese ajuste, con el tope de GPU de 48 GiB de macOS, funciona mediante la cache de expertos Cooler (aproximadamente 89% de expertos residentes) o con --no-vision --no-mtp.
+- Mac de 96 GB o superior: ejecucion 100% residente sin ajustes, con margen para alta concurrencia y cache de prefijos en RAM.
+- GPU no Apple: no soportado. El empaquetado depende del motor sushi, que requiere Apple Silicon y macOS 26.2 o superior.
+- Opciones de despliegue: exclusivamente sushi 1.11+ (motor nativo de Apple Silicon). No hay soporte para vLLM, llama.cpp, Ollama ni TGI con estos pesos.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato/plataforma | Licencia |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Sushi | 95B totales / 7B activos | 1.048.576 tokens | sushi, Apple Silicon | Apache 2.0 |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | No disponible | Pesos sin cuantizar (modelo base) | Apache 2.0 |
-| Alternativas de otros autores | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-Sushi | 95B totales / ~7B activos | 1.048.576 tokens | Propietario sushi (MXFP4/FAST6/FAST8) | Apache 2.0 | Hugging Face, solo Apple Silicon |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / ~7B activos | No disponible | Pesos originales de Mistral AI | Apache 2.0 | Hugging Face, modelo base sin cuantizar |
+| Alternativas cuantizadas para Mac de otros MoE de ~100B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparacion documentada es frente a su modelo base sin cuantizar, con la degradacion medida en la tabla de benchmarks. No hay datos de rendimiento frente a otros modelos de la misma categoria en la informacion disponible.
+La unica comparacion directa documentada es con el modelo base sin cuantizar: el empaquetado Sushi reduce el peso a 49,05 GiB con un KLD medio de 0,007993. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion practicamente sin perdidas pero no bit-exact: el KLD medio de 0,007993 implica pequenas divergencias frente al modelo original, con la categoria story como la mas afectada (KLD 0,01236, top-1 94,53%).
-- Dependencia total del motor sushi 1.11+ y de Apple Silicon con macOS 26.2 o posterior; el formato empaquetado no es compatible con ecosistemas estandar como GGUF, vLLM o llama.cpp.
-- En un Mac de 64 GB con la configuracion de serie (limite GPU de 48 GiB) no todos los expertos caben en RAM y se depende de la cache Cooler, con posible impacto en latencia.
-- El contexto maximo de 1.048.576 tokens exige memoria adicional de cache KV proporcional (5.280 B/token en FP8), lo que puede agotar la RAM disponible en equipos de 64 GB.
-- Los idiomas soportados no estan documentados; aunque la categoria multilingual del benchmark interno es buena, no se puede confirmar cobertura de idiomas concretos.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica sobre el modelo base ni sobre la cuantizacion en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base es una preview de Mistral AI y su disponibilidad o condiciones podrian cambiar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es nula.
+- La cuantizacion es "practicamente sin perdida", no bit-exacta: se pierde aproximadamente un 3,27% de coincidencia top-1 frente al modelo original, con el peor resultado en la categoria story (94,53% top-1, KLD 0,01236).
+- Dependencia total del motor sushi 1.11+ y de macOS 26.2 o superior sobre Apple Silicon; los pesos no son utilizables en CUDA, ROCm ni en herramientas estandar como llama.cpp o vLLM.
+- En un Mac de 64 GB sin ajustar el limite de memoria cableada, parte de los expertos no residen en RAM y se sirven desde la cache Cooler, lo que puede afectar a la latencia.
+- El contexto maximo de 1.048.576 tokens implica un consumo de KV de 5.280 B/token (6.436 B/token con MTP); a maxima longitud el coste de memoria crece de forma significativa.
+- La codificacion de imagenes a resolucion maxima (1540x1540) requiere hasta 2,44 GiB transitorios, lo que puede provocar presion de memoria en Mac de 64 GB con contexto largo activo.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion, idiomas soportados ni comportamiento en tool calling; deben evaluarse antes de usar el modelo en produccion.
+- Licencia Apache 2.0 heredada del modelo base: permite uso comercial, pero conviene conservar el archivo LICENSE y las atribuciones a Mistral AI, beamivalice y ddalcu.
+- El modelo base es una version "Preview", por lo que su comportamiento puede cambiar en versiones posteriores.
 
 ## Enlaces
 

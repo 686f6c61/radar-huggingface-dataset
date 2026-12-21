@@ -9,14 +9,14 @@
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "radiance",
   "languages": [
     "en"
   ],
   "tags": [
+    "radiance",
     "qwen-image",
     "prompt-enhancer",
-    "radiance",
     "uncensored",
     "text-generation",
     "en",

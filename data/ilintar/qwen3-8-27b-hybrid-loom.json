@@ -22,7 +22,7 @@
     "speculative-decoding",
     "dflash",
     "base_model:bartowski/Qwen3.8-27B-GGUF",
-    "base_model:finetune:bartowski/Qwen3.8-27B-GGUF",
+    "base_model:drafter:bartowski/Qwen3.8-27B-GGUF",
     "license:apache-2.0",
     "region:us"
   ],

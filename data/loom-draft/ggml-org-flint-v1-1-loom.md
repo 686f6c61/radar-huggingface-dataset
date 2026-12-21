@@ -2,111 +2,135 @@
 
 ## Resumen
 
-Loom-draft/ggml-org-Flint-v1.1-loom no es un modelo de lenguaje original, sino un paquete de despliegue en formato Loom (`.loom` y `model.json`) generado a partir del checkpoint GGUF `ggml-org/Flint-v1.1-GGUF` (concretamente la cuantizacion `Flint-v1.1-Q4_K_M.gguf`). Lo publica el usuario `loom-draft` y esta orientado a la ejecucion del modelo Flint-v1.1 sobre GPUs AMD Strix Halo mediante el runtime ROCm/hrx-system.
+Flint-v1.1-loom es un paquete de inferencia para AMD Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF `Flint-v1.1-Q4_K_M.gguf` del repositorio `ggml-org/Flint-v1.1-GGUF`, sin modificar los pesos. Lo publica el usuario `loom-draft` y se genera con la herramienta `loom-port` (commit `85a695125d`), un generador de código que no emplea un LLM en el bucle. El objetivo es servir el modelo sobre GPUs AMD, en concreto Strix Halo, mediante el runtime `hrx-loom`/`loom-serve` y el servidor Lemonade.
 
-Su relevancia es de infraestructura mas que de modelado: demuestra un pipeline de portado automatico (`loom-port`, sin LLM en el bucle) que convierte un GGUF estandar en programas ejecutables por Loom, con un servidor compatible con la API de OpenAI (`/v1/chat/completions`). El paquete es un borrador de runtime: requiere un `loom-serve` compilado desde un commit concreto de `loom-port`, ya que las versiones publicadas de hrx-loom 0.3.0 y Lemonade aun no lo sirven.
+El interés de esta ficha no reside en el modelo en sí (del que la información disponible no detalla arquitectura, número de parámetros ni datos de entrenamiento), sino en el paquete de ejecución: incluye mediciones de rendimiento frente a llama.cpp ROCm `b1412` sobre runners AMD DevLab Dispatch Strix Halo a 85 W, con márgenes de entre +12 % y -8 % según la métrica. Es un artefacto en estado de borrador (draft runtime): la versión publicada de `hrx-loom` 0.3.0 y Lemonade todavía no pueden servirlo, y hay que compilar `loom-serve` desde el mismo commit de `loom-port`.
 
-El modelo subyacente es Flint-v1.1 en cuantizacion Q4_K_M, con un contexto de 40.960 tokens por peticion y un maximo de 4.096 tokens de salida segun el preset. El repositorio ocupa 0,1 GB y tiene licencia MIT.
+La licencia es MIT y el tamaño del repositorio es de 0,1 GB. La información disponible no incluye datos sobre idiomas soportados, pipeline declarado ni resultados de benchmarks de calidad del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo subyacente Flint-v1.1; el paquete es un port Loom de un GGUF) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 40.960 tokens por peticion |
-| Tipos de cuantizacion | Q4_K_M (unica incluida en el paquete) |
+| Longitud de contexto | 40.960 tokens por petición (límite del preset de Loom); contexto de entrenamiento del modelo no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF empaquetado como programas `.loom` + `model.json` |
+| Formato de pesos | GGUF empaquetado como programa `.loom` + `model.json` |
+| Modelo base | ggml-org/Flint-v1.1-GGUF (`Flint-v1.1-Q4_K_M.gguf`) |
+| Concurrencia | 1 petición concurrente |
+| Maximo de tokens de salida | 4.096 (preset `max_tokens`) |
+| API | OpenAI-compatible `/v1/chat/completions` |
+| Tamano del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo Flint-v1.1 ni su proceso de entrenamiento: no se indican numero de parametros, tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Lo que si se detalla es la capa de despliegue: el paquete contiene programas `.loom` generados por `loom-port` (commit `c78994a957`) a partir del GGUF `Flint-v1.1-Q4_K_M.gguf` sin modificar, compilados contra ROCm/hrx-system (`4804a0259e`) con backports del runtime de loom-port.
+La información disponible no describe la arquitectura del modelo base Flint-v1.1 ni su proceso de entrenamiento: no se indica si es un transformer denso, MoE o híbrido, ni el número de tokens de entrenamiento, la composición del dataset o si hubo RLHF/DPO. Tampoco se documenta ninguna innovación técnica del modelo.
 
-El runtime expone un servidor HTTP con endpoint compatible con OpenAI, soporte de un unico flujo concurrente, un preset de `max_tokens` de 4.096 y opciones de arranque como `--pool_backing=fixed` (reserva fija del pool de memoria) y `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU). No hay cabecera MTP en el GGUF ni drafter publicado para este modelo, por lo que la decodificacion especulativa no esta disponible.
+Lo que sí se documenta es la capa de ejecución: `loom-port` genera programas `.loom` a partir del GGUF sin modificar los pesos, dirigidos al runtime `hrx-loom` de ROCm. El paquete se sirve con `loom-serve` (compilado con Bazel desde `loom-port` commit `85a695125d`, contra `hrx-system` `cffb8e5e85`) o con Lemonade. La configuración de rendimiento recomendada usa `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU, que consume CPU mientras hay trabajo en vuelo) y `--pool_backing=fixed` (reserva anticipada del pool de memoria en lugar de crecimiento elástico). No hay cabeza MTP en el GGUF ni drafter publicado para este modelo, por lo que la decodificación especulativa no está disponible.
 
 ## Capacidades
 
-- Generacion de texto mediante API estilo OpenAI (`/v1/chat/completions`).
-- Contexto de hasta 40.960 tokens por peticion.
-- Salida maxima de 4.096 tokens segun el preset.
-- Concurrencia de 1 peticion simultanea.
-- Tool calling: no determinado.
-- Razonamiento o modo thinking: no determinado (no se mencionan etiquetas think).
-- Decodificacion especulativa: no aplicable.
+- Generación de texto conversacional mediante API OpenAI-compatible (`/v1/chat/completions`).
+- Ventana de contexto de 40.960 tokens por petición, con mediciones de prefill hasta 32k tokens.
+- Soporte de tool calling: no determinado en la información disponible.
+- Modo de razonamiento / etiquetas think: no determinado en la información disponible.
+- Razonamiento multi-paso y agentes: no determinado.
+- Capacidades multilingües: no disponible.
 - Entrada de imagen: no aplicable.
 - Entrada o salida de audio: no aplicable.
+- Decodificación especulativa: no aplicable (sin cabeza MTP ni drafter).
 - Muestreo: no determinado.
-- Idiomas: no disponibles.
+- Concurrencia: 1 petición simultánea.
 
 ## Casos de uso
 
-- Servicio local de chat sobre AMD Strix Halo: el paquete permite levantar un endpoint compatible con OpenAI en una APU Strix Halo usando `loom-serve`, util para prototipos de asistentes conversacionales en hardware de escritorio sin GPU dedicada.
-- Procesamiento de documentos largos: con 40.960 tokens de contexto y un prefill medido de 1.258,8 tok/s en documentos de 32k, es adecuado para resumir o responder preguntas sobre documentos extensos en local.
-- Evaluacion comparativa de runtimes: sirve como banco de pruebas para medir Loom frente a llama.cpp ROCm con el mismo GGUF, mismo runner y mismos prompts, tal como hace la model card.
-- Integracion en Lemonade: el paquete esta pensado para `lemonade pull loom-draft/ggml-org-Flint-v1.1-loom`, de modo que encaja en flujos de despliegue gestionado una vez el runtime publicado soporte el commit requerido.
-- Experimentacion con portado automatico de GGUF: util para desarrolladores que quieran validar el pipeline `loom-port` sobre un checkpoint Q4_K_M concreto.
-- Inferencia de baja concurrencia en entornos de desarrollo: con 1 peticion concurrente y 65,6 tok/s de decode en prompt corto, es apto para uso interactivo individual, no para cargas multi-usuario.
+- Servicio local de chat sobre GPU AMD Strix Halo: el paquete está orientado a servir un endpoint OpenAI-compatible en hardware AMD de gama integrada, con 66,0 tok/s de decodificación en prompt corto y 62,3 tok/s con 2k de contexto, lo que permite uso interactivo de un solo usuario.
+- Procesamiento de documentos largos: con 40.960 tokens de contexto y un prefill de 1.727,3 tok/s en documentos de 8k y 1.284,4 tok/s en 32k, es adecuado para resumir o extraer información de documentos de decenas de miles de tokens en una sola petición.
+- Evaluación comparativa de runtimes de inferencia: las métricas publicadas frente a llama.cpp ROCm `b1412` (mismo GGUF, mismo runner, mismos prompts) lo convierten en un banco de pruebas reproducible para medir el rendimiento de Loom en Strix Halo.
+- Prototipado de aplicaciones con API OpenAI-compatible: el endpoint `/v1/chat/completions` permite integrar clientes existentes sin cambios de código, sustituyendo la URL base por `http://127.0.0.1:8080`.
+- Despliegue en entornos con restricciones de memoria: la cuantización Q4_K_M y el pool de memoria fijo (`--pool_backing=fixed`) facilitan ejecutar el modelo en un dispositivo con memoria unificada limitada a 85 W de presupuesto energético.
+- Integración en flujos de trabajo de desarrollo de kernels: el paquete incluye puertas de corrección (`kernel_tests`, `golden`, `compare`, `kl`) para validar los kernels generados frente a la referencia de llama.cpp, útil para desarrolladores que trabajan en el runtime `hrx-loom`.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD DevLab Dispatch Strix Halo (runner X2-LA03-S01-D05), limite de 85 W, Loom frente a llama.cpp ROCm `llamacpp-rocm/b1410` con el mismo GGUF:
+Mediciones de rendimiento del paquete Loom frente a llama.cpp ROCm `b1412` sobre AMD DevLab Dispatch Strix Halo a 85 W (mediana de 3 sesiones; Loom cronometrado por el cliente, llama.cpp por su servidor):
 
-| Metrica | Loom | Margen vs mejor llama.cpp |
+| Metrica | Loom | Margen vs mejor llama.cpp | % de roofline |
+|---|---|---|---|
+| Decode tok/s, prompt corto | 66,0 | +8 % | no disponible |
+| Decode tok/s, contexto 2k | 62,3 | +6 % | no disponible |
+| Decode tok/s, contexto 32k | 44,0 | -8 % | no disponible |
+| Prefill tok/s, documento 1k | 1709,9 | +6 % | no disponible |
+| Prefill tok/s, documento 2k | 1767,9 | +12 % | no disponible |
+| Prefill tok/s, documento 8k | 1727,3 | +7 % | no disponible |
+| Prefill tok/s, documento 16k | 1483,8 | +3 % | no disponible |
+| Prefill tok/s, documento 32k | 1284,4 | +1 % | no disponible |
+| 4 streams, decode agregado | no medido | no medido | no medido |
+| Decodificación especulativa | no aplicable | no aplicable | no aplicable |
+
+Notas de metodología: los márgenes dentro de ±3 % se consideran empate; llama.cpp se ejecutó con `-ngl 99 -cram 0 -c 65536 -np 1`; no hubo barrido de ajuste en ninguno de los dos motores; el roofline no se calculó. Medición del 2026-12-19 en runner X2-LA05-S01-D08, Linux, `hrx-loom` `loom-serve` de `loom-port` `85a695125d` (`hrx-system` `cffb8e5`). Las cifras crudas y las fuentes están en `info.json` del repositorio.
+
+Puertas de corrección (correctness):
+
+| Puerta | Descripcion | Resultado |
 |---|---|---|
-| Decode tok/s, prompt corto | 65,6 | +7 % |
-| Decode tok/s, contexto 2k | 61,7 | +5 % |
-| Decode tok/s, contexto 32k | 43,0 | -10 % |
-| Prefill tok/s, documento 1k | 1.711,9 | +6 % |
-| Prefill tok/s, documento 2k | 1.747,2 | +12 % |
-| Prefill tok/s, documento 8k | 1.706,4 | +6 % |
-| Prefill tok/s, documento 16k | 1.461,0 | +1 % |
-| Prefill tok/s, documento 32k | 1.258,8 | +0 % |
-| 4 streams, decode agregado | no medido | no medido |
-| Decodificacion especulativa, tokens aceptados | no aplicable | no aplicable |
+| `kernel_tests` | Tests unitarios de los kernels generados frente a implementaciones de referencia | sin evidencia |
+| `golden` | Referencia de llama.cpp sobre el mismo GGUF: tokens greedy y top-5 log-probs, prompts cortos y documentos de 1k-32k | sin evidencia |
+| `compare` | Salida greedy frente a la referencia de llama.cpp, token a token; cada divergencia es un empate cercano | sin evidencia |
+| `kl` | Distancia de las probabilidades del siguiente token frente a la ejecución f32 del mismo GGUF, en miles de predicciones sobre documentos de 1-2k tokens y prompts cortos de chat: no más lejos que llama.cpp, admitiendo su propia variación | sin evidencia |
 
-Metodologia: medianas de 3 sesiones, sin barrido de ajuste en ninguno de los dos motores; llama.cpp con `-ngl 99 -cram 0 -c 65536 -np 1`; margen dentro de +-3 % considerado empate. No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las puertas de correccion (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "sin evidencia".
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo ocupa 0,1 GB, lo que sugiere un modelo pequeno en Q4_K_M, pero no se confirma el tamano en memoria.
-- GPU objetivo: AMD Strix Halo (APU), con runtime ROCm/hrx-system.
-- Compatibilidad con GPU consumer NVIDIA: no disponible; el paquete esta generado especificamente para el runtime Loom sobre AMD.
-- Despliegue: `loom-serve` (compilado desde el commit `c78994a957` de loom-port) o Lemonade (`lemonade pull`), con la salvedad de que hrx-loom 0.3.0 publicado aun no sirve estos programas.
-- Throughput medido: 65,6 tok/s de decode en prompt corto y 1.711,9 tok/s de prefill en documento de 1k sobre Strix Halo a 85 W.
-- Latencia: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada (el repositorio ocupa 0,1 GB, correspondiente al paquete GGUF Q4_K_M).
+- GPU recomendadas: AMD Strix Halo (medido en runners AMD DevLab Dispatch, límite de 85 W). No se documentan otras GPUs.
+- GPU de consumo: no se indica compatibilidad con GPUs NVIDIA ni con GPUs AMD discretas distintas de Strix Halo.
+- Opciones de despliegue: `loom-serve` (compilado con Bazel desde `loom-port` commit `85a695125d`) y Lemonade (`lemonade pull loom-draft/ggml-org-Flint-v1.1-loom`). La versión publicada de `hrx-loom` 0.3.0 y Lemonade no pueden servirlo todavía; hay que compilar `loom-serve` desde ese commit con `bazel build -c opt --features=-thin_lto @hrx_system//loom/src/loom/tools/loom-serve`.
+- Latencia y throughput estimados: 66,0 tok/s de decode en prompt corto, 62,3 tok/s a 2k de contexto, 44,0 tok/s a 32k; prefill entre 1.284,4 y 1.767,9 tok/s según longitud del documento. Sin medición de 4 streams concurrentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| loom-draft/ggml-org-Flint-v1.1-loom | no disponible | 40.960 | 65,6 tok/s decode (Strix Halo) | MIT | Hugging Face, runtime Loom en borrador |
-| ggml-org/Flint-v1.1-GGUF (modelo base) | no disponible | no disponible | referencia de llama.cpp | no disponible | Hugging Face |
-| llama.cpp ROCm b1410 sirviendo el mismo GGUF | no disponible | 65.536 configurado | hasta +10 % en decode a 32k frente a Loom | no disponible | open source |
+La información disponible no permite comparar Flint-v1.1-loom con otros modelos en términos de parámetros, contexto o calidad, porque no se documentan las características del modelo base. La única comparación publicada es de motor de inferencia sobre el mismo GGUF:
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Aspecto | Loom (este paquete) | llama.cpp ROCm b1412 |
+|---|---|---|
+| Mismo GGUF | Sí (Flint-v1.1-Q4_K_M) | Sí |
+| Decode prompt corto | 66,0 tok/s | referencia (-8 % respecto a Loom) |
+| Decode 2k | 62,3 tok/s | referencia (-6 % respecto a Loom) |
+| Decode 32k | 44,0 tok/s | referencia (+8 % respecto a Loom) |
+| Prefill 2k | 1767,9 tok/s | referencia (-12 % respecto a Loom) |
+| Prefill 32k | 1284,4 tok/s | referencia (-1 % respecto a Loom) |
+| Concurrencia | 1 petición | configurado con `-np 1` |
+| Decodificación especulativa | no aplicable | no aplicable |
+
+Modelos comparables de la misma categoría: no disponible.
 
 ## Limitaciones y advertencias
 
-- Runtime en estado de borrador: las versiones publicadas de hrx-loom 0.3.0 y Lemonade no pueden servir estos programas; es necesario compilar `loom-serve` desde un commit concreto.
-- Concurrencia limitada a 1 peticion simultanea.
-- Sin evidencia de correccion: las puertas `kernel_tests`, `golden`, `compare` y `kl` aparecen como "no evidence".
-- Decodificacion especulativa no disponible (sin cabecera MTP ni drafter para este modelo).
-- Tool calling, razonamiento y muestreo figuran como "no determinado", por lo que no deben asumirse en produccion.
-- Sin datos de idiomas soportados ni de sesgos o alucinacion del modelo subyacente.
-- Rendimiento inferior a llama.cpp en decode con contexto de 32k (-10 %).
-- Los runners de medicion varian entre sesiones, lo que introduce variabilidad en las cifras.
-- Licencia MIT declarada en el paquete; las condiciones del modelo base Flint-v1.1 no se detallan en la informacion disponible.
+- Estado de borrador: los programas provienen de `loom-port` `85a695125d` y requieren compilar `loom-serve` desde ese commit; las versiones publicadas de `hrx-loom` 0.3.0 y Lemonade no pueden servirlos todavía.
+- Sin evidencia de corrección: las cuatro puertas (`kernel_tests`, `golden`, `compare`, `kl`) figuran como "sin evidencia", por lo que no hay validación publicada de que los kernels generados produzcan la misma salida que la referencia.
+- Rendimiento inferior a llama.cpp en contexto largo: -8 % en decode a 32k tokens.
+- Concurrencia limitada a una petición simultánea; no hay medición de 4 streams.
+- Sin decodificación especulativa: no hay cabeza MTP en el GGUF ni drafter publicado para este modelo.
+- Capacidades no determinadas: tool calling, razonamiento/etiquetas think y muestreo no están verificados.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
+- Sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada.
+- Licencia MIT: permite uso comercial, pero el modelo base y el runtime tienen sus propias condiciones que deben revisarse por separado.
+- Dependencia de hardware específico: las mediciones y el soporte documentado se limitan a AMD Strix Halo.
+- La espera activa (`completion_spin_ns=4294967295`) consume CPU mientras hay trabajo de GPU en curso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/loom-draft/ggml-org-Flint-v1.1-loom
 - Modelo base GGUF: https://huggingface.co/ggml-org/Flint-v1.1-GGUF
 - Repositorio loom-port: https://github.com/loom-fun/loom-port
-- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/c78994a9570a94d0da032681a66503a79bf138f7
-- Runtime ROCm/hrx-system: https://github.com/ROCm/hrx-system
+- Commit de loom-port usado: https://github.com/loom-fun/loom-port/tree/85a695125d5336f3c8181ad08d9732ee4263f94f
+- ROCm/hrx-system: https://github.com/ROCm/hrx-system
 - Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
 - Lemonade: https://lemonade-server.ai/docs/guide/install/
-- Ejecucion de benchmark: https://github.com/loom-fun/loom-port/actions/runs/50080663972
+- Ejecución de referencia (DevLab Dispatch): https://github.com/loom-fun/loom-port/actions/runs/50554628478

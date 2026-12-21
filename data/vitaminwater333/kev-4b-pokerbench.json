@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "vitaminwater333/kev-4b-pokerbench",
+  "slug": "vitaminwater333-kev-4b-pokerbench",
+  "author": "vitaminwater333",
+  "url": "https://huggingface.co/vitaminwater333/kev-4b-pokerbench",
+  "created_at": "2026-12-21T03:07:33.000Z",
+  "updated_at": "2026-12-21T04:28:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "poker",
+    "texas-holdem",
+    "pokerbench",
+    "decision-model",
+    "lora",
+    "kev",
+    "en",
+    "dataset:RZ412/PokerBench",
+    "base_model:Qwen/Qwen3.5-4B-Base",
+    "base_model:adapter:Qwen/Qwen3.5-4B-Base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 155162060,
+  "storage_human": "155 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "PokerBench pre-flop (exact match with solver)",
+      "dataset": "PokerBench pre-flop test, 1,000 spots",
+      "metric": "exact match",
+      "value": 0.917
+    },
+    {
+      "task": "PokerBench pre-flop (exact match with solver)",
+      "dataset": "PokerBench pre-flop test, 1,000 spots",
+      "metric": "action accuracy",
+      "value": 0.92
+    },
+    {
+      "task": "PokerBench post-flop (exact match with solver)",
+      "dataset": "PokerBench post-flop test, 10,000 spots",
+      "metric": "exact match",
+      "value": 0.881
+    },
+    {
+      "task": "PokerBench post-flop (exact match with solver)",
+      "dataset": "PokerBench post-flop test, 10,000 spots",
+      "metric": "action accuracy",
+      "value": 0.885
+    }
+  ],
+  "sources": []
+}

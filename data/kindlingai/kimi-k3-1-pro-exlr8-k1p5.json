@@ -5,7 +5,7 @@
   "author": "kindlingai",
   "url": "https://huggingface.co/kindlingai/Kimi-K3.1-Pro-exlr8-k1p5",
   "created_at": "2026-12-05T15:16:27.000Z",
-  "updated_at": "2026-12-16T05:06:54.000Z",
+  "updated_at": "2026-12-20T23:07:47.000Z",
   "license": "kimi-k3.1-pro",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 9,
+  "likes": 10,
   "downloads_30d": 78479,
   "trending_score": 0,
   "parameters": null,

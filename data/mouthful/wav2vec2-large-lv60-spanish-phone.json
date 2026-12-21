@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mouthfool/wav2vec2-large-lv60-spanish-phone",
+  "renamed_at": "2026-12-21T10:46:51.123Z",
   "benchmarks": [],
   "sources": []
 }

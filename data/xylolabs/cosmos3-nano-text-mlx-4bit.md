@@ -2,97 +2,94 @@
 
 ## Resumen
 
-Cosmos3-Nano-Text-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo nvidia/Cosmos3-Nano, publicada por Xylolabs. El resultado es un modelo de generación de texto de 8.190.735.360 parámetros (aproximadamente 8,2 mil millones) empaquetado en 4,72 GB, pensado para ejecutarse en Apple Silicon mediante la librería MLX. El tag `qwen3` de Hugging Face sugiere que la arquitectura subyacente es de la familia Qwen3, aunque la model card no lo confirma explícitamente.
+Cosmos3-Nano-Text-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) del modelo de texto nvidia/Cosmos3-Nano, publicada por Xylolabs. El objetivo es ofrecer una variante de bajo peso (4,72 GB en disco) que pueda ejecutarse en Mac con memoria unificada desde 16 GB, manteniendo una fidelidad alta respecto al modelo de referencia en BF16. La model card indica que la cuantizacion emplea calibracion Hessian OBS con precision mixta (4-bit/6-bit/8-bit, affine g=64, normas, escalas y sesgos en BF16).
 
-El problema que resuelve es el de llevar un modelo de ~8B a hardware de consumo con memoria unificada modesta: la tabla de hardware del autor indica que la versión 4-bit cabe en equipos con 16 GB de memoria unificada (MacBook Air, Mac mini) manteniendo una ventana de contexto de 32K. La cuantización no es uniforme: emplea una mezcla de precisión 4-bit/6-bit/8-bit con calibración Hessian OBS y grupos de 64, manteniendo normas, escalas y sesgos en BF16.
+El modelo base pertenece a la familia Cosmos3-Nano de NVIDIA, y la etiqueta `qwen3` en los metadatos sugiere que la arquitectura subyacente es de tipo transformer denso basada en Qwen3. El contexto declarado en la tabla de hardware es de 32K tokens. Esta ficha se centra en la variante cuantizada MLX 4-bit, que es la que se distribuye en este repositorio.
 
-La relevancia actual radica en que ofrece una alternativa de despliegue local en Mac para un modelo de la familia Cosmos de NVIDIA, con métricas de fidelidad frente a la referencia BF16 publicadas (divergencia KL y acuerdo top-1), algo que muchas cuantizaciones no documentan.
+La relevancia actual es practica: permite desplegar un modelo de texto de la familia Cosmos3-Nano en portatiles y equipos de sobremesa Apple sin GPU dedicada, con una perdida de calidad medida (KL media de 0,023283 en WikiText-2 y 92,75 % de acuerdo top-1 frente a BF16).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible explícitamente; tag `qwen3` sugiere familia Qwen3 (transformer) |
-| Parámetros totales | 8.190.735.360 (~8,2B) |
-| Parámetros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 32K (según tabla de hardware del autor) |
-| Tipos de cuantización | 4-bit/6-bit/8-bit mixta con calibración Hessian OBS, grupos afines g=64, normas/escalas/sesgos en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | other (heredada de nvidia/Cosmos3-Nano; condiciones no detalladas) |
-| Formato de pesos | safetensors (librería MLX) |
+| Arquitectura | Transformer (etiqueta `qwen3` en metadatos; detalles no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32K tokens (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | MLX 4-bit con precision mixta 4-bit/6-bit/8-bit, affine g=64, normas/escalas/sesgos en BF16, calibracion Hessian OBS |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | MLX (safetensors), tamano de repo 4,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base. Los tags de Hugging Face incluyen `qwen3`, lo que apunta a una arquitectura transformer de la familia Qwen3, pero no se confirma en el texto del autor. Tampoco se detallan datos de entrenamiento (número de tokens, composición del dataset) ni si hubo fases de RLHF o DPO. El modelo base es nvidia/Cosmos3-Nano, identificado con el hash `45666784` en la model card.
+La model card no documenta la arquitectura interna del modelo base nvidia/Cosmos3-Nano mas alla de la etiqueta `qwen3` presente en los metadatos de Hugging Face, que apunta a una arquitectura transformer de la familia Qwen3. No se proporcionan datos sobre numero de capas, dimensiones de atencion, cabezas, ni si existe atencion lineal o decodificacion especulativa.
 
-La innovación técnica destacable está en el proceso de cuantización: se aplica calibración Hessian OBS (Optimal Brain Surgeon) para asignar precisión mixta (4/6/8 bits) por capa o grupo, manteniendo normas, escalas y sesgos en BF16. El autor publica métricas de fidelidad frente a la referencia BF16 en WikiText-2 y en prosa reservada (held-out), con divergencia KL media y acuerdo top-1. No se mencionan innovaciones de decodificación especulativa ni atención lineal.
+Respecto al proceso de cuantizacion, la model card si detalla la metodologia: cuantizacion MLX en 4 bits con precision mixta (combinacion de 4, 6 y 8 bits), agrupacion affine con tamano de grupo 64, y normas, escalas y sesgos mantenidos en BF16. La calibracion se realiza mediante Hessian OBS (Optimal Brain Surgeon) y se evalua con divergencia KL en BF16 frente al modelo de referencia. No hay informacion sobre el entrenamiento original del modelo base (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y generación de texto general, heredados del modelo base (sin detalle en la model card).
-- Ejecución local en Apple Silicon mediante MLX (`mlx_lm.generate`).
-- Ventana de contexto de 32K según la tabla de hardware del autor.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponible en la información.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información.
+- Generacion de texto en modo conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo: no confirmado explicitamente en la model card; depende de las capacidades del modelo base nvidia/Cosmos3-Nano, no documentadas aqui.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidad especial: la variante esta optimizada para ejecucion en Apple Silicon mediante la libreria MLX (`mlx-lm`), con contexto de hasta 32K tokens.
 
 ## Casos de uso
 
-- Asistente de escritorio local en Mac: con 4,72 GB y encaje en 16 GB de memoria unificada, permite ejecutar un modelo de ~8B en un MacBook Air o Mac mini sin GPU dedicada, útil para asistentes de texto offline con contexto de 32K.
-- Prototipado rápido en Apple Silicon: la invocación con `mlx_lm.generate` facilita iterar sobre prompts y flujos conversacionales en un portátil antes de mover el modelo a producción.
-- Procesamiento de documentos largos: la ventana de 32K permite resumir o extraer información de informes, contratos o artículos sin trocear en exceso.
-- Generación de texto en entornos con requisitos de privacidad: al ejecutarse localmente en MLX, los datos no salen del equipo, adecuado para borradores sensibles.
-- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas permiten usar este checkpoint como referencia para medir el impacto de la cuantización 4-bit frente al 8-bit del mismo autor.
-- Integración en pipelines de desarrollo en macOS: al ser un formato MLX con safetensors, se puede incorporar en scripts de generación por lotes o herramientas CLI en equipos Apple.
-- Base para ajuste fino ligero en local: un modelo de 8B en 4-bit con contexto de 32K es un punto de partida razonable para tareas de clasificación o extracción, siempre que la licencia lo permita.
+- Asistente conversacional local en Mac: el modelo puede ejecutarse con `mlx_lm.generate` en equipos Apple Silicon desde 16 GB de memoria unificada, gestionando conversaciones multi-turno con hasta 32K tokens de contexto. Es adecuado para prototipos y uso personal sin GPU dedicada.
+- Procesamiento de documentos largos en portatil: con 32K tokens de contexto, permite resumir o extraer informacion de contratos, articulos o informes en un MacBook, manteniendo los datos en local sin enviar contenido a la nube.
+- Generacion de texto en aplicaciones de escritorio para macOS: la integracion con `mlx-lm` facilita incrustar el modelo en herramientas nativas de Apple Silicon para autocompletado, redaccion asistida o generacion de borradores.
+- Evaluacion y experimentacion con cuantizacion: el repositorio incluye metricas de fidelidad (KL y top-1 frente a BF16) que lo convierten en una referencia util para investigar el impacto de la cuantizacion 4-bit con calibracion OBS en modelos de la familia Cosmos3.
+- Despliegue en entornos con memoria limitada: al ocupar 4,72 GB en disco y caber en equipos de 16 GB, es una opcion para entornos de desarrollo donde no se dispone de GPUs NVIDIA ni de servidores dedicados.
+- Comparacion de variantes 4-bit y 8-bit: al existir una version 8-bit emparejada (Xylolabs/Cosmos3-Nano-Text-MLX-8bit), permite elegir el compromiso entre calidad (98,08 % top-1 en 8-bit frente a 92,75 % en 4-bit en WikiText-2) y consumo de memoria.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de la cuantización frente a la referencia BF16 (no benchmarks de tareas como MMLU o HumanEval):
+La model card publica metricas de fidelidad de la cuantizacion frente al modelo de referencia en BF16:
 
-| Cuantización | Tamaño | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| MLX 4-bit OBS (4/6/8-bit mixta) | 4,72 GB | 0,023283 | 92,75% | 0,019598 | 93,70% |
-| MLX 8-bit | 8,7 GB | 0,001394 | 98,08% | 0,001197 | 98,31% |
+| Xylolabs MLX 4-bit OBS | 4,72 GB | 0,023283 | 92,75 % | 0,019598 | 93,70 % |
+| Xylolabs MLX 8-bit | 8,7 GB | 0,0013939 | 98,08 % | 0,0011967 | 98,31 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 4,72 GB de pesos; el autor indica encaje con 16 GB de memoria unificada y contexto de 32K.
-- Hardware validado por el autor (todos con contexto 32K): MacBook Air / Mac mini 16 GB, MacBook Pro / Mac mini 24 GB, MacBook Pro 36 GB, MacBook Pro / Mac mini 48 GB, MacBook Pro / Mac Studio 64 GB, Mac Studio 128 GB, Mac Studio Ultra 256 GB.
-- GPU dedicadas (A100, H100, RTX 4090): no disponible; el formato MLX está orientado a Apple Silicon.
-- Cabe en GPU de consumo: sí, en equipos Apple con memoria unificada desde 16 GB; no se indica compatibilidad con GPU NVIDIA/AMD.
-- Opciones de despliegue: MLX (`mlx_lm.generate`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información.
+- Memoria unificada estimada: 4,72 GB de pesos en disco; la model card indica que cabe en equipos Apple Silicon con 16 GB de memoria unificada o superior.
+- Equipos compatibles segun la model card: MacBook Air / Mac mini (16 GB), MacBook Pro / Mac mini (24 GB), MacBook Pro (36 GB), MacBook Pro / Mac mini (48 GB), MacBook Pro / Mac Studio (64 GB), Mac Studio (128 GB) y Mac Studio Ultra (256 GB), todos con contexto de 32K tokens.
+- GPU recomendadas: Apple Silicon con memoria unificada (M-series). No aplica a GPUs NVIDIA en este formato; para CUDA habria que usar el modelo base nvidia/Cosmos3-Nano u otra cuantizacion.
+- Cabe en GPU consumer: si, en equipos Apple Silicon de gama consumer con al menos 16 GB de memoria unificada.
+- Opciones de despliegue: MLX (`mlx-lm`), con el comando `mlx_lm.generate --model Xylolabs/Cosmos3-Nano-Text-MLX-4bit --prompt "Hello"`. Otras opciones (vLLM, llama.cpp, Ollama, TGI): no disponibles para este formato MLX.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad frente a BF16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cosmos3-Nano-Text-MLX-4bit (este) | ~8,2B | 32K | 4-bit mixta MLX | other | Hugging Face |
-| Cosmos3-Nano-Text-MLX-8bit (mismo autor) | ~8,2B | 32K | 8-bit MLX | other | Hugging Face |
-| nvidia/Cosmos3-Nano (base) | ~8,2B | no disponible | BF16 | other | Hugging Face |
+| Xylolabs/Cosmos3-Nano-Text-MLX-4bit | no disponible | 32K | KL 0,0233 / top-1 92,75 % (WikiText-2) | other | MLX, 4,72 GB |
+| Xylolabs/Cosmos3-Nano-Text-MLX-8bit | no disponible | no disponible | KL 0,00139 / top-1 98,08 % (WikiText-2) | other | MLX, 8,7 GB |
+| nvidia/Cosmos3-Nano (base, BF16) | no disponible | no disponible | referencia | other | Hugging Face |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento frente a alternativas de otros autores; la comparación se limita a la fidelidad de cuantización publicada por Xylolabs.
+No se dispone de datos de modelos comparables de otros autores para esta categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `other`: las condiciones exactas no se detallan en la model card; es imprescindible revisar la licencia del modelo base nvidia/Cosmos3-Nano antes de cualquier uso comercial.
-- Idiomas soportados no declarados: no hay garantía de calidad multilingüe ni de cobertura de idiomas concretos.
-- Riesgo de alucinación inherente a los modelos generativos; no se documentan mitigaciones específicas.
-- La cuantización 4-bit introduce degradación medible: acuerdo top-1 del 92,75% en WikiText-2 frente al 98,08% del 8-bit, y KL de 0,023 frente a 0,0014.
-- Compatibilidad limitada a Apple Silicon (MLX); no es directamente desplegable en stacks CUDA estándar.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- No hay información sobre tool calling, agentes ni modo thinking, por lo que no debe asumirse su disponibilidad en producción.
-- El modelo base pertenece a la familia Cosmos de NVIDIA, cuyo enfoque original puede incluir componentes no textuales; esta cuantización se limita a texto según el pipeline declarado.
+- La cuantizacion 4-bit introduce una degradacion medible: 92,75 % de acuerdo top-1 en WikiText-2 frente a 98,08 % de la variante 8-bit; para tareas sensibles a la precision conviene evaluar la variante 8-bit o el modelo base.
+- Licencia "other": no se detallan los terminos; es necesario revisar la licencia del modelo base nvidia/Cosmos3-Nano antes de cualquier uso comercial.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento adecuado fuera de los idiomas cubiertos por el modelo base.
+- Riesgo de alucinacion: no documentado en la model card; aplican las advertencias habituales de los modelos generativos de texto.
+- Formato MLX exclusivo para Apple Silicon: no es directamente desplegable en entornos Linux/CUDA sin reconvertir.
+- El repositorio tiene 189 descargas y 0 likes, y fue creado y actualizado en diciembre de 2026; se trata de una publicacion reciente con poca validacion de la comunidad.
+- No se documentan sesgos conocidos ni limitaciones especificas de contexto o idioma.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Cosmos3-Nano-Text-MLX-4bit
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Nano
-- Cuantización 8-bit del mismo autor: https://huggingface.co/Xylolabs/Cosmos3-Nano-Text-MLX-8bit
-- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/Cosmos3-Nano-Text-MLX-4bit/blob/main/BENCHMARKS.md
+- Variante 8-bit: https://huggingface.co/Xylolabs/Cosmos3-Nano-Text-MLX-8bit
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/cosmos3-nano-text-mlx-4bit/
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de Xylolabs (assets referenciados): https://github.com/XylolabsInc/tensix-bfp-gptq

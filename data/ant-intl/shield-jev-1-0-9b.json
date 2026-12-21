@@ -26,9 +26,9 @@
     "base_model:finetune:baselabs/elephant-1",
     "region:us"
   ],
-  "likes": 42,
-  "downloads_30d": 91,
-  "trending_score": 12,
+  "likes": 46,
+  "downloads_30d": 105,
+  "trending_score": 15,
   "parameters": 9409813744,
   "parameters_human": "9.41B",
   "storage_bytes": 18853993148,

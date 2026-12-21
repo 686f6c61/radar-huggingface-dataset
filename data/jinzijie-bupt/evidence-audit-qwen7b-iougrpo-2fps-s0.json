@@ -5,7 +5,7 @@
   "author": "jinzijie-bupt",
   "url": "https://huggingface.co/jinzijie-bupt/evidence-audit-qwen7b-iougrpo-2fps-s0",
   "created_at": "2026-11-21T06:11:29.000Z",
-  "updated_at": "2026-11-24T06:45:36.000Z",
+  "updated_at": "2026-12-18T11:05:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

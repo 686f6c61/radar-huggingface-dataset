@@ -2,102 +2,107 @@
 
 ## Resumen
 
-Ministral-3-14B-Instruct-2512-MLX-4bit es una cuantizacion en 4 bits del modelo mistralai/Ministral-3-14B-Instruct-2512-BF16, publicada por Xylolabs para su ejecucion en Apple Silicon mediante la libreria MLX. Se trata, por tanto, de un artefacto derivado: el modelo original es un transformer denso de Mistral AI de aproximadamente 13.500 millones de parametros, y esta version reduce su huella en disco hasta 7,82 GB manteniendo una fidelidad alta respecto a la referencia BF16.
+Ministral-3-14B-Instruct-2512-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Ministral-3-14B-Instruct-2512-BF16 de Mistral AI, publicada por Xylolabs. El modelo base tiene 14 mil millones de parametros y esta orientado a generacion de texto conversacional e instrucciones. Esta version concreta esta disenada para ejecutarse en Apple Silicon mediante el framework MLX, con pesos en formato safetensors y una mezcla de precisiones (4, 6 y 8 bits) calibrada con el metodo Hessian OBS.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo de clase 14B en Macs con memoria unificada de 16 GB en adelante, con una ventana de contexto de 32K segun la tabla de hardware del autor. El proceso de cuantizacion emplea una mezcla de precisiones (4, 6 y 8 bits con affine group size 64 y normales, escalas y sesgos en BF16) calibrada con el metodo Hessian OBS, lo que se traduce en una divergencia KL media de 0,028965 frente al BF16 en WikiText-2 y una concordancia top-1 del 91,38 %.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 14B en equipos Apple con 16 GB de memoria unificada, algo inviable con los pesos BF16 originales (que superarian los 28 GB). El repositorio ocupa 7,8 GB y la model card reporta una divergencia KL media de 0,028965 frente a la referencia BF16 en WikiText-2, con una tasa de acuerdo top-1 del 91,38 %.
 
-Al estar cuantizado solo para MLX, no es un sustituto directo del modelo original en entornos CUDA o en servidores Linux con GPU. Su nicho es la inferencia local en macOS, donde compite con otras cuantizaciones GGUF o con el propio modelo en 8 bits del mismo autor.
+Es importante senalar que esta ficha se basa en la informacion disponible del repositorio de cuantizacion; muchos detalles del modelo base (datos de entrenamiento, benchmarks estandar, idiomas) no estan presentes en la informacion proporcionada y se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (mistral3, segun tags del repo) |
-| Parametros totales | 13.506.073.600 (13,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K (segun tabla de hardware del autor) |
-| Tipos de cuantizacion | 4-bit/6-bit/8-bit mixtos (affine g=64, BF16 en normales/escalas/sesgos); existe variante 8-bit del mismo autor |
+| Arquitectura | Transformer (mistral3, segun tags del repositorio) |
+| Parametros totales | 14B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32K (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | 4-bit/6-bit/8-bit mixta (afina g=64, normas/escalas/sesgos en BF16); cuantizacion OBS con calibracion Hessian |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria mlx |
-| Tamano del repo | 7,8 GB |
-| Modelo base | mistralai/Ministral-3-14B-Instruct-2512-BF16 (revision e4cc0348) |
-| Fecha de publicacion | 2026-12-03 (actualizado 2026-12-06) |
-| Descargas / likes | 94 / 0 |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX, libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer denso de la familia Ministral 3 de Mistral AI, identificado en los tags como mistral3. Esta version no aporta cambios arquitectonicos: es una cuantizacion post-entrenamiento del checkpoint BF16 original. El autor no detalla en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base; esa informacion corresponderia a la model card de mistralai, que no se incluye en la informacion proporcionada.
+La arquitectura del modelo base es de tipo transformer, identificada en los tags del repositorio como "mistral3". No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones de atencion, mecanismos de atencion (por ejemplo, atencion lineal o sliding window), ni sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO). Tampoco se indica si el modelo emplea decodificacion especulativa u otras optimizaciones de inferencia.
 
-La innovacion tecnica de esta publicacion esta en el proceso de cuantizacion: se aplica una calibracion Hessian OBS con precisiones mixtas (4, 6 y 8 bits segun la sensibilidad de cada capa), manteniendo normales, escalas y sesgos en BF16 y usando un group size de 64. El autor reporta la fidelidad resultante mediante divergencia KL media y concordancia top-1 frente a la referencia BF16, evaluadas sobre WikiText-2 y sobre prosa reservada (held-out). El repositorio incluye un BENCHMARKS.md con la comparacion completa frente a otras cuantizaciones.
+La innovacion tecnica destacable de esta version concreta es el proceso de cuantizacion: se aplica una cuantizacion mixta de 4, 6 y 8 bits con calibracion basada en el metodo Hessian OBS (Optimal Brain Surgeon), manteniendo normas, escalas y sesgos en BF16. La model card reporta metricas de fidelidad frente a la referencia BF16: divergencia KL media de 0,028965 y acuerdo top-1 del 91,38 % en WikiText-2, y 0,023139 de KL con 92,43 % de acuerdo top-1 en prosa reservada (held-out). Para comparar, la version de 8 bits del mismo autor obtiene 0,013054 de KL y 95,48 % de acuerdo top-1 en WikiText-2.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de instrucciones, heredada del modelo base Instruct.
-- Razonamiento y matematicas de nivel medio-alto, propio de un modelo denso de 14B.
-- Generacion de codigo, segun las capacidades declaradas para el modelo base.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta cuantizacion.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas en la informacion disponible.
-- Capacidades multilingues: no disponibles; los idiomas no se listan en el repo.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
-- Ejecucion nativa en Apple Silicon via MLX, con integracion en `mlx_lm`.
+- Generacion de texto conversacional e instrucciones (pipeline text-generation, tags conversational).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Instruct, aunque no se detallan en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (los idiomas no estan listados).
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Ejecucion optimizada en Apple Silicon mediante MLX (ml-explore/mlx-lm).
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS: el modelo puede mantener dialogos multi-turno con hasta 32K tokens de contexto en un MacBook con 16 GB de memoria unificada, sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Generacion de codigo en el editor: con 13,5B parametros y licencia Apache 2.0, puede integrarse en extensiones de IDE o asistentes de terminal que corran enteramente en el portatil, sin depender de APIs externas.
-- Procesamiento de documentos largos: la ventana de 32K permite resumir o extraer informacion de informes, contratos o articulos de decenas de paginas en una sola pasada, algo util para flujos de trabajo offline.
-- Prototipado e investigacion en MLX: sirve como referencia para comparar tecnicas de cuantizacion (OBS, precisiones mixtas) sobre un modelo denso de 14B, ya que el autor publica metricas de divergencia KL y top-1 reproducibles.
-- Automatizacion de tareas de texto en pipelines locales: clasificacion, reescritura, traduccion o generacion de borradores dentro de scripts en Python con `mlx_lm`, apropiado cuando no se quiere depender de servicios en la nube.
-- Evaluacion de calidad de cuantizaciones: el par 4-bit/8-bit del mismo autor permite medir el impacto de la compresion en tareas concretas antes de decidir que variante desplegar en produccion.
-- Educacion y demos: al caber en hardware de consumo Apple, es util para talleres y cursos donde se ensena inferencia local de LLMs sin GPU dedicada.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con una ventana de contexto de 32K tokens, ejecutandose integramente en un MacBook Air o Mac mini con 16 GB de memoria unificada, sin necesidad de conexion a la nube.
+- Generacion de codigo en entornos de desarrollo locales: al ser una cuantizacion 4-bit de un modelo Instruct de 14B, es adecuado para autocompletado y generacion de codigo en IDE sobre Apple Silicon, manteniendo la privacidad del codigo fuente.
+- Prototipado rapido de aplicaciones de IA en portatiles: desarrolladores que necesitan probar prompts y flujos conversacionales sin acceso a GPU dedicada pueden usar `mlx_lm.generate` directamente desde linea de comandos.
+- Procesamiento de documentos largos: con 32K de contexto, el modelo puede resumir o extraer informacion de documentos extensos en local, util para analisis de contratos o informes en equipos con 24 GB o mas de memoria unificada.
+- Inferencia offline en entornos sin conectividad: al ejecutarse localmente con MLX, es util en escenarios de campo o entornos aislados donde no se permite enviar datos a servicios externos.
+- Evaluacion comparativa de cuantizaciones: investigadores pueden usar esta version junto con la de 8 bits del mismo autor para medir el impacto de la cuantizacion en tareas concretas, gracias a las metricas KL y top-1 publicadas.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de la cuantizacion (no benchmarks de tareas como MMLU o HumanEval):
+La model card proporciona metricas de fidelidad de la cuantizacion frente a la referencia BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K):
 
-| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| MLX 4-bit OBS (esta ficha) | 7,82 GB | 0,028965 | 91,38 % | 0,023139 | 92,43 % |
-| MLX 8-bit (mismo autor) | 14,35 GB | 0,013054 | 95,48 % | 0,007901 | 96,58 % |
+| Xylolabs MLX 4-bit OBS | 7,82 GB | 0,028965 | 91,38 % | 0,023139 | 92,43 % |
+| Xylolabs MLX 8-bit | 14,35 GB | 0,013054 | 95,48 % | 0,007901 | 96,58 % |
 
 No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el repo ocupa 7,82 GB en disco; se necesita memoria unificada suficiente para pesos mas cache KV. El autor indica que funciona desde 16 GB en MacBook Air o Mac mini.
-- GPU recomendadas: exclusivamente Apple Silicon (M1/M2/M3/M4 y variantes Pro/Max/Ultra). No es compatible con CUDA ni con GPUs NVIDIA.
-- Cabe en GPU de consumo: si, en cualquier Mac con 16 GB o mas de memoria unificada; el autor lista configuraciones desde 16 GB hasta 256 GB, todas con contexto de 32K.
-- Opciones de despliegue: `mlx_lm` (comando `mlx_lm.generate`), y por extension el ecosistema MLX (mlx-lm, MLX LM server). No es compatible con vLLM, llama.cpp, Ollama ni TGI, que esperan formatos GGUF o safetensors de PyTorch.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: el repositorio ocupa 7,8 GB; la model card indica que cabe en equipos Apple con 16 GB de memoria unificada con contexto de 32K.
+- GPU recomendadas: Apple Silicon (MacBook Air, MacBook Pro, Mac mini, Mac Studio, Mac Studio Ultra), segun la tabla de hardware de la model card.
+- Cabe en consumer GPU: si, en equipos Apple con 16 GB o mas de memoria unificada. No se proporciona informacion sobre GPUs NVIDIA.
+- Opciones de despliegue: MLX (ml-explore/mlx-lm) mediante `mlx_lm.generate`. No se indica soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+
+Tabla de hardware de la model card:
+
+| Hardware | Memoria unificada | Ajuste | Contexto |
+|---|---:|---|---:|
+| MacBook Air / Mac mini | 16 GB | Ministral-3-14B-Instruct-2512-MLX-4bit | 32K |
+| MacBook Pro / Mac mini | 24 GB | Ministral-3-14B-Instruct-2512-MLX-4bit | 32K |
+| MacBook Pro | 36 GB | Ministral-3-14B-Instruct-2512-MLX-4bit | 32K |
+| MacBook Pro / Mac mini | 48 GB | Ministral-3-14B-Instruct-2512-MLX-4bit | 32K |
+| MacBook Pro / Mac Studio | 64 GB | Ministral-3-14B-Instruct-2512-MLX-4bit | 32K |
+| Mac Studio | 128 GB | Ministral-3-14B-Instruct-2512-MLX-4bit | 32K |
+| Mac Studio Ultra | 256 GB | Ministral-3-14B-Instruct-2512-MLX-4bit | 32K |
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
-|---|---|---:|---|---|---|
-| Xylolabs Ministral-3-14B MLX 4-bit (esta ficha) | 13,5B | 32K | MLX safetensors | Apache 2.0 | 7,82 GB, KL 0,0290 en WikiText-2 |
-| Xylolabs Ministral-3-14B MLX 8-bit | 13,5B | 32K | MLX safetensors | Apache 2.0 | 14,35 GB, KL 0,0131, top-1 95,48 % |
-| mistralai Ministral-3-14B-Instruct-2512-BF16 | 13,5B | no disponible | safetensors BF16 | Apache 2.0 | Referencia sin cuantizar; requiere ~27 GB |
-| Otras cuantizaciones GGUF del mismo base | 13,5B | segun runtime | GGUF (llama.cpp/Ollama) | Apache 2.0 | Compatibles con CUDA y CPU; no evaluadas en la informacion disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Ministral-3-14B-Instruct-2512-MLX-4bit | 14B (sin verificar) | 32K | MLX safetensors 4-bit | apache-2.0 | Hugging Face (297 descargas) |
+| Xylolabs/Ministral-3-14B-Instruct-2512-MLX-8bit | 14B (sin verificar) | 32K | MLX safetensors 8-bit | apache-2.0 | Hugging Face |
+| mistralai/Ministral-3-14B-Instruct-2512-BF16 | 14B (sin verificar) | no disponible | BF16 safetensors | apache-2.0 | Hugging Face |
 
-La comparacion con modelos de otros fabricantes (por ejemplo, Llama 3.1 8B o Qwen2.5 14B) no esta disponible en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base disponibles en la informacion proporcionada. No se dispone de datos de benchmarks de tareas para comparar con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion, no un modelo nuevo: hereda los sesgos, alucinaciones y limitaciones del checkpoint base de Mistral AI, que no se documentan en esta model card.
-- La perdida de fidelidad es medible: 0,028965 de KL y 91,38 % de top-1 en WikiText-2 implican que aproximadamente 1 de cada 12 tokens predichos difiere del BF16; en tareas sensibles a la precision (codigo, matematicas) conviene validar antes de desplegar.
-- Solo funciona en Apple Silicon con MLX; no hay soporte para CUDA, ROCm ni CPU generica, lo que limita su uso en servidores.
-- El contexto de 32K es el que declara el autor para esta cuantizacion; no se confirma si el modelo base soporta ventanas mayores ni como se comporta mas alla de 32K.
-- Idiomas soportados no documentados en el repo; no se puede garantizar calidad multilingue sin evaluacion propia.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos del modelo base de Mistral AI por si imponen condiciones adicionales.
-- El repo tiene muy poca traccion (94 descargas, 0 likes) y fue publicado en diciembre de 2026; no hay evidencia de uso en produccion ni validacion independiente de las metricas.
-- No se confirma soporte de tool calling, agentes ni modo thinking en esta variante cuantizada.
+- La cuantizacion a 4 bits introduce perdida de fidelidad: 0,028965 de divergencia KL y 91,38 % de acuerdo top-1 en WikiText-2 frente a BF16, lo que puede degradar tareas sensibles a precision.
+- No se dispone de informacion sobre sesgos conocidos del modelo base ni sobre su comportamiento en idiomas distintos del ingles.
+- Riesgo de alucinacion: no se proporcionan datos especificos; se aplican las limitaciones generales de los modelos de lenguaje.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el modelo base y sus condiciones deben verificarse en el repositorio de Mistral AI.
+- El modelo esta orientado exclusivamente a Apple Silicon con MLX; no es directamente desplegable en GPUs NVIDIA ni en frameworks como vLLM o llama.cpp.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano exacto de pesos ni la VRAM a partir de el.
+- El repositorio tiene pocas descargas (297) y 0 likes, por lo que la validacion comunitaria es limitada.
+- La model card no documenta los datos de entrenamiento del modelo base, lo que dificulta evaluar riesgos de contaminacion o sesgos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-MLX-4bit
-- Variante 8-bit del mismo autor: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-MLX-8bit
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
-- Repositorio del autor (herramientas de cuantizacion): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md del repo: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-MLX-4bit/blob/main/BENCHMARKS.md
-- Libreria MLX: https://github.com/ml-explore/mlx
+- Variante 8-bit: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-MLX-8bit
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/ministral-3-14b-instruct-2512-mlx-4bit/
+- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
+- Repositorio Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq

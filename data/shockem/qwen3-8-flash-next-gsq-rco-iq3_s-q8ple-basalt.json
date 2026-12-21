@@ -5,7 +5,7 @@
   "author": "Shockem",
   "url": "https://huggingface.co/Shockem/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Q8PLE-Basalt",
   "created_at": "2026-10-27T16:35:00.000Z",
-  "updated_at": "2026-11-28T03:30:53.000Z",
+  "updated_at": "2026-12-20T06:01:35.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -23,8 +23,8 @@
     "license:other",
     "region:us"
   ],
-  "likes": 4,
-  "downloads_30d": 3466,
+  "likes": 5,
+  "downloads_30d": 3449,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Find Cheap Flights Worldwide & Book Your Ticket - Google",
-      "url": "https://www.google.com/travel/flights",
-      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals, …"
-    },
-    {
-      "title": "Find Cheap Flights Worldwide and Book your Ticket - Google",
-      "url": "https://www.google.gg/travel/flights",
-      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals …"
-    }
-  ]
+  "sources": []
 }

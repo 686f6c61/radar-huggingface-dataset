@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Bienenelfe-Mini-i1-GGUF",
   "created_at": "2026-12-13T15:21:13.000Z",
-  "updated_at": "2026-12-19T17:28:19.000Z",
+  "updated_at": "2026-12-20T18:22:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 3550,
+  "downloads_30d": 4667,
   "trending_score": 0,
   "parameters": 11924513024,
   "parameters_human": "11.92B",

@@ -5,7 +5,7 @@
   "author": "Shockem",
   "url": "https://huggingface.co/Shockem/Qwen3.8-Flash-Next-UD-IQ3_XXS-Q8PLE-Basalt",
   "created_at": "2026-11-04T18:55:52.000Z",
-  "updated_at": "2026-11-28T03:30:53.000Z",
+  "updated_at": "2026-12-20T06:01:36.000Z",
   "license": "qwen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 2585,
+  "downloads_30d": 2590,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

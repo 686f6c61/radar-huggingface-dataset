@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Nemotron-3-Nano-4B-DEEPX",
   "created_at": "2026-12-17T19:20:34.000Z",
-  "updated_at": "2026-12-17T19:35:39.000Z",
+  "updated_at": "2026-12-21T02:54:36.000Z",
   "license": "nvidia-nemotron-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

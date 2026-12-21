@@ -2,99 +2,105 @@
 
 ## Resumen
 
-qwen35-2b-muesli-cleanup-v15-mlx-8bit es un ajuste fino especializado del modelo Qwen/Qwen3.5-2B desarrollado por Muesli-HQ para la limpieza de transcripciones de dictado en la aplicación macOS Muesli. El modelo recibe la salida cruda de un sistema de reconocimiento automático del habla (ASR) y, opcionalmente, contexto de la pantalla (aplicación enfocada, texto seleccionado, OCR), y devuelve el texto que el hablante habría escrito: corrige errores de reconocimiento, elimina muletillas, aplica autocorrecciones explícitas e implícitas, formatea correos y listas, y normaliza números, importes, identificadores y términos técnicos.
+`Muesli-HQ/qwen35-2b-muesli-cleanup-v15-mlx-8bit` es un ajuste fino completo de `Qwen/Qwen3.5-2B` especializado en limpieza de transcripciones de dictado por voz. Su tarea no es conversar ni razonar de forma general, sino recibir la salida cruda de un sistema de speech-to-text (opcionalmente acompanada de contexto de la aplicacion en pantalla) y devolver el texto que el hablante habria escrito: corrige errores claros de reconocimiento, elimina muletillas, aplica autocorrecciones explicitas e implicitas, da formato a correos y listas y normaliza numeros, importes, identificadores, telefonos y terminos tecnicos.
 
-Se trata de un modelo de 1.881.825.088 parámetros (2B) basado en la arquitectura Qwen3.5 (decoder transformer de texto, sin torre de visión), convertido a formato MLX de 8 bits por grupos de 64 (afín) mediante `MLXLMCommon.convert` de mlx-swift-lm. El repositorio ocupa 2,0 GB y la licencia es Apache 2.0, lo que permite uso comercial. El modelo está pensado para ejecución local en dispositivos Apple (on-device), lo que resulta relevante para aplicaciones de dictado que requieren baja latencia y privacidad de datos.
+Lo publica Muesli-HQ, el equipo de Muesli, una aplicacion de dictado para macOS, y esta distribuido en formato MLX cuantizado a 8 bits (afin, grupo 64, 1,9 GB), pensado para ejecucion local en Apple Silicon. La relevancia practica esta en que demuestra que un modelo de 2B de parametros, ajustado con datos sinteticos verificados por modelos jueces, puede superar ampliamente a la salida cruda del ASR en una tarea acotada, con latencias de alrededor de 1,5 s por fila en un Apple M5.
 
-La relevancia actual radica en su enfoque de producto: no es un modelo conversacional general, sino una tarea de transformación textual acotada con prompt fijo y decodificación greedy. Según la model card, alcanza un 1,01 % de WER y un 45,3 % de coincidencia exacta en su conjunto de prueba held-out de 258 filas, y un 64,9 % de clips sin ediciones en el split público de Voice Arena Dictation Bench.
+El modelo esta entrenado y documentado solo para ingles, con licencia Apache 2.0 y un prompt de inferencia muy estricto que debe reproducirse literalmente para obtener los resultados publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3.5 text-only, tipo `qwen3_5_text`, sin vision tower) |
-| Parametros totales | 1.881.825.088 (~2B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (entrenamiento con max length 2.048) |
-| Tipos de cuantizacion | 8-bit afín, group size 64 (build MLX); pesos bf16 completos en repo separado |
-| Idiomas soportados | en (solo ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX, 8-bit); repo bf16 separado |
+| Arquitectura | Transformer decoder-only de texto (tipo `qwen3_5_text`, sin torre de vision), base Qwen3.5-2B |
+| Parametros totales | No disponible (la model card no declara el recuento; el recuento de la plataforma esta sin verificar y no debe usarse para inferir tamano) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el entrenamiento uso longitud maxima de 2.048 tokens; la model card no declara la ventana de inferencia) |
+| Tipos de cuantizacion | MLX 8-bit afin, group size 64 (1,9 GB); existe version bf16 en `Muesli-HQ/qwen35-2b-muesli-cleanup-v15-bf16` |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato MLX), libreria `mlx`; conversion realizada en Swift con `MLXLMCommon.convert` (mlx-swift-lm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder transformer de la familia Qwen3.5 en su variante solo texto (`qwen3_5_text`), es decir, sin torre de visión. Se ha convertido a MLX de 8 bits con cuantización afín y tamaño de grupo 64, generando un artefacto de 1,9 GB optimizado para mlx-swift-lm 3.32.3 o superior. El repositorio incluye también la referencia a los pesos en bf16 completos.
+El modelo es un ajuste fino completo de todos los pesos de `Qwen/Qwen3.5-2B`, el decoder de texto de la familia Qwen3.5 (sin torre de vision). El entrenamiento se hizo con transformers 5.20, pesos maestros en fp32, AdamW, learning rate 1e-5 con 200 pasos de warmup, batch efectivo de 16, longitud maxima de 2.048 y funcion de perdida calculada solo sobre la respuesta. Una epoca equivale a 10.647 pasos en una unica A100, unas 4,6 horas. La perdida final de evaluacion fue 0,161, aunque la model card advierte que el split de evaluacion conserva objetivos de estilo antiguo y no es comparable con las perdidas de la version v14.
 
-El entrenamiento consistió en un ajuste fino completo de todos los pesos desde Qwen/Qwen3.5-2B (transformers 5.20, pesos maestros en fp32, AdamW, lr 1e-5 con 200 pasos de calentamiento, batch efectivo 16, longitud máxima 2.048, pérdida solo sobre la respuesta). Una época equivale a 10.647 pasos en una A100 (4,6 h), con pérdida final de evaluación de 0,161. Los datos, denominados blend-v15, suman 170.350 pares de limpieza que cubren correo, chat, documentos, prompts de agentes de IA, código, hojas de cálculo y diapositivas, cajas de búsqueda y dictados largos. Fueron generados por modelos abiertos en Fireworks (DeepSeek, MiniMax) y Claude, y verificados por jueces de otra familia (GLM 5.3, Kimi K3/K3.1). Respecto a blend-v14, se reescribieron y reverificaron unos 18.000 objetivos y se añadieron 15.354 filas nuevas para las reglas revisadas. No se usaron clips ni texto de Voice Arena en el entrenamiento.
+Los datos de entrenamiento son **blend-v15**, con 170.350 pares de limpieza que cubren correo, chat, documentos, prompts para agentes de IA, codigo, hojas de calculo y presentaciones, cajas de busqueda y dictados largos. Las filas se generaron con modelos abiertos en Fireworks (DeepSeek, MiniMax) y con Claude, y se validaron con modelos jueces de otra familia (GLM 5.3, Kimi K3/K3.1). Respecto a blend-v14 se reescribieron y reverificaron unos 18.000 objetivos y se anadieron 15.354 filas nuevas para reglas nuevas: listas en correos y prompts de IA, maquetacion de correo, parrafos en dictados largos, conservacion de marcadores discursivos, autocorrecciones implicitas, eliminacion del "like" aproximativo, formatos de moneda, identificadores, telefonos y terminos tecnicos, y reparacion de ciertos errores de ASR. No se uso ningun clip ni texto de Voice Arena en el entrenamiento.
+
+El prompt de inferencia forma parte de la especificacion: un unico turno de usuario, sin mensaje de sistema, decodificacion greedy (temperatura 0, `top_k=1`, sin penalizacion de repeticion), maximo de 1.024 tokens nuevos y parada en `<|im_end|>`. El texto del usuario es `SYSTEM_PROMPT + "\n\n" + CONTEXT_BLOCK + transcript`, con un bloque `<APP-CONTEXT>` opcional limitado a 1.200 caracteres. La model card indica que el modelo emite etiquetas think vacias en el prompt de entrenamiento.
 
 ## Capacidades
 
-- Limpieza de transcripciones ASR: corrección de errores evidentes de reconocimiento, eliminación de muletillas (um, uh, like) y aplicación de borrados tipo "scratch that".
-- Aplicación de autocorrecciones explícitas e implícitas: por ejemplo, "ten requests a minute, make that five" pasa a "5 requests a minute".
-- Formateo de correos: línea de saludo, párrafos y despedida.
-- Conversión de enumeraciones en listas: cuando se dictan tres o más tareas o elementos separados, genera listas en notas, correos, prompts de IA y chat de trabajo; mantiene los mensajes personales en prosa.
-- Normalización de números, importes, identificadores, teléfonos y términos técnicos con el formato escrito: "PR #4821", "$2,400", "(312) 555-0147", "v5".
-- Uso de contexto de pantalla opcional (`<APP-CONTEXT>`: aplicación enfocada, campo de documento, texto OCR) para resolver errores de transcripción, nombres y acrónimos, sin copiar el contexto a la salida.
-- Generación de texto y conversación en ingles dentro del pipeline `text-generation`.
-- No soporta tool calling ni function calling de forma nativa según la informacion disponible; es una tarea de transformación textual con prompt fijo.
+- Generacion de texto orientada a limpieza de transcripciones de speech-to-text, no a conversacion general.
+- Correccion de errores evidentes de reconocimiento de voz, incluidos ciertos errores de ASR documentados en blend-v15.
+- Eliminacion de muletillas ("um", "uh", "like" aproximativo) y aplicacion de borrados explicitos tipo "scratch that".
+- Aplicacion de autocorrecciones explicitas e implicitas ("ten requests a minute, make that five" pasa a "5 requests a minute").
+- Maquetacion de correos: linea de saludo, parrafos y despedida.
+- Conversion de enumeraciones de tres o mas elementos en listas con vinetas o numeradas en notas, correos, prompts de IA y chat de trabajo, manteniendo los mensajes personales en prosa.
+- Normalizacion de numeros, importes, identificadores, telefonos y terminos tecnicos al formato escrito ("PR #4821", "$2,400", "(312) 555-0147", "v5").
+- Uso opcional de contexto de pantalla (aplicacion enfocada, documento, URL, texto seleccionado, OCR) para resolver nombres, siglas y errores de transcripcion, sin copiar ese contexto a la salida.
+- No soporta tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso segun la informacion disponible.
 
 ## Casos de uso
 
-- Dictado en macOS: integración en la aplicación Muesli para convertir la salida cruda de ASR en texto listo para insertar en el campo activo, con latencia mediana de 1,46 s por fila en un Apple M5 con MLX 8-bit.
-- Redacción de correos por voz: el modelo estructura saludo, párrafos y despedida a partir de un dictado desordenado, adecuado para usuarios que redactan correo hablando.
-- Notas y listas de tareas: convierte enumeraciones dictadas en listas con viñetas cuando hay tres o más elementos, manteniendo prosa en mensajes personales.
-- Prompts para agentes de IA: limpia y estructura dictados destinados a herramientas de IA, aplicando listas y formato cuando el usuario enumera requisitos.
-- Chat de trabajo: normaliza identificadores técnicos, números de ticket y términos de código ("PR #4821", "v5") en conversaciones de equipo.
-- Dictado largo en documentos: produce párrafos coherentes para dictados extensos, con corrección de muletillas y autocorrecciones sin parafrasear el contenido original.
-- Transcripción asistida con contexto de pantalla: usa el texto OCR y el campo enfocado para resolver nombres propios o acrónimos mal reconocidos por el ASR, útil en aplicaciones con terminología específica.
+- Limpieza de dictado en una aplicacion de escritorio: integrado en Muesli (macOS), el modelo recibe la transcripcion cruda del ASR y el contexto de la aplicacion enfocada, y devuelve el texto listo para insertar. Es el caso de uso principal y el unico para el que fue entrenado.
+- Redaccion de correos por voz: con el bloque `<APP-CONTEXT>` indicando la aplicacion de correo y el campo enfocado, el modelo aplica saludo, parrafos y despedida cuando el dictado lo implica, y convierte enumeraciones en listas.
+- Notas y documentos con listas: al dictar tres o mas tareas o elementos en una nota o documento, el modelo produce listas con vinetas o numeradas; en mensajes personales conserva la prosa.
+- Prompts para agentes de IA dictados: normaliza identificadores, versiones y nombres tecnicos ("v5", "PR #4821") y estructura en listas las instrucciones enumeradas.
+- Chat de trabajo (Slack, Teams y similares): corrige terminos tecnicos y siglas usando el contexto de pantalla, manteniendo la formulacion original del hablante.
+- Relleno de formularios y cajas de busqueda: dictado de telefonos, importes y codigos con formato escrito exacto, donde la precision de la normalizacion es critica.
+- Dictado largo en documentos: divide en parrafos los dictados extensos y conserva los marcadores discursivos, con un limite practico de 1.024 tokens nuevos por peticion.
+- Correccion de autocorrecciones en tiempo real: el hablante rectifica a mitad de frase y el modelo sustituye el valor anterior por el corregido.
 
 ## Benchmarks y rendimiento
 
-| Modelo | v15 held-out (258): WER % / exact % | Mediana s/fila | Voice Arena (151 clips): ZER % / AMEND % |
+Resultados publicados por el autor para la build MLX 8-bit, una peticion cada vez, en un Apple M5:
+
+| Modelo | v15 held-out (258 filas): WER % / exact % | Mediana s/fila | Voice Arena (151 clips): ZER % / AMEND % |
 |---|---|---|---|
 | Este modelo (v15) | 1,01 / 45,3 | 1,46 | 64,9 / 0,92 |
-| Qwen3.5 2B v14 (release anterior) | 3,38 / 19,0 | 1,53 | 64,2 / 0,92 |
-| Qwen3.5 0.8B v14 (release anterior) | 4,00 / 17,8 | 0,71 | 57,6 / 1,42 |
-| ASR crudo, sin limpieza | no disponible | no disponible | 54,3 / 1,23 |
+| Qwen3.5 2B v14 (version anterior) | 3,38 / 19,0 | 1,53 | 64,2 / 0,92 |
+| Qwen3.5 0.8B v14 (version anterior) | 4,00 / 17,8 | 0,71 | 57,6 / 1,42 |
+| ASR crudo, sin limpieza | - | - | 54,3 / 1,23 |
 
-Notas de la model card: el conjunto v15 held-out consta de 258 filas en 11 categorías, escritas por Kimi K3.1 Pro, aceptadas por GLM 5.3 y filtradas por una revisión estricta de Claude (258 de 417); no son dictados reales de usuarios. Voice Arena usa solo el split público (151 de 761 clips) con transcripciones Parakeet y un único juez Claude Opus 5.5, con intervalos del 95 % agrupados por hablante de aproximadamente ±7 puntos ZER. La velocidad se midió con MLX Swift 8-bit en un Apple M5 con prompts de ~550 tokens.
+Notas metodologicas de la model card: el conjunto v15 held-out tiene 258 filas en 11 categorias (autocorrecciones implicitas, codigo y tecnologia, maquetacion de correo, mensajes personales, numeros e identificadores hablados, chat de trabajo, texto largo, enumeraciones que siguen en prosa, listas sin indicacion explicita, prompts de IA y notas), escritas por Kimi K3.1 Pro, aceptadas por GLM 5.3 y filtradas por una revision estricta de Claude (258 de 417); no son dictados reales de usuarios. Voice Arena Dictation Bench usa solo el split publico (151 de 761 clips, no es un envio al leaderboard), con transcripciones de Parakeet y sin contexto de pantalla, evaluado con un unico juez Claude Opus 5.5 en lugar de la mayoria 3-de-5 del leaderboard. ZER es el porcentaje de clips sin ediciones; AMEND es la proporcion de caracteres editados por el juez. Los intervalos de confianza al 95% agrupados por hablante son de aproximadamente +/-7 puntos de ZER.
 
 ## Requisitos de hardware
 
-- VRAM/espacio estimado: el artefacto MLX 8-bit ocupa 1,9 GB, por lo que la inferencia cabe holgadamente en memoria unificada de equipos Apple.
-- GPU recomendadas: el formato es MLX, orientado a Apple Silicon (M-series); la model card cita un Apple M5 para las mediciones. Para GPUs NVIDIA no se proporciona build compatible en la informacion disponible.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos ~2-3 GB de memoria disponible para el modelo.
-- Opciones de despliegue: mlx-swift-lm 3.32.3 o superior (tipo `qwen3_5_text`); el mlx-lm de Python publicado (0.32.2) no registra `qwen3_5_text`. Con swift-transformers <= 1.3.2 hay que mapear `tokenizer_class` `Qwen3_5Tokenizer` a `Qwen2Tokenizer`.
-- Latencia y throughput: mediana de 1,46 s por fila en el conjunto held-out v15 (~550 tokens de prompt) con MLX Swift 8-bit en un Apple M5, una petición a la vez.
-- Advertencia técnica: en mlx-swift 0.33 el kernel de atención Metal `attention_nax_dsplit` falló al compilar en algunos prompts largos (un bloque de 40 filas de un test de prompts largos de IA) y detuvo el proceso; no se observó con los builds de 0.8B ni LFM3.
+- VRAM/espacio en disco: aproximadamente 1,9 GB para los pesos MLX 8-bit (repo de 2,0 GB); la version bf16 ocupa mas, sin cifra publicada.
+- GPU recomendadas: el formato MLX esta orientado a Apple Silicon (la medicion publicada se hizo en un Apple M5 Mac). No hay datos de rendimiento en GPU NVIDIA.
+- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon por el tamano de 1,9 GB; no hay datos para GPU de consumo NVIDIA con este formato.
+- Opciones de despliegue: mlx-swift-lm 3.32.3 o superior (tipo de modelo `qwen3_5_text`). La version publicada de mlx-lm para Python (0.32.2) no registra `qwen3_5_text`. Con swift-transformers <= 1.3.2 hay que mapear `tokenizer_class` `Qwen3_5Tokenizer` a `Qwen2Tokenizer` (mismo BPE a nivel de byte).
+- Latencia y throughput: mediana de 1,46 s por fila con prompts de ~550 tokens en un Apple M5, una peticion a la vez. No hay datos de throughput por lotes.
+- Caveat de runtime: en mlx-swift 0.33 el kernel Metal de atencion `attention_nax_dsplit` fallo al compilar en algunos prompts largos (la model card cita un bloque de 40 filas de un prompt largo de IA; el texto esta cortado en la informacion disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER v15 held-out | ZER Voice Arena | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (v15, MLX 8-bit) | ~2B | no disponible | 1,01 % | 64,9 % | apache-2.0 | Hugging Face (MLX) |
-| Qwen3.5 2B v14 | ~2B | no disponible | 3,38 % | 64,2 % | apache-2.0 | Hugging Face |
-| Qwen3.5 0.8B v14 | ~0,8B | no disponible | 4,00 % | 57,6 % | apache-2.0 | Hugging Face |
-| ASR crudo sin limpieza | no aplica | no aplica | no disponible | 54,3 % | no aplica | no aplica |
+| Modelo | Parametros | Contexto | Rendimiento en limpieza de dictado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (Qwen3.5 2B v15, MLX 8-bit) | No disponible (base 2B) | No disponible | WER 1,01 / exact 45,3 en v15 held-out; ZER 64,9 en Voice Arena | Apache 2.0 | Hugging Face, formato MLX |
+| Qwen3.5 2B v14 | No disponible (base 2B) | No disponible | WER 3,38 / exact 19,0; ZER 64,2 | Apache 2.0 | Version anterior del mismo autor |
+| Qwen3.5 0.8B v14 | No disponible (base 0.8B) | No disponible | WER 4,00 / exact 17,8; ZER 57,6 | Apache 2.0 | Version anterior del mismo autor |
+| ASR crudo sin limpieza | No aplica | No disponible | ZER 54,3 / AMEND 1,23 | No aplica | Referencia de linea base |
 
-La comparativa se limita a las versiones anteriores del mismo autor recogidas en la model card; no se dispone de datos de otros modelos de limpieza de dictado en la informacion proporcionada.
+No se dispone de comparativas con otros modelos de limpieza de dictado de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el modelo no soporta otros idiomas.
-- Tarea acotada: es exclusivamente limpieza de transcripciones, no un modelo conversacional general ni un sistema de reconocimiento del habla.
-- Prompt estricto: requiere un único turno de usuario, sin mensaje de sistema, decodificación greedy (temperature 0 / top_k=1, sin penalización de repetición), máximo 1.024 tokens nuevos y parada en `<|im_end|>`; construir la cadena manualmente en lugar de confiar en un motor de plantillas de chat.
-- Riesgo de alucinación: aunque el prompt prohíbe parafrasear o añadir palabras, el modelo podría introducir cambios no deseados en textos ambiguos; la model card no reporta tasas de alucinación específicas.
-- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada; los datos de entrenamiento provienen de modelos generadores (DeepSeek, MiniMax, Claude) y podrían heredar sesgos de estos.
-- Dependencia de runtime: requiere mlx-swift-lm 3.32.3 o superior; el mlx-lm de Python publicado no lo soporta. El fallo del kernel Metal en mlx-swift 0.33 con prompts largos puede detener el proceso en producción.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-2B debe verificarse por separado en cuanto a sus propios términos.
-- Evaluación limitada: los conjuntos de prueba no son dictados reales de usuarios y el split de Voice Arena es parcial (151 de 761 clips), con intervalos de confianza amplios (±7 puntos ZER).
+- Solo soporta ingles; no hay evaluacion ni datos de entrenamiento en castellano u otros idiomas.
+- El prompt debe coincidir exactamente con el de entrenamiento (un turno de usuario, sin mensaje de sistema, greedy, parada en `<|im_end|>`); desviarse puede degradar la calidad de forma no medida.
+- El modelo esta entrenado para no parafrasear ni anadir contenido; aun asi, como cualquier modelo generativo, puede introducir cambios no solicitados o alucinar correcciones en entradas ambiguas.
+- La evaluacion held-out es sintetica (filas escritas por modelos, no dictados reales) y el benchmark de Voice Arena usa un unico juez y un subconjunto publico, con intervalos de +/-7 puntos de ZER; los resultados no son directamente comparables con el leaderboard.
+- El conjunto de evaluacion conserva objetivos de estilo antiguo, por lo que la perdida de evaluacion no es comparable con versiones previas.
+- Restriccion de runtime: mlx-lm 0.32.2 (Python) no registra `qwen3_5_text`; se requiere mlx-swift-lm 3.32.3 o superior. En mlx-swift 0.33 se documento un fallo de compilacion del kernel Metal `attention_nax_dsplit` en algunos prompts largos.
+- Limite practico de 1.024 tokens nuevos por peticion y contexto de pantalla recortado a 1.200 caracteres.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; el modelo base Qwen3.5-2B tambien es Apache 2.0 segun la informacion disponible.
+- El recuento de parametros de la plataforma esta sin verificar y no debe usarse para estimar VRAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Muesli-HQ/qwen35-2b-muesli-cleanup-v15-mlx-8bit
-- Pesos bf16 completos: https://huggingface.co/Muesli-HQ/qwen35-2b-muesli-cleanup-v15-bf16
+- Version bf16: https://huggingface.co/Muesli-HQ/qwen35-2b-muesli-cleanup-v15-bf16
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio mlx-swift-lm: no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Blog del autor sobre el entrenamiento: https://muesli.works/blog/dictation-cleanup-models/
+- Los resultados de busqueda web obtenidos no contienen enlaces relevantes al modelo (solo paginas sobre el alimento muesli).

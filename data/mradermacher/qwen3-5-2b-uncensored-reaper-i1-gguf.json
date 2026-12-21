@@ -21,8 +21,6 @@
     "multimodal",
     "research",
     "en",
-    "base_model:abdukuzi45/Qwen3.5-2B-Uncensored-reaper",
-    "base_model:quantized:abdukuzi45/Qwen3.5-2B-Uncensored-reaper",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -30,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2778,
+  "downloads_30d": 2127,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",

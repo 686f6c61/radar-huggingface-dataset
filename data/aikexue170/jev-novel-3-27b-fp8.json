@@ -5,7 +5,7 @@
   "author": "aikexue170",
   "url": "https://huggingface.co/aikexue170/jev-novel-3-27b-fp8",
   "created_at": "2026-10-11T01:58:13.000Z",
-  "updated_at": "2026-10-11T05:16:36.000Z",
+  "updated_at": "2026-12-20T08:35:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 43,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 27356728560,
   "parameters_human": "27.36B",

@@ -2,103 +2,96 @@
 
 ## Resumen
 
-Llama-3.2-1B-Instruct-QC es una version cuantizada del modelo meta-llama/Llama-3.2-1B-Instruct, publicada por Xylolabs, empaquetada como binarios de contexto QNN (Qualcomm Neural Network) para ejecutarse sobre la NPU Hexagon de Qualcomm. El modelo original es un transformer decoder-only de 1.230 millones de parametros desarrollado por Meta, disenado para generacion de texto e instrucciones en un rango de tamanos muy reducido.
+Llama-3.2-1B-Instruct-QC es una version cuantizada y empaquetada para NPU Qualcomm Hexagon del modelo meta-llama/Llama-3.2-1B-Instruct, publicada por Xylolabs. No se trata de un modelo entrenado desde cero, sino de una conversion a binarios de contexto QNN (Qualcomm Neural Network) pensada para ejecutarse en aceleradores Hexagon HTP mediante onnxruntime-qnn, con pesos en W4A16, cabeza LM en 8 bits y cache KV en 8 bits.
 
-La relevancia de esta publicacion reside en el formato y el objetivo de despliegue: no es un checkpoint convencional en safetensors o GGUF, sino un paquete ONNX Runtime con el proveedor de ejecucion `onnxruntime-qnn`, pensado para inferencia local en dispositivos con NPU Hexagon (por ejemplo, la plataforma QCS6490 DragonWing). Los pesos se cuantizan a W4A16 con cabezal LM en 8 bits y cache KV en 8 bits, con una longitud de contexto de 1024 tokens, lo que reduce el peso del binario a 764,1 MB (AR=1) o 504,8 MB (AR=64).
+El interes practico reside en que permite ejecutar un modelo instructivo de 1.000 millones de parametros en hardware movil o de borde con NPU Qualcomm (por ejemplo, el SoC QCS6490 DragonWing) con un consumo de memoria muy bajo: 228 MB de RSS y 764,1 MB de binario en modo AR=1, o 504,8 MB en AR=64. El modelo hereda el soporte multilingue de Llama 3.2 (ocho idiomas, incluido el espanol) y la licencia Llama 3.2 Community License.
 
-El modelo hereda la licencia Llama 3.2 Community License y soporta ocho idiomas declarados: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes. Es una pieza orientada a desarrolladores de sistemas embebidos y edge computing que necesitan un LLM pequeno ejecutandose en hardware Qualcomm.
+La relevancia actual es acotada pero especifica: cubre el nicho de inferencia local en NPU Qualcomm para asistentes conversacionales ligeros, con un contexto limitado a 1024 tokens y un rendimiento medido de 294,65 tokens/s en prefill (pp128) y 14,52 tokens/s en generacion (tg32) sobre QCS6490.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.2), cuantizado a W4A16 con cabezal LM en 8 bits y cache KV UINT8 |
-| Parametros totales | 1.230 millones (modelo base Llama-3.2-1B-Instruct) |
+| Arquitectura | Transformer decoder-only (Llama 3.2), cuantizado a W4A16 con cabeza LM en 8 bits y cache KV en 8 bits |
+| Parametros totales | 1.000 millones (modelo base Llama-3.2-1B-Instruct) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
-| Tipos de cuantizacion | W4A16, cabezal LM W8, cache KV UINT8 |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), LM head UINT8, KV cache UINT8 |
 | Idiomas soportados | en, de, fr, it, pt, hi, es, th |
-| Licencia | Llama 3.2 Community License |
-| Formato de pesos | ONNX / QNN context binaries (binarios de contexto para Hexagon NPU) |
-| Tamano del repo | 1,8 GB |
-| Libreria | onnxruntime (con proveedor onnxruntime-qnn) |
-| Modelo base | meta-llama/Llama-3.2-1B-Instruct (revision 9213176726f5) |
-| Pipeline | text-generation |
+| Licencia | llama3.2 (Llama 3.2 Community License) |
+| Formato de pesos | Binarios de contexto QNN (Qualcomm Hexagon NPU), cargados via onnxruntime-qnn; repo de 1,8 GB |
+| Libreria | onnxruntime |
+| Hardware objetivo | Qualcomm Hexagon NPU (HTP v68 en QCS6490 DragonWing) |
+| Modo de ejecucion | AR=1 (autoregresivo token a token) y AR=64 (procesamiento en bloque) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.2 1B Instruct de Meta: un transformer decoder-only con atencion por grupos (GQA) y normalizacion RMSNorm, ajustado con instrucciones. El modelo base fue entrenado por Meta con un corpus multilingue y posteriormente alineado mediante tecnicas de ajuste supervisado y optimizacion de preferencias; la model card de esta publicacion no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, por lo que esos datos se consideran no disponibles.
+El modelo es una cuantizacion del checkpoint meta-llama/Llama-3.2-1B-Instruct (revision 9213176726f5). La arquitectura subyacente es un transformer decoder-only de 1.000 millones de parametros con atencion causal estandar y RoPE, propio de la familia Llama 3.2. Xylolabs no ha entrenado el modelo: ha realizado la conversion a binarios QNN para el Hexagon Tensor Processor (HTP) de Qualcomm, aplicando cuantizacion W4A16 en pesos, UINT8 en la cabeza de lenguaje y UINT8 en la cache KV.
 
-La innovacion tecnica de esta ficha es el proceso de cuantizacion y empaquetado: los pesos se convierten a W4A16 (pesos de 4 bits con activaciones de 16 bits), el cabezal de lenguaje se mantiene en 8 bits y la cache KV se almacena en UINT8. El resultado se compila en binarios de contexto QNN para la NPU Hexagon (HTP v68), lo que permite ejecutar el modelo sin GPU dedicada en plataformas Qualcomm. La model card indica que el proyecto se construyo con herramientas del repositorio `XylolabsInc/tensix-bfp-gptq`, aunque no se detalla el algoritmo exacto de cuantizacion mas alla de la precision resultante.
+No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni si hubo RLHF o DPO; esos datos corresponden a la model card de Meta para Llama-3.2-1B-Instruct y no se reproducen en esta ficha. La innovacion tecnica de esta version es el empaquetado para NPU: binarios de contexto QNN optimizados para HTP v68, con dos variantes de ejecucion (AR=1 y AR=64) que reducen el peso en memoria de 764,1 MB a 504,8 MB respectivamente.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instrucciones en ocho idiomas declarados.
+- Generacion de texto conversacional e instructiva en ocho idiomas (en, de, fr, it, pt, hi, es, th).
 - Razonamiento basico y respuesta a preguntas de conocimiento general, limitado por el tamano de 1B parametros.
-- Generacion de codigo y matematicas sencillas, con calidad inferior a modelos de mayor escala.
-- Ejecucion local en NPU Hexagon mediante ONNX Runtime con el proveedor QNN.
-- Inferencia con cache KV cuantizada en 8 bits y contexto fijo de 1024 tokens.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de codigo sencillo y explicaciones tecnicas breves.
+- Soporte de conversaciones multi-turno dentro de la ventana de 1024 tokens.
+- Ejecucion en NPU Qualcomm Hexagon via onnxruntime-qnn, con modos AR=1 y AR=64.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de voz o texto en dispositivos embebidos con NPU Qualcomm: el modelo cabe en 504,8-764,1 MB de peso y consume 228 MB de RSS, lo que permite integrarlo en equipos con memoria limitada para tareas de respuesta corta y contexto de hasta 1024 tokens.
-- Clasificacion y enrutamiento de intenciones en el edge: con 14,52 tokens/s de generacion en QCS6490, es viable para decidir la accion de un flujo local sin depender de la nube.
-- Generacion de respuestas en asistentes de punto de venta o terminales industriales: el bajo consumo termico (47,3 C en la medicion) y la ejecucion sobre NPU lo hacen adecuado para equipos sin ventilacion activa.
-- Resumen y extraccion de informacion de textos cortos en aplicaciones de campo: el contexto de 1024 tokens cubre notas, formularios y mensajes breves.
-- Traduccion y atencion multilingue basica en dispositivos: los ocho idiomas declarados permiten respuestas en espanol, ingles, aleman, frances, italiano, portugues, hindi y tailandes.
-- Prototipado de pipelines ONNX Runtime QNN: sirve como referencia para validar el flujo `onnxruntime-qnn` antes de portar modelos mayores a la misma plataforma.
-- Educacion y demostraciones de cuantizacion W4A16: el paquete y sus scripts de ejecucion permiten estudiar el impacto de la cuantizacion en calidad y latencia.
+- Asistente conversacional en dispositivo movil o de borde: el modelo cabe en 228 MB de RSS y se ejecuta en la NPU Hexagon de un SoC como QCS6490, lo que permite asistentes locales sin conexion a la nube con contexto de hasta 1024 tokens.
+- Clasificacion y enrutado de intenciones en aplicaciones de voz: con 294,65 tokens/s en prefill (pp128), el modelo procesa prompts cortos con baja latencia y puede decidir la accion siguiente en un pipeline de comandos de voz.
+- Generacion de respuestas cortas en kioscos o terminales industriales: la generacion a 14,52 tokens/s (tg32) es suficiente para respuestas de una o dos frases en pantallas tactiles o interfaces de campo.
+- Resumen de notas o mensajes breves en aplicaciones de productividad local: la ventana de 1024 tokens permite resumir correos, avisos o transcripciones cortas sin salir del dispositivo.
+- Traduccion y reformulacion entre los ocho idiomas soportados en escenarios de atencion al cliente presencial, aprovechando el soporte multilingue heredado de Llama 3.2.
+- Prototipado de pipelines de IA en NPU Qualcomm: el repositorio XylolabsInc/npu-benchmarks y el script run_qnn_llm.py permiten validar latencia, memoria y temperatura (47,3 °C medidos) antes de desplegar en produccion.
+- Educacion y demostraciones de inferencia en hardware de bajo consumo: el modelo sirve como referencia para mostrar cuantizacion W4A16 y ejecucion QNN en placas DragonWing.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una medicion propia sobre QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
+Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
 
 | Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
 |---|---|---|---|---|---|
-| QCS6490 DragonWing | W4A16 + UINT8 KV + W8 head | 764,1 MB / 504,8 MB | 294,65 | 14,52 | 228 MB / 47,3 C |
+| QCS6490 DragonWing | W4A16 + UINT8 KV + W8 head | 764,1 MB / 504,8 MB | 294,65 | 14,52 | 228 MB / 47,3 °C |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los datos anteriores corresponden exclusivamente a rendimiento de inferencia en hardware Qualcomm.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 504,8 MB (AR=64) o 764,1 MB (AR=1) de peso en disco; 228 MB de RSS en ejecucion segun la medicion del autor.
-- Hardware objetivo: NPU Hexagon de Qualcomm (HTP v68 en la medicion), plataforma QCS6490 DragonWing.
-- No esta pensado para GPU NVIDIA/AMD ni para ejecucion en CPU generica; el paquete usa el proveedor `onnxruntime-qnn`.
-- No cabe en el sentido habitual de "consumer GPU": el formato QNN no es compatible con CUDA ni con llama.cpp/Ollama.
-- Opciones de despliegue: ONNX Runtime con `onnxruntime-qnn`, script `run_qnn_llm.py` incluido en el repositorio, y descarga via `huggingface-hub`.
-- Throughput medido: 294,65 tokens/s en prefill (`pp128`) y 14,52 tokens/s en generacion (`tg32`) sobre QCS6490 en modo `burst`.
-- Latencia: no disponible de forma explicita; puede inferirse a partir de `tg32` (aproximadamente 69 ms por token en generacion).
+- VRAM/RAM: 228 MB de RSS en ejecucion sobre QCS6490; binario de 764,1 MB (AR=1) o 504,8 MB (AR=64); repo completo de 1,8 GB.
+- GPU/NPU recomendadas: NPU Qualcomm Hexagon HTP v68 (QCS6490 DragonWing). No se documenta soporte para GPU NVIDIA (A100, H100, RTX 4090) ni para GPU de consumo.
+- Cabe en hardware de borde de bajo consumo, no en el sentido habitual de "consumer GPU": esta disenado para NPU integrada en SoC Qualcomm.
+- Opciones de despliegue: onnxruntime con el proveedor onnxruntime-qnn; script run_qnn_llm.py incluido en el repo; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 294,65 tokens/s en prefill (pp128) y 14,52 tokens/s en generacion (tg32) en QCS6490 con `ctx_len=1024`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.2-1B-Instruct-QC (este) | 1,23B | 1024 | ONNX/QNN (Hexagon NPU) | Llama 3.2 Community | Hugging Face, 130 descargas |
-| meta-llama/Llama-3.2-1B-Instruct | 1,23B | 128k (segun model card original de Meta) | safetensors | Llama 3.2 Community | Hugging Face, oficial de Meta |
-| Llama-3.2-1B-Instruct en GGUF (comunidad) | 1,23B | 128k | GGUF | Llama 3.2 Community | Multiples repositorios comunitarios |
-| Gemma 2 2B Instruct | 2,6B | 8192 | safetensors | Gemma Terms of Use | Hugging Face, oficial de Google |
+| Xylolabs/Llama-3.2-1B-Instruct-QC | 1B | 1024 | QNN / Hexagon NPU | llama3.2 | Hugging Face (137 descargas) |
+| meta-llama/Llama-3.2-1B-Instruct | 1B | 128K (segun model card de Meta) | safetensors / GPU, CPU | llama3.2 | Hugging Face |
+| Llama-3.2-1B-Instruct en GGUF (comunidad) | 1B | 128K | GGUF / llama.cpp, CPU | llama3.2 | Hugging Face |
 
-La comparativa se limita a modelos de la misma categoria (LLM pequenos de 1-3B). El valor diferencial de esta publicacion es el formato QNN para NPU Qualcomm; en calidad y contexto, el modelo base original y sus variantes GGUF ofrecen mayor ventana de contexto (hasta 128k en el original) y no estan restringidos a hardware Hexagon. No se dispone de datos de benchmarks de calidad para comparar numericamente.
+La comparativa se limita al modelo base y a sus cuantizaciones GGUF de comunidad, ya que no se dispone de datos de otros modelos QNN comparables en la informacion proporcionada. Frente al modelo base, esta version reduce el contexto de 128K a 1024 tokens y restringe el hardware a NPU Qualcomm, a cambio de un consumo de memoria muy bajo (228 MB de RSS).
 
 ## Limitaciones y advertencias
 
-- El contexto esta limitado a 1024 tokens, muy por debajo de los 128k del modelo base original, lo que restringe tareas de documento largo.
-- El modelo es de 1B parametros: la calidad de razonamiento, codigo y matematicas es limitada y presenta mayor riesgo de alucinacion que modelos de mayor escala.
-- La cuantizacion W4A16 con cache KV UINT8 puede degradar la calidad respecto al modelo en precision completa; no se han publicado evaluaciones de calidad en la informacion disponible.
-- La licencia Llama 3.2 Community License impone restricciones de uso comercial y requiere cumplir la politica de uso aceptable de Meta; es necesario revisar `LICENSE.txt` y `USE_POLICY.md` antes de desplegar en produccion.
-- El paquete esta atado a hardware Qualcomm Hexagon (QNN); no es portable a GPU o CPU sin reconvertir el modelo.
-- El proyecto es una iniciativa comunitaria independiente y no esta afiliado, respaldado ni patrocinado por Qualcomm Incorporated, segun indica la propia model card.
-- No se declara soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que requieran function calling.
-- El numero de descargas (130) y likes (0) es bajo, lo que implica poca validacion comunitaria del paquete.
+- Contexto muy reducido (1024 tokens): no apto para documentos largos, RAG con muchos fragmentos ni conversaciones extensas.
+- Tamano de 1B parametros: capacidad de razonamiento y conocimiento limitada; mayor riesgo de alucinacion que modelos de mayor escala.
+- Cuantizacion agresiva (W4A16, KV en UINT8): puede degradar la calidad respecto al modelo base en tareas sensibles a precision.
+- Dependencia exclusiva de hardware Qualcomm Hexagon: no se documenta ejecucion en GPU NVIDIA, CPU generica ni otros aceleradores.
+- Licencia Llama 3.2 Community License: uso comercial permitido con condiciones (politica de uso aceptable, atribucion "Built with Llama"); revisar USE_POLICY.md y NOTICE antes de produccion.
+- Proyecto comunitario independiente: no afiliado ni respaldado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas de Qualcomm Incorporated.
+- No se documentan capacidades de tool calling, agentes ni vision; no asumir su disponibilidad.
+- Los benchmarks publicados corresponden a un unico hardware (QCS6490 DragonWing) y a un unico modo (`burst`); el rendimiento en otros SoC puede variar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-1B-Instruct-QC
+- Hugging Face: https://huggingface.co/Xylolabs/Llama-3.2-1B-Instruct-QC
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Revision del modelo base citada: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct/tree/9213176726f574b556790deb65791e0c5aa438b6
-- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos (referenciado en la model card): BENCHMARKS.md dentro del repositorio
-- Licencia: LICENSE.txt dentro del repositorio
-- Politica de uso: USE_POLICY.md dentro del repositorio
-- Aviso legal: NOTICE dentro del repositorio
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/llama-3.2-1b-instruct-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

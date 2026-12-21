@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Xylolabs/Nanbeige4.3-3B-QCS6490 es una cuantizacion del modelo Nanbeige4.3-3B (desarrollado por Nanbeige) preparada por Xylolabs para ejecutarse en la NPU Hexagon de los SoC Qualcomm QCS6490 mediante ONNX Runtime con el proveedor de ejecucion QNN. El paquete contiene binarios de contexto QNN, no pesos en formato convencional, y esta disenado para despliegue en dispositivos edge con aceleracion NPU.
+Nanbeige4.3-3B-QCS6490 es una distribucion cuantizada y compilada del modelo Nanbeige/Nanbeige4.3-3B, publicada por Xylolabs, orientada a ejecucion en la NPU Hexagon de los SoC Qualcomm QCS6490 (DragonWing). No es un modelo nuevo: es un port a formato ONNX Runtime con el proveedor QNN (Qualcomm Neural Network) que empaqueta los pesos como context binaries listos para ejecutarse sobre el acelerador HTP v68 del chip.
 
-La cuantizacion emplea W4A16 (pesos de 4 bits, activaciones de 16 bits) con cabecera LM de 8 bits y cache KV de 8 bits, limitando la longitud de contexto a 1024 tokens. Una particularidad tecnica es que reutiliza un unico conjunto de pesos de 22 capas en ambos bucles del modelo (44 capas efectivas), lo que reduce el tamano en disco a 4,9 GB en el repositorio.
+La relevancia de esta ficha radica en que demuestra que un modelo de 3.000 millones de parametros puede ejecutarse en inferencia local sobre hardware embebido de clase movil/edge, con un consumo de memoria RSS de 426 MB y una temperatura de 58,3 °C. La cuantizacion es W4A16 (pesos de 4 bits, activaciones de 16 bits), con cabeza LM en 8 bits y cache KV en UINT8, y una longitud de contexto fijada en 1024 tokens.
 
-Es relevante porque demuestra la viabilidad de ejecutar un modelo de 3B parametros en hardware movil/edge Qualcomm con un throughput medido de 58,38 tokens/s en prefill y 2,84 tokens/s en generacion, con un consumo de memoria RSS de 426 MB. La licencia Apache-2.0 del modelo base facilita su uso comercial.
+El modelo base Nanbeige4.3-3B esta disenado para generacion de texto y conversacion en ingles, chino y coreano, con licencia Apache-2.0. Esta distribucion hereda esa licencia y anade el codigo de ejecucion (`run_qnn_llm.py`) para desplegar el modelo sobre onnxruntime-qnn.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Nanbeige4.3-3B; detalles de la arquitectura base no disponibles) |
-| Parametros totales | 3B (modelo base); pesos cuantizados W4A16 con LM head de 8 bits |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1024 tokens (ctx_len=1024 en la compilacion QNN) |
-| Tipos de cuantizacion | W4A16, KV cache UINT8, LM head W8 |
+| Arquitectura | Transformer decoder-only (modelo base Nanbeige4.3-3B); distribucion compilada para Hexagon NPU con reutilizacion de pesos entre dos bucles (44 capas efectivas) |
+| Parametros totales | 3B (modelo base); pesos cuantizados a 4 bits en la distribucion QNN |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), LM head 8 bits, KV cache UINT8 |
 | Idiomas soportados | en, zh, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX / binarios de contexto QNN (onnxruntime-qnn) |
+| Formato de pesos | ONNX / QNN context binaries (repo de 4,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Nanbeige4.3-3B, un transformer de 3B parametros. La version QCS6490 es una cuantizacion post-entrenamiento para la NPU Hexagon (HTP v68) de Qualcomm, compilada como binarios de contexto QNN. El detalle tecnico mas destacable es la reutilizacion de un unico conjunto de pesos de 22 capas en ambos bucles del modelo, logrando 44 capas efectivas con la mitad de los pesos, lo que permite ajustar el modelo a la memoria disponible del SoC.
+El modelo base Nanbeige4.3-3B es un transformer decoder-only de 3.000 millones de parametros. La distribucion de Xylolabs no reentrena el modelo: toma los pesos del checkpoint `2840e39d4ab7` y los compila a context binaries de QNN para el Hexagon HTP v68. Una innovacion tecnica destacable de este port es que reutiliza un unico conjunto de pesos de 22 capas a traves de dos bucles, logrando 44 capas efectivas sin duplicar el almacenamiento, lo que reduce el tamano en disco y en memoria.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones de atencion o decodificacion especulativa en la informacion proporcionada.
+La cuantizacion aplicada es W4A16 con cabeza LM en 8 bits y cache KV en UINT8, con un contexto fijado en 1024 tokens. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en esta distribucion.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation).
-- Soporte multilingue limitado a ingles, chino y coreano.
-- Ejecucion en NPU Qualcomm Hexagon mediante onnxruntime-qnn.
-- Inferencia con contexto de hasta 1024 tokens.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de texto y conversacion multi-turno en ingles, chino y coreano.
+- Razonamiento basico y respuesta a preguntas (el ejemplo de la model card es un calculo aritmetico: "What is 23 * 17?").
+- Ejecucion en NPU Hexagon mediante onnxruntime-qnn, con modo `burst`.
+- Soporte de decodificacion autoregresiva con dos configuraciones de `AR` (AR=1 y AR=64) segun el benchmark publicado.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en dispositivos edge: el modelo puede gestionar conversaciones multi-turno en dispositivos con SoC QCS6490 (por ejemplo, camaras inteligentes, terminales industriales o IoT) gracias a su ejecucion en NPU con 1024 tokens de contexto y consumo RSS de 426 MB.
-- Procesamiento de lenguaje en el dispositivo sin nube: al ejecutarse localmente en la NPU, permite tareas de generacion de texto sin enviar datos a servidores externos, util en escenarios con requisitos de privacidad.
-- Traduccion y asistencia multilingue en ingles, chino y coreano en entornos embebidos donde no hay conectividad.
-- Prototipado de aplicaciones de IA generativa en hardware Qualcomm: el script run_qnn_llm.py facilita la integracion en pipelines de prueba con onnxruntime-qnn.
-- Sistemas de respuesta a preguntas de dominio acotado en dispositivos con recursos limitados, aprovechando el bajo consumo de memoria.
-- Educacion y demostraciones de inferencia en NPU: el modelo sirve como referencia para desarrolladores que quieran portar LLMs a Hexagon HTP v68.
+- Asistentes conversacionales en dispositivos edge: el modelo cabe en 426 MB de RSS y se ejecuta en la NPU de un QCS6490, lo que permite integrar un chatbot local en equipos industriales, IoT o dispositivos moviles sin depender de la nube.
+- Clasificacion y resumen de texto en el borde: con 1024 tokens de contexto y generacion a 2,84 tokens/s, es adecuado para tareas de resumen corto o extraccion de informacion en escenarios donde la latencia de red no es aceptable.
+- Prototipado de aplicaciones de voz/texto en hardware Qualcomm: el repo incluye `run_qnn_llm.py` y un Model Zoo run guide, lo que facilita validar pipelines de generacion de texto sobre DragonWing antes de portar a produccion.
+- Investigacion en cuantizacion W4A16 sobre NPU: los benchmarks publicados (pp128 y tg32) sirven como referencia reproducible para comparar estrategias de compresion en HTP v68.
+- Demos offline en dispositivos sin conectividad: al ser un paquete autocontenido de 4,9 GB con pesos y script de ejecucion, se puede desplegar en entornos aislados.
+- Evaluacion de modelos multilingues en edge: soporta en, zh y ko, util para validar calidad de generacion en esos idiomas sobre hardware restringido.
 
 ## Benchmarks y rendimiento
 
-Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo burst, ctx_len=1024):
+Medido en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
 
 | Hardware | Precision | Binario (AR=1 / AR=64) | pp128 (tokens/s) | tg32 (tokens/s) | RSS / Temp |
 |---|---|---|---|---|---|
 | QCS6490 DragonWing | W4A16 + UINT8 KV + W8 head | 2.097 MB / 1.598 MB | 58,38 | 2,84 | 426 MB / 58,3 °C |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: RSS medido de 426 MB durante la inferencia en QCS6490; binarios de contexto de 2.097 MB (AR=1) y 1.598 MB (AR=64).
-- GPU/NPU recomendada: NPU Qualcomm Hexagon HTP v68 integrada en el SoC QCS6490 DragonWing; no se soporta ejecucion en GPU convencional con este paquete.
-- No cabe en GPU consumer estandar porque el formato es especifico de QNN/Hexagon; para GPU habria que usar el modelo base Nanbeige4.3-3B en otro formato.
-- Opciones de despliegue: onnxruntime con onnxruntime-qnn (proveedor QNN); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 58,38 tokens/s en prefill (pp128) y 2,84 tokens/s en generacion (tg32) en QCS6490 con ctx_len=1024.
+- Hardware objetivo: SoC Qualcomm QCS6490 con NPU Hexagon HTP v68 (DragonWing).
+- Memoria: RSS de 426 MB en ejecucion; el binario ocupa 2.097 MB (AR=1) o 1.598 MB (AR=64).
+- No cabe en GPU consumer convencional: esta distribucion esta compilada para QNN/Hexagon, no para CUDA ni ROCm.
+- Opciones de despliegue: onnxruntime-qnn con el script `run_qnn_llm.py` incluido en el repo; requiere `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers` y `huggingface-hub`.
+- Rendimiento: 58,38 tokens/s en prefill (pp128) y 2,84 tokens/s en generacion (tg32) en QCS6490.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia cualitativa, el modelo base Nanbeige4.3-3B es el punto de partida, pero no se han facilitado metricas de calidad ni de otros modelos cuantizados para QCS6490.
-
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Xylolabs/Nanbeige4.3-3B-QCS6490 | 3B (W4A16) | 1024 | Apache-2.0 | Hugging Face, ONNX/QNN |
-| Nanbeige/Nanbeige4.3-3B | 3B | no disponible | Apache-2.0 | Hugging Face |
-| Otros modelos edge para QCS6490 | no disponible | no disponible | no disponible | no disponible |
+| Nanbeige4.3-3B-QCS6490 (esta ficha) | 3B (W4A16) | 1024 | Apache-2.0 | ONNX/QNN para Hexagon |
+| Nanbeige/Nanbeige4.3-3B (base) | 3B | no disponible | Apache-2.0 | Pesos originales en HF |
+| Otros ports QNN de 3B | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto limitado a 1024 tokens, insuficiente para tareas que requieran ventanas largas.
-- Solo soporta ingles, chino y coreano; no hay soporte documentado de castellano.
-- La cuantizacion W4A16 y la cache KV de 8 bits pueden degradar la calidad respecto al modelo base; no se han publicado evaluaciones de calidad.
-- El paquete esta atado a la NPU Hexagon HTP v68 del QCS6490; no es portable a otras plataformas sin recompilacion.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
-- Riesgo de alucinacion inherente a modelos de 3B; no se han publicado tasas de error.
-- Licencia Apache-2.0 permite uso comercial, pero se debe respetar el NOTICE y las marcas registradas de Qualcomm.
-- Proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm.
+- Contexto muy limitado: 1024 tokens, insuficiente para tareas que requieran documentos largos o conversaciones extensas.
+- Rendimiento de generacion bajo: 2,84 tokens/s en tg32, lo que limita su uso a aplicaciones interactivas de baja exigencia.
+- Solo ejecutable en hardware Qualcomm Hexagon HTP v68; no es portable a GPU o CPU sin recompilar.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; no asumir su disponibilidad.
+- Riesgo de alucinacion inherente a un modelo de 3B; no se han publicado evaluaciones de fidelidad.
+- Idiomas limitados a en, zh y ko; no hay soporte declarado de castellano.
+- La model card indica que es un proyecto comunitario independiente, no afiliado a Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon pertenecen a Qualcomm Incorporated.
+- La licencia Apache-2.0 permite uso comercial, pero el despliegue depende de las condiciones de uso de onnxruntime-qnn y del SDK de Qualcomm.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-QCS6490
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Revision del modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12
-- Repositorio de Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks completos: BENCHMARKS.md (referenciado en la model card, sin URL directa disponible)
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-qc/
+- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

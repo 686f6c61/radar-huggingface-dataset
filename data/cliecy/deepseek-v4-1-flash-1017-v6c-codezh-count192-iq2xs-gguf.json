@@ -5,11 +5,11 @@
   "author": "cliecy",
   "url": "https://huggingface.co/cliecy/DeepSeek-V4.1-Flash-1017-V6c-codezh-count192-IQ2XS-GGUF",
   "created_at": "2026-10-23T14:53:44.000Z",
-  "updated_at": "2026-10-23T15:13:16.000Z",
+  "updated_at": "2026-12-20T08:52:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "gguf",
   "languages": [],
   "tags": [
     "gguf",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 474,
+  "downloads_30d": 485,
   "trending_score": 0,
   "parameters": 476664448624,
   "parameters_human": "476.66B",

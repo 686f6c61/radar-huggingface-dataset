@@ -2,100 +2,101 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-cmf es una versión cuantizada del modelo multimodal DeepSeek-V4.1-Flash-1214, publicada por el usuario infosave en formato CMF (Cortiq Model Format) para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python. El modelo base es un Mixture-of-Experts (MoE) con 384 expertos enrutados más uno compartido, de los cuales se activan 6 por token, e incorpora una memoria de n-gramas denominada Engram. La variante CMF está pensada para ejecutarse íntegramente en GPU mediante CUDA o Vulkan, con un esquema de niveles (tiers) que coloca los expertos más usados en la tarjeta gráfica, los siguientes en RAM y el resto se leen del fichero.
+DeepSeek-V4.1-Flash-1214-cmf es una cuantización en formato CMF del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, publicada por el usuario infosave. Se trata de un modelo de arquitectura MoE (mixture of experts) con 384 expertos enrutados más uno compartido, de los que se activan 6 por token, y con memoria Engram de n-gramas. El modelo original es multimodal (pipeline image-text-to-text) y está orientado a tareas de código, razonamiento y agentes.
 
-El paquete destaca por ofrecer recortes específicos para programación: los ficheros `code-q2tp` (213,3 GB) y `code-q4tp` (211,6 GB) conservan únicamente 192 o 128 de los 384 expertos por capa, seleccionados según el perfil de enrutamiento de una mezcla de prompts de código, web, razonamiento, trazas de agentes y texto general. El modelo cubre la tarea image-text-to-text y declara soporte para inglés, chino y ruso.
+La relevancia de esta ficha radica en que el formato CMF permite ejecutar el modelo completo en GPU mediante el motor cortiq, escrito en Rust y sin dependencias de Python, con soporte para CUDA y Vulkan. El repositorio ofrece cuatro variantes de cuantización (q2tp y q4tp, con recortes específicos para código) que permiten desplegar el modelo en tarjetas de 96 GB (RTX PRO 6000 Blackwell) o incluso en A100 de 40 GB con penalización severa de velocidad.
 
-Es relevante porque demuestra una vía práctica para ejecutar modelos MoE de centenares de miles de millones de parámetros en hardware de estación de trabajo (RTX PRO 6000 Blackwell de 96 GB con 176 GB de RAM) con rendimiento medido de 63,7 tok/s en decodificación con CUDA sobre una respuesta de código de 256 tokens, y porque el formato CMF y el motor cortiq evitan el stack Python habitual en inferencia.
+El tamaño total del repositorio es de 1135,1 GB, con ficheros individuales que van desde 211,6 GB hasta 400,5 GB según la variante. La licencia es MIT y los idiomas declarados son inglés, chino y ruso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), 384 expertos enrutados + 1 compartido, 6 activos por token, con memoria de n-gramas Engram |
-| Parametros totales | no disponible (el recorte `code-q2tp` ocupa 213,3 GB en disco; el `q4tp` completo, 400,5 GB) |
-| Parametros activos | 6 expertos de 384 por token (el número absoluto de parámetros activos no está disponible) |
+| Arquitectura | MoE (mixture of experts) con 384 expertos enrutados y 1 compartido, 6 activos por token, memoria Engram de n-gramas |
+| Parametros totales | no disponible |
+| Parametros activos | 6 expertos por token (el numero de parametros activos no se indica) |
 | Longitud de contexto | 32 768 posiciones por defecto (`CMF_MAX_SEQ`), configurable mediante `CMF_DSV41_CTX` |
-| Tipos de cuantizacion | q2tp-v2 y q4tp (esquemas propietarios del formato CMF); el modelo base también se distribuye en GPTQ según las etiquetas |
-| Idiomas soportados | inglés (en), chino (zh), ruso (ru) |
+| Tipos de cuantizacion | q2tp-v2 (2 bits por peso con ajuste) y q4tp (4 bits por peso), formato CMF; tambien se menciona GPTQ en las etiquetas |
+| Idiomas soportados | en, zh, ru |
 | Licencia | MIT |
-| Formato de pesos | CMF (Cortiq Model Format), ficheros únicos con perfil de enrutamiento `.profile` y checksum `.sha256` |
+| Formato de pesos | CMF (ficheros `.cmf` con perfil de enrutamiento `.profile` y checksum `.sha256`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 es un transformer MoE con 384 expertos enrutados y uno compartido, activando 6 expertos por token, e incluye una memoria de n-gramas llamada Engram cuyas tablas se leen en el host (104 GB en el caso medido). La cuantización CMF emplea dos esquemas: q2tp-v2, más agresivo en compresión (perplejidad 12,96 en wiki.test.raw y 4,25 en código), y q4tp, más cercano al modelo original (perplejidad 22,95 y 5,06 respectivamente). Los ficheros `code` recortan el número de expertos por capa (192 o 128 de 384) siguiendo el peso del router sobre una mezcla de prompts de código (35 %), páginas web (30 %), razonamiento (15 %), trazas de agentes (10 %) y texto general (10 %); el recorte de 192 expertos conserva el 87 % del peso de enrutamiento en código y el 73 % en texto general, mientras que el de 128 conserva el 74 % y el 55 %.
+El modelo base DeepSeek-V4.1-Flash-1214 emplea una arquitectura de mezcla de expertos con 384 expertos enrutados y uno compartido, activando 6 expertos por token. Incorpora una memoria Engram de n-gramas cuyas tablas se leen desde el host (104 GB en el caso medido), lo que reduce la presión sobre la VRAM. El pipeline declarado es image-text-to-text, por lo que el modelo original es multimodal.
 
-El motor cortiq implementa un esquema de niveles de memoria: los expertos más calientes según el perfil de enrutamiento se fijan en la VRAM, los siguientes residen en RAM y los restantes se leen del fichero en cada token. En la configuración medida con RTX PRO 6000 Blackwell (96 GB) y 176 GB de RAM, 98,8 GB de expertos quedan en la tarjeta (7 296 slots de 13,0 MB, 6 896 fijados) y 813 expertos en el nivel de RAM del host. También soporta decodificación especulativa mediante borradores DSpark (`CMF_DSV41_SPEC`), desactivada por defecto en tarjetas que no pueden retener todos los expertos. No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La cuantización CMF reduce los pesos a 2 o 4 bits por parámetro y añade un perfil de enrutamiento (`.profile`) que registra la frecuencia con la que el router selecciona cada experto; cortiq usa ese perfil para colocar primero en la GPU los expertos más calientes, después en RAM y, por último, leerlos del fichero. Las variantes `code` recortan el número de expertos por capa (192 o 128 de 384) seleccionados con una mezcla de prompts de código (35 % código, 30 % páginas web, 15 % razonamiento, 10 % trazas de agente, 10 % texto general).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso en inglés, chino y ruso.
-- Generación de código en varios lenguajes: en la evaluación del autor se resolvieron 8 de 10 tareas comprobadas con `code-q2tp` (Python, Rust, SQL, JSON y corrección de errores) y 6 de 10 con `code-q4tp`.
-- Procesamiento multimodal image-text-to-text (pipeline declarado en la model card).
-- Memoria de n-gramas Engram para recuperación de contexto largo.
-- Ejecución nativa en GPU mediante CUDA (NVIDIA) o Vulkan (NVIDIA, AMD, Intel) a través del motor cortiq, sin Python.
-- Decodificación especulativa opcional con borradores DSpark.
-- Perfilado de enrutamiento por experto para priorizar qué pesos residen en VRAM y cuáles en RAM.
-- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
+- Generación de texto y razonamiento multi-paso.
+- Generación de código en Python, Rust, SQL y JSON; en la medición proporcionada resolvió 8 de 10 tareas de código con `code-q2tp` y 6 de 10 con `code-q4tp`.
+- Capacidad multimodal de entrada (image-text-to-text según el pipeline declarado).
+- Soporte multilingüe limitado a inglés, chino y ruso.
+- Ejecución en GPU mediante CUDA o Vulkan a través del motor cortiq (Rust, sin Python).
+- Decodificación especulativa DSpark mediante `CMF_DSV41_SPEC` (desactivada por defecto en tarjetas que no pueden alojar todos los expertos).
+- Servidor de inferencia con `cortiq serve`.
+- No se menciona soporte explícito de tool calling ni de function calling en la información disponible.
 
 ## Casos de uso
 
-- Asistencia de programación en estación de trabajo: con `code-q2tp` y una RTX PRO 6000 Blackwell se obtienen 63,7 tok/s en respuestas de código de 256 tokens, suficiente para completado interactivo y generación de funciones completas (el ejemplo de la model card es `merge_intervals` en Python).
-- Corrección de errores y migraciones de código: el recorte de expertos orientado a código conserva el 87 % del peso de enrutamiento en prompts de programación, lo que permite resolver tareas de depuración y transformación de SQL o JSON con 8 de 10 tareas acertadas en la evaluación del autor.
-- Procesamiento de documentación técnica multilingüe: el modelo cubre inglés, chino y ruso, adecuado para extraer y resumir documentación o incidencias en esos tres idiomas, aunque el recorte de 128 expertos pierde calidad en idiomas distintos del inglés.
-- Generación aumentada por recuperación (RAG) sobre corpus grandes: la memoria Engram y la ventana de 32 768 posiciones permiten mantener contexto extenso; las tablas Engram se leen en el host (104 GB en el caso medido), lo que exige RAM abundante.
-- Análisis de imágenes con descripción textual: el pipeline image-text-to-text permite tareas de captioning y preguntas sobre imágenes, aunque no se detallan benchmarks de visión en la información disponible.
-- Despliegue en servidor con `cortiq serve`: el autor midió entre 15,7 y 51,2 tok/s en diez tareas cortas con `code-q2tp`, un rango útil para servicios de generación de código de baja concurrencia.
-- Evaluación comparativa de cuantizaciones: los ficheros q2tp y q4tp permiten medir el compromiso entre perplejidad (4,25 frente a 5,06 en código) y velocidad (63,7 frente a 60,7 tok/s) en el mismo hardware.
+- Generación de código en producción: la variante `code-q2tp` está optimizada para prompts de código y resuelve 8 de 10 tareas verificadas (Python, Rust, SQL, JSON y corrección de bugs); puede integrarse en pipelines que requieran inferencia local sin Python.
+- Asistencia de programación en estación de trabajo: con una RTX PRO 6000 Blackwell de 96 GB y 176 GB de RAM se obtienen 63,7 tok/s en CUDA sobre una respuesta de código de 256 tokens, suficiente para autocompletado interactivo.
+- Despliegue en entornos sin Python: cortiq es un motor Rust con instalación mediante `cargo install --locked cortiq-cli --features cuda`, adecuado para entornos donde no se permite un stack Python.
+- Procesamiento multimodal de documentos: el pipeline image-text-to-text permite extraer información de imágenes y texto combinados, con contexto de 32 768 tokens.
+- Servicio de inferencia por lotes con `cortiq serve`: diez tareas cortas medidas a 15,7–51,2 tok/s en `code-q2tp`, apto para cargas moderadas de servidor.
+- Evaluación de cuantizaciones en investigación: las cuatro variantes (q2tp/q4tp, con y sin recorte de expertos) permiten comparar el impacto de la cuantización en perplejidad (12,96 frente a 22,95 en wiki.test.raw) y en tareas resueltas.
+- Ejecución en hardware no NVIDIA: el backend Vulkan permite ejecutar el modelo en GPU AMD o Intel, con 28,3 tok/s medidos en la RTX PRO 6000 frente a 63,7 tok/s en CUDA.
 
 ## Benchmarks y rendimiento
 
-| Metrica | `code-q2tp` | `code-q4tp` |
+| Metrica | code-q2tp | code-q4tp |
 |---|---:|---:|
-| Decodificacion, respuesta de codigo de 256 tokens (CUDA, tok/s) | 63,7 | 60,7 |
-| Decodificacion con Vulkan (tok/s) | 28,3 | no disponible |
-| Arranque con fichero en page cache (s) | 10,9 | 9,3 |
-| Decodificacion via `cortiq serve`, 10 tareas cortas (tok/s) | 15,7-51,2 | 17-52 |
-| Perplejidad wiki.test.raw | 12,96 | 22,95 |
-| Perplejidad en codigo | 4,25 | 5,06 |
+| Decode, respuesta de codigo de 256 tokens (CUDA), tok/s | 63,7 | 60,7 |
+| Decode con Vulkan, tok/s | 28,3 | no disponible |
+| Arranque con fichero en cache de pagina, s | 10,9 | 9,3 |
+| Decode via `cortiq serve`, 10 tareas cortas, tok/s | 15,7–51,2 | 17–52 |
+| Perplejidad wiki.test.raw / code | 12,96 / 4,25 | 22,95 / 5,06 |
 | Tareas resueltas de 10 | 8 | 6 |
 
-Medido en una NVIDIA RTX PRO 6000 Blackwell (96 GB) con 176 GB de RAM, decodificación greedy y una petición a la vez. Con una A100 de 40 GB y 83 GB de RAM, `code-q4tp` rinde 1,3 tok/s porque los expertos que no caben en tarjeta ni en RAM se leen del fichero en cada token. Los ficheros completos (`q2tp` de 309,7 GB y `q4tp` de 400,5 GB) no se ejecutaron en un solo equipo según el autor. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Mediciones realizadas en una NVIDIA RTX PRO 6000 Blackwell (96 GB) con 176 GB de RAM, decodificación greedily y una petición a la vez. En una A100 de 40 GB con 83 GB de RAM, `code-q4tp` alcanzó 1,3 tok/s porque los expertos que no caben en GPU ni en RAM se leen del fichero en cada token. Las variantes completas (`dsv41-1214-q2tp.cmf` y `dsv41-1214-q4tp.cmf`) no se ejecutaron en el banco de pruebas por falta de hardware.
 
 ## Requisitos de hardware
 
-- VRAM: el build medido con `code-q2tp` ocupa 98,8 GB de la tarjeta (95,2 GB de slots de expertos más 0,13 GB de cachés para 32 768 posiciones); con `CMF_GPU_VRAM_MB` se puede limitar y enviar el excedente a RAM.
-- RAM del sistema: 176 GB en la configuración medida, de los cuales unos 10 GB forman el nivel de expertos en RAM y 104 GB corresponden a las tablas Engram en page cache.
-- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB) para el rendimiento medido; NVIDIA A100 (40 GB) funciona pero a 1,3 tok/s con `code-q4tp` y 83 GB de RAM; Vulkan permite NVIDIA, AMD e Intel con driver Vulkan.
-- GPU de consumo: no cabe en tarjetas de consumo actuales por el tamaño de los ficheros (más de 200 GB) y la necesidad de RAM del host; no hay datos de ejecución en RTX 4090 u similares.
-- Almacenamiento: 214 GB en NVMe por fichero de código; el primer arranque lee todo el fichero.
-- Despliegue: motor cortiq (Rust) con `--features cuda` o binarios Vulkan; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: decodificación de 63,7 tok/s (CUDA) y 28,3 tok/s (Vulkan) en RTX PRO 6000; arranque de 9,3-10,9 s con el fichero en page cache; la decodificación especulativa `auto` dio 52,8 tok/s frente a 63,7 sin ella en una tarjeta que no retiene todos los expertos.
+- VRAM: la variante `code-q2tp` ocupa 98,8 GB en la RTX PRO 6000 Blackwell de 96 GB (el build usa casi toda la tarjeta); `code-q4tp` se midió también en A100 de 40 GB con 83 GB de RAM, a 1,3 tok/s.
+- RAM del sistema: 176 GB medidos, con un nivel de RAM de unos 10 GB de expertos y la caché de página de las tablas Engram (104 GB).
+- Disco: 214 GB para un fichero de código en NVMe; el primer arranque lee todo el fichero.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB) para rendimiento medido; A100 40 GB funciona pero con degradación severa; Vulkan permite NVIDIA, AMD e Intel.
+- Librerías CUDA: `libcuda`, `libnvrtc` y `libcublas` 12.x en el path; no requiere el CUDA toolkit para compilar.
+- Despliegue: cortiq 0.9.46 o superior con `--features cuda`, o binarios de release con Vulkan; no hay soporte mencionado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 63,7 tok/s en CUDA y 28,3 tok/s en Vulkan sobre RTX PRO 6000; arranque de 9,3–10,9 s con el fichero en caché de página.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-cmf (este) | MoE 384+1 expertos, 6 activos; ficheros de 211-400 GB | 32 768 | 63,7 tok/s en RTX PRO 6000; 8/10 tareas de codigo | MIT | Hugging Face, formato CMF para cortiq |
-| DeepSeek-V4.1-Flash-1214 (base) | MoE 384+1 expertos, 6 activos | no disponible | no disponible | no disponible | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1214-cmf (esta ficha) | MoE, 384+1 expertos, 6 activos | 32 768 | MIT | CMF (q2tp/q4tp) | Motor cortiq en Rust, CUDA/Vulkan |
+| DeepSeek-V4.1-Flash-1214 (base) | MoE, 384+1 expertos, 6 activos | no disponible | no disponible | safetensors (presumible) | Modelo original de DeepSeek |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa se limita al modelo base y a la versión cuantizada.
+No se dispone en la información proporcionada de benchmarks ni especificaciones de modelos alternativos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Los recortes `code` sacrifican cobertura de expertos: el de 128 expertos conserva solo el 55 % del peso de enrutamiento en texto general y falla en nombres copiados y en idiomas distintos del inglés, según el autor.
-- Los ficheros completos (`q2tp` de 309,7 GB y `q4tp` de 400,5 GB) no se han probado en un solo equipo, por lo que su rendimiento real no está verificado.
-- En hardware insuficiente el rendimiento se degrada drásticamente: 1,3 tok/s en A100 40 GB con 83 GB de RAM, porque los expertos ausentes se leen del fichero en cada token.
-- La cuantización q2tp-v2 eleva la perplejidad en texto general a 12,96 frente a 22,95 de q4tp; el compromiso calidad/velocidad debe evaluarse por caso de uso.
-- Solo se declaran tres idiomas (en, zh, ru); no hay datos de calidad en castellano.
-- La decodificación especulativa DSpark está desactivada por defecto en tarjetas que no retienen todos los expertos y en la medición redujo el throughput (52,8 frente a 63,7 tok/s).
-- El formato CMF y el motor cortiq son específicos del autor; no hay soporte documentado en ecosistemas estándar como transformers, vLLM o llama.cpp.
-- Riesgo de alucinación y sesgos: no hay información disponible en la model card sobre evaluación de sesgos ni tasas de alucinación.
-- La licencia MIT permite uso comercial, pero el modelo base y los datos de entrenamiento no están documentados en la información disponible.
+- Las variantes `code` recortan expertos: el corte de 192 expertos retiene el 87 % del peso de enrutamiento en código y el 73 % en texto general; el de 128 retiene el 74 % y el 55 %, y falla en nombres copiados y en idiomas distintos del inglés.
+- Los idiomas soportados son únicamente inglés, chino y ruso; no se declara español.
+- La variante `code-q2tp` tiene una perplejidad de 12,96 en wiki.test.raw frente a 22,95 de `code-q4tp`, pero resuelve más tareas (8 frente a 6); la elección implica un compromiso entre fidelidad y capacidad.
+- En tarjetas con menos VRAM o RAM que el tamaño del modelo, los expertos se leen del fichero en cada token, con caídas de rendimiento drásticas (1,3 tok/s en A100 40 GB).
+- La decodificación especulativa DSpark está desactivada por defecto en tarjetas que no pueden alojar todos los expertos; activada con `auto` dio 52,8 tok/s frente a 63,7 tok/s sin ella.
+- Las variantes completas (309,7 GB y 400,5 GB) no se han ejecutado en el banco de pruebas, por lo que su rendimiento real no está verificado.
+- El repositorio ocupa 1135,1 GB y un solo fichero de código requiere 214 GB de disco NVMe.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
+- La licencia MIT permite uso comercial, pero conviene verificar la licencia del modelo base DeepSeek-V4.1-Flash-1214, que no se indica en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/infosave/DeepSeek-V4.1-Flash-1214-cmf
+- Repositorio Hugging Face: https://huggingface.co/infosave/DeepSeek-V4.1-Flash-1214-cmf
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio del motor cortiq: https://github.com/infosave2007/cmf
+- Repositorio CMF: https://github.com/infosave2007/cmf
+- Perfil del autor en Hugging Face: https://huggingface.co/infosave
+- Crate cortiq-core: https://crates.io/crates/cortiq-core

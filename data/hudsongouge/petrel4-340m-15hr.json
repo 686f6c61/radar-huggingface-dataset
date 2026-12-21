@@ -5,7 +5,7 @@
   "author": "hudsongouge",
   "url": "https://huggingface.co/hudsongouge/Petrel4-340M-15hr",
   "created_at": "2026-12-20T21:25:19.000Z",
-  "updated_at": "2026-12-20T21:27:39.000Z",
+  "updated_at": "2026-12-20T22:10:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

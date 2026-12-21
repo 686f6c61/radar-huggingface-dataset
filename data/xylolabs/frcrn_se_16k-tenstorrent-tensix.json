@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/FRCRN_SE_16K-Tenstorrent-Tensix",
   "created_at": "2026-11-12T01:46:25.000Z",
-  "updated_at": "2026-12-20T04:14:20.000Z",
+  "updated_at": "2026-12-20T22:14:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -22,7 +22,7 @@
     "bfloat16",
     "audio-to-audio",
     "base_model:alibabasglab/FRCRN_SE_16K",
-    "base_model:finetune:alibabasglab/FRCRN_SE_16K",
+    "base_model:quantized:alibabasglab/FRCRN_SE_16K",
     "license:apache-2.0",
     "region:us"
   ],

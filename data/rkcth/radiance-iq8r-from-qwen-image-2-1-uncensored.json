@@ -9,7 +9,7 @@
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

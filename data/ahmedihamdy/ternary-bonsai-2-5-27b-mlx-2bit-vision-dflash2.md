@@ -2,93 +2,98 @@
 
 ## Resumen
 
-Ternary-Bonsai-2.5-27B-MLX-2bit-vision-DFLASH2 es una distribución empaquetada de un modelo multimodal de 27 000 millones de parámetros cuantizado a 2 bits en formato ternario (pesos restringidos a los valores -1, 0 y +1), publicada por el usuario ahmedihamdy sobre el trabajo de Prism ML. El modelo base es Ternary Bonsai 2.5 27B, un derivado de Qwen 3.8 27B reentrenado para operar con pesos ternarios, al que se le ha incorporado la torre de visión y se le ha integrado el modelo borrador DFlash2 de z-lab para decodificación especulativa. El resultado es un paquete único de 9,5 GB que cabe en unos 8 GB de RAM y está pensado para ejecutarse de forma local y privada en Macs con Apple Silicon.
+Ternary-Bonsai-2.5-27B-MLX-2bit-vision-DFLASH2 es un paquete multimodal de inferencia publicado por el usuario ahmedihamdy en Hugging Face, que combina el modelo ternario Prism ML Ternary Bonsai 2.5 27B (derivado de Qwen 3.8 27B, con torre de visión y pesos ternarios en base 2-bit rotada con Hadamard) con el modelo borrador Red Hat AI `Qwen3.8-27B-speculator.dflash2` pre-cuantizado a 4 bits. El objetivo es ejecutar un modelo de 27.000 millones de parámetros con razonamiento, visión y llamadas a herramientas en menos de 9,5 GB de memoria en Apple Silicon, mediante decodificación especulativa con árbol de borradores DFlash2.
 
-La relevancia de esta ficha radica en que demuestra una ruta práctica para llevar un modelo de 27B con visión, razonamiento, tool calling y una ventana de contexto de 262 144 tokens a hardware de consumo (un Mac de 16 GB), algo impensable con pesos en FP16. La cuantización ternaria extrema reduce el peso del modelo a aproximadamente un octavo del original, y la decodificación especulativa con DFlash2 recupera parte del throughput perdido, reportándose unas 34 tok/s en la aplicación Astronomical con 7,9 GB de RAM activa.
+La relevancia técnica reside en la combinación de pesos ternarios (`-1, 0, +1`) en una base 2-bit rotada, que comprime los 27B parámetros en 8,01 GB, con un borrador de 5 capas que propone árboles de tokens candidatos y permite verificar hasta 16 filas en una sola pasada de Metal. Según la model card, el resultado son velocidades de hasta 96 tok/s en tareas de código y hasta 262.144 tokens de contexto, con la distribución de probabilidad exacta del modelo objetivo (sin pérdida de calidad).
 
-El modelo está orientado a agentes de código locales, asistentes conversacionales multimodales y flujos de privacidad estricta, con licencia Apache 2.0 y soporte exclusivo del idioma inglés según los metadatos del repositorio.
+El modelo está orientado exclusivamente a Apple Silicon (librería MLX) y se distribuye bajo licencia Apache 2.0, con soporte únicamente para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (64 capas) derivado de Qwen 3.8 27B, con torre de visión y decodificación especulativa DFlash2 (borrador de 5 capas) |
-| Parametros totales | 27 359 638 768 (27,36 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262 144 tokens |
-| Tipos de cuantizacion | Ternaria 2 bits (valores -1, 0, +1); formato MLX 2bit |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer derivado de Qwen 3.8 27B, con pesos ternarios en base 2-bit rotada con Hadamard; decodificación especulativa con borrador DFlash2 de 5 capas y árbol de borradores |
+| Parametros totales | 27B (según model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | 2-bit ternario (pesos del modelo principal); 4-bit en los lineales del borrador DFlash2 con codebooks Q8 |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 64 capas basado en Qwen 3.8 27B, reentrenado por Prism ML bajo un esquema de pesos ternarios (Ternary Bonsai 2.5). Cada peso se restringe a tres valores (-1, 0, +1), lo que reduce drásticamente la huella de memoria a costa de una pérdida de precisión que el reentrenamiento intenta compensar. Sobre esta base, ahmedihamdy ha añadido la torre de visión (el pipeline es image-text-to-text) y ha integrado el modelo borrador DFlash2 de z-lab, un drafter de 5 capas que genera árboles de tokens candidatos en paralelo; el modelo de 27B verifica cada árbol en un solo paso y acepta las predicciones correctas, acelerando la decodificación sin alterar la distribución final del modelo objetivo.
+El modelo principal es Ternary Bonsai 2.5 27B, entrenado por Prism ML a partir de Qwen 3.8 27B para operar con pesos ternarios (`-1, 0, +1`) en una base 2-bit rotada mediante transformada de Hadamard. Esta representación permite almacenar los 27B parámetros en 8,01 GB manteniendo la torre de visión byte a byte sin cambios respecto al modelo base. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La model card menciona que el modelo "razona antes de responder" y soporta tool calling, lo que sugiere un ajuste orientado a instrucciones y agentes, pero no se documentan los procedimientos concretos. La innovación técnica destacable es la combinación de cuantización ternaria con decodificación especulativa empaquetada en un único repositorio, junto con el etiquetado "prism_hadamard_qwen35" que apunta al uso de transformadas de Hadamard para estabilizar la cuantización.
+Sobre el modelo principal se añade un borrador especulativo DFlash2 de Red Hat AI (`Qwen3.8-27B-speculator.dflash2`), de 5 capas y pre-cuantizado a 4 bits dentro del directorio `drafter/`. Durante la generación, el borrador propone un árbol de tokens candidatos y el modelo de 27B verifica hasta 16 filas en una única pasada de Metal. Cada token aceptado procede de la distribución exacta del modelo objetivo, por lo que la model card afirma que no hay pérdida de calidad. La model card menciona que el borrador DFlash2 incorpora Muon y DPACE en su entrenamiento, sin más detalles disponibles.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento previo a la respuesta.
-- Comprensión de imágenes (image-text-to-text): descripción, respuesta a preguntas visuales y análisis de capturas o diagramas.
-- Generación y edición de código, incluyendo tareas de agentes de programación (se mencionan integraciones con Claude, Codex, OpenCode, Copilot y Pi).
-- Tool calling y function calling, con API local compatible con los esquemas de OpenAI y Anthropic en `http://127.0.0.1:6732/`.
-- Razonamiento agéntico multi-paso para flujos de trabajo autónomos.
-- Ventana de contexto de 262 144 tokens para conversaciones y documentos extensos.
-- Decodificación especulativa integrada (DFlash2) para acelerar la inferencia en Apple Silicon.
-- Capacidades multilingües limitadas al inglés según los metadatos del repositorio.
+- Generación de texto y razonamiento previo a la respuesta (modo de pensamiento, con etiquetas think).
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`, torre de visión incluida).
+- Generación de código, con velocidades medidas de hasta 95,8 tok/s en tareas cortas de programación.
+- Llamadas a herramientas (tool calling) según la model card.
+- Razonamiento multi-paso y uso en agentes.
+- Contexto largo de hasta 262.144 tokens.
+- Decodificación especulativa integrada con árbol de borradores DFlash2.
+- Soporte multilingüe limitado al inglés.
 
 ## Casos de uso
 
-- Agentes de código locales: el modelo puede ejecutarse como backend de herramientas tipo Claude Code o Codex mediante `astronomical launch`, manteniendo el código fuente en la máquina y aprovechando el contexto de 262 144 tokens para razonar sobre repositorios completos.
-- Asistente de atención al cliente privado: con 262 144 tokens de contexto puede mantener conversaciones multi-turno largas y consultar documentación extensa sin salir del dispositivo, lo que encaja en sectores con requisitos de confidencialidad.
-- Análisis de documentos e imágenes: al ser image-text-to-text, permite extraer información de capturas, diagramas, facturas o interfaces y responder preguntas sobre ellas en local.
-- Revisión de código en CI/CD: integrado vía API local compatible con OpenAI, puede conectarse a pipelines que necesiten un modelo de revisión o generación de parches sin depender de servicios en la nube.
-- Prototipado de agentes multimodales: investigadores pueden experimentar con decodificación especulativa y cuantización ternaria en un Mac de 16 GB, un entorno de coste muy inferior al de GPUs dedicadas.
-- Asistencia educativa o de investigación con privacidad: estudiantes e investigadores pueden hacer preguntas sobre material sensible (datos médicos, jurídicos o personales) sin enviar nada a terceros.
-- Automatización de tareas de escritorio: al integrarse con la CLI `astronomical`, puede invocarse desde scripts para generar texto, resumir imágenes o responder consultas puntuales en un flujo de trabajo local.
+- Asistente de código local en Mac: el modelo puede generar funciones y refactorizaciones en streaming a 75-96 tok/s con 0,9 s hasta el primer token, adecuado para editores y terminales en Apple Silicon sin depender de la nube.
+- Chat con documentos e imágenes: la torre de visión y el contexto de 262.144 tokens permiten analizar capturas, diagramas o PDFs extensos en una sola conversación.
+- Agentes con tool calling: el soporte de llamadas a herramientas y razonamiento multi-paso permite construir agentes que consulten APIs o ejecuten comandos en local.
+- Análisis de código en repositorios grandes: el contexto de 262K tokens permite cargar varios ficheros y razonar sobre dependencias entre módulos.
+- Prototipado de pipelines multimodales en investigación: al ejecutarse en MLX sobre Apple Silicon, sirve para experimentar con cuantización ternaria y decodificación especulativa sin GPU dedicada.
+- Asistencia privada offline: al caber en 8,5 GB de RAM activa, permite desplegar un modelo de 27B en portátiles Mac sin enviar datos a servicios externos.
+- Evaluación de decodificación especulativa: el paquete incluye el borrador DFlash2 y métricas comparativas, útil para estudiar árboles de borradores y verificación en lote.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de ejecución en la aplicación Astronomical: 34 tok/s con 7,9 GB de RAM activa al ejecutar las 64 capas más el borrador DFlash2, y un consumo de disco de aproximadamente 9,5 GB. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni de comparación con otros modelos.
+La model card no publica resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.). Sí incluye mediciones de velocidad de decodificación en Apple Silicon con el motor Metal 2-bit de Astronomical, árbol de ramificación `b=15` y muestreo con clave:
+
+| Carga de trabajo | Decodificación 1 token | DFlash2 `z-lab` previo | DFlash2 `RedHatAI` | Ganancia vs previo | Aceleración vs 1 token |
+|---|---:|---:|---:|---:|---:|
+| Código largo 2K (`T=0.7`, 3 semillas) | 21,0 tok/s | 78,7 tok/s (5,40 k/r) | 92,8 tok/s (5,88 k/r, 63,3 ms/r) | +17,9% | 4,42x |
+| Código corto (`T=0.7`) | 20,9 tok/s | 91,2 tok/s (5,39 k/r) | 95,8 tok/s (5,76 k/r) | +5,0% | 4,58x |
+| Greedy corto (`T=0.0`) | 21,3 tok/s | 49,8 tok/s (2,94 k/r) | 72,5 tok/s (4,13 k/r) | +45,6% | 3,40x |
+| Chat en prosa (`T=0.7`) | ~21,0 tok/s | 54,1 tok/s (3,28 k/r) | 60,7 tok/s (3,60 k/r) | +12,2% | 2,89x |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 7,9 GB de RAM activa para el modelo completo más el drafter con una conversación de 5 000 tokens; aproximadamente 9,2 GB de memoria de modelo para velocidad plena.
-- Espacio en disco: unos 9,5 GB para el repositorio completo.
-- GPU recomendadas: Apple Silicon (M-series) con al menos 16 GB de memoria unificada; la model card indica que cabe cómodamente en un Mac de 16 GB. No se documenta soporte para GPUs NVIDIA o AMD.
-- Cabe en GPU de consumo: sí, en el sentido de que cabe en Macs de consumo con 16 GB; no se indica compatibilidad con RTX 4090 u otras GPU discretas.
-- Opciones de despliegue: aplicación Astronomical (macOS 14 o superior, firmada y notarizada por Apple), CLI `astronomical`, y servidor local compatible con las APIs de OpenAI y Anthropic en `http://127.0.0.1:6732/`. El formato es MLX, por lo que no es directamente compatible con vLLM, llama.cpp, Ollama o TGI sin conversión.
-- Latencia y throughput: 34 tok/s reportados en Astronomical Observatory con 7,9 GB de RAM activa. No se dispone de datos de latencia por petición ni de throughput en otros entornos.
+- VRAM/RAM estimada: 8,01 GB para los pesos del modelo principal en 2-bit; 8,5 GB de memoria activa en ejecución con las 64 capas en RAM según la telemetría de la model card; 9,48 GB en disco para el paquete completo.
+- GPU recomendadas: Apple Silicon (M-series) con Metal; no se indica soporte para GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos ~10 GB de memoria unificada disponibles; no está pensado para GPU discretas de consumo.
+- Opciones de despliegue: librería MLX y la aplicación Astronomical (macOS 14+, Apple Silicon), que incluye descarga desde catálogo y API local; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,9 s hasta el primer token en chat; 60,7-95,8 tok/s según carga con DFlash2; 21 tok/s en decodificación simple de un token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B-MLX-2bit-vision-DFLASH2 | 27,36 B (denso) | 262 144 | Ternaria 2 bits (MLX) | Apache 2.0 | Hugging Face, Astronomical |
-| Ternary-Bonsai-2.5-27B-mlx-2bit (base) | 27 B (denso) | No disponible en la información | Ternaria 2 bits (MLX) | Apache 2.0 | Hugging Face |
-| Qwen3.8-27B-DFlash2 (borrador) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Ternary-Bonsai-2.5-27B-MLX-2bit-vision-DFLASH2 | 27B | 262.144 | MLX 2-bit ternario + borrador 4-bit | Apache 2.0 | Hugging Face, Astronomical |
+| prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit | 27B | no disponible | MLX 2-bit ternario | Apache 2.0 | Hugging Face |
+| RedHatAI/Qwen3.8-27B-speculator.dflash2 | no disponible (borrador de 5 capas) | no disponible | safetensors | Apache 2.0 | Hugging Face |
 
-No se dispone de información suficiente para comparar rendimiento (benchmarks) con alternativas de la misma categoría. La comparación se limita a parámetros, contexto, licencia y disponibilidad según los datos del repositorio y de los modelos base citados.
+No se dispone de datos de rendimiento de benchmarks para comparar con alternativas de la misma categoría; la única comparación cuantitativa publicada es la de velocidad frente al borrador `z-lab` DFlash2 y frente a la decodificación de un token.
 
 ## Limitaciones y advertencias
 
-- La cuantización ternaria a 2 bits introduce una pérdida de precisión frente al modelo original en FP16 o BF16; no se han publicado evaluaciones que cuantifiquen esa degradación.
-- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado y probablemente sea inferior.
-- Riesgo de alucinación inherente a los modelos generativos, agravado por la compresión extrema de pesos; conviene validar las salidas en producción.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el borrador tienen sus propias condiciones que deben verificarse por separado.
-- El despliegue está atado al ecosistema MLX y a Apple Silicon; no hay soporte documentado para CUDA, ROCm ni otras plataformas.
-- La decodificación especulativa solo se activa cuando el modelo y el borrador caben en memoria; en configuraciones ajustadas puede desactivarse y reducir el throughput.
-- El repositorio tiene pocas descargas (1006) y likes (2), por lo que la validación comunitaria es escasa.
-- No se documentan sesgos conocidos, datos de entrenamiento ni procesos de alineación, lo que dificulta evaluar riesgos específicos.
+- Solo soporta inglés; no hay datos de otros idiomas.
+- Exclusivo de Apple Silicon y MLX; no es ejecutable en GPU NVIDIA/AMD con las herramientas habituales.
+- La model card no documenta sesgos, datos de entrenamiento ni evaluación de alucinación.
+- El rendimiento medido depende del motor Metal de Astronomical y de parámetros concretos (árbol `b=15`, codebooks Q8); otros entornos pueden variar.
+- El recuento de parámetros (27B) no está verificado por la plataforma y no debe usarse para inferir VRAM.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los modelos base (Prism ML y Red Hat AI) antes de producción.
+- Es un paquete de terceros (ahmedihamdy) que combina dos modelos; la trazabilidad de cambios respecto a los originales no está detallada.
 
 ## Enlaces
 
-- [Hugging Face: ahmedihamdy/Ternary-Bonsai-2.5-27B-MLX-2bit-vision-DFLASH2](https://huggingface.co/ahmedihamdy/Ternary-Bonsai-2.5-27B-MLX-2bit-vision-DFLASH2)
-- [Modelo base: prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit)
-- [Borrador: z-lab/Qwen3.8-27B-DFlash2](https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2)
-- [Astronomical (aplicación)](https://getastronomical.com/)
-- [Astronomical en GitHub](https://github.com/aosama/astronomical)
-- [Última release de macOS](https://github.com/aosama/astronomical/releases/latest)
-- [Documentación de la API local](https://getastronomical.com/local-api.html)
-- [Discord de la comunidad](https://discord.gg/E8a5qmhRhr)
+- Hugging Face: https://huggingface.co/ahmedihamdy/Ternary-Bonsai-2.5-27B-MLX-2bit-vision-DFLASH2
+- Modelo base principal: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit
+- Modelo borrador: https://huggingface.co/RedHatAI/Qwen3.8-27B-speculator.dflash2
+- Astronomical (aplicación): https://getastronomical.com/
+- Repositorio GitHub de Astronomical: https://github.com/aosama/astronomical
+- Última release macOS: https://github.com/aosama/astronomical/releases/latest
+- Documentación de la API local: https://getastronomical.com/local-api.html
+- Discord de Astronomical: https://discord.gg/E8a5qmhRhr

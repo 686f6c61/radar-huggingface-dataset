@@ -2,89 +2,95 @@
 
 ## Resumen
 
-Muesli Pro ASR v1 (MLX 8-bit) es un decodificador de reconocimiento automatico del habla (ASR) especializado en dictado en ingles, desarrollado por Muesli-HQ para ejecutarse en Apple Silicon mediante el framework MLX. Se trata de un derivado cuantizado del modelo LiquidAI/LFM3-Audio-2B, concretamente de la clase `Lfm3ForCausalLM`, que actua como decodificador de una sola pasada con limpieza automatica del texto transcrito. El bundle esta pensado para integrarse en la aplicacion Muesli, un proyecto de dictado del mismo autor.
+Muesli Pro ASR v1 (MLX 8-bit) es un decodificador de reconocimiento automatico del habla (ASR) en ingles, disenado para dictado en un solo paso con limpieza automatica del texto, optimizado para Apple Silicon mediante el framework MLX. Lo desarrolla Muesli-HQ y deriva de `LiquidAI/LFM3-Audio-2B` (clase `Lfm3ForCausalLM`), que actua como base del decodificador.
 
-El modelo no es autonomo: el decodificador MLX de este repositorio se empareja en tiempo de ejecucion con un codificador de audio CoreML en fp16 publicado por separado (FluidInference/lfm3-audio-2b-coreml). Esto significa que la inferencia completa requiere descargar ambos componentes. El decodificador contiene 1.728.801.536 parametros almacenados en safetensors con cuantizacion afin de 8 bits y tamano de grupo 64, lo que resulta en un archivo de unos 1,84 GB.
+El bundle contiene unicamente el decodificador cuantizado a 8 bits en modo afin (`group_size: 64`), con pesos de aproximadamente 1,84 GB en `model.safetensors`. El codificador de audio no forma parte del repositorio: se empareja en tiempo de ejecucion con el `AudioEncoder-fp16` en formato CoreML publicado por FluidInference (`FluidInference/lfm3-audio-2b-coreml`).
 
-Su relevancia radica en el nicho: dictado local en ingles sobre hardware Apple, con un unico paso que combina transcripcion y limpieza (eliminacion de muletillas, puntuacion, normalizacion), sin depender de servicios en la nube. La licencia LFM Open License v1.0 impone condiciones especificas que conviene revisar antes de un uso comercial.
+Su relevancia radica en que ofrece un pipeline de dictado local en Mac con cuantizacion de 8 bits y una unica pasada (transcripcion mas limpieza), sin depender de servicios en la nube. Esta distribuido bajo la LFM Open License v1.0 y solo soporta ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`Lfm3ForCausalLM`) con codificador de audio externo CoreML |
-| Parametros totales | 1.728.801.536 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits afin, group_size 64 (MLX) |
+| Arquitectura | Decoder-only transformer (`Lfm3ForCausalLM`), derivado de `LiquidAI/LFM3-Audio-2B` |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se debe inferir del tamano de pesos) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit afin (`bits: 8`, `group_size: 64`, `mode: affine`) en MLX |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | LFM Open License v1.0 (etiquetada como `other` en el repo) |
-| Formato de pesos | safetensors (MLX), codificador CoreML fp16 aparte |
+| Licencia | LFM Open License v1.0 (`license: other`, `license_name: lfm1.0`) |
+| Formato de pesos | `safetensors` (MLX), ~1,84 GB |
+| Tamano del repositorio | 1,9 GB |
+| Libreria | MLX |
+| Pipeline | `automatic-speech-recognition` |
+| Codificador de audio | CoreML `AudioEncoder-fp16` externo (`FluidInference/lfm3-audio-2b-coreml`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decodificador transformer causal (`Lfm3ForCausalLM`) derivado de LiquidAI/LFM3-Audio-2B, cuantizado a 8 bits con esquema afin y grupo de 64 en MLX. La parte de audio no forma parte de este repositorio: se aporta mediante un codificador CoreML en fp16 que se empareja en tiempo de ejecucion. El conjunto funciona como un sistema ASR de una sola pasada que transcribe y limpia el texto simultaneamente.
+El modelo es un decodificador de tipo causal (`Lfm3ForCausalLM`) heredado de `LiquidAI/LFM3-Audio-2B`, cuantizado en MLX a 8 bits con cuantizacion afin por grupos de 64. El repositorio solo incluye el decodificador; el codificador de audio se carga por separado en formato CoreML fp16, de modo que el pipeline completo combina un encoder de audio CoreML y un decoder MLX.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la cuantizacion MLX y la separacion encoder/decoder para despliegue en Apple Silicon.
+La model card indica que se trata de un "ASR-only, one-pass English dictation and cleanup decoder": realiza transcripcion y limpieza del texto en una sola pasada, en lugar de encadenar un modelo ASR y un modelo de post-procesado. No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en ingles (dictado).
-- Limpieza del texto en una sola pasada: se infiere que elimina muletillas y aplica normalizacion, segun la descripcion del autor.
-- Decodificacion de texto causal propia de un modelo `ForCausalLM`.
-- Ejecucion local en Apple Silicon mediante MLX.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Multilingue: limitado a ingles.
-- No se documentan modos especiales (thinking, vision, audio bidireccional mas alla del encoder emparejado).
+- Reconocimiento automatico del habla (ASR) en ingles, orientado a dictado.
+- Limpieza automatica del texto dictado en la misma pasada que la transcripcion (eliminacion de muletillas, puntuacion, formato).
+- Ejecucion local en Apple Silicon mediante MLX y Metal.
+- Cuantizacion de 8 bits para reducir huella de memoria en dispositivos Apple.
+- Emparejamiento con un codificador de audio CoreML fp16 para inferencia en dispositivo.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (el modelo esta restringido a ASR).
+- Capacidades multilingues: no; solo ingles.
+- Modo thinking, vision o audio de salida: no disponible.
 
 ## Casos de uso
 
-- Dictado en escritorio macOS: el modelo transcribe voz a texto en local, sin enviar audio a la nube, adecuado para entornos con requisitos de privacidad.
-- Notas de reunion en ingles: con el encoder CoreML emparejado, permite convertir grabaciones en texto limpio en una sola pasada.
-- Accesibilidad: entrada por voz para usuarios con dificultades de tecleado, ejecutandose en el propio equipo.
-- Transcripcion de apuntes rapidos: la limpieza integrada reduce el postprocesado manual de muletillas y puntuacion.
-- Prototipado de asistentes de voz: al ser un bundle MLX pequeno (~1,9 GB de repo), sirve para validar pipelines ASR en Apple Silicon antes de escalar.
-- Automatizacion de subtitulos en ingles para contenido interno, siempre que se acepten las condiciones de la licencia LFM v1.0.
-- Integracion en herramientas de productividad del ecosistema Muesli para dictado continuo en primer plano.
+- Dictado en escritorio Mac: el modelo transcribe voz a texto y limpia el resultado en una sola pasada, lo que reduce la latencia percibida frente a pipelines de dos etapas (ASR + modelo de limpieza).
+- Aplicaciones de notas por voz: integracion en apps nativas de macOS que necesitan transcripcion local sin enviar audio a la nube, usando MLX para el decodificador y CoreML para el encoder.
+- Accesibilidad: entrada de texto por voz para usuarios con dificultades motoras, con procesamiento completamente en dispositivo y sin dependencia de conectividad.
+- Documentacion clinica o legal dictada: transcripcion de dictados en ingles con limpieza de muletillas y formato, siempre que se cumplan los terminos de la LFM Open License v1.0.
+- Subtitulado y actas de reuniones en ingles: generacion de transcripciones limpias a partir de audio grabado, ejecutandose en un Mac sin GPU dedicada.
+- Prototipado de asistentes de voz locales: base para experimentar con pipelines de voz a texto en Apple Silicon antes de escalar a modelos mayores o multilingues.
+- Evaluacion comparativa de cuantizacion: el bundle de 8 bits permite medir el impacto de la cuantizacion MLX en calidad de transcripcion frente al modelo base `LiquidAI/LFM3-Audio-2B`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza dos articulos del blog de Muesli sobre el ajuste fino para dictado en una pasada y sobre benchmarks de MLX y Metal 4 en Apple Silicon, pero no se incluyen cifras en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/unificada estimada: el decodificador pesa unos 1,84 GB en 8 bits; el encoder CoreML fp16 anade carga adicional no cuantificada en la informacion disponible.
-- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; no se documenta soporte CUDA.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada; no aplica a GPU NVIDIA por el uso de MLX y CoreML.
-- Opciones de despliegue: MLX (libreria `mlx`) para el decodificador y CoreML para el encoder; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: los pesos del decodificador ocupan aproximadamente 1,84 GB en 8 bits; el codificador de audio CoreML fp16 se suma en tiempo de ejecucion (su tamano no esta disponible en la informacion proporcionada).
+- GPU recomendadas: Apple Silicon (serie M) con soporte MLX y Metal; no se indica compatibilidad con GPU NVIDIA o AMD.
+- Cabe en equipos consumer Apple: si, en Mac con Apple Silicon, dado el tamano de pesos de ~1,84 GB mas el encoder.
+- Opciones de despliegue: MLX (libreria nativa), con el codificador CoreML de FluidInference; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la model card remite a benchmarks de MLX y Metal 4 en Apple Silicon sin cifras en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Muesli Pro ASR v1 MLX 8-bit | 1.728.801.536 | no disponible | en | LFM v1.0 | safetensors MLX + CoreML |
-| LiquidAI/LFM3-Audio-2B (base) | no disponible en la informacion | no disponible | no disponible | no disponible | safetensors |
-| FluidInference/lfm3-audio-2b-coreml (encoder) | no disponible | no disponible | no disponible | no disponible | CoreML fp16 |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Muesli Pro ASR v1 (MLX 8-bit) | No disponible | No disponible | Ingles | LFM Open License v1.0 | MLX safetensors 8-bit | Hugging Face (Muesli-HQ) |
+| LiquidAI/LFM3-Audio-2B (base) | No disponible (nombre sugiere 2B, sin verificar) | No disponible | No disponible | LFM Open License v1.0 | Safetensors | Hugging Face (LiquidAI) |
+| FluidInference/lfm3-audio-2b-coreml | No disponible | No disponible | No disponible | No disponible | CoreML fp16 (encoder) | Hugging Face (FluidInference) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no es adecuado para dictado en castellano ni otros idiomas.
-- Requiere emparejar un encoder CoreML externo; sin el, el decodificador por si solo no realiza ASR.
-- Dependencia de Apple Silicon y del ecosistema MLX/CoreML; no es portable a CUDA sin conversion.
-- Licencia LFM Open License v1.0: revisar condiciones de uso comercial y obligaciones de atribucion antes de produccion.
-- Riesgo de alucinacion inherente a modelos de lenguaje; en ASR puede manifestarse como texto inventado en audio ruidoso o silencios.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de precision (WER) en la informacion disponible.
-- Repositorio sin descargas ni likes en el momento de la consulta; madurez y soporte comunitario limitados.
-- No se documentan sesgos especificos, pero al entrenarse presumiblemente en ingles puede degradarse con acentos no nativos.
+- Solo soporta ingles; no es adecuado para transcripcion en castellano u otros idiomas.
+- El modelo es exclusivamente ASR: no debe usarse para generacion de texto general, razonamiento o codigo.
+- El repositorio contiene solo el decodificador; sin el codificador CoreML `AudioEncoder-fp16` de FluidInference el pipeline no es funcional.
+- La licencia LFM Open License v1.0 es de tipo "other": es necesario revisar `LICENSE` antes de cualquier uso comercial.
+- Al ser una obra derivada de `LiquidAI/LFM3-Audio-2B`, se heredan las condiciones de la licencia del modelo base.
+- Riesgo de alucinacion y errores de transcripcion en audio ruidoso o con acentos no ingleses: no se han publicado tasas de error (WER) en la informacion disponible.
+- El recuento de parametros del repositorio no esta verificado; no se deben inferir requisitos de memoria a partir de el.
+- No se documentan sesgos conocidos ni limitaciones de contexto en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Muesli-HQ/muesli-pro-asr-v1-mlx-8bit
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Audio-2B
-- Encoder CoreML emparejado: https://huggingface.co/FluidInference/lfm3-audio-2b-coreml
+- Codificador de audio CoreML: https://huggingface.co/FluidInference/lfm3-audio-2b-coreml
 - Repositorio Muesli: https://github.com/Muesli-HQ
-- Licencia LFM Open License v1.0: https://huggingface.co/Muesli-HQ/muesli-pro-asr-v1-mlx-8bit/blob/main/LICENSE
+- Blog sobre dictado en una pasada: https://muesli.works/blog/one-pass-dictation-mac/
+- Blog sobre benchmarks MLX y Metal 4: https://muesli.works/blog/metal-4-dictation-apple-silicon/

@@ -5,7 +5,7 @@
   "author": "mdavidson83",
   "url": "https://huggingface.co/mdavidson83/Mistral-5-Nano-Intel-XPU-vLLM",
   "created_at": "2026-12-19T22:45:11.000Z",
-  "updated_at": "2026-12-20T05:24:30.000Z",
+  "updated_at": "2026-12-20T18:15:04.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

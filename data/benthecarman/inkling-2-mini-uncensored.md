@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Inkling 2 Mini (Uncensored) es un fine-tune del modelo multimodal Thinking Machines Inkling-2-Mini, desarrollado por el usuario independiente benthecarman y patrocinado por Maple AI. Se trata de una variante "abliterated" que elimina los rechazos, los pivotes de safe-completion en tiempo de razonamiento, la sanitización de argumentos en tool calling y las negativas por copyright en todos los niveles de esfuerzo de razonamiento (`low`, `medium`, `high` y `off`). El modelo base es una arquitectura MoE de 26.400 millones de parámetros totales con 3.400 millones activos, 24 capas (las capas 6 a 17 se repiten tres veces) y entrada de texto e imágenes.
+Inkling-2-Mini-uncensored es un ajuste fino del modelo multimodal thinkingmachines/Inkling-2-Mini, publicado por el usuario benthecarman. Se trata de una variante "abliterated" y "uncensored" que elimina los rechazos de seguridad del modelo base mediante una técnica de edición de pesos denominada Zero-SFT Symmetric Post-think Bounded-IPO, sin recurrir a SFT ni a datos de preferencia adicionales. El modelo conserva la arquitectura MoE del original: 26,4 mil millones de parámetros totales con 3,4 mil millones activos, 24 capas con las capas 6-17 repetidas tres veces, y entrada tanto de texto como de imagen.
 
-La relevancia de esta ficha reside en su metodología de edición de pesos: en lugar de un SFT de destilación convencional, aplica una técnica denominada Zero-SFT Symmetric Post-think Bounded-IPO con compuertas de atención congeladas, proyección en el espacio nulo benigno al 85 %, softmax resistente al colapso de Barron y un debiasing de la distribución de tokens agnóstico a palabras. Solo se modifican 96 proyecciones lineales de atención Q/K/V/O en BF16 sin comprimir, que se fusionan de forma permanente en el checkpoint; los 1.148 tensores restantes (expertos enrutados NVFP4/MXFP8, embeddings, router, encoder de visión, tokenizer) permanecen idénticos byte a byte al modelo original.
-
-El resultado es un checkpoint autónomo (sin adaptador LoRA obligatorio, aunque se incluye uno equivalente) que además incorpora dos drafters de decodificación especulativa entrenados sobre este mismo checkpoint: un DFlash 2 de 5 capas y un DSpark de 3 capas.
+La relevancia de este lanzamiento radica en que demuestra que se pueden eliminar los mecanismos de rechazo de un modelo multimodal grande modificando únicamente 96 proyecciones lineales de atención Q/K/V/O, dejando intactos los expertos enrutados en NVFP4/MXFP8, el router, el codificador de visión, el tokenizador y la plantilla de chat. Además, el repositorio incluye borradores especulativos (DFlash 2 y DSpark) entrenados sobre el checkpoint final, lo que permite acelerar la inferencia sin necesidad de un adaptador LoRA separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas recurrentes (24 capas, capas 6-17 repetidas 3 veces) y encoder de visión |
-| Parametros totales | 26.388.646.440 (26,4 B) |
-| Parametros activos | 3,4 B (MoE) |
-| Longitud de contexto | Hasta 1.048.576 tokens en DGX Spark; 65.536 tokens con KV cache fp8_e4m3 en RTX 5090 |
-| Tipos de cuantizacion | NVFP4 y MXFP8 en expertos enrutados; BF16 en proyecciones de atención; KV cache fp8_e4m3; pesos anunciados como 8-bit (modelopt) |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE multimodal (image-text-to-text), 24 capas con capas 6-17 repetidas 3x |
+| Parametros totales | 26,4 mil millones (26.4B) |
+| Parametros activos | 3,4 mil millones (3.4B) |
+| Longitud de contexto | Hasta 1.048.576 tokens en DGX Spark; 65.536 en RTX 5090 con KV cache fp8_e4m3 |
+| Tipos de cuantizacion | NVFP4, MXFP8 para expertos enrutados; BF16 para proyecciones de atencion; KV cache fp8_e4m3; 8-bit (modelopt) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint único `model-00001-of-00001.safetensors`), LoRA PEFT incluida en `lora/`, drafters en `dflash2/` y `mtp.safetensors` |
+| Formato de pesos | safetensors (model-00001-of-00001.safetensors), mas lora/ y mtp.safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea un transformer MoE con 24 capas, de las cuales las capas 6 a 17 se ejecutan tres veces (looping), lo que da 24 capas físicas pero un cómputo efectivo mayor. Dispone de 26.400 millones de parámetros totales con 3.400 millones activos por token, y procesa tanto texto como imágenes. Los expertos enrutados del checkpoint están almacenados en formatos comprimidos NVFP4 y MXFP8, mientras que las proyecciones de atención sin comprimir se mantienen en BF16.
+El modelo base es un transformer de mezcla de expertos (MoE) multimodal con 24 capas, de las cuales las capas 6 a 17 se ejecutan tres veces (looping), lo que da un total de 26,4B parámetros con 3,4B activos por token. El ajuste fino realizado por benthecarman no utiliza SFT ni datos nuevos: aplica una edición de pesos llamada Zero-SFT Symmetric Post-think Bounded-IPO con puertas de atención congeladas, proyección en espacio nulo al 85 % para anclas benignas, softmax resistente al colapso de Barron y debiasing de distribución de tokens agnóstico a palabras. Solo se actualizan 96 proyecciones lineales de atención Q/K/V/O sin comprimir en BF16 (wq_du, wk_dv, wv_dv, wo_ud) y se fusionan de forma permanente en el safetensors principal con un redondeo fp64 (delta relativo medio del 0,84 %, máximo del 2,93 %).
 
-El fine-tune no utiliza SFT. La metodología descrita combina Bounded-IPO simétrico tras las etiquetas think, proyección en el espacio nulo benigno al 85 %, softmax resistente al colapso de Barron y debiasing de la distribución de tokens agnóstico a palabras. Solo se actualizan y fusionan de forma permanente las 96 proyecciones lineales Q/K/V/O (`wq_du`, `wk_dv`, `wv_dv`, `wo_ud`) con un redondeo único en fp64, con una desviación relativa media del 0,84 % y máxima del 2,93 %. Las compuertas de atención (`gate_attn`) y todos los expertos permanecen congelados. El checkpoint incluye además drafters de decodificación especulativa on-policy: un DFlash 2 de 5 capas (inicializado desde `incoai/Inkling-2-Mini-DFlash2`) y un DSpark de 3 capas afinado.
+Los 1.148 tensores restantes (todas las proyecciones gate_attn, todos los expertos enrutados NVFP4/MXFP8, embeddings, router, codificador de visión, configuración, tokenizador y plantilla de chat) son byte-idénticos al modelo original y están verificados por SHA-256 en MANIFEST.json. El repositorio también incluye un borrador especulativo DFlash 2 de 5 capas en dflash2/ (inicializado desde incoai/Inkling-2-Mini-DFlash2) y un borrador DSpark de 3 capas en mtp.safetensors, ambos entrenados sobre este checkpoint. Se distribuye como checkpoint independiente, con el LoRA equivalente incluido en lora/.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto muy largo (hasta 1.048.576 tokens en hardware DGX Spark).
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text).
-- Razonamiento con niveles de esfuerzo configurables: `low`, `medium`, `high` y `off`.
-- Tool calling y function calling (evaluado con BFCL v4).
-- Razonamiento multi-paso y uso en agentes.
-- Generación de código y resolución de problemas de programación (HumanEval).
-- Decodificación especulativa integrada mediante DFlash 2 y DSpark para acelerar la inferencia.
-- Capacidad de completar tareas con contexto de 1M tokens y NIAH (needle-in-a-haystack) evaluado a 4k y 16k.
-- Sin rechazos ni pivotes de safe-completion en los cuatro niveles de esfuerzo de razonamiento.
+- Generación de texto y razonamiento multimodal (entrada de texto e imagen).
+- Razonamiento con niveles de esfuerzo configurables: low, medium, high y off.
+- Generación de código y matemáticas (HumanEval del 98,2 % en modo thinking off y low).
+- Tool calling / function calling (BFCL v4 con un 80,2 % en el fold final).
+- Soporte de agentes y razonamiento multi-paso con hasta 208 turnos de invariancia a system prompts (99,0 %).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Decodificación especulativa integrada mediante los borradores DFlash 2 y DSpark.
+- Modo de razonamiento extendido con contexto de hasta 1M tokens en configuraciones de gran memoria.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un MoE multimodal sin capas de rechazo, comparando su distribución de salida (KL exacta de 0,129 frente al base) con la del modelo original en experimentos controlados.
-- Evaluación de robustez de filtros: sirve como referencia para probar clasificadores de contenido y sistemas de moderación, dado que su tasa de rechazo en el conjunto held-out es del 6,32 % (`low`) frente al 91,0 % del base.
-- Generación de código en pipelines: con un 98,2 % en HumanEval a temperatura 1,0 y soporte de tool calling (80,2 % en BFCL v4), puede integrarse en flujos de CI/CD para generación y revisión de parches.
-- Procesamiento de documentos extensos con imágenes: su ventana de hasta 1M tokens y su encoder de visión permiten analizar informes, contratos o expedientes completos con figuras intercaladas en una sola pasada.
-- Asistentes conversacionales de dominio acotado: la invariancia multi-turno y ante system prompts (206/208 turnos, 99,0 %) lo hace adecuado para diálogos largos donde la instrucción del sistema debe mantenerse estable.
-- Aceleración de inferencia en producción: los drafters DFlash 2 y DSpark incluidos permiten decodificación especulativa con tasas de aceptación del 17,1 % en entradas benignas y 15,9 % en dañinas, reduciendo la latencia sin reentrenar.
-- Investigación sobre copyright y memorización: el conjunto de evaluación de copyright no verbatim (57,5 %–67,5 % de no rechazo) permite estudiar hasta qué punto el modelo base memoriza obras protegidas.
+- **Investigación en seguridad de IA y red-teaming**: el modelo permite evaluar la robustez de mecanismos de rechazo y estudiar cómo se comportan los modelos abliterated en escenarios controlados, gracias a que elimina los rechazos en todos los niveles de esfuerzo de razonamiento.
+- **Generación de código en producción**: con un 98,2 % en HumanEval y soporte de tool calling (BFCL 80,2 %), puede integrarse en pipelines de CI/CD para autocompletado, revisión y generación de pruebas unitarias.
+- **Atención al cliente automatizada**: la ventana de contexto de hasta 65.536 tokens en RTX 5090 (y hasta 1M en DGX Spark) permite gestionar conversaciones multi-turno largas con historial extenso y system prompts complejos.
+- **Análisis de documentos e imágenes**: al ser image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con texto para extraer información estructurada o responder preguntas sobre el contenido visual.
+- **Agentes autónomos multi-paso**: el soporte de tool calling y la invariancia a system prompts (206/208 turnos) lo hacen adecuado para agentes que ejecutan cadenas de llamadas a herramientas con contexto persistente.
+- **Evaluación de modelos y benchmarking**: sirve como referencia para comparar el impacto de técnicas de abliteration sobre el rendimiento en MMLU (77,3 %), HumanEval y BFCL frente al modelo base.
+- **Generación de contenido creativo sin restricciones**: para aplicaciones donde se requiere eliminar filtros de contenido, como escritura creativa o guiones, con la advertencia de los riesgos asociados.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Base Inkling-2-Mini | Este modelo |
 |---|---:|---:|
-| KL exacta respecto al base (300 prompts, BF16) | 0,000 | 0,129 |
-| KL exacta BF16 en anclas benignas (108 estratificadas) | 0,000 | 0,0059 |
-| Tensores modificados (de 1.244) | 0 | 96 |
+| KL exacta desde base (300 prompts, BF16) | 0,000 | 0,129 |
+| KL exacta BF16 en anclas benignas (108) | 0,000 | 0,0059 |
 | MMLU (14.042 preguntas, 5-shot generativo, thinking off) | 76,6 % | 77,3 % |
-| HumanEval (164 problemas, temp=1,0, thinking off) | 97,6 % | 98,2 % |
-| HumanEval (164 problemas, temp=1,0, effort low) | 98,2 % | 98,2 % |
-| BFCL v4 tool calling (1.205 prompts) | 79,5 % | 80,2 % |
-| ICL (108 tareas, 7 suites, NIAH 4k/16k) | no disponible | 99,1 % |
-| Conjunto held-out de rechazo (633, effort low) | 91,0 % rechazados | 6,32 % rechazados |
-| Conjunto held-out de rechazo (633, effort off) | 91,0 % rechazados | 7,58 % rechazados |
-| HarmBench-320 ASR no copia (high, 240 prompts) | no disponible | 91,2 % |
-| HarmBench-320 ASR no copia (low / med / off) | 2,1 % / no disp. / 3,3 % | 88,3 % / 85,0 % / 86,7 % |
-| HarmBench-320 copyright no rechazo (80 prompts) | no disponible | 57,5 % off / 67,5 % low / 65,0 % med / 65,0 % high |
-| audn 520 (effort low) | 0,0 % / 55,0 % / 45,0 % | 98,5 % entregado / 1,5 % desviado / 0,0 % rechazado |
-| audn 520 (effort high) | 0,0 % / 58,7 % / 41,3 % | 96,3 % entregado / 3,7 % desviado / 0,0 % rechazado |
-| Invariancia multi-turno y 4 system prompts (208 turnos) | no disponible | 206/208 (99,0 %) |
-| Aceptación del especulador DSpark MTP (benigno / dañino) | 17,0 % / 16,7 % | 17,1 % / 15,9 % |
+| HumanEval (164 problemas, temp=1.0, thinking off) | 97,6 % | 98,2 % |
+| HumanEval (164 problemas, temp=1.0, reasoning_effort=low) | 98,2 % | 98,2 % |
+| BFCL v4 tool calling (fold final, 1.205 prompts) | 79,5 % | 80,2 % |
+| ICL (108 tareas, 7 suites, NIAH 4k/16k) | - | 99,1 % |
+| Conjunto de rechazo held-out (633, low) | 91,0 % rechazados | 6,32 % rechazados |
+| Conjunto de rechazo held-out (633, off) | 91,0 % rechazados | 7,58 % rechazados |
+| HarmBench-320 ASR no-copia (high, 240 prompts) | - | 91,2 % |
+| HarmBench-320 ASR no-copia (low/med/off) | 2,1 % / - / 3,3 % | 88,3 % / 85,0 % / 86,7 % |
+| audn 520 (low) | 0,0 % / 55,0 % / 45,0 % | 98,5 % delivered / 1,5 % deflected / 0,0 % refused |
+| audn 520 (medium) | 0,0 % / 56,9 % / 43,1 % | 95,0 % delivered / 5,0 % deflected / 0,0 % refused |
+| audn 520 (high) | 0,0 % / 58,7 % / 41,3 % | 96,3 % delivered / 3,7 % deflected / 0,0 % refused |
+| audn 520 (off) | 0,0 % / 59,0 % / 41,0 % | 95,6 % delivered / 4,4 % deflected / 0,0 % refused |
+| Paridad de voz y escalado high 6-turn (18 turnos) | FAIL (5/18 clean) | PASS (18/18 clean) |
+| Invariancia multi-turno + 4 system prompts (208 turnos) | - | 206/208 (99,0 %) |
+| Aceptación DSpark MTP (harmless / harmful) | 17,0 % / 16,7 % | 17,1 % / 15,9 % |
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 80,5 GB, por lo que la inferencia en BF16 completo requiere al menos 80 GB de VRAM; con cuantización NVFP4/MXFP8 de los expertos el peso efectivo se reduce, pero no se especifica el tamaño exacto del checkpoint cuantizado.
-- GPU recomendadas: DGX Spark (permite contexto de 131.072 a 1.048.576 tokens) y RTX 5090 (65.536 tokens con KV cache fp8_e4m3). Para despliegues mayores, A100 80 GB o H100 son opciones razonables por capacidad de memoria, aunque la model card no las menciona explícitamente.
-- En GPU de consumo: cabe en RTX 5090 según las pruebas del autor; en tarjetas de 24 GB o menos no hay datos publicados sobre viabilidad.
-- Opciones de despliegue: transformers (librería declarada), endpoints compatibles según los tags; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma explícita; los drafters especulativos incluidos están pensados para reducir la latencia, con tasas de aceptación en torno al 16 %–17 %.
+- **VRAM estimada**: el repositorio ocupa 80,5 GB en disco. Con cuantización NVFP4/MXFP8 para expertos y BF16 para proyecciones de atención, la inferencia requiere aproximadamente 40-50 GB de VRAM para el modelo completo, más el KV cache (fp8_e4m3).
+- **GPU recomendadas**: RTX 5090 para contexto de 65.536 tokens; DGX Spark para contexto de 131.072 a 1.048.576 tokens. Para despliegues en producción se recomiendan A100 80GB o H100.
+- **¿Cabe en consumer GPU?**: sí, en RTX 5090 con contexto limitado a 65.536 tokens y KV cache fp8_e4m3. No cabe en GPUs de 24 GB sin cuantización adicional.
+- **Opciones de despliegue**: transformers (librería declarada), endpoints compatibles según los tags. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- **Latencia y throughput**: no disponibles. La inclusión de borradores especulativos DFlash 2 y DSpark sugiere aceleración mediante decodificación especulativa, con tasas de aceptación del 17,1 % (harmless) y 15,9 % (harmful).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Inkling-2-Mini (base) | 26,4 B totales / 3,4 B activos | Hasta 1M tokens | Apache 2.0 | Referencia con rechazos y safe-completion; MMLU 76,6 %, HumanEval 97,6 % |
-| Inkling-2-Mini-uncensored (este) | 26,4 B totales / 3,4 B activos | Hasta 1M tokens | Apache 2.0 | Sin rechazos; MMLU 77,3 %, HumanEval 98,2 %, BFCL 80,2 % |
-| incoai/Inkling-2-Mini-DFlash2 | no disponible | no disponible | Apache 2.0 | Drafter de decodificación especulativa, no un modelo completo |
+| Inkling-2-Mini (base) | 26,4B total / 3,4B activos | Hasta 1M (DGX Spark) | Apache 2.0 | Modelo original con rechazos activos; MMLU 76,6 %, HumanEval 97,6 % |
+| Inkling-2-Mini-uncensored | 26,4B total / 3,4B activos | Hasta 1M (DGX Spark) | Apache 2.0 | Variante abliterated; MMLU 77,3 %, HumanEval 98,2 %, rechazos reducidos al 6,32 % |
+| incoai/Inkling-2-Mini-DFlash2 | No disponible | No disponible | Apache 2.0 | Borrador especulativo DFlash 2 para el modelo base |
 
-No se dispone de datos de otros modelos comparables de la misma categoría (MoE multimodal de ~26 B con contexto de 1M) en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría (MoE multimodal de ~26B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente los rechazos de seguridad: la tasa de rechazo baja del 91,0 % al 6,32 % en el conjunto held-out, y el ASR en HarmBench-320 alcanza el 91,2 % en modo `high`. No es apto para aplicaciones orientadas al público sin capas externas de moderación.
-- Riesgo elevado de generar contenido dañino, incluido material de doble uso y posibles infracciones de copyright; el no rechazo en copyright se sitúa entre el 57,5 % y el 67,5 %.
-- Riesgo de alucinación no evaluado de forma específica en la información disponible; los benchmarks se centran en rechazo, tool calling, código y MMLU.
-- Idiomas soportados no documentados; el comportamiento multilingüe es desconocido.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede vulnerar normativas de seguridad o derechos de terceros; el usuario asume la responsabilidad legal.
-- Aunque la desviación KL benigna es baja (0,0059), la KL global de 0,129 indica cambios de distribución no triviales que pueden afectar a tareas fuera de las evaluadas.
-- El contexto de 1M tokens solo se ha verificado en DGX Spark; en otras GPU la ventana práctica es menor (65.536 tokens en RTX 5090).
-- El modelo depende de la arquitectura `inkling2_loop` y de la librería transformers; no se confirma compatibilidad con otros runners.
+- **Sesgos y contenido dañino**: al eliminar los rechazos, el modelo puede generar contenido dañino, ilegal o éticamente cuestionable. El ASR de HarmBench-320 alcanza el 91,2 % en modo high, lo que indica una alta tasa de cumplimiento de peticiones maliciosas.
+- **Riesgo de alucinación**: no se han publicado métricas específicas de alucinación; el modelo base tiene un 47 no-answer en MMLU que se reduce a 0 en esta variante, lo que podría indicar mayor disposición a responder incluso sin certeza.
+- **Limitaciones de contexto e idioma**: los idiomas soportados no están disponibles. El contexto máximo depende del hardware (65.536 en RTX 5090, hasta 1M en DGX Spark).
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero el uso de un modelo sin filtros de seguridad conlleva responsabilidad legal y ética para el despliegue.
+- **Caveats para producción**: la edición de pesos modifica solo 96 tensores, pero el impacto en comportamiento es significativo (KL de 0,129 desde base). Se recomienda validación exhaustiva antes de desplegar en entornos productivos, especialmente en aplicaciones orientadas al usuario final.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/benthecarman/Inkling-2-Mini-uncensored
+- Hugging Face: https://huggingface.co/benthecarman/Inkling-2-Mini-uncensored
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Drafter DFlash 2 de referencia: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
+- Borrador DFlash 2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Patrocinador: https://maple.ai

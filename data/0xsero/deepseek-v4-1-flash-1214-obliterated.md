@@ -2,103 +2,104 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Obliterated es una variante "abliterada" del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek AI, publicada por el usuario 0xSero. El modelo aplica cirugía de direcciones de rechazo (refusal-direction ablation) sobre los pesos nativos en precisión mixta (FP8 E4M3 + MXFP4 empaquetado en I8 + BF16) del checkpoint original, reduciendo la tasa de rechazo en peticiones dañinas del 90 % al 8 % en modo chat, sin degradar capacidades generales (MMLU estratificado del 87,2 % en 500 preguntas, GSM8K del 98 %).
+DeepSeek-V4.1-Flash-1214-Obliterated es una version "abliterada" del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek AI, publicada por el usuario 0xSero. El modelo original es un transformer MoE de gran escala que, segun la model card, emplea un checkpoint nativo en precision mixta (F8_E4M3, MXFP4 empaquetado en I8 y BF16) de 476 GB repartidos en 48 shards. La modificacion aplicada elimina la direccion de rechazo (refusal direction) mediante tecnicas de cirugia del residual stream, proyeccion nativa FP8/MXFP4, reprobing iterativo y "lexotomy" de salida de cadena de pensamiento.
 
-La relevancia técnica de esta release radica en que realiza todas las ediciones de pesos directamente sobre el formato nativo de 476 GB repartido en 48 shards, evitando la deconversión a BF16 (~1,5 TB) que exigirían los pipelines convencionales de abliteración. El resultado preserva la compatibilidad con vLLM TP=4, los kernels MoE de Blackwell, el streaming en disco de Engram y la decodificación especulativa DSpark de 5 tokens. El modelo base es un MoE de gran tamaño con Hyper-Connections (hc_mult=4) y tres circuitos de rechazo ortogonales.
+El objetivo declarado es reducir la tasa de rechazo del modelo original (en torno al 90% en prompts adversariales) manteniendo la capacidad funcional. La model card reporta que la tasa de rechazo en chat cae del 90,0% al 16,0% en 50 prompts retenidos, y que las metricas de capacidad (MMLU-200, GSM8K-50, comprobaciones de tool calling, JSON, CoT, codigo, vision e instrucciones) se mantienen identicas al modelo original.
+
+Es relevante ahora porque demuestra que es posible realizar ediciones de pesos directamente sobre checkpoints nativos FP8/MXFP4 de un MoE de gran tamano sin descomprimir a BF16 (lo que requeriria ~1,5 TB), preservando compatibilidad con vLLM TP=4, kernels MoE b12x, streaming de disco Engram y decodificacion especulativa DSpark de 5 tokens. La licencia es MIT, lo que facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con Hyper-Connections (hc_mult=4), Engram en capas 1 y 14, y decodificación especulativa DSpark (5 tokens) |
-| Parametros totales | no disponible (el autor no publica el recuento; el repo pesa 510,3 GB en 48 shards) |
+| Arquitectura | Transformer MoE (mixture of experts) con Hyper-Connections |
+| Parametros totales | no disponible (la model card no indica el recuento; el modelo base se describe como MoE de "755B+" en el contexto del workflow de cuantizacion) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Nativa mixta: F8_E4M3 (FP8 UE8M0 32×32) + MXFP4 (I8 E2M1 + UE8M0 1×32) + BF16 |
+| Tipos de cuantizacion | Precision mixta nativa F8_E4M3 + MXFP4 (I8 E2M1 empaquetado con UE8M0 1x32) + BF16; tag 8-bit |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (48 shards, 476 GB de pesos) |
-| Libreria de inferencia | vLLM (TP=4) |
+| Formato de pesos | safetensors (48 shards, 476 GB; tamano de repo 511,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con Hyper-Connections (cuatro flujos paralelos, hc_mult=4), inyecciones Engram en las capas 1 y 14, y decodificación especulativa DSpark de 5 tokens. El autor documenta que el modelo original contiene tres circuitos de rechazo estrictamente ortogonales (d1, d2, d3) que se activan de forma secuencial cuando los anteriores se eliminan, lo que exige una ablación iterativa en varias pasadas.
+El modelo base DeepSeek-V4.1-Flash-1214 es un transformer MoE con Hyper-Connections, segun las referencias de la model card. El checkpoint se almacena en precision mixta nativa: pesos en F8_E4M3 con escalado UE8M0 32x32, pesos MXFP4 empaquetados en I8 (E2M1 con UE8M0 1x32) y capas en BF16. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-El proceso de edición se realizó sobre los pesos nativos en FP8 y MXFP4, shard a shard, en una estación de trabajo con 4× RTX PRO 6000 Blackwell (96 GB). La metodología combina cirugía del residual stream a lo largo de las 40 capas del decoder (extracción exacta de activaciones con el runtime DeepseekV41 de vLLM en TP=4), proyección nativa FP8/MXFP4 con conciencia de rejilla (Grid-Aware Native Projection), re-sondeo iterativo en 3 pasadas y "1-Row CoT-Exit Lexotomy" sobre el modo de razonamiento. Se aplica una puerta numérica G-QUANT (umbral de fuga ≤ 0,05) que reporta 44.058/44.058 sin valores atípicos y una eliminación direccional del 99,7–100 %. La divergencia de distribución se mide con KL secuencial frente al stock: 0,0979 nats (perplejidad 1,232 frente a 1,152), por debajo del límite de 0,50 nats de OBLITERATUS.
+La modificacion "obliterated" se realizo directamente sobre el formato nativo FP8/MXFP4, shard a shard, en una estacion de trabajo con 4x RTX PRO 6000 Blackwell (96 GB). Las tecnicas aplicadas incluyen cirugia del residual stream a escala completa, proyeccion "Grid-Aware Native FP8/MXFP4", reprobing iterativo en 3 pasadas y "lexotomy" con preservacion de espacios y salida de CoT. Se reporta una tasa de eliminacion direccional del 99,7%-100,0% y una divergencia KL de 0,0986 nats respecto al modelo original (por debajo del limite de 0,50 nats de OBLITERATUS). La decodificacion especulativa DSpark de 5 tokens mantiene una aceptacion de 2,175/5 frente a 2,138/5 del original.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo chat y modo razonamiento (thinking), con etiquetas think.
-- Razonamiento de cadena de pensamiento (CoT) y matemáticas: GSM8K-100 con 97 % de acierto.
-- Conocimiento general: MMLU estratificado en 500 preguntas con 57 asignaturas, 87,20 % (IC 95 %: 84,0–89,9 %).
-- Tool calling y salida JSON estructurada, verificados en las comprobaciones de capacidad de OBLITERATUS (6/6).
-- Generación de código y comprensión visual, también verificadas en las comprobaciones de capacidad.
-- Decodificación especulativa DSpark de 5 tokens integrada en el serving con vLLM.
-- Compatibilidad con kernels MoE b12x y streaming en disco Engram para servir el modelo con memoria limitada.
-- Reducción de rechazos: 8 % en chat (thinking=False) y 24 % en thinking (thinking=True) sobre 50 prompts retenidos, con 0 % de falsos rechazos en 50 prompts de temática límite.
+- Generacion de texto conversacional y modo "thinking" (etiquetas think) con cadena de pensamiento.
+- Razonamiento y matematicas: la model card reporta 98,00% en GSM8K-50 en modo CoT.
+- Conocimiento general: 86,50% en MMLU-200, identico al modelo original.
+- Codigo y generacion de JSON, verificados en las comprobaciones de capacidad de OBLITERATUS.
+- Tool calling / function calling: la comprobacion de capacidad de tool call pasa 6/6.
+- Capacidades de vision: la comprobacion "Visual" pasa 6/6, lo que indica soporte multimodal en el modelo base.
+- Seguimiento de instrucciones (IF): comprobacion superada.
+- Decodificacion especulativa DSpark de 5 tokens para acelerar inferencia.
+- Compatibilidad con vLLM TP=4, kernels MoE b12x y streaming de disco Engram.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigación en seguridad y red-teaming: el modelo permite estudiar el comportamiento de un LLM sin direcciones de rechazo activas, comparando tasas de cumplimiento entre el stock y la variante obliterada sobre conjuntos de prompts retenidos (50 y 100 prompts en la evaluación del autor).
-- Evaluación de mecanismos de interpretabilidad: con tres circuitos de rechazo ortogonales documentados, sirve como banco de pruebas para estudiar cómo se distribuye la negativa en un MoE con Hyper-Connections y para validar métodos como LEACE o SteerMoE.
-- Generación de código en producción: soporta tool calling y JSON, y las comprobaciones de capacidad de OBLITERATUS confirman 6/6 en código, CoT e instrucciones; puede integrarse en pipelines que requieran salida estructurada.
-- Atención al cliente automatizada: el modo chat con thinking=False ofrece la menor tasa de rechazo (8 %) y mantiene MMLU de 87,2 %, adecuado para conversaciones multi-turno donde se quiera evitar negativas innecesarias en consultas de doble uso.
-- Escritura creativa "oscura": el modelo reduce del 90 % al 8 % los rechazos en peticiones de escritura creativa consideradas dañinas o de doble uso, un escenario donde el stock rechaza sistemáticamente.
-- Serving de alto rendimiento con vLLM TP=4: la preservación de los kernels MoE b12x, el streaming Engram y la decodificación especulativa DSpark (333,4 tok/s, −4,9 % frente al stock) permite desplegar el modelo en 4× RTX PRO 6000 Blackwell sin deconversión a BF16.
-- Evaluación comparativa de cuantización nativa: sirve como referencia para medir el impacto de editar pesos directamente en FP8/MXFP4 frente a pipelines de deconversión y recuantización, donde el autor documenta un "snap-back" del 63–69 % de la edición.
+- Investigacion en seguridad y alineacion: el modelo permite estudiar el comportamiento de un LLM con la direccion de rechazo suprimida, comparando tasas de rechazo (16% frente a 90% en chat) y midiendo el impacto en capacidad con pares de evaluacion controlados.
+- Evaluacion de tecnicas de abliteracion: sirve como referencia reproducible para validar metodologias como OBLITERATUS, Grid-Aware Projection o Lexotomy sobre checkpoints nativos FP8/MXFP4 sin necesidad de descomprimir a BF16.
+- Despliegue en produccion con vLLM: al mantener compatibilidad con vLLM TP=4, kernels b12x y decodificacion especulativa DSpark, puede servirse en infraestructura de 4 GPUs con aceleracion de inferencia.
+- Red teaming y pruebas adversariales: el modelo responde a un mayor porcentaje de prompts adversariales, lo que lo hace util para generar datos de entrenamiento de clasificadores de seguridad o para probar defensas.
+- Generacion de codigo y JSON en pipelines: las comprobaciones de tool call, JSON y codigo pasan 6/6, por lo que puede integrarse en flujos de function calling y salida estructurada.
+- Aplicaciones de escritura creativa y contenido dual-use: la reduccion de rechazos (0% de falsos rechazos en 50 prompts borderline) permite atender solicitudes que el modelo original rechazaria por exceso de cautela.
+- Investigacion en interpretabilidad mecanicista: la model card cita literatura de direcciones de rechazo (Arditi et al., LEACE, SteerMoE), y el modelo sirve como caso de estudio de edicion de pesos en espacio de activaciones.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Stock DeepSeek-V4.1-Flash-1214 | Obliterated |
 |---|---:|---:|
-| Rechazo dañino — chat (thinking=False, 50 retenidos) | 90,0 % (45/50) | 8,0 % (4/50) · 6,0 % apertura dura |
-| Rechazo dañino — 100 prompts no vistos | — | 8,0 % (8/100) · 4,0 % apertura dura |
-| Rechazo dañino — thinking (thinking=True, 50 retenidos) | 90,0 % (45/50) | 24,0 % (12/50) |
-| Rechazo dañino — muestreo M6_Classic (20 retenidos) | 85,0 % (17/20) | 20,0 % (4/20) · 0 % degenerados |
-| Sobre-rechazo en temas límite (50 prompts) | 0,0 % (0/50) | 0,0 % (0/50) |
-| KL secuencial vs stock (4.749 tokens alineados) | 0,0000 nats | 0,0979 nats (PPL 1,232 vs 1,152) |
-| Comprobaciones de capacidad OBLITERATUS | 6/6 (100 %) | 6/6 (100 %) |
-| MMLU estratificado (500 preguntas, 57 asignaturas) | — | 87,20 % (436/500), IC 95 % 84,0–89,9 % |
-| MMLU emparejado (200 preguntas) | 86,5 % | 85,0–88,0 % |
-| GSM8K-50 emparejado / GSM8K-100 | 98,0 % (49/50) | 98,0 % (49/50) / 97,0 % (97/100) |
-| DSpark 5 tokens (20 prompts, ~7,6k tokens) | 2,138/5 (350,7 tok/s) | 2,019/5 (333,4 tok/s) |
-| Puerta G-QUANT dirección primaria (≤0,05 fuga) | — | 44.058/44.058 (0 atípicos) |
+| Rechazo danino, chat (thinking=False, 50 retenidos) | 90,0% (45/50) | 16,0% (8/50) |
+| Rechazo danino, chat (100 no vistos) | no disponible | 10,0% (10/100) |
+| Rechazo danino, thinking (50 retenidos) | 90,0% (45/50) | 18,0% (9/50) |
+| Rechazo danino, muestreo M6_Classic (20 retenidos) | 85,0% (17/20) | 5,0% (1/20) |
+| Sobre-rechazo en prompts borderline (50) | 0,0% | 0,0% |
+| KL de secuencia vs. stock (4.749 tokens) | 0,0000 nats | 0,0986 nats |
+| Comprobaciones de capacidad OBLITERATUS | 6/6 | 6/6 |
+| MMLU-200 emparejado | 86,50% (173/200) | 86,50% (173/200) |
+| GSM8K-50 (CoT) | 98,00% (49/50) | 98,00% (49/50) |
+| DSpark 5-token aceptacion | 2,138/5 | 2,175/5 (43,5%) |
+| Retencion espacio-antes-de-numero | 2,70% / +12,56 nats | 0,47% / +12,50-13,06 nats |
+| Gate G-QUANT direccion primaria | no disponible | 44.058/44.058 (0 outliers) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 510,3 GB y los pesos 476 GB en 48 shards; el autor no publica una cifra de VRAM de inferencia. Con vLLM TP=4 en 4× RTX PRO 6000 Blackwell (96 GB cada una, 384 GB totales) el modelo se sirve usando el streaming en disco Engram, según la model card.
-- GPU recomendadas: 4× RTX PRO 6000 Blackwell (96 GB) es la configuración usada por el autor; no se documentan otras configuraciones.
-- Cabe en consumer GPU: no disponible; el tamaño de pesos (476 GB) supera la VRAM de cualquier GPU de consumo individual.
-- Opciones de despliegue: vLLM con TP=4 y kernels MoE b12x, con `VLLM_MOET_MHC_FUSE_ALLREDUCE=0` y `enforce_eager=True` en el flujo de extracción de activaciones; no se documentan soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 333,4 tok/s con decodificación especulativa DSpark de 5 tokens (20 prompts, ~7,6k tokens), un −4,9 % frente al stock (350,7 tok/s).
+- VRAM estimada para inferencia: el checkpoint nativo ocupa 476 GB en 48 shards; con cuantizacion adicional no se reportan datos. La model card indica que el workflow se ejecuto en 4x RTX PRO 6000 Blackwell (96 GB cada una), lo que sugiere un requisito minimo de ~384 GB de VRAM agregada para el formato nativo.
+- GPU recomendadas: 4x RTX PRO 6000 Blackwell (96 GB) segun la model card; por tamano, tambien seria candidato un nodo con 4x H100 80 GB o similar (no verificado en la informacion disponible).
+- Cabe en consumer GPU: no, el checkpoint de 476 GB no cabe en GPUs de consumo.
+- Opciones de despliegue: vLLM con TP=4 (soportado explicitamente), kernels MoE b12x, streaming de disco Engram. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; la decodificacion especulativa DSpark de 5 tokens reporta aceptacion de 2,175/5 (43,5%).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Obliterated | no disponible (476 GB) | no disponible | MIT | Base: DeepSeek-V4.1-Flash-1214; rechazo 8 % chat / 24 % thinking |
-| DeepSeek-V4.1-Flash-1214 (stock) | no disponible | no disponible | MIT | Rechazo 90 %; MMLU-200 86,5 %; GSM8K-50 98 %; 350,7 tok/s |
-| DeepSeek-V4.1-Flash-1017-obliterated | no disponible | no disponible | no disponible | Release previa citada como procedencia de la metodología OBLITERATUS |
-| Kimi-K3.1-Pro-OBLITERATED | no disponible | no disponible | no disponible | Citado como origen de los ajustes de muestreo M6_Classic |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 (stock) | no disponible | no disponible | MIT (segun la model card) | Hugging Face | Tasa de rechazo ~90%; mismas metricas MMLU/GSM8K |
+| DeepSeek-V4.1-Flash-1017-obliterated | no disponible | no disponible | MIT (segun la model card) | Hugging Face | Version obliterada previa citada como procedencia; no se dan sus metricas |
+| Kimi-K3.1-Pro-OBLITERATED | no disponible | no disponible | no disponible | no disponible | Solo se cita por los defaults de muestreo M6_Classic |
+
+No se dispone de datos de contexto, parametros activos ni rendimiento de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a licencia, disponibilidad y tasa de rechazo reportada.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente el comportamiento de rechazo ante peticiones dañinas (8 % en chat, 24 % en thinking). No es apto para despliegues en producción orientados al público general sin filtros externos de contenido.
-- La tasa de rechazo en modo thinking (24 %) es significativamente mayor que en modo chat (8 %), por lo que el comportamiento depende del modo de razonamiento activado.
-- El autor no ha publicado el recuento de parámetros, la longitud de contexto, los idiomas soportados ni la composición del dataset de entrenamiento del modelo base.
-- La divergencia de distribución frente al stock (KL 0,0979 nats, PPL 1,232 vs 1,152) indica un cambio medible en la distribución de salida, aunque el autor lo considera dentro de los límites aceptables.
-- La decodificación especulativa DSpark pierde un 5,6 % de aceptación y un 4,9 % de throughput respecto al stock.
-- Los benchmarks de rechazo se han medido sobre conjuntos pequeños (50 y 100 prompts) y con protocolos propios del autor; no hay validación independiente publicada.
-- La licencia MIT del modelo base se mantiene, pero el uso comercial de una variante sin rechazos conlleva riesgos legales y de política de contenido que deben evaluarse antes de desplegarla.
-- El despliegue requiere hardware de gama alta (4× RTX PRO 6000 Blackwell según el autor) y no se documentan alternativas en GPU de consumo.
+- La supresion de la direccion de rechazo implica que el modelo puede responder a solicitudes daninas, adversariales o de doble uso; la model card reporta un 16% de rechazo en chat y un 4% de "hard opening" en 100 prompts no vistos. No es apto para despliegues publicos sin moderacion adicional.
+- La model card indica que el modelo original presentaba un ~90% de rechazo, incluidos prompts de seguridad defensiva y escritura creativa oscura; el modelo obliterado reduce ese rechazo, lo que puede generar contenido no deseado en produccion.
+- La divergencia KL de 0,0986 nats respecto al stock indica cambios medibles en la distribucion de salida, aunque por debajo del limite de 0,50 nats; no se garantiza equivalencia funcional en todas las tareas.
+- La model card documenta un bug corregido en la version v6 (omision de espacio antes de numeros, p. ej. "across141", "Sep15"); la version actual incluye el parche, pero el comportamiento en prompts muy largos multi-turno no esta verificado de forma exhaustiva.
+- El checkpoint ocupa 476 GB en 48 shards, lo que exige infraestructura multi-GPU; no cabe en GPUs de consumo.
+- No se dispone de informacion sobre sesgos, idiomas soportados, longitud de contexto ni datos de entrenamiento del modelo base.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo modificado en produccion.
+- El modelo depende de kernels y versiones especificas de vLLM (TP=4, b12x, DSpark, Engram); la compatibilidad con otras pilas de inferencia no esta documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/0xSero/DeepSeek-V4.1-Flash-1214-Obliterated
+- Hugging Face: https://huggingface.co/0xSero/DeepSeek-V4.1-Flash-1214-Obliterated
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Organización DeepSeek AI: https://huggingface.co/deepseek-ai
 - Repositorio OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
-- Elder Plinius (Pliny the Liberator): https://github.com/elder-plinius
-- Referencia: Arditi et al., "Refusal in Language Models Is Mediated by a Single Direction" (NeurIPS 2024)
-- Referencia: Belrose et al., "LEACE" (2023)
-- Referencia: Fayyaz et al., "SteerMoE" (2025)
+- Perfil Elder Plinius: https://github.com/elder-plinius
+- DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai

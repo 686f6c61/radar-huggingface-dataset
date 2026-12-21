@@ -28,13 +28,13 @@
   "base_model": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ks46/mytts",
+  "renamed_at": "2026-12-21T09:52:54.823Z",
   "benchmarks": [],
   "sources": []
 }

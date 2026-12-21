@@ -26,8 +26,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 805678870,
-  "storage_human": "806 MB",
+  "storage_bytes": 201628094,
+  "storage_human": "202 MB",
   "context_length": null,
   "base_model": "3DAIGC/LAM_audio2exp",
   "formats": [

@@ -1,88 +1,72 @@
 # mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
 
 ## Resumen
-
-NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp es una cuantización mixta en formato MLX del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano Preview), un modelo de mezcla de expertos (MoE) desarrollado por Mistral AI con 95,2B parámetros totales y 6,7B activos. El checkpoint ha sido producido por mlx-community mediante la herramienta oQ de oMLX, aplicando cuantización de precisión mixta directamente desde el checkpoint original de Mistral.
-
-El modelo combina capas de atención lineal con compuerta (gated linear attention) y atención multi-query dispersa, enruta 512 expertos por capa MoE y acepta entradas de texto e imagen. Incluye el modelo de lenguaje, el codificador de visión y una cabeza de predicción multi-token (MTP). El checkpoint cuantizado ocupa 58,5 GB en disco, con una media efectiva de 4,667 bits por peso.
-
-Su relevancia radica en que permite ejecutar un MoE multimodal de ~95B parámetros en hardware Apple Silicon mediante MLX, manteniendo los expertos enrutados en su formato nativo MXFP4 y cuantizando el resto de proyecciones según sensibilidad medida por capa.
+NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp es una cuantizacion mixta en formato MLX del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano Preview), un modelo MoE multimodal de Mistral AI con 95,2B parametros totales y 6,7B activos. Lo publica mlx-community, comunidad que adapta pesos a Apple Silicon (framework MLX), y esta orientado a inferencia local en Mac. La cuantizacion oQ4e mantiene los expertos enrutados en el formato nativo MXFP4 del checkpoint original y cuantiza el resto de proyecciones segun su sensibilidad, con una media efectiva de 4,667 bits por peso. El checkpoint incluye el modelo de lenguaje, el codificador de vision y la cabeza de prediccion multi-token (MTP), y procesa texto e imagenes. Es relevante ahora porque permite ejecutar un modelo multimodal MoE de casi 100B parametros en equipos Apple con menos de 60 GB de almacenamiento, algo inviable en BF16.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con capas de gated linear attention y sparse multi-query attention, más codificador de visión y cabeza MTP |
-| Parametros totales | 95,2B (modelo base); 100,162B lógicos en el checkpoint cuantizado (incluye visión y MTP) |
+| Arquitectura | MoE con atencion lineal con compuerta y atencion multi-query dispersa; 512 expertos por capa MoE |
+| Parametros totales | 95,2B (checkpoint cuantizado: 100,162B logicos, incluidos vision y MTP) |
 | Parametros activos | 6,7B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 grupo 32 (93,264% de pesos), affine 8-bit grupo 64 (4,989%), BF16 (1,747%); media efectiva 4,667 bits/peso |
+| Tipos de cuantizacion | oQ4e mixta: MXFP4 (grupo 32), affine 8-bit (grupo 64) y BF16; media de 4,667 bits/peso |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (other) |
-| Formato de pesos | safetensors (MLX), cuantización oQ4e con MTP |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | safetensors (MLX), 58,5 GB en repo |
 
 ## Arquitectura y entrenamiento
-
-El modelo base es un transformer de mezcla de expertos que combina dos tipos de atención: capas de atención lineal con compuerta y capas de atención multi-query dispersa. Cada capa MoE enruta 512 expertos, con 6,7B parámetros activos sobre 95,2B totales. El checkpoint incluye además un codificador de visión de 1,670B parámetros lógicos y una cabeza de predicción multi-token (MTP) de 3,300B parámetros lógicos, que permite decodificación especulativa.
-
-La cuantización oQ4e, aplicada por mlx-community, mantiene los expertos enrutados en el formato nativo MXFP4 del release original (grupo 32), cuantiza el resto de proyecciones según sensibilidad medida por capa y redondea cada grupo con una matriz de importancia (128 muestras). El desglose de almacenamiento es: modelo de lenguaje 49,623 GiB, visión 3,110 GiB y cabeza MTP 1,690 GiB, para un total de 54,423 GiB (58,436 GB). No se han publicado datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en la información disponible.
+El modelo base es un MoE de Mistral 5 que combina capas de atencion lineal con compuerta y capas de atencion multi-query dispersa, enruta 512 expertos por capa MoE y acepta texto e imagenes. El checkpoint cuantizado conserva tres componentes: modelo de lenguaje (95,192B logicos, 49,623 GiB), codificador de vision (1,670B, 3,110 GiB) y cabeza MTP (3,300B, 1,690 GiB). La cuantizacion oQ4e de oMLX mantiene los expertos enrutados (93,416B, 93,264 % de los pesos) en MXFP4 nativo, cuantiza el resto de proyecciones a 8 bits segun sensibilidad medida por capa y redondea cada grupo con una matriz de importancia calculada sobre 128 muestras. No se dispone de datos sobre volumen de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en modo conversacional.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): el modelo acepta entradas multimodales.
-- Predicción multi-token (MTP) para decodificación especulativa, lo que puede acelerar la inferencia.
-- Enrutamiento MoE con 512 expertos por capa, lo que permite activar solo 6,7B parámetros por token.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto y razonamiento conversacional (pipeline image-text-to-text).
+- Procesamiento de imagenes y texto: incluye codificador de vision de 1,670B parametros.
+- Prediccion multi-token (MTP): cabeza de 3,300B que permite decodificacion especulativa y mayor throughput.
+- Enrutamiento MoE de 512 expertos con 6,7B parametros activos, orientado a inferencia eficiente.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling, agentes o modo de razonamiento explicito: no disponible en la informacion proporcionada.
+- Requiere oMLX v0.8.6 o superior (soporte de Mistral 5); versiones anteriores no pueden cargarlo.
 
 ## Casos de uso
-
-- Inferencia local en Apple Silicon: el formato MLX y la cuantización oQ4e permiten ejecutar un MoE de ~95B parámetros en equipos con memoria unificada de 64 GB o superior, usando oMLX como runtime.
-- Asistente multimodal conversacional: el modelo acepta imágenes y texto, por lo que puede gestionar consultas sobre capturas de pantalla, diagramas o documentos escaneados en un flujo de chat.
-- Generación de código asistida con decodificación especulativa: la cabeza MTP incluida en el checkpoint permite acelerar la generación de tokens en tareas de código, reduciendo la latencia frente a decodificación autoregresiva estándar.
-- Prototipado de investigación en MoE y cuantización: el checkpoint expone una mezcla de precisión (MXFP4, affine 8-bit, BF16) que sirve para estudiar el impacto de la cuantización selectiva por capa en modelos de gran escala.
-- Evaluación de modelos multimodales en entornos sin GPU: al ejecutarse sobre MLX en Apple Silicon, permite realizar pruebas de calidad de visión y lenguaje sin depender de infraestructura CUDA.
-- Despliegue de chat de contexto largo en local: aunque la longitud de contexto no está documentada, el modelo base está orientado a conversación y el checkpoint conserva la cabeza MTP, adecuado para aplicaciones de asistencia personal en escritorio.
+- Asistente multimodal local en Mac: con 54,4 GiB de checkpoint, se puede ejecutar en Apple Silicon con memoria unificada alta para conversaciones que combinan imagenes y texto sin enviar datos a la nube.
+- Analisis de documentos con imagenes: el codificador de vision permite extraer informacion de capturas, graficos o formularios en flujos de trabajo locales.
+- Generacion asistida con decodificacion especulativa: la cabeza MTP acelera la generacion en aplicaciones interactivas donde la latencia importa.
+- Prototipado de agentes de investigacion: la ventana de contexto no esta publicada, pero la arquitectura con atencion lineal con compuerta sugiere escalabilidad a contextos largos; conviene validarlo antes de produccion.
+- Evaluacion de modelos MoE en entornos de desarrollo: util para investigadores que comparan cuantizaciones oQ frente a BF16 en tareas de vision-lenguaje.
+- Despliegue en estaciones de trabajo con MLX: integrable en apps nativas macOS mediante la libreria mlx y oMLX, sin dependencias de CUDA.
+- Filtrado y clasificacion de contenido visual-textual en pipelines locales con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada estimada: el checkpoint ocupa 54,423 GiB (58,436 GB) en disco; para inferencia se necesita al menos esa cantidad de memoria más el overhead de activaciones, por lo que se recomienda un equipo con 64 GB de memoria unificada o más.
-- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB o superior (M2 Max, M2 Ultra, M3 Max, M3 Ultra, M4 Max). No es compatible con GPUs NVIDIA/AMD mediante MLX.
-- Cabe en consumer GPU: no en GPUs de consumo convencionales (RTX 4090 con 24 GB no es suficiente). En Apple Silicon de gama alta sí es viable.
-- Opciones de despliegue: oMLX (requiere main en commit 89611ae o posterior; v0.8.6rc2 y anteriores no pueden cargarlo). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: el checkpoint ocupa 54,423 GiB (58,436 GB); con overhead de inferencia se recomienda al menos 64 GB de memoria unificada.
+- GPU compatibles: Apple Silicon (M-series) con memoria unificada alta; no esta pensado para CUDA (A100, H100, RTX 4090) porque el formato es MLX.
+- En consumer GPU: no aplica directamente; en Mac, equipos con 64 GB o mas (por ejemplo, Mac Studio o MacBook Pro M-series de gama alta).
+- Opciones de despliegue: MLX y oMLX v0.8.6 o superior; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | 95,2B / 6,7B | no disponible | mistral-5-ecosystem-open-weight-license | MLX safetensors (oQ4e) | Hugging Face (mlx-community) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B / 6,7B | no disponible | mistral-5-ecosystem-open-weight-license | safetensors original | Hugging Face (Mistral AI) |
+| NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | 95,2B totales / 6,7B activos | no disponible | mistral-5-ecosystem-open-weight-license | MLX safetensors (4,667 bits/peso) | Hugging Face, 9.004 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / 6,7B activos | no disponible | mistral-5-ecosystem-open-weight-license | safetensors original | Hugging Face |
 | Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación directa disponible es con el checkpoint original de Mistral AI, del que este es una cuantización. No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
-
 ## Limitaciones y advertencias
-
-- Requiere oMLX main en el commit 89611ae o posterior; las versiones estables hasta v0.8.6rc2 no pueden cargar el modelo. Esto limita su uso en producción hasta que se publique una release compatible.
-- Solo funciona con el runtime MLX, orientado a Apple Silicon; no es desplegable en GPUs NVIDIA ni en entornos CUDA estándar.
-- La cuantización a 4,667 bits/peso media implica pérdida de precisión frente al checkpoint BF16 original; el impacto exacto en calidad no está documentado.
-- No hay datos publicados de benchmarks, longitud de contexto, idiomas soportados ni sesgos conocidos.
-- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other" y puede imponer restricciones de uso comercial; es necesario revisar LICENSE.md antes de desplegar en producción.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- El recuento de parámetros del repo no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
+- Solo funciona con oMLX v0.8.6 o superior; versiones anteriores fallan al cargar.
+- Formato MLX exclusivo para Apple Silicon; no es portable a CUDA sin reconversion.
+- Licencia "other" (mistral-5-ecosystem-open-weight-license): revisar LICENSE.md antes de uso comercial; no es una licencia permisiva estandar.
+- La cuantizacion mixta a 4,667 bits/peso puede degradar calidad frente al BF16 original, especialmente en tareas sensibles.
+- No hay datos publicados de benchmarks, contexto ni idiomas; no se puede garantizar rendimiento en produccion sin evaluacion propia.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- El checkpoint incluye la cabeza MTP; su uso requiere soporte especifico del runtime.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+- Modelo en Hugging Face: https://huggingface.co/mlx-community/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- oQ / oMLX: https://github.com/jundot/omlx
-- PR de soporte Mistral 5 en oMLX: https://github.com/jundot/omlx/pull/6567
-- Commit mínimo de oMLX: https://github.com/jundot/omlx/commit/89611ae6
+- oMLX (repositorio): https://github.com/jundot/omlx
+- oMLX releases: https://github.com/jundot/omlx/releases/latest
+- Pull request de soporte Mistral 5: https://github.com/jundot/omlx/pull/6567
+- Commit de cuantizacion: https://github.com/jundot/omlx/commit/89611ae6

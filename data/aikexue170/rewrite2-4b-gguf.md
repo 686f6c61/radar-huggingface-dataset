@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Rewrite2 4B es un modelo de lenguaje especializado en la reescritura (rewrite) de novelas en chino, publicado por el usuario aikexue170 en Hugging Face. Se trata de una fusión del modelo base Qwen3.5-4B con un LoRA de reescritura (versión V12.5, "rewrite-only"), entrenado exclusivamente para parafrasear fragmentos de ficción en chino natural con estilo de autor, evitando la copia literal del texto original. El repositorio aquí descrito distribuye el modelo en formato GGUF para llama.cpp, en dos cuantizaciones: Q8_0 (4,48 GB) y Q4_K_M (2,71 GB).
+Rewrite2 4B es un modelo de generacion de texto de 4.205 millones de parametros, publicado por el usuario aikexue170 en Hugging Face en formato GGUF (Q8_0 y Q4_K_M) y basado en Qwen/Qwen3.5-4B. Se trata de un ajuste fino mediante LoRA (r = 32, alpha = 64) sobre 25.647 ejemplos de un conjunto de datos de reescritura de novelas en chino (V12.5), orientado especificamente a la tarea de reescritura de texto narrativo.
 
-El problema que resuelve es muy concreto: eliminar el "sabor a IA" de textos de novela generados o borradores en chino, reorganizando el lenguaje sin alterar la trama, los personajes ni los eventos principales. No es un asistente conversacional general ni un corrector de estilo: es un modelo de tarea única (SFT especializado) con un prompt fijo de instrucciones.
+El modelo es una version ligera y experimental de la segunda generacion de la familia Rewrite, archivada como referencia historica; el propio autor recomienda utilizar la generacion posterior rewrite4-flash. Su proposito es reescribir fragmentos de novela en chino manteniendo el significado pero variando la expresion, con una salida comprimida de aproximadamente 0,6 a 0,9 veces la longitud del texto original, sin modo de razonamiento.
 
-Su relevancia radica en la creciente demanda de herramientas de post-edición de ficción asistida por IA en el ecosistema chino, y en que ofrece una alternativa ligera y ejecutable en hardware de consumo frente a la variante 27B de la misma familia (Rewrite2 27B), que comparte enfoque pero no pesos. El contexto de inferencia recomendado es de 4096 tokens y los parámetros totales son 4.205.751.296.
+Es relevante para desarrolladores que necesiten un modelo pequeno, desplegable en GPU de consumo, especializado en tareas de reescritura editorial en chino y con licencia Apache 2.0 permisiva para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-4B) con LoRA merge V12.5 rewrite-only; torre de visión presente en pesos pero sin entrenamiento |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-4B, ajuste LoRA) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 4096 tokens (límite recomendado en la documentación) |
-| Tipos de cuantizacion | Q8_0 (4,48 GB), Q4_K_M (2,71 GB); también disponibles BF16 (8,47 GiB), FP8 W8A8 (5,15 GiB) y NVFP4 W4A4 (3,70 GiB) en otros repositorios de la serie |
-| Idiomas soportados | Chino (zh), exclusivamente para la tarea de reescritura |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (este repositorio); safetensors en las variantes BF16, FP8 y NVFP4 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (configuracion recomendada en el ejemplo de despliegue) |
+| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M; tambien BF16, FP8 W8A8 y NVFP4 en repositorios hermanos |
+| Idiomas soportados | zh (chino) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); BF16, FP8 y NVFP4 en repositorios relacionados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B, un transformer decoder-only de 4B de parámetros, al que se le ha fusionado (merge) un adaptador LoRA denominado V12.5 "rewrite-only". El entrenamiento es un SFT de tarea única: según la model card, solo se entrenó la capacidad de reescritura, sin capacidad de expansión de texto (no扩写), sin system prompt y sin modo de razonamiento (thinking). La plantilla de chat incrustada en el GGUF fija el prefijo de generación a un bloque `<think>\n\n</think>\n\n` vacío, de modo que el modelo emite directamente el texto reescrito.
+El modelo parte de la arquitectura transformer de Qwen/Qwen3.5-4B y se ajusta mediante LoRA con rango r = 32 y alpha = 64 sobre un conjunto de datos de reescritura de novelas en chino denominado V12.5, compuesto por 25.647 ejemplos. El entrenamiento se realizo con una unica plantilla de mensaje de usuario y una plantilla fija con etiquetas think vacias, de modo que el modelo genera directamente el texto reescrito sin activar razonamiento explicito.
 
-Los datos de entrenamiento y el número de tokens no están disponibles en la información proporcionada, aunque la model card indica que los objetivos de entrenamiento trabajaban con entradas de 800–950 caracteres chinos con salidas medias de unos 540 caracteres (factor de compresión de aproximadamente 0,63). La conversión a GGUF se realizó con `convert_hf_to_gguf.py --outtype f16 --no-mtp` seguida de `llama-quantize` para generar Q8_0 y Q4_K_M. El modelo no incorpora MTP (multi-token prediction) incrustado y la torre visual heredada del base no participa en la inferencia.
+La especializacion es estricta: el modelo solo realiza reescritura, no ampliacion de texto, y produce salidas mas cortas que la entrada (entre el 60 % y el 90 % de la longitud original). No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO en esta version.
 
 ## Capacidades
 
-- Reescritura de fragmentos de novela en chino: parafrasea el texto reorganizando el lenguaje con estilo natural de autor, manteniendo trama, personajes y eventos principales.
-- Control de copia literal: el prompt de entrenamiento prohíbe copiar secuencias consecutivas de más de 15 caracteres del original.
-- Reescritura compresiva por diseño: con entradas de 800–950 caracteres produce salidas de aproximadamente el 0,63 del original; con entradas de 1.000–1.300 caracteres el factor se sitúa entre 0,6 y 0,9.
-- Sin capacidad de expansión de texto: solo reescritura; no debe usarse con prompts de扩写 (ampliación).
-- Sin modo de razonamiento: la plantilla fija un `<think></think>` vacío y el modelo solo emite el texto final.
-- Sin tool calling, function calling ni soporte de agentes: no hay evidencia de estas capacidades en la documentación.
-- Sin capacidades multimodales operativas: la torre de visión está en los pesos pero no fue entrenada para imágenes.
-- No apto para chat general, código, matemáticas, traducción ni coherencia a lo largo de capítulos largos, según el propio autor.
+- Generacion de texto en chino orientada a reescritura de narrativa (novelas).
+- Reescritura con compresion controlada: la salida ocupa aproximadamente 0,6 a 0,9 veces la longitud del texto de entrada.
+- Capacidad de procesar fragmentos de 500 a 1.200 caracteres chinos por peticion; se recomienda dividir textos de mas de 1.500 caracteres.
+- Funcionamiento sin modo de razonamiento: la plantilla fija etiquetas think vacias y el modelo responde directamente.
+- Compatibilidad con la API de chat de llama.cpp (endpoints compatibles con OpenAI), segun las etiquetas del repositorio.
+- No soporta ampliacion de texto, tool calling, agentes, vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Limpieza de "sabor a IA" en borradores de novela: un autor que ha generado capítulos con un LLM puede pasar cada segmento de 500–1.200 caracteres por el modelo con el prompt fijo para obtener una versión reorganizada con menos patrones típicos de IA.
-- Reescritura de ficción serializada en chino: plataformas webnovel pueden integrarlo vía `llama-server` para reescribir capítulos en bloque, procesando el texto por escenas de 500–700 caracteres.
-- Variación de estilo con preservación de trama: equipos editoriales que necesitan versiones alternativas de un mismo pasaje sin cambiar la historia pueden usarlo como primer borrador de reescritura antes de revisión humana.
-- Pipeline de post-edición por lotes: gracias a su tamaño (4B) y a los ~159–199 tok/s medidos, puede procesar grandes volúmenes de texto en una GPU de consumo, encolando segmentos con `temperature 0.7` y `repetition_penalty 1.08`.
-- Anonimización estilística de textos: reescribir fragmentos para reducir la similitud literal con el original (el modelo limita la copia consecutiva a menos de 15 caracteres), útil en flujos de reescritura editorial.
-- Experimentación local de cuantizaciones: con archivos Q8_0 y Q4_K_M y checksums SHA256 incluidos, es adecuado para comparar calidad de reescritura frente a coste de VRAM en entornos de prueba.
+- Reescritura editorial de capitulos de novela en chino: el modelo permite reformular parrafos de 500 a 1.200 caracteres con variaciones de estilo, util para autores que necesitan revisar o diversificar su prosa sin cambiar el contenido argumental.
+- Generacion de variantes de un mismo pasaje: al fijar una temperatura de 0,7 y top_p de 0,9 se pueden producir distintas versiones de un fragmento para elegir la mejor en un flujo editorial.
+- Preprocesado de textos para evitar duplicados: en plataformas de publicacion de ficcion, reescribir resumenes o extractos para generar descripciones alternativas de una misma obra.
+- Asistencia a traductores o localizadores: como paso intermedio para reformular borradores en chino antes de una revision humana, reduciendo la longitud del texto de forma controlada.
+- Procesos por lotes en servidores modestos: al ocupar aproximadamente 4,0 GB de VRAM en Q4_K_M y 5,7 GB en Q8_0, puede ejecutarse en GPU de consumo para tareas de reescritura masiva de documentos narrativos.
+- Prototipado e investigacion sobre ajuste fino especializado: sirve como referencia para estudiar el efecto de LoRA sobre un modelo base de 4B en una tarea concreta de dominio, dado que el autor documenta los hiperparametros y el tamano del dataset.
+- Integracion en pipelines con la API compatible de OpenAI: mediante llama-server con la opcion `--jinja`, se puede conectar un cliente OpenAI estandar para enviar instruccion y texto, tal como muestra el ejemplo de la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye mediciones propias de calidad de reescritura sobre una entrada heldout de 646 caracteres (temperature 0.7, seed 42, max_tokens 800, repetition_penalty 1.08):
-
-| Versión | Salida (caracteres) | Tasa de reescritura | Copia consecutiva máx. | dup8 | Velocidad |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 | 587 | 35,0 % | 19 | 0 | ~159 tok/s |
-| Q4_K_M | 545 | 43,0 % | 20 | 0 | ~199 tok/s |
-
-Ambas versiones finalizaron de forma natural (finish_reason `stop`). Q4_K_M produce salidas más cortas y comprimidas; Q8_0 se acerca más a la longitud original.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 5,7 GB de proceso con Q8_0 y unos 4,0 GB con Q4_K_M (medidas por el autor con contexto 4096 y offload completo a GPU).
-- GPU recomendadas: cualquier GPU con 6 GB de VRAM o más ejecuta Q8_0 con `-ngl 99`; por ejemplo, una RTX 3060 de 12 GB, RTX 4060 Ti de 8 GB o RTX 4090 lo manejan con holgura.
-- Cabe en GPU de consumo: sí, ambas cuantizaciones están pensadas para hardware doméstico; Q4_K_M (4,0 GB) cabe incluso en GPUs de 6 GB.
-- Opciones de despliegue: llama.cpp (`llama-server`, con `--jinja` obligatorio) es el método documentado; el modelo base también tiene variantes FP8 y NVFP4 para vLLM en los repositorios hermanos. No hay evidencia de soporte verificado en Ollama o TGI.
-- Latencia y throughput: ~159 tok/s con Q8_0 y ~199 tok/s con Q4_K_M en las pruebas del autor (GPU no especificada).
-- Recomendaciones de despliegue: fijar `max_tokens` duro (1.200 por defecto; 1.500–1.600 para entradas de 1.200–1.500 caracteres), `repetition_penalty 1.08` y timeout, por riesgo de bucles de repetición.
+- VRAM estimada para inferencia: aproximadamente 5,7 GB con Q8_0 (archivo de 4,48 GB) y aproximadamente 4,0 GB con Q4_K_M (archivo de 2,71 GB), segun las mediciones indicadas por el autor.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para Q8_0 o 4 GB para Q4_K_M; el despliegue de referencia usa `-ngl 99` para descargar todas las capas en GPU.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB) o RTX 4090 (24 GB) con margen amplio; en tarjetas de 4 GB solo cabria Q4_K_M en condiciones ajustadas.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `--jinja` obligatorio, `-c 4096`, `--parallel 1` y `--repeat-penalty 1.08`; el repositorio tambien ofrece BF16, FP8 W8A8 y NVFP4 para otros runtimes.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rewrite2 4B GGUF | 4,21 B | 4096 | Reescritura de novela en chino | Apache-2.0 | GGUF (Q8_0, Q4_K_M), BF16, FP8, NVFP4 en HF y ModelScope |
-| Rewrite2 27B | no disponible | no disponible | Reescritura de novela en chino (mayor calidad esperada) | no disponible | BF16 en Hugging Face |
-| Qwen3.5-4B (base) | 4 B | no disponible | Modelo general multilingue | no disponible | Hugging Face |
+| Rewrite2 4B (este) | 4.205.751.296 | 4.096 tokens (config. recomendada) | Reescritura de novela en chino | Apache 2.0 | GGUF, BF16, FP8, NVFP4 |
+| Qwen/Qwen3.5-4B (base) | no disponible | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
+| rewrite4-flash (generacion posterior del mismo autor) | no disponible | no disponible | Reescritura, version con RL | no disponible en la informacion | Coleccion en Hugging Face |
 
-Rewrite2 4B frente a Rewrite2 27B: la propia model card advierte que 4B no debe usarse con expectativas de calidad de 27B, especialmente en pasajes complejos y escenas con muchos personajes; son líneas de experimentación independientes con pesos no intercambiables. Frente al base Qwen3.5-4B: Rewrite2 sacrifica la generalidad (chat, código, matemáticas) a cambio de una tarea de reescritura muy afinada con prompt fijo.
+El modelo base Qwen3.5-4B es de proposito general y no esta especializado en reescritura; rewrite4-flash es la version recomendada por el propio autor frente a esta, que se presenta como archivo historico.
 
 ## Limitaciones y advertencias
 
-- Capacidad limitada por su tamaño: no alcanza la calidad del 27B; pasajes complejos y escenas multpersonaje requieren revisión humana.
-- Reescritura compresiva por defecto: la salida suele ser un 0,6–0,9 del original; si se necesita cobertura completa, hay que trocear el texto en segmentos de 500–700 caracteres e indicar explícitamente que cubra todo el contenido.
-- Riesgo de repetición y bucles: puede entrar en bucles de repetición; es imprescindible usar `repetition_penalty` (1,08 como punto de partida), `max_tokens` duro y timeout en producción.
-- Copia literal residual: aunque el entrenamiento prohíbe copiar más de 15 caracteres consecutivos, se han medido copias máximas de 19–20 caracteres en pruebas; conviene validar la salida.
-- Entradas largas degradan la calidad: por encima de 1.500 caracteres aumentan la compresión y la copia consecutiva; hay que trocear.
-- Solo chino: no sirve para reescritura en español u otros idiomas.
-- Sin expansión, sin chat general, sin código, sin matemáticas, sin traducción y sin coherencia entre capítulos largos.
-- Torre de visión inerte: los pesos la incluyen pero no hay entrenamiento de imagen; el repositorio solo garantiza reescritura de texto.
-- La cuantización baja amplifica la compresión y la repetición: Q4_K_M es más propenso que Q8_0; validar con texto propio antes de uso formal.
-- Licencia Apache-2.0: permite uso comercial sin restricciones relevantes más allá de conservar el aviso de licencia.
+- Modelo archivado como referencia historica: el autor recomienda explicitamente usar rewrite4-flash en su lugar.
+- Solo soporta chino (etiqueta de idioma zh); no hay evidencia de rendimiento en otros idiomas.
+- Solo realiza reescritura, no ampliacion; la salida es mas corta que la entrada (0,6 a 0,9 veces), lo que puede no ser adecuado si se espera mantener la longitud.
+- Requiere activar repetition_penalty (1,08) y limitar max_tokens a 1200-1600 para evitar bucles de repeticion.
+- El despliegue exige la opcion `--jinja` en llama.cpp; sin ella la plantilla de chat no se aplica correctamente.
+- Entrenado con una unica plantilla de usuario y etiquetas think vacias: no debe activarse el modo de razonamiento ni anadirse mensajes de sistema.
+- Fragmentos superiores a 1.500 caracteres chinos deben dividirse; el contexto recomendado es de 4.096 tokens.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de fidelidad; al ser un ajuste LoRA sobre 25.647 ejemplos, la generalizacion fuera del dominio de novela no esta garantizada.
+- Licencia Apache 2.0: permite uso comercial, pero el autor indica que no se use para fines ilegales o contrarios a la normativa.
 
 ## Enlaces
 
-- Repositorio principal (GGUF): https://huggingface.co/aikexue170/rewrite2-4b-gguf
-- Variante BF16: https://huggingface.co/aikexue170/rewrite2-4b-bf16
-- Variante FP8: https://huggingface.co/aikexue170/rewrite2-4b-fp8
-- Variante NVFP4: https://huggingface.co/aikexue170/rewrite2-4b-nvfp4
-- Variante 27B BF16: https://huggingface.co/aikexue170/rewrite2-27b-bf16
-- ModelScope (GGUF): https://modelscope.cn/models/alkaid55555/rewrite2-4b-gguf
-- ModelScope (BF16): https://modelscope.cn/models/alkaid55555/rewrite2-4b-bf16
-- ModelScope (FP8): https://modelscope.cn/models/alkaid55555/rewrite2-4b-fp8
-- ModelScope (NVFP4): https://modelscope.cn/models/alkaid55555/rewrite2-4b-nvfp4
+- Repositorio GGUF: https://huggingface.co/aikexue170/rewrite2-4b-gguf
+- Repositorio BF16: https://huggingface.co/beileng/rewrite2-4b-bf16
+- Repositorio FP8: https://huggingface.co/beileng/rewrite2-4b-fp8
+- Repositorio NVFP4: https://huggingface.co/beileng/rewrite2-4b-nvfp4
+- Coleccion Rewrite2: https://huggingface.co/collections/beileng/rewrite2-6addc8ba5cf87498190c1ed5
+- Coleccion rewrite4-flash (recomendada por el autor): https://huggingface.co/collections/beileng/rewrite4-flashbrpo-6b266c8c240dc30859539fbe
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

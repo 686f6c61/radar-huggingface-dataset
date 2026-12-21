@@ -5,7 +5,7 @@
   "author": "alejandro-rodriguez",
   "url": "https://huggingface.co/alejandro-rodriguez/galician-reranker-me5-base",
   "created_at": "2026-11-06T21:07:08.000Z",
-  "updated_at": "2026-11-16T20:10:31.000Z",
+  "updated_at": "2026-12-15T15:03:55.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 278044417,
   "parameters_human": "278.0M",

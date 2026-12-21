@@ -71,6 +71,31 @@
   "removal_pattern": null,
   "renamed_to": "slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF",
   "renamed_at": "2026-12-19T13:55:35.738Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text-to-SQL Execution",
+      "dataset": "Spider 1.0 Dev (Zero-Shot SQLite Execution)",
+      "metric": "Execution Accuracy (%)",
+      "value": 85
+    },
+    {
+      "task": "Text-to-SQL Execution",
+      "dataset": "Spider 1.0 Dev (Zero-Shot SQLite Execution)",
+      "metric": "Valid Executable SQL (%)",
+      "value": 100
+    },
+    {
+      "task": "Production Schema Text-to-SQL",
+      "dataset": "SLMAgents Production E-Commerce 15-Table Benchmark",
+      "metric": "Execution Accuracy (%)",
+      "value": 85
+    },
+    {
+      "task": "Production Schema Text-to-SQL",
+      "dataset": "SLMAgents Production E-Commerce 15-Table Benchmark",
+      "metric": "Valid Executable SQL (%)",
+      "value": 100
+    }
+  ],
   "sources": []
 }

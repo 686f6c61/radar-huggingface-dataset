@@ -9,11 +9,11 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
-    "deepseek",
     "radiance",
+    "deepseek",
     "rad",
     "iq4_nl",
     "quantized",

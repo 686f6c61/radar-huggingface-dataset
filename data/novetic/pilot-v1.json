@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "novetic/pilot-v1",
+  "slug": "novetic-pilot-v1",
+  "author": "novetic",
+  "url": "https://huggingface.co/novetic/pilot-v1",
+  "created_at": "2026-12-21T05:22:25.000Z",
+  "updated_at": "2026-12-21T05:22:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "speech-commands",
+    "keyword-spotting",
+    "pytorch",
+    "safetensors",
+    "windows",
+    "audio-classification",
+    "en",
+    "dataset:google/speech_commands",
+    "arxiv:1804.03209",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 743240,
+  "storage_human": "743240 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

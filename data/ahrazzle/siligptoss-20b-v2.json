@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/siligptoss-20b-v2",
   "created_at": "2026-12-05T14:03:15.000Z",
-  "updated_at": "2026-12-18T13:45:23.000Z",
+  "updated_at": "2026-12-21T02:15:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -14,7 +14,7 @@
   "tags": [
     "custom-cuda",
     "gpt_oss",
-    "sili-vertical",
+    "vertical",
     "slqw-v5",
     "quantized",
     "8gb-vram",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 70,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahrazzle/gpt-oss-20b-SLQW-v5-8GB-mlabs",
+  "renamed_at": "2026-12-21T06:45:01.904Z",
   "benchmarks": [],
   "sources": []
 }

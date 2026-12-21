@@ -5,7 +5,7 @@
   "author": "loom-fun",
   "url": "https://huggingface.co/loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom",
   "created_at": "2026-12-17T23:20:42.000Z",
-  "updated_at": "2026-12-20T08:10:17.000Z",
+  "updated_at": "2026-12-21T06:42:50.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 4,
+  "likes": 5,
   "downloads_30d": 704,
   "trending_score": 0,
   "parameters": null,

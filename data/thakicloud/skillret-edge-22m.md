@@ -2,11 +2,9 @@
 
 ## Resumen
 
-SKILLRET-Edge-22M es un modelo de embeddings bi-encoder de 22,7 millones de parámetros desarrollado por ThakiCloud, especializado en la recuperación de habilidades (skill retrieval) para agentes. Dado un catálogo de habilidades descritas en lenguaje natural y una petición del usuario, el modelo selecciona la habilidad más adecuada. Se trata de un destilado del modelo profesor `ThakiCloud/SKILLRET-Embedding-0.6B`, diseñado para ejecutarse en CPU junto al propio agente, sin necesidad de GPU.
+SKILLRET-Edge-22M es un modelo bi-encoder de 22,7 millones de parametros desarrollado por ThakiCloud, especializado en la recuperacion de habilidades ("skill retrieval") para agentes de IA. Su funcion es, dada una peticion en lenguaje natural, seleccionar la habilidad o herramienta correcta dentro de un catalogo de skills al estilo de SKILL.md. Deriva por destilacion de conocimiento del modelo profesor `ThakiCloud/SKILLRET-Embedding-0.6B` y se basa en la arquitectura de `Snowflake/snowflake-arctic-embed-xs` (familia BERT), con 22.713.216 parametros totales.
 
-El modelo parte de la arquitectura BERT de `Snowflake/snowflake-arctic-embed-xs` y se ha afinado mediante destilación de conocimiento con una pérdida InfoNCE multi-positivo. Su tamaño reducido (45,4 MB en fp16, 17,0 MB en int4) lo hace apto para despliegues en dispositivo y en entornos con recursos limitados, manteniendo un NDCG@10 de 75,26 frente al 78,48 del profesor, es decir, un 95,9 % del rendimiento del mismo con una fracción del coste computacional.
-
-Es relevante ahora porque la selección de herramientas y habilidades es un cuello de botella creciente en sistemas de agentes: los catálogos de habilidades crecen y los modelos grandes de embeddings resultan caros de servir. Este modelo demuestra que un bi-encoder de 22M puede resolver la tarea con latencias de milisegundos en CPU, con licencia Apache 2.0 y soporte de cuantización agresiva sin pérdida estadísticamente significativa de calidad.
+Su relevancia actual radica en que demuestra que la recuperacion de skills puede ejecutarse en CPU junto al propio agente, con un coste de almacenamiento de entre 17 y 45 MB segun la cuantizacion y latencias de milisegundos. Sobre el split de test publico de `ThakiCloud/SKILLRET` (4.392 consultas y 6.006 skills) alcanza un NDCG@10 de 75,26 en fp16, un 95,9 % del rendimiento del profesor, y mantiene 75,14 en int4 con un coste de 0,12 puntos porcentuales no significativo estadisticamente.
 
 ## Especificaciones tecnicas
 
@@ -14,107 +12,100 @@ Es relevante ahora porque la selección de herramientas y habilidades es un cuel
 |---|---|
 | Arquitectura | BERT bi-encoder (base: Snowflake/snowflake-arctic-embed-xs) |
 | Parametros totales | 22.713.216 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el profesor se evaluó con longitud de secuencia 512) |
-| Tipos de cuantizacion | fp16, int8/g16, int4/g16, int3/g16; exportación ONNX con pesos INT8 |
-| Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens en la evaluacion (tokenizer_config.json declara 512) |
+| Tipos de cuantizacion | fp16, int8/g16, int4/g16, int3/g16; export ONNX disponible |
+| Idiomas soportados | en |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX |
-| Dimension de embedding | no disponible |
-| Tamano en disco | 45,4 MB (fp16), 28,4 MB (int8), 17,0 MB (int4), 14,2 MB (int3) |
-| Repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bi-encoder basado en BERT, inicializado desde `Snowflake/snowflake-arctic-embed-xs` y afinado mediante destilación de conocimiento desde el profesor `ThakiCloud/SKILLRET-Embedding-0.6B`. El entrenamiento emplea una pérdida InfoNCE multi-positivo con entre uno y tres ejemplos positivos por consulta, un peso de destilación `kd_weight=0.7`, 12 épocas y un schedule de learning rate coseno. La selección de época se realizó sobre un holdout disjunto por habilidad, sin usar nunca el split de test para la selección.
+El modelo es un bi-encoder denso de la familia BERT, derivado de `Snowflake/snowflake-arctic-embed-xs`, que codifica consultas y descripciones de skills en un espacio vectorial comun para recuperacion por similitud coseno. Se entreno mediante destilacion de conocimiento desde `ThakiCloud/SKILLRET-Embedding-0.6B` (NDCG@10 78,48 bajo el contrato de evaluacion canonico), con un peso de destilacion `kd_weight=0.7`, perdida multi-positive InfoNCE sobre 1 a 3 positivos por consulta, 12 epocas y programacion coseno. La epoca se selecciono sobre un holdout disjunto por skill, sin usar el split de test para la seleccion.
 
-Un aspecto técnico destacable es el contrato de prefijo de consulta: el repositorio incluye `query_prefix.json` con `resolved: ""`, lo que indica que las consultas deben codificarse sin prefijo de instrucción. El autor documenta que mantener la coherencia entre el prefijo usado en entrenamiento y en evaluación es crítico: midió una variación de +8,84 puntos porcentuales en un mismo checkpoint por un desajuste de prefijo, desajuste que además generó un falso resultado en el que la cuantización parecía superar al fp16. El dataset de entrenamiento es `ThakiCloud/SKILLRET`, orientado a catálogos de habilidades con formato SKILL.md.
+Una innovacion practica destacable es el contrato explicito de prefijo de consulta: el repositorio incluye `query_prefix.json` que documenta que las consultas se codifican sin prefijo de instruccion (`resolved: ""`). El autor advierte que mantener la consistencia del prefijo entre entrenamiento y evaluacion produce una diferencia medida de 8,84 puntos porcentuales, mientras que la eleccion concreta de prefijo tras el fine-tuning apenas vario los resultados (79,18 sin prefijo frente a 78,50 con prefijo de instruccion en el estudiante de 109M, diferencia no sometida a test de significancia).
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación semántica (feature-extraction).
-- Recuperación de habilidades de un catálogo a partir de una petición en lenguaje natural.
-- Codificación de consultas y documentos en el mismo espacio vectorial para similitud coseno.
-- Ejecución en CPU y en dispositivo (on-device), incluida inferencia local en navegador.
-- Cuantización a int8, int4 e int3 con pérdida mínima de calidad (0,12 pp de int4 frente a fp16).
-- Exportación a ONNX para despliegue con ONNX Runtime.
-- Compatibilidad con Text Embeddings Inference (TEI) y endpoints.
-- Soporte de sentence-transformers.
-- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento: es exclusivamente un encoder de recuperación.
-- Capacidad multilingüe limitada al inglés.
+- Generacion de embeddings de texto para recuperacion densa (pipeline `feature-extraction`).
+- Recuperacion de habilidades para agentes: seleccion de la skill adecuada dentro de un catalogo a partir de una peticion en lenguaje natural.
+- Codificacion de consultas y documentos (skills) en un espacio vectorial compartido con similitud coseno.
+- Ejecucion en dispositivo ("on-device") y en CPU, con latencias de milisegundos.
+- Compatibilidad con `sentence-transformers` y con Text Embeddings Inference (tag `text-embeddings-inference`).
+- Exportacion a ONNX para inferencia con ONNX Runtime.
+- Uso en ingles unicamente.
+- No es un modelo generativo: no dispone de tool calling, razonamiento multi-paso ni modo thinking propios; su papel es el de componente de recuperacion dentro de un agente.
 
 ## Casos de uso
 
-- Selección de habilidades en agentes: dado un catálogo de habilidades SKILL.md y la petición del usuario, el modelo recupera las candidatas más relevantes en milisegundos para que el agente decida cuál invocar; su latencia de 3,1 ms por consulta en EPYC permite hacerlo en cada turno de conversación.
-- Enrutamiento de herramientas en asistentes de código: integrar el modelo en un pipeline que mapee la intención del desarrollador a la herramienta o skill adecuada del entorno, con coste despreciable al ejecutarse en la misma CPU del servidor de agentes.
-- Búsqueda semántica en documentación de habilidades: indexar descripciones de skills y recuperar las relevantes para una consulta, usando la versión int8 de 28,4 MB para mantener el índice compacto.
-- Despliegue en dispositivo y edge: aplicaciones de escritorio o móviles que necesitan recuperación semántica sin conexión, gracias a los 17,0 MB en int4 y a la inferencia en CPU.
-- Demo interactiva en navegador: el modelo de 22M se ejecuta localmente en la página del Space sin subir datos, útil para prototipos y validación de catálogos.
-- Filtrado previo en pipelines RAG de agentes: actuar como primera etapa de recuperación barata que reduce el conjunto de candidatos antes de un re-ranking con un modelo mayor.
-- Servicio de descubrimiento de skills vía MCP: el proyecto Thaki Skill Discovery (CLI + servidor MCP, Apache 2.0) lo usa para exponer búsqueda de habilidades a agentes cliente.
+- Seleccion de skills en agentes LLM: antes de ejecutar una tarea, el agente codifica la peticion del usuario y recupera las skills mas relevantes del catalogo mediante similitud coseno; el modelo es adecuado porque su tamano de 22,7M permite mantenerlo cargado en memoria junto al agente sin competir por VRAM.
+- Despliegue en portatiles y estaciones de trabajo sin GPU: con latencias p50 de 6,5 ms en Apple M4 Pro y 3,1 ms en AMD EPYC 9355 (4 hilos, fp32, consulta corta), puede integrarse en herramientas de linea de comandos o asistentes locales.
+- Servidor MCP de descubrimiento de skills: integrado en "Thaki Skill Discovery" (CLI + servidor MCP, Apache-2.0), permite que agentes conectados por MCP descubran que skill invocar para cada solicitud.
+- Enrutado de herramientas en entornos con catalogo grande: con 6.006 skills evaluadas y NDCG@10 de 75,26, sirve para prefiltrar candidatos antes de una etapa mas costosa de re-ranking.
+- Aplicaciones web con inferencia en el navegador: la demo publica en Hugging Face Spaces ejecuta el modelo de 22M localmente en la pagina, lo que lo hace apto para escenarios donde no se pueden subir datos a un servidor.
+- Sistemas con restricciones de almacenamiento: la variante int4/g16 ocupa 17,0 MB con un NDCG@10 de 75,14, adecuada para distribuir el modelo embebido en aplicaciones de escritorio o moviles.
+- Recuperacion documental en ingles de dominio especifico: al ser un bi-encoder entrenado sobre descripciones de skills, puede reutilizarse para emparejar peticiones con descripciones cortas de funcionalidades o documentacion tecnica en ingles.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el split de test público `ThakiCloud/SKILLRET` (4.392 consultas / 6.006 habilidades), métrica NDCG@10:
+Resultados sobre el split de test publico de `ThakiCloud/SKILLRET` (4.392 consultas / 6.006 skills), metrica NDCG@10:
 
-| Variante | Tamano en disco | NDCG@10 | vs profesor |
+| Variante | Tamano en disco | NDCG@10 | Respecto al profesor |
 |---|---|---|---|
 | SKILLRET-Embedding-0.6B (profesor) | 1191,6 MB | 78,48 | — |
 | fp16 | 45,4 MB | 75,26 ± 0,45 | 95,9 % |
 | int8 / g16 | 28,4 MB | 75,27 ± 0,45 | 95,9 % |
 | int4 / g16 | 17,0 MB | 75,14 ± 0,45 | 95,7 % |
 | int3 / g16 | 14,2 MB | 73,82 ± 0,46 | 94,1 % |
-| base sin entrenar | 90,9 MB | 50,07 ± 0,58 | 63,8 % |
+| Base sin entrenar | 90,9 MB | 50,07 ± 0,58 | 63,8 % |
 
-La diferencia entre int4 y fp16 es de 0,12 pp (t pareada de 1,15), no estadísticamente significativa, con una reducción de tamano de 2,7x.
+La diferencia entre fp16 e int4 (0,12 puntos porcentuales) corresponde a un t pareado de 1,15, es decir, no estadisticamente significativa, con una reduccion de tamano de 2,7x.
 
-Latencia en CPU (PyTorch, aritmética fp32, 4 hilos):
+Latencia en CPU (PyTorch, aritmetica fp32, 4 hilos, cuantizacion solo de pesos):
 
-| Maquina | consulta individual p50 | lote de 32 por elemento |
+| Maquina | Consulta individual p50 | Lote de 32 por elemento |
 |---|---|---|
 | Apple M4 Pro, 4 hilos | 6,5 ms | 5,11 ms |
 | AMD EPYC 9355, 4 hilos | 3,1 ms | 1,25 ms |
 
-Medición separada y no comparable: el profesor de 0,6B exportado a ONNX con pesos INT8, en Apple M4 Pro con ONNX Runtime y longitud de secuencia 512, obtiene p50 de 517,6 ms, p95 de 598,8 ms y p99 de 649,6 ms.
+El autor advierte que se trata de dos maquinas distintas, por lo que no constituye una comparacion aislada de ISA. Como referencia separada y no comparable, el profesor de 0.6B exportado a ONNX con pesos INT8 en Apple M4 Pro (ONNX Runtime, hilos por defecto, longitud 512, 60 ejecuciones tras 5 de calentamiento) obtiene p50 de 517,6 ms, p95 de 598,8 ms y p99 de 649,6 ms.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está pensado para CPU. En GPU cabría en cualquier tarjeta con más de 1 GB de memoria.
-- GPU recomendadas: no aplica; cualquier GPU consumer (RTX 3060 o superior) lo ejecutaría con holgura, pero el diseño objetivo es CPU.
-- Cabe en GPU consumer: sí, en todas, dado su tamano de 45,4 MB en fp16.
-- Despliegue: sentence-transformers, ONNX Runtime, Text Embeddings Inference (TEI), llama.cpp no aplica (no es un modelo generativo), servidor MCP de Thaki Skill Discovery.
-- Latencia: 3,1 ms por consulta en AMD EPYC 9355 y 6,5 ms en Apple M4 Pro (p50, 4 hilos); 1,25 ms por elemento en lote de 32 en EPYC.
-- Memoria: el checkpoint distribuido en BF16 ocupa 1191,6 MB para el profesor; el estudiante en fp16 ocupa 45,4 MB.
+- VRAM estimada: no requiere GPU; el modelo esta disenado para CPU. En fp16 ocupa 45,4 MB en disco y el checkpoint en memoria es del orden de decenas de MB.
+- GPU recomendadas: no aplica; cualquier GPU consumer puede ejecutarlo, pero no es necesario.
+- Cabe en cualquier GPU consumer y en CPU de escritorio o portatil; el modelo corre incluso en el navegador (demo en Hugging Face Spaces).
+- Opciones de despliegue: `sentence-transformers`, ONNX Runtime, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles; el autor distribuye ademas "Thaki Skill Discovery" (CLI + servidor MCP).
+- Latencia y throughput: p50 de 6,5 ms (consulta individual) y 5,11 ms por elemento en lote de 32 en Apple M4 Pro con 4 hilos; p50 de 3,1 ms y 1,25 ms por elemento en AMD EPYC 9355 con 4 hilos (fp32, pesos cuantizados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | NDCG@10 (SKILLRET) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | NDCG@10 (SKILLRET test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SKILLRET-Edge-22M | 22,7M | no disponible | 75,26 | Apache 2.0 | Hugging Face, ONNX |
-| SKILLRET-Embedding-0.6B (profesor) | ~600M | no disponible | 78,48 | no disponible | Hugging Face |
-| Snowflake/snowflake-arctic-embed-xs (base) | 22,7M | no disponible | 50,07 (sin entrenar) | Apache 2.0 | Hugging Face |
-| BM25 | no aplica | no aplica | no disponible (el autor indica que en ToolRet el modelo no supera a BM25) | no aplica | ubicuo |
+| SKILLRET-Edge-22M | 22,7M | 256 (evaluado) | 75,26 (fp16) | Apache-2.0 | Hugging Face, ONNX |
+| SKILLRET-Embedding-0.6B (profesor) | ~0,6B | no disponible | 78,48 | no disponible en la informacion | Hugging Face |
+| Snowflake/snowflake-arctic-embed-xs (base) | ~22M | no disponible | 50,07 (base sin entrenar) | no disponible en la informacion | Hugging Face |
+| BM25 | no aplica | no aplica | el autor indica que en recuperacion general de herramientas (p. ej. ToolRet) el modelo no supera a BM25; cifras no disponibles | no aplica | estandar |
 
 ## Limitaciones y advertencias
 
-- Ámbito restringido: el modelo está diseñado para catálogos de habilidades estilo SKILL.md; en recuperación general de herramientas (por ejemplo, ToolRet) no supera a BM25 ni a embedders mayores, según el propio autor.
-- Solo inglés: el modelo declara únicamente el idioma inglés.
-- Contrato de prefijo de consulta: las consultas deben codificarse sin prefijo de instrucción; un desajuste entre entrenamiento y evaluación puede provocar variaciones de hasta 8,84 pp y resultados engañosos.
-- Riesgo de recuperación errónea: al ser un modelo de recuperación, puede devolver habilidades semánticamente próximas pero incorrectas; conviene combinar con re-ranking o umbrales de similitud.
-- Sin capacidades generativas: no puede razonar, llamar herramientas ni generar texto; es exclusivamente un encoder.
-- Longitud de contexto no documentada: no se especifica la ventana máxima; el profesor se evaluó con secuencia 512, pero no se confirma para el estudiante.
-- Cambios en la model card: el autor corrigió en septiembre y noviembre de 2026 cifras previas (el profesor pasó de 80,82 a 78,48 NDCG@10 y el tamano de 605 MB a 1191,6 MB), por lo que resultados citados de versiones anteriores de la ficha deben interpretarse con cautela.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución.
-- Madurez: solo 158 descargas y 0 likes en el momento de la consulta; ecosistema y validación externa limitados.
+- Sesgos conocidos: no se han publicado analisis de sesgos en la informacion disponible.
+- Riesgo de alucinacion: al ser un modelo de embeddings no genera texto, pero una recuperacion incorrecta puede llevar al agente a invocar una skill equivocada; el NDCG@10 de 75,26 implica que una parte de las consultas no recupera la skill correcta en el top 10.
+- Limitaciones de idioma: solo ingles (`language: en`).
+- Limitacion de contexto: el modelo se evaluo con `max_length=256` y `truncation=True`; el `tokenizer_config.json` declara 512, por lo que usar el valor por defecto puede alterar los embeddings de entradas largas.
+- Contrato de prefijo de consulta: las consultas deben codificarse sin prefijo de instruccion segun `query_prefix.json`; un cambio de prefijo entre entrenamiento y evaluacion produjo una variacion medida de 8,84 puntos porcentuales.
+- Ambito de aplicacion: el autor indica explicitamente que el modelo esta pensado para catalogos de skills al estilo SKILL.md y que en recuperacion general de herramientas (por ejemplo ToolRet) no es mejor que BM25 ni que embedders mas grandes.
+- Restricciones de licencia: Apache-2.0, permite uso comercial con las obligaciones de la licencia (atribucion y conservacion del aviso).
+- Caveats para produccion: el checkpoint distribuido en BF16 del profesor ocupa 1191,6 MB (el dato anterior de 605 MB era incorrecto segun la correccion de la model card); las cifras de latencia del estudiante y del profesor se midieron en condiciones distintas y no deben dividirse para estimar una aceleracion.
+- Nota de correccion: la model card incluye correcciones de septiembre y noviembre de 2026 sobre evaluaciones previas; las cifras citadas de versiones anteriores de la ficha no son comparables con las actuales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/SKILLRET-Edge-22M
-- Blog de ingeniería (inglés): https://thakicloud.com/tech-blog/en/llmops/skillret-small-family-cpu-skill-retrieval/
-- Blog de ingeniería (coreano): https://thakicloud.com/tech-blog/ko/llmops/skillret-small-family-cpu-skill-retrieval/
+- Hugging Face: https://huggingface.co/ThakiCloud/SKILLRET-Edge-22M
+- Demo en navegador (Hugging Face Spaces): https://huggingface.co/spaces/ThakiCloud/skill-discovery-demo
 - Repositorio Thaki Skill Discovery: https://github.com/ThakiCloud/thaki-skill-discovery
-- Demo en navegador (Space): https://huggingface.co/spaces/ThakiCloud/skill-discovery-demo
-- Dataset: https://huggingface.co/datasets/ThakiCloud/SKILLRET
-- Modelo profesor: https://huggingface.co/ThakiCloud/SKILLRET-Embedding-0.6B
+- Blog de ingenieria (ingles): https://thakicloud.com/tech-blog/en/llmops/skillret-small-family-cpu-skill-retrieval/
+- Blog de ingenieria (coreano): https://thakicloud.com/tech-blog/ko/llmops/skillret-small-family-cpu-skill-retrieval/
 - Modelo base: https://huggingface.co/Snowflake/snowflake-arctic-embed-xs
-- Papers citados en los tags: arXiv 2605.05726 y arXiv 2609.16391 (no se dispone de título ni contenido en la información proporcionada)
+- Dataset: https://huggingface.co/datasets/ThakiCloud/SKILLRET
+- Referencias arXiv citadas en los tags: arxiv:2605.05726 y arxiv:2609.16391 (URLs no proporcionadas en la informacion disponible)

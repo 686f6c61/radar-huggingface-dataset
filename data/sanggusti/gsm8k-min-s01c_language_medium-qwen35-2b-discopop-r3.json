@@ -5,7 +5,7 @@
   "author": "sanggusti",
   "url": "https://huggingface.co/sanggusti/gsm8k-min-s01c_language_medium-qwen35-2b-discopop-r3",
   "created_at": "2026-12-15T08:32:04.000Z",
-  "updated_at": "2026-12-17T04:29:00.000Z",
+  "updated_at": "2026-12-21T12:10:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

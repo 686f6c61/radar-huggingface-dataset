@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Vikhr-2-VL-2b-Instruct-experimental-GGUF",
+  "slug": "mradermacher-vikhr-2-vl-2b-instruct-experimental-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Vikhr-2-VL-2b-Instruct-experimental-GGUF",
+  "created_at": "2025-01-10T09:57:47.000Z",
+  "updated_at": "2026-12-21T05:59:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "ru",
+    "en",
+    "base_model:Vikhrmodels/Vikhr-2-VL-2b-Instruct-experimental",
+    "base_model:quantized:Vikhrmodels/Vikhr-2-VL-2b-Instruct-experimental",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 267,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 15538540288,
+  "storage_human": "15.5 GB",
+  "context_length": 32768,
+  "base_model": "Vikhrmodels/Vikhr-2-VL-2b-Instruct-experimental",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

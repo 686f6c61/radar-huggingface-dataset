@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Olala-VL es un ajuste fino multimodal de tipo vision-language construido sobre el modelo de lenguaje OVHaiLLM/Olala-v1.0-mini-7A1B y el codificador visual google/siglip2-so400m-patch16-naflex. Lo desarrolla el usuario MyEcoria y se distribuye con licencia Apache 2.0. Resuelve la tarea de image-text-to-text: responder preguntas, extraer texto y razonar sobre imagenes manteniendo el backbone de texto intacto.
+Olala-VL v3 es un modelo vision-language multimodal de código abierto desarrollado por MyEcoria, obtenido mediante fine-tuning del modelo de lenguaje Olala-v1.0-mini-7A1B (propiedad de OVHaiLLM) combinado con el codificador visual SigLIP2-so400m-patch16-naflex de Google. Con aproximadamente 7.380 millones de parámetros totales y alrededor de 1.000 millones activos (arquitectura MoE), el modelo procesa entradas de imagen y texto para generar respuestas conversacionales, razonamiento visual y descripción de documentos.
 
-La arquitectura combina un backbone de lenguaje hibrido Mamba-3 MIMO (29 capas) y atencion Diff-TPA (7 capas) con 36 capas MoE, junto a un encoder SigLIP2 con soporte de aspecto nativo (NaFlex) y un proyector de 9,4M de parametros. El conjunto suma unos 7.380 millones de parametros de pesos completos, con aproximadamente 1.000 millones activos gracias al enrutamiento MoE.
+Su relevancia técnica radica en dos aspectos: por un lado, el entrenamiento completo se realizó sobre una única GPU de consumo AMD Radeon RX 9070 con 16 GB de VRAM usando kernels Triton personalizados para ROCm RDNA 4, lo que demuestra la viabilidad del fine-tuning multimodal en hardware asequible. Por otro, introduce un modo de "razonamiento visual" calibrado en cuatro niveles de esfuerzo (disabled, low, medium, high) mediante Dr.GRPO y una fusión de pesos (model soup) que preserva la precisión de percepción mientras mejora el razonamiento.
 
-Su relevancia actual radica en dos decisiones tecnicas: congela de forma bit-exacta los 256 expertos de texto enrutados (max_abs_diff = 0.0) para evitar degradacion del lenguaje, y anade 36 bloques VisionFFN dedicados de 169,9M de parametros que solo procesan tokens visuales. Ademas incorpora cinco perfiles de calidad NaFlex en un unico checkpoint y un modo de razonamiento visual con canales de analisis y respuesta final.
+El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors en BF16 y cuantizaciones GGUF disponibles en un repositorio separado, y soporta inglés y francés. Está diseñado para tareas de image-text-to-text en entornos de investigación y producción con requisitos moderados de hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-3 MIMO + atencion Diff-TPA + MoE con encoder SigLIP2 NaFlex |
-| Parametros totales | 7.380.323.312 |
-| Parametros activos | ~1B (36 capas MoE, 256 expertos enrutados) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 nativo; GGUF con 23 cuantizaciones dinamicas calibradas con imatrix (desde 1-bit hasta BF16) |
-| Idiomas soportados | ingles (en), frances (fr) |
+| Arquitectura | Híbrida: backbone de lenguaje MoE con 29 capas Mamba-3 MIMO + 7 capas de atención Diff-TPA, 36 capas MoE, más codificador visual SigLIP2 y proyector visual |
+| Parametros totales | 7.380.323.312 (~7,38B) |
+| Parametros activos | ~1B (aproximadamente 1.000 millones) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (pesos principales); GGUF en 23 formatos desde 1-bit hasta BF16, con mmproj en BF16, F16 y Q8_0 |
+| Idiomas soportados | Inglés (en) y francés (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (13,75 GB, 4 shards, BF16 puro); GGUF con mmproj BF16/F16/Q8_0 |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone OVHaiLLM/Olala-v1.0-mini-7A1B, compuesto por 29 capas Mamba-3 MIMO y 7 capas de atencion Diff-TPA, con 36 capas MoE que contienen 256 expertos de texto enrutados. El ajuste fino se aplica sobre el backbone denso (813,9M de parametros entrenados) manteniendo los expertos de texto congelados y bit-exactos. La parte visual la aporta google/siglip2-so400m-patch16-naflex (27 capas, dimension 1152, 426,7M de parametros), conectada mediante un proyector de 9,4M que aplica un pixel-unshuffle 2x2 sin perdida (4608 a 1536), una MLP con GELU, RMSNorm y un token image_newline aprendido. Sobre esta base se anaden 36 bloques VisionFFN ReLU al cuadrado (169,9M) inicializados 1:1 desde shared_experts, que solo procesan tokens visuales. El total entrenable en las etapas 4-6 asciende a 1.419,94M de parametros.
+El backbone de lenguaje es Olala-v1.0-mini-7A1B, una arquitectura híbrida que combina 29 capas Mamba-3 MIMO con 7 capas de atención Diff-TPA y 36 capas MoE con 256 expertos enrutados de tipo ReLU². Los expertos de texto enrutados permanecen congelados de forma bit-exacta (max_abs_diff = 0.0 verificado en las capas 0, 12 y 35), de modo que el conteo de ~1B parámetros activos se preserva cuando no se envía imagen. La parte visual la aporta el codificador SigLIP2-so400m-patch16-naflex (427,0M parámetros, perfiles de calidad NaFlex con relación de aspecto nativa) junto con un proyector visual de 9,4M parámetros (Pixel-Unshuffle 2×2, RMSNorm, MLP SwiGLU y token image_newline aprendido). Se añaden 36 bloques VisionFFN densos (169,9M parámetros) que solo se activan en tokens de imagen, evitando interferir con la ruta de texto.
 
-El entrenamiento se estructura en seis etapas: alineacion LoRA, SFT full-rank de 1,42B, razonamiento visual dual, refuerzo FineVision en alta resolucion y RL con Vision Dr.GRPO on-policy. Los datos incluyen FineVision, the_cauldron, R1-Onevision, multimodal-open-r1-8k-verified, LLaVA-OneVision-Data y ShareGPT4V, ademas de mezclas sinteticas de OCR, graficos e infografias. Se aplico una auditoria de descontaminacion contra 20 benchmarks mediante coincidencia de texto (pares pregunta-respuesta, preguntas unicas y objetivos OCR) e indice perceptual dHash de 64 bits (39.763 pares QA y 28.509 hashes de imagen). El RL GrPO alcanzo un 97,4% de cierre limpio de formato y una media de ~68 tokens de pensamiento.
+El entrenamiento consta de varias fases: SFT multimodal Stage 5C con 128.000 muestras descontaminadas en 2.000 pasos (VQA real, razonamiento espacial 2D/3D, documentos de alta resolución en perfil ultra y retención de texto/matemáticas); SFT de chain-of-thought visual multi-esfuerzo con 31.966 muestras de entrenamiento y 512 de validación en 500 pasos; y 300 pasos de Dr.GRPO con G=8 y 19.200 rollouts, con una recompensa relativa explícita Think > Direct y un 15% de anclas Direct/Text. Finalmente se aplica un model soup que preserva normas (0,35 × Stage 5C + 0,65 × Phase 4.2), con una distancia L2 relativa del 0,72% entre ambos, recuperando precisión de percepción y mejorando el razonamiento. Todo el cómputo de la v3 supuso unas 45 horas en una única AMD Radeon RX 9070 (16 GB, gfx1201/RDNA 4) con 15 GiB de RAM host, usando kernels Triton propios (Flash-Mamba3 SSD Wave32, decodificación Mamba-3 Triton con 11,6× de mejora en un solo lanzamiento, FlashAttention-2 Wave32 con softcap=150, AdamW híbrido CPU/FP32 Split-16 y CE/GRPO con LM-head congelada por chunks).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal sobre imagenes.
-- Descripcion de imagenes y respuesta a preguntas visuales (VQA).
-- OCR denso, lectura de graficos, tablas e infografias de alta resolucion.
-- Cinco perfiles NaFlex de resolucion en un solo checkpoint: ultra_low (144 parches, ~40 tokens), low (256 parches, ~72 tokens), medium (576 parches, ~156 tokens), high (1024 parches, ~272 tokens) y ultra (2048 parches, ~544 tokens).
-- Tiling dinamico opcional (dynamic_tile_image) para fotos de >= 1800 px e infografias verticales de >= 1400 px.
-- Razonamiento visual dual: modo directo (reasoning_effort="disabled") y modo de pensamiento visual (reasoning_effort="medium") con canales de analisis y respuesta final.
-- Soporte de multiples imagenes por consulta (escenarios espaciales de 2 imagenes).
-- Comprension de documentos, recibos y formularios (KIE-JSON).
-- Capacidades multilingues limitadas a ingles y frances.
+- Generación de texto conversacional en inglés y francés.
+- Comprensión de imágenes y respuesta a preguntas visuales (VQA) sobre escenas naturales.
+- Razonamiento espacial 2D y 3D, incluyendo conteo de objetos y relaciones espaciales.
+- Procesamiento de documentos de alta resolución, gráficos, diagramas e infografías (perfil NaFlex ultra).
+- Razonamiento visual con modo de pensamiento calibrado en cuatro niveles de esfuerzo (disabled, low, medium, high), con presupuestos de tokens estrictamente monótonos.
+- Retención de capacidades de texto y matemáticas cuando no se envía imagen.
+- Formato de canales Harmony con una tasa de cumplimiento reportada del 99,3%.
+- No se documenta soporte explícito de tool calling, function calling ni uso como agente multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Digitalizacion de documentos y recibos: el modelo extrae campos estructurados en JSON (KIE-JSON) gracias al entrenamiento especifico en SROIE y recibos, adecuado para pipelines de contabilidad automatizada.
-- Analisis de infografias y graficos de alta resolucion: con el perfil ultra (2048 parches) o el tiling dinamico, procesa infografias verticales de mas de 1400 px y graficos densos sin perder detalle.
-- OCR en produccion: el perfil high y ultra permiten transcribir texto en documentos escaneados y capturas, con un modo directo de baja latencia para volumen alto.
-- Atencion al cliente con imagenes: el modo directo (reasoning_effort="disabled") ofrece respuestas concisas multi-turno cuando el usuario adjunta capturas o fotos de producto.
-- Asistencia en tiempo real por streaming: el perfil ultra_low (~40 tokens, 30 Hz declarados) habilita el procesamiento de fotogramas continuos en aplicaciones de vision en vivo.
-- Razonamiento visual paso a paso: el modo de pensamiento visual (~68 tokens de media) sirve para tareas de matematicas visuales, comparacion de tablas y preguntas de varios pasos donde se requiere justificacion.
-- Analisis de documentos cientificos y medicos: con PMC-VQA en el entrenamiento, puede responder preguntas sobre figuras y tablas de articulos.
-- Despliegue en hardware de consumo: las 23 cuantizaciones GGUF permiten ejecutar el modelo en GPU AMD Radeon RX 9070 de 16 GB o en equipos con llama.cpp.
+- Atención al cliente con soporte visual: el modelo puede recibir capturas de pantalla o fotos de productos enviadas por el usuario y responder en inglés o francés, aprovechando su modo conversacional y su capacidad de VQA para resolver dudas sobre pedidos, defectos o instrucciones.
+- Procesamiento de documentos y facturas: con el perfil NaFlex ultra y el entrenamiento en DocVQA, ChartQA e InfographicVQA, el modelo puede extraer información estructurada de documentos escaneados, gráficos y tablas en flujos de digitalización.
+- Accesibilidad y descripción de imágenes: generación de descripciones detalladas de escenas para usuarios con discapacidad visual, usando el modo de razonamiento visual para resolver ambigüedades espaciales.
+- Análisis de imágenes científicas y educativas: el entrenamiento en ScienceQA, AI2D, IconQA y Geometry3K permite responder preguntas sobre diagramas científicos y problemas geométricos en contextos educativos.
+- Verificación visual en control de calidad industrial: el modelo puede inspeccionar imágenes de productos y reportar anomalías o conteos, aprovechando su capacidad de counting y razonamiento espacial.
+- Moderación de contenido multimodal: clasificación y descripción de imágenes enviadas por usuarios en plataformas sociales, con la ventaja de que el modelo puede ejecutarse en una GPU de consumo de 16 GB.
+- Asistente de razonamiento visual en investigación: el modo de pensamiento con cuatro niveles de esfuerzo permite ajustar el coste computacional según la dificultad de la tarea, útil en pipelines de evaluación o generación de trazas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona una figura de comparacion global de cuatro modelos (assets/v2_global_overview_4models.png) y una auditoria de descontaminacion sobre 20 benchmarks, pero no incluye cifras de MMLU, MMBench, DocVQA, ChartQA, OCRBench ni otros en el texto proporcionado.
+La model card reporta mejoras relativas respecto a la versión v2, pero no publica una tabla completa de resultados por benchmark individual en la información disponible. Los datos cuantitativos disponibles son:
+
+| Metrica | Valor |
+|---|---|
+| Mejora Direct sobre v2 (15 benchmarks de visión no vistos) | +2,31 puntos |
+| Mejora Think sobre v2 (15 benchmarks de visión no vistos) | +2,35 puntos |
+| Posición en 7 benchmarks modernos de matemáticas, programación y razonamiento (modo Think) | #1 con 62,67% |
+| Paridad HF BF16 vs llama.cpp GGUF (n=50 imágenes) | 61,8% vs 52,0% |
+| Acuerdo de puntuación HF vs GGUF | 76,0% |
+| Acuerdo exacto de respuesta HF vs GGUF | 56,0% |
+| Cumplimiento de formato Harmony | 99,3% |
+
+No se han publicado resultados individuales de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: unos 14,8 GB de pesos (repo de 14,8 GB), por lo que requiere al menos 16 GB de VRAM para inferencia completa en BF16.
-- El modelo fue entrenado en una unica GPU de consumo AMD Radeon RX 9070 de 16 GB, lo que confirma su viabilidad en ese rango.
-- Cuantizaciones GGUF de 1-bit a BF16 disponibles en MyEcoria/olala-VL-GGUF, con 23 variantes calibradas con imatrix, lo que permite bajar el requisito de VRAM considerablemente.
-- El componente visual requiere el fichero mmproj (BF16, F16 o Q8_0) junto al modelo, y un fork de llama.cpp con parche de vision.
-- Opciones de despliegue: transformers (libreria declarada, con custom_code), llama.cpp mediante el fork parcheado y Ollama a partir de los GGUF.
-- No se dispone de datos de latencia ni throughput medidos en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 14-15 GB para los 7,38B parámetros, más overhead del codificador visual y del contexto; el modelo fue entrenado en una GPU de 16 GB, por lo que la inferencia en BF16 requiere al menos 16 GB.
+- Con cuantizaciones GGUF (disponibles desde 1-bit hasta BF16), el modelo puede ejecutarse en GPUs de consumo con 8-12 GB de VRAM según el nivel de cuantización elegido.
+- GPU recomendadas: AMD Radeon RX 9070 (16 GB) es el hardware de referencia del autor; también cabe en NVIDIA RTX 4090 (24 GB) en BF16 y en GPUs de 16 GB como RTX 4080 o RX 7900 XT.
+- Cabe en GPU de consumo: sí, en GPUs de 16 GB o superiores en BF16, y en GPUs de 8-12 GB con cuantización GGUF.
+- Opciones de despliegue: transformers (librería nativa, con custom_code), llama.cpp (con parche de visión y mmproj), y presumiblemente vLLM u Ollama si soportan la arquitectura híbrida Mamba-3 + MoE, aunque no se documenta explícitamente.
+- Latencia y throughput: no disponible. El autor reporta una mejora de 11,6× en decodificación Mamba-3 con un kernel Triton de un solo lanzamiento, pero no cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Olala-VL (este modelo) | 7,38B totales, ~1B activos | no disponible | Apache 2.0 | VLM hibrido Mamba-3/MoE con SigLIP2 NaFlex, 5 perfiles de resolucion |
-| OVHaiLLM/Olala-v1.0-mini-7A1B | ~7B totales, ~1B activos | no disponible | no disponible | Modelo base solo texto del que deriva este ajuste |
-| google/siglip2-so400m-patch16-naflex | 426,7M (encoder) | no disponible | no disponible | Encoder visual empleado por este modelo, no es un VLM generativo completo |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Olala-VL v3 | ~7,38B | ~1B | No disponible | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Olala-v1.0-mini-7A1B (base) | ~7B | ~1B | No disponible | No disponible | Hugging Face |
+| Alternativas VLM de ~7B (p. ej. Qwen2-VL-7B, LLaVA-1.6-7B) | ~7-8B | Densa (7-8B) | 32K-128K (según modelo) | Apache 2.0 / otras | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas de la misma categoria.
+La comparativa con alternativas concretas no está documentada en la información proporcionada; los modelos citados se incluyen como referencia de categoría. La ventaja diferencial de Olala-VL v3 es su arquitectura MoE con ~1B parámetros activos, que reduce el coste de inferencia frente a modelos densos de tamaño similar, junto con el modo de razonamiento visual calibrado y el soporte GGUF completo.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a ingles y frances; no se declara soporte de castellano ni de otros idiomas.
-- No se publican resultados de benchmarks en la informacion disponible, lo que impide verificar el rendimiento real frente a alternativas.
-- Riesgo de alucinacion inherente a los modelos generativos multimodales; la model card no documenta tasas de error especificas.
-- El modelo depende de custom_code en transformers y de un fork parcheado de llama.cpp para la parte visual, lo que complica el despliegue estandar.
-- Solo se distribuyen pesos en BF16 y GGUF; no hay variantes AWQ, GPTQ ni de otros formatos.
-- La longitud de contexto no esta documentada, lo que limita la planificacion de cargas con conversaciones largas.
-- El modelo tiene 57 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion comunitaria amplia.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base y del encoder SigLIP2 antes de un uso comercial.
-- El ajuste congela los expertos de texto, de modo que las capacidades linguisticas heredan las limitaciones del modelo base sin cambios.
+- Idiomas limitados a inglés y francés; no se documenta soporte de español ni de otros idiomas.
+- La longitud de contexto no está especificada, lo que dificulta planificar despliegues con conversaciones largas o documentos extensos.
+- Existe una brecha de rendimiento verificada entre la inferencia en PyTorch BF16 (61,8%) y en llama.cpp GGUF (52,0%), con solo un 56% de acuerdo exacto en respuestas; en producción con GGUF hay que asumir pérdida de precisión.
+- El modelo se basa en una arquitectura híbrida Mamba-3 + MoE con código personalizado (custom_code), lo que puede limitar la compatibilidad con frameworks de despliegue estándar como vLLM o TGI.
+- El entrenamiento se realizó en hardware AMD con kernels Triton propios; la reproducibilidad en entornos NVIDIA no está documentada.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se reportan evaluaciones de calibración o tasas de alucinación.
+- Los datasets de entrenamiento se declaran descontaminados y con licencias permisivas, pero no se detalla el impacto de sesgos visuales o culturales en los datos de VQA.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Olala-v1.0-mini-7A1B no tiene licencia explícita en la información disponible, lo que conviene verificar antes de un despliegue comercial.
+- El número de descargas (102) y likes (2) indica una adopción muy temprana; no hay evidencia de uso en producción a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MyEcoria/olala-VL
 - Cuantizaciones GGUF: https://huggingface.co/MyEcoria/olala-VL-GGUF
 - Modelo base de lenguaje: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-- Encoder visual: https://huggingface.co/google/siglip2-so400m-patch16-naflex
-- Dataset FineVision: https://huggingface.co/datasets/HuggingFaceM4/FineVision
-- Dataset the_cauldron: https://huggingface.co/datasets/HuggingFaceM4/the_cauldron
-- Dataset R1-Onevision: https://huggingface.co/datasets/Fancy-MLLM/R1-Onevision
-- Dataset multimodal-open-r1-8k-verified: https://huggingface.co/datasets/lmms-lab/multimodal-open-r1-8k-verified
-- Dataset LLaVA-OneVision-Data: https://huggingface.co/datasets/lmms-lab/LLaVA-OneVision-Data
-- Dataset ShareGPT4V: https://huggingface.co/datasets/Lin-Chen/ShareGPT4V
+- Codificador visual: https://huggingface.co/google/siglip2-so400m-patch16-naflex

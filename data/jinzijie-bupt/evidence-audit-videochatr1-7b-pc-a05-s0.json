@@ -5,7 +5,7 @@
   "author": "jinzijie-bupt",
   "url": "https://huggingface.co/jinzijie-bupt/evidence-audit-videochatr1-7b-pc-a05-s0",
   "created_at": "2026-11-21T06:10:42.000Z",
-  "updated_at": "2026-11-24T06:45:48.000Z",
+  "updated_at": "2026-12-18T11:06:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

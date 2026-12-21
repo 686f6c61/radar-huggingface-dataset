@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 40,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 5123178051,
   "parameters_human": "5.12B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "wikimind/WikiMind-4-5B-E2B-Coder",
+  "renamed_at": "2026-12-21T06:01:53.054Z",
   "benchmarks": [],
   "sources": []
 }

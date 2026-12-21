@@ -5,7 +5,7 @@
   "author": "sanggusti",
   "url": "https://huggingface.co/sanggusti/gsm8k-bjn-s01c_language_medium-qwen35-2b-kto-r3",
   "created_at": "2026-12-15T04:03:58.000Z",
-  "updated_at": "2026-12-17T04:18:46.000Z",
+  "updated_at": "2026-12-21T12:08:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

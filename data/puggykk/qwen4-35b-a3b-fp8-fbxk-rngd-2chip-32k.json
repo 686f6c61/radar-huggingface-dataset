@@ -5,7 +5,7 @@
   "author": "puggykk",
   "url": "https://huggingface.co/puggykk/Qwen4-35B-A3B-FP8-fbxk-RNGD-2chip-32k",
   "created_at": "2026-12-15T22:04:58.000Z",
-  "updated_at": "2026-12-16T02:33:22.000Z",
+  "updated_at": "2026-12-21T03:45:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,104 +2,126 @@
 
 ## Resumen
 
-`hmjjj2/minimax-h3-tela-nvfp4` es un repositorio público de pesos cuantizados para el motor de inferencia `sfumato-ai/tela` (v0.5.20 o superior), construido sobre la familia de modelos de generación de vídeo MiniMax-H3. No se trata de un modelo entrenado desde cero por el autor del repositorio, sino de una distribución empaquetada de cuatro variantes de pesos base (denominadas H3 快, H3 无, H3 轻 y H3 重) preconvertidas a dos formatos de cuantización de 4 bits: NVFP4 para GPUs de la serie 50 y arquitectura G4, e INT4 para GPUs L4 y series 30/40.
+`hmjjj2/minimax-h3-tela-nvfp4` es un repositorio de pesos cuantizados para el motor de generacion de video `tela` (version 0.5.20 o superior), distribuido por el usuario hmjjj2. No se trata de un modelo de lenguaje, sino de un paquete de checkpoints derivados de la familia MiniMax-H3, orientados a generacion de video a partir de imagen o referencia (ref2v/ref2va) con pesos pre-cuantizados en NVFP4 (tarjetas G4 / serie 50) e INT4 (tarjetas L4 / series 30 y 40).
 
-El repositorio actúa como agregador de un ecosistema completo: pesos base cuantizados, una colección de adaptadores LoRA (aceleradores de pasos, boosters de movimiento y LoRAs de contenido sin censura), un módulo de superresolución (`upscaler_relayvsr/`) y utilidades de audio y postproducción externas. El tamaño total del repositorio es de 115,6 GB, lo que refleja la inclusión de múltiples variantes y adaptadores en un único punto de descarga.
+El repositorio agrupa cuatro variantes base ("H3 rapido", "H3 sin", "H3 ligero" y "H3 pesado") derivadas de `Comfy-Org/MiniMax-H3`, `SulphurAI/Sulphur-3` y `TenStrip/10Eros-Max`, junto con un conjunto de LoRA opcionales para aceleracion (turbo, 4 pasos), refuerzo de movimiento y ajuste de estilo. El tamano total del repositorio es de 141,7 GB.
 
-La relevancia de este repositorio es práctica: reduce el peso de modelos base de aproximadamente 40 GB en BF16 a 11,77-12,83 GB por variante, haciéndolos desplegables en GPUs de consumo y de gama profesional con memoria limitada, a costa de requerir un motor específico (`tela`) y de aplicar reglas de compatibilidad estrictas entre pesos precuantizados y LoRAs.
+Su relevancia practica reside en que permite ejecutar generacion de video MiniMax-H3 en GPUs de consumo o de gama profesional con 12 GB o menos de VRAM, a resolucion 480p por defecto, con un flujo de superresolucion 2x opcional mediante RelayVSR y un pipeline de audio independiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base de generación de vídeo MiniMax-H3; detalles de arquitectura interna no especificados) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | NVFP4 (12,83 GB, GPUs serie 50/G4) e INT4 (11,77 GB, GPUs L4 y series 30/40); pesos base de origen en BF16 (~40,22 GB) e INT8 convrot (20,97 GB) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (prefijos `nvfp4/` e `int4_l4/`), más LoRAs en safetensors |
-| Motor de inferencia | `sfumato-ai/tela` v0.5.20+ |
-| Resolución por defecto | 480p (832×480) |
-| Tamaño del repositorio | 115,6 GB |
+| Arquitectura | no disponible (modelo de generacion de video de la familia MiniMax-H3; detalles de backbone no especificados en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (G4 / serie 50), INT4 (L4 / series 30 y 40); los originales de referencia son BF16 (40,22-40,23 GB) e int8_convrot (20,97 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
+
+Pesos por variante:
+
+| Variante | Origen | Version NVFP4 (G4 / 50) | Version INT4 (L4 / 30-40) |
+|---|---|---|---|
+| H3 rapido | `Comfy-Org/MiniMax-H3` (`int8_convrot`, 20,97 GB) | `nvfp4/tela_official_nvfp4.safetensors` (12,83 GB) | `int4_l4/tela_official_int4.safetensors` (11,77 GB) |
+| H3 sin | `SulphurAI/Sulphur-3` (`s3_ref2va.safetensors`, 40,23 GB BF16) | `nvfp4/tela_s3_nvfp4.safetensors` (12,83 GB) | `int4_l4/tela_s3_int4.safetensors` (11,77 GB) |
+| H3 ligero | `TenStrip/10Eros-Max` (`10Eros_Max_h3_TURBO-hybrid_beta5.safetensors`, 40,22 GB BF16) | `nvfp4/tela_10eros_light_nvfp4.safetensors` (12,83 GB) | `int4_l4/tela_10eros_light_int4.safetensors` (11,77 GB) |
+| H3 pesado | `TenStrip/10Eros-Max` (`10Eros_Max_raw_v1.0_ref2va.safetensors`, 40,22 GB BF16) | `nvfp4/tela_10eros_heavy_nvfp4.safetensors` (12,83 GB) | `int4_l4/tela_10eros_heavy_int4.safetensors` (11,77 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base MiniMax-H3 en la documentación proporcionada. El repositorio no entrena ningún modelo: distribuye pesos ya entrenados por terceros (Comfy-Org, SulphurAI, TenStrip, lightx2v, entre otros) y los reempaqueta en formatos cuantizados NVFP4 e INT4 para el motor `tela`. Las cuatro variantes base se corresponden con distintos checkpoints de la familia H3: H3 快 deriva de `Comfy-Org/MiniMax-H3` en formato `int8_convrot`; H3 无 de `SulphurAI/Sulphur-3` en BF16; y H3 轻 y H3 重 de dos checkpoints distintos de `TenStrip/10Eros-Max` en BF16.
+La model card no describe la arquitectura interna del modelo (tipo de backbone, atencion, VAE, codec de audio) ni datos de entrenamiento, numero de tokens, composicion del dataset o metodos de alineacion. Lo que si detalla es la cadena de derivacion de los checkpoints: los pesos originales en BF16 (40,22-40,23 GB) o `int8_convrot` (20,97 GB) se convierten a NVFP4 o INT4 para el motor `tela`, y sobre ellos se montan LoRA mediante el mecanismo `:branch` (no `:fold`, segun las reglas del autor).
 
-La innovación técnica del paquete reside en la cuantización a 4 bits con dos esquemas diferenciados por hardware (NVFP4 frente a INT4) y en un sistema de adaptadores LoRA montados mediante el mecanismo `:branch` del motor, que permite superponer aceleradores de muestreo (reducción a 4 pasos), boosters de movimiento y LoRAs de contenido sobre los pesos base precuantizados sin refundirlos. El pipeline por defecto aplica cuantización en texto (`nvfp4a8`) y atención (`fp4`), con la opción `--spark` y `--qkv-chunk off` para evitar artefactos en el primer fotograma a 720p.
+Las innovaciones tecnicas documentadas son de inferencia y no de arquitectura: cuantizacion NVFP4 para atencion (`--quant attn=fp4`) y texto (`--quant text=nvfp4a8`), chunking de QKV desactivado por defecto (`--qkv-chunk off`) para evitar artefactos en el primer fotograma a 720p y acelerar la generacion, un modo `--spark on` de micro-aceleracion, y un modulo de superresolucion RelayVSR ejecutable como paso separado. El VAE de video recomendado es `vae/minimax_h3_video_vae_int8_convrot.safetensors`.
+
+LoRA incluidos en el repositorio:
+
+| LoRA | Peso | Funcion |
+|---|---|---|
+| F rapido (turbo fusion 4step v1.0 lite r32 pruned) | 0,82 GB | Aceleracion, 4 pasos |
+| Movimiento (motion booster v2 mlp e995 r8) | 0,04 GB | Refuerzo de movimiento |
+| Sin censura 1 (MysticXXX_MMH3-V4) | 0,16 GB | Ajuste de contenido |
+| Sin censura 2 (HMNSFW-Extreme-Realism) | 0,62 GB | Ajuste de contenido |
+| L medio (turbo 4step v1.0 768p bf16) | 1,38 GB | Alternativa de aceleracion |
+| D lento (turbo v4 step600 ema hybrid) | 0,79 GB | Alternativa de calidad |
+| CodecOPSD | 2,62 GB | Opcional |
+| Pika Flex | 1,96 GB | Opcional |
+| AnimateDiff V2 768 | 0,09 GB | Opcional |
 
 ## Capacidades
 
-- Generación de vídeo a partir de referencias (ref2v/ref2va), con resolución por defecto de 832×480 y superresolución opcional mediante `upscaler_relayvsr/`.
-- Aceleración de muestreo a 4 pasos mediante el LoRA `minimax_h3_ref2v_turbo_fusion_4step_v1.0` (0,82 GB).
-- Control de movimiento mediante el LoRA `motion_booster_v2_mlp_e995_r8` (0,04 GB), pensado para aumentar la energía del movimiento en las secuencias.
-- Variantes de contenido sin censura mediante LoRAs específicos (`MysticXXX_MMH3-V4` y `HMNSFW-Extreme-Realism`).
-- Soporte de personajes de referencia mediante `--refmod <personaje>` y de múltiples imágenes o vídeos largos con `--ref-tokens codec`.
-- Integración con módulos externos de voz (`Aratako/Irodori-TTS-v5-Small-MF`), música (`ACE-Music-V1-Flash`) y montaje (`ComfyReel`).
-- Compatibilidad con la línea alternativa LTX-2.5 para generación de audio nativo en una sola toma.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingüe de texto.
+- Generacion de video a partir de imagen o referencia (flujos ref2v y ref2va).
+- Resolucion por defecto de 480p (832x480), con opcion de superresolucion 2x a 960p y de 720p a 2,5K mediante RelayVSR.
+- Aceleracion por destilacion a 4 pasos con los LoRA turbo incluidos.
+- Control de movimiento mediante LoRA especifico (motion booster).
+- Modulos opcionales de estilo y animacion (CodecOPSD, Pika Flex, AnimateDiff V2).
+- Voz en off y musica generadas en etapas separadas: `nyosegawa/irodori-cpu` (precision int8, solo CPU) para voz y `ACE-Music-V1-Flash` para musica.
+- Ensamblaje posterior con `ComfyReel`.
+- No se documentan capacidades de texto, razonamiento, codigo, tool calling ni agentes: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generación de vídeo corto en GPU de consumo: con 11,77 GB en INT4 para GPUs de las series 30/40, el modelo cabe en tarjetas de 12 GB o más, permitiendo generar clips a 480p sin infraestructura de centro de datos.
-- Prototipado rápido de secuencias con personaje de referencia: usando `--refmod` y el LoRA turbo de 4 pasos, se pueden generar variaciones de un mismo personaje en minutos, útil para previsualización de storyboards.
-- Producción de vídeo vertical para redes sociales: la resolución base 832×480 y el superresolutor opcional permiten escalar a formatos de publicación con un coste adicional de unos 2,6 segundos por clip.
-- Iteración creativa con control de movimiento: el LoRA `motion_booster_v2` a peso 0,6 permite ajustar la intensidad del movimiento sin reentrenar, adecuado para animática y pruebas de dirección.
-- Postproducción con audio integrado: combinando la generación de vídeo con `Irodori-TTS` para voz y `ACE-Music-V1-Flash` para música, se puede montar un clip completo con diálogo y banda sonora en un flujo único.
-- Despliegue en estaciones de trabajo con GPU L4: la variante INT4 está pensada para GPUs L4 y series 30/40, lo que facilita su uso en entornos profesionales con hardware no necesariamente de última generación.
-- Investigación sobre cuantización de modelos de vídeo: el repositorio ofrece pares comparables NVFP4/INT4 de los mismos checkpoints, lo que permite estudiar el impacto de cada esquema de cuantización en la calidad de generación.
+- Generacion de clips cortos en GPU de consumo: con los checkpoints INT4 (11,77 GB) o NVFP4 (12,83 GB) el modelo cabe en tarjetas de 12 GB o mas, lo que permite producir clips a 480p en equipos de sobremesa sin GPU de datacenter.
+- Prototipado rapido de video a partir de una imagen de referencia: el flujo ref2v con el LoRA turbo a 4 pasos reduce el coste de iteracion en tareas de previsualizacion de storyboard o animatica.
+- Superresolucion de material ya generado: el paso independiente `tela render -i clip.mp4 --upscaler relayvsr` escala 5 s de 480p a 960p en 1,67 s de GPU (2,60 s totales) y 10 s en 2,82 s de GPU (4,47 s totales), util para entregar versiones de mayor resolucion sin regenerar.
+- Escalado a 2,5K desde 720p: 5 s de 720p a 2,5K en 3,11 s de GPU, adecuado para piezas cortas destinadas a pantallas de alta resolucion.
+- Produccion de video con audio integrado: combinando la generacion de video con `irodori-cpu` para voz y `ACE-Music-V1-Flash` para musica, y ensamblando con `ComfyReel`, se cubre el pipeline completo de una pieza narrada.
+- Animacion de personajes con control de movimiento: el LoRA motion booster (0,04 GB) permite reforzar el movimiento en clips generados sin reentrenar el modelo base.
+- Flujos de trabajo en ComfyUI: los checkpoints estan preparados para montarse con `:branch` sobre el motor `tela` y el arbol de modelos de ComfyUI (`/content/ComfyUI/models`), lo que facilita integrarlos en pipelines existentes de ese ecosistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son tiempos de superresolucion medidos en una G4:
+
+| Tarea | Tiempo GPU | Tiempo total |
+|---|---|---|
+| 5 s, 480p a 960p | 1,67 s | 2,60 s |
+| 10 s, 480p a 960p | 2,82 s | 4,47 s |
+| 5 s, 720p a 2,5K | 3,11 s | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,77 GB por variante en INT4; 12,83 GB por variante en NVFP4; los pesos base originales en BF16 rondan los 40,22 GB y el INT8 convrot los 20,97 GB.
-- GPU recomendadas: NVFP4 para GPUs de la serie 50 y arquitectura G4; INT4 para GPUs L4 y series 30/40. No se especifican modelos concretos como A100 o H100.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 12 GB de VRAM para la variante INT4; la NVFP4 requiere hardware compatible con ese formato.
-- Opciones de despliegue: motor propietario `sfumato-ai/tela` v0.5.20 o superior. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: se recomienda disponer de al menos 55 GB libres antes de comprimir los pesos originales de 40 GB, y eliminar los temporales inmediatamente después.
-- Latencia y throughput: no disponibles; solo se indica que el superresolutor añade aproximadamente 2,6 segundos por clip y que el LoRA turbo reduce el muestreo a 4 pasos.
+- VRAM: los checkpoints NVFP4 ocupan 12,83 GB y los INT4 11,77 GB; a ello hay que sumar el VAE de video (`minimax_h3_video_vae_int8_convrot.safetensors`), los LoRA montados (hasta 0,82 + 0,04 + 0,16 + 0,62 GB en el conjunto por defecto) y el overhead del motor, por lo que se recomienda un minimo de 16 GB de VRAM para el flujo completo.
+- GPU recomendadas: NVFP4 para G4 y serie 50 (RTX 50); INT4 para L4 y series 30 y 40. Los tiempos de superresolucion citados corresponden a una G4.
+- GPU de consumo: si, cabe en tarjetas de 12 GB o mas con los checkpoints pre-cuantizados; el autor advierte de que se necesita espacio en disco de al menos 55 GB antes de comprimir los originales de 40 GB.
+- Despliegue: motor `tela` (v0.5.20 o superior) mediante el comando `tela render`; integracion con el arbol de modelos de ComfyUI. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de video.
+- Latencia y throughput: solo se conocen los tiempos de superresolucion de la tabla anterior; no hay datos de velocidad de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `hmjjj2/minimax-h3-tela-nvfp4` | No disponible | No disponible | NVFP4 / INT4 | No disponible | Hugging Face (público) |
-| `Comfy-Org/MiniMax-H3` (origen de H3 快) | No disponible | No disponible | INT8 convrot (20,97 GB) | No disponible | Hugging Face |
-| `SulphurAI/Sulphur-3` (origen de H3 无) | No disponible | No disponible | BF16 (40,23 GB) | No disponible | Hugging Face |
-| `TenStrip/10Eros-Max` (origen de H3 轻 y H3 重) | No disponible | No disponible | BF16 (40,22 GB) | No disponible | Hugging Face |
+| `hmjjj2/minimax-h3-tela-nvfp4` | no disponible | no disponible | 480p por defecto, hasta 2,5K con RelayVSR | no disponible | Hugging Face, publico |
+| `Comfy-Org/MiniMax-H3` (`int8_convrot`) | no disponible | no disponible | no disponible | no disponible | Hugging Face, publico |
+| `SulphurAI/Sulphur-3` | no disponible | no disponible | no disponible | no disponible | Hugging Face, publico |
+| `TenStrip/10Eros-Max` | no disponible | no disponible | no disponible | no disponible | Hugging Face, publico |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a otros modelos de generación de vídeo de la misma categoría.
+Los tres modelos de la comparativa son las fuentes de las que derivan los checkpoints de este repositorio; sus pesos originales son de 20,97 GB (int8_convrot) y 40,22-40,23 GB (BF16), frente a 11,77-12,83 GB de las versiones cuantizadas. No hay datos de parametros, contexto ni licencia para ninguno de ellos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en el repositorio, por lo que no se puede confirmar el uso comercial de los pesos ni de los LoRAs incluidos.
-- Los pesos precuantizados NVFP4/INT4 solo admiten LoRAs montados con `:branch`, no con `:fold`; ignorar esta regla puede producir fallos o artefactos.
-- Es obligatorio usar `--qkv-chunk off` en todos los modos para evitar el sangrado de color (花屏) en el primer fotograma a 720p.
-- El motor `tela` es un requisito específico y no se documenta compatibilidad con otros runners, lo que limita la portabilidad.
-- La resolución por defecto es 480p; la superresolución es un paso adicional que añade latencia.
-- El repositorio incluye LoRAs de contenido sin censura, lo que puede no ser adecuado para todos los entornos y requiere revisión de políticas de uso.
-- No hay información sobre sesgos, tasas de alucinación ni evaluación de calidad objetiva de los clips generados.
-- El tamaño del repositorio (115,6 GB) exige planificación de almacenamiento y ancho de banda considerables.
-- El modelo está orientado a generación de vídeo; no se documentan capacidades de texto, código ni razonamiento.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia de los modelos de origen (`Comfy-Org/MiniMax-H3`, `SulphurAI/Sulphur-3`, `TenStrip/10Eros-Max`) antes de cualquier despliegue productivo.
+- El repositorio incluye LoRA orientados a contenido para adultos ("sin censura 1" y "sin censura 2") que se montan por defecto segun la configuracion recomendada por el autor; es responsabilidad del usuario revisar el cumplimiento legal y de plataforma.
+- El autor documenta reglas estrictas de uso: `--qkv-chunk off` obligatorio en todos los modos para evitar artefactos en el primer fotograma a 720p; la superresolucion no debe encadenarse en la misma orden que la generacion (contamina `--steps 4` y provoca una ralentizacion de hasta 10x y el uso del VAE fp16 lento); los LoRA sobre checkpoints pre-cuantizados solo se montan con `:branch`, nunca con `:fold`.
+- Restricciones de entrada: la compresion admite solo BF16 puro o el `int8_convrot` oficial; no admite modelos empaquetados de ComfyUI, la variante `experimental` de "H3 sin" ni el `_int8` estandar de "H3 ligero".
+- Resolucion por defecto limitada a 480p (832x480); la calidad superior exige el paso adicional de RelayVSR.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto, al no ser un modelo de lenguaje.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no aporta pipeline ni metadatos de licencia o idioma en Hugging Face.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/hmjjj2/minimax-h3-tela-nvfp4
-- Motor de inferencia: `sfumato-ai/tela` (v0.5.20+)
-- Modelo base H3 快: `Comfy-Org/MiniMax-H3`
-- Modelo base H3 无: `SulphurAI/Sulphur-3`
-- Modelo base H3 轻 y H3 重: `TenStrip/10Eros-Max`
-- LoRA turbo: `lightx2v/Minimax-H3-Turbo-Fusion` y `lightx2v/Minimax-H3-Turbo`
-- LoRA de movimiento: `TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches`
-- LoRA sin censura 1: `matheus58457/minimax-h3-loras`
-- LoRA sin censura 2: `Sentinel7/h3`
-- LoRA de estudio: `dseditor/minimax-h3-studio-assets`
-- LoRA AnimateDiff: `kentskooking/MiniMax-H3-AnimateDiff-LoRAs`
-- Superresolutor: `Comfy-Org/RelayVSR`
-- TTS: `Aratako/Irodori-TTS-v5-Small-MF` y `nyosegawa/irodori-cpu`
-- Línea alternativa LTX-2.5: `tsolful/LTX_2.5_INT4_W4A8_ConvRot`
+- Modelo de origen H3 rapido: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Modelo de origen H3 sin: https://huggingface.co/SulphurAI/Sulphur-3
+- Modelo de origen H3 ligero y pesado: https://huggingface.co/TenStrip/10Eros-Max
+- LoRA turbo fusion: https://huggingface.co/lightx2v/Minimax-H3-Turbo-Fusion
+- LoRA turbo: https://huggingface.co/lightx2v/Minimax-H3-Turbo
+- LoRA de movimiento: https://huggingface.co/TenStrip/MMH3_Sulphur3Eros_Loras-MLP-energy-patches
+- LoRA sin censura 1: https://huggingface.co/matheus58457/minimax-h3-loras
+- LoRA sin censura 2: https://huggingface.co/Sentinel7/h3
+- LoRA D lento: https://huggingface.co/dseditor/minimax-h3-studio-assets
+- LoRA AnimateDiff: https://huggingface.co/kentskooking/MiniMax-H3-AnimateDiff-LoRAs
+- Voz en off: https://huggingface.co/nyosegawa/irodori-cpu
+- Motor `tela`: `sfumato-ai/tela` (v0.5.20 o superior; no se proporciona URL en la informacion disponible)

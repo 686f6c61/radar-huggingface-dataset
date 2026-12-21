@@ -5,13 +5,14 @@
   "author": "TUM-AVS",
   "url": "https://huggingface.co/TUM-AVS/NEST",
   "created_at": "2026-11-24T16:09:38.000Z",
-  "updated_at": "2026-11-24T17:04:01.000Z",
+  "updated_at": "2026-12-14T16:13:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "arxiv:2611.32981",
     "license:apache-2.0",
     "region:us"
   ],

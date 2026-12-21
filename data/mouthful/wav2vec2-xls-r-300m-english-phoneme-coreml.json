@@ -16,8 +16,8 @@
     "speech",
     "phoneme-recognition",
     "coreml",
-    "base_model:mouthful/wav2vec2-xls-r-300m-english-phoneme",
-    "base_model:finetune:mouthful/wav2vec2-xls-r-300m-english-phoneme",
+    "base_model:mouthfool/wav2vec2-xls-r-300m-english-phoneme",
+    "base_model:finetune:mouthfool/wav2vec2-xls-r-300m-english-phoneme",
     "license:apache-2.0",
     "region:us"
   ],
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mouthfool/wav2vec2-xls-r-300m-english-phoneme-coreml",
+  "renamed_at": "2026-12-21T10:46:54.271Z",
   "benchmarks": [],
   "sources": []
 }

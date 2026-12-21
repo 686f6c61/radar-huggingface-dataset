@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Viridian-1-8B-Pretrain-Preview es un modelo de lenguaje decoder-only de arquitectura híbrida desarrollado por ai-forever (el equipo detrás de la familia Yandex/GigaChat de código abierto). Combina capas de atención lineal KDA (Kimi Delta Attention) con capas de atención MLA (Multi-head Latent Attention) en ocho grupos intercalados, prescindiendo por completo de codificaciones posicionales explícitas (NoPE). El checkpoint publicado es la fase de preentrenamiento, con un contexto nativo de 4K tokens, aunque la arquitectura base soporta hasta 256K y es extensible a 1M.
+Viridian-1-8B (Preview) es un modelo de lenguaje decoder-only híbrido desarrollado por ai-forever (Sberbank), con 8.000 millones de parámetros en el modelo principal más una cabeza de predicción multi-token (MTP) de 250 millones de parámetros destinada a decodificación especulativa. Su arquitectura combina capas KDA (atención lineal) y MLA (atención latente multi-cabeza) intercaladas en ocho grupos, unidas mediante Attention Residuals, y prescinde por completo de codificaciones posicionales explícitas (NoPE).
 
-El modelo tiene 8.313 millones de parámetros en el cuerpo principal y una cabeza de predicción multi-token (MTP) de 250 millones de parámetros para decodificación especulativa. Se entrenó sobre 5,26 billones de tokens en la fase de preentrenamiento, con un enfoque marcado en matemáticas y tareas agénticas, y con datos en ruso introducidos durante las fases posteriores de midtraining (no en este checkpoint de preentrenamiento).
+El checkpoint publicado es la fase de preentrenamiento (base model), entrenada sobre 5,26 billones de tokens con una ventana de contexto configurada de 4.096 tokens. La familia completa incluye fases posteriores de midtraining (hasta 256K de contexto) y SFT (21,6 mil millones de tokens), con foco en matemáticas y tareas agénticas, e incorporación de ruso durante el midtraining. La relevancia actual reside en que demuestra que un modelo denso de 8B con arquitectura híbrida puede soportar contexto nativo de 256K (extensible a 1M) con recall del 100 % en tareas NIAH de RULER, y que la combinación KDA + Attention Residuals mejora la estabilidad de entrenamiento y reduce la pérdida de entropía cruzada con el mismo presupuesto de tokens.
 
-Su relevancia radica en ser una de las primeras implementaciones abiertas que combina KDA con Attention Residuals para lograr ventanas de contexto muy largas sin codificación posicional, con recetas de entrenamiento y datasets completamente abiertos bajo licencias permisivas. La versión publicada es una *preview*; el autor anuncia una release completa con mayor presupuesto de tokens, alineamiento por RL agéntico y esparsificación de MLA.
+La licencia Apache 2.0, la publicación de recetas de entrenamiento completas y el uso de datasets con licencias permisivas lo convierten en una referencia útil para investigación en arquitecturas híbridas y para despliegue en entornos con requisitos de contexto largo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only híbrida: 24 capas KDA + 8 capas MLA intercaladas en 8 grupos, con Attention Residuals y NoPE |
-| Parametros totales | 8.313.537.098 (cuerpo principal) + 250 M en cabeza MTP |
+| Arquitectura | Decoder-only híbrida: 8 grupos intercalados con 24 capas KDA y 8 capas MLA, conectadas mediante Attention Residuals; NoPE (sin codificación posicional explícita); cabeza MTP de 250M parámetros |
+| Parametros totales | 8.313.537.098 (modelo principal 8B + cabeza MTP 250M) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4K tokens en este checkpoint (arquitectura nativa hasta 256K, extensible a 1M) |
-| Tipos de cuantizacion | No disponible (solo se documenta bfloat16 en los ejemplos oficiales) |
-| Idiomas soportados | Inglés (en), ruso (ru) |
+| Longitud de contexto | 4.096 tokens en este checkpoint (preentrenamiento); la arquitectura KDA soporta 256K nativos, extensibles a 1M en checkpoints posteriores |
+| Tipos de cuantizacion | No disponible en la información proporcionada (la model card indica que la cuantización llegará en la release completa) |
+| Idiomas soportados | Inglés (en) y ruso (ru); el ruso se introduce durante el midtraining |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con custom_code; plugin vLLM incluido en el repo) |
+| Formato de pesos | safetensors (también compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura intercala ocho grupos de bloques, cada uno compuesto por capas KDA (atención lineal con estado recurrente) y MLA (atención latente multi-cabeza), conectadas mediante Attention Residuals, una variante de conexiones residuales que el autor reporta que mejora la estabilidad del entrenamiento y reduce la cross-entropy a igual presupuesto de tokens. El modelo omite cualquier codificación posicional explícita (NoPE), delegando la información de orden a los mecanismos de atención. La cabeza MTP de 250 M de parámetros habilita decodificación especulativa.
+La arquitectura es un transformer decoder-only híbrido que alterna 24 capas KDA (atención lineal) con 8 capas MLA (atención latente multi-cabeza), organizadas en ocho grupos intercalados y conectadas mediante Attention Residuals. El modelo elimina por completo las codificaciones posicionales explícitas (NoPE). Las capas KDA habilitan una ventana de contexto nativa de 256K tokens, extensible a 1M. La variante Flash adapta los bloques MLA para usar Qwen Sparse Attention (QSA) junto con sliding-window attention (SWA) y attention sinks explícitos, logrando una aceleración superior a 4× en cargas de contexto largo. Se emplea model souping con pesos EMA tras cada etapa de entrenamiento para mejorar la estabilidad de los checkpoints.
 
-El preentrenamiento consumió 5,26 billones de tokens; las fases posteriores de midtraining suman aproximadamente 400 mil millones de tokens (151 B a 4K, 150,86 B a 64K y 100,12 B a 256K) y la fase de SFT 48,9 mil millones. El foco de los datos es matemáticas y tareas agénticas, con datasets rusos introducidos en midtraining. Tras cada etapa se aplica *model souping* con pesos EMA para estabilizar los checkpoints. Todos los datasets empleados son públicos y de licencia permisiva, y el autor publica las recetas completas de entrenamiento.
+El preentrenamiento consumió 5,26 billones de tokens, seguido de 400 mil millones de tokens de midtraining y 21,6 mil millones de tokens de SFT. El foco de entrenamiento son matemáticas y tareas agénticas, con datasets en ruso introducidos en el midtraining. Todos los datos de entrenamiento son públicos y con licencias permisivas. La cabeza MTP de 250M parámetros permite decodificación especulativa. La model card indica que la release completa incluirá un mayor presupuesto de tokens de preentrenamiento, alineamiento con RL agéntico y cuantización.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés y ruso (este checkpoint de preentrenamiento no está alineado para instrucciones).
-- Razonamiento matemático reforzado por la composición del dataset de entrenamiento.
-- Procesamiento de contexto largo en las versiones midtraining (hasta 256K, extensible a 1M con 100 % de recall en NIAH según el autor).
-- Decodificación especulativa nativa mediante la cabeza MTP de 250 M de parámetros.
-- Compatibilidad con vLLM a través de un plugin incluido en el repositorio.
-- Soporte de tool calling y comportamiento agéntico: no confirmado en este checkpoint de preentrenamiento; el autor lo anuncia para la release completa con RL agéntico.
-- Capacidades multimodales: no disponibles.
+- Generación de texto autoregresiva en inglés y ruso (este checkpoint es un base model, no un modelo instruido).
+- Razonamiento matemático y tareas agénticas como foco declarado del entrenamiento (especialmente en las fases posteriores de midtraining y SFT).
+- Procesamiento de contexto largo: 256K nativos en la arquitectura KDA, extensibles a 1M, con 100 % de recall en tareas NIAH de RULER según la model card.
+- Decodificación especulativa mediante la cabeza MTP de 250M parámetros.
+- Inferencia eficiente gracias a la combinación KDA + MLA y a la variante Flash con QSA, SWA y attention sinks.
+- Compatibilidad con vLLM (plugin incluido) y con transformers mediante `trust_remote_code=True`.
+- No se indica soporte de tool calling, function calling, visión, audio ni modo de razonamiento explícito en la información disponible para este checkpoint.
 
 ## Casos de uso
 
-- **Investigación en arquitecturas híbridas**: el modelo permite estudiar el comportamiento de KDA + MLA + Attention Residuals sin codificación posicional sobre pesos abiertos, comparando con transformers clásicos a igual tamaño.
-- **Base para fine-tuning en matemáticas**: al estar preentrenado con énfasis en matemáticas, sirve como punto de partida para SFT o DPO en dominios cuantitativos (resolución de problemas, generación de demostraciones formales).
-- **Prototipado de decodificación especulativa**: la cabeza MTP integrada permite medir aceleraciones de inferencia sin necesidad de entrenar un modelo drafter separado.
-- **Evaluación de contexto largo en fase de midtraining**: quienes necesiten ventanas de 64K-256K deben usar los checkpoints de midtraining de la familia; este checkpoint sirve para validar pipelines de datos y tokenización antes de escalar.
-- **Desarrollo de plugins de serving**: el repositorio incluye un plugin vLLM de referencia que sirve como plantilla para integrar arquitecturas híbridas personalizadas en stacks de producción.
-- **Reproducibilidad de recetas abiertas**: al publicarse datasets, configuraciones y código de evaluación, es útil para replicar experimentos de scaling con presupuestos acotados.
-- **Modelos base para aplicaciones en ruso**: las versiones posteriores de midtraining incorporan datos rusos, lo que permite construir asistentes en ese idioma sobre una base permisiva.
+- Investigación en arquitecturas híbridas: el checkpoint de preentrenamiento permite reproducir y analizar el comportamiento de la combinación KDA + MLA + Attention Residuals sin codificación posicional, útil para estudios comparativos frente a transformers densos clásicos.
+- Procesamiento de documentos largos en ruso e inglés: con los checkpoints de midtraining a 256K (extensibles a 1M) y 100 % de recall en NIAH, el modelo es adecuado para resumen y QA sobre contratos, informes técnicos o expedientes extensos.
+- Generación de código y matemáticas en pipelines de investigación: el foco de entrenamiento en matemáticas y tareas agénticas hace que las fases SFT sean candidatas para evaluación en benchmarks de razonamiento y generación de código.
+- Decodificación especulativa en producción: la cabeza MTP de 250M parámetros permite acelerar la generación en despliegues con vLLM sin necesidad de un modelo draft independiente.
+- Despliegue en entornos con requisitos de contexto largo y presupuesto moderado: un modelo denso de 8B con ventana de 256K y licencia Apache 2.0 es viable en una sola GPU de 80 GB para cargas de contexto extendido.
+- Fine-tuning y adaptación con datos propios: al ser un base model con licencia permisiva y recetas de entrenamiento publicadas, sirve como punto de partida para SFT o LoRA en dominios específicos en inglés y ruso.
+- Evaluación de estabilidad de entrenamiento: los pesos EMA y las recetas abiertas permiten reproducir experimentos sobre model souping y Attention Residuals.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card afirma que el modelo "establece un nuevo estado del arte entre LLMs híbridos de 8 mil millones de parámetros densos" y menciona 100 % de recall en tareas NIAH de RULER para la ventana de 256K, pero no se incluyen cifras concretas de MMLU, HumanEval, GSM8K ni comparaciones numéricas con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible. La model card afirma que el modelo establece un nuevo estado del arte entre LLMs híbridos densos de 8B y que compite con modelos de mayor coste, pero no incluye cifras concretas de MMLU, HumanEval, GSM8K ni otros benchmarks en la información proporcionada.
 
 ## Requisitos de hardware
 
-- **VRAM estimada en bfloat16**: aproximadamente 16,6 GB solo para pesos (8,31 B × 2 bytes), más overhead de activaciones y caché; en la práctica se recomienda ≥ 24 GB para inferencia con contexto moderado.
-- **GPU recomendadas**: A100 40/80 GB, H100 80 GB para serving con vLLM; RTX 4090 (24 GB) puede alojar los pesos en bf16 con margen limitado.
-- **Consumer GPU**: sí, en GPUs con 24 GB o más (RTX 3090, 4090, 5090). Para GPUs de 16 GB sería necesaria cuantización, no documentada oficialmente.
-- **Despliegue**: Transformers con `trust_remote_code=True` (backend KDA de referencia, lento en prefills largos) y vLLM 0.34.0 con el plugin incluido (`--tokenizer-mode viridian`, `--enforce-eager`). No se documentan integraciones con llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles. El ejemplo de serving de vLLM limita a 4.096 tokens de contexto, 4 secuencias concurrentes y 1.024 tokens por batch, lo que sugiere un rendimiento modesto en la configuración de referencia.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 16-17 GB para los 8.313 millones de parámetros (2 bytes por parámetro), más overhead de KV cache y activaciones.
+- GPU recomendadas: A100 80 GB o H100 80 GB para contexto largo (256K) y despliegue con vLLM; A100 40 GB o L40S para contextos moderados.
+- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más (RTX 3090, RTX 4090) para contexto corto en bfloat16; con cuantización (no disponible aún en esta release) cabría en 12-16 GB.
+- Opciones de despliegue: vLLM 0.34.0 con el plugin incluido (entorno Python 3.11.18) para serving nativo en GPU; transformers con `trust_remote_code=True` y dtype bfloat16 para uso en investigación. El backend KDA de referencia en PyTorch prioriza corrección y es lento en prefills largos.
+- Latencia y throughput estimados: no disponibles. La model card indica una aceleración superior a 4× en cargas de contexto largo para la variante Flash con QSA, pero sin cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Viridian-1-8B-Pretrain-Preview | 8,31 B (+250 M MTP) | 4K (hasta 256K/1M en la familia) | Híbrida KDA + MLA, NoPE | Apache 2.0 | Hugging Face, plugin vLLM |
-| Llama 3.1 8B | 8,03 B | 128K | Transformer denso con RoPE | Llama 3.1 Community | Hugging Face, ecosistema amplio |
-| Qwen2.5 7B | 7,62 B | 128K | Transformer denso con RoPE | Apache 2.0 | Hugging Face, vLLM, llama.cpp |
-| Mistral 7B v0.3 | 7,24 B | 32K | Transformer denso con RoPE | Apache 2.0 | Hugging Face, amplio soporte |
+| Viridian-1-8B (Preview) | 8B + 250M MTP | 4K en este checkpoint; 256K nativos en la arquitectura, extensibles a 1M | Híbrida KDA + MLA, NoPE, Attention Residuals | Apache 2.0 | Hugging Face, vLLM |
+| Qwen3-8B | 8B | 32K nativo, extensible | Transformer denso | Apache 2.0 | Hugging Face, vLLM, Ollama |
+| Llama 3.1 8B | 8B | 128K | Transformer denso | Llama 3.1 Community License | Hugging Face, vLLM, Ollama |
+| Gemma 2 9B | 9B | 8K | Transformer denso con atención alternada | Gemma Terms of Use | Hugging Face, vLLM |
 
-No se dispone de comparaciones de rendimiento numéricas entre Viridian y estos modelos en la información proporcionada. La ventaja diferencial de Viridian es su arquitectura híbrida con contexto extensible y su cabeza MTP; su desventaja actual es la madurez del ecosistema (solo Transformers y vLLM con plugin) y que este checkpoint es de preentrenamiento, no alineado.
+La comparativa se basa en categorías de tamaño y disponibilidad; no se dispone de resultados de benchmarks de Viridian-1-8B para establecer comparaciones cuantitativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- **Checkpoint de preentrenamiento**: no está alineado para seguir instrucciones ni para conversación; su uso directo produce completaciones, no respuestas.
-- **Contexto efectivo limitado a 4K** en este checkpoint; las ventanas de 64K-256K requieren los checkpoints de midtraining.
-- **Idiomas**: solo inglés y ruso; el rendimiento en castellano no está garantizado ni documentado.
-- **Sesgos y alucinación**: no se documentan evaluaciones de sesgo ni de tasa de alucinación; al ser un modelo base entrenado con datos web, es esperable que reproduzca sesgos presentes en el corpus.
-- **Licencia Apache 2.0**: permite uso comercial, pero el modelo requiere `trust_remote_code=True`, lo que implica ejecutar código del autor; conviene auditar el código antes de desplegarlo en producción.
-- **Ecosistema inmaduro**: sin soporte en llama.cpp, Ollama ni TGI; el plugin de vLLM está atado a la versión 0.34.0 y la configuración de referencia desactiva prefix caching y usa `--enforce-eager`.
-- **Estado preview**: el autor advierte que la release completa cambiará el presupuesto de tokens, añadirá RL agéntico y esparsificación de MLA, por lo que los resultados actuales no son definitivos.
-- **Backend de referencia lento**: el backend KDA en PyTorch puro prioriza corrección sobre velocidad en prefills largos.
+- Este checkpoint es un base model de preentrenamiento con contexto de 4.096 tokens: no está alineado para instrucciones ni para conversación multi-turno, y no debe usarse directamente como asistente.
+- Riesgo de alucinación: al ser un modelo de preentrenamiento sin alineamiento, la generación puede producir contenido factualmente incorrecto o incoherente.
+- Sesgos conocidos: no se documentan en la información disponible; el entrenamiento con datasets públicos y permisivos puede heredar sesgos de esos corpus.
+- Limitaciones de idioma: solo inglés y ruso; el ruso se introduce en el midtraining, por lo que este checkpoint de preentrenamiento puede tener un rendimiento inferior en ruso que las fases posteriores.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no hay restricciones adicionales documentadas.
+- Caveats para producción: la release es una preview; la model card anuncia una release completa con mayor presupuesto de tokens, RL agéntico y cuantización. El backend KDA de referencia en PyTorch es lento en prefills largos; para serving en producción se requiere vLLM 0.34.0 con el plugin incluido.
+- El modelo requiere `trust_remote_code=True` en transformers, lo que implica ejecutar código personalizado del repositorio.
+- La ventana de contexto de 4.096 tokens de este checkpoint limita su uso directo en tareas de contexto largo; para ello deben usarse los checkpoints de midtraining a 64K o 256K.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-forever/Viridian-1-8B-Pretrain-Preview
-- Repositorio GitHub: https://github.com/ai-forever/Viridian
 - Checkpoint Midtrain 4K: https://huggingface.co/ai-forever/Viridian-1-8B-Midtrain-4K-Preview
 - Checkpoint Midtrain 64K: https://huggingface.co/ai-forever/Viridian-1-8B-Midtrain-64K-Preview
 - Checkpoint Midtrain 256K: https://huggingface.co/ai-forever/Viridian-1-8B-Midtrain-256K-Preview
-- Checkpoint SFT: https://huggingface.co/ai-forever/Viridian-1-8B-SFT-Preview
-- Artículo en Habr (ruso): enlace no disponible (la model card contiene un placeholder)
+- Checkpoint Midtrain 256K Flash: https://huggingface.co/ai-forever/Viridian-1-8B-Midtrain-256K-Flash-Preview
+- Checkpoint SFT: https://huggingface.co/ai-forever/Viridian-1-8B-Preview-SFT
+- Checkpoint SFT Flash: https://huggingface.co/ai-forever/Viridian-1-8B-Preview-SFT-Flash
+- Artículo en Habr (ruso): https://habr.com/ru/companies/sberbank/articles/1112484/

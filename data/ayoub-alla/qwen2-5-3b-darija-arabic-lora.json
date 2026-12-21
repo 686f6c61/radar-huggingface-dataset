@@ -5,7 +5,7 @@
   "author": "ayoub-alla",
   "url": "https://huggingface.co/ayoub-alla/qwen2.5-3b-darija-arabic-lora",
   "created_at": "2026-12-13T19:55:21.000Z",
-  "updated_at": "2026-12-13T21:10:10.000Z",
+  "updated_at": "2026-12-20T17:34:00.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -44,7 +44,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

@@ -1,92 +1,87 @@
 # benANONYMOUS/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF.MLX
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-Uncensored-GGUF.MLX es una cuantizacion hibrida en formato GGUF del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario benANONYMOUS (cuantizador identificado como heabsy). El modelo base es un transformer de tipo MoE (mixture of experts) con 748.494.643.824 parametros totales, y esta variante aplica una estrategia de cuantizacion mixta y sensible a capas: comprime agresivamente los expertos enrutados mientras mantiene mayor precision en atencion, indexer, embeddings y capas de salida. El resultado son dos builds, IQ1 (~2,10 BPW, ~196,5 GB) e IQ3 (~3,19 BPW, ~298,4 GB), pensadas para inferencia local con un sistema de memoria por niveles que reparte los pesos entre VRAM, RAM y NVMe SSD.
 
-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF.MLX es una cuantización en formato GGUF para llama.cpp del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario benANONYMOUS a partir de la variante sin censura heabsy/DeepSeek-V4.1-Flash-1214-Uncensored. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 748.494.643.824 parámetros totales según los metadatos del Hub, orientado a razonamiento, tool calling y contexto largo, y con soporte multimodal image-text-to-text según la etiqueta de pipeline.
-
-La relevancia de esta publicación radica en que ofrece una versión "abliterated" (con la mayoría de rechazos integrados eliminados) y cuantizada para ejecución local con llama.cpp, lo que permite desplegar un modelo de gran tamaño en hardware de consumo o servidores modestos. El repositorio ocupa 1551,8 GB, lo que refleja la inclusión de múltiples cuantizaciones del modelo completo.
-
-No obstante, la ficha presenta carencias importantes de información: la model card no documenta número de parámetros activos, longitud de contexto, esquemas de cuantización concretos, datos de entrenamiento ni resultados de benchmarks, y el modelo tiene 0 descargas y 0 likes en el momento de la consulta.
+La variante "Uncensored" parte de un fork abliterated (heabsy/DeepSeek-V4.1-Flash-1214-Uncensored) al que se han eliminado la mayoria de los rechazos integrados. El modelo se distribuye bajo la Heabsy Model License, con acceso condicionado por aceptacion de licencia, y soporta entrada de imagen y texto (pipeline image-text-to-text). Su relevancia actual radica en que permite ejecutar un MoE de casi 750.000 millones de parametros en equipos de consumo mediante cuantizacion extrema y streaming desde SSD, a costa de un throughput muy reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), segun etiquetas del repositorio |
-| Parametros totales | 748.494.643.824 (748,5 mil millones) |
+| Arquitectura | Transformer MoE (mixture of experts) |
+| Parametros totales | 748.494.643.824 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra) |
-| Tipos de cuantizacion | GGUF (multiples variantes; esquemas concretos no disponibles) |
-| Idiomas soportados | en, multilingual |
-| Licencia | heabsy-model-license (licencia "other" con acceso condicionado) |
-| Formato de pesos | GGUF (llama.cpp); el sufijo MLX del nombre no esta documentado en la model card |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 y heabsy/DeepSeek-V4.1-Flash-1214-Uncensored |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 1551,8 GB |
-| Fecha de creacion | 2026-12-16 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF hibrida IQ1 (~2,10 BPW) e IQ3 (~3,19 BPW) |
+| Idiomas soportados | en, zh, ja (la ficha del Hub indica en y multilingual) |
+| Licencia | Heabsy Model License (el campo license del Hub figura como unlicense) |
+| Formato de pesos | GGUF (repo de 2432,2 GB con multiples shards) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de tipo mixture of experts con 748.494.643.824 parametros totales. La model card de esta cuantizacion no detalla el numero de parametros activos, la composicion del dataset de entrenamiento ni el proceso de alineacion (RLHF/DPO) del modelo original. La cuantizacion emplea una estrategia mixta por capas: los expertos enrutados se comprimen de forma agresiva, mientras que componentes compartidos, de atencion, indexer, embeddings y salida conservan mayor precision, con el objetivo de preservar el razonamiento y el uso de herramientas. Se mencionan tecnicas imatrix (matriz de importancia) y una arquitectura de memoria por niveles (VRAM + RAM + NVMe) con tablas Engram y pesos mapeados en disco.
 
-La información disponible indica que el modelo subyacente es un transformer con arquitectura MoE, según las etiquetas "moe" y "deepseek-v4.1" del repositorio. El modelo ha sido sometido a un proceso de "abliteration" (eliminación de la mayoría de rechazos integrados) por parte de heabsy, y posteriormente cuantizado en GGUF por benANONYMOUS para su uso con llama.cpp. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras.
-
-Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa, atención lineal o mecanismos de razonamiento explícito, más allá de la etiqueta "reasoning" que sugiere la existencia de un modo de pensamiento. La model card incluye únicamente metadatos de licencia y acceso condicionado, sin sección técnica descriptiva.
+La model card tambien hace referencia a dos runtimes de inferencia denominados "Maya" y "Strata", y a un modelo auxiliar "Maya-XS 1017", sin especificar en la informacion disponible su arquitectura ni su relacion exacta con el modelo base. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-
-- Generación de texto y razonamiento (etiqueta "reasoning").
-- Soporte de tool calling / function calling (etiqueta "tool-calling").
-- Contexto largo (etiqueta "long-context", sin cifra concreta).
-- Capacidades multimodales image-text-to-text según el pipeline declarado.
-- Multilingüe (etiqueta "multilingual", con inglés como idioma principal declarado).
-- Modo conversacional (etiqueta "conversational").
-- Comportamiento sin censura: la model card indica que "has most built-in refusals removed", lo que implica que el modelo no aplica rechazos por defecto ante solicitudes sensibles.
+- Generacion de texto conversacional en ingles, chino y japones.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
+- Razonamiento y uso de herramientas: la cuantizacion busca preservar el comportamiento de tool-use del modelo base, aunque no se documentan detalles de function calling.
+- Capacidades de agente y razonamiento multi-paso: no disponibles de forma explicita en la informacion proporcionada.
+- Modo "uncensored": se han eliminado la mayoria de los rechazos integrados del modelo base.
+- Inferencia local con reparto de pesos entre GPU, RAM y SSD.
 
 ## Casos de uso
-
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo, aunque la longitud exacta de ventana no está documentada y debe verificarse antes de desplegar en producción.
-- Generación de código en producción: el soporte de tool calling permite integrarlo en pipelines de CI/CD para generar parches, explicar errores o invocar herramientas externas.
-- Asistentes de razonamiento multi-paso: la etiqueta "reasoning" sugiere capacidad para tareas de análisis encadenado, útil en agentes autónomos que descomponen problemas complejos.
-- Procesamiento de documentos con imagen y texto: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentos escaneados combinados con instrucciones textuales.
-- Investigación sobre seguridad y alineamiento: al ser una variante "abliterated", es útil para estudiar el comportamiento de modelos sin rechazos integrados y comparar con la versión base.
-- Despliegue local con llama.cpp: al estar cuantizado en GGUF, puede ejecutarse en estaciones de trabajo sin GPU de datacenter, útil para prototipado y pruebas offline.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye múltiples variantes GGUF, lo que permite analizar el impacto de la cuantización en calidad y latencia.
+- Inferencia local de un MoE de gran tamano en estaciones de trabajo con 32-128 GB de RAM y GPU de 8-24 GB: el modelo se ejecuta con streaming de expertos desde NVMe, adecuado para experimentacion y prototipado sin infraestructura de datacenter.
+- Asistencia conversacional multilingue (en/zh/ja): util para equipos que necesitan un unico modelo para interacciones en esos tres idiomas, aunque el contexto disponible no esta documentado.
+- Analisis de imagenes con descripcion textual: el pipeline image-text-to-text permite tareas de captioning o preguntas sobre imagenes en entornos locales.
+- Investigacion sobre cuantizacion extrema: los builds IQ1 e IQ3 sirven como referencia para estudiar el impacto de BPW bajo en modelos MoE de gran escala.
+- Evaluacion de arquitecturas de memoria por niveles: util para probar runtimes (Maya, Strata) que combinan VRAM, RAM y SSD en cargas de modelos de cientos de GB.
+- Generacion de contenido sin filtros de rechazo: escenarios de investigacion o creacion donde se requiere un modelo abliterated, siempre respetando las restricciones de la licencia.
+- Pruebas de rendimiento en hardware de consumo: las proyecciones de 3-20 tok/s permiten planificar despliegues de baja concurrencia.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente proyecciones de throughput de decodificacion (modeladas, no medidas en estos ficheros) y puntos de referencia publicados de otros modelos y configuraciones:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Hardware | Runtime | IQ1 (proyeccion) | IQ3 (proyeccion) |
+|---|---|---:|---:|
+| 32 GB RAM / 8 GB VRAM | Strata | 4-7 tok/s | 3-5 tok/s |
+| 32 GB RAM / 8 GB VRAM | Maya | 5-8 tok/s | 3-6 tok/s |
+| 64 GB RAM / 16 GB VRAM | Strata | 7-12 tok/s | 5-9 tok/s |
+| 64 GB RAM / 16 GB VRAM | Maya | 8-14 tok/s | 6-10 tok/s |
+| 128 GB RAM / 24 GB VRAM | Strata | 10-17 tok/s | 8-14 tok/s |
+| 128 GB RAM / 24 GB VRAM | Maya | 12-20 tok/s | 9-15 tok/s |
+
+Puntos de referencia publicados (otras maquinas y cuantizaciones, no comparables directamente):
+
+| Runtime / configuracion | Decodificacion reportada |
+|---|---:|
+| Strata · RTX 3060 12 GB + 46 GB RAM · DeepSeek 2.00 bpw | ~6-9 tok/s |
+| Strata · RTX 5070 12 GB + 64 GB RAM · DeepSeek 2.00 bpw | ~5 tok/s |
+| Maya · 2x V100 16 GB + 128 GB RAM · Maya-XS 1017 | 32,0 tok/s |
+| Maya · 1x V100 32 GB + 128 GB RAM · Maya-XS 1017 | 23,5-24,5 tok/s |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma exacta. Con 748,5 mil millones de parámetros totales, una cuantización de 4 bits requeriría aproximadamente 375 GB de VRAM, y una de 8 bits unos 750 GB, asumiendo que todos los expertos se cargan en memoria. Si el modelo es MoE con parámetros activos reducidos, el requisito real podría ser menor, pero no se dispone del dato.
-- GPU recomendadas: no disponible. Por el tamaño, se necesitarían configuraciones multi-GPU de clase H100/A100 o superiores para cargar el modelo completo.
-- Cabe en GPU de consumo: no, salvo que se utilice una variante MoE con offloading agresivo o cuantizaciones extremas no documentadas.
-- Opciones de despliegue: llama.cpp (formato GGUF declarado); vLLM, TGI y Ollama no están confirmados en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no es posible cargar el checkpoint completo en VRAM; el diseno exige reparto por niveles. Perfiles de ejemplo de la model card: 8 GB VRAM + 32 GB RAM (perfil muy dependiente de SSD), 16 GB VRAM + 64 GB RAM y 24 GB VRAM + 128 GB RAM.
+- GPU recomendadas: no se especifican modelos concretos; los puntos de referencia mencionan RTX 3060 12 GB, RTX 5070 12 GB y V100 de 16 y 32 GB.
+- Cabe en GPU de consumo solo con streaming desde SSD y RAM; un 8 GB + 32 GB RAM es un objetivo "SSD-heavy", no todo en memoria.
+- Opciones de despliegue: runtimes Maya y Strata (mencionados en la model card); no se documenta soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: segun las proyecciones, 3-20 tok/s en funcion del hardware y del build IQ1/IQ3; sistemas con SSD lento o contextos largos pueden quedar por debajo de esos rangos.
 
 ## Comparativa con modelos similares
-
-No se dispone de información suficiente para comparar con alternativas concretas, ya que no se documentan parámetros activos, contexto ni benchmarks del modelo. A continuación se indica el estado de los datos comparables:
-
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored-GGUF.MLX | 748,5 mil millones | no disponible | heabsy-model-license | GGUF en Hub |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | referenciado como base |
-| heabsy/DeepSeek-V4.1-Flash-1214-Uncensored | no disponible | no disponible | no disponible | referenciado como base |
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (mismo tamano o misma tarea) con parametros, contexto, rendimiento y licencia que permitan una comparativa fiable.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados. Al ser una variante "abliterated", es previsible que el modelo genere contenido que la versión base rechazaría, lo que aumenta el riesgo de respuestas sesgadas o inapropiadas.
-- Riesgo de alucinación: no evaluado; no hay benchmarks que permitan estimarlo.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el idioma principal es inglés y el soporte multilingüe no está cuantificado.
-- Restricciones de licencia: la heabsy-model-license permite uso personal y comercial, pero prohíbe contenido sexual con menores, contenido íntimo de personas reales sin consentimiento, actividades ilegales y ataques a sistemas sin autorización. Además, no se permite ofrecer el modelo como API alojada de pago ni listarlo en un router sin licencia separada de Heabsy.
-- Acceso condicionado: el repositorio requiere aceptar la licencia mediante un formulario (extra_gated) antes de descargar.
-- Caveat de producción: el repositorio tiene 0 descargas y 0 likes, y la model card no documenta parámetros activos, contexto ni cuantizaciones concretas; se recomienda validar el comportamiento y el rendimiento antes de cualquier uso en producción.
-- El sufijo "MLX" en el nombre del repositorio no está explicado en la model card, que solo declara formato GGUF para llama.cpp.
+- El modelo es una variante "uncensored"/abliterated: se han eliminado la mayoria de los rechazos integrados, lo que aumenta el riesgo de generar contenido inapropiado o danino.
+- La licencia Heabsy Model License prohibe contenido sexual con menores, contenido intimo de personas reales sin consentimiento, actividades ilegales y ataques a sistemas sin autorizacion; tambien prohibe ofrecerlo como API alojada de pago o listarlo en un router sin licencia separada de Heabsy.
+- El campo license del Hub figura como "unlicense" mientras la licencia declarada es "heabsy-model-license": existe ambiguedad que conviene verificar antes de uso comercial.
+- La cuantizacion IQ1 (2,10 BPW) implica perdida de calidad frente al modelo base; no hay benchmarks que cuantifiquen esa degradacion.
+- El rendimiento depende criticamente del ancho de banda y la latencia del NVMe, de la CPU y del runtime; los rangos de tok/s son proyecciones, no mediciones.
+- No se dispone de datos sobre longitud de contexto, parametros activos, sesgos conocidos ni riesgo de alucinacion especifico.
+- El repo ocupa 2432,2 GB, lo que exige un espacio en disco muy elevado.
+- La model card declara inference: false, por lo que el uso requiere runtimes externos no documentados en detalle.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/benANONYMOUS/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF.MLX
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Variante sin censura: https://huggingface.co/heabsy/DeepSeek-V4.1-Flash-1214-Uncensored
-- Licencia: https://huggingface.co/benANONYMOUS/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF.MLX/blob/main/LICENSE.md
-- Resultado de busqueda web no relacionado con el modelo (plataformas de cross-chain swap): https://flashift.app/blog/best-cross-chain-swap-platforms-in-2025-symbiosis-1inch-li-fi-and-rango/
+- Fork uncensored del modelo base: heabsy/DeepSeek-V4.1-Flash-1214-Uncensored (referenciado en la model card; no se proporciona URL directa)

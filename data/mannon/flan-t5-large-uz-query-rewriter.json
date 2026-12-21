@@ -54,11 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "What is the meaning of Google Translate query params?",
-      "url": "https://stackoverflow.com/questions/26714426/what-is-the-meaning-of-google-translate-query-params",
-      "snippet": "Apr 10, 2015 · And the most obvious one of them all these days: op for operation. One operation that exists for today is \"translate\" ( …"
-    }
-  ]
+  "sources": []
 }

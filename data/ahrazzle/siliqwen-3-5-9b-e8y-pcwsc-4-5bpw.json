@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SiliQwen-3.5-9B-E8Y-PCWSC-4.5bpw",
   "created_at": "2026-12-12T06:50:05.000Z",
-  "updated_at": "2026-12-18T13:48:48.000Z",
+  "updated_at": "2026-12-21T02:16:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,7 +17,7 @@
     "transformers",
     "safetensors",
     "qwen3_5_text",
-    "siliquant",
+    "moissanite-labs",
     "pc-wsc",
     "e8-lattice",
     "sq4-e8y",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 81,
+  "downloads_30d": 82,
   "trending_score": 0,
   "parameters": 5930791424,
   "parameters_human": "5.93B",
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahrazzle/Qwen3.5-9B-E8Y-PCWSC-4.5bpw-mlabs",
+  "renamed_at": "2026-12-21T06:44:54.007Z",
   "benchmarks": [],
   "sources": []
 }

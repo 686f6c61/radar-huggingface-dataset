@@ -2,98 +2,105 @@
 
 ## Resumen
 
-`ninachaubal/mvm-theta3b` es el checkpoint unificado de Model Vending Machine (`mvm`), un prototipo de investigación experimental que genera pesos neuronales directamente a partir de una especificación en lenguaje natural o un prompt de una línea, sin necesidad de un conjunto de datos de entrenamiento externo. Lo desarrolla el usuario `ninachaubal` y se apoya en el modelo de espacio de pesos `weightspacelabs/theta-3B` y en el codificador de especificaciones de contexto largo `google/embeddinggemma-2` (8.192 tokens en un único forward pass nativo).
+`mvm-theta3b` es el checkpoint unificado de la versión 0.8.0 de Model Vending Machine (mvm), un prototipo de investigación experimental desarrollado por ninachaubal que explora la síntesis de pesos a partir de especificaciones y el crecimiento de modelos preservando su función. Se construye sobre dos modelos base congelados: el autoencoder de espacio de pesos `weightspacelabs/theta-3B` y el codificador de especificaciones de contexto largo `google/embeddinggemma-2` (8.192 tokens en una pasada nativa).
 
-El sistema combina un `LapeFlowTransformer` con una cabeza `LatentEvalHead` y sintetiza directorios estándar de `transformers` o `peft` que se cargan sin instalar `mvm` y con `trust_remote_code=False`. Cubre tres familias: modelos de lenguaje causales de clase 1B (Llama-3.2-1B, Gemma-3-1B, Qwen3-0.6B, OLMo-2-1B), clasificadores de visión, texto y audio (ViT-Base, ModernBERT-Base, Whisper-Small) y adaptadores LoRA de rango arbitrario para modelos de hasta 26,4B-35B.
+El sistema combina un `LapeFlowTransformer` guiado por evaluación en 9 ejes con una `LatentEvalHead`, y opera en un pipeline híbrido de espacio de pesos más autodestilación local. A partir de un prompt de una línea o de una especificación Markdown de hasta 8.192 tokens, sintetiza directorios estándar de Hugging Face `transformers` o `peft` (con `trust_remote_code=False`) listos para cargar sin necesidad de tener mvm instalado.
 
-Es relevante ahora porque propone un enfoque alternativo al ajuste fino clásico: en lugar de entrenar con datos, sintetiza pesos en el espacio latente mediante flow matching rectificado, con selección de arquitectura automática en menos de 50 ms y bucle de evaluación cerrado. El repositorio ocupa 2,4 GB y se distribuye bajo licencia MIT.
+Su relevancia radica en que demuestra la viabilidad de generar modelos de 1B a 4B parámetros, clasificadores de visión, texto y audio, y LoRAs de hasta 26,4B–35B en una única GPU de escritorio, sin datos de entrenamiento externos ni destilación de profesor. Es explícitamente un prototipo de investigación, no un modelo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `LapeFlowTransformer` + `LatentEvalHead` (generador de pesos en espacio latente con rectified flow / flow matching) |
-| Parámetros totales | No disponible para el generador; los modelos vendidos van de 0,60B a 1,48B en la familia LLM |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens para la especificación de entrada (`google/embeddinggemma-2`); 8.192 tokens en los clasificadores ModernBERT-Base sintetizados |
-| Tipos de cuantización | No disponible |
+| Arquitectura | `LapeFlowTransformer` (flow matching / rectified flow en espacio de pesos) + `LatentEvalHead` de 9 ejes; genera modelos causales estándar (Llama-3.2-1B, Gemma-3-1B, Qwen3-0.6B, OLMo-2-1B) |
+| Parametros totales | No disponible para el checkpoint mvm; los modelos sintetizados van de 0,60B a 4B (1B–4B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens para el codificador de especificaciones (`google/embeddinggemma-2`); contexto de los modelos sintetizados: no disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | Directorios estándar de Hugging Face `transformers` y `peft` (safetensors); el repo ocupa 2,4 GB |
+| Formato de pesos | Pesos PyTorch; salida en formato `transformers` (`AutoModelForCausalLM`, `AutoModelFor*Classification`) y `peft` (LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El núcleo es un `LapeFlowTransformer` acoplado a una cabeza `LatentEvalHead`, entrenado sobre 71 ajustes finos "wild" de clase 1B perfilados en 7 ejes, repartidos entre Llama-3.2-1B (1,24B), Gemma-3-1B (1,00B), Qwen3-0.6B (0,60B) y OLMo-2-1B (1,48B). La generación de pesos emplea flow matching rectificado sobre el espacio latente de `theta-3B`, con una modalidad `--pure-flow` de flujo latente puro de 0 pasos y una modalidad `--optimize-for` de guiado ODE por gradiente para dirigir el muestreo hacia dominios concretos (por ejemplo, código o matemáticas).
+El componente central es un `LapeFlowTransformer` con `LatentEvalHead` de 9 ejes que opera sobre el espacio latente congelado de `weightspacelabs/theta-3B`. El entrenamiento se realizó sobre 80 fine-tunes salvajes de clase 1B perfilados en 9 ejes de evaluación: MC, MBPP, HumanEval, GSM8K, BBH, BFCL (function calling activo e irrelevante), `google/IFEval` y concisión. Los trunks cubiertos son Llama-3.2-1B (1,24B), Gemma-3-1B (1,00B), Qwen3-0.6B (0,60B) y OLMo-2-1B (1,48B).
 
-Entre las innovaciones técnicas destacadas están la selección automática de tronco (`--arch auto`) en menos de 50 ms, el deslizamiento continuo de profundidad mediante bloques repetidores (`--layers`) con partición recursiva de capas intersticiales, la ampliación de ancho oculto (`--hidden-size`) mediante cortes mutuamente ortogonales rotados con Haar de $P_\perp$ ($P_{\text{iso}}^\top P_k = 0$, $P_j^\top P_k = 0$) que llevan Llama de 1,24B a 1,85B y 2,58B y OLMo-2 de 1,48B a 2,19B y 3,03B, la absorción recursiva de documentos de referencia (`--docs`) sin ejemplos Q/A en la especificación, y la compresión de ancho preservando el 100 % de las cabezas de atención preentrenadas mediante `head_dim` desacoplado y empaquetado residual progresivo por etapas de bloque. El bucle de evaluación cerrado (`--eval`, `--candidates N`, `--json`) ordena N candidatos sobre `val` y audita una sola vez sobre `test` bloqueado, generando `eval_report.json`. La compilación de LoRA (`--lora`) produce adaptadores PEFT de rango r destilados de la especificación para LLMs de hasta 26,4B-35B en una única GPU de menos de 36 GiB.
+El pipeline es híbrido: el flujo latente de Theta-3B gestiona el enrutado de trunk `--arch auto` en menos de 50 ms, la dirección de capacidades `--optimize-for` mediante EDO guiada por gradiente y la siembra de subespacios especialistas. Para modelos de 1B o más, donde Theta-3B congelado no puede reconstruir pesos densos completos sin pérdida de fluidez, se ejecutan entre 24 y 90 pasos locales de destilación de contexto con AdamW sobre K=5 rollouts autoverificados (maj@5, `ast.parse`, JSON RFC-8259) con anclaje KL. El outpainting conjunto de anchura y profundidad (1B → 2B/3B/4B, 2× de profundidad) monta tangentes especialistas de Theta-3B sobre rodajas ortogonales disjuntas respecto a RMSNorm (deriva de logits de 0,0000 en el paso 0) y compensa la varianza post-sublayer de RMSNorm en forma cerrada. Incluye también RePaint OT para inpainting de bloques y empalme híbrido RoPE de bloques 26+6k en Gemma-3.
 
 ## Capacidades
 
-- Generación de modelos de lenguaje causales de clase 1B (`AutoModelForCausalLM`) en cuatro familias: Llama, Gemma, Qwen y OLMo.
-- Enrutado automático de arquitectura (`--arch auto`) con selección de tronco en menos de 50 ms.
-- Guiado por dominio (`--optimize-for`) hacia código, matemáticas y tool calling mediante ODE guiado por gradiente.
-- Síntesis de clasificadores sin solapamiento de roster en visión (ViT-Base 224×224, 85,8M), texto (ModernBERT-Base de 8.192 de contexto, 149,6M) y audio (Whisper-Small a 16 kHz, 88,4M) con listas de clases arbitrarias de tamaño K (`--labels`).
-- Deslizamiento de profundidad (`--layers`) y ampliación o compresión de ancho oculto (`--hidden-size`) sobre el espacio latente de `theta-3B`.
-- Absorción recursiva de documentación de referencia (`--docs`) sin ejemplos Q/A en la especificación.
-- Compilación de adaptadores LoRA PEFT de rango arbitrario (`--lora`) para cualquier CausalLM de Hugging Face.
-- Bucle de evaluación cerrado con ranking de candidatos sobre `val` y auditoría única sobre `test` bloqueado.
-- Carga de los artefactos generados en `transformers` estándar con `trust_remote_code=False` y `USE_HUB_KERNELS=0`.
+- Síntesis de modelos causales de 1B a 4B parámetros a partir de especificaciones de hasta 8.192 tokens.
+- Outpainting conjunto de anchura y profundidad (1B → 2B/3B/4B, 2× profundidad) sin datos externos ni destilación de profesor.
+- Absorción recursiva de documentación (`--docs`) mediante autodidáctica atómica y anclaje KL.
+- Clasificadores de visión (ViT-Base 224×224, 85,8M), texto (ModernBERT-Base de 8.192 de contexto, 149,6M) y audio (Whisper-Small 16 kHz, 88,4M) con listas de clases arbitrarias.
+- Generación universal de LoRA (`--lora`) de rango r hasta 26,4B–35B en una GPU de menos de 36 GiB.
+- Arnés de evaluación en bucle cerrado (`--eval`, `--candidates N`, `--json`) que clasifica candidatos sobre `val` y audita una vez sobre `test` bloqueado.
+- Soporte de tool calling y function calling en los modelos sintetizados (eje BFCL activo e irrelevante).
+- Capacidades multilingües: no disponibles.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Prototipado rápido de modelos de dominio: a partir de un `spec.md` de hasta 8.192 tokens se sintetiza un CausalLM de clase 1B ajustado al dominio sin recolectar ni etiquetar datos, lo que permite validar una hipótesis de producto en minutos en lugar de semanas.
-- Generación de clasificadores de visión con clases a medida: con `--arch vit --labels "airplane,ship,truck"` se obtiene un ViT-Base de 85,8M para clasificación aérea y marítima sin conjunto de entrenamiento, útil en prototipos de inspección industrial o teledetección.
-- Clasificación de texto de contexto largo: el ModernBERT-Base sintetizado admite 8.192 tokens, adecuado para enrutado de documentos legales, triaje de incidencias o categorización de contratos completos en una sola pasada.
-- Clasificación de audio a 16 kHz: el Whisper-Small sintetizado permite etiquetar segmentos de audio con clases arbitrarias para moderación de contenido o monitorización de llamadas.
-- Ajuste eficiente de LLMs grandes mediante AutoLoRA: `--lora --base-model ... --lora-rank 4` compila un adaptador PEFT sin datos para modelos de hasta 26,4B-35B en una GPU de menos de 36 GiB, lo que rebaja el coste de personalización en producción.
-- Selección de arquitectura en pipelines de evaluación: `--eval --candidates 3 --json` permite comparar tres candidatos generados y elegir el mejor sobre `val` con auditoría única sobre `test`, integrándose en un flujo de CI para decidir qué checkpoint promocionar.
-- Investigación en espacio de pesos: el deslizamiento de profundidad y la ampliación ortogonal de ancho permiten estudiar cómo varía el rendimiento al escalar un modelo sin reentrenar, como banco de pruebas para hipótesis de scaling.
+- **Investigación en síntesis de pesos**: usar mvm para generar modelos causales de 1B–4B a partir de especificaciones Markdown y estudiar cómo se comportan las capacidades emergentes sin datos de entrenamiento externos.
+- **Crecimiento de modelos preservando función**: ampliar un modelo de 1B a 3B o 4B en anchura y profundidad manteniendo la precisión de MC (57,43%–57,75% frente al 57,01% del modelo original) para experimentar con escalado post-hoc en una sola GPU.
+- **Generación de clasificadores sin roster de entrenamiento**: sintetizar clasificadores ViT-Base, ModernBERT-Base o Whisper-Small para listas de clases arbitrarias con precisión binaria del 57,5%–65,0% en dominios no vistos, útil para prototipos rápidos de clasificación.
+- **Compilación de LoRAs de gran tamaño**: generar LoRAs de rango r para LLMs de 26,4B–35B en una GPU de menos de 36 GiB, evitando el coste de fine-tuning completo.
+- **Absorción de documentación en pesos**: usar `--docs` para compilar manuales y hechos en los pesos del modelo mediante autodidáctica atómica, útil para asistentes de dominio cerrado.
+- **Evaluación comparativa de candidatos**: emplear el arnés `--eval` con `--candidates N` para clasificar N candidatos sobre validación y auditar sobre test bloqueado, como banco de pruebas de metodologías de evaluación.
+- **Prototipado de function calling**: los modelos sintetizados se evalúan en BFCL activo e irrelevante, por lo que sirven para experimentar con agentes que invocan herramientas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para `v0.7.0` sobre `split="test"` bloqueado (`zero_shot_report_v7.json`):
-
-| Familia / configuración | Cargador / flags | Parámetros | Resultado en `test` | Manifold $R^2$ |
+| Modelo / rung | MC Avg | BBH | MBPP | GSM8K |
 |---|---|---|---|---|
-| `--arch auto` (enrutado) | `AutoModelForCausalLM` | 0,60B - 1,48B | Código → `gemma` ($R^2 = 0{,}930$); matemáticas y tool calling → `qwen` ($R^2 = 0{,}973$) | 0,930 - 0,973 |
-| `qwen_0p6b` | `AutoModelForCausalLM` | 0,60B | 47,22 % MBPP; 35,00 % GSM8K (`####`); 64,29 % (métrica no especificada en el extracto) | No disponible |
+| Gemma-3-1B-IT stock (1,00B) | 57,01% | 52,00% | no disponible | no disponible |
+| Embiggened-Gemma ~3B (3,02B, 38L, d=1856, 4Q/1KV) | 57,43%–57,75% (rango de rungs expandidos) | 54,50% | 40,67% | 24,00% |
 
-No se han publicado en la información disponible resultados completos de benchmarks para el resto de familias (Llama, Gemma, OLMo), para los clasificadores ViT, ModernBERT y Whisper, ni comparativas numéricas frente a modelos de referencia.
+Datos adicionales citados en la model card: precisión binaria del 57,5%–65,0% en clasificadores sintetizados sobre dominios no vistos, con degradación hacia el azar en K=4 clases. El resto de resultados de benchmarks no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, los CausalLM vendidos de 0,60B a 1,48B en `bfloat16` requieren aproximadamente entre 1,2 y 3 GB de pesos, más overhead de activaciones y KV cache; los modelos ampliados por `--hidden-size` llegan a 1,85B-2,58B (Llama) y 2,19B-3,03B (OLMo-2), con un consumo proporcionalmente mayor.
-- GPU recomendadas: no se especifican modelos concretos. La compilación de AutoLoRA para LLMs de 26,4B-35B se declara viable en una única GPU de menos de 36 GiB.
-- GPU de consumo: no disponible. Los modelos de 0,60B-1,48B en `bfloat16` o cuantizados caben previsiblemente en GPUs de consumo de 8-16 GB, pero la información proporcionada no lo confirma.
-- Opciones de despliegue: los artefactos generados son directorios estándar de `transformers` (`trust_remote_code=False`, `USE_HUB_KERNELS=0`) y `peft`, por lo que son compatibles con el ecosistema habitual (vLLM, TGI, llama.cpp, Ollama) siempre que la arquitectura subyacente esté soportada; la información no detalla compatibilidad verificada con cada uno.
-- Latencia y throughput: no disponible. Solo se indica que la selección de tronco `--arch auto` tarda menos de 50 ms.
+- VRAM pico para modelos causales de clase 1B: aproximadamente 8,5 GB.
+- LoRAs de hasta 26,4B–35B: GPU única de menos de 36 GiB.
+- Enrutado de trunk `--arch auto`: menos de 50 ms.
+- GPU recomendadas: no disponibles de forma explícita; el proyecto se describe como exploración en una única GPU de escritorio.
+- Cabe en GPU de consumo: sí para modelos de 1B (8,5 GB pico), lo que incluye tarjetas de 12 GB o superiores; para LoRAs grandes se requiere una GPU de menos de 36 GiB (por ejemplo, A6000 o similar).
+- Opciones de despliegue: los modelos sintetizados se cargan con `transformers` (`AutoModelForCausalLM`, `AutoModelFor*Classification`) o `peft` con `trust_remote_code=False` y `USE_HUB_KERNELS=0`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles salvo el enrutado de trunk (< 50 ms).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ninachaubal/mvm-theta3b` | Generador; salidas de 0,60B a 1,48B (hasta 3,03B ampliado) | 8.192 tokens de especificación | Generación de pesos por flow matching en espacio latente | MIT | Hugging Face y GitHub |
-| `weightspacelabs/theta-3B` | No disponible | No disponible | Modelo base de espacio de pesos sobre el que se construye `mvm` | No disponible | Hugging Face |
-| `google/embeddinggemma-2` | No disponible | 8.192 tokens | Codificador de especificaciones de contexto largo | No disponible | Hugging Face |
+| mvm-theta3b | No disponible (genera 0,60B–4B) | 8.192 (codificador) | Síntesis de pesos y crecimiento de modelos | MIT | Hugging Face |
+| weightspacelabs/theta-3B | 3B | No disponible | Autoencoder de espacio de pesos congelado | No disponible | Hugging Face |
+| google/embeddinggemma-2 | No disponible | 8.192 | Codificador de especificaciones | No disponible | Hugging Face |
 
-La información disponible no permite establecer una comparativa de rendimiento frente a alternativas de la misma categoría (generadores de pesos o modelos de 1B ajustados de forma convencional), ya que no se han publicado resultados comparativos.
+No se dispone de comparativas con modelos de la misma categoría (síntesis de pesos) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un prototipo de investigación experimental: el autor advierte de interfaces en evolución, asperezas y cambios activos entre versiones (`v0.3` a `v0.7.0`).
-- No se han publicado datos sobre sesgos del modelo generador ni de los artefactos sintetizados.
-- Riesgo de alucinación: no evaluado en la información disponible; los modelos sintetizados no han pasado por un proceso de alineación documentado.
-- Idiomas soportados: no disponibles; no hay garantía de cobertura multilingüe más allá de la de los modelos base.
-- Dependencia de modelos base de terceros (`weightspacelabs/theta-3B` y `google/embeddinggemma-2`) cuyas licencias no se detallan en la información proporcionada; la licencia MIT del checkpoint no cubre necesariamente los derechos sobre los modelos base.
-- Los modelos vendidos heredan las limitaciones de sus arquitecturas de destino (Llama-3.2-1B, Gemma-3-1B, Qwen3-0.6B, OLMo-2-1B), incluidas sus licencias respectivas, que no se especifican aquí.
-- El rendimiento en `test` bloqueado solo está publicado para `qwen_0p6b` y para el enrutado `--arch auto`; el resto de configuraciones carece de métricas verificables.
-- El repositorio ocupa 2,4 GB y requiere instalar el paquete `mvm` desde GitHub para la generación, aunque los artefactos resultantes se cargan sin él.
+- Prototipo de investigación experimental: la model card advierte explícitamente de que no está pensado para despliegue en producción y de que presenta asperezas y resultados negativos honestos.
+- En modelos de 1B o más, Theta-3B congelado no puede reconstruir pesos densos completos sin pérdida de fluidez, por lo que se requiere el pipeline híbrido de autodestilación local.
+- Los clasificadores sintetizados degradan hacia el azar en K=4 clases y su precisión binaria en dominios no vistos es del 57,5%–65,0%.
+- Idiomas soportados: no disponibles.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no disponible de forma específica; aplica el de los modelos causales sintetizados.
+- Restricciones de licencia: MIT, sin restricciones comerciales conocidas en la información proporcionada.
+- Dependencia de `trust_remote_code=False` y `USE_HUB_KERNELS=0` para cargar los modelos sintetizados sin mvm instalado.
+- El checkpoint tiene 188 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ninachaubal/mvm-theta3b
+- Hugging Face: https://huggingface.co/ninachaubal/mvm-theta3b
 - Repositorio de código y CLI: https://github.com/ninachaubal/mvm
-- Recetas y changelog: https://github.com/ninachaubal/mvm/blob/main/RECIPES.md
-- Changelog: https://github.com/ninachaubal/mvm/blob/main/CHANGELOG.md
+- Colección de checkpoints v0.8: https://huggingface.co/collections/ninachaubal/mvm-v08-demo-checkpoints-6b27363efa481a4771190fd1
+- Embiggened-Gemma: https://huggingface.co/ninachaubal/embiggened-gemma
+- Llama-3.2-Slama: https://huggingface.co/ninachaubal/Llama-3.2-Slama
+- solmo: https://huggingface.co/ninachaubal/solmo
+- mvm-autolora: https://huggingface.co/ninachaubal/mvm-autolora
 - Modelo base de espacio de pesos: https://huggingface.co/weightspacelabs/theta-3B
 - Codificador de especificaciones: https://huggingface.co/google/embeddinggemma-2
+- Benchmarks: https://github.com/ninachaubal/mvm/blob/main/BENCHMARKS.md
+- Recetas: https://github.com/ninachaubal/mvm/blob/main/RECIPES.md
+- Changelog: https://github.com/ninachaubal/mvm/blob/main/CHANGELOG.md

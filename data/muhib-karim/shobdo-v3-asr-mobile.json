@@ -5,7 +5,7 @@
   "author": "muhib-karim",
   "url": "https://huggingface.co/muhib-karim/shobdo-v3-asr-mobile",
   "created_at": "2026-12-17T16:38:54.000Z",
-  "updated_at": "2026-12-20T10:55:51.000Z",
+  "updated_at": "2026-12-21T03:51:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -50,12 +50,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 689,
+  "downloads_30d": 843,
   "trending_score": 0,
   "parameters": 241734912,
   "parameters_human": "241.7M",
-  "storage_bytes": 18771133855,
-  "storage_human": "18.8 GB",
+  "storage_bytes": 20705124015,
+  "storage_human": "20.7 GB",
   "context_length": null,
   "base_model": "openai/whisper-small",
   "formats": [
@@ -71,6 +71,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "FLEURS bn_in test",
+      "metric": "WER (fleurs_bn_test)",
+      "value": 19.49
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS bn_in test",
+      "metric": "CER (fleurs_bn_test)",
+      "value": 6.26
+    },
+    {
+      "task": null,
+      "dataset": "SUBAK.KO bn-BD test",
+      "metric": "WER (subakko_bd_test)",
+      "value": 14.47
+    },
+    {
+      "task": null,
+      "dataset": "SUBAK.KO bn-BD test",
+      "metric": "CER (subakko_bd_test)",
+      "value": 4.57
+    },
+    {
+      "task": null,
+      "dataset": "SUBAK.KO Telephony 5 dB",
+      "metric": "WER (subakko_noisy_5db)",
+      "value": 32.5
+    },
+    {
+      "task": null,
+      "dataset": "SUBAK.KO Telephony 5 dB",
+      "metric": "CER (subakko_noisy_5db)",
+      "value": 13.64
+    },
+    {
+      "task": null,
+      "dataset": "Ben-10 Regional BD Dialect",
+      "metric": "WER (ben10_dialect_test)",
+      "value": 71.06
+    },
+    {
+      "task": null,
+      "dataset": "Ben-10 Regional BD Dialect",
+      "metric": "CER (ben10_dialect_test)",
+      "value": 44.19
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice bn test",
+      "metric": "WER (commonvoice_bn_test)",
+      "value": 24.63
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice bn test",
+      "metric": "CER (commonvoice_bn_test)",
+      "value": 7.02
+    }
+  ],
   "sources": []
 }

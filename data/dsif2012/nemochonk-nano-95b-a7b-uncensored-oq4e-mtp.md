@@ -2,104 +2,109 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Uncensored-oQ4e-mtp es una cuantización nativa en formato oMLX oQ4e del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, que a su vez deriva del Mistral Large 5 / NemoChonk Nano 95B-A7B Preview de Mistral AI. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 95.000 millones de parámetros totales y 7.000 millones activos por token, equipado con un codificador de visión Pixtral de 30 capas y un cabezal especulativo nativo Lightning MTP de profundidad 3.
+NemoChonk-Nano-95B-A7B-Uncensored-oQ4e-mtp es una cuantización nativa en formato oMLX oQ4e del modelo multimodal NemoChonk-Nano-95B-A7B, derivado de Mistral Large 5 / NemoChonk Nano 95B-A7B y publicado por el usuario dsif2012. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 95.000 millones de parámetros totales y 7.000 millones activos, equipado con un codificador visual Pixtral de 30 capas y un cabezal especulativo Lightning MTP de profundidad 3. La variante "Uncensored" incorpora 72 ediciones residuales en BF16 procedentes de OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, orientadas a eliminar los mecanismos de rechazo del modelo base.
 
-La ficha corresponde a una cuantización de 4 bits (oQ4e) orientada a Apple Silicon, que preserva los 512 expertos enrutados por capa MoE en su precisión original OCP MXFP4 sin recuantizarlos, mantiene el tronco denso en precisión mixta calibrada con imatrix y conserva íntegro el codificador de visión y el módulo MTP. El resultado ocupa 54,0 GiB en disco y requiere aproximadamente 58,4 GB de RAM unificada, lo que permite ejecutarlo en Mac de 96 GB o 128 GB.
-
-Su relevancia radica en que ofrece un modelo multimodal de gran escala con ventana de contexto de hasta 262.144 tokens (256K) y decodificación especulativa nativa, ejecutable en hardware de consumo de Apple con velocidades de decodificación de entre 61,7 y 81,1 tokens por segundo. La variante "Uncensored" aplica 72 ediciones residuales en BF16 que eliminan parte de los mecanismos de rechazo del modelo base.
+La relevancia de esta ficha radica en que el checkpoint está optimizado específicamente para Apple Silicon mediante la librería oMLX, con un tamaño en disco de 54,0 GiB y un consumo de memoria activa de 58,4 GB, lo que permite ejecutar un modelo de 95B parámetros en Macs de 96 o 128 GB de memoria unificada. Preserva los 512 expertos enrutados por capa en precisión MXFP4 original y mantiene intacto el codificador de visión, habilitando tareas de image-text-to-text con decodificación especulativa que alcanza 81,1 tok/s en un Apple M5 Max.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con codificador de vision Pixtral y cabezal especulativo Lightning MTP; `model_type: mistral_large5` |
-| Parametros totales | 95B (segun el nombre del modelo; recuento de parametros no verificado en la informacion disponible) |
-| Parametros activos | 7B (segun el nombre del modelo; recuento no verificado) |
-| Longitud de contexto | Hasta 262.144 tokens (256K) |
-| Tipos de cuantizacion | oMLX oQ4e (4 bits, `oq_level=4`, `enhanced=True`, `group_size=64`, `dtype=bfloat16`); expertos enrutados en MXFP4 nativo (`group_size=32`, `bits=4`); overrides en 8 bits para `indexer.wq_b`; capas en coma flotante para `w_decay_beta`, `conv1d`, `indexer.wk`, `indexer.weights_proj` |
-| Idiomas soportados | No disponible (la model card no especifica lista de idiomas) |
-| Licencia | Mistral Research License (`license: other`, `license_name: mistral-research`) |
-| Formato de pesos | safetensors (12 shards, 54,0 GiB en total) |
+| Arquitectura | Transformer MoE (model_type: mistral_large5) con codificador visual Pixtral de 30 capas y cabezal especulativo Lightning MTP de profundidad 3 |
+| Parametros totales | 95B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | 7B (según nombre del modelo) |
+| Longitud de contexto | Hasta 262.144 tokens (256K), según ajustes recomendados |
+| Tipos de cuantizacion | oQ4e (oQ level 4, enhanced, group_size=64, bfloat16) con expertos enrutados en MXFP4 nativo (group_size=32, 4 bits) e indexer.wq_b en 8 bits |
+| Idiomas soportados | No disponible |
+| Licencia | Mistral Research License (mistral-research) |
+| Formato de pesos | Safetensors (12 shards, 54,0 GiB) + config.json, tokenizer.json, chat_template.jinja, preprocessor_config.json, processor_config.json, oq_imatrix_report.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture of Experts con 95B de parámetros totales y 7B activos, identificado internamente como `mistral_large5` y perteneciente a la familia Mistral Large 5 / NemoChonk Nano. Cada capa MoE contiene 512 expertos enrutados; la cuantización preserva estos expertos en su precisión original OCP MXFP4 (4 bits, `group_size=32`) sin recuantización, lo que según el autor mantiene la calidad de los expertos sin pérdida. Las capas densas, proyecciones de atención, expertos compartidos y `lm_head` se cuantizan con oQe en precisión mixta guiada por sensibilidad, calibrada con el conjunto `oqe_code_multilingual` (128 muestras × 512 tokens, con una cobertura del 99,84% de expertos: 28.626 de 28.672).
+El modelo sigue una arquitectura MoE de tipo transformer con 512 expertos enrutados por capa, todos ellos preservados en precisión OCP MXFP4 original sin recuantización. Las capas densas, proyecciones de atención, expertos compartidos y el lm_head emplean cuantización oQe de precisión mixta guiada por sensibilidad, calibrada con el conjunto oqe_code_multilingual (128 muestras × 512 tokens, con una cobertura de expertos del 99,84%, 28.626 de 28.672). Se mantienen en punto flotante los parámetros w_decay_beta, conv1d, indexer.wk e indexer.weights_proj.
 
-El componente multimodal es un codificador de visión Pixtral de 30 capas con `hidden_size=2048` y un fusionador espacial de parches (spatial patch merger), mantenido a precisión de release. Los prompts de solo texto omiten el codificador de visión sin coste de cómputo adicional. Además, el modelo incorpora un cabezal especulativo nativo Lightning MTP de profundidad 3 (`mtp.*`), que acelera la decodificación mediante borrador secuencial MoE+DSA. La variante "Uncensored" retiene 72 ediciones de escritura residual en BF16 procedentes de OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El componente multimodal integra un codificador visual Pixtral completo de 30 capas con hidden_size=2048 y un fusionador espacial de parches, conservado a la precisión de la versión original; las peticiones puramente textuales omiten el codificador visual sin coste de cómputo. El cabezal especulativo Lightning MTP de profundidad 3 permite decodificación especulativa secuencial MoE+DSA. La variante Uncensored retiene las 72 ediciones residuales en BF16 del modelo base OpenUncensored. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento nativo mediante etiquetas think (`[THINK]...[/THINK]`), con parser integrado en oMLX que separa `reasoning_content` y `content`.
-- Comprensión de imágenes y respuesta visual a preguntas (VQA) mediante el codificador Pixtral de 30 capas; los prompts de solo texto omiten el codificador de visión.
-- Decodificación especulativa nativa con Lightning MTP (profundidades 2 y 3 configurables), con tasas de aceptación del 58,1% (profundidad 2) y 45,5% (profundidad 3).
-- Ventana de contexto de hasta 262.144 tokens, adecuada para documentos extensos y conversaciones multi-turno largas.
-- Cuantización calibrada con un conjunto multilingüe de código (`oqe_code_multilingual`), lo que sugiere capacidad de generación de código, aunque no se detallan benchmarks específicos.
-- Variante "Uncensored" (abliterada) que reduce los mecanismos de rechazo del modelo base.
-- No se documenta soporte explícito de tool calling, function calling ni uso como agente en la información disponible.
+- Generación de texto y razonamiento con modo de pensamiento nativo mediante etiquetas think.
+- Comprensión de imágenes y respuesta a preguntas visuales (pipeline image-text-to-text) con codificador Pixtral de 30 capas.
+- Generación de código y matemáticas (el autor recomienda temperatura 0,3 para coding y razonamiento).
+- Decodificación especulativa mediante Lightning MTP con profundidades configurables (2 o 3 tokens de borrador).
+- Procesamiento de contexto largo de hasta 256K tokens.
+- Conversación multiturno con plantilla de chat incluida (chat_template.jinja).
+- Variante "uncensored" con los mecanismos de rechazo atenuados mediante ablación.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible (los idiomas no están declarados).
 
 ## Casos de uso
 
-- Asistente de razonamiento local en Mac de 96/128 GB: el modelo puede ejecutarse con oMLX en Apple Silicon con una carga en frío de 8,94 s y decodificación de 61,7–81,1 tok/s, lo que permite un asistente conversacional con modo de pensamiento sin depender de la nube.
-- Análisis de documentos largos: con una ventana de 256K tokens, el modelo puede procesar contratos, informes o bases de código extensas en una sola pasada, extrayendo resúmenes o respondiendo preguntas sobre el contenido.
-- Respuesta visual a preguntas (VQA) sobre imágenes: el codificador Pixtral de 30 capas permite identificar colores, formas y contenido de imágenes; en el ejemplo medido, una consulta VQA sobre una imagen de 336×336 se resolvió en 2,34 s (68 tokens generados).
-- Generación de código asistida: la calibración con `oqe_code_multilingual` y el modo de razonamiento con etiquetas think lo hacen adecuado para tareas de programación con temperatura recomendada de 0,3, aunque no hay benchmarks públicos de código en la información disponible.
-- Investigación sobre modelos sin censura: la variante abliterada (72 ediciones residuales en BF16) permite estudiar el comportamiento de modelos con mecanismos de rechazo reducidos en entornos de investigación controlados.
-- Despliegue de inferencia multimodal en hardware Apple: al requerir ~58,4 GB de RAM unificada, es una opción viable para prototipos y demos locales en Mac de gama alta sin GPU dedicada.
-- Evaluación de decodificación especulativa: el módulo MTP nativo permite medir y comparar tasas de aceptación y throughput en configuraciones de profundidad 2 y 3 sobre el mismo checkpoint.
+- Asistente de programación local en Mac: con temperatura 0,3 y contexto de hasta 256K tokens, el modelo puede analizar repositorios completos y generar código en un flujo de trabajo sin conexión a la nube, aprovechando la decodificación especulativa para reducir la latencia.
+- Análisis de documentos con imágenes: el codificador Pixtral permite extraer información de capturas, diagramas o documentos escaneados, con un tiempo medido de 2,34 s para una VQA de 336×336 píxeles en M5 Max.
+- Investigación en seguridad y alineamiento: la variante ablacionada permite estudiar el comportamiento de modelos sin mecanismos de rechazo en entornos controlados de laboratorio.
+- Prototipado de agentes multimodales: la ventana de 256K tokens y el modo de razonamiento con etiquetas think facilitan tareas de razonamiento multi-paso sobre contexto extenso.
+- Evaluación de cuantización oMLX: el checkpoint sirve como referencia para medir el impacto de oQ4e frente a oQ3e y oQ2e en la misma familia, con tamaños de 54,0, 47,0 y 36,0 GiB respectivamente.
+- Despliegue en estaciones de trabajo Apple Silicon: con 58,4 GB de memoria activa, encaja en Macs de 96 o 128 GB para servir inferencia local mediante omlx serve en el puerto 8000.
+- Generación de documentación técnica multilingüe: aunque los idiomas no están declarados, la calibración con oqe_code_multilingual sugiere cobertura de código y texto en varios idiomas.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Apple M5 Max con 128 GB de RAM, sobre `jundot/omlx` `main` (commit `89611ae`) y `mlx 0.32.5`:
+Mediciones publicadas por el autor en Apple M5 Max con 128 GB de memoria unificada, usando jundot/omlx main (commit 89611ae) y mlx 0.32.5:
 
-| Modo | Velocidad de decodificacion | Memoria pico | Notas |
+| Modo | Velocidad de decodificación | Memoria pico | Notas |
 |---|---:|---:|---|
-| Decodificacion greedy (MTP desactivado) | 61,7 – 62,5 tok/s | 58,74 GB | Razonamiento nativo con etiquetas think verificado |
-| Lightning MTP (profundidad 2) | 81,1 tok/s | 58,83 GB | Tasa de aceptacion del 58,1%, media de 2,15 tok/paso |
-| Lightning MTP (profundidad 3) | 77,8 tok/s | 58,83 GB | Tasa de aceptacion del 45,5%, media de 2,37 tok/paso |
-| Vision VQA (imagen 336×336) | 2,34 s totales (68 tok) | 58,8 GB | Identificacion correcta de color y forma con etiquetas think |
+| Decodificación greedy (MTP desactivado) | 61,7 – 62,5 tok/s | 58,74 GB | Razonamiento nativo con etiquetas think verificado |
+| Lightning MTP (profundidad 2) | 81,1 tok/s | 58,83 GB | Tasa de aceptación del 58,1%, media de 2,15 tok/paso |
+| Lightning MTP (profundidad 3) | 77,8 tok/s | 58,83 GB | Tasa de aceptación del 45,5%, media de 2,37 tok/paso |
+| VQA con visión (imagen 336×336) | 2,34 s totales (68 tokens) | 58,8 GB | Identificación correcta de color y forma con etiquetas think |
 
-- Tiempo de carga del checkpoint: 8,94 s (carga en frío en memoria unificada).
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Tiempo de carga del checkpoint: 8,94 s en carga en frío a memoria unificada. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: ~58,4 GB de RAM activa con visión y MTP activados; 58,74–58,83 GB de memoria pico medida en Apple M5 Max.
-- Tamaño en disco: 54,0 GiB (12 shards safetensors).
-- Hardware objetivo: Apple Silicon con 96 GB o 128 GB de memoria unificada (Mac de gama alta). Existe una variante oQ3h-mtp de 3 bits orientada a Mac de 64 GB (en proceso de subida, según el autor).
-- No se documenta compatibilidad con GPU NVIDIA (A100, H100, RTX 4090) ni con CUDA; el formato oMLX está orientado a Apple Silicon.
-- Opciones de despliegue: oMLX (`jundot/omlx` desde `main`, commit `89611ae` / PR `#6567` o posterior), con `omlx serve --model-dir ./models --port 8000`. Existe un checkpoint de solo texto para `ml-explore/mlx-lm` (PR `#2203`, `model_type: "nemochonk"`) en el repositorio NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP.
-- Latencia y throughput: decodificación de 61,7–81,1 tok/s; carga en frío de 8,94 s; VQA de 336×336 en 2,34 s.
-- Ajustes recomendados: `temperature` de 0,3 (código/razonamiento) a 0,7 (chat general), `max_context` hasta 262.144, `mtp_enabled: true`, `mtp_draft_tokens: 2` para máximo throughput en M5 Max.
+- VRAM/memoria unificada estimada: 58,4 GB de memoria activa (VLM + MTP) para la variante oQ4e; 50,0 GB para oQ3e; 38,7 GB para oQ2e.
+- GPU recomendadas: Apple Silicon con memoria unificada de 96 o 128 GB para oQ4e (Mac M5 Max medido); 64 GB para oQ3e; 48 o 64 GB para oQ2e.
+- Compatibilidad con GPU de consumo: no está soportada en GPU NVIDIA o AMD; el formato oMLX está orientado exclusivamente a Apple Silicon.
+- Opciones de despliegue: oMLX (jundot/omlx main, commit 89611ae o posterior, PR #6567), con comando omlx serve --model-dir ./models --port 8000. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 61,7–62,5 tok/s en greedy sin MTP; 81,1 tok/s con MTP profundidad 2; 77,8 tok/s con MTP profundidad 3; carga en frío de 8,94 s.
+- Ajustes recomendados: temperature 0,3 (coding/razonamiento) a 0,7 (chat general); mtp_enabled=true; mtp_draft_tokens=2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Velocidad / rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Uncensored-oQ4e-mtp (este) | 95B totales / 7B activos (no verificado) | 256K | 61,7–81,1 tok/s en M5 Max; 58,4 GB RAM | Mistral Research | Hugging Face (dsif2012) |
-| NemoChonk-Nano-95B-A7B-Uncensored-oQ3h-mtp | 95B totales / 7B activos (no verificado) | No disponible | No disponible | Mistral Research | Anunciado como "uploading" por el autor |
-| NemoChonk-Nano-95B-A7B-Uncensored (base sin cuantizar) | 95B totales / 7B activos (no verificado) | No disponible | No disponible | Mistral Research | Hugging Face (OpenUncensored) |
-| NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP (solo texto) | 95B totales / 7B activos (no verificado) | No disponible | No disponible | Mistral Research | Hugging Face (dsif2012) |
+| Modelo | Cuantización | Tamaño en disco | Memoria activa | Mac objetivo | Licencia |
+|---|---|---:|---:|---|---|
+| NemoChonk-Nano-95B-A7B-Uncensored-oQ4e-mtp (este) | oQ4e | 54,0 GiB | 58,4 GB | 96 / 128 GB | Mistral Research |
+| NemoChonk-Nano-95B-A7B-Uncensored-oQ3e-mtp | oQ3e | 47,0 GiB | 50,0 GB | 64 GB | Mistral Research |
+| NemoChonk-Nano-95B-A7B-Uncensored-oQ2e-mtp | oQ2e | 36,0 GiB | 38,7 GB | 48 / 64 GB | Mistral Research |
+| NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp | oQ4e | 54,5 GiB | 58,4 GB | 96 / 128 GB | Mistral Research |
+| NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP | MXFP4/MXFP8 | no disponible | no disponible | no disponible | Mistral Research |
 
-No se dispone de datos de benchmarks de calidad para comparar el rendimiento frente a modelos de otros autores; la comparativa se limita a variantes de la misma familia.
+Las variantes se diferencian por el nivel de cuantización (oQ4e, oQ3e, oQ2e), el modelo base (Uncensored frente a Preview) y el formato (oQ frente a MXFP4/MXFP8 para mlx-lm). Todas comparten la misma arquitectura 95B-A7B, el codificador Pixtral y el cabezal MTP. No se dispone de comparativas con modelos externos a la familia.
 
 ## Limitaciones y advertencias
 
-- Licencia Mistral Research: el uso comercial puede estar restringido; es necesario revisar el archivo `LICENSE.md` del repositorio antes de cualquier despliegue en producción.
-- Variante "Uncensored" (abliterada): las 72 ediciones residuales que reducen los mecanismos de rechazo pueden aumentar el riesgo de generar contenido inapropiado o no filtrado; no es adecuada para aplicaciones orientadas al público sin capas adicionales de moderación.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual ni benchmarks de calidad; el modelo puede generar información incorrecta con aparente seguridad.
-- Idiomas soportados no documentados: no hay lista oficial de idiomas; la calibración usa un conjunto multilingüe de código, pero se desconoce el rendimiento real en castellano u otros idiomas.
-- Dependencia de hardware Apple Silicon: el formato oQ4e y la librería oMLX están orientados a Apple Silicon; no hay soporte documentado para CUDA ni para GPUs NVIDIA.
-- Requisitos de memoria elevados: ~58,4 GB de RAM unificada excluye Mac de 64 GB o menos (salvo con la variante oQ3h-mtp, aún no disponible).
-- Dependencia de versiones concretas: requiere `jundot/omlx` desde `main` (commit `89611ae` / PR `#6567` o posterior); versiones anteriores pueden no cargar el modelo.
-- Recuento de parámetros no verificado: los 95B/7B provienen del nombre del modelo y no de un recuento verificado; no deben inferirse tamaños de pesos o VRAM a partir de esa cifra.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: comunidad muy reducida, sin validación independiente de los resultados reportados por el autor.
+- La licencia Mistral Research restringe el uso comercial; es imprescindible revisar LICENSE.md antes de cualquier despliegue en producción.
+- El modelo ha sido "abliterado" (72 ediciones residuales en BF16), lo que elimina o atenúa los mecanismos de rechazo; puede generar contenido inapropiado o inseguro sin filtros.
+- Riesgo de alucinación no cuantificado: no se han publicado evaluaciones de fidelidad ni benchmarks académicos.
+- Los idiomas soportados no están declarados, por lo que la cobertura multilingüe es incierta.
+- El recuento de parámetros (95B totales, 7B activos) procede del nombre del modelo y no está verificado.
+- El formato oQ4e requiere oMLX desde main (commit 89611ae o posterior); versiones anteriores no cargarán el checkpoint correctamente.
+- El consumo de 58,4 GB de memoria activa impide su ejecución en Macs de 64 GB o menos con esta cuantización.
+- La decodificación especulativa MTP puede degradar la calidad si la tasa de aceptación es baja; el autor recomienda profundidad 2 para mayor throughput.
+- No se dispone de información sobre sesgos conocidos, datos de entrenamiento ni composición del dataset.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-oQ4e-mtp
-- Modelo base sin cuantizar: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Modelo base original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Checkpoint de solo texto para mlx-lm: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP
+- Hugging Face: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-oQ4e-mtp
+- Modelo base Uncensored: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Modelo base Preview: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Colección de la familia oMLX oQ: https://huggingface.co/collections/dsif2012/nemochonk-nano-95b-a7b-mlx-mtp-6b24355420354b8287418de9
+- Variante oQ3e: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-oQ3e-mtp
+- Variante oQ2e: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-oQ2e-mtp
+- Variante Preview oQ4e: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp
+- Variante Preview oQ3e: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-oQ3e-mtp
+- Variante Preview oQ2e: https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-oQ2e-mtp
+- Checkpoints MXFP4/MXFP8 (Uncensored): https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Uncensored-MLX-MXFP4-MXFP8-MTP
+- Checkpoints MXFP4/MXFP8 (Preview): https://huggingface.co/dsif2012/NemoChonk-Nano-95B-A7B-Preview-MLX-MXFP4-MXFP8-MTP
 - Repositorio oMLX: https://github.com/jundot/omlx
-- PR de mlx-lm relacionado: https://github.com/ml-explore/mlx-lm/pull/2203
+- Pull request mlx-lm #2203: https://github.com/ml-explore/mlx-lm/pull/2203

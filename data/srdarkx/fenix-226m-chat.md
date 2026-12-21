@@ -2,90 +2,91 @@
 
 ## Resumen
 
-Fénix-226M-Chat es un modelo de lenguaje experimental de 226,2 millones de parámetros desarrollado por SrDarkX, presentado como el primer miembro de la familia Fénix: una línea de modelos entrenados íntegramente desde cero en español, sin partir de pesos preentrenados en inglés. Emplea una arquitectura Llama (`LlamaForCausalLM`) con tokenizador BPE byte-level propio de 32 768 tokens, dimensionado para español (unas 4,05 caracteres por token), y un preentrenamiento desde inicialización aleatoria sobre 3,77 mil millones de tokens procedentes de FineWeb-2 (spa_Latn), Wikipedia en español y código abierto.
+Fénix-226M-Chat es un modelo de lenguaje de 226,2 millones de parámetros desarrollado por SrDarkX, presentado como el primer miembro experimental de la familia Fénix: modelos entrenados íntegramente desde cero en español, sin partir de pesos preentrenados de terceros. Emplea la arquitectura Llama (`LlamaForCausalLM`) con tokenizador BPE byte-level propio de 32.768 tokens, diseñado específicamente para español (aproximadamente 4,05 caracteres por token).
 
-Sobre esa base se aplicó un ajuste supervisado conversacional (SFT) combinando un dataset propio en español latinoamericano con conversaciones en español de OpenAssistant oasst1 y oasst2. El resultado es un modelo pequeño, con contexto de 2048 tokens, pensado como prueba de concepto de entrenamiento completo desde cero en castellano y como base ligera para fine-tuning en tareas acotadas, no como asistente de propósito general.
+El modelo se preentrenó desde pesos aleatorios sobre 3,77 mil millones de tokens procedentes de FineWeb-2 (spa_Latn), Wikipedia en español y código abierto (codeparrot-clean), y después recibió un ajuste conversacional supervisado (SFT) combinando el dataset propio `SrDarkX/dataset-es-latam-v1` con conversaciones en español de OpenAssistant (oasst1 y oasst2). Su relevancia radica en ser una prueba de concepto reproducible y con licencia Apache 2.0 de entrenamiento completo desde cero para un idioma distinto del inglés, además de servir como base ligera para fine-tuning en tareas acotadas.
 
-Su relevancia actual es doble: por un lado, demuestra que es viable entrenar un modelo de lenguaje completo en español con recursos modestos y publicarlo con licencia Apache 2.0; por otro, ofrece un artefacto reproducible (pesos safetensors y GGUF Q8_0 de unos 230 MB) que cabe en cualquier equipo y sirve para experimentar con tokenizadores, pipelines de SFT y despliegue en CPU. No obstante, el propio autor advierte de que su conocimiento del mundo, razonamiento y generación de código son muy limitados.
+Con un contexto de 2.048 tokens y un tamaño que cabe en cualquier máquina, el modelo está orientado a experimentación, docencia e investigación sobre entrenamiento de LLM en español, no a uso como asistente de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Llama (`LlamaForCausalLM`): RoPE, SwiGLU, RMSNorm, GQA |
-| Parametros totales | 226 201 472 (226,2 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | GGUF Q8_0 publicado; safetensors en fp16/fp32 para transformers (otras cuantizaciones no documentadas) |
-| Idiomas soportados | es (español) |
+| Parametros totales | 226.201.472 (226,2 M), `tie_word_embeddings=False` |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | GGUF `Q8_0` incluido en el repositorio; otros tipos no disponibles |
+| Idiomas soportados | Español (`es`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF (Q8_0) |
-| Dimensiones internas | hidden_size 896, 20 capas, 14 cabezas de atencion (2 KV), intermediate_size 2432 |
-| Tokenizador | BPE byte-level propio, 32 768 tokens |
-| Preentrenamiento | 3,77 B tokens desde pesos aleatorios |
-| Datos de preentrenamiento | FineWeb-2 (spa_Latn), Wikipedia (es), codeparrot-clean |
-| Post-entrenamiento | SFT conversacional (dataset-es-latam-v1 + OpenAssistant oasst1/oasst2) |
-| Formato de chat | ChatML con etiquetas im_start/im_end y system prompt por defecto |
-| Tamano del repo | 2,3 GB |
+| Formato de pesos | safetensors (transformers) y GGUF (`Fenix-226M-Chat-Q8_0.gguf`, ~230 MB) |
+
+Dimensiones internas: `hidden_size=896`, 20 capas, 14 cabezas de atención (2 cabezas KV por GQA), `intermediate_size=2432`. Tokenizador BPE byte-level propio de 32.768 tokens. Tamano del repositorio: 1,1 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura decoder-only de Llama en su variante compacta: 20 capas transformer con atención de múltiples cabezas agrupadas (GQA, 14 cabezas de consulta y 2 de clave/valor), embeddings rotatorios (RoPE), activación SwiGLU y normalización RMSNorm. Con `hidden_size=896` e `intermediate_size=2432`, y con `tie_word_embeddings=False` (embeddings de entrada y salida separados), el recuento total asciende a 226,2 M de parámetros. El tokenizador es un BPE byte-level entrenado específicamente para español, con un vocabulario de 32 768 tokens y una ratio aproximada de 4,05 caracteres por token.
+La arquitectura es un transformer causal denso de tipo Llama, con atención de consulta agrupada (GQA, 14 cabezas de consulta y 2 de clave/valor), normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). No usa mezcla de expertos ni mecanismos híbridos: es un transformer estándar de 20 capas y 896 dimensiones ocultas.
 
-El preentrenamiento se realizó desde inicialización aleatoria sobre 3,77 mil millones de tokens, una cantidad muy inferior a los presupuestos habituales (decenas o cientos de miles de millones de tokens) para modelos de este tamaño según las leyes de escalado. La mezcla combina texto web en español latinoamericano (FineWeb-2 spa_Latn), Wikipedia en español y código limpio (codeparrot-clean). Posteriormente se aplicó un ajuste supervisado conversacional en español con el dataset propio es-latam-v1 y las porciones en español de OpenAssistant oasst1 y oasst2. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa; el autor recomienda parámetros de muestreo conservadores (temperatura 0,3-0,4, top_p 0,9, repetition_penalty 1,15-1,18) para mitigar bucles de repetición.
+El preentrenamiento se realizó desde inicialización aleatoria sobre 3,77 B tokens, una cantidad muy por debajo de lo habitual en modelos de este tamaño (que suelen requerir decenas de miles de millones de tokens para converger), lo que explica su limitado conocimiento del mundo. Las fuentes de datos fueron FineWeb-2 (subconjunto `spa_Latn`), Wikipedia en español y `codeparrot-clean` para código abierto. El post-entrenamiento consistió en un SFT conversacional en español con `SrDarkX/dataset-es-latam-v1` y las conversaciones en español de OpenAssistant oasst1 y oasst2 (Apache 2.0). No se documenta RLHF, DPO ni ninguna innovación técnica adicional como decodificación especulativa o atención lineal.
+
+El formato de chat es ChatML, con plantilla de chat que inserta por defecto el mensaje de sistema "Eres Fénix, un asistente útil en español." cuando no se proporciona uno.
 
 ## Capacidades
 
-- Generación de texto en español gramaticalmente fluido en interacciones cortas y saludos.
-- Conversación multi-turno básica mediante plantilla ChatML con mensaje de sistema por defecto.
-- Respuesta con latencia muy baja: el GGUF Q8_0 ocupa unos 230 MB y supera los 100 tokens/s en CPU de escritorio convencional según el autor.
-- Punto de partida para fine-tuning en tareas acotadas (clasificación, extracción simple, pruebas locales).
-- Capacidad multilingüe: únicamente español; no se declaran otros idiomas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Visión, audio o modo de razonamiento explícito (thinking): no disponible.
+- Generación de texto en español gramaticalmente fluido para interacciones cortas y saludos.
+- Conversación multi-turno básica mediante plantilla ChatML (con degradación a partir de varios turnos).
+- Capacidad de seguir instrucciones simples gracias al ajuste SFT.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene modo de razonamiento extendido (thinking), visión, audio ni otras modalidades.
+- Multilingüe: no; está entrenado y orientado únicamente a español.
+- Razonamiento, matemáticas y código: capacidades muy limitadas según el propio autor.
 
 ## Casos de uso
 
-- Prueba de concepto de entrenamiento desde cero en español: sirve para reproducir y estudiar el pipeline completo (tokenizador BPE propio, preentrenamiento de 3,77 B tokens y SFT) en un equipo de gama alta de consumo, dado su tamaño de 226 M de parámetros.
-- Generación de texto corto con latencia mínima en CPU: con el GGUF Q8_0 (~230 MB) puede embeberse en aplicaciones de escritorio o servidores modestos para autocompletar frases o generar respuestas breves a más de 100 tokens/s.
-- Base para fine-tuning de clasificación o extracción simple: al ser un modelo pequeño y con licencia Apache 2.0, es adecuado para adaptarlo con datos propios a tareas estrechas (etiquetado de textos, extracción de entidades sencillas) sin grandes requisitos de GPU.
-- Prototipado de interfaces conversacionales: permite validar plantillas ChatML, flujos de mensajes de sistema y parámetros de muestreo antes de migrar a modelos mayores.
-- Evaluación de tokenizadores en español: su vocabulario de 32 768 tokens y ratio de 4,05 caracteres/token lo convierten en banco de pruebas para comparar eficiencia de tokenización frente a tokenizadores multilingües.
-- Docencia y experimentación académica: al estar entrenado desde cero y documentado, es útil para ilustrar el efecto del presupuesto de tokens y del tamaño en las capacidades emergentes de un modelo.
-- Despliegue local en entornos sin GPU: mediante llama.cpp o llama-server (`llama-server -m Fenix-226M-Chat-Q8_0.gguf -c 2048 --jinja`) en portátiles y mini-PC.
+- Prueba de concepto de entrenamiento desde cero en español: sirve para reproducir y estudiar el pipeline completo (tokenizador propio, preentrenamiento y SFT) en un entorno de recursos reducidos, con 3,77 B tokens y 226 M de parámetros.
+- Fine-tuning en tareas acotadas de clasificación o extracción simple: al ser pequeño y con licencia Apache 2.0, puede adaptarse con pocos recursos a tareas de etiquetado, extracción de entidades o clasificación de texto en español.
+- Docencia e investigación sobre tokenización en español: su tokenizador BPE propio de 32.768 tokens y ~4,05 caracteres por token permite analizar el impacto de la tokenización específica de idioma frente a tokenizadores multilingües.
+- Despliegue local en CPU para pruebas de latencia: el GGUF `Q8_0` (~230 MB) se ejecuta con llama.cpp a más de 100 tokens/s en hardware de escritorio convencional, útil para validar pipelines de inferencia.
+- Generación de respuestas cortas en entornos sin GPU: con ~230 MB en RAM en `Q8_0`, puede integrarse en prototipos de chat o demos educativas en máquinas modestas.
+- Evaluación comparativa de bases pequeñas en español: como referencia para medir el efecto de escalar a la siguiente versión de la familia (Fenix-500M-Instruct, en entrenamiento).
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El autor no reporta métricas de MMLU, HumanEval, GSM8K ni similares. El único dato de rendimiento documentado es la velocidad de inferencia en CPU con llama.cpp y GGUF `Q8_0`: más de 100 tokens/s en hardware de escritorio convencional.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp16 para los pesos safetensors (226 M de parámetros), más memoria para el contexto de 2048 tokens; en GGUF Q8_0 unos 230 MB de RAM.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; no se requiere A100 ni H100. Una RTX 4090 o una GPU de gama media ejecutan el modelo con holgura.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: transformers (con `LlamaForCausalLM`), llama.cpp / llama-server con el GGUF Q8_0, y por los tags del repo también text-generation-inference y endpoints compatibles.
-- Latencia y throughput: el autor reporta más de 100 tokens/s en CPU de escritorio convencional con Q8_0; no se documentan cifras en GPU.
+- VRAM estimada para inferencia: en float16, aproximadamente 450 MB de pesos (226 M parámetros × 2 bytes); en GGUF `Q8_0`, ~230 MB.
+- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM libre es suficiente; el modelo no requiere A100, H100 ni RTX 4090. Funciona en GPUs de gama baja y en CPU.
+- Cabe en cualquier GPU de consumo, incluidas integradas, y en CPU con llama.cpp.
+- Opciones de despliegue: `transformers` (con `LlamaForCausalLM`), llama.cpp / `llama-server` con el GGUF incluido, y text-generation-inference (el repositorio está marcado como compatible con endpoints).
+- Latencia y throughput: más de 100 tokens/s en CPU con `Q8_0` según el autor; no se documentan cifras en GPU.
+- Configuración de generación recomendada por el autor: `temperature=0.4`, `top_p=0.9`, `repetition_penalty=1.18`, `max_new_tokens=160`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Fenix-226M-Chat | 226,2 M | 2048 | Apache 2.0 | Hugging Face (safetensors + GGUF Q8_0) | Entrenado desde cero en español; capacidades limitadas segun el autor |
-| Fenix-500M | ~497 M | no disponible | no disponible | En entrenamiento (no publicado) | Misma familia, mayor escala y presupuesto de tokens |
-| SmolLM2-135M | 135 M | 8192 | Apache 2.0 | Hugging Face | Modelo pequeño multilingüe de referencia; comparación de tamano y contexto, sin datos de rendimiento comparables en la informacion disponible |
-| Qwen2.5-0.5B | ~494 M | 32 768 | Apache 2.0 | Hugging Face | Alternativa de escala superior con contexto mucho mayor; no se dispone de comparación de rendimiento en la informacion proporcionada |
+| Fenix-226M-Chat | 226,2 M | 2.048 | es | Apache 2.0 | Entrenado desde cero en español, 3,77 B tokens, GGUF Q8_0 |
+| Fenix-500M-Instruct | 489,29 M | no disponible | es | no disponible | En entrenamiento según la model card (~10,5 B tokens) |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+
+No se dispone de benchmarks ni de modelos comparables documentados en la información proporcionada; la única referencia directa es la propia familia Fénix.
 
 ## Limitaciones y advertencias
 
-- No es un asistente de propósito general: con 226 M de parámetros y 3,77 B tokens de preentrenamiento, su conocimiento del mundo es muy limitado y alucina con frecuencia ante preguntas abiertas o técnicas.
-- Falla en aritmética, lógica y programación real; no debe confiarse en sus respuestas factuales ni en el código que genere.
-- Inestabilidad en conversaciones largas: tras varios turnos puede entrar en bucles de repetición o perder el hilo; se recomienda temperatura 0,3-0,4 y repetition_penalty >= 1,15.
-- Contexto reducido (2048 tokens), lo que limita el uso con documentos largos o historiales extensos.
-- Solo soporta español; no se declaran capacidades multilingües.
-- No está diseñado para uso en producción ni para consultas médicas, legales o financieras.
-- Riesgo de sesgos heredados de los datos de preentrenamiento (web en español latinoamericano, Wikipedia y código) y del dataset conversacional; no se documenta ninguna evaluación de sesgos.
-- La licencia Apache 2.0 permite uso comercial, pero las limitaciones técnicas hacen desaconsejable su despliegue en producción sin fine-tuning específico y evaluación previa.
+- Conocimiento del mundo muy limitado: 226 M de parámetros y 3,77 B tokens de preentrenamiento implican alucinaciones frecuentes ante preguntas abiertas o técnicas.
+- Razonamiento, matemáticas y código: falla en aritmética, lógica y programación real; no debe confiarse en sus respuestas factuales ni en el código generado.
+- Estabilidad conversacional: tras varios turnos puede entrar en bucles de repetición o perder el hilo; se recomienda temperatura baja (0,3–0,4) y `repeat-penalty` mayor o igual que 1,15.
+- Contexto corto: 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Monolingüe: solo español; no se garantiza un comportamiento correcto en otros idiomas.
+- No apto para producción ni para consultas médicas, legales o financieras, según el propio autor.
+- Sin tool calling, sin agentes y sin modo de razonamiento; no cubre casos de uso que requieran esas capacidades.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero el modelo no está diseñado ni validado para producción.
+- Sesgos conocidos: no documentados en la información disponible; al entrenarse con FineWeb-2 y Wikipedia en español, es previsible que herede sesgos de esas fuentes, aunque no se cuantifican.
 
 ## Enlaces
 
@@ -93,7 +94,4 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 - Dataset propio: https://huggingface.co/datasets/SrDarkX/dataset-es-latam-v1
 - OpenAssistant oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1
 - OpenAssistant oasst2: https://huggingface.co/datasets/OpenAssistant/oasst2
-- FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- codeparrot-clean: https://huggingface.co/datasets/codeparrot/codeparrot-clean
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Papers, blogs y demos adicionales: no disponible
+- GGUF incluido en el repositorio: `Fenix-226M-Chat-Q8_0.gguf` (~230 MB)

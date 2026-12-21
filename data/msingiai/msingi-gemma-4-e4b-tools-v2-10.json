@@ -5,7 +5,7 @@
   "author": "msingiai",
   "url": "https://huggingface.co/msingiai/Msingi-Gemma-4-E4B-Tools-v2.10",
   "created_at": "2026-12-20T18:47:53.000Z",
-  "updated_at": "2026-12-20T19:01:13.000Z",
+  "updated_at": "2026-12-20T20:08:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "msingiai/Msingi-Gemma-4-E4B",
+  "renamed_at": "2026-12-21T11:39:43.380Z",
   "benchmarks": [],
   "sources": []
 }

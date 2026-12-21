@@ -2,94 +2,103 @@
 
 ## Resumen
 
-ZQN-12B es un modelo de lenguaje causal bilingüe (arabe e ingles) publicado por ZAQERIS AI, un grupo de investigacion independiente con sede en El Cairo. No se trata de un modelo entrenado desde cero: es un ajuste fino de DeepSeek-R1-Distill-Qwen-14B (licencia MIT), a su vez derivado de Qwen2.5-14B (Apache-2.0), al que se le han anadido adaptadores de bajo rango DVMU, un bloque residual LTBDD antes de la cabeza de salida y un prenormalizador de prompts basado en reglas. El autor reconoce explicitamente en la model card que una version anterior la describia erroneamente como entrenada desde cero.
+ZQN-12B es un modelo de lenguaje causal solo de texto publicado por ZAQERIS AI (grupo de investigación independiente con sede en El Cairo, Egipto). No se trata de un modelo entrenado desde cero: es un ajuste fino de `deepseek-ai/DeepSeek-R1-Distill-Qwen-14B` (a su vez derivado de Qwen2.5-14B) al que se han añadido adaptadores de bajo rango DVMU, un bloque residual LTBDD de 21,02 M de parámetros antes de `lm_head`, un pre-normalizador de prompts basado en reglas y una compresión propietaria denominada ZAQERIS M3-GPTQ.
 
-El modelo conserva la arquitectura transformer densa del base (48 capas, `d_model` 5120, 40 cabezas de atencion y 8 de KV, `head_dim` 128) con una ventana de contexto nativa de 131.072 tokens ampliable a 262.144 mediante YaRN. Su principal aportacion tecnica es la compresion ZAQERIS M3-GPTQ a 3,2484 bits por peso, que reduce el peso en disco a 6,479 GiB a partir de 15,55B parametros fisicos totales (14,77B de nucleo denso mas 0,75B de adaptadores DVMU y 21,02M del bloque LTBDD).
+El modelo mantiene la arquitectura densa de 48 capas del modelo base (d_model = 5120, intermediate_size = 13824, 40 cabezas de consulta y 8 de KV, head_dim = 128) con una ventana de contexto nativa de 131 072 tokens, ampliable a 262 144 mediante YaRN. Su interés principal reside en la combinación de razonamiento bilingüe árabe-inglés, un esquema de compresión agresivo (3,2484 bits por peso, 6,479 GiB en disco) y mecanismos deterministas de autocorrección y deliberación incluidos en el código de modelado.
 
-El nombre "12B" es historico y no refleja el tamano real. El interes actual del modelo reside en su propuesta de compresion agresiva con cuantizacion vectorial residual de 8 dimensiones y en sus mecanismos de autocorreccion y razonamiento dialectico, aunque su adopcion es todavia muy limitada (785 descargas y 1 like en el momento de la consulta).
+La nomenclatura "12B" es histórica: el núcleo denso conserva los 14,77 B de parámetros del modelo base, y el total físico asciende a 15,55 B. El modelo se distribuye bajo licencia Apache 2.0 para las adiciones de ZAQERIS, con los términos MIT y Apache 2.0 de los modelos upstream vigentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal (familia Qwen2.5), 48 capas, `d_model` 5120, `intermediate_size` 13824, 40 cabezas de atencion / 8 de KV, `head_dim` 128 |
-| Parametros totales | 15.546.031.104 (15,55B): 14,77B de nucleo denso + 0,75B DVMU + 21,02M LTBDD |
-| Parametros activos | No aplica (modelo denso; el predecesor ZAQERIS-AXIOM si era MoE disperso) |
-| Longitud de contexto | 131.072 tokens nativos; 262.144 con YaRN (`m_scale` = 1,069315) |
-| Tipos de cuantizacion | ZAQERIS M3-GPTQ a 3,2484 bpw (RVQ 8D 3x8b + Block-Hadamard g=128 + OBQ salience 0,5 % / 0,4 % en `lm_head` + Cholesky por bloques de 8 + normalizacion por filas); `embed_tokens` en INT8 con offload a CPU; adaptadores DVMU en INT4 G64 |
-| Idiomas soportados | Arabe, ingles y multilingue (segun etiquetas del repositorio) |
-| Licencia | Apache-2.0 para las aportaciones de ZAQERIS; se mantienen los terminos MIT de DeepSeek y Apache-2.0 de Qwen |
-| Formato de pesos | Safetensors (5 shards, 6.957.289.320 bytes, 6,479 GiB); requiere `custom_code` y `transformers` |
-| Tokenizer | Qwen2 BPE del modelo base, `vocab_size` = 152.064, con etiquetas think y tokens `<｜User｜>` / `<｜Assistant｜>` |
-| Parametros reales en safetensors | 6.673.532.772 (segun metadatos de Hugging Face) |
+| Arquitectura | Transformer causal denso (Qwen2.5-14B: 48 capas, d_model 5120, intermediate_size 13824, 40 cabezas de consulta / 8 de KV, head_dim 128) con adaptadores DVMU de bajo rango y bloque residual LTBDD |
+| Parametros totales | 15 546 031 104 (15,55 B): 14,77 B de núcleo denso + 0,75 B de adaptadores DVMU + 21,02 M de LTBDD |
+| Parametros activos | No aplica (modelo denso; la etiqueta "elastic-moe" aparece en los tags pero la model card describe un núcleo denso) |
+| Longitud de contexto | 131 072 tokens nativos (128K); 262 144 tokens (256K) extendidos mediante YaRN con m_scale = 1,069315 |
+| Tipos de cuantizacion | ZAQERIS M3-GPTQ (3x8b 8D RVQ + Block-Hadamard g=128 + OBQ salience 0,5 % / 0,4 % en lm_head + Block-8 Cholesky + normalización por filas), 3,2484 bpw; embed_tokens en INT8 con offload a CPU; adaptadores DVMU en INT4 G64 |
+| Idiomas soportados | Árabe (ar), inglés (en) y multilingüe (según metadatos del Hub) |
+| Licencia | Apache 2.0 para las adiciones de ZAQERIS; MIT (DeepSeek) y Apache 2.0 (Qwen) para los componentes upstream |
+| Formato de pesos | Safetensors (5 shards, 6 957 289 320 bytes, 6,479 GiB); requiere `custom_code` y `trust_remote_code` |
+| Tokenizador | Qwen2 BPE del modelo base (vocab_size = 152 064), con tokens especiales estándar, incluidas etiquetas think |
+| Tamano del repositorio | 10,1 GB |
+| Modelo base | deepseek-ai/DeepSeek-R1-Distill-Qwen-14B (finetune) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only denso identico en esencia al de Qwen2.5-14B: 48 capas con atencion multi-cabeza con KV compartidas (40 cabezas de consulta y 8 de clave-valor), dimension de modelo 5120 y dimension intermedia 13824. Sobre esa base, ZAQERIS anade bloques adaptadores de bajo rango DVMU (0,75B parametros) y un cuello de botella residual LTBDD de 21,02M parametros situado justo antes de `lm_head`, ademas de un prenormalizador de prompts basado en reglas que corrige erratas comunes y rechaza cadenas de texto corruptas.
+ZQN-12B parte de DeepSeek-R1-Distill-Qwen-14B, un transformer causal denso de 48 capas derivado de Qwen2.5-14B. Sobre esa base, ZAQERIS AI añade tres componentes: adaptadores de bajo rango DVMU (0,75 B de parámetros), un bloque residual de cuello de botella LTBDD de 21,02 M de parámetros situado antes de `lm_head` que actúa como motor de deliberación, y un pre-normalizador de prompts basado en reglas que incluye una tabla `COMMON_CORRECTIONS`, una regla de corrección de sufijo `خ->ك` y mecanismos de rechazo de cadenas corruptas. Este último se probó con 10/10 aciertos en un fichero de pruebas unitarias de 10 casos.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en las aportaciones de ZAQERIS. El modelo hereda el entrenamiento de destilacion de razonamiento de DeepSeek-R1-Distill-Qwen-14B. La innovacion tecnica destacable es el esquema de compresion M3-GPTQ: cuantizacion vectorial residual de 8 dimensiones con tres etapas de 8 bits, rotacion Block-Hadamard con grupo 128, seleccion de pesos salientes mediante OBQ al 0,5 %, descomposicion de Cholesky por bloques de 8 y normalizacion por filas, que alcanza 3,2484 bits por peso. El autor declara que el modelo no esta pensado para inferencia directa (`inference: false` en la model card).
+La compresión se realiza con ZAQERIS M3-GPTQ, una técnica propietaria que combina cuantización vectorial residual (3x8b 8D RVQ), transformadas Block-Hadamard con grupo 128, selección de saliencia OBQ (0,5 %, y 0,4 % en `lm_head`), descomposición de Cholesky por bloques de 8 y normalización por filas, alcanzando 3,2484 bpw. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO sobre el ajuste fino. Tampoco se documenta el proceso de calibración de la cuantización.
 
 ## Capacidades
 
-- Generacion de texto causal bilingue en arabe e ingles, con formato de razonamiento paso a paso mediante etiquetas think.
-- Razonamiento matematico y de codigo heredado de la destilacion de DeepSeek-R1 sobre Qwen2.5-14B.
-- Emision de llamadas a herramientas en marcado XML estructurado (`<call .../>` y `<plan ...>`) que un orquestador externo puede parsear.
-- Caja de herramientas local opcional que implementa unicamente `sh`, `linux_diag`, `read_file`, `write_file` y `search`; navegador, correo, busqueda web y multimedia requieren un host externo.
-- Motor de autocorreccion determinista basado en reglas y tabla de sustituciones (`COMMON_CORRECTIONS`, regla de sufijo `خ` a `ك` y rechazo de cadenas corruptas), validado en 10 casos unitarios.
-- Motor de deliberacion LTBDD integrado en el codigo de modelado.
-- Capacidades multilingues adicionales segun la etiqueta `multilingual`, sin detalle en la model card.
-- No se declaran capacidades de vision, audio ni modo thinking extendido mas alla del formato de etiquetas heredado.
+- Generación de texto y razonamiento paso a paso en árabe e inglés, con formato de razonamiento mediante etiquetas think.
+- Razonamiento matemático y generación de código (heredados del ajuste fino de DeepSeek-R1 sobre Qwen2.5-14B).
+- Llamada a herramientas mediante marcado XML estructurado (`<call .../>` y `<plan ...>`), parseable por un host externo o por el toolbox local incluido.
+- Toolbox local opcional con herramientas `sh`, `linux_diag`, `read_file`, `write_file` y `search`; las herramientas de navegador, correo, búsqueda web y medios requieren un orquestador externo.
+- Motor de autocorrección determinista basado en reglas y tablas de búsqueda, orientado a robustez frente a erratas en la entrada.
+- Motor de deliberación LTBDD integrado en el código de modelado.
+- Soporte multilingüe declarado en los metadatos, aunque la model card solo documenta capacidades efectivas en árabe e inglés.
+- Capacidad de agente multi-paso mediante el marcado de planificación y llamadas a herramientas.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido en ingles y arabe: el modelo puede generar cadenas de razonamiento paso a paso con etiquetas think y resolver problemas de varios pasos, aprovechando la destilacion de DeepSeek-R1 y la ventana de 128K tokens para incluir enunciados y contexto extensos.
-- Generacion y revision de codigo en pipelines de CI/CD: la emision de llamadas estructuradas `<call .../>` permite integrarlo en un orquestador que ejecute herramientas locales de diagnostico (`linux_diag`, `read_file`) para analizar fallos de build y proponer parches.
-- Atencion al cliente bilingue en arabe e ingles: con 131.072 tokens de contexto puede mantener conversaciones multi-turno con historial largo y documentacion de producto adjunta, y el prenormalizador de erratas mejora la robustez ante entradas mal escritas.
-- Despliegue en hardware modesto: gracias a la compresion a 3,2484 bpw y 6,479 GiB en disco, es viable en GPUs de consumo con 8-12 GB de VRAM, lo que permite prototipado local de asistentes de razonamiento sin infraestructura de centro de datos.
-- Agente local de diagnostico de sistemas: combinado con la caja de herramientas incluida (`sh`, `linux_diag`, `search`), puede inspeccionar logs, ejecutar comandos de diagnostico y resumir hallazgos en un flujo de varios pasos supervisado por un host.
-- Normalizacion y limpieza de prompts en arabes: el motor de autocorreccion basado en reglas puede usarse como preprocesador determinista antes de enviar consultas a otro modelo mayor, corrigiendo erratas frecuentes y descartando entradas corruptas.
-- Investigacion sobre cuantizacion extrema: el esquema M3-GPTQ y su paper tecnico sirven como referencia reproducible para estudiar el impacto de 3,25 bpw en modelos de 14B, con pesos publicados y notebook de verificacion.
+- Atención al cliente en árabe e inglés: el modelo puede mantener conversaciones multi-turno con hasta 131 072 tokens de contexto nativo, lo que permite incluir historiales largos y documentación de producto sin truncar.
+- Asistentes de razonamiento matemático en educación: el formato de razonamiento con etiquetas think permite mostrar el desarrollo paso a paso, útil en tutorización y generación de explicaciones verificables.
+- Generación de código asistida en entornos con recursos limitados: con 6,479 GiB en disco y cuantización de 3,2484 bpw, el modelo cabe en GPUs de consumo de gama alta, lo que facilita su despliegue en estaciones de trabajo de desarrollo.
+- Agentes locales con acceso a ficheros y shell: el marcado `<call .../>` y el toolbox local (`read_file`, `write_file`, `search`, `sh`, `linux_diag`) permiten construir agentes de automatización de tareas en máquinas locales sin orquestador externo para esas herramientas.
+- Normalización y corrección de entradas en árabe: el pre-normalizador basado en reglas y la tabla `COMMON_CORRECTIONS` son adecuados para pipelines de preprocesado de texto árabe con erratas frecuentes.
+- Procesamiento de documentos largos bilingües: la extensión YaRN a 262 144 tokens permite resumir o extraer información de contratos, informes o expedientes extensos en árabe e inglés.
+- Investigación sobre compresión de modelos: el modelo sirve como referencia reproducible de la técnica M3-GPTQ para estudiar el impacto de la cuantización a 3,2484 bpw en tareas de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card reporta resultados parciales de la etapa 3 con la referencia de 40 capas:
+
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| HumanEval | 15,24 % | Referencia de 40 capas, etapa 3 |
+| GSM8K | 19,00 % | 100 tareas |
+
+No se han publicado en la información disponible resultados de MMLU, MMLU-Pro, MATH, ni comparativas con el modelo base sin comprimir. Los valores reportados son sustancialmente inferiores a los típicos de DeepSeek-R1-Distill-Qwen-14B, lo que sugiere una degradación significativa asociada al checkpoint temprano o a la compresión, aunque la model card no cuantifica la contribución de cada factor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 7-8 GB para los pesos comprimidos a 3,2484 bpw, mas overhead de activaciones y cache KV; con contexto de 128K la cache KV crece de forma significativa (48 capas, 8 cabezas KV, `head_dim` 128) y puede requerir decenas de GB adicionales en contextos muy largos.
-- El `embed_tokens` se descarga a CPU en INT8, lo que reduce la VRAM pero anade latencia por transferencia.
-- GPU recomendadas: RTX 4090 (24 GB) para contexto largo, RTX 4080/4070 Ti (12-16 GB) para contexto moderado, A100/H100 para despliegues con contexto completo de 256K y concurrencia.
-- Cabe en GPUs de consumo de 8-12 GB con contexto corto; no se garantiza en GPUs de 6 GB o menos.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (requiere `custom_code`); no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible, y la model card marca `inference: false`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6,5-7 GiB para los pesos comprimidos en M3-GPTQ, más la caché KV. Con 131 072 tokens de contexto y 8 cabezas KV de dimensión 128, la caché KV en FP16 ronda los 32 GiB para el contexto completo, por lo que el contexto largo exige GPUs de datacenter o cuantización de la caché.
+- GPU recomendadas: A100 40/80 GB o H100 para contexto completo de 128K-256K; RTX 4090 (24 GB) para contextos moderados (decenas de miles de tokens); RTX 3090 o 4080 para contextos cortos.
+- Cabe en GPU de consumo: sí, en RTX 4090, 3090 y 4080 para contextos cortos o medios, dado el tamaño comprimido de 6,479 GiB.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (el modelo usa `custom_code` y `inference: false` en la model card); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el formato M3-GPTQ propietario probablemente requiera el código de modelado del repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ZQN-12B | 15,55B fisicos (14,77B nucleo) | 128K nativo / 256K YaRN | Apache-2.0 + MIT/Apache-2.0 upstream | Hugging Face, `custom_code` | Compresion M3-GPTQ a 3,2484 bpw, 6,48 GiB |
-| DeepSeek-R1-Distill-Qwen-14B | 14,77B | 128K (heredado de Qwen2.5) | MIT | Hugging Face, ampliamente soportado | Modelo base; sin compresion propietaria |
-| Qwen2.5-14B | 14,77B | 128K | Apache-2.0 | Hugging Face, ecosistema maduro | Base original; soporte nativo en vLLM, llama.cpp, Ollama |
-| ZAQERIS-AXIOM (predecesor) | 79,43B total / 12,39B activos | No disponible | No disponible | Repositorio del autor | MoE disperso de 36 capas, M3 a 3,16 bpp |
+| ZQN-12B | 15,55 B (denso + adaptadores) | 128K nativo / 256K YaRN | Apache 2.0 (adiciones) + MIT/Apache 2.0 upstream | Hugging Face, requiere `trust_remote_code` | Compresión M3-GPTQ a 3,2484 bpw; HumanEval 15,24 %, GSM8K 19,00 % |
+| DeepSeek-R1-Distill-Qwen-14B | 14,77 B | 131 072 tokens | MIT | Hugging Face | Modelo base; sin compresión propietaria; benchmarks superiores a los reportados para ZQN-12B |
+| Qwen2.5-14B | 14,77 B | 131 072 tokens | Apache 2.0 | Hugging Face | Modelo original upstream; sin ajuste de razonamiento R1 |
+| Qwen2.5-14B-Instruct | 14,77 B | 131 072 tokens | Apache 2.0 | Hugging Face | Alternativa instructiva con soporte estándar en vLLM y llama.cpp |
+
+No se dispone de datos de benchmarks del modelo base en la información proporcionada para establecer una comparación numérica directa.
 
 ## Limitaciones y advertencias
 
-- El modelo no fue entrenado desde cero; la model card corrige una afirmacion anterior en ese sentido. Cualquier evaluacion debe partir de DeepSeek-R1-Distill-Qwen-14B como referencia.
-- El nombre "12B" no corresponde al tamano real (15,55B fisicos); puede inducir a error en comparaciones.
-- Los metadatos de Hugging Face reportan 6.673.532.772 parametros en safetensors, frente a los 15,55B declarados en la model card; la discrepancia no se explica en la informacion disponible.
-- La model card marca `inference: false` y el repositorio requiere `custom_code`, lo que limita el soporte en frameworks de inferencia estandar.
-- La caja de herramientas local solo implementa `sh`, `linux_diag`, `read_file`, `write_file` y `search`; ejecutar comandos de shell conlleva riesgos de seguridad que deben mitigarse con sandboxing y supervision.
-- El motor de autocorreccion esta validado en solo 10 casos unitarios, lo que es una evidencia muy limitada de robustez.
-- Riesgo de alucinacion inherente a los modelos destilados de razonamiento, agravado por la cuantizacion agresiva a 3,2484 bpw, cuyo impacto en calidad no se documenta con benchmarks.
-- No hay datos publicados sobre sesgos, rendimiento multilingue mas alla del arabe e ingles, ni evaluaciones de seguridad.
-- La licencia Apache-2.0 cubre las aportaciones de ZAQERIS, pero persisten las obligaciones de atribucion MIT de DeepSeek y Apache-2.0 de Qwen; conviene revisarlas antes de uso comercial.
-- Proyecto con muy poca traccion (785 descargas, 1 like) y un unico autor; no hay garantias de mantenimiento ni soporte.
+- Checkpoint temprano: la model card describe el modelo como "Early Checkpoint" con puntuaciones académicas modestas (HumanEval 15,24 %, GSM8K 19,00 %), muy por debajo de lo esperado en un modelo de 14-15 B ajustado para razonamiento.
+- Riesgo de alucinación: no se documentan evaluaciones de fidelidad ni de tasas de alucinación; los benchmarks bajos sugieren fiabilidad limitada en tareas de razonamiento y código.
+- Idiomas: solo se documentan capacidades efectivas en árabe e inglés; el soporte multilingüe declarado en los metadatos no está verificado en la model card.
+- Licencia: Apache 2.0 para las adiciones de ZAQERIS, pero los términos MIT (DeepSeek) y Apache 2.0 (Qwen) de los modelos upstream siguen aplicando; es necesario revisar las obligaciones de atribución.
+- Dependencia de código personalizado: el modelo requiere `trust_remote_code=True` y `custom_code`, lo que implica ejecutar código del repositorio; la model card marca `inference: false`, por lo que el despliegue estándar no está garantizado.
+- Formato de cuantización propietario: M3-GPTQ no es compatible con los formatos estándar (GGUF, GPTQ convencional, AWQ), lo que limita las opciones de despliegue y las herramientas de inferencia disponibles.
+- Contexto largo: aunque se declara 256K con YaRN, el coste de caché KV en FP16 es elevado y no se documenta el rendimiento real en contextos extensos.
+- Toolbox local: las herramientas de navegador, correo, búsqueda web y medios no están implementadas en el toolbox incluido y requieren un orquestador externo.
+- Sesgos: no se documentan análisis de sesgos; el entrenamiento bilingüe árabe-inglés puede introducir sesgos específicos de dominio no evaluados.
+- Corrección de erratas: el motor de autocorrección se validó con 10/10 en un fichero de 10 casos, una muestra demasiado pequeña para extrapolar robustez en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ZAQERIS/ZQN-12B
+- Hugging Face: https://huggingface.co/ZAQERIS/ZQN-12B
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-14B
-- Modelo original Qwen2.5-14B: https://huggingface.co/Qwen/Qwen2.5-14B
-- Quickstart y verificacion (referenciado en la model card): `notebooks/ZQN_12B_Official_Quickstart_and_Verification.ipynb`
-- Paper tecnico de M3-GPTQ (referenciado en la model card): `docs/papers/ZAQERIS_M3_GPTQ_PAPER.md`
-- Referencias arXiv citadas en las etiquetas: arXiv:2501.12948 y arXiv:2412.15115
+- Modelo upstream: https://huggingface.co/Qwen/Qwen2.5-14B
+- Notebook de inicio rápido y verificación: `notebooks/ZQN_12B_Official_Quickstart_and_Verification.ipynb` (en el repositorio)
+- Artículo técnico de M3-GPTQ: `docs/papers/ZAQERIS_M3_GPTQ_PAPER.md` (en el repositorio)
+- Referencias arXiv citadas en los tags: arxiv:2501.12948, arxiv:2412.15115

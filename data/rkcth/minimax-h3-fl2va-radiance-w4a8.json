@@ -9,7 +9,7 @@
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-video",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

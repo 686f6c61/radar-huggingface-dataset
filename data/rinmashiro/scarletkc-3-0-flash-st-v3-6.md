@@ -2,98 +2,100 @@
 
 ## Resumen
 
-ScarletKc-3.0-Flash-ST-v3.6 es un ajuste fino (fine-tune) orientado a rol literario en chino, narrativa interactiva y uso con SillyTavern, desarrollado por el usuario RINMASHIRO a partir del modelo base ScarletKc/ScarletKc-3.0-Flash. El modelo hereda la arquitectura MoE dispersa Qwen4-35B-A3B, con 55,98B parametros totales y aproximadamente 3B parametros activos por token, lo que permite ejecutar un modelo de gran tamano con un coste de inferencia reducido.
+ScarletKc-3.0-Flash-ST-v3.6 es un fine-tune de rol literario en chino orientado a SillyTavern, desarrollado por el usuario RINMASHIRO sobre el checkpoint ScarletKc/ScarletKc-3.0-Flash, que a su vez deriva de la arquitectura MoE dispersa Qwen4-35B-A3B. El modelo esta disenado para generacion de prosa novelistica y conversacion multi-turno en escenarios de roleplay, con enfasis en mantener la agencia del jugador, evitar cliches narrativos y sostener coherencia de personaje en contextos largos.
 
-El ajuste se ha realizado con un pipeline de dos etapas (SFT con LoRA de doble alcance y DPO anclado a referencias en eventos de divergencia) que modifica unicamente 220 matrices de atencion y de expertos compartidos, un 0,0290% de los parametros totales. Los 256 expertos MoE enrutados, las puertas del router, la tabla de embeddings PLE de 20,5B, el codificador de vision multimodal y la cabeza MTP permanecen congelados, de modo que 27 de las 33 shards safetensors son identicas byte a byte al checkpoint base.
+El entrenamiento se realizo mediante un pipeline de dos etapas: SFT con LoRA de doble alcance y DPO anclado a referencias en eventos de divergencia. Solo se modificaron 220 matrices de atencion y de expertos compartidos (16,22 M de parametros sobre 55,98 B, es decir, un 0,0290 %), manteniendo congelados los 256 expertos enrutados, las puertas del router, la tabla PLE de 20,5 B, el codificador de vision y la cabeza MTP. El repositorio es un checkpoint archivado y ha sido reemplazado por RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0.
 
-Su relevancia radica en que ataca problemas concretos de los modelos de rol en produccion: prosa novelistica natural frente a cliches, disciplina anti-godmoding (no actuar ni decidir por el usuario), notas de direccion en chino compactas mediante etiquetas think con `reasoning_effort="high"`, y preservacion de recall en contextos largos de 10k a 19k tokens. Se distribuye en BF16 completo, en GGUF cuantizado y como adaptador LoRA PEFT independiente.
+El modelo es relevante como ejemplo de fine-tuning extremadamente selectivo sobre un MoE multimodal de gran tamano, con evaluaciones cualitativas publicadas por el autor (evaluacion ciega de prosa y pruebas de contexto largo) y una licencia Apache 2.0 que facilita su reutilizacion, aunque su nicho es muy especifico y su adopcion publica es practicamente nula (30 descargas, 0 likes en el momento de la consulta).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (Qwen4-35B-A3B), multimodal image-text-to-text |
-| Parametros totales | 55,98B (incluye 20,5B de tabla PLE de 3-gramas) |
-| Parametros activos | Aproximadamente 3B (variante A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada (se mencionan pruebas de recall en 10k-19k tokens) |
-| Tipos de cuantizacion | BF16 (repo principal), GGUF Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0, mmproj-F16, mtp-Q8_0 |
+| Arquitectura | Transformer MoE disperso multimodal (Qwen4-35B-A3B) con tabla PLE de 3-gramas de 20,5 B y cabeza MTP |
+| Parametros totales | 56.823.261.843 (aproximadamente 56,8 B) |
+| Parametros activos | No disponible de forma explicita; la nomenclatura del modelo base indica aproximadamente 3 B activos |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 safetensors en este repositorio; existe un repositorio GGUF archivado (ScarletKc-3.0-Flash-ST-v3.6-GGUF) con niveles no detallados |
 | Idiomas soportados | Chino (zh), ingles (en), japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (33 shards, 113,7 GB) y GGUF |
+| Formato de pesos | safetensors (33 shards, 113,7 GB de repositorio); PEFT LoRA disponible en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) disperso con 256 expertos enrutados, una tabla Per-Layer Embedding (PLE) de 3-gramas de 20,5B parametros, un codificador de vision multimodal y una cabeza de prediccion multi-token (MTP). Sobre esa base, el ajuste aplica un LoRA de doble alcance en dos etapas: primero SFT supervisado y despues DPO anclado a referencias en eventos de divergencia. Solo se actualizan 220 matrices de atencion y de expertos compartidos, lo que equivale a 16,22M parametros sobre 55,98B (0,0290%).
+El modelo hereda la arquitectura Qwen4-35B-A3B: un transformer MoE disperso con 256 expertos enrutados, router gates, una tabla Per-Layer Embedding (PLE) de 3-gramas de 20,5 B de parametros, codificador de vision multimodal y cabeza de prediccion multi-token (MTP). El pipeline de ajuste es un LoRA SFT de doble alcance seguido de DPO anclado a referencias en eventos de divergencia, que modifica unicamente 220 matrices de atencion y de expertos compartidos: 16,22 M de parametros sobre 55,98 B (0,0290 %). Los 256 expertos enrutados, las puertas del router, la tabla PLE, el codificador de vision y la cabeza MTP permanecen 100 % congelados; 27 de los 33 shards safetensors son identicos byte a byte al checkpoint base.
 
-El entrenamiento esta orientado a suprimir artefactos tipicos de la generacion creativa: negaciones contrastivas del tipo "no es X, sino Y", pausas mecanicas de cronometro, formato de guion con dos puntos y cliches fisicos melodramaticos. Tambien introduce control de esfuerzo de razonamiento nativo (`reasoning_effort` en valores `high` y `off`), de modo que en modo `high` el modelo emite notas de direccion internas en chino de 120 a 240 caracteres que planifican continuidad espacial, aislamiento epistemico y ritmo antes de redactar la prosa. El adaptador LoRA se publica por separado con rango r=16 y alpha=32 (unos 58 MB).
+El ajuste se centra en disciplina narrativa: supresion de negaciones contrastivas del tipo "no es X, sino Y", de pausas mecanicas de cronometro ("silencio de dos segundos"), de formato de guion con dos puntos y de cliches fisicos melodramaticos, en favor de anclaje sensorial directo. Tambien introduce notas de direccion en chino dentro de etiquetas think con `reasoning_effort="high"` (aproximadamente 120-240 caracteres) para planificar escena, continuidad espacial y ritmo antes de generar prosa, y un modo sin pensamiento (`reasoning_effort="off"`) para chat rapido. El autor reporta que el checkpoint base esta construido sobre OpenUncensored/Qwen4-35B-A3B-Uncensored y Qwen/Qwen4-35B-A3B.
 
 ## Capacidades
 
-- Generacion de texto creativo y prosa novelistica en chino, con control de estilo y supresion de cliches.
-- Rol interactivo multi-turno para SillyTavern, con handoff limpio de turno y disciplina anti-godmoding.
-- Razonamiento con modo thinking controlable (`reasoning_effort="high"` con notas de direccion en chino; `reasoning_effort="off"` para chat rapido sin razonamiento).
-- Capacidades multimodales de imagen a texto (pipeline image-text-to-text, codificador de vision congelado).
-- Conversacion bilingue chino-ingles y soporte de japones.
-- Escritura de codigo en Python, con precision mantenida segun la evaluacion del autor.
-- Recall de hechos en contextos largos de 10k a 19k tokens en conversaciones multi-turno.
-- Soporte de plantilla de chat con `apply_chat_template` y parametro `reasoning_effort`.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Generacion de prosa novelistica y roleplay multi-turno en chino, con estilos conversacionales y narrativos.
+- Conversacion bilingue chino-ingles y soporte de japones segun los metadatos de idioma.
+- Modo de razonamiento configurable mediante `reasoning_effort`: `high` (notas de direccion en chino dentro de etiquetas think) y `off` (chat instantaneo sin pensamiento).
+- Capacidad multimodal de entrada imagen-texto por herencia del pipeline image-text-to-text del modelo base, aunque el fine-tune no modifica el codificador de vision.
+- Recuerdo de hechos en contexto largo: el autor reporta seguimiento de cambios de hechos en ventanas de 10k-19k tokens en pruebas multi-turno.
+- Precision en codigo Python y conversacion casual en ingles, segun la evaluacion del autor.
+- Control de agencia del jugador: el modelo se detiene en fronteras fisicas o conversacionales sin hablar ni actuar por el usuario.
+- Resistencia a menus de decision no solicitados tipo game-master en historiales contaminados.
 
 ## Casos de uso
 
-- Rol literario en SillyTavern: el modelo esta ajustado especificamente para este cliente, con notas de direccion en chino que se pliegan en el panel de razonamiento y no contaminan el historial de dialogo en turnos posteriores.
-- Narrativa interactiva y ficcion colaborativa: la disciplina anti-godmoding evita que el modelo actue o decida por el usuario, lo que resulta adecuado para historias donde el jugador mantiene agencia total.
-- Chat conversacional rapido: con `reasoning_effort="off"`, temperatura 0,7 y top_p 0,80, el modelo responde en 1024-2048 tokens sin fase de planificacion, util para atencion conversacional de baja latencia.
-- Generacion de prosa larga con coherencia espacial: las notas internas de 120-240 caracteres planifican continuidad espacial y ritmo antes de redactar, lo que reduce inconsistencias en escenas extensas.
-- Asistencia de escritura bilingue chino-ingles: mantiene conversacion en ingles y recall de hechos en contextos de 10k-19k tokens, adecuado para borradores y revision de textos.
-- Evaluacion de calidad de rol y red teaming de estilos: el modelo sirve como referencia de prosa limpia (0,07 sustituciones por 1k caracteres en el conjunto de holdout sellado) para comparar otros fine-tunes.
-- Despliegue con cuantizacion GGUF en entornos de consumo: las variantes Q4_K_S a Q8_0 permiten ejecutar el modelo en hardware mas modesto que el BF16 completo.
+- Roleplay narrativo en SillyTavern: el modelo esta ajustado especificamente para este entorno, con parametros de muestreo recomendados por modo (`temperature` 1.0 y `top_p` 0.95 en modo thinking; 0.7 y 0.80 en modo off) y control de agencia del jugador para evitar que el asistente decida por el usuario.
+- Escritura creativa asistida en chino: la supresion de cliches contrastivos y de pausas mecanicas permite generar prosa novelistica con anclaje sensorial, util en borradores de ficcion o novelas por entregas.
+- Chat conversacional de baja latencia: el modo `reasoning_effort="off"` con `max_new_tokens` de 1024-2048 permite conversaciones casuales sin coste de planificacion interna.
+- Simulacion de personajes con memoria de contexto largo: el seguimiento reportado de cambios de hechos en ventanas de 10k-19k tokens lo hace apto para partidas o sesiones extensas donde los detalles cambian con el tiempo.
+- Evaluacion de tecnicas de fine-tuning selectivo: al modificar solo 0,0290 % de los parametros y mantener 27 de 33 shards identicos, sirve como caso de estudio reproducible de LoRA SFT mas DPO sobre MoE congelado.
+- Generacion de codigo Python en contextos conversacionales: el autor reporta precision mantenida en Python tras el ajuste, aprovechable en asistentes de chat que intercalan codigo y dialogo.
+- Entrada multimodal imagen-texto: por herencia del pipeline image-text-to-text, puede recibir imagenes junto con texto, aunque el fine-tune no entrena el codificador de vision y no hay evaluaciones publicadas de esta capacidad.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica evaluaciones cualitativas propias:
+
 | Suite de evaluacion | Resultados clave |
 |---|---|
-| Revision ciega aleatorizada de literatura y rol (4 vias) | 3,75 / 5,00 (#1 en revision ciega; +0,32 frente a v3.5 y +0,83 frente a SFT); 3,92 / 5,00 en prosa pura (Handoff Agency 4,28; Integrity 4,20; Character Fidelity 3,98) |
-| Rollouts de contexto largo e historial sucio (`st_sampling_4096`) | 0 etiquetas think sin cerrar, 0 `closed_empty`, 0 repeticiones de bloque de 4 lineas, 0/6 contaminaciones de menu en 6 turnos |
-| Suite de graduacion en holdout sellado (`sealed8`, single-shot) | 0/24 etiquetas think sin cerrar, 0/24 `closed_empty`, 0/24 bucles de 4 lineas, 0/15 deriva de pensamiento en ingles, 3/3 chat en ingles, 3/3 recall de hechos, 0,07/1k de slop (0 negaciones contrastivas, 0 cliches de cronometro, 0 guiones largos en 14,9k caracteres no vistos) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son evaluaciones internas del autor sobre calidad de prosa y rol, no comparables directamente con benchmarks academicos.
+| Evaluacion ciega aleatorizada de literatura y RP (4 vias) | 3,75 / 5,00 global (puesto 1); 3,92 / 5,00 en prosa pura; agencia de traspaso 4,28; integridad 4,20; fidelidad de personaje 3,98 |
+| Rollouts de contexto largo e historial contaminado | 0 etiquetas think sin cerrar, 0 etiquetas think vacias, 0 repeticiones de bloque de 4 lineas, 0/6 contaminaciones por menus en 6 turnos |
+| Suite holdout no vista (disparo unico) | 0/24 etiquetas think sin cerrar, 0/24 etiquetas think vacias, 0/24 bucles de 4 lineas, 0/15 deriva de pensamiento en ingles, 3/3 chat en ingles, 3/3 recuerdo de hechos, 0,07/1k de slop (0 negaciones contrastivas, 0 cliches de cronometro en 14,9k caracteres no vistos) |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: el repo ocupa 113,7 GB en 33 shards, por lo que la inferencia completa en BF16 requiere del orden de 112-120 GB de VRAM (no confirmado en la informacion disponible).
-- VRAM estimada en GGUF: las variantes Q4_K_S y Q4_K_M reducen el peso a un rango aproximado de 20-35 GB, Q5_K_M y Q6_K a 35-50 GB y Q8_0 a 50-60 GB (estimaciones basadas en el tamano del modelo, no confirmadas por el autor).
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el BF16 completo encaja en configuraciones multi-GPU tipo A100 80 GB o H100 80 GB; las cuantizaciones GGUF de 4 bits pueden caber en una RTX 4090 de 24 GB solo si el peso real cae por debajo de ese umbral, dato no confirmado.
-- Opciones de despliegue: transformers con `AutoModelForImageTextToText` y `trust_remote_code=True` (ejemplo oficial), GGUF mediante llama.cpp u Ollama (variantes publicadas en el repo GGUF), y el adaptador LoRA PEFT sobre el base.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 114 GB de pesos, por lo que se requiere al menos una GPU de 141 GB (H200) o varias GPU en paralelo; el repositorio ocupa 113,7 GB.
+- En cuantizacion de 8 bits los pesos rondarian los 57 GB; en 4 bits, unos 28-29 GB, aunque no se detallan los niveles GGUF disponibles en el repositorio archivado.
+- GPU recomendadas: H100, H200 o A100 80 GB en configuracion multi-GPU para BF16; en cuantizacion baja podria caber en una RTX 4090 de 24 GB solo con cuantizacion de 4 bits y dependiendo de la longitud de contexto.
+- Opciones de despliegue: transformers (libreria declarada), vLLM o TGI para servido en produccion, llama.cpp u Ollama a traves del repositorio GGUF archivado; el tag endpoints_compatible indica compatibilidad con endpoints tipo API.
+- Latencia y throughput: no disponibles; el modelo es MoE con aproximadamente 3 B activos segun la nomenclatura, lo que reduce el coste por token frente a un denso de 56,8 B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ScarletKc-3.0-Flash-ST-v3.6 | 55,98B totales / ~3B activos (MoE) | No disponible (pruebas en 10k-19k) | Fine-tune de rol literario en chino sobre Qwen4-35B-A3B | Apache 2.0 | HF: BF16, GGUF y LoRA |
-| ScarletKc/ScarletKc-3.0-Flash (base) | 55,98B totales / ~3B activos | No disponible | Modelo base del que deriva este fine-tune | No disponible | HF |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 55,98B totales / ~3B activos | No disponible | Variante sin censura sobre Qwen4-35B-A3B | No disponible | HF |
-| Qwen/Qwen4-35B-A3B | 55,98B totales / ~3B activos | No disponible | Modelo fundacional multimodal MoE | No disponible | HF |
+| ScarletKc-3.0-Flash-ST-v3.6 (este) | 56,8 B totales (MoE) | No disponible | Fine-tune de roleplay en chino | Apache 2.0 | Archivado; 30 descargas |
+| RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0 | 56,8 B totales (MoE) | No disponible | Version sucesora con soporte completo de `reasoning_effort` | Apache 2.0 | Publicado; recomendado por el autor |
+| ScarletKc/ScarletKc-3.0-Flash | 56,8 B totales (MoE) | No disponible | Checkpoint base del fine-tune | No disponible | Publicado |
+| Qwen/Qwen4-35B-A3B | 56,8 B totales (MoE) | No disponible | Modelo base multimodal | No disponible | Publicado |
 
-Los tres comparables comparten arquitectura y escala; la diferencia de ScarletKc-3.0-Flash-ST-v3.6 es el ajuste especifico para prosa literaria y SillyTavern con solo el 0,0290% de parametros modificados.
+La comparativa con modelos de la misma categoria fuera de esta familia no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste esta especializado en chino y rol literario; su rendimiento fuera de ese dominio (tareas tecnicas generales, matematicas, codigo complejo) no esta evaluado en la informacion disponible.
-- El modelo base procede de una variante "Uncensored" de Qwen4-35B-A3B, por lo que puede generar contenido sin los filtros de seguridad del modelo fundacional; se recomienda moderacion adicional en produccion.
-- Riesgo de alucinacion no cuantificado; las evaluaciones publicadas miden calidad de prosa, no veracidad factual.
-- La longitud de contexto oficial no aparece en la model card; las pruebas de recall se limitan a 10k-19k tokens.
-- El uso de etiquetas think requiere activar el parseo en SillyTavern para que las notas internas no entren en el historial de dialogo; sin esa configuracion pueden degradar la coherencia multi-turno.
-- El repo BF16 ocupa 113,7 GB, lo que exige hardware de gama alta o recurrir a las cuantizaciones GGUF.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la comunidad.
-- Aunque la licencia declarada es Apache 2.0, las licencias de los modelos base (ScarletKc/ScarletKc-3.0-Flash, OpenUncensored/Qwen4-35B-A3B-Uncensored y Qwen/Qwen4-35B-A3B) no se detallan en la informacion disponible y conviene verificarlas antes de uso comercial.
+- Repositorio archivado y obsoleto: el autor indica explicitamente que ha dejado de actualizarse y recomienda migrar a RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0, que anade soporte completo de `reasoning_effort` en cuatro niveles y mejoras de retencion de estado en arranque en frio.
+- Adopcion practicamente nula: 30 descargas y 0 likes, sin validacion independiente de las evaluaciones publicadas, que son autoinformadas por el autor.
+- Sesgo de dominio: el ajuste esta orientado a prosa literaria en chino y roleplay en SillyTavern; su rendimiento en tareas generales de razonamiento, matematicas o codigo no se ha evaluado de forma estandarizada.
+- Riesgo de alucinacion: no hay datos publicados sobre tasas de alucinacion; el modelo deriva de un base marcado como "Uncensored", lo que puede implicar menor filtrado de contenido y mayor probabilidad de respuestas no seguras en produccion.
+- Cobertura de idiomas limitada a chino, ingles y japones; no hay soporte declarado de castellano.
+- Longitud de contexto no documentada: aunque el autor reporta pruebas en ventanas de 10k-19k tokens, no se especifica el maximo oficial del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base tiene una cadena de derivacion (OpenUncensored/Qwen4-35B-A3B-Uncensored y Qwen/Qwen4-35B-A3B) cuyas condiciones no se detallan en la informacion disponible y conviene verificar antes de produccion.
+- El codificador de vision y la cabeza MTP estan congelados, por lo que las capacidades multimodales no se han ajustado ni evaluado en este checkpoint.
 
 ## Enlaces
 
-- Repo principal (BF16): https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v3.6
-- GGUF cuantizado: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v3.6-GGUF
-- Adaptador LoRA: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v3.6-LoRA
+- Repositorio Hugging Face: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v3.6
+- Version sucesora recomendada: https://huggingface.co/RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0
+- GGUF de la version sucesora: https://huggingface.co/RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-GGUF
+- LoRA de la version sucesora: https://huggingface.co/RINMASHIRO/RINMASHIRO-ST-QWEN-4-35B-A3B-v1.0-LoRA
+- GGUF archivado de este checkpoint: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v3.6-GGUF
+- LoRA archivado de este checkpoint: https://huggingface.co/RINMASHIRO/ScarletKc-3.0-Flash-ST-v3.6-LoRA
 - Modelo base: https://huggingface.co/ScarletKc/ScarletKc-3.0-Flash
-- Base del modelo base (sin censura): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo fundacional: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Base del modelo base (uncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo Qwen original: https://huggingface.co/Qwen/Qwen4-35B-A3B

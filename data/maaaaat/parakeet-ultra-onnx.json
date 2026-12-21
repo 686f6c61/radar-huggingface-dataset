@@ -9,7 +9,7 @@
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "en",
     "es",
@@ -38,9 +38,9 @@
     "uk"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "nemo-conformer-tdt",
-    "onnx-asr",
     "parakeet",
     "tdt",
     "speech-recognition",
@@ -76,7 +76,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 85,
+  "downloads_30d": 88,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

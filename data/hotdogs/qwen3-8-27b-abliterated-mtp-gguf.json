@@ -27,8 +27,6 @@
     "en",
     "zh",
     "th",
-    "base_model:hotdogs/Qwen3.8-27B-abliterated",
-    "base_model:quantized:hotdogs/Qwen3.8-27B-abliterated",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -36,7 +34,7 @@
     "conversational"
   ],
   "likes": 27,
-  "downloads_30d": 4554,
+  "downloads_30d": 4166,
   "trending_score": 8,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

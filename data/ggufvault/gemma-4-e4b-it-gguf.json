@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/gemma-4-E4B-it-GGUF",
   "created_at": "2026-12-14T06:37:22.000Z",
-  "updated_at": "2026-12-15T14:41:36.000Z",
+  "updated_at": "2026-12-20T18:22:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2531,
+  "downloads_30d": 2536,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",

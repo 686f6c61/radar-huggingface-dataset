@@ -5,7 +5,7 @@
   "author": "nafie-ai",
   "url": "https://huggingface.co/nafie-ai/Nafie-102M",
   "created_at": "2026-12-18T17:36:56.000Z",
-  "updated_at": "2026-12-19T20:22:58.000Z",
+  "updated_at": "2026-12-20T21:03:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 295,
+  "downloads_30d": 475,
   "trending_score": 0,
   "parameters": 102269568,
   "parameters_human": "102.3M",

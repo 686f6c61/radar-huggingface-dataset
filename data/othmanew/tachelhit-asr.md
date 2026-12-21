@@ -2,88 +2,111 @@
 
 ## Resumen
 
-Tachelhit ASR es un proyecto de reconocimiento automático de voz (ASR) y traducción de voz para el tachelhit (también llamado tashelhit o souss amazigh, código ISO `shi`), una lengua bereber hablada principalmente en el sur de Marruecos. Lo desarrolla OthmaneW y se plantea como un fine-tuning de `openai/whisper-small` sobre datos abiertos existentes, con el objetivo de cubrir una lengua de bajos recursos que apenas cuenta con sistemas de voz publicados.
+Tachelhit ASR (v0.2.0) es un conjunto de modelos de reconocimiento automático del habla y traducción de voz para el tachelhit (amazigh del Sus, código ISO `shi`), una lengua de bajos recursos hablada en Marruecos. Lo desarrolla OthmaneW y se distribuye en un repositorio de Hugging Face que agrupa varios componentes: un modelo principal basado en `openai/whisper-small` para transcripción directa de voz a árabe, un modelo `facebook/mms-1b-all` ajustado para transcripción a tachelhit en alfabeto latino IRCAM y tifinagh, un modelo de lenguaje KenLM de 3-gramas entrenado con 475 000 frases en tachelhit, y un modelo NLLB-200-600M adaptado para traducción en cascada de tifinagh a árabe, francés e inglés.
 
-El proyecto está en fase de desarrollo y, en el momento de redactar esta ficha, no dispone de pesos entrenados: la model card indica explícitamente "Work in progress — no trained weights yet". Se estructura en dos fases: la fase A aborda el reconocimiento de voz en tachelhit con salida en texto árabe, y la fase B aspira a publicar el primer benchmark abierto de transcripción en tachelhit, con ortografía latina IRCAM y escritura tifinag derivada automáticamente.
+El objetivo es cubrir un hueco real: el tachelhit apenas tiene modelos de ASR utilizables, y los modelos multilingües genéricos como Whisper o MMS obtienen errores muy altos en esta lengua. La propuesta combina ajuste fino sobre datos específicos con un LM de KenLM que reduce el WER de forma notable (de 48,3 a 34,6 en el conjunto `tosd`), y una arquitectura en cascada (ASR + LM + traducción) que supera a la transcripción-traducción directa de Whisper-small en los conjuntos evaluados.
 
-Su relevancia radica en el carácter de bajos recursos del tachelhit y en la escasez de herramientas ASR abiertas para lenguas amaziges. Al partir de Whisper small (un modelo de aproximadamente 244 millones de parámetros) y de datasets abiertos con licencias permisivas, el proyecto es reproducible y de bajo coste computacional, lo que facilita su adopción por parte de investigadores y desarrolladores interesados en lenguas minorizadas.
+El repositorio tiene un tamaño de 3,5 GB, licencia MIT en la raíz (aunque los submodelos `mms-shi-latin` y `nllb-shi2ar` son CC-BY-NC 4.0) y se entrenó en una única GPU de consumo AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2.1 bajo WSL2. El modelo base de la raíz es Whisper-small, lo que implica una arquitectura transformer encoder-decoder estándar de ~244 M de parámetros para ese componente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), fine-tuning de `openai/whisper-small` |
-| Parametros totales | no disponible (el modelo base Whisper small tiene aproximadamente 244 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper small usa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | `shi` (tachelhit), `ar` (arabe) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (no hay pesos publicados; el modelo base se distribuye en safetensors) |
+| Arquitectura | Transformer encoder-decoder (Whisper-small en la raíz; MMS-1B y NLLB-200-600M en los submodelos de la cascada) |
+| Parametros totales | No disponible en la informacion proporcionada para el conjunto; el modelo base Whisper-small tiene ~244 M y MMS-1B ~1 B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (audio de entrada; Whisper-small usa ventanas de 30 s) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | `shi` (tachelhit), `ar` (arabe), `fr` (frances); la model card menciona tambien ingles en la cascada NLLB |
+| Licencia | MIT en la raiz; CC-BY-NC 4.0 en `mms-shi-latin` y `nllb-shi2ar`; CC-BY-SA 4.0 en el LM KenLM |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Whisper de OpenAI, un transformer encoder-decoder entrenado originalmente para ASR multilingüe y traducción de voz. El proyecto parte de la variante `whisper-small` y aplica un fine-tuning supervisado sobre datos de voz en tachelhit. La model card no detalla hiperparámetros, número de tokens de audio, composición exacta del dataset ni si se emplearon técnicas de aumento de datos o regularización.
+El componente raiz es un ajuste fino de `openai/whisper-small` para transcripcion directa de voz a texto en arabe (fase A, baseline directo). La cascada completa v0.2.0 combina tres piezas: `mms-shi-latin`, un ajuste fino de `facebook/mms-1b-all` (version v2-final semi-supervisada) para transcribir voz a tachelhit en alfabeto latino IRCAM y tifinagh; un modelo de lenguaje KenLM de 3-gramas entrenado con 475 000 frases puras en tachelhit (Kneser-Ney ARPA, construido con `shiwiki`, Tatoeba, MT560 y diccionarios); y `nllb-shi2ar`, un ajuste fino de `NLLB-200-600M-Tamazight` para traducir tifinagh a arabe, frances e ingles. El pipeline se distribuye como paquete Python (`tachelhit-asr`) con una clase `TachelhitPipeline` que orquesta la cascada.
 
-Los datos de entrenamiento declarados son dos conjuntos abiertos: `SoufianeDahimi/Tamazight-ASR-Dataset-v2` (licencia Apache-2.0) y `Ma-OpenHub/Tutlait-v1` (licencia CC-BY-4.0), este último con acento del Souss. El entrenamiento se realizó en una única GPU AMD Radeon RX 9060 XT de 16 GB con ROCm, lo que sitúa el coste computacional en el rango de consumer. No se especifica si hubo etapas de alineación, RLHF o DPO; dado el carácter ASR del modelo, lo habitual sería entrenamiento supervisado con pérdida CTC o cross-entropy sobre tokens de texto.
+Los datos de entrenamiento provienen de varios conjuntos publicos en Hugging Face: `SoufianeDahimi/Tamazight-ASR-Dataset-v2`, `Ma-OpenHub/Tutlait-v1`, `aitdihimnassim/Tamazight-Arabic-Translation`, `Tamazight-NLP/TOSD`, `NoureddineMOR/tachelhiyt-darija` y `Tamazight-NLP/TAWNZA_TIFINAGH_ARABIC_DATASET`. No se especifica el numero total de tokens ni si hubo RLHF o DPO. Todo el entrenamiento se realizo en una sola GPU de consumo AMD Radeon RX 9060 XT (16 GB) con ROCm 7.2.1 bajo WSL2, lo que indica que el proyecto esta disenado para ser reproducible en hardware asequible. La innovacion tecnica principal es el uso del LM KenLM como rescoring sobre la salida del ASR, que reduce el WER en el conjunto `tosd` de 48,3 a 34,6 y mejora el BLEU de 29,2 a 48,3.
 
 ## Capacidades
 
-- Reconocimiento automático de voz en tachelhit con salida en texto árabe (fase A del proyecto).
-- Traducción de voz (speech translation) tachelhit → árabe, según la etiqueta `speech-translation` de la model card.
-- Soporte previsto de dos sistemas de escritura para la fase B: latino IRCAM y tifinag derivado automáticamente.
-- Capacidades multilingües limitadas a `shi` y `ar` según los metadatos.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta modo thinking, visión ni audio más allá del propio pipeline ASR.
+- Reconocimiento automatico del habla en tachelhit con salida en alfabeto latino IRCAM y en tifinagh.
+- Transcripcion directa de voz a arabe mediante el modelo raiz Whisper-small ajustado.
+- Traduccion en cascada de voz en tachelhit a arabe, frances e ingles (via `nllb-shi2ar`).
+- Rescoring con modelo de lenguaje KenLM de 3-gramas para reducir errores de transcripcion.
+- Soporte de pipeline de `transformers` (`automatic-speech-recognition`) y de un paquete Python propio (`tachelhit-asr`) con CLI y API de pipeline.
+- Capacidades multilingues limitadas a `shi`, `ar` y `fr` (mas ingles en la cascada NLLB).
+- No se menciona soporte de tool calling, agentes, vision ni audio mas alla del ASR.
 
 ## Casos de uso
 
-- Transcripción de audio en tachelhit para archivos orales y patrimonio inmaterial: el modelo permitiría convertir grabaciones de tradición oral, entrevistas y material etnográfico en texto árabe, facilitando su catalogación y búsqueda.
-- Subtitulado automático de contenido audiovisual en tachelhit: útil para radios y televisiones regionales del Souss que emiten en esta lengua y necesitan subtítulos en árabe para audiencias no familiarizadas.
-- Investigación lingüística de bajos recursos: al publicarse un benchmark abierto en fase B, el modelo serviría como línea base para comparar futuros sistemas ASR en lenguas amaziges.
-- Atención al ciudadano en servicios públicos: un pipeline ASR tachelhit → árabe podría integrarse en sistemas de transcripción de llamadas o mostradores para administraciones con población tachelhitohablante.
-- Accesibilidad: transcripción de voz a texto para personas con discapacidad auditiva en comunidades donde el tachelhit es la lengua vehicular.
-- Documentación clínica o legal en zonas rurales: dictado de notas en tachelhit con salida en árabe para su posterior revisión por personal que no domina la lengua.
-- Evaluación comparativa de modelos ASR multilingües: el proyecto ofrece un caso de estudio reproducible de fine-tuning de Whisper en una lengua de bajos recursos con hardware consumer.
+- Transcripcion de audio en tachelhit para archivo y documentacion linguistica: el modelo convierte grabaciones orales en texto en alfabeto latino IRCAM o tifinagh, util para preservar y digitalizar material en una lengua de bajos recursos.
+- Subtitulado y traduccion de contenido audiovisual: la cascada ASR + LM + NLLB permite generar subtitulos en arabe, frances o ingles a partir de audio en tachelhit, con un WER de 98,4 en el conjunto `dahimi` (test_unseen) frente a 118,3 del Whisper directo.
+- Atencion al ciudadano en servicios publicos marroquies: transcripcion de llamadas o mensajes de voz en tachelhit y traduccion al arabe o frances para su procesamiento posterior por sistemas de gestion.
+- Investigacion en lenguas de bajos recursos: el repositorio incluye scripts de entrenamiento, configuraciones y conjuntos de evaluacion que sirven como base reproducible para experimentos de ASR y traduccion en amazigh.
+- Integracion en aplicaciones moviles o web de bajo coste: al estar entrenado en una GPU de consumo de 16 GB y distribuirse como paquete Python, puede desplegarse en infraestructura modesta.
+- Evaluacion comparativa de ASR multilingue: los conjuntos `tosd`, `aitdihim_latin`, `dahimi` y `tutlait_souss` permiten medir el rendimiento de Whisper, MMS y modelos propios en tachelhit.
+- Generacion de corpus paralelos: la cascada de traduccion puede producir pares tachelhit-arabe/frances que alimenten futuros entrenamientos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente "Results: Coming soon", por lo que no existen métricas de WER, CER ni de traducción para este modelo.
+Transcripcion: voz a tachelhit (IRCAM Latin)
+
+| Modelo | Conjunto | n | WER ↓ | CER ↓ | BLEU ↑ |
+|---|---|---:|---:|---:|---:|
+| MMS-1B stock (`shi`) | `tosd` | 185 | 67,9 | 17,1 | 11,4 |
+| MMS-1B v2-final (greedy) | `tosd` | 185 | 48,3 | 10,8 | 29,2 |
+| MMS-1B v2-final + KenLM 3-gram | `tosd` | 185 | 34,6 | 8,1 | 48,3 |
+| MMS-1B stock (`shi`) | `aitdihim_latin` | 154 | 98,7 | 39,3 | 0,9 |
+| MMS-1B v2-final (greedy) | `aitdihim_latin` | 154 | 86,6 | 32,3 | 2,2 |
+| MMS-1B v2-final + KenLM 3-gram | `aitdihim_latin` | 154 | 85,2 | 36,9 | 2,7 |
+
+Traduccion: voz a arabe (Whisper directo frente a cascada v0.2.0)
+
+| Modelo | Conjunto | n | WER ↓ | CER ↓ | chrF ↑ | BLEU ↑ |
+|---|---|---:|---:|---:|---:|---:|
+| Whisper-small (directo, fine-tuned) | `dahimi` (`test_unseen`) | 1738 | 118,3 | 88,4 | 16,9 | 1,1 |
+| Cascada v0.2 (`mms-shi-latin` + `lm` → `nllb-shi2ar`) | `dahimi` (`test_unseen`) | 1738 | 98,4 | 72,9 | 19,3 | 2,3 |
+| Whisper-small (directo, fine-tuned) | `tutlait_souss` (`test`) | 150 | 118,8 | 86,1 | 16,2 | 0,8 |
+| Cascada v0.2 (`mms-shi-latin` + `lm` → `nllb-shi2ar`) | `tutlait_souss` (`test`) | 150 | 94,3 | 69,5 | 19,9 | 1,8 |
+| Cascada v0.2 (`mms-shi-latin` + `lm` → `nllb-shi2ar`) | `aitdihim_arabic` (`test`) | 154 | 96,2 | 72,0 | 21,0 | 2,4 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para este modelo concreto; para `whisper-small` en fp16 se estiman en torno a 1-2 GB, y en cuantización int8 aproximadamente 0,5-1 GB.
-- GPU recomendadas: no especificadas por el autor. El entrenamiento se realizó en una AMD Radeon RX 9060 XT de 16 GB con ROCm.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM, dado el tamaño del modelo base.
-- Opciones de despliegue: no documentadas para este modelo. Para Whisper en general son habituales `transformers`, `faster-whisper`, `whisper.cpp`, `vLLM` (soporte limitado de audio) y `Ollama` (no soporta audio de forma nativa).
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia, Whisper-small ocupa del orden de 1-2 GB en fp16 y MMS-1B del orden de 2-4 GB en fp16, pero son estimaciones no confirmadas por el autor.
+- GPU recomendadas: no se especifican. El autor indica que el entrenamiento se realizo en una AMD Radeon RX 9060 XT de 16 GB con ROCm 7.2.1 bajo WSL2.
+- Cabe en GPU de consumo: si, segun el hardware de entrenamiento indicado (16 GB), aunque no se detalla el consumo de inferencia.
+- Opciones de despliegue: pipeline de `transformers` (`automatic-speech-recognition`), paquete Python `tachelhit-asr` con CLI, y despliegue via `endpoints_compatible` en Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI (son modelos de audio, no de texto puro).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Pesos disponibles |
+| Modelo | Parametros | Contexto / audio | Rendimiento en tachelhit | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tachelhit ASR (este proyecto) | no disponible (base ~244 M) | no disponible (ventanas de 30 s) | shi, ar | MIT | No (en desarrollo) |
-| openai/whisper-small | ~244 M | ventanas de 30 s | multilingüe (99 idiomas) | MIT | Sí |
-| openai/whisper-base | ~74 M | ventanas de 30 s | multilingüe | MIT | Sí |
-| Modelos ASR específicos para amazige | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo porque el modelo no ha publicado benchmarks ni pesos.
+| Tachelhit ASR v0.2.0 (cascada) | Whisper-small (~244 M) + MMS-1B (~1 B) + NLLB-600M | Ventanas de audio (Whisper 30 s) | WER 34,6 en `tosd`; 98,4 en `dahimi` | MIT / CC-BY-NC 4.0 / CC-BY-SA 4.0 | Hugging Face y GitHub |
+| MMS-1B stock (`facebook/mms-1b-all`) | ~1 B | Audio | WER 67,9 en `tosd`; 98,7 en `aitdihim_latin` | CC-BY-NC 4.0 | Hugging Face |
+| Whisper-small directo (fine-tuned) | ~244 M | 30 s | WER 118,3 en `dahimi` (voz a arabe) | MIT | Hugging Face |
+| NLLB-200-600M-Tamazight | ~600 M | Texto | Traduccion tifinagh a arabe/frances/ingles | CC-BY-NC 4.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo no tiene pesos entrenados publicados: no es utilizable en producción en su estado actual.
-- No hay métricas de calidad (WER, CER) publicadas, por lo que se desconoce su precisión real.
-- El alcance lingüístico se limita a tachelhit y árabe; no cubre otras variedades amaziges (cabilio, rifeño, tamazight del Atlas Medio).
-- La salida en fase A es texto árabe, lo que puede no satisfacer a usuarios que prefieran ortografía latina IRCAM o tifinag; la fase B aún no está implementada.
-- Riesgo de sesgo derivado de los datasets de entrenamiento: el acento del Souss está representado, pero otras variantes dialectales pueden tener cobertura desigual.
-- Riesgo de alucinación típico de los modelos Whisper en segmentos de silencio o ruido, especialmente en lenguas de bajos recursos.
-- La licencia MIT del repositorio no exime de respetar las licencias de los datasets de entrenamiento (Apache-2.0 y CC-BY-4.0) en caso de redistribución.
-- No se documentan limitaciones de contexto más allá de la ventana estándar de Whisper (30 s por segmento).
+- Los errores siguen siendo altos en tachelhit: WER de 34,6 en el mejor conjunto (`tosd`) y de 85,2 en `aitdihim_latin`, lo que limita su uso en produccion sin revision humana.
+- El BLEU de traduccion es muy bajo (2,3 en `dahimi`), por lo que la salida en arabe, frances o ingles no es fiable para publicacion directa.
+- La licencia no es uniforme: la raiz es MIT, pero `mms-shi-latin` y `nllb-shi2ar` son CC-BY-NC 4.0, lo que restringe el uso comercial de la cascada completa. El LM KenLM es CC-BY-SA 4.0.
+- El modelo esta especializado en tachelhit del Sus; no se ha evaluado en otras variedades del amazigh ni en dominios muy alejados de los datos de entrenamiento.
+- No hay informacion sobre sesgos, alucinaciones ni comportamiento fuera de dominio.
+- El repositorio tiene pocas descargas (13) y ningun like en el momento de la consulta, lo que indica un proyecto joven y poco validado por la comunidad.
+- El alcance del recuento de parametros no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
+- No se especifican requisitos de hardware para inferencia ni latencias medidas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OthmaneW/tachelhit-asr
-- Repositorio del proyecto: https://github.com/OthmaneW37/tachelhit-asr
+- Hugging Face: https://huggingface.co/OthmaneW/tachelhit-asr
+- GitHub (codigo, configuraciones, scripts de entrenamiento y demo web): https://github.com/OthmaneW37/tachelhit-asr
 - Modelo base: https://huggingface.co/openai/whisper-small
-- Dataset SoufianeDahimi/Tamazight-ASR-Dataset-v2: https://huggingface.co/datasets/SoufianeDahimi/Tamazight-ASR-Dataset-v2
-- Dataset Ma-OpenHub/Tutlait-v1: https://huggingface.co/datasets/Ma-OpenHub/Tutlait-v1
+- Conjuntos de datos citados:
+  - https://huggingface.co/datasets/SoufianeDahimi/Tamazight-ASR-Dataset-v2
+  - https://huggingface.co/datasets/Ma-OpenHub/Tutlait-v1
+  - https://huggingface.co/datasets/aitdihimnassim/Tamazight-Arabic-Translation
+  - https://huggingface.co/datasets/Tamazight-NLP/TOSD
+  - https://huggingface.co/datasets/NoureddineMOR/tachelhiyt-darija
+  - https://huggingface.co/datasets/Tamazight-NLP/TAWNZA_TIFINAGH_ARABIC_DATASET

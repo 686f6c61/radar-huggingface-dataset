@@ -2,107 +2,132 @@
 
 ## Resumen
 
-Mistral-5-Nano-LookAtMyQuant-32GB es una version cuantizada del checkpoint `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario `shinmegamiboson`. El modelo base es un transformer hibrido de tipo mixture-of-experts (MoE) con 95.000 millones de parametros totales y 7.000 millones activos, que combina 32 capas de atencion lineal con 8 capas de atencion dispersa de cabeza unica. La cuantizacion reduce los pesos residentes de 58,24 GB a 32,46 GB (34,11 GB en disco), un 44% menos de memoria, con el objetivo de que el modelo quepa en Macs con Apple Silicon y pueda ejecutarse en GPUs NVIDIA de 32, 24 y 16 GB mediante streaming de expertos en frio.
+Mistral-5-Nano-LookAtMyQuant-32GB es una cuantizacion agresiva del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario shinmegamiboson. Se trata de una mezcla de expertos (MoE) de 95.000 millones de parametros totales con 7.000 millones activos, disenada para reducir el peso residente de 58,24 GB a 32,46 GB (34,11 GB en disco), lo que supone un ahorro de memoria del 44 % y permite ejecutarla en Mac con Apple Silicon y en GPUs NVIDIA de 16, 24 y 32 GB mediante streaming de expertos en frio.
 
-El autor reporta una evaluacion propia en cuatro partes: 81,25% de acierto en 240 intentos de razonamiento y codigo, 154 de 200 preguntas de TriviaQA a libro cerrado, coincidencia exacta con el modelo original en 23 de 24 tareas de recuperacion de contexto largo hasta 131.072 tokens, y empate en 32 de 50 preguntas sobre imagenes reales con el codificador Pixtral de 5,5 bits. El modelo se distribuye bajo la licencia `mistral-5-ecosystem-open-weight-license` y requiere el runtime propietario `lookatmyquant` (paquete `lamq`), lo que limita su integracion en stacks estandar como vLLM o llama.cpp.
+El modelo emplea cuantizacion Row Trellis de 2,0 a 3,0 bits por peso en los expertos enrutados de sus 28 capas MoE, cuantizacion Lloyd-Max de 6 bits en las capas densas y la cabeza de salida, y de 8 bits en los pesos de atencion lineal, expertos compartidos y atencion dispersa. La arquitectura alterna ocho capas de atencion dispersa con 32 capas de atencion lineal, lo que reduce drasticamente la cache de inferencia incluso con 131.072 tokens de contexto.
+
+Su relevancia actual radica en que demuestra que un MoE de 95B puede ejecutarse en hardware de consumo con perdida minima de calidad: segun la evaluacion del autor, obtiene un 81,25 % de acierto en 240 intentos de razonamiento y codigo (frente al 77,50 % del original) y mantiene resultados identicos en tareas de recuperacion en contexto largo hasta 131.072 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE: 32 capas de atencion lineal + 8 capas de atencion dispersa de cabeza unica, 28 capas MoE |
-| Parametros totales | 95.000 millones (segun el nombre del modelo base, 95B) |
-| Parametros activos | 7.000 millones (segun el nombre del modelo base, A7B) |
-| Longitud de contexto | 131.072 tokens (verificado en tareas de recuperacion) |
-| Tipos de cuantizacion | Row Trellis 2,0-3,0 bits por peso (expertos enrutados); Lloyd-Max 6 bits (FFN densas y cabeza de salida); Lloyd-Max 8 bits (atencion lineal, expertos compartidos, atencion dispersa); BF16 (proyecciones latentes y embeddings); FP8 (estados KV) |
+| Arquitectura | MoE (mixture-of-experts) con atencion hibrida: 8 capas de atencion dispersa de una sola cabeza y 32 capas de atencion lineal; 28 capas MoE |
+| Parametros totales | 95.000 millones (95B) |
+| Parametros activos | 7.000 millones (7B) |
+| Longitud de contexto | 131.072 tokens (verificado en evaluacion de recuperacion) |
+| Tipos de cuantizacion | Row Trellis 2,0-3,0 bits (expertos enrutados); Lloyd-Max 6 bits (capas densas FFN y cabeza de salida); Lloyd-Max 8 bits (atencion lineal, expertos compartidos, atencion dispersa); BF16 (proyecciones latentes y embeddings); KV cache en FP8 |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Pesos cuantizados propios del runtime `lookatmyquant` (no safetensors ni GGUF estandar); repo de 66,6 GB |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
+| Formato de pesos | Formato propio de LookAtMyQuant (lamq), con presets de memoria; tamano en disco 34,11 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido con solo 8 capas de atencion dispersa de cabeza unica intercaladas entre 32 capas de atencion lineal. Esta combinacion reduce drasticamente el coste de cache en contexto largo: las 32 capas lineales almacenan un estado recurrente fijo de 28,4 MB por secuencia, y las 8 capas dispersas guardan estados KV en FP8 a unos 4,6 KB por token, aproximadamente 0,67 GB por secuencia a 131.072 tokens. El modelo emplea 28 capas MoE con expertos enrutados, expertos compartidos y capas feed-forward densas.
+El modelo base es un transformer MoE con 95B parametros totales y 7B activos por token. La innovacion arquitectonica clave es la intercalacion de ocho capas de atencion dispersa de una sola cabeza con 32 capas de atencion lineal. Las 32 capas de atencion lineal almacenan un estado recurrente fijo de 28,4 MB por secuencia, mientras que las ocho capas de atencion dispersa guardan estados KV en FP8 a unos 4,6 KB por token (aproximadamente 0,67 GB por secuencia a 131.072 tokens). Esto reduce el coste de cache en contexto largo en comparacion con un transformer de atencion completa.
 
-La cuantizacion aplicada por el autor usa Row Trellis a 2,0-3,0 bits por peso para los expertos enrutados, Lloyd-Max de 6 bits para las FFN densas y la cabeza de salida, y Lloyd-Max de 8 bits para atencion lineal, expertos compartidos y atencion dispersa. Las proyecciones latentes y los embeddings se mantienen en BF16, y las filas de embedding se leen directamente de disco con `os.pread` para que la tabla de vocabulario ocupe cero memoria de GPU. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO en el modelo base.
+La cuantizacion aplicada por el autor usa Row Trellis en los expertos enrutados de las 28 capas MoE y cuantizacion Lloyd-Max escalar en el resto de componentes, manteniendo en BF16 las proyecciones latentes y los embeddings (estos ultimos se leen directamente de disco con `os.pread`, de modo que la tabla de vocabulario no ocupa VRAM). No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si el modelo base recibio RLHF o DPO. El autor menciona un modelo borrador (drafter) para decodificacion especulativa y un codificador de vision Pixtral cuantizado a 5,5 bits, ambos publicados como repositorios separados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de multiples pasos, con modo de esfuerzo de razonamiento configurable (`max` en las evaluaciones) y presupuesto de hasta 32.768 tokens.
-- Resolucion de problemas de matematicas y ciencia (evaluado en AIME 2025 y GPQA Diamond).
-- Generacion de codigo (evaluado en LiveCodeBench v6).
-- Recuperacion de informacion en contexto largo hasta 131.072 tokens, incluyendo multi-needle y three-hop retrieval.
-- Conocimiento factual a libro cerrado (evaluado en TriviaQA).
-- Capacidades de vision mediante un codificador Pixtral opcional de 5,5 bits, para lectura de graficos (ChartQA) y documentos (DocVQA).
-- Decodificacion especulativa opcional con un modelo drafter (`Mistral-5-Nano-LookAtMyQuant-mtp`).
-- Servidor local compatible con la API de OpenAI (`/v1/chat/completions` con streaming).
+- Generacion de texto y razonamiento complejo, con modo de razonamiento configurable (presupuesto de hasta 32.768 tokens y esfuerzo de razonamiento ajustable).
+- Resolucion de problemas de matematicas, ciencia y programacion: evaluado en AIME 2025, GPQA Diamond y LiveCodeBench v6.
+- Recuperacion de informacion en contexto largo hasta 131.072 tokens, incluyendo recuperacion multi-aguja y de tres saltos.
+- Capacidades multimodales de vision mediante el codificador Pixtral cuantizado a 5,5 bits (repositorio separado), evaluado en preguntas sobre imagenes reales.
+- Servidor compatible con la API de OpenAI (`/v1/chat/completions`) con streaming.
+- Decodificacion especulativa opcional mediante modelo borrador (repositorio separado).
 - Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Razonamiento matematico y cientifico de alta dificultad: con 93,33% en AIME 2025 y 92,50% en GPQA Diamond en la evaluacion del autor, el modelo es adecuado para asistencia en problemas de competicion y analisis tecnico, siempre que se disponga de presupuesto de razonamiento amplio (hasta 32.768 tokens).
-- Recuperacion sobre documentos largos: la ventana de 131.072 tokens con cache reducida (0,67 GB por secuencia) permite procesar contratos, informes o bases de codigo extensas en una sola pasada, con 95,83% de acierto en las tareas de recuperacion evaluadas.
-- Analisis de graficos y documentos escaneados: el codificador Pixtral opcional habilita la extraccion de datos de ChartQA y DocVQA, util para automatizar la lectura de informes financieros o formularios.
-- Generacion de codigo en entornos con memoria limitada: el modelo cabe en GPUs de 16-32 GB mediante streaming de expertos (`--preset 16gb`), lo que permite desplegar asistencia de codigo local sin infraestructura de datacenter.
-- Despliegue local en Mac con Apple Silicon: el runtime MLX y los 32,46 GB de pesos residentes permiten ejecutar el modelo en estaciones de trabajo Apple sin GPU dedicada.
-- Servidor interno compatible con OpenAI: `lamq serve` expone una API compatible con clientes OpenAI, util para prototipos y herramientas internas que ya consumen esa interfaz.
-- Sesiones conversacionales multi-turno: `lamq chat` con drafter automatico ofrece interaccion interactiva con decodificacion especulativa para reducir latencia.
+- Razonamiento matematico y cientifico en local: el modelo obtiene un 93,33 % en AIME 2025 y un 92,50 % en GPQA Diamond en la evaluacion del autor, por lo que es adecuado para asistencia en problemas de competicion y analisis tecnico ejecutado en una estacion de trabajo con GPU de 24-32 GB.
+- Generacion y revision de codigo: con un 65,00 % en LiveCodeBench v6 y un presupuesto de razonamiento de 32.768 tokens, puede integrarse en pipelines de revision de codigo o generacion de tests en entornos sin acceso a la nube.
+- Analisis de documentos extensos: la ventana de 131.072 tokens y el bajo coste de cache (28,4 MB de estado recurrente mas 0,67 GB de KV a contexto completo) permiten procesar contratos, informes o bases de codigo completas en una sola pasada.
+- Extraccion de informacion multi-salto sobre corpus largos: el modelo mantiene un 91,67 % en tareas de tres pistas enlazadas y un 87,50 % en recuperacion a 131.072 tokens, util para busqueda documental y QA sobre repositorios.
+- Despliegue en portatiles Apple Silicon: con el preset `24gb_mac` y cache de expertos configurable via `--cache-gb`, permite ejecutar un MoE de 95B en un Mac con 24-32 GB de memoria unificada sin GPU dedicada.
+- Servicio de chat compatible con OpenAI en infraestructura propia: `lamq serve` expone un endpoint `/v1/chat/completions` con streaming, apto para sustituir APIs externas en prototipos y entornos con requisitos de privacidad.
+- Analisis de graficos y documentos escaneados: con el codificador Pixtral de 5,5 bits, el autor reporta 32 aciertos de 50 en preguntas sobre imagenes reales, empatando con el modelo original, lo que lo hace util para extraccion de datos de capturas y figuras.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor en NVIDIA H100 y H200, comparando el modelo cuantizado de 32 GB con el checkpoint original.
+Evaluacion del autor sobre GPU NVIDIA H100 y H200, comparando el modelo cuantizado de 32 GB con el checkpoint original de Mistral 5 Nano.
+
+Razonamiento y codigo (240 intentos por modelo, presupuesto de 32.768 tokens, temperatura 1,0, min-p 0,005):
+
+| Modelo | Aciertos | Precision global | Precision en respuestas terminadas | Respuestas truncadas |
+|---|---:|---:|---:|---:|
+| 32 GB | 195 | 81,25 % | 96,06 % | 37 |
+| Original | 186 | 77,50 % | 94,90 % | 44 |
 
 | Test | Intentos | Precision 32 GB | Precision original |
 |---|---:|---:|---:|
-| Razonamiento y codigo (total) | 240 | 81,25% | 77,50% |
-| Razonamiento y codigo (respuestas finalizadas) | 188 | 96,06% | 94,90% |
-| AIME 2025 | 60 | 93,33% | 81,67% |
-| GPQA Diamond | 80 | 92,50% | 87,50% |
-| LiveCodeBench v6 | 100 | 65,00% | 67,00% |
-| TriviaQA (libro cerrado) | 200 | 77,00% | 80,50% |
-| Recuperacion de multiples hechos | 12 | 100,00% | 100,00% |
-| Seguimiento de tres pistas enlazadas | 12 | 91,67% | 91,67% |
-| Recuperacion a 32.768 tokens | 8 | 100,00% | 100,00% |
-| Recuperacion a 65.536 tokens | 8 | 100,00% | 100,00% |
-| Recuperacion a 131.072 tokens | 8 | 87,50% | 87,50% |
-| Todas las tareas de recuperacion | 24 | 95,83% | 95,83% |
+| AIME 2025 | 60 | 93,33 % | 81,67 % |
+| GPQA Diamond | 80 | 92,50 % | 87,50 % |
+| LiveCodeBench v6 | 100 | 65,00 % | 67,00 % |
 
-Analisis de pares discordantes: el modelo de 32 GB gano 17 intentos frente a 8 del original sobre 240 intentos (p de McNemar exacto = 0,108); sobre los 188 intentos en que ambos finalizaron, gano 2 frente a 0 (p = 0,500). En vision, con el codificador Pixtral de 5,5 bits, el modelo empato con el original en 32 de 50 preguntas sobre imagenes reales; los resultados detallados de ChartQA y DocVQA no estan completos en la informacion disponible.
+| Resultados emparejados | Intentos | Gana 32 GB | Gana original | p-valor McNemar exacto |
+|---|---:|---:|---:|---:|
+| Todos los intentos | 240 | 17 | 8 | 0,108 |
+| Ambos terminados | 188 | 2 | 0 | 0,500 |
+
+Recuperacion factual y contexto largo (decodificacion greedy, esfuerzo de razonamiento bajo):
+
+| Test | Preguntas | Precision 32 GB | Precision original |
+|---|---:|---:|---:|
+| TriviaQA | 200 | 77,00 % | 80,50 % |
+| Encontrar multiples hechos | 12 | 100,00 % | 100,00 % |
+| Seguir tres pistas enlazadas | 12 | 91,67 % | 91,67 % |
+| Recuperacion a 32.768 tokens | 8 | 100,00 % | 100,00 % |
+| Recuperacion a 65.536 tokens | 8 | 100,00 % | 100,00 % |
+| Recuperacion a 131.072 tokens | 8 | 87,50 % | 87,50 % |
+| Todas las tareas de recuperacion | 24 | 95,83 % | 95,83 % |
+
+Vision: el autor reporta 32 aciertos de 50 en preguntas sobre imagenes reales, empatando con el modelo original, usando el codificador Pixtral de 5,5 bits. La model card disponible se interrumpe en la seccion de lectura de graficos y documentos, por lo que no se dispone de la tabla completa de esa evaluacion.
 
 ## Requisitos de hardware
 
-- Memoria de pesos residentes: 32,46 GB (34,11 GB en disco); el modelo original ocupa 58,24 GB.
-- Streaming de expertos en frio: reduce la memoria de GPU a 12,45 GB con `--preset 16gb`, lo que permite ejecutar en tarjetas NVIDIA de 32, 24 y 16 GB.
-- Cache de contexto: 28,4 MB de estado recurrente por secuencia en las capas lineales, mas aproximadamente 0,67 GB por secuencia a 131.072 tokens en las capas dispersas (algo mas con buffers CUDA mas anchos).
-- Macs con Apple Silicon: ejecucion nativa mediante MLX (`pip install lookatmyquant`), sin GPU dedicada.
-- GPUs NVIDIA: runtime CUDA (`pip install 'lookatmyquant[cuda]'`, con `--device cuda`); las evaluaciones se realizaron en H100 y H200.
-- Opciones de despliegue: runtime `lamq` (comandos `run`, `chat`, `serve`), servidor compatible con OpenAI en el puerto 8080, drafter opcional para decodificacion especulativa y codificador de vision opcional. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor confirma replay exacto de CUDA Graph en los 75 workers de razonamiento.
+- Peso residente del modelo cuantizado: 32,46 GB en memoria (34,11 GB en disco), frente a 58,24 GB del original.
+- Apple Silicon: preset `24gb_mac` con streaming de expertos desde disco; tamano de cache de expertos ajustable con `--cache-gb` (en GB decimales).
+- NVIDIA CUDA: presets de 32 GB, 24 GB y 16 GB; los presets pequenos hacen streaming de expertos desde memoria del host, con hasta 12,45 GB de memoria de GPU en el preset de 16 GB. Existe un modelo de 24 GB con preset de 12 GB (requiere LookAtMyQuant 0.8.8 o superior).
+- GPUs utilizadas en la evaluacion del autor: NVIDIA H100 y H200, con verificacion de replay exacto de CUDA Graph en los 75 workers de razonamiento.
+- Cache en contexto completo (131.072 tokens): 28,4 MB de estado recurrente por secuencia en las 32 capas de atencion lineal mas aproximadamente 0,67 GB de KV en FP8 por secuencia en las 8 capas de atencion dispersa.
+- Despliegue: herramienta `lamq` (LookAtMyQuant) instalable desde PyPI (`pip install lookatmyquant` o `pip install 'lookatmyquant[cuda]'`), con subcomandos `generate`, `serve` y `chat`, y servidor compatible con OpenAI. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mistral-5-Nano-LookAtMyQuant-32GB | 95B totales / 7B activos (cuantizado a 32,46 GB) | 131.072 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face, runtime `lamq` |
-| Mistral 5 Nano original (`NemoChonk-Nano-95B-A7B-Preview`) | 95B totales / 7B activos (58,24 GB) | 131.072 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Mistral-5-Nano-LookAtMyQuant-32GB | 95B / 7B | 131.072 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face (repo de 66,6 GB) | Cuantizado a 32,46 GB; 81,25 % en evaluacion de razonamiento y codigo del autor |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | 95B / 7B | 131.072 tokens | no disponible | Hugging Face | Peso residente de 58,24 GB; 77,50 % en la misma evaluacion |
+| Mistral-5-Nano-LookAtMyQuant-24GB | 95B / 7B | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face | Variante mas agresiva con preset de 12 GB; requiere lamq 0.8.8+ |
+| Mistral-5-Nano-LookAtMyQuant-mtp | no disponible | no disponible | no disponible | Hugging Face | Modelo borrador para decodificacion especulativa |
+| Mistral-5-Nano-LookAtMyQuant-vision | no disponible | no disponible | no disponible | Hugging Face | Codificador Pixtral cuantizado a 5,5 bits |
 
-No se dispone de datos de benchmarks de terceros ni de modelos comparables de otros fabricantes en la informacion proporcionada.
+No se dispone de datos de benchmarks frente a modelos de otras familias (Llama, Qwen, DeepSeek) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una perdida medible: 3,5 puntos en TriviaQA (77,00% frente a 80,50%) y 2 puntos en LiveCodeBench v6 (65,00% frente a 67,00%).
-- El modelo requiere el runtime propietario `lookatmyquant`; no es compatible con formatos estandar como GGUF ni safetensors, lo que dificulta su integracion en vLLM, llama.cpp u otros motores habituales.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other": deben revisarse las condiciones de uso comercial antes de desplegar en produccion.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face; se trata de una publicacion reciente sin validacion independiente de la comunidad.
-- Los benchmarks son autoinformados por el autor; no hay evaluacion de terceros ni comparacion con modelos de referencia.
-- El modo de razonamiento con presupuesto de 32.768 tokens puede producir respuestas truncadas (37 de 240 intentos en la evaluacion).
-- Riesgo de alucinacion en conocimiento factual a libro cerrado, coherente con el 77% en TriviaQA.
-- Idiomas soportados no disponibles; no se puede confirmar el rendimiento multilingue.
-- El codificador de vision y el drafter son descargas opcionales separadas; sin ellos no hay capacidades de imagen ni decodificacion especulativa.
+- La evaluacion la realiza el propio autor del modelo, sin revision independiente; los resultados deben interpretarse con cautela.
+- Caida de 3,5 puntos en TriviaQA (77,00 % frente a 80,50 %), lo que indica cierta perdida de recuperacion factual tras la cuantizacion.
+- En LiveCodeBench v6 el modelo cuantizado queda ligeramente por debajo del original (65,00 % frente a 67,00 %).
+- Las respuestas truncadas cuentan como incorrectas en la evaluacion de razonamiento; 37 de 240 intentos se truncaron con el modelo de 32 GB, lo que afecta a la precision global.
+- La cuantizacion Row Trellis de 2,0-3,0 bits en expertos puede degradar tareas no evaluadas por el autor.
+- La licencia es "other" (mistral-5-ecosystem-open-weight-license) con archivo LICENSE.md; no se detallan en la informacion disponible las restricciones concretas para uso comercial, por lo que debe revisarse el texto completo antes de desplegar en produccion.
+- Idiomas soportados no disponibles; no se puede garantizar el rendimiento multilingue.
+- El despliegue depende de una herramienta especifica (`lamq`) y de un formato de pesos propio; no hay soporte documentado para ecosistemas estandar como llama.cpp, vLLM u Ollama.
+- El modelo requiere streaming de expertos desde disco o memoria del host en GPUs de 16-24 GB, lo que introduce dependencia de la velocidad de almacenamiento y puede afectar a la latencia.
+- La seccion de evaluacion de vision y documentos esta incompleta en la model card disponible, por lo que no se dispone de resultados detallados de esa parte.
+- Riesgo de alucinacion: no se han publicado tasas especificas; el modelo mantiene un 77,00 % en TriviaQA en modo cerrado, lo que implica un 23 % de respuestas incorrectas en ese conjunto.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB
+- Repositorio Hugging Face: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-32GB
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Drafter (decodificacion especulativa): https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-mtp
+- Modelo borrador (decodificacion especulativa): https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-mtp
 - Codificador de vision: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-vision
+- Variante de 24 GB: https://huggingface.co/shinmegamiboson/Mistral-5-Nano-LookAtMyQuant-24GB
+- Licencia: archivo LICENSE.md en el repositorio Hugging Face del modelo
+- Herramienta de inferencia: LookAtMyQuant, disponible en PyPI (https://pypi.org/project/lookatmyquant/)
+- Paper, blog o demo: no disponibles en la informacion proporcionada

@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/Gemma-3-27B-it-Siliquant-hA16BG128-b560s16-4.5bpw",
   "created_at": "2026-12-08T16:02:14.000Z",
-  "updated_at": "2026-12-18T13:48:23.000Z",
+  "updated_at": "2026-12-21T03:16:30.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -14,7 +14,7 @@
   "tags": [
     "gguf",
     "gemma3",
-    "siliquant",
+    "moissanite-labs",
     "aletheia",
     "lattice-quantization",
     "a16-lattice",
@@ -23,6 +23,7 @@
     "quantization",
     "text-generation",
     "conversational",
+    "archived-research",
     "en",
     "multilingual",
     "base_model:google/gemma-3-27b-it",
@@ -33,7 +34,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 1109,
+  "downloads_30d": 1128,
   "trending_score": 0,
   "parameters": 27009346304,
   "parameters_human": "27.01B",
@@ -50,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ahrazzle/Gemma-3-27B-it-A16-BG128-b560s16-4.5bpw-GGUF-mlabs",
+  "renamed_at": "2026-12-21T06:44:39.270Z",
   "benchmarks": [],
   "sources": []
 }
