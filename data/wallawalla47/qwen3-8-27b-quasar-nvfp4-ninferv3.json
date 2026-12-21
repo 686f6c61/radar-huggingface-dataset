@@ -5,7 +5,7 @@
   "author": "wallawalla47",
   "url": "https://huggingface.co/wallawalla47/Qwen3.8-27B-Quasar-NVFP4-NInferV3",
   "created_at": "2026-09-17T23:31:08.000Z",
-  "updated_at": "2026-11-27T01:14:44.000Z",
+  "updated_at": "2026-12-21T05:47:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

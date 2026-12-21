@@ -5,7 +5,7 @@
   "author": "yagizyaman",
   "url": "https://huggingface.co/yagizyaman/Akort-Bilge-9B-base-GGUF",
   "created_at": "2026-12-17T09:07:33.000Z",
-  "updated_at": "2026-12-18T14:12:11.000Z",
+  "updated_at": "2026-12-21T07:44:52.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2346,
+  "downloads_30d": 2349,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",

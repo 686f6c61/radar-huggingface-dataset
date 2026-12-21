@@ -5,7 +5,7 @@
   "author": "seinsui",
   "url": "https://huggingface.co/seinsui/mintdell-halo-3-GGUF",
   "created_at": "2026-12-14T01:32:17.000Z",
-  "updated_at": "2026-12-20T06:38:52.000Z",
+  "updated_at": "2026-12-20T18:11:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 176,
+  "downloads_30d": 668,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

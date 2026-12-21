@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/QuiltNet-B-32-ZeroShot-NCT-CRC",
   "created_at": "2026-12-19T10:36:16.000Z",
-  "updated_at": "2026-12-20T12:58:02.000Z",
+  "updated_at": "2026-12-21T07:44:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 87853824,
   "parameters_human": "87.9M",

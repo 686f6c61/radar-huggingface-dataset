@@ -5,7 +5,7 @@
   "author": "xv0y5ncu",
   "url": "https://huggingface.co/xv0y5ncu/gemma-4-26B-A4B-it-GLQ-trellis-3inst-3bpw",
   "created_at": "2026-08-22T19:18:47.000Z",
-  "updated_at": "2026-11-14T14:18:46.000Z",
+  "updated_at": "2026-12-20T22:16:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 156,
+  "downloads_30d": 157,
   "trending_score": 0,
   "parameters": 5954861006,
   "parameters_human": "5.95B",

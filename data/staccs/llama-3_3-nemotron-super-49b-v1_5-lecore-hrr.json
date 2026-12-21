@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/Llama-3_3-Nemotron-Super-49B-v1_5-lecore-hrr",
   "created_at": "2026-10-15T13:13:24.000Z",
-  "updated_at": "2026-12-10T15:22:21.000Z",
+  "updated_at": "2026-12-17T03:31:36.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

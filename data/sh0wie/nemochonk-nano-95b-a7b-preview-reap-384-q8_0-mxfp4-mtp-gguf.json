@@ -5,7 +5,7 @@
   "author": "sh0wie",
   "url": "https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-384-Q8_0-MXFP4-MTP-GGUF",
   "created_at": "2026-12-18T08:24:58.000Z",
-  "updated_at": "2026-12-19T17:59:34.000Z",
+  "updated_at": "2026-12-21T05:36:17.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,7 +52,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1162,
+  "downloads_30d": 1474,
   "trending_score": 0,
   "parameters": 75127448079,
   "parameters_human": "75.13B",

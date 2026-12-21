@@ -5,7 +5,7 @@
   "author": "wrenwar",
   "url": "https://huggingface.co/wrenwar/flint-v1.1-24gb-gguf",
   "created_at": "2026-12-04T14:24:31.000Z",
-  "updated_at": "2026-12-04T15:44:18.000Z",
+  "updated_at": "2026-12-21T00:46:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 834,
+  "downloads_30d": 2025,
   "trending_score": 0,
   "parameters": 39785323896,
   "parameters_human": "39.79B",

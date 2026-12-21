@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Cohere-Transcribe-2.0-llama.cpp-GGUF-Q4",
   "created_at": "2026-12-16T16:15:23.000Z",
-  "updated_at": "2026-12-20T03:59:55.000Z",
+  "updated_at": "2026-12-21T04:05:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -59,7 +59,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4391,
+  "downloads_30d": 5010,
   "trending_score": 0,
   "parameters": 151024640,
   "parameters_human": "151.0M",

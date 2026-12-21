@@ -5,7 +5,7 @@
   "author": "tencent",
   "url": "https://huggingface.co/tencent/Youtu-VL-A4B-Base",
   "created_at": "2026-01-23T09:05:10.000Z",
-  "updated_at": "2026-12-15T11:00:04.000Z",
+  "updated_at": "2026-12-21T09:58:49.000Z",
   "license": "youtu-vl",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",

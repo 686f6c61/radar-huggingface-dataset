@@ -5,7 +5,7 @@
   "author": "xv0y5ncu",
   "url": "https://huggingface.co/xv0y5ncu/SmolLM3-3B-trellis-3inst-5bpw",
   "created_at": "2026-07-31T08:54:28.000Z",
-  "updated_at": "2026-11-14T14:18:24.000Z",
+  "updated_at": "2026-12-20T22:15:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 78,
+  "downloads_30d": 84,
   "trending_score": 0,
   "parameters": 1143544832,
   "parameters_human": "1.14B",

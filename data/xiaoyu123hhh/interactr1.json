@@ -5,7 +5,7 @@
   "author": "xiaoyu123hhh",
   "url": "https://huggingface.co/xiaoyu123hhh/InterActR1",
   "created_at": "2026-12-07T07:58:22.000Z",
-  "updated_at": "2026-12-07T08:01:35.000Z",
+  "updated_at": "2026-12-21T12:52:11.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "multimodal",
     "visual-reasoning",
     "human-interaction",
@@ -21,6 +22,7 @@
     "grpo",
     "image-text-to-text",
     "en",
+    "dataset:xiaoyu123hhh/InterActQA",
     "region:us"
   ],
   "likes": 0,
@@ -28,11 +30,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 24093752536,
+  "storage_human": "24.1 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

@@ -5,7 +5,7 @@
   "author": "vamskrish",
   "url": "https://huggingface.co/vamskrish/shamverse-vision-ocr-2b",
   "created_at": "2026-12-17T16:38:58.000Z",
-  "updated_at": "2026-12-17T16:39:23.000Z",
+  "updated_at": "2026-12-21T10:52:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

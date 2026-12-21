@@ -5,7 +5,7 @@
   "author": "wallawalla47",
   "url": "https://huggingface.co/wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Dense8-Infernix",
   "created_at": "2026-10-08T23:21:09.000Z",
-  "updated_at": "2026-12-11T11:29:52.000Z",
+  "updated_at": "2026-12-21T05:46:40.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 12,
-  "downloads_30d": 216,
+  "downloads_30d": 200,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

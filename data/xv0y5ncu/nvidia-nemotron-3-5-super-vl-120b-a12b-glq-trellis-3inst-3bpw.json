@@ -5,7 +5,7 @@
   "author": "xv0y5ncu",
   "url": "https://huggingface.co/xv0y5ncu/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GLQ-trellis-3inst-3bpw",
   "created_at": "2026-10-29T19:57:59.000Z",
-  "updated_at": "2026-11-14T14:19:13.000Z",
+  "updated_at": "2026-12-20T22:15:05.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 171,
+  "downloads_30d": 180,
   "trending_score": 0,
   "parameters": 27507708424,
   "parameters_human": "27.51B",

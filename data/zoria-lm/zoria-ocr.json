@@ -5,7 +5,7 @@
   "author": "zoria-lm",
   "url": "https://huggingface.co/zoria-lm/Zoria-OCR",
   "created_at": "2026-12-20T15:39:26.000Z",
-  "updated_at": "2026-12-20T15:47:24.000Z",
+  "updated_at": "2026-12-21T13:59:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

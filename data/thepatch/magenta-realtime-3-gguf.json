@@ -9,11 +9,11 @@
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
-  "library": null,
+  "library": "magenta-realtime-3",
   "languages": [],
   "tags": [
-    "gguf",
     "magenta-realtime-3",
+    "gguf",
     "audio-accompaniment",
     "audio-to-audio",
     "base_model:google/magenta-realtime-3",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 877,
+  "downloads_30d": 909,
   "trending_score": 0,
   "parameters": 2306516694,
   "parameters_human": "2.31B",

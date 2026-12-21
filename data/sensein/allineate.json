@@ -5,7 +5,7 @@
   "author": "sensein",
   "url": "https://huggingface.co/sensein/allineate",
   "created_at": "2026-12-20T06:18:31.000Z",
-  "updated_at": "2026-12-20T06:18:49.000Z",
+  "updated_at": "2026-12-21T07:12:43.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -17,6 +17,8 @@
     "light-sheet-microscopy",
     "3d-segmentation",
     "onnxruntime-web",
+    "synthetic-data",
+    "nuclei-detection",
     "image-segmentation",
     "license:cc-by-4.0",
     "region:us"
@@ -26,8 +28,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 89553836,
+  "storage_human": "90 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

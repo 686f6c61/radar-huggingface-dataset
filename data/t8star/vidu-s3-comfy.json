@@ -9,15 +9,15 @@
   "license": "vidu-s3-community",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-video",
-  "library": null,
+  "library": "vidu-s3",
   "languages": [
     "zh",
     "en"
   ],
   "tags": [
+    "vidu-s3",
     "safetensors",
     "comfyui",
-    "vidu-s3",
     "video-editing",
     "talking-head",
     "quantized",

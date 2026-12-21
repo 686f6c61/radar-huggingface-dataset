@@ -5,7 +5,7 @@
   "author": "sercetexam9",
   "url": "https://huggingface.co/sercetexam9/banh-mi-biet-bay-4821",
   "created_at": "2026-12-19T11:04:44.000Z",
-  "updated_at": "2026-12-20T15:18:04.000Z",
+  "updated_at": "2026-12-21T11:28:29.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "safetensors",
-    "relation-extraction",
     "region:us"
   ],
   "likes": 0,
@@ -21,8 +20,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 47313063677,
-  "storage_human": "47.3 GB",
+  "storage_bytes": 48115098794,
+  "storage_human": "48.1 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
