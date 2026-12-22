@@ -9,7 +9,7 @@
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "en",
     "de",
@@ -38,6 +38,7 @@
     "mt"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "nemo-conformer-tdt",
     "onnxruntime",
@@ -46,7 +47,6 @@
     "ternary",
     "speech-recognition",
     "cpu",
-    "onnx-asr",
     "automatic-speech-recognition",
     "en",
     "de",
@@ -79,7 +79,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

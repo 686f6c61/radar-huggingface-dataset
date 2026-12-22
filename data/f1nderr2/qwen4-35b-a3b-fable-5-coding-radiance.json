@@ -9,18 +9,18 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "radiance",
   "languages": [
     "en",
     "pl"
   ],
   "tags": [
+    "radiance",
     "qwen4",
     "qwen4-moe",
     "coding",
     "fable-5",
     "distilled",
-    "radiance",
     "iq2r",
     "iq3r",
     "iq4r",

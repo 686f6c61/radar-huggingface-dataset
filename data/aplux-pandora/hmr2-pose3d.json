@@ -5,7 +5,7 @@
   "author": "APLUX-Pandora",
   "url": "https://huggingface.co/APLUX-Pandora/HMR2-Pose3D",
   "created_at": "2026-12-18T11:38:29.000Z",
-  "updated_at": "2026-12-19T04:13:19.000Z",
+  "updated_at": "2026-12-21T09:33:48.000Z",
   "license": "aplux-pandora-model-adaptations",
   "license_family": "unknown",
   "pipeline_tag": "image-to-3d",

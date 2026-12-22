@@ -5,7 +5,7 @@
   "author": "CZUR-Research",
   "url": "https://huggingface.co/CZUR-Research/czur_doc_dewarp",
   "created_at": "2026-12-21T02:45:48.000Z",
-  "updated_at": "2026-12-21T03:01:32.000Z",
+  "updated_at": "2026-12-21T03:47:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,12 +13,12 @@
   "languages": [],
   "tags": [
     "safetensors",
-    "czur_doc",
+    "czur_doc_dewarp",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": 24750838,
   "parameters_human": "24.8M",

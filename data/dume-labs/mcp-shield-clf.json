@@ -5,7 +5,7 @@
   "author": "DUME-Labs",
   "url": "https://huggingface.co/DUME-Labs/mcp-shield-clf",
   "created_at": "2026-12-21T06:22:11.000Z",
-  "updated_at": "2026-12-21T06:22:59.000Z",
+  "updated_at": "2026-12-21T12:19:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -25,7 +25,7 @@
     "en",
     "dataset:DUME-Labs/mcp-shield-dataset",
     "base_model:microsoft/mdeberta-v3-base",
-    "base_model:quantized:microsoft/mdeberta-v3-base",
+    "base_model:finetune:microsoft/mdeberta-v3-base",
     "license:apache-2.0",
     "region:us"
   ],

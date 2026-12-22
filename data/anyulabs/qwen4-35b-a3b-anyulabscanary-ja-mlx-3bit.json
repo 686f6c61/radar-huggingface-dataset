@@ -5,7 +5,7 @@
   "author": "AnyuLabs",
   "url": "https://huggingface.co/AnyuLabs/Qwen4-35B-A3B-AnyuLabsCanary-JA-MLX-3bit",
   "created_at": "2026-12-13T11:07:05.000Z",
-  "updated_at": "2026-12-16T04:10:04.000Z",
+  "updated_at": "2026-12-21T20:00:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

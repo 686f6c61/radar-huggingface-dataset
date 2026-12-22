@@ -5,7 +5,7 @@
   "author": "MBARI-org",
   "url": "https://huggingface.co/MBARI-org/i2MAP-rfdetrl-slice",
   "created_at": "2026-11-28T17:49:57.000Z",
-  "updated_at": "2026-11-29T16:24:30.000Z",
+  "updated_at": "2026-12-21T23:26:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -16,6 +16,13 @@
     "object-detection",
     "rf-detr",
     "mbari",
+    "midwater",
+    "sahi",
+    "underwater",
+    "en",
+    "base_model:Roboflow/rf-detr-large",
+    "base_model:quantized:Roboflow/rf-detr-large",
+    "doi:10.57967/hf/12651",
     "license:apache-2.0",
     "region:us"
   ],
@@ -27,7 +34,7 @@
   "storage_bytes": 399148671,
   "storage_human": "399 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "Roboflow/rf-detr-large",
   "formats": [
     "onnx"
   ],

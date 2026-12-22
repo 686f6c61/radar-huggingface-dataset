@@ -5,7 +5,7 @@
   "author": "HuginnAI",
   "url": "https://huggingface.co/HuginnAI/Muse-by-Stable-Yogi-Krea2-4.0-extended",
   "created_at": "2026-12-19T17:19:45.000Z",
-  "updated_at": "2026-12-19T22:25:56.000Z",
+  "updated_at": "2026-12-21T09:33:07.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -18,6 +18,9 @@
     "fine-tune",
     "photorealism",
     "uncensored",
+    "nsfw",
+    "not-for-all-audiences",
+    "safetensors",
     "text-to-image",
     "en",
     "base_model:krea/Krea-2-Turbo",
@@ -26,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 273,
+  "downloads_30d": 493,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -35,7 +38,8 @@
   "context_length": null,
   "base_model": "krea/Krea-2-Turbo",
   "formats": [
-    "gguf"
+    "gguf",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

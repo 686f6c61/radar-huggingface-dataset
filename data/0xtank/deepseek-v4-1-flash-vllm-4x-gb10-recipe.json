@@ -23,7 +23,7 @@
     "dspark",
     "en",
     "base_model:deepseek-ai/DeepSeek-V4.1-Flash",
-    "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash",
+    "base_model:drafter:deepseek-ai/DeepSeek-V4.1-Flash",
     "license:other",
     "region:us"
   ],

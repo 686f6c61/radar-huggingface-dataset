@@ -9,11 +9,11 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
-    "gguf",
     "radiance",
+    "gguf",
     "qwen4",
     "qwen4-35b-a3b",
     "amd",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 133,
+  "downloads_30d": 236,
   "trending_score": 0,
   "parameters": 41472,
   "parameters_human": "41472",

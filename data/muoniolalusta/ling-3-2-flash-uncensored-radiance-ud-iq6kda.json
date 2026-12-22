@@ -9,7 +9,7 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "radiance",
   "languages": [
     "en",
     "zh"

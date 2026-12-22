@@ -25,8 +25,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 139171901800,
-  "storage_human": "139.2 GB",
+  "storage_bytes": 456796517584,
+  "storage_human": "456.8 GB",
   "context_length": null,
   "base_model": "nvidia/GR00T-N1.7-3B",
   "formats": [

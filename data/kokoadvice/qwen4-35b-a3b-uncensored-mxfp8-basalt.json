@@ -20,8 +20,8 @@
     "moe",
     "dflash2",
     "image-text-to-text",
-    "base_model:benthecarman/Qwen4-35B-A3B-uncensored",
-    "base_model:finetune:benthecarman/Qwen4-35B-A3B-uncensored",
+    "base_model:spellbreak/Qwen4-35B-A3B-uncensored",
+    "base_model:finetune:spellbreak/Qwen4-35B-A3B-uncensored",
     "license:apache-2.0",
     "region:us"
   ],

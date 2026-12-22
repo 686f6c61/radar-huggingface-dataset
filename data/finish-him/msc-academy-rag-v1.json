@@ -5,7 +5,7 @@
   "author": "Finish-him",
   "url": "https://huggingface.co/Finish-him/msc-academy-rag-v1",
   "created_at": "2026-05-28T02:48:06.000Z",
-  "updated_at": "2026-12-21T03:42:01.000Z",
+  "updated_at": "2026-12-21T04:11:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 51,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

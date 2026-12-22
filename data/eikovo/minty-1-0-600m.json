@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Eikovo/Staffgen-L",
+  "renamed_at": "2026-12-22T03:10:29.245Z",
   "benchmarks": [
     {
       "task": "Symbolic Sheet Music Generation (ABC Notation)",

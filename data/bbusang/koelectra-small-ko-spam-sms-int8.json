@@ -5,7 +5,7 @@
   "author": "BBuSang",
   "url": "https://huggingface.co/BBuSang/koelectra-small-ko-spam-sms-int8",
   "created_at": "2026-12-16T14:27:29.000Z",
-  "updated_at": "2026-12-16T14:29:46.000Z",
+  "updated_at": "2026-12-21T11:17:29.000Z",
   "license": "unspecified",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",

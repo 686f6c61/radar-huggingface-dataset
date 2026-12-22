@@ -5,7 +5,7 @@
   "author": "BeaverAI",
   "url": "https://huggingface.co/BeaverAI/Betta-30B-v1e-GGUF",
   "created_at": "2026-12-20T12:00:17.000Z",
-  "updated_at": "2026-12-20T19:35:08.000Z",
+  "updated_at": "2026-12-21T18:28:09.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,8 +17,8 @@
     "region:us",
     "conversational"
   ],
-  "likes": 6,
-  "downloads_30d": 0,
+  "likes": 7,
+  "downloads_30d": 2042,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "BeaverAI/Amuse-Glummer-30B-v1e-GGUF",
+  "renamed_at": "2026-12-22T02:39:27.591Z",
   "benchmarks": [],
   "sources": []
 }

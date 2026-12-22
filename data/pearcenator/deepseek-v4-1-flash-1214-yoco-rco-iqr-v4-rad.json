@@ -9,10 +9,9 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": "trellis",
+  "library": "radiance",
   "languages": [],
   "tags": [
-    "trellis",
     "radiance",
     "rocm",
     "amd",
@@ -21,6 +20,7 @@
     "deepseek",
     "moe",
     "yoco-rco",
+    "trellis",
     "gptq",
     "dspark",
     "vision",
@@ -30,7 +30,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 11,
+  "likes": 13,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

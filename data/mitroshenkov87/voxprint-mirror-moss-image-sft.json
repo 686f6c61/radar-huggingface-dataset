@@ -5,7 +5,7 @@
   "author": "Mitroshenkov87",
   "url": "https://huggingface.co/Mitroshenkov87/voxprint-mirror-moss-image-sft",
   "created_at": "2026-10-17T19:17:59.000Z",
-  "updated_at": "2026-10-17T19:24:34.000Z",
+  "updated_at": "2026-12-16T17:18:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 13,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 5082308624,
   "parameters_human": "5.08B",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Mitroshenkov87/meais-mirror-moss-image-sft",
+  "renamed_at": "2026-12-22T04:24:49.974Z",
   "benchmarks": [],
   "sources": []
 }

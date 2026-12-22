@@ -9,7 +9,7 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",
@@ -24,7 +24,7 @@
     "multimodal",
     "image-text-to-text",
     "base_model:meta-models/Muse-Glimmer-30B-assistant",
-    "base_model:finetune:meta-models/Muse-Glimmer-30B-assistant",
+    "base_model:drafter:meta-models/Muse-Glimmer-30B-assistant",
     "license:apache-2.0",
     "region:us"
   ],

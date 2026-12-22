@@ -5,7 +5,7 @@
   "author": "AhmedYasserEssam",
   "url": "https://huggingface.co/AhmedYasserEssam/popeye-125m-release",
   "created_at": "2026-12-05T17:18:51.000Z",
-  "updated_at": "2026-12-05T17:32:24.000Z",
+  "updated_at": "2026-12-21T14:55:30.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -26,6 +26,8 @@
     "ar",
     "en",
     "dataset:PatrickBLB/2B_Arabic_english",
+    "base_model:AhmedYasserEssam/popeye-base-125m",
+    "base_model:finetune:AhmedYasserEssam/popeye-base-125m",
     "region:us"
   ],
   "likes": 0,
@@ -36,7 +38,7 @@
   "storage_bytes": 503405080,
   "storage_human": "503 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "AhmedYasserEssam/popeye-base-125m",
   "formats": [
     "safetensors"
   ],

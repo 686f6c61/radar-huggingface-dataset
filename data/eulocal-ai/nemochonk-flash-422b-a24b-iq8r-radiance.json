@@ -9,7 +9,7 @@
   "license": "see-base-model",
   "license_family": "unknown",
   "pipeline_tag": null,
-  "library": null,
+  "library": "radiance",
   "languages": [
     "en",
     "fr",

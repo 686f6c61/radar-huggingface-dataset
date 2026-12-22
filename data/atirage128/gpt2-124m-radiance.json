@@ -9,11 +9,11 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
-    "gpt2",
     "radiance",
+    "gpt2",
     "base_model:openai-community/gpt2",
     "base_model:quantized:openai-community/gpt2",
     "license:mit",

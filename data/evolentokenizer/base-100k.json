@@ -5,7 +5,7 @@
   "author": "EvoLenTokenizer",
   "url": "https://huggingface.co/EvoLenTokenizer/base-100k",
   "created_at": "2026-07-27T16:16:52.000Z",
-  "updated_at": "2026-09-02T00:58:56.000Z",
+  "updated_at": "2026-12-15T23:59:59.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 89980160,
   "parameters_human": "90.0M",

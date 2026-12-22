@@ -5,7 +5,7 @@
   "author": "ANANT786",
   "url": "https://huggingface.co/ANANT786/go1-locomotion-teacher-student",
   "created_at": "2026-12-13T19:00:37.000Z",
-  "updated_at": "2026-12-20T20:16:23.000Z",
+  "updated_at": "2026-12-21T07:47:20.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -20,6 +20,7 @@
     "ppo",
     "unitree-go1",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,

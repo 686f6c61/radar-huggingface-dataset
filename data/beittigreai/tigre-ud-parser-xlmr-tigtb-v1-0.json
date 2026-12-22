@@ -5,7 +5,7 @@
   "author": "BeitTigreAI",
   "url": "https://huggingface.co/BeitTigreAI/tigre-ud-parser-xlmr-tigtb-v1.0",
   "created_at": "2026-12-21T03:39:53.000Z",
-  "updated_at": "2026-12-21T03:47:51.000Z",
+  "updated_at": "2026-12-21T03:49:31.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

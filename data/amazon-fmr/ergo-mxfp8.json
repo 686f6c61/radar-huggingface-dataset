@@ -27,10 +27,11 @@
     "license:other",
     "endpoints_compatible",
     "mxfp8",
+    "deploy:sagemaker",
     "region:us"
   ],
   "likes": 46,
-  "downloads_30d": 8425,
+  "downloads_30d": 8505,
   "trending_score": 13,
   "parameters": 1139373801216,
   "parameters_human": "1139.37B",

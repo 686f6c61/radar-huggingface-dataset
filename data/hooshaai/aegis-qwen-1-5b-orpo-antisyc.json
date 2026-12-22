@@ -5,7 +5,7 @@
   "author": "Hooshaai",
   "url": "https://huggingface.co/Hooshaai/aegis-qwen-1.5b-orpo-antisyc",
   "created_at": "2026-09-03T19:17:32.000Z",
-  "updated_at": "2026-12-14T17:09:09.000Z",
+  "updated_at": "2026-12-19T23:05:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -9,7 +9,7 @@
   "license": "health-ai-developer-foundations",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "radiance",
   "languages": [
     "en"
   ],

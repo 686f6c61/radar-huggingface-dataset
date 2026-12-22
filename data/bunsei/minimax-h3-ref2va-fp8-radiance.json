@@ -9,15 +9,15 @@
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-video",
-  "library": "minimax-h3",
+  "library": "radiance",
   "languages": [
     "en",
     "zh"
   ],
   "tags": [
-    "minimax-h3",
     "radiance",
     "rad",
+    "minimax-h3",
     "fp8",
     "rocm",
     "video-generation",
