@@ -11,6 +11,15 @@ if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
 fi
 
 if [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
+  if [ "${CHECK_ONLY:-false}" = true ]; then
+    if [ -n "${INPUT_TAG:-}" ]; then
+      echo "::error::check_only y tag son incompatibles"
+      exit 1
+    fi
+    echo "Validacion solo lectura: no se publica"
+    echo "publish=false" >> "$GITHUB_OUTPUT"
+    exit 0
+  fi
   # El dispatch de un tag concreto queda excluido por el workflow.
   echo "publish=true" >> "$GITHUB_OUTPUT"
   exit 0

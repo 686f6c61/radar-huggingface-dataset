@@ -206,7 +206,7 @@ class PublishDecisionTests(unittest.TestCase):
         self.git("commit", "-qm", msg)
         return self.git("rev-parse", "HEAD")
 
-    def run_decision(self, before, sha, event="push"):
+    def run_decision(self, before, sha, event="push", **overrides):
         if self.out.exists():
             self.out.unlink()
         env = {
@@ -215,6 +215,9 @@ class PublishDecisionTests(unittest.TestCase):
             "GITHUB_SHA": sha,
             "GITHUB_OUTPUT": str(self.out),
             "GITHUB_EVENT_NAME": event,
+            "CHECK_ONLY": "false",
+            "INPUT_TAG": "",
+            **overrides,
         }
         run = subprocess.run(
             ["bash", str(SCRIPTS / "should-publish.sh")],
@@ -264,6 +267,21 @@ class PublishDecisionTests(unittest.TestCase):
         run, output = self.run_decision("", self.base, "workflow_dispatch")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(output, "publish=true\n")
+
+    def test_check_only_dispatch_cannot_publish(self):
+        run, output = self.run_decision(
+            "", self.base, "workflow_dispatch", CHECK_ONLY="true",
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=false\n")
+
+    def test_check_only_with_tag_fails_closed(self):
+        run, output = self.run_decision(
+            "", self.base, "workflow_dispatch", CHECK_ONLY="true", INPUT_TAG="v1.2.3",
+        )
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(output, "")
+        self.assertIn("incompatibles", run.stdout)
 
     def test_pr_cannot_publish(self):
         run, output = self.run_decision("", self.base, "pull_request")
